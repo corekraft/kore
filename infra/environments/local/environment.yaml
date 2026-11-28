@@ -47,6 +47,7 @@
       "ingress-agentgateway": true,
       "agentgateway-data-plane-metrics": false,
       "agentgateway-data-plane-scrape-bypass": false,
+      "prometheus-disk-alerts": false,
       "role-tokens": true,
       "owner-writer": true,
       "local-image-reuse": true,

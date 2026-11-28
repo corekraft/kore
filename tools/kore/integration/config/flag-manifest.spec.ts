@@ -93,6 +93,7 @@ test("the flags that apply to vps are the ones the manifest declares, pending fl
     "ingress-agentgateway",
     "agentgateway-data-plane-metrics",
     "agentgateway-data-plane-scrape-bypass",
+    "prometheus-disk-alerts",
     "platform-organization-service-apis",
     "platform-argocd-delivery",
     "suborg-tenancy",
