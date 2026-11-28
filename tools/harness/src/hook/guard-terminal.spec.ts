@@ -17,7 +17,8 @@ import {
 } from "./guard-host-shell.js";
 import { launchRoot } from "./guard-launch-root.js";
 import { recordEvent } from "./ledger-event.js";
-import { allow, block } from "./guard-verdict.js";
+import { allow } from "./guard-verdict.js";
+import { blockVerdict } from "./guard-entry-support.js";
 
 vi.mock("../guardrail/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../guardrail/index.js")>()),
@@ -101,7 +102,7 @@ describe("guard: the notice of an hc terminal whose own record cannot be read", 
   it("adds the notice after a block's reason", async () => {
     vi.mocked(terminalNotice).mockResolvedValue(NOTICE);
     vi.mocked(evaluate).mockResolvedValue(
-      block("secret-path", "read it by hand"),
+      blockVerdict("secret-path", "read it by hand"),
     );
 
     expect(await guard({}, hcTerminalDeps())).toEqual({

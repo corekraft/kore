@@ -1,5 +1,6 @@
 // The writer token budget (idea 0088): a writer past the handoff point is stopped with a
-// handoff. The transcript reader, the local flag and the file system are mocked (ADR 0098).
+// handoff. The transcript reader, the local flag, the block helper and the file system are
+// mocked (ADR 0098).
 
 import { tmpdir } from "node:os";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -7,7 +8,7 @@ import type { FileSystem } from "../runtime/index.js";
 import { readTokens } from "./feedback-tokens.js";
 import { localFlagOn } from "./guard-local-flag.js";
 import type { GuardCall } from "./guard-evaluate.js";
-import type { Verdict } from "./guard-verdict.js";
+import { block, type Hit, type Verdict } from "./guard-verdict.js";
 import {
   BUDGET_RULE,
   HANDOFF_TOKENS,
@@ -19,6 +20,17 @@ import {
 
 vi.mock("./feedback-tokens.js", () => ({ readTokens: vi.fn() }));
 vi.mock("./guard-local-flag.js", () => ({ localFlagOn: vi.fn() }));
+vi.mock("./guard-verdict.js", () => ({ block: vi.fn() }));
+
+/** The handoff text the budget's block carries: what to do, and what is still allowed. */
+const HANDOFF_MESSAGE =
+  "This writer has reached the handoff point of 80,000 cumulative tokens; the limit is 100,000. Stop the work now. Commit and push your branch, then write the handoff under .kore/report and run `node skills/bin/harness.mjs session report --outcome blocked --file <path>`. The handoff names the branch, the diff, the checks run and the remaining work. Until then only git status, diff, log, show, add, commit and push, the session report, and writes under .kore/report are allowed.";
+/** What the mocked block helper builds, so a stop is the budget's block and nothing else. */
+const BUDGET_BLOCK: Hit = {
+  action: "block",
+  rule: BUDGET_RULE,
+  message: "the budget's block",
+};
 
 const ROOT = "/repo";
 /** A member the budget never calls: it reads files only through the mocked transcript reader and flag. */
@@ -59,6 +71,7 @@ const atTokens = (tokens: number) =>
 
 beforeEach(() => {
   vi.mocked(localFlagOn).mockResolvedValue(true);
+  vi.mocked(block).mockReturnValue(BUDGET_BLOCK);
   atTokens(0);
 });
 
@@ -71,17 +84,17 @@ describe("writer token budget: the handoff point", () => {
     atTokens(HANDOFF_TOKENS - 1);
 
     expect(await writerBudgetHit(bash("npm test"), fs, ROOT)).toBeNull();
+    expect(block).not.toHaveBeenCalled();
   });
 
   it("stops a writer at the handoff point with the budget rule and the handoff text", async () => {
     atTokens(HANDOFF_TOKENS);
 
-    expect(await writerBudgetHit(bash("npm test"), fs, ROOT)).toEqual({
-      action: "block",
-      rule: BUDGET_RULE,
-      message:
-        "[guard:writer-token-budget] This writer has reached the handoff point of 80,000 cumulative tokens; the limit is 100,000. Stop the work now. Commit and push your branch, then write the handoff under .kore/report and run `node skills/bin/harness.mjs session report --outcome blocked --file <path>`. The handoff names the branch, the diff, the checks run and the remaining work. Until then only git status, diff, log, show, add, commit and push, the session report, and writes under .kore/report are allowed.",
-    });
+    expect(await writerBudgetHit(bash("npm test"), fs, ROOT)).toBe(
+      BUDGET_BLOCK,
+    );
+    expect(block).toHaveBeenCalledExactlyOnceWith(BUDGET_RULE, HANDOFF_MESSAGE);
+    expect(BUDGET_RULE).toBe("writer-token-budget");
   });
 });
 
@@ -165,10 +178,8 @@ describe("writer token budget: the verdict the guard gives", () => {
 
     expect(
       await withWriterBudget({ action: "allow" }, bash("npm test"), fs, ROOT),
-    ).toEqual(await writerBudgetHit(bash("npm test"), fs, ROOT));
-    expect(
-      await withWriterBudget({ action: "allow" }, bash("npm test"), fs, ROOT),
-    ).toMatchObject({ action: "block", rule: BUDGET_RULE });
+    ).toBe(BUDGET_BLOCK);
+    expect(block).toHaveBeenCalledWith(BUDGET_RULE, HANDOFF_MESSAGE);
   });
 
   it("lets an allowed call through under the handoff point", async () => {
@@ -188,7 +199,7 @@ describe("writer token budget: the verdict the guard gives", () => {
     atTokens(HANDOFF_TOKENS);
     expect(
       await withWriterBudget(ruleWarning, bash("npm test"), fs, ROOT),
-    ).toMatchObject({ action: "block", rule: BUDGET_RULE });
+    ).toBe(BUDGET_BLOCK);
   });
 });
 
@@ -205,6 +216,7 @@ describe("writer token budget: the handoff allowlist", () => {
     "node skills/bin/harness.mjs session report --outcome blocked --file .kore/report/handoff.md",
   ])("lets the handoff run `%s`", async (command) => {
     expect(await writerBudgetHit(bash(command), fs, ROOT)).toBeNull();
+    expect(block).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -216,9 +228,7 @@ describe("writer token budget: the handoff allowlist", () => {
     "git status $(whoami)",
     "node skills/bin/harness.mjs pr open --title x",
   ])("stops `%s` at the handoff point", async (command) => {
-    const hit = await writerBudgetHit(bash(command), fs, ROOT);
-
-    expect(hit).toMatchObject({ action: "block", rule: BUDGET_RULE });
+    expect(await writerBudgetHit(bash(command), fs, ROOT)).toBe(BUDGET_BLOCK);
   });
 
   it("lets a write under .kore/report through", async () => {
@@ -227,6 +237,7 @@ describe("writer token budget: the handoff allowlist", () => {
     });
 
     expect(await writerBudgetHit(write, fs, ROOT)).toBeNull();
+    expect(block).not.toHaveBeenCalled();
   });
 
   it("stops a write outside .kore/report, and a write that climbs out of it", async () => {
@@ -237,22 +248,13 @@ describe("writer token budget: the handoff allowlist", () => {
       file_path: "/w/.kore/report/../../a.ts",
     });
 
-    expect(await writerBudgetHit(source, fs, ROOT)).toMatchObject({
-      action: "block",
-      rule: BUDGET_RULE,
-    });
-    expect(await writerBudgetHit(climb, fs, ROOT)).toMatchObject({
-      action: "block",
-      rule: BUDGET_RULE,
-    });
+    expect(await writerBudgetHit(source, fs, ROOT)).toBe(BUDGET_BLOCK);
+    expect(await writerBudgetHit(climb, fs, ROOT)).toBe(BUDGET_BLOCK);
   });
 
   it("stops a read at the handoff point", async () => {
     const read = writerCall("Read", { file_path: "/w/AGENTS.md" });
 
-    expect(await writerBudgetHit(read, fs, ROOT)).toMatchObject({
-      action: "block",
-      rule: BUDGET_RULE,
-    });
+    expect(await writerBudgetHit(read, fs, ROOT)).toBe(BUDGET_BLOCK);
   });
 });
