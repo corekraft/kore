@@ -63,6 +63,22 @@
     label: "{{ item.name }}"
   when: k3s_kubelet_reserves | bool
 
+# The memory eviction floor replaces kubelet's own floor, so it must sit above the
+# default. The figure is read in MiB from its unit, and a floor at or below the
+# default is refused before the config is written.
+- name: Refuse an eviction floor at or below the kubelet default
+  ansible.builtin.assert:
+    that:
+      - "(k3s_kubelet.evictionHard.memory | regex_search('^[0-9]+') | int)
+        * ({'Ki': 0.0009765625, 'Mi': 1, 'Gi': 1024, 'Ti': 1048576}[k3s_kubelet.evictionHard.memory | regex_search('[A-Za-z]+$')])
+        > k3s_kubelet_default_memory_floor_mib"
+    fail_msg:
+      "cluster.kubelet.evictionHard.memory must be above kubelet's default
+      of {{ k3s_kubelet_default_memory_floor_mib }}Mi, which it replaces, in
+      infra/environments/vps/environment.yaml; choose a larger floor."
+    quiet: true
+  when: k3s_kubelet_reserves | bool
+
 - name: Configure k3s
   ansible.builtin.template:
     src: config.yaml.j2

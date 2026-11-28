@@ -266,7 +266,20 @@ export interface Environment {
     kubelet?: {
       kubeReserved?: { cpu?: string; memory?: string };
       systemReserved?: { cpu?: string; memory?: string };
-      evictionHard?: { memory?: string };
+      /** Every eviction signal the node enforces; the role writes them together (ADR 0152). */
+      evictionHard?: {
+        memory?: string;
+        nodefsAvailable?: string;
+        nodefsInodesFree?: string;
+        imagefsAvailable?: string;
+        imagefsInodesFree?: string;
+      };
+      /** Image garbage collection: start above the high percent, stop at the low one. */
+      imageGCHighThresholdPercent?: number;
+      imageGCLowThresholdPercent?: number;
+      /** Graceful node shutdown: the whole period, and the part kept for critical pods. */
+      shutdownGracePeriod?: string;
+      shutdownGracePeriodCriticalPods?: string;
     };
     /**
      * The disk the platform keeps back from `diskSize` for the kubelet and the
