@@ -1,6 +1,9 @@
 import type { Component, Repository } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 
+// The live token version an upgrade takes is a read of the cluster, so it is read with the other probes (ADR 0075).
+export { externalDnsSecretVersion } from "./external-dns-token.js";
+
 export function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }

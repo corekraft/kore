@@ -33,6 +33,11 @@
         "applies": ["local", "vps", "managed-example"]
       },
       {
+        "name": "prometheus-disk-alerts",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"]
+      },
+      {
         "name": "platform-organization-service-apis",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]
@@ -55,6 +60,18 @@
       },
       {
         "name": "suborg-network-policy",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"],
+        "requires": ["suborg-tenancy"]
+      },
+      {
+        "name": "suborg-delivery-project",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"],
+        "requires": ["suborg-tenancy", "platform-argocd-delivery"]
+      },
+      {
+        "name": "suborg-secret-store",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"],
         "requires": ["suborg-tenancy"]

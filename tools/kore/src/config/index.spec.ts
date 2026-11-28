@@ -167,6 +167,8 @@ const entryPoints = [
   "exemptionCheckMode",
   "exists",
   "expandVersions",
+  "externalDnsComponent",
+  "externalDnsSecretVersionArgs",
   "externalGatewayAcmeIssuersErrors",
   "featureEnabled",
   "featureHelmArgs",
@@ -247,6 +249,8 @@ const entryPoints = [
   "smtpSecretName",
   "smtpSecretNamespace",
   "startsAfterDelivery",
+  "suborgDeliveryArgs",
+  "suborgDeliveryProjectFlag",
   "trustedSigners",
   "validateRepository",
 ];

@@ -5,6 +5,7 @@ import {
 } from "../images/index.js";
 import { localDown, localUp, withHostResolver } from "../local/index.js";
 import {
+  applyBackupCredential,
   applyCloudflareTokens,
   applySmtpCredentials,
   installLocalTrust,
@@ -65,13 +66,32 @@ export async function secretsCommand(context: CommandContext): Promise<number> {
         print({ status: "applied", secret: "grafana-smtp" }, context.json);
         return 0;
       }
+      if (context.action === "backup") {
+        // The write-only credential is decrypted from its sops document and streamed on stdin, never printed.
+        const applied = await applyBackupCredential(context.repository, runner);
+        print(
+          applied === undefined
+            ? { status: "nothing-to-apply", flag: "database-backups" }
+            : { status: "applied", ...applied },
+          context.json,
+        );
+        return 0;
+      }
       if (context.action === "tokens") {
         // Each token is decrypted from its sops document and streamed on stdin, never printed.
         const secrets = await applyCloudflareTokens(context.repository, runner);
+        // external-dns reads its token through the pod-template marker that the platform apply reads (ADR 0075), so the apply is the next step.
+        const environment = context.repository.environment.name;
+        const next = secrets.some(({ consumer }) => consumer === "external-dns")
+          ? {
+              next: `run kore platform up --environment ${environment} so the external-dns release rolls onto the new token`,
+            }
+          : {};
         print(
           {
             status: secrets.length === 0 ? "nothing-to-apply" : "applied",
             secrets,
+            ...next,
           },
           context.json,
         );

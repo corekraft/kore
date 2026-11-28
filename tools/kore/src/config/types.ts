@@ -218,6 +218,16 @@ export interface BackupTargetDeclaration {
   kind: "interim" | "off-host";
 }
 
+/**
+ * The two gate facts the external Gateway check reads (ADR 0155): the overlay's target
+ * kind, and for each service of the environment whether it has data. Rendered into a
+ * ConfigMap only while database-backups is on.
+ */
+export interface BackupFacts {
+  targetKind: BackupTargetDeclaration["kind"];
+  services: Record<string, { hasData: boolean }>;
+}
+
 /** The backup declaration of an overlay: the target, the retention and the daily schedule (ADR 0155). */
 export interface BackupDeclaration {
   target: BackupTargetDeclaration;
@@ -501,6 +511,8 @@ export interface Repository {
    * touches the cluster (ADR 0043).
    */
   goldenPathDelivery?: GoldenPathDeliveryValues | undefined;
+  /** Composed from the git origin while suborg-delivery-project is on (issue 1553): the Kore repository URL each suborg AppProject admits as its source. */
+  suborgDelivery?: { repoURL: string } | undefined;
   /**
    * The age recipients `.sops.yaml` names for this environment's secrets, read
    * by `loadRepository`; undefined when the file has no creation rule for it
@@ -513,6 +525,11 @@ export interface Repository {
    * Services from here (plan 15, #1235).
    */
   registeredServices?: readonly string[] | undefined;
+  /**
+   * The gate facts for the external Gateway check, loaded only while database-backups
+   * is on and a backup target is declared (ADR 0155); undefined otherwise.
+   */
+  backupFacts?: BackupFacts | undefined;
   /**
    * The suborg names the Organization records of the environment give, in name
    * order, each a record that passes the checks; set by `loadRepository` whatever

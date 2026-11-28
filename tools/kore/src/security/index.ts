@@ -9,6 +9,8 @@ export { applySmtpCredentials, parseSmtpCredentials } from "./smtp-secret.js";
 export {
   activeTokenConsumers,
   applyCloudflareTokens,
+  cloudflareTokenChecksumAnnotation,
   cloudflareTokenSecretName,
 } from "./cloudflare-token.js";
 export { ensureLocalCaTrust, loadLocalCa } from "./local-ca-trust.js";
+export { applyBackupCredential } from "./backup-credentials.js";

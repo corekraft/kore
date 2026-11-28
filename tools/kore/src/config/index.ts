@@ -18,6 +18,10 @@ export {
 } from "./service-registrations.js";
 export { isLocalProvider } from "./provider.js";
 export {
+  externalDnsComponent,
+  externalDnsSecretVersionArgs,
+} from "./external-dns.js";
+export {
   absolute,
   componentVersion,
   expandVersions,
@@ -65,6 +69,7 @@ export {
   runTimeDomainErrors,
 } from "./platform-domain.js";
 export type { PlatformPlan } from "./platform-domain.js";
+export { suborgDeliveryArgs } from "./suborg-delivery-args.js";
 export {
   platformDomainOrigin,
   platformDomainVariable,
@@ -88,6 +93,7 @@ export {
 export type {
   ApprovedImage,
   ApprovedImageManifest,
+  BackupFacts,
   Catalog,
   Component,
   ComponentKind,
@@ -134,6 +140,7 @@ export {
   registryTailnetForwardFlag,
   revertKeepFlag,
   signinAwaitsPortal,
+  suborgDeliveryProjectFlag,
 } from "./features.js";
 export {
   chartDeliveryValues,
