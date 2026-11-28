@@ -87,7 +87,7 @@ repository root; `mise run kb-check` keeps this list complete.
   active: give every harness command a layered `--help` guide enforced by
   specs, split from plan 16. Read before changing the harness CLI's help.
 - [`infra/plans/18-product-lanes.md`](../infra/plans/18-product-lanes.md) —
-  proposed: one factory lane per product built from capabilities, a decision
+  proposed: one factory lane per product built from capabilities, two-way doors merging without the owner, evidence on every pull request, live proofs on kore-vps, a decision
   pipeline to the owner, dependency-shaped tickets, per-domain documents, and
   the draft product map. Read before changing how lanes plan or split work.
 
@@ -264,9 +264,11 @@ repository root; `mise run kb-check` keeps this list complete.
 - [`docs/decisions/0188-local-proof-clears-a-flag-for-every-non-local-environment.md`](decisions/0188-local-proof-clears-a-flag-for-every-non-local-environment.md) — Refines ADR 0077: the release gate clears a flag from local proof of activation and flagged runtime behaviour, for every non-local environment including production; evidence freshness decides when that proof is stale.
 - [`docs/decisions/0189-goal-check-decides-an-idea-s-outcome-from-observed-evidence.md`](decisions/0189-goal-check-decides-an-idea-s-outcome-from-observed-evidence.md) — Refines ADR 0079: goal check compares the idea's stated goal with evidence observed in the intended environment, never a merge, a closed ticket or a flag flip, and an inconclusive result ends pursuit.
 - [`docs/decisions/0190-lanes-are-products-built-from-capabilities.md`](decisions/0190-lanes-are-products-built-from-capabilities.md) — The factory runs one lane per product: a domain product is a domain found by grouping capabilities, and a cross-domain product owns only the integration of the domains it needs.
-- [`docs/decisions/0191-product-scope-and-architecture-reach-the-owner-as-researched-challenged-briefs.md`](decisions/0191-product-scope-and-architecture-reach-the-owner-as-researched-challenged-briefs.md) — Refines ADR 0120: product scope and architecture become reserved, and reach the owner only as a one-page brief that a domain researcher wrote and a challenger tested, sorted in one inbox by what each unblocks.
+- [`docs/decisions/0191-product-scope-and-architecture-reach-the-owner-as-researched-challenged-briefs.md`](decisions/0191-product-scope-and-architecture-reach-the-owner-as-researched-challenged-briefs.md) — Refines ADR 0120: two-way doors, checked by a test their author does not run, merge or take their default on silence and gather outcomes; one-way doors, including product scope and architecture, reach the owner only as a brief a domain researcher wrote and a challenger on another model tested.
 - [`docs/decisions/0192-work-is-shaped-as-decision-contract-flagged-implementation-live-proof-and-activation.md`](decisions/0192-work-is-shaped-as-decision-contract-flagged-implementation-live-proof-and-activation.md) — Every capability is planned as a fixed chain of shaped tickets with explicit blocked-by edges, including edges for shared files, so most tickets merge on unit proof and the ready queue sorts by what each item unblocks.
 - [`docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md`](decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md) — The repository moves from a single context to one folder per domain under docs/domains, with its ADRs physically moved there, so agents read by progressive disclosure.
+- [`docs/decisions/0194-live-proofs-run-on-kore-vps-top-outcomes-first.md`](decisions/0194-live-proofs-run-on-kore-vps-top-outcomes-first.md) — Refines ADR 0188: live proofs run on kore-vps away from the agents' load, rehearsed in CI first, two or three flags per bring-up, with proof slots and activation going first to the top-ranked outcomes.
+- [`docs/decisions/0195-every-pull-request-carries-evidence-tied-to-its-head-commit.md`](decisions/0195-every-pull-request-carries-evidence-tied-to-its-head-commit.md) — A pull request shows its change run, a diagram of what changed and the proofs of its guarantee, produced by CI or a tool for the head commit, and the judge refuses one without it; this evidence is what lets a two-way door merge without the owner.
 
 ## Proposed Decisions
 

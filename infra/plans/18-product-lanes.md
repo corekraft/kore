@@ -1,6 +1,6 @@
 ---
 status: active
-summary: Proposed, awaiting the owner. Reorganise the factory into one lane per product, each with its own backlog, researcher, challenger and judge, built on capabilities; decisions reach the owner only as researched, challenged briefs; work is shaped so its dependencies are visible; each domain carries its own charter, glossary and ADRs.
+summary: Proposed, awaiting the owner. Reorganise the factory into one lane per product built on capabilities, competing by computed priority; two-way-door changes merge without the owner and gather outcomes, and only one-way doors reach the owner as researched, challenged briefs; live proofs run on kore-vps, top outcomes first; every pull request carries evidence; each domain carries its own charter, glossary and ADRs.
 last-verified: 2026-11-28
 ---
 
@@ -48,11 +48,90 @@ This plan replaces topic lanes with **product lanes**, starting from
   under `docs/domains/<domain>/`. Agents read them by progressive disclosure:
   AGENTS.md, then the context map, then the domain charter, then its glossary
   and ADRs ([ADR 0193](../../docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md)).
-- **Product and architecture decisions go to the owner** as one-page briefs,
-  researched by the domain's researcher and challenged before they arrive
+- **Two-way doors do not wait for the owner.** A change that passes the
+  two-way-door test (below) merges once its evidence and checks pass, and the
+  platform gathers its outcome. A decision on a two-way door takes its
+  recommended default if the owner does not object by its stated date. The
+  owner reads a digest of what defaulted, not a queue.
+- **One-way doors go to the owner** as one-page briefs, researched by the
+  domain's researcher and challenged before they arrive
   ([ADR 0191](../../docs/decisions/0191-product-scope-and-architecture-reach-the-owner-as-researched-challenged-briefs.md)).
+- **Every pull request carries evidence** of what it does: the thing run, a
+  diagram of what changed, and proofs, each tied to the head commit
+  ([ADR 0195](../../docs/decisions/0195-every-pull-request-carries-evidence-tied-to-its-head-commit.md)).
 - **Parallelism comes from the plan.** The dependency graph decides how much
   can run at once; compute is provisioned to fit, not the other way round.
+
+## Coordination
+
+Settled with the owner on 2026-11-28, after two independent research reviews
+(organisation design, and flow and scheduling) and the owner's answers.
+
+### The two-way-door test
+
+A change or decision is a two-way door only if every one of these holds, and
+it is checked by something other than its author (a check or the challenger):
+
+- it is behind a flag that is off, or it is no-behaviour-change;
+- `git revert` undoes it completely: no data migration, no state left behind;
+- it has no external effect: nothing bought, published to public DNS, emailed
+  or issued as a credential;
+- it destroys nothing and supersedes no accepted ADR.
+
+Anything that fails one test is a one-way door and goes to the owner. A flag
+still turns on only after a recorded live proof; a default never replaces a
+proof.
+
+### Priority and competition
+
+- **The owner ranks capabilities and outcomes only,** each with a rough value
+  and time-criticality. That is the owner's one recurring product decision.
+- **Priority is computed, never set by a lane:** cost of delay (the value of
+  everything an item transitively unblocks, weighted by time-criticality)
+  divided by its remaining size. Items on the critical chain of the top outcome,
+  or gating three or more others, are _expedite_; the rest are _standard_.
+- **Products compete** for writers, reviews and merge slots by that computed
+  priority, and each product chooses what to spend its share on within its
+  own backlog.
+- **The end of the chain is focused:** live-proof slots and activation go
+  first to the one or two top-ranked outcomes, so something finishes while the
+  other products keep building behind flags.
+
+### Flow limits
+
+Limits sit on the slow stages, not on the number of agents:
+
+- at most 2 open pull requests per product;
+- at most about 4 approved but unlanded pull requests across all products;
+- flags merged dark but not yet proven held to about 1.5 times the weekly
+  proof capacity.
+
+A product at a limit spends its agents on unblocking: rehearsing proofs,
+merging main into its branches, reviewing. Landing goes through a merge
+queue, not by hand.
+
+### Live proofs on kore-vps
+
+Live proofs run on kore-vps, away from the agents' load
+([ADR 0194](../../docs/decisions/0194-live-proofs-run-on-kore-vps-top-outcomes-first.md)).
+A cheap rehearsal in CI comes first, so a doomed proof never takes the slot,
+and two or three independent flags are proven per cluster bring-up, each with
+its own recorded outcome. While nothing real runs on kore-vps that is safe;
+once something does, proofs move to a throwaway k3s on the host or a sandbox
+suborg.
+
+### Working ahead
+
+A product with no ready work has its researcher work ahead on its next
+decisions and plan. Anything prepared ahead is re-checked against main before
+it is acted on, and parked work keeps a written resume state, so a stateless
+agent returning days later neither repeats nor contradicts it.
+
+### Independence
+
+The challenger runs on a different model from the researcher, and a decision
+that reaches the owner also passes one challenger from outside the product.
+A domain judge and the principles review both pass a change.
 
 ## Draft Product Map
 
@@ -114,7 +193,16 @@ the open decisions below.
 ### Step 1: Flow Baseline
 
 Measure before changing anything, so the effect of each later step is an
-outcome, not an impression.
+outcome, not an impression. "Capabilities live per week" reads zero today, so
+progress is measured in two parts:
+
+- [ ] **The capability ladder:** every capability moves decided → contract
+      merged → built behind a flag → proven on kore-vps → live. Steps
+      climbed per week are counted overall and per product.
+- [ ] **Time to first live capability** of the first outcome, "ship an app from
+      push to flag-on", counted in days.
+- [ ] The share of changes merged as two-way doors, the share of decisions
+      closed by default, and how many of each were later reverted.
 
 - [ ] The GitHub poll records `issue.unlabelled` (`ledger/github-poll.ts`,
       `ledger/schema-kinds.ts`), with a stable id across re-polls.
@@ -148,8 +236,13 @@ outcome, not an impression.
       (#1923) in place.
 - [ ] An untagged `approve` or `reject` on a decision issue closes it and
       notes the issues it unblocks; a tagged one is ignored.
-- [ ] The challenger runs before a brief reaches the owner, and its strongest
-      counter-argument is part of the brief.
+- [ ] The two-way-door test is a check, not the author's claim. A decision
+      that passes it carries a default and a date and takes the default on
+      silence; one that fails it never defaults.
+- [ ] A digest of defaulted decisions and two-way-door merges, read when the
+      owner chooses, replaces a queue for them.
+- [ ] The challenger runs on a different model before a brief reaches the
+      owner, and its strongest counter-argument is part of the brief.
 - [ ] Seed batch: #2115 first, then kore-vps access for kore-agents, #1485,
       #1565 and #1594.
 
@@ -169,6 +262,13 @@ outcome, not an impression.
       cycles, and fails on a decision without a brief, an owner action with
       dependents, a ticket without a shape, an activation without a live-proof
       blocker, and two unblocked tickets sharing a file with no edge.
+- [ ] Every dependency edge says whether it is **needed to build** or **needed
+      to prove**. A build that only needs a contract proceeds against a stub
+      behind a flag; only its proof waits. #2115's eight dependents are the
+      first case.
+- [ ] A request between products carries a **contract test** at the boundary,
+      written by the requester and passing in the provider's lane before the
+      request closes.
 - [ ] A repo skill, `plan-feature`, builds a feature's whole chain and runs
       `graph-check` before anything is filed.
 - [ ] Trial on the backup domain: one decision (what makes a backup
@@ -218,25 +318,62 @@ verdict code, `write-adr` and four agent definitions hard-code
 ### Step 6: Product Lanes Run
 
 - [ ] [ADR 0190](../../docs/decisions/0190-lanes-are-products-built-from-capabilities.md)
-      is accepted by the owner.
+      and [ADR 0194](../../docs/decisions/0194-live-proofs-run-on-kore-vps-top-outcomes-first.md)
+      are accepted by the owner.
+- [ ] The owner ranks the outcomes and capabilities once; computed priority,
+      expedite and standard classes follow from it (see Coordination).
 - [ ] Each product has a standing lead only while it has ready work. Its
       researcher, challenger and judge are spawned on demand and load the
-      domain's documents; expertise lives in the documents, not in a
-      long-running session.
-- [ ] A domain judge checks the domain's invariants, glossary and ADRs, and
-      the existing `principles-review` checks AGENTS.md. Both must pass.
-- [ ] A lead with no ready work sets its researcher to work ahead on the
-      product's next decisions and plan, and lends its writers to busier
-      products.
-- [ ] Compute is provisioned to the planned parallelism (see the open
-      decisions), and kore-agents keeps leads, researchers and live proofs.
-- [ ] Live proofs are batched: several proof tasks per `kore local up`, in
-      quiet hours.
+      domain's documents; expertise lives in the documents.
+- [ ] The flow limits are enforced, and landing goes through a merge queue.
+- [ ] Live proofs move to kore-vps, rehearsed in CI first, top outcomes first,
+      two or three flags per bring-up.
+- [ ] Working ahead and resume state, as in Coordination.
 - [ ] The lanes relaunch as product lanes from the context map, staggered.
+
+### Step 7: Evidence on Every Pull Request
+
+[ADR 0195](../../docs/decisions/0195-every-pull-request-carries-evidence-tied-to-its-head-commit.md)
+makes evidence the reason a two-way door can merge without the owner.
+
+- [ ] A pull request body has an `## Evidence` section with three parts, sized
+      to the ticket's shape:
+  - **Run:** the change exercised, with its real output: the command or test
+    run, a rendered diff, or a screenshot.
+  - **Diagram:** what changed and where it sits, as Mermaid in the body,
+    before and after when the shape of a flow changes.
+  - **Proof:** the tests that assert the guarantee (named, and failing without
+    the change), and for a live-proof ticket the recorded outcome on kore-vps.
+- [ ] By shape: a contract shows a byte-identical render; an implementation
+      shows its tests and a run with the flag on in a scratch environment; a
+      live proof shows its recorded outcome; a decision links its brief.
+- [ ] Evidence is produced by CI or a tool and tied to the head commit; text
+      pasted by the author is not evidence. A new push makes old evidence
+      stale.
+- [ ] The judge refuses a pull request whose evidence is missing, stale or
+      does not match its shape.
+- [ ] The owner's digest links each merged change's evidence, so the owner can
+      look without being asked.
+
+## Decided by the Owner (2026-11-28)
+
+- Two-way doors merge without the owner and gather outcomes; decisions on a
+  two-way door take their default on silence. This reverses the earlier
+  proposal of no consent by silence.
+- Products compete for resources by computed priority.
+- The end of the chain is focused: proof slots and activation go to the top
+  one or two outcomes first.
+- Live proofs run on kore-vps.
+- Dependencies split into needed-to-build and needed-to-prove, with contract
+  tests between products.
+- Working ahead is wanted.
+- Progress is measured by the capability ladder and time to first live
+  capability, since no capability is finished yet.
+- Every pull request carries evidence: the thing run, a diagram and proofs.
 
 ## Open Decisions for the Owner
 
-Each has a recommendation; the owner decides.
+The domain questions are next, each with a recommendation:
 
 1. **The three merges** in the map: images (trust with supply), host
    (resilience with the vps host), and evidence with flag governance.
@@ -250,19 +387,11 @@ Each has a recommendation; the owner decides.
 5. **Mesh has no domain:** the scrape bypass (#2118, PR #2127) and ambient
    enrollment have no home. Recommend a small mesh and network-security
    domain, so the trade-off has one judge.
-6. **Where extra compute comes from:** unit tests and checks in CI, a second
-   or bigger host, writers as cloud sessions, or a mix. Recommend a mix: CI
-   first, then writers off kore-agents.
-7. **Whose challenger:** the domain's own, or one from another product.
-   Recommend a domain challenger plus one cross-product challenger for any
-   decision that reaches the owner, since a domain challenger shares the
-   researcher's assumptions.
-8. **Architecture, narrowly:** a new dependency or external service,
+6. **Architecture, narrowly:** a new dependency or external service,
    superseding an accepted ADR, or a change of who owns a resource. Recommend
-   this rather than "anything ADR-worthy", which would send the owner dozens
-   of refinements.
-9. **No consent by silence:** a default is never applied without a reply.
-   Recommend keeping it, with one `approve all` comment for a batch.
+   this rather than "anything ADR-worthy".
+7. **Where writer compute comes from,** now that proofs leave kore-agents:
+   recommend unit tests and checks in CI first, then writers off kore-agents.
 
 Decided by recommendation unless the owner objects: one maintenance window
 owned by Host and node (closing #1501); Signals and alerts owns the alert
@@ -273,14 +402,12 @@ reported for local and kore-vps separately.
 ## Next
 
 **Proposed (2026-11-28).** Nothing is built or moved. First action: the owner
-reads this plan and ADRs 0190 to 0193, answers the open decisions, and
-accepts or changes the ADRs. Step 1 can start before that, since it only adds
-measurement.
+answers the open domain decisions and accepts or changes ADRs 0190 to 0195.
+Step 1 can start before that, since it only adds measurement.
 
 ## Done When
 
-Every open item belongs to one product; each product runs as its own lane
-from its own documents; decisions reach the owner only as researched,
-challenged briefs in one inbox; and the flow constraint report shows the
-owner's decision wait and the slot wait both falling against the Step 1
-baseline.
+Every open item belongs to one product; the first outcome has a live
+capability; two-way doors merge on their evidence without the owner, and only
+one-way doors reach the owner as researched, challenged briefs; and the
+capability ladder climbs every week against the Step 1 baseline.

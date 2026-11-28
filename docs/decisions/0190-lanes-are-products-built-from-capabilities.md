@@ -33,6 +33,12 @@ split between `config/` and `delivery/`.
   the end-to-end contract, the glue, the end-to-end live proof and the
   activation. It never changes a domain's code; it files a capability request
   into the domain product's backlog and is blocked by it.
+- **The owner ranks outcomes and capabilities; priority is computed** from
+  that ranking, what each item unblocks and its size, never set by a lane.
+  Products compete for writers, reviews and merge slots by that priority.
+- **Limits sit on the slow stages,** not on the number of agents: open pull
+  requests per product, approved but unlanded pull requests, and unproven
+  dark flags. Landing goes through a merge queue.
 - **Parallelism comes from the plan.** The dependency graph sets how much can
   run at once, and compute is provisioned to fit.
 

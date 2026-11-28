@@ -1,6 +1,6 @@
 ---
 status: proposed
-summary: Refines ADR 0120: product scope and architecture become reserved, and reach the owner only as a one-page brief that a domain researcher wrote and a challenger tested, sorted in one inbox by what each unblocks.
+summary: Refines ADR 0120: two-way doors, checked by a test their author does not run, merge or take their default on silence and gather outcomes; one-way doors, including product scope and architecture, reach the owner only as a brief a domain researcher wrote and a challenger on another model tested.
 date: 2026-11-28
 last-verified: 2026-11-28
 ---
@@ -22,7 +22,16 @@ after agents have researched them.
 
 ## Decision
 
-- **Product scope and architecture are reserved.** Architecture means a new
+- **Two-way doors do not wait for the owner.** A change or decision is a
+  two-way door only if it is behind a flag that is off or changes no
+  behaviour, `git revert` undoes it completely, it has no external effect
+  (nothing bought, published, emailed or issued as a credential), and it
+  destroys nothing and supersedes no accepted ADR. A check or the challenger
+  decides, never the author. A two-way-door change merges once its evidence
+  passes ([ADR 0195](0195-every-pull-request-carries-evidence-tied-to-its-head-commit.md));
+  a two-way-door decision takes its recommended default on silence by its
+  stated date. The owner reads a digest of both.
+- **Product scope and architecture are reserved,** as one-way doors. Architecture means a new
   dependency or external service, superseding an accepted ADR, or a change of
   who owns a resource; a refinement of an ADR is not architecture.
 - **A decision is its own item,** `shape:decision`, and the build tickets it
@@ -30,12 +39,12 @@ after agents have researched them.
 - **It reaches the owner only as a brief:** question, options, evidence
   links, recommendation, reversibility, what it unblocks and the default if
   agreed. The domain's researcher writes it; a challenger, including one
-  from outside the domain, tests it, and its strongest counter-argument is
-  part of the brief.
+  from outside the domain, on a different model from the researcher
+  tests it, and its strongest counter-argument is part of the brief.
 - **One inbox,** the pinned owner-items issue, sorted by how many items each
   decision unblocks. An untagged reply is the owner's answer; a batch can be
   answered with one `approve all`.
-- **No consent by silence.** A default is never applied without a reply.
+- **A one-way door never defaults.** Without the owner's reply it waits.
 - **Owner actions found at planning time** (purchases, credentials) are filed
   as decisions before the work that needs them.
 
@@ -44,5 +53,8 @@ after agents have researched them.
 - Adding the two categories is a change to the reserved list, which ADR 0120
   reserves, so the owner activates it.
 - Every other routing choice stays with the advisor.
+- The owner chose default on silence for two-way doors on 2026-11-28,
+  reversing an earlier draft of this ADR, so that agents' time, not the
+  owner's attention, is what delivery spends.
 - The owner's decision wait is measured before and after (plan 18 Step 1),
   so the effect is an outcome, not an impression.

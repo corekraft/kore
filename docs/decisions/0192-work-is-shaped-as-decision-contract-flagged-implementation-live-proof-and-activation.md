@@ -25,6 +25,11 @@ is avoided by convention, not by the graph. On 2026-11-28 only 12 to 18 of
   the contract merges, then a live proof, then activation.
 - **One live proof per flag and environment,** not one per ticket, consistent
   with [ADR 0188](0188-local-proof-clears-a-flag-for-every-non-local-environment.md).
+- **Every dependency edge is needed-to-build or needed-to-prove.** A build
+  that needs only a contract proceeds against a stub behind a flag; only its
+  proof waits.
+- **A request between products carries a contract test** at the boundary,
+  written by the requester and passing in the provider before it closes.
 - **Every ticket carries a shape label** and a `## Files` section.
 - **Shared files are edges.** Two tickets that touch the same file get a
   GitHub blocked-by link labelled `edge:hot-file`.
