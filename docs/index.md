@@ -371,6 +371,8 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0092-merge-on-principles-verdict.md`](ideas/0092-merge-on-principles-verdict.md) — Implements ADR 0187 behind factory-merge: a head the principles review permits merges once required checks are green and the head is unchanged, with no judge pane.
 - [`docs/ideas/0093-flag-activate-accepts-clearance.md`](ideas/0093-flag-activate-accepts-clearance.md) — Implements ADR 0188: flag activate turns a flag on in any non-local environment from a recorded release gate clearance of local proof, and AGENTS.md's It just works rule is rewritten with it.
 - [`docs/ideas/0094-goal-check-records-outcome.md`](ideas/0094-goal-check-records-outcome.md) — Implements ADR 0189: goal check compares an idea's stated goal with evidence observed in its environment and records the result through outcome record.
+- [`docs/ideas/0095-platform-sync-window.md`](ideas/0095-platform-sync-window.md) — Deny Argo CD syncs during a maintenance hold, behind the platform-sync-window flag
+- [`docs/ideas/0096-release-recovery-argocd-refusal.md`](ideas/0096-release-recovery-argocd-refusal.md) — Refuse a Helm rollback of an Argo CD-owned release, behind the release-recovery-argocd-refusal flag
 
 ## Operations and Guides
 
