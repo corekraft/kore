@@ -316,6 +316,12 @@
         "neverRetire": true
       },
       {
+        "name": "k3s-kubelet-reserves",
+        "kind": "environment",
+        "applies": ["vps", "managed-example"],
+        "neverRetire": true
+      },
+      {
         "name": "registry-tailnet-forward",
         "kind": "environment",
         "applies": ["vps", "managed-example"],

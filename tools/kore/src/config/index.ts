@@ -18,6 +18,10 @@ export {
 } from "./service-registrations.js";
 export { isLocalProvider } from "./provider.js";
 export {
+  externalDnsComponent,
+  externalDnsSecretVersionArgs,
+} from "./external-dns.js";
+export {
   absolute,
   componentVersion,
   expandVersions,

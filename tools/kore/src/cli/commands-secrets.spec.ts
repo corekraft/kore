@@ -47,6 +47,29 @@ test("secrets tokens applies the token Secrets of the consumers that are on, as 
     {
       status: "applied",
       secrets: [{ consumer: "external-dns", namespace: "kore-external-dns" }],
+      next: "run kore platform up --environment vps so the external-dns release rolls onto the new token",
+    },
+    true,
+  );
+});
+
+test("secrets tokens names the platform apply as the next step only when the external-dns token was applied", async () => {
+  vi.mocked(applyCloudflareTokens).mockResolvedValue([
+    { consumer: "acme-dns01", namespace: "cert-manager" },
+  ]);
+  const context = fakeContext({
+    command: "secrets",
+    action: "tokens",
+    repository,
+    json: true,
+  });
+
+  expect(await secretsCommand(context)).toBe(0);
+
+  expect(print).toHaveBeenCalledWith(
+    {
+      status: "applied",
+      secrets: [{ consumer: "acme-dns01", namespace: "cert-manager" }],
     },
     true,
   );

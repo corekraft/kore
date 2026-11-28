@@ -80,10 +80,18 @@ export async function secretsCommand(context: CommandContext): Promise<number> {
       if (context.action === "tokens") {
         // Each token is decrypted from its sops document and streamed on stdin, never printed.
         const secrets = await applyCloudflareTokens(context.repository, runner);
+        // external-dns reads its token through the pod-template marker that the platform apply reads (ADR 0075), so the apply is the next step.
+        const environment = context.repository.environment.name;
+        const next = secrets.some(({ consumer }) => consumer === "external-dns")
+          ? {
+              next: `run kore platform up --environment ${environment} so the external-dns release rolls onto the new token`,
+            }
+          : {};
         print(
           {
             status: secrets.length === 0 ? "nothing-to-apply" : "applied",
             secrets,
+            ...next,
           },
           context.json,
         );
