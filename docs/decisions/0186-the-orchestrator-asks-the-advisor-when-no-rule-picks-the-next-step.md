@@ -5,7 +5,7 @@ date: 2026-11-23
 last-verified: 2026-11-23
 ---
 
-# ADR 0185: The orchestrator asks the advisor when no rule picks the next step
+# ADR 0186: The orchestrator asks the advisor when no rule picks the next step
 
 Source: [`infra/plans/11-agent-delivery-loop.md` § Step 6](../../infra/plans/11-agent-delivery-loop.md#step-6-orchestrator-and-concierge)
 

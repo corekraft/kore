@@ -8,4 +8,4 @@ date: 2026-11-24
 issue: https://github.com/corekraft/kore/issues/1989
 ---
 
-# Idea 0088: Release proof records the build it ran on
+# Idea 0089: Release proof records the build it ran on

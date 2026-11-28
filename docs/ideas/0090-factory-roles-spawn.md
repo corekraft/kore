@@ -8,4 +8,4 @@ date: 2026-11-24
 issue: https://github.com/corekraft/kore/issues/2019
 ---
 
-# Idea 0089: The factory roles start through session spawn with their own guards
+# Idea 0090: The factory roles start through session spawn with their own guards

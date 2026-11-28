@@ -8,4 +8,4 @@ date: 2026-11-24
 issue: https://github.com/corekraft/kore/issues/1988
 ---
 
-# Idea 0087: Writers stop below a 100K cumulative token budget
+# Idea 0088: Writers stop below a 100K cumulative token budget
