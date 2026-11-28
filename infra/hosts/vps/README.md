@@ -78,6 +78,23 @@ VM. The API answers on the tailnet only. `mise run vps-apply` writes the
 kubeconfig to `~/.kube/kore-vps.yaml` on your machine with the context
 `kore-vps`; it is a credential and never enters the repository.
 
+### Kubelet reserves
+
+While the `k3s-kubelet-reserves` flag is on in `infra/environments/vps/environment.yaml`
+(off until a live run and `harness flag activate`), the role writes the kubelet's
+settings into `/etc/rancher/k3s/config.yaml` as `kubelet-arg`, all from the
+overlay's `cluster.kubelet`: `kube-reserved` and `system-reserved`; one
+`eviction-hard` argument carrying every eviction signal the overlay sets
+(`memory.available`, `nodefs.available`, `nodefs.inodesFree`,
+`imagefs.available`, and `imagefs.inodesFree` when set), because setting it
+replaces kubelet's defaults; `image-gc-high-threshold` and
+`image-gc-low-threshold`; and `shutdown-grace-period` and
+`shutdown-grace-period-critical-pods`. The memory floor must sit above kubelet's
+default of 100Mi, and a run refuses one that does not. The figures are the
+measurement's (#1542) and the role holds none. With the flag on and a figure
+absent, the run stops before it writes the config and names each overlay field it
+lacks. A run with the flag off changes nothing here.
+
 ### Trusting the in-cluster registry
 
 k3s pulls from the in-cluster registry (`registry.address` in
