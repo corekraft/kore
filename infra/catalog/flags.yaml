@@ -321,6 +321,7 @@
         "applies": ["vps", "managed-example"],
         "neverRetire": true
       },
+      { "name": "k3s-upgrade-window", "kind": "feature", "applies": ["vps"] },
       {
         "name": "registry-tailnet-forward",
         "kind": "environment",

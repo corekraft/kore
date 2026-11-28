@@ -6,6 +6,7 @@ import { findRoot } from "../../src/config/index.js";
 
 // Docs: docs/decisions/0151-host-and-k3s-changes-follow-the-same-safety-patterns-and-run-in-a-maintenance-window.md
 // and docs/decisions/0156-the-box-is-rebuilt-from-git-ghcr-and-backups-under-a-recovery-hold.md
+// The flag's own proofs (off, on, the unparseable version) are in vps-k3s-upgrade-window-flag.spec.ts.
 
 async function readRoot(path: string): Promise<string> {
   const root = await findRoot();
@@ -52,13 +53,13 @@ test("the role holds no copy of the window: its defaults declare none, and its t
   assert.match(code(tasks), /k3s_maintenance_window\.hour_utc/);
 });
 
-test("the window's data is checked on every run before any host change, so a malformed window fails at once", async () => {
+test("the window's data is checked on every run with the flag on, before any host change, so a malformed window fails at once", async () => {
   const tasks = await readRole("tasks/main.yaml");
   const check = taskBlock(
     tasks,
     "Refuse a maintenance window the role cannot read",
   );
-  assert.doesNotMatch(check, /^ {2}when:/m);
+  assert.match(code(check), /^ {2}when: k3s_upgrade_window \| bool$/m);
   assert.match(check, /^ {6}- k3s_maintenance_window is defined$/m);
   assert.match(
     check,
@@ -71,25 +72,31 @@ test("the window's data is checked on every run before any host change, so a mal
   );
 });
 
-test("the installed version is read before any host change, and an install from nothing is not an upgrade", async () => {
+test("the installed version is read before any host change, for the window only, and an install from nothing is not an upgrade", async () => {
   const tasks = await readRole("tasks/main.yaml");
-  const read = taskBlock(tasks, "Read the installed k3s version");
-  assert.match(read, /^ {2}check_mode: false$/m);
-  assert.match(read, /^ {2}changed_when: false$/m);
+  const read = taskBlock(
+    tasks,
+    "Read the installed k3s version for the upgrade window",
+  );
+  assert.match(code(read), /^ {2}check_mode: false$/m);
+  assert.match(code(read), /^ {2}changed_when: false$/m);
+  assert.match(code(read), /^ {2}when: k3s_upgrade_window \| bool$/m);
   assert.equal(
     tasks.split("- name: Read the installed k3s version\n").length,
     2,
-    "the installed version is read once",
+    "the install's read is the only other read of the version",
   );
   assert.ok(
-    tasks.indexOf("- name: Read the installed k3s version\n") <
-      tasks.indexOf("- name: Read the k3s data volume\n"),
+    tasks.indexOf(
+      "- name: Read the installed k3s version for the upgrade window\n",
+    ) < tasks.indexOf("- name: Read the k3s data volume\n"),
   );
   const upgrade = taskBlock(tasks, "Note whether this run upgrades k3s");
   assert.match(
-    upgrade,
+    code(upgrade),
     /^ {4}k3s_upgrade: "\{\{ k3s_installed_version != '' and k3s_installed_version != k3s_version \}\}"$/m,
   );
+  assert.match(code(upgrade), /^ {2}when: k3s_upgrade_window \| bool$/m);
 });
 
 test("an upgrade outside the window is refused in check mode too, before any host change, and the refusal names the window and the override", async () => {
@@ -98,7 +105,10 @@ test("an upgrade outside the window is refused in check mode too, before any hos
     tasks,
     "Refuse a k3s upgrade outside the maintenance window",
   );
-  assert.match(refuse, /^ {2}when: k3s_upgrade \| bool$/m);
+  assert.match(
+    code(refuse),
+    /^ {2}when: k3s_upgrade_window \| bool and k3s_upgrade \| bool$/m,
+  );
   assert.match(
     refuse,
     /^ {6}- k3s_in_window \| bool or k3s_outside_window_override \| bool$/m,
@@ -110,8 +120,8 @@ test("an upgrade outside the window is refused in check mode too, before any hos
   assert.match(refuse, /unconfirmed/);
   assert.match(refuse, /-e k3s_outside_window_override=true/);
   const clock = taskBlock(tasks, "Read the host's UTC clock");
-  assert.match(clock, /^ {2}check_mode: false$/m);
-  assert.match(clock, /argv:\n {6}- date\n {6}- -u\n {6}- "\+%d %u %H"/);
+  assert.match(code(clock), /^ {2}check_mode: false$/m);
+  assert.match(code(clock), /argv:\n {6}- date\n {6}- -u\n {6}- "\+%d %u %H"/);
   const firstHostChange = tasks.indexOf("- name: Read the k3s data volume\n");
   assert.ok(
     tasks.indexOf(
@@ -148,8 +158,8 @@ test("the override is off by default, named, and printed when a run uses it to u
     "Say the k3s upgrade is an override outside the window",
   );
   assert.match(
-    say,
-    /^ {2}when: k3s_upgrade \| bool and not \(k3s_in_window \| bool\) and k3s_outside_window_override \| bool$/m,
+    code(say),
+    /^ {2}when: k3s_upgrade_window \| bool and k3s_upgrade \| bool and not \(k3s_in_window \| bool\) and k3s_outside_window_override \| bool$/m,
   );
   assert.match(say, /OVERRIDE/);
   assert.match(say, /k3s_outside_window_override/);
@@ -161,7 +171,10 @@ test("a pin that skips a minor version is refused before any host change, and no
     tasks,
     "Refuse a k3s jump of more than one minor version",
   );
-  assert.match(jump, /^ {2}when: k3s_upgrade \| bool$/m);
+  assert.match(
+    code(jump),
+    /^ {2}when: k3s_upgrade_window \| bool and k3s_upgrade \| bool$/m,
+  );
   assert.match(
     jump,
     /^ {6}- "k3s_version\.split\('\.'\)\[0\] == k3s_installed_version\.split\('\.'\)\[0\]"$/m,
@@ -182,16 +195,16 @@ test("the datastore snapshot is taken before the version change, and is skipped 
   const tasks = await readRole("tasks/main.yaml");
   const dir = taskBlock(tasks, "Create the k3s datastore snapshot directory");
   assert.match(
-    dir,
-    /^ {2}when: k3s_upgrade \| bool and not ansible_check_mode$/m,
+    code(dir),
+    /^ {2}when: k3s_upgrade_window \| bool and k3s_upgrade \| bool and not ansible_check_mode$/m,
   );
   const snapshot = taskBlock(
     tasks,
     "Snapshot the k3s datastore before the upgrade",
   );
   assert.match(
-    snapshot,
-    /^ {2}when: k3s_upgrade \| bool and not ansible_check_mode$/m,
+    code(snapshot),
+    /^ {2}when: k3s_upgrade_window \| bool and k3s_upgrade \| bool and not ansible_check_mode$/m,
   );
   assert.match(code(snapshot), /\/usr\/bin\/python3/);
   assert.match(code(snapshot), /sqlite3\.connect\(sys\.argv\[1\]\)/);
@@ -234,18 +247,22 @@ test("no task drains or cordons the node, and k3s restarts in place through its 
 test("a run with no k3s upgrade changes nothing new: both reads say changed=0, and each task that changes the host runs only for an upgrade", async () => {
   const tasks = await readRole("tasks/main.yaml");
   for (const name of [
-    "Read the installed k3s version",
+    "Read the installed k3s version for the upgrade window",
     "Read the host's UTC clock",
   ]) {
-    assert.match(taskBlock(tasks, name), /^ {2}changed_when: false$/m, name);
+    assert.match(
+      code(taskBlock(tasks, name)),
+      /^ {2}changed_when: false$/m,
+      name,
+    );
   }
   for (const name of [
     "Create the k3s datastore snapshot directory",
     "Snapshot the k3s datastore before the upgrade",
   ]) {
     assert.match(
-      taskBlock(tasks, name),
-      /^ {2}when: k3s_upgrade \| bool/m,
+      code(taskBlock(tasks, name)),
+      /^ {2}when: k3s_upgrade_window \| bool and k3s_upgrade \| bool/m,
       name,
     );
   }
@@ -254,8 +271,8 @@ test("a run with no k3s upgrade changes nothing new: both reads say changed=0, a
     "Refuse a k3s upgrade outside the maintenance window",
   ]) {
     assert.match(
-      taskBlock(tasks, name),
-      /^ {2}when: k3s_upgrade \| bool$/m,
+      code(taskBlock(tasks, name)),
+      /^ {2}when: k3s_upgrade_window \| bool and k3s_upgrade \| bool$/m,
       name,
     );
   }

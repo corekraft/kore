@@ -28,6 +28,10 @@ k3s_weekday_numbers:
   saturday: 6
   sunday: 7
 
+# Where the k3s installer puts the binary. The window checks look for it here: a binary
+# that prints a version the pattern cannot read stops the run, rather than hiding it.
+k3s_binary_path: /usr/local/bin/k3s
+
 # One run may upgrade or roll back k3s outside the window by naming this. The playbook
 # prints that it is used. It never covers a jump of more than one minor version.
 k3s_outside_window_override: false
@@ -94,6 +98,11 @@ k3s_kubelet_default_memory_floor_mib: 100
 # live run and harness flag activate), the config carries no kubelet reserve and
 # a run changes nothing for it.
 k3s_kubelet_reserves: "{{ k3s_vps_environment.features['k3s-kubelet-reserves'] | default(false) }}"
+
+# Dark launch: with the overlay's k3s-upgrade-window flag off (it is, until the owner
+# confirms the window and a check-mode run on kore-vps is recorded), the role runs none
+# of the window's checks and a run changes nothing for them.
+k3s_upgrade_window: "{{ k3s_vps_environment.features['k3s-upgrade-window'] | default(false) }}"
 
 # The in-cluster registry's address. It is a ClusterIP, so the node's
 # containerd reaches it and the CA below is the only trust it needs.
