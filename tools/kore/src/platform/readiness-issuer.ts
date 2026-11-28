@@ -10,13 +10,14 @@ export { foreignCertificateResources } from "./foreign-certificate.js";
 // cert-manager keeps ClusterIssuer CA Secrets in its cluster resource namespace.
 const CA_SECRET_NAMESPACE = "cert-manager";
 const NOT_FOUND = /NotFound|not found/i;
-const TIMED_OUT = /timed out waiting/i;
 
 /**
- * Throws the named failure of a foreign name's Certificate that timed out, its cause and
- * the owner's fix in place of a bare timeout (ADR 0157, issue 1678). Returns for any other
- * error, a platform Certificate's or an unreachable cluster's, so the caller rethrows that
- * error as it was.
+ * Throws the named failure of a foreign name's Certificate whose wait failed, its cause and
+ * the owner's fix in place of a bare timeout (ADR 0157, issue 1678). Any failed wait on a
+ * foreign Certificate counts as unproven, never matched on kubectl's text: `platform up`
+ * waits with capture off, so its error carries none. Returns for a platform Certificate, and
+ * when the challenge cannot be read either (an unreachable cluster), so the caller rethrows
+ * the wait's own error as it was.
  */
 export async function namedForeignFailure(
   context: {
@@ -25,23 +26,22 @@ export async function namedForeignFailure(
     base: string[];
   },
   resource: string,
-  error: unknown,
 ): Promise<void> {
-  if (
-    !resource.startsWith(foreignCertificatePrefix) ||
-    !(error instanceof Error) ||
-    !TIMED_OUT.test(error.message)
-  ) {
+  if (!resource.startsWith(foreignCertificatePrefix)) {
     return;
   }
-  throw new Error(
-    await foreignCertificateFailure(
+  let named: string;
+  try {
+    named = await foreignCertificateFailure(
       context.runner,
       context.base,
       resource,
       context.repository.foreignNames ?? [],
-    ),
-  );
+    );
+  } catch {
+    return;
+  }
+  throw new Error(named);
 }
 
 /** The actionable fix for a missing issuer, CA Secret, or issued TLS Secret. */

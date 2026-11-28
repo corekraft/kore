@@ -212,7 +212,7 @@ function checkFor(context: Context, resource: string): Check {
           resource,
         );
         await wait.run(timeout).catch(async (error: unknown) => {
-          await namedForeignFailure(context, resource, error);
+          await namedForeignFailure(context, resource);
           throw error;
         });
       },
