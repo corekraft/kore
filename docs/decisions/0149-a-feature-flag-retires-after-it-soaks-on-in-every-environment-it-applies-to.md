@@ -30,3 +30,14 @@ Flags that stay on everywhere keep their off path, its tests and the conditional
 ## Open owner decisions
 
 - **The soak length.** The record gives none and no ADR or plan sets one. Proposal: 14 days. Nothing depends on it before `horizon:then`.
+
+## Refinement 2026-11-28: how `flag retire` reads the eligibility rule
+
+Source: [issue #1502](https://github.com/corekraft/kore/issues/1502), built in [PR #2093](https://github.com/corekraft/kore/pull/2093).
+
+Building the tool fixed three readings of the eligibility rule above.
+
+- **Any revert since the latest activation stands in for the per-flag "no revert and no flag-off event" check, and fails closed.** The ledger has no kind that records a flag being turned off, and its revert kinds (`main.revert`, `harness-change-reverted`) do not say which flag a revert touched. So the per-flag check cannot be read as written. Any `main.revert` or `harness-change-reverted` event at or after the latest `flag.activated` refuses the retirement. Why: refusing on a revert that may not concern the flag costs at most one more soak, while missing one that does would make a rolled-back flag permanent. The gap: a flag turned off by hand records no event, so an off spell inside the window goes unseen. Only the check that the flag is on in each overlay at retirement time sees it. Closing that gap, for example with a flag-off ledger kind, is left to the owner.
+- **"Every environment its entry lists" means `applies` minus `notApplicable`** ([ADR 0148](0148-a-flag-manifest-declares-each-flags-kind-environments-and-prerequisites.md)). Why: a not-applicable environment keeps the flag false by design and refuses to turn it on. Counting it would make the flag never eligible.
+- **The soak length is configuration in `.claude/harness.json` as `retireSoakDays`,** a whole number of days, at least 0, read through `flow/cost-config.ts`, the parser that owns that file. A config without it refuses the retirement; no length is assumed in code. The value is the proposed 14 days, and the length is still the open owner decision above. Why: the length is an open decision, so it cannot be fixed in code. It is not in `infra/catalog/flags.yaml` because the precheck treats catalog paths as cluster-facing. The harness config is tooling ([ADR 0099](0099-the-judge-precheck-treats-developer-tooling-as-no-behaviour-change.md)).
+- **The soak clock starts at the latest `flag.activated` event** across the environments the flag applies to. Why: `harness flag activate` is the only way a flag turns on, and that event is its record. Taking the latest one means every environment has soaked the full length.
