@@ -1,6 +1,6 @@
 ---
 status: proposed
-summary: A pull request shows its change run, a diagram of what changed and the proofs of its guarantee, produced by CI or a tool for the head commit, and the judge refuses one without it; this evidence is what lets a two-way door merge without the owner.
+summary: A pull request shows its change run, a diagram of what changed and the proofs of its guarantee, produced by a tool run locally for the head commit, and the judge refuses one without it; this evidence is what lets a two-way door merge without the owner.
 date: 2026-11-28
 last-verified: 2026-11-28
 ---
@@ -28,7 +28,8 @@ readiness, and a self-report is not proof.
 - **By shape:** a contract shows a byte-identical render; an implementation
   its tests and a run with the flag on in a scratch environment; a live proof
   its recorded outcome; a decision its brief.
-- **Evidence is produced by CI or a tool for the head commit.** Text the author
+- **Evidence is produced by a tool run locally for the head commit,** not by
+  paid CI. Text the author
   pastes is not evidence, and a new push makes old evidence stale.
 - **The judge refuses** a pull request whose evidence is missing, stale or
   does not match its shape.

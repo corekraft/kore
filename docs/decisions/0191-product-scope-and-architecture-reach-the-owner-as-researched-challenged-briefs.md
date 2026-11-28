@@ -31,6 +31,12 @@ after agents have researched them.
   passes ([ADR 0195](0195-every-pull-request-carries-evidence-tied-to-its-head-commit.md));
   a two-way-door decision takes its recommended default on silence by its
   stated date. The owner reads a digest of both.
+- **A one-way door is first researched into a two-way door.** The researcher
+  looks for a flag, a split of the irreversible core from a reversible part, a
+  staged step (a dry run, a shadow, a sandbox), a reversible alternative, or
+  the smallest reversible first step. If one works, the work takes the
+  two-way path; only what stays irreversible reaches the owner, and the brief
+  says what was tried.
 - **Product scope and architecture are reserved,** as one-way doors. Architecture means a new
   dependency or external service, superseding an accepted ADR, or a change of
   who owns a resource; a refinement of an ADR is not architecture.

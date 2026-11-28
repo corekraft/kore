@@ -1,6 +1,6 @@
 ---
 status: proposed
-summary: Refines ADR 0188: live proofs run on kore-vps away from the agents' load, rehearsed in CI first, two or three flags per bring-up, with proof slots and activation going first to the top-ranked outcomes.
+summary: Refines ADR 0188: live proofs run on kore-vps away from the agents' load, rehearsed locally first (never live), two or three flags per bring-up, with proof slots and activation going first to the top-ranked outcomes.
 date: 2026-11-28
 last-verified: 2026-11-28
 ---
@@ -22,8 +22,11 @@ place where proof is gathered.
 ## Decision
 
 - **Live proofs run on kore-vps,** never on the host the agents run on.
-- **A cheap rehearsal in CI comes first,** so a proof that would fail never
-  takes the slot.
+- **A cheap local rehearsal comes first:** unit and integration tests and
+  rendering on the agents' host, so a proof that would fail never takes the
+  slot. Nothing runs live on the agents' host, and CI, which is paid, is not
+  used for rehearsal.
+- **Only live runs go to kore-vps.**
 - **Two or three independent flags are proven per cluster bring-up,** each
   with its own recorded outcome; on a failure they are re-run one at a time.
 - **Proof slots and activation go first to the one or two top-ranked

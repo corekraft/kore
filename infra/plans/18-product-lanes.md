@@ -53,8 +53,16 @@ This plan replaces topic lanes with **product lanes**, starting from
   platform gathers its outcome. A decision on a two-way door takes its
   recommended default if the owner does not object by its stated date. The
   owner reads a digest of what defaulted, not a queue.
-- **One-way doors go to the owner** as one-page briefs, researched by the
-  domain's researcher and challenged before they arrive
+- **A one-way door is first researched into a two-way door.** Before it
+  reaches the owner, the researcher looks for a way to make it reversible:
+  put it behind a flag, split the irreversible core from a reversible part,
+  stage it (a dry run, a shadow, a sandbox suborg), choose a reversible
+  alternative, or take the smallest reversible step first (a trial or a short
+  commitment). If one works, the work takes the two-way path.
+- **Only what stays a one-way door goes to the owner,** as a one-page brief
+  that says what was tried to make it reversible and why only this core
+  remains, researched by the domain's researcher and challenged before it
+  arrives
   ([ADR 0191](../../docs/decisions/0191-product-scope-and-architecture-reach-the-owner-as-researched-challenged-briefs.md)).
 - **Every pull request carries evidence** of what it does: the thing run, a
   diagram of what changed, and proofs, each tied to the head commit
@@ -114,7 +122,9 @@ queue, not by hand.
 
 Live proofs run on kore-vps, away from the agents' load
 ([ADR 0194](../../docs/decisions/0194-live-proofs-run-on-kore-vps-top-outcomes-first.md)).
-A cheap rehearsal in CI comes first, so a doomed proof never takes the slot,
+A cheap local rehearsal comes first (unit and integration tests and rendering
+on the agents' host, never a live run there), so a doomed proof never takes
+the slot,
 and two or three independent flags are proven per cluster bring-up, each with
 its own recorded outcome. While nothing real runs on kore-vps that is safe;
 once something does, proofs move to a throwaway k3s on the host or a sandbox
@@ -236,6 +246,10 @@ progress is measured in two parts:
       (#1923) in place.
 - [ ] An untagged `approve` or `reject` on a decision issue closes it and
       notes the issues it unblocks; a tagged one is ignored.
+- [ ] A decision that fails the two-way-door test goes back to the researcher
+      first, to find a flag, a split, a staged step or a reversible
+      alternative that makes it pass. Only what still fails reaches the owner,
+      and its brief says what was tried.
 - [ ] The two-way-door test is a check, not the author's claim. A decision
       that passes it carries a default and a date and takes the default on
       silence; one that fails it never defaults.
@@ -326,7 +340,7 @@ verdict code, `write-adr` and four agent definitions hard-code
       researcher, challenger and judge are spawned on demand and load the
       domain's documents; expertise lives in the documents.
 - [ ] The flow limits are enforced, and landing goes through a merge queue.
-- [ ] Live proofs move to kore-vps, rehearsed in CI first, top outcomes first,
+- [ ] Live proofs move to kore-vps, rehearsed locally first, top outcomes first,
       two or three flags per bring-up.
 - [ ] Working ahead and resume state, as in Coordination.
 - [ ] The lanes relaunch as product lanes from the context map, staggered.
@@ -347,7 +361,7 @@ makes evidence the reason a two-way door can merge without the owner.
 - [ ] By shape: a contract shows a byte-identical render; an implementation
       shows its tests and a run with the flag on in a scratch environment; a
       live proof shows its recorded outcome; a decision links its brief.
-- [ ] Evidence is produced by CI or a tool and tied to the head commit; text
+- [ ] Evidence is produced by a tool run locally against the head commit; text
       pasted by the author is not evidence. A new push makes old evidence
       stale.
 - [ ] The judge refuses a pull request whose evidence is missing, stale or
@@ -384,8 +398,11 @@ makes evidence the reason a two-way door can merge without the owner.
   requests against it.
 - Architecture means a new dependency or external service, superseding an
   accepted ADR, or a change of who owns a resource.
-- Writer compute: unit tests and checks move to CI first, then writers move off
-  kore-agents.
+- Tests run locally, not in CI, which is paid: unit and integration tests,
+  checks and rendering run on the agents' hosts, and only live runs go to
+  kore-vps. Writers move off kore-agents if it runs out of room.
+- A one-way door is first researched for a way to make it a two-way door
+  before it reaches the owner.
 - Also as recommended: one maintenance window owned by Host and node (closing
   #1501); Signals and alerts owns the alert contract; Secrets owns token
   rotation; the golden-path kit is its own domain; #1556 lands before #1568;
