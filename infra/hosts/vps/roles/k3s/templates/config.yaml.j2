@@ -10,3 +10,15 @@ tls-san:
   - {{ inventory_hostname }}
   - {{ ansible_facts['tailscale0']['ipv4']['address'] }}
 secrets-encryption: true
+{% if k3s_kubelet_reserves | bool %}
+# The kubelet keeps its reserves for the node's own processes, evicts before the
+# node runs out, collects images and shuts down gracefully (ADR 0152).
+kubelet-arg:
+  - "kube-reserved=cpu={{ k3s_kubelet.kubeReserved.cpu }},memory={{ k3s_kubelet.kubeReserved.memory }}"
+  - "system-reserved=cpu={{ k3s_kubelet.systemReserved.cpu }},memory={{ k3s_kubelet.systemReserved.memory }}"
+  - "eviction-hard={% for item in k3s_kubelet_eviction if item.value | string | length > 0 %}{{ item.signal }}<{{ item.value }}{% if not loop.last %},{% endif %}{% endfor %}"
+  - "image-gc-high-threshold={{ k3s_kubelet.imageGCHighThresholdPercent }}"
+  - "image-gc-low-threshold={{ k3s_kubelet.imageGCLowThresholdPercent }}"
+  - "shutdown-grace-period={{ k3s_kubelet.shutdownGracePeriod }}"
+  - "shutdown-grace-period-critical-pods={{ k3s_kubelet.shutdownGracePeriodCriticalPods }}"
+{% endif %}
