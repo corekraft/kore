@@ -41,6 +41,18 @@ function fakeFs(fails: (path: string, content: string) => string | undefined) {
 }
 
 const NO_FAILURE = () => undefined;
+
+/** The FlagError a run is refused with; fails the test when it settles any other way. */
+async function refusalOf(run: Promise<unknown>): Promise<FlagError> {
+  const thrown = await run.then(
+    () => undefined,
+    (error: unknown) => error,
+  );
+  if (!(thrown instanceof FlagError)) {
+    throw new Error(`expected a FlagError refusal, got ${String(thrown)}`);
+  }
+  return thrown;
+}
 const MANIFEST_WRITE_FAILS = (path: string, content: string) =>
   path === `${BASE}/${MANIFEST}` && content === "MANIFEST WITHOUT"
     ? "EIO: disk full"
@@ -108,14 +120,13 @@ describe("writeEditsThen when the commit refuses after the writes", () => {
       content === "MANIFEST BEFORE" ? "EACCES: permission denied" : undefined,
     );
     const bug = new TypeError("Cannot read properties of undefined");
-    const thrown = await writeEditsThen(fs, BASE, EDITS, () =>
-      Promise.reject(bug),
-    ).catch((error: unknown) => error);
-    expect(thrown).toBeInstanceOf(FlagError);
-    expect((thrown as FlagError).message).toBe(
+    const thrown = await refusalOf(
+      writeEditsThen(fs, BASE, EDITS, () => Promise.reject(bug)),
+    );
+    expect(thrown.message).toBe(
       `The retirement failed: Cannot read properties of undefined. Putting back ${MANIFEST} (EACCES: permission denied) also failed, so those files still hold the retirement's edit: restore their original text by hand, then rerun.`,
     );
-    expect((thrown as FlagError).cause).toBe(bug);
+    expect(thrown.cause).toBe(bug);
   });
 });
 
@@ -123,14 +134,11 @@ describe("writeEditsThen when a write fails partway", () => {
   it("does not run the commit, puts back the file that failed and the one before it, and names the cause", async () => {
     const { fs, writeFile } = fakeFs(MANIFEST_WRITE_FAILS);
     const commit = vi.fn(() => Promise.resolve("PRINTED"));
-    const thrown = await writeEditsThen(fs, BASE, EDITS, commit).catch(
-      (error: unknown) => error,
-    );
-    expect(thrown).toBeInstanceOf(FlagError);
-    expect((thrown as FlagError).message).toBe(
+    const thrown = await refusalOf(writeEditsThen(fs, BASE, EDITS, commit));
+    expect(thrown.message).toBe(
       "The retirement failed: EIO: disk full. Every file was put back, so nothing changed: fix the cause, then rerun.",
     );
-    expect((thrown as FlagError).cause).toEqual(new Error("EIO: disk full"));
+    expect(thrown.cause).toEqual(new Error("EIO: disk full"));
     expect(commit).not.toHaveBeenCalled();
     expect(writeFile).toHaveBeenCalledWith(
       `${BASE}/${OVERLAY}`,
@@ -160,7 +168,7 @@ describe("writeEditsThen when a write fails partway", () => {
 
 describe("retiredEvent", () => {
   const AT = new Date("2026-11-20T00:00:00.000Z");
-  const EVENT = {
+  const EVENT: Extract<ReturnType<typeof parseEvent>, { ok: true }>["event"] = {
     source: "claude",
     kind: "flag.retired",
     occurredAt: "2026-11-20T00:00:00.000Z",
@@ -168,10 +176,7 @@ describe("retiredEvent", () => {
   };
 
   it("builds the flag.retired event for the flag at the given time, checked as caller input by the ledger's rules", () => {
-    vi.mocked(parseEvent).mockReturnValue({
-      ok: true,
-      event: EVENT,
-    } as ReturnType<typeof parseEvent>);
+    vi.mocked(parseEvent).mockReturnValue({ ok: true, event: EVENT });
     expect(retiredEvent("suborg-tenancy", AT)).toEqual(EVENT);
     expect(parseEvent).toHaveBeenCalledWith(EVENT, "input");
   });

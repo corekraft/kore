@@ -85,9 +85,14 @@ const retireContext = (overrides: Partial<CommandContext> = {}) =>
 
 /** The refusal a run throws; the guard that prints it and exits 1 is mocked to pass it through. */
 async function refusal(context: CommandContext): Promise<string> {
-  const thrown = await retire.run(context).catch((error: unknown) => error);
-  expect(thrown).toBeInstanceOf(FlagError);
-  return (thrown as FlagError).message;
+  const thrown = await retire.run(context).then(
+    () => undefined,
+    (error: unknown) => error,
+  );
+  if (!(thrown instanceof FlagError)) {
+    throw new Error(`expected a FlagError refusal, got ${String(thrown)}`);
+  }
+  return thrown.message;
 }
 
 const facts = (): RetireFacts => ({
