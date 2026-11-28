@@ -23,9 +23,22 @@ function merge(base: Json, layer: Json): Json {
   return out;
 }
 
-/** The values Helm renders a vps component with: the catalog file, then the vps overlay files, in order. */
-async function vpsRender(name: string): Promise<Json> {
-  const repository = await loadRepository("vps");
+/**
+ * The values Helm renders a vps component with: the catalog file, then the vps overlay files, in order.
+ * A flag given in `features` overrides the overlay's own value for this render only.
+ */
+async function vpsRender(
+  name: string,
+  features: Record<string, boolean> = {},
+): Promise<Json> {
+  const base = await loadRepository("vps");
+  const repository = {
+    ...base,
+    environment: {
+      ...base.environment,
+      features: { ...base.environment.features, ...features },
+    },
+  };
   const component = repository.catalog.components.find(
     (candidate) => candidate.name === name,
   );
@@ -55,36 +68,52 @@ test("the vps Prometheus render scrapes both collector ports, the exporter and t
   ]);
 });
 
-test("the vps Prometheus render loads the platform rule file from the kore-prometheus-rules mount", async () => {
-  const prometheus = await vpsRender("prometheus");
-  assert.ok(
-    prometheus["serverFiles"]["prometheus.yml"]["rule_files"].includes(
-      "/etc/kore/rules/platform.yaml",
-    ),
+const platformRuleFiles = [
+  "/etc/config/recording_rules.yml",
+  "/etc/config/alerting_rules.yml",
+  "/etc/kore/rules/platform.yaml",
+  "/etc/kore/rules/services.yaml",
+];
+
+const platformMount = {
+  name: "kore-prometheus-rules",
+  mountPath: "/etc/kore/rules",
+  configMap: "kore-prometheus-rules",
+  readOnly: true,
+};
+
+const diskMount = {
+  name: "kore-prometheus-disk-rules",
+  mountPath: "/etc/kore/disk-rules",
+  configMap: "kore-prometheus-disk-rules",
+  readOnly: true,
+};
+
+test("with prometheus-disk-alerts off the vps Prometheus render loads only the platform rule files, from the kore-prometheus-rules mount alone", async () => {
+  const prometheus = await vpsRender("prometheus", {
+    "prometheus-disk-alerts": false,
+  });
+  assert.deepEqual(
+    prometheus["serverFiles"]["prometheus.yml"]["rule_files"],
+    platformRuleFiles,
   );
   assert.deepEqual(prometheus["server"]["extraConfigmapMounts"], [
-    {
-      name: "kore-prometheus-rules",
-      mountPath: "/etc/kore/rules",
-      configMap: "kore-prometheus-rules",
-      readOnly: true,
-    },
-    {
-      name: "kore-prometheus-disk-rules",
-      mountPath: "/etc/kore/disk-rules",
-      configMap: "kore-prometheus-disk-rules",
-      readOnly: true,
-    },
+    platformMount,
   ]);
 });
 
-test("the vps Prometheus render loads the disk rule file from its own mount, so the disk alerts reach vps and no other environment", async () => {
-  const prometheus = await vpsRender("prometheus");
-  assert.ok(
-    prometheus["serverFiles"]["prometheus.yml"]["rule_files"].includes(
-      "/etc/kore/disk-rules/disk.yaml",
-    ),
-  );
+test("with prometheus-disk-alerts on the vps Prometheus render loads the disk rule file from its own mount, after the platform rule files", async () => {
+  const prometheus = await vpsRender("prometheus", {
+    "prometheus-disk-alerts": true,
+  });
+  assert.deepEqual(prometheus["serverFiles"]["prometheus.yml"]["rule_files"], [
+    ...platformRuleFiles,
+    "/etc/kore/disk-rules/disk.yaml",
+  ]);
+  assert.deepEqual(prometheus["server"]["extraConfigmapMounts"], [
+    platformMount,
+    diskMount,
+  ]);
 });
 
 test("the vps Prometheus render keeps metrics 15 days inside a size limit of 80 percent of a 20 GiB volume", async () => {

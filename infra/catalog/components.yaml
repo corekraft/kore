@@ -576,7 +576,9 @@
             "configmap/kore-prometheus-rules",
             "configmap/kore-prometheus-disk-rules",
             "configmap/kore-grafana-dashboards"
-          ]
+          ],
+        "readinessFlags":
+          { "configmap/kore-prometheus-disk-rules": "prometheus-disk-alerts" }
       },
       {
         "name": "prometheus",
@@ -595,7 +597,11 @@
           ],
         "timeout": "15m",
         "readiness": ["deployment/prometheus-server"],
-        "values": ["infra/environments/common/values/prometheus.yaml"]
+        "values": ["infra/environments/common/values/prometheus.yaml"],
+        "valuesFlags":
+          {
+            "infra/environments/vps/values/prometheus-disk-alerts.yaml": "prometheus-disk-alerts"
+          }
       },
       {
         "name": "loki",

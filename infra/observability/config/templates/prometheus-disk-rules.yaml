@@ -16,7 +16,12 @@ free ratio across the node's block devices, so it includes the filesystem that h
 /var/lib/rancher and is never looser than that filesystem alone.
 
 Thresholds are chart values in percent (values.yaml, disk); the rules compare ratios.
+
+Behind the prometheus-disk-alerts flag, which the environment's features reach this local chart
+as: with the flag off the template renders nothing, so no ConfigMap, no free-space series and
+no rule file.
 */ -}}
+{{- if index (.Values.features | default dict) "prometheus-disk-alerts" }}
 {{- $fill := divf .Values.disk.volumeFillPercent 100 }}
 {{- $critical := divf .Values.disk.nodeFilesystemCriticalPercent 100 }}
 {{- $records := list
@@ -36,3 +41,4 @@ metadata:
 data:
   disk.yaml: |
 {{ dict "groups" $groups | toPrettyJson | indent 4 }}
+{{- end }}

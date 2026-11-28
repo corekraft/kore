@@ -13,6 +13,9 @@ const run = promisify(execFile);
 
 type Json = Record<string, any>; // oxlint-disable-line typescript/no-explicit-any
 
+/** The flag that puts the disk rules, their free-space series and their ConfigMap in the render. */
+const diskOn = "features.prometheus-disk-alerts=true";
+
 async function renderChart(...sets: string[]): Promise<string> {
   const root = await findRoot();
   const { stdout } = await run("helm", [
@@ -52,8 +55,21 @@ function rulesNamed(file: Json, kind: "alert" | "record"): Json[] {
   });
 }
 
+test("with prometheus-disk-alerts off the observability chart renders no disk ConfigMap and no free-space series, and keeps the platform rules as before", async () => {
+  const rendered = await renderChart("features.prometheus-disk-alerts=false");
+  assert.doesNotMatch(rendered, /name: kore-prometheus-disk-rules/);
+  assert.doesNotMatch(rendered, /kore:node_filesystem_free_ratio/);
+  assert.match(rendered, /name: kore-prometheus-rules/);
+});
+
+test("with prometheus-disk-alerts on the observability chart renders the disk ConfigMap", async () => {
+  const rendered = await renderChart(diskOn);
+  assert.match(rendered, /name: kore-prometheus-disk-rules/);
+  assert.match(rendered, /name: kore-prometheus-rules/);
+});
+
 test("the disk rule file holds both notify-only alerts, and drops neither", async () => {
-  const file = diskRuleFile(await renderChart());
+  const file = diskRuleFile(await renderChart(diskOn));
   const alerts = rulesNamed(file, "alert");
   const volume = alerts.find((rule) => rule["alert"] === "KoreVolumeFillHigh");
   const node = alerts.find(
@@ -66,7 +82,7 @@ test("the disk rule file holds both notify-only alerts, and drops neither", asyn
 });
 
 test("the disk alert thresholds are chart values: 85 percent volume fill and 90 percent node filesystem", async () => {
-  const file = diskRuleFile(await renderChart());
+  const file = diskRuleFile(await renderChart(diskOn));
   const expr = (name: string) =>
     rulesNamed(file, "alert").find((rule) => rule["alert"] === name)?.["expr"];
   assert.equal(expr("KoreVolumeFillHigh"), "kore:volume_fill_ratio > 0.85");
@@ -79,6 +95,7 @@ test("the disk alert thresholds are chart values: 85 percent volume fill and 90 
 test("moving a threshold value moves the alert, so the number is never a literal in the rule", async () => {
   const file = diskRuleFile(
     await renderChart(
+      diskOn,
       "disk.volumeFillPercent=70",
       "disk.nodeFilesystemCriticalPercent=80",
     ),
@@ -93,7 +110,7 @@ test("moving a threshold value moves the alert, so the number is never a literal
 });
 
 test("the free-space series the activation floor reads is recorded from cAdvisor's root filesystem, and the volume fill from kubelet volume stats", async () => {
-  const file = diskRuleFile(await renderChart());
+  const file = diskRuleFile(await renderChart(diskOn));
   const records = new Map(
     rulesNamed(file, "record").map((rule) => [rule["record"], rule["expr"]]),
   );
@@ -109,7 +126,7 @@ test("the free-space series the activation floor reads is recorded from cAdvisor
 });
 
 test("the disk rules read only recorded series, and the alerts name no raw metric", async () => {
-  const file = diskRuleFile(await renderChart());
+  const file = diskRuleFile(await renderChart(diskOn));
   const alerts = rulesNamed(file, "alert");
   for (const rule of alerts) {
     assert.doesNotMatch(
