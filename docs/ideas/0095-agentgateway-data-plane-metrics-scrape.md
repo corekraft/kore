@@ -5,6 +5,7 @@ expected-outcome: up for both data-plane pods is 1 and sum by (route, status) of
 measurement: The live query in docs/operations/agentgateway-data-plane-series.md, steps 3 and 4, with both flags on in a throwaway overlay copy
 safety-pattern: feature-flagged
 date: 2026-11-28
+issue: https://github.com/corekraft/kore/issues/2137
 ---
 
 # Idea 0095: Scrape the agentgateway data plane into Prometheus
