@@ -1,5 +1,5 @@
 // Fixtures shared by the guard entry's unit specs (guard.spec.ts, guard-terminal.spec.ts,
-// guard-budget.spec.ts). Not a unit: it builds test data only (ADR 0098).
+// guard-writer-budget.spec.ts). Not a unit: it builds test data only (ADR 0098).
 
 import type { Verdict } from "./guard-verdict.js";
 
