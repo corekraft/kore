@@ -185,23 +185,14 @@ test("with the flag on, the memory eviction floor must sit above kubelet's defau
 });
 
 test("the environment schema declares every kubelet field the role reads, and the eviction signals it may set, so an overlay that sets one validates", async () => {
-  const schema = JSON.parse(
+  interface SchemaNode {
+    properties?: Record<string, SchemaNode>;
+  }
+  const schema: { properties: { cluster: SchemaNode } } = JSON.parse(
     await readRoot("infra/environments/schema.json"),
-  ) as {
-    properties: {
-      cluster: {
-        properties: {
-          kubelet: {
-            properties: Record<
-              string,
-              { properties?: Record<string, unknown> }
-            >;
-          };
-        };
-      };
-    };
-  };
-  const kubelet = schema.properties.cluster.properties.kubelet.properties;
+  );
+  const kubelet =
+    schema.properties.cluster.properties?.kubelet?.properties ?? {};
   assert.deepEqual(Object.keys(kubelet).sort(), [
     "evictionHard",
     "imageGCHighThresholdPercent",
