@@ -17,6 +17,17 @@ pods to be scraped (issue 1514); any other state renders as before.
 {{- end -}}
 
 {{/*
+True (a non-empty string) only for the agentgateway class with both the
+agentgateway-data-plane-metrics and the agentgateway-data-plane-scrape-bypass
+flags on. The bypass takes the data-plane pods out of ambient inbound capture
+(issue 2118), so it turns on only beside the scrape it serves; any other state
+renders as before.
+*/}}
+{{- define "platform-config.agentgatewayScrapeBypass" -}}
+{{- if and (include "platform-config.agentgatewayMetrics" .) (index (.Values.features | default dict) "agentgateway-data-plane-scrape-bypass") -}}true{{- end -}}
+{{- end -}}
+
+{{/*
 True (a non-empty string) only while the platform-shared-gateway flag is on: the
 Gateway gains the platform organization's wildcard listener and its certificate,
 and its Service serves the standard port (ADR 0132). Off, nothing it renders

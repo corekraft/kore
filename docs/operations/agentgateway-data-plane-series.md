@@ -6,9 +6,11 @@ which agentgateway data-plane series give request count, error ratio and
 latency per service or route, and whether any carries the service key.
 
 **Status: the live run found the series and their labels, and the Prometheus
-scrape failed. The repository now carries the scrape fix behind the flag
-`agentgateway-data-plane-metrics`. The fix is unverified until the coordinator
-reruns the live proof after merge.** Each claim the live run did not check is
+scrape failed. The repository now carries the scrape fix behind two flags:
+`agentgateway-data-plane-metrics` (the scrape annotations) and
+`agentgateway-data-plane-scrape-bypass` (the ambient capture bypass, which
+renders only with the metrics flag on). The fix is unverified until the
+coordinator reruns the live proof after merge.** Each claim the live run did not check is
 marked **unverified**. The coordinator runs the queries in "Live query" and
 records the answers in "Live result" before the evidence set grows past
 availability (ADR 0174).
@@ -46,20 +48,32 @@ availability (ADR 0174).
 The scrape is the chart's own pod scrape, switched on by annotations on the
 data-plane pods. Nothing changes in the Prometheus values.
 
-- The flag is `agentgateway-data-plane-metrics`, declared in the three overlays
-  and **off in all of them** (`infra/environments/*/environment.yaml`). It turns
-  on only through `harness flag activate`, after a recorded live outcome
-  (AGENTS.md, "It just works").
-- With the flag on and the GatewayClass `agentgateway`, the Gateway's
-  `spec.infrastructure.annotations` carry three annotations, and agentgateway
-  copies them onto the data-plane pods:
-  - `prometheus.io/scrape: "true"` and `prometheus.io/port: "15020"`, the chart's
-    default pod scrape (verified live, below);
-  - `ambient.istio.io/bypass-inbound-capture: "true"`, the ambient fix (see the
-    next section).
+- The flags are `agentgateway-data-plane-metrics` and
+  `agentgateway-data-plane-scrape-bypass`, declared in the three overlays and
+  **off in all of them** (`infra/environments/*/environment.yaml`, the manifest
+  `infra/catalog/flags.yaml`). The bypass flag requires the metrics flag in the
+  manifest, so it turns on only after it. Each turns on only through
+  `harness flag activate`, after a recorded live outcome (AGENTS.md, "It just
+  works").
+- With the metrics flag on and the GatewayClass `agentgateway`, the Gateway's
+  `spec.infrastructure.annotations` carry `prometheus.io/scrape: "true"` and
+  `prometheus.io/port: "15020"`, and agentgateway copies them onto the
+  data-plane pods. This is the chart's default pod scrape, verified live
+  (below). It follows the metrics flag alone.
+- With the scrape-bypass flag also on, the same annotation block carries
+  `ambient.istio.io/bypass-inbound-capture: "true"`, the ambient fix (see the
+  next section). The bypass renders only when **both** flags are on: with the
+  metrics flag off, or with the Istio class, it is absent, whatever the bypass
+  flag says.
+- Turning on the metrics flag alone is the state the live run showed: the
+  scrape annotations are present and the scrape fails with EOF. The bypass flag
+  is the part that carries the security trade-off below, so it turns on
+  separately and only after its own live outcome.
 
-  The template is `infra/charts/platform-config/templates/gateway.yaml`, helper
-  `platform-config.agentgatewayMetrics` in `_helpers.tpl`.
+  The template is `infra/charts/platform-config/templates/gateway.yaml`, helpers
+  `platform-config.agentgatewayMetrics` and
+  `platform-config.agentgatewayScrapeBypass` in `_helpers.tpl`. The render spec
+  is `tools/kore/integration/config/agentgateway-data-plane-metrics-chart.spec.ts`.
 
 ### Why the scrape failed, and the chosen fix
 
@@ -89,7 +103,9 @@ Istio 1.31.4 offers these options (its annotations reference and ambient docs):
   or the Prometheus pod in ambient. That changes another chart's namespace and is
   not behind this flag.
 
-**Trade-off the judge and the coordinator must accept before the flag turns on.**
+**Trade-off the judge and the coordinator must accept before the scrape-bypass
+flag turns on.** The trade-off has its own flag, `agentgateway-data-plane-scrape-bypass`
+(issue 2118), so it is decided and turned on separately from the metrics flag.
 With the bypass, ztunnel stops capturing inbound traffic to the gateway pod, so
 `kore-system`'s STRICT default, its default-deny and the Gateway's allow-listener
 policy no longer gate the pod's inbound, on any of its ports. Outbound traffic
@@ -98,6 +114,10 @@ and routing are unchanged. Before the flag turns on, in-mesh callers of the
 gateway must be checked: none is known in this repository, and Istio's own
 guidance says the annotation is for out-of-mesh callers only. Both points are
 **unverified** until the live run.
+
+The bypass flag is declared false in every overlay and requires the metrics
+flag in `infra/catalog/flags.yaml`. With the metrics flag off, the bypass does not
+render even if its own flag is on, so it is never on without the scrape it serves.
 
 **Unverified until the live run:**
 
@@ -186,12 +206,15 @@ Read-only except for the flag turn-on in step 0. Use the configured context
 `k3d-kore-local`, never the current one (`infra/environments/local/environment.yaml`).
 Run one step at a time.
 
-0. **Turn the scrape on for the proof, without touching the tracked overlay.**
-   The flag is off in `infra/environments/local/environment.yaml`. Set
-   `agentgateway-data-plane-metrics` to `true` in a scratch copy of the local
-   overlay (a worktree copy, never the tracked file), and apply it the way the
-   proof scripts do. Record the outcome. Only then `harness flag activate` turns
-   it on in the tracked overlay.
+0. **Turn the scrape and its bypass on for the proof, without touching the tracked overlay.**
+   Both flags are off in `infra/environments/local/environment.yaml`. Set
+   `agentgateway-data-plane-metrics` and `agentgateway-data-plane-scrape-bypass`
+   both to `true` in a scratch copy of the local overlay (a worktree copy, never
+   the tracked file), and apply it the way the proof scripts do. The proof needs
+   both: the metrics flag alone renders the scrape without the bypass, and the
+   scrape fails with EOF. Record the outcome on each flag's idea (docs/ideas
+   0095 for the metrics flag, 0096 for the bypass flag). Only then
+   `harness flag activate` turns each on in the tracked overlay.
 
 1. **Do the data-plane pods carry the annotations, including the bypass, and which ports do they declare?**
 
@@ -257,8 +280,8 @@ annotations, the port and the series were confirmed; no series carries a
 EOF scrape error. Not a pass for AC 2 (Prometheus scrapes the data plane).
 Outcome recorded for the flag: none, and the flag is not activated.
 
-Run 2 (the fix, the coordinator's rerun after merge): **not yet run.** The
-coordinator records, for each step: the command, the output that matters
+Run 2 (the fix with both flags on, the coordinator's rerun after merge): **not yet
+run.** The coordinator records, for each step: the command, the output that matters
 (annotations, ports, series names, labels, `up`, the `route` and `backend`
 values, the derived `service`), the outcome, and the commit it ran against. The
 recorded proof is on the issue (ADR 0097) before #1514 closes, and the flag is
