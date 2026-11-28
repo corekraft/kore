@@ -26,7 +26,7 @@ export interface RetireFacts {
   environments: RetireEnvironment[];
   /** When each revert event was recorded: a main revert or a harness change revert. */
   reverts: string[];
-  /** The soak length the manifest configures, in whole days. */
+  /** The soak length .claude/harness.json configures as retireSoakDays, in whole days. */
   soakDays: number;
   now: Date;
 }
