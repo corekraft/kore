@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import type { CliDeps } from "../runtime/index.js";
+import { definitionPath, factoryRolesOn } from "./role-source.js";
 
 /** One role's definition as claude's --agents takes it: the frontmatter's fields and the body as the prompt. */
 export interface AgentEntry {
@@ -67,7 +68,8 @@ export function agentsJson(role: string, entry: AgentEntry): string {
 
 /**
  * Reads the role's definition from the main checkout's .claude/agents, never a
- * worktree's, and returns the --agents JSON for it. A role name that could point
+ * worktree's, or from its .claude/factory while factory-roles is on in that
+ * checkout's local overlay, and returns the --agents JSON for it. A role name that could point
  * outside that directory, a missing file, or a file with no description is refused
  * with a message naming it; any other read error is rethrown.
  */
@@ -82,7 +84,10 @@ export async function readRoleAgent(
       message: `${role} is not a role name: session exec reads the role's definition from .claude/agents/<role>.md, so a role is lowercase letters, digits and hyphens. Rerun with a defined role. Nothing was started.\n`,
     };
   }
-  const path = join(main, ".claude", "agents", `${role}.md`);
+  const path = join(
+    main,
+    definitionPath(role, await factoryRolesOn(deps.fs, main)),
+  );
   let markdown: string;
   try {
     markdown = await deps.fs.readFile(path);

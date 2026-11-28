@@ -30,6 +30,7 @@ vi.mock("../guardrail/index.js", async (importOriginal) => ({
 }));
 vi.mock("./guard-evaluate.js", () => ({ asCall: vi.fn(), evaluate: vi.fn() }));
 vi.mock("./guard-host-shell.js", () => ({
+  factoryRolesFor: vi.fn(),
   helpExemptOn: vi.fn(),
   hostFacts: vi.fn(),
   terminalNotice: vi.fn(),

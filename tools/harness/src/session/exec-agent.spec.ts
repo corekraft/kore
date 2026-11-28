@@ -1,6 +1,21 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeDeps } from "./deps-support.js";
 import { agentsJson, parseAgentEntry, readRoleAgent } from "./exec-agent.js";
+import { definitionPath, factoryRolesOn } from "./role-source.js";
+
+vi.mock("./role-source.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./role-source.js")>()),
+  definitionPath: vi.fn(),
+  factoryRolesOn: vi.fn(),
+}));
+
+beforeEach(() => {
+  // The flag is off and every role reads .claude/agents unless a test says otherwise.
+  vi.mocked(factoryRolesOn).mockResolvedValue(false);
+  vi.mocked(definitionPath).mockImplementation(
+    (role) => `.claude/agents/${role}.md`,
+  );
+});
 
 const MAIN = "/repo";
 const WRITER = `---
@@ -79,6 +94,24 @@ describe("readRoleAgent: the role's definition from the main checkout", () => {
       ok: true,
       json: '{"writer":{"description":"Changes files: one piece of work, and opens a PR.","prompt":"You change files.\\nThen report.","tools":["Bash","Edit","Glob","Read"],"model":"claude-haiku-5-5","effort":"medium"}}',
     });
+  });
+
+  it("reads the factory definition from the main checkout while factory-roles is on there", async () => {
+    vi.mocked(factoryRolesOn).mockResolvedValue(true);
+    vi.mocked(definitionPath).mockReturnValue(
+      ".claude/factory/writer/agent.md",
+    );
+    const deps = fakeDeps();
+    deps.fs.readFile.mockResolvedValue(WRITER);
+
+    const result = await readRoleAgent(deps, MAIN, "writer");
+
+    expect(factoryRolesOn).toHaveBeenCalledWith(deps.fs, MAIN);
+    expect(definitionPath).toHaveBeenCalledWith("writer", true);
+    expect(deps.fs.readFile).toHaveBeenCalledWith(
+      "/repo/.claude/factory/writer/agent.md",
+    );
+    expect(result).toMatchObject({ ok: true });
   });
 
   it("refuses a role with no file under the main checkout, naming the role and the file, and says nothing was started", async () => {

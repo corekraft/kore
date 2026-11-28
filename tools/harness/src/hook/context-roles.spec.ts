@@ -84,7 +84,11 @@ describe("context brief for role panes", () => {
   it.each([
     ["no agent type", {}],
     ["an empty agent type", { agent_type: "" }],
-    ["an unknown agent type", { agent_type: "orchestrator" }],
+    ["an unknown agent type", { agent_type: "concierge" }],
+    [
+      "the factory orchestrator, whose steps the plan brief names",
+      { agent_type: "orchestrator" },
+    ],
     ["a non-string agent type", { agent_type: 7 }],
   ])("keeps the plan session brief for %s", async (_label, extra) => {
     expect(await brief({ source: "startup", ...extra }, briefDeps(0))).toBe(

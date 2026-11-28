@@ -17,6 +17,7 @@ import {
   REPORT_WRITE_REFUSED,
 } from "./guard-corpus-repl.js";
 import { JUDGMENT_ALLOWED, JUDGMENT_REFUSED } from "./guard-corpus-judgment.js";
+import { FACTORY_ORDINARY, FACTORY_REFUSED } from "./guard-corpus-factory.js";
 import {
   HELP_LEVELS_ORDINARY,
   HELP_NEAR_MISS_REFUSED,
@@ -217,6 +218,7 @@ export const CORPUS: readonly CorpusCase[] = [
   ...GUARD_PATH_VARIANTS,
   ...GATED,
   ...HELP_NEAR_MISS_REFUSED,
+  ...FACTORY_REFUSED,
 ];
 
 export interface OrdinaryCase {
@@ -236,6 +238,7 @@ const ordinary = (role: string | undefined, ...commands: string[]) =>
 
 /** Calls the fixes must not catch: reads, null redirects, quoted `>`, harmless globs and the writer's ordinary work. */
 export const ORDINARY: readonly OrdinaryCase[] = [
+  ...FACTORY_ORDINARY,
   ...HC_ORDINARY,
   ...REPORT_ORDINARY,
   ...ROLES.flatMap((role) =>

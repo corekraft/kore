@@ -16,6 +16,8 @@ import { sessionIdentity, sessionNotice } from "./guard-identity.js";
 
 // The help exemption (#973) is read from the same local overlay, so the guard's flag reads sit in one place.
 export { helpExemptOn } from "./guard-help.js";
+// So is the factory-roles flag, read only for a flagged role (idea 0090).
+export { factoryRolesFor } from "./guard-factory.js";
 
 type Env = Readonly<Record<string, string | undefined>>;
 
