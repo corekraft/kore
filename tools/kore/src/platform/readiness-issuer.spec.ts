@@ -1,7 +1,7 @@
 // Docs: infra/plans/14-test-tiers.md#step-2-pilots
 import { beforeEach, expect, test, vi } from "vitest";
 import { isLocalProvider, type Repository } from "../config/index.js";
-import type { Runner } from "../runtime/index.js";
+import { CommandError, type Runner } from "../runtime/index.js";
 import {
   assertIssuerReady,
   namedForeignFailure,
@@ -210,7 +210,11 @@ test("a failed wait on a platform Certificate returns, so the caller rethrows it
 
 test("a foreign name's failed wait whose challenge cannot be read either, such as on an unreachable cluster, returns so the caller rethrows the wait's own error", async () => {
   vi.mocked(foreignCertificateFailure).mockRejectedValue(
-    new Error("error: the server is unreachable"),
+    new CommandError("kubectl", ["get", "challenges"], {
+      code: 1,
+      stdout: "",
+      stderr: "error: the server is unreachable",
+    }),
   );
   await expect(
     namedForeignFailure(
@@ -222,4 +226,19 @@ test("a foreign name's failed wait whose challenge cannot be read either, such a
       FOREIGN,
     ),
   ).resolves.toBeUndefined();
+});
+
+test("an error reading a foreign name's challenge that is not a failed command, such as a programming error, is rethrown, never swallowed", async () => {
+  const bug = new TypeError("Cannot read properties of undefined");
+  vi.mocked(foreignCertificateFailure).mockRejectedValue(bug);
+  await expect(
+    namedForeignFailure(
+      {
+        repository: { foreignNames: ["pay.example.net"] },
+        runner: fakeRunner({}).runner,
+        base: BASE,
+      },
+      FOREIGN,
+    ),
+  ).rejects.toBe(bug);
 });

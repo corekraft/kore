@@ -1,7 +1,11 @@
 import { readdir, readFile } from "node:fs/promises";
 import { beforeEach, expect, test, vi } from "vitest";
 import { loadForeignCertificateNames } from "./foreign-certificates.js";
-import { acmeDns01Flag, featureEnabled } from "./features.js";
+import {
+  acmeDns01Flag,
+  externalGatewayFlag,
+  featureEnabled,
+} from "./features.js";
 import { platformPlan } from "./platform-domain.js";
 import { fakeEnvironment } from "./config-support.js";
 import {
@@ -265,6 +269,21 @@ test("with acme-dns01 off, no spec is read and there are no foreign names, so th
   };
   expect(await loadForeignNames("/repo", vps)).toEqual([]);
   expect(vi.mocked(featureEnabled)).toHaveBeenCalledWith(vps, acmeDns01Flag);
+  expect(vi.mocked(loadForeignCertificateNames)).not.toHaveBeenCalled();
+});
+
+test("with acme-dns01 on but external-gateway and acme-issuers off, no spec is read and there are no foreign names, so no Certificate waits on a Gateway that does not render", async () => {
+  vi.mocked(featureEnabled).mockImplementation(
+    (_environment, flag) => flag === acmeDns01Flag,
+  );
+  files = {
+    "/repo/infra/environments/vps/services/pay.json": record("pay"),
+  };
+  expect(await loadForeignNames("/repo", vps)).toEqual([]);
+  expect(vi.mocked(featureEnabled)).toHaveBeenCalledWith(
+    vps,
+    externalGatewayFlag,
+  );
   expect(vi.mocked(loadForeignCertificateNames)).not.toHaveBeenCalled();
 });
 

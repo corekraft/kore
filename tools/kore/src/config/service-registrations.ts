@@ -2,6 +2,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { loadForeignCertificateNames } from "./foreign-certificates.js";
 import {
   acmeDns01Flag,
+  externalGatewayFlag,
   featureEnabled,
   platformPortalFlag,
 } from "./features.js";
@@ -182,15 +183,20 @@ export async function loadServiceRegistrations(
 }
 
 /**
- * The foreign names of one environment's service specs, sorted, while acme-dns01 is on
- * (ADR 0157, issue 1678). Off, no spec is read, so a render with the flag off is what it
- * was before. The platform domain in force decides which names are foreign.
+ * The foreign names of one environment's service specs, sorted, while acme-dns01 and
+ * external-gateway are both on (ADR 0157, issue 1678). Either off, no spec is read, so a
+ * render is what it was before: the HTTP-01 solver attaches to the external Gateway, so
+ * without it no foreign Certificate could ever be issued and readiness would wait on it.
+ * The platform domain in force decides which names are foreign.
  */
 export async function loadForeignNames(
   root: string,
   environment: Environment,
 ): Promise<string[]> {
-  if (!featureEnabled(environment, acmeDns01Flag)) {
+  if (
+    !featureEnabled(environment, acmeDns01Flag) ||
+    !featureEnabled(environment, externalGatewayFlag)
+  ) {
     return [];
   }
   return loadForeignCertificateNames(

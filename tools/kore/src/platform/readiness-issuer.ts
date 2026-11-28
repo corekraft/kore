@@ -1,5 +1,5 @@
 import { isLocalProvider, type Repository } from "../config/index.js";
-import type { Runner } from "../runtime/index.js";
+import { CommandError, type Runner } from "../runtime/index.js";
 import {
   foreignCertificateFailure,
   foreignCertificatePrefix,
@@ -16,8 +16,9 @@ const NOT_FOUND = /NotFound|not found/i;
  * the owner's fix in place of a bare timeout (ADR 0157, issue 1678). Any failed wait on a
  * foreign Certificate counts as unproven, never matched on kubectl's text: `platform up`
  * waits with capture off, so its error carries none. Returns for a platform Certificate, and
- * when the challenge cannot be read either (an unreachable cluster), so the caller rethrows
- * the wait's own error as it was.
+ * when the challenge cannot be read either because a command failed (an unreachable
+ * cluster), so the caller rethrows the wait's own error as it was. Any other error, a
+ * programming error included, is rethrown.
  */
 export async function namedForeignFailure(
   context: {
@@ -38,8 +39,11 @@ export async function namedForeignFailure(
       resource,
       context.repository.foreignNames ?? [],
     );
-  } catch {
-    return;
+  } catch (error) {
+    if (error instanceof CommandError) {
+      return;
+    }
+    throw error;
   }
   throw new Error(named);
 }
