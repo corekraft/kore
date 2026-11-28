@@ -86,6 +86,10 @@ repository root; `mise run kb-check` keeps this list complete.
 - [`infra/plans/17-harness-help-guide.md`](../infra/plans/17-harness-help-guide.md) —
   active: give every harness command a layered `--help` guide enforced by
   specs, split from plan 16. Read before changing the harness CLI's help.
+- [`infra/plans/18-product-lanes.md`](../infra/plans/18-product-lanes.md) —
+  proposed: one factory lane per product built from capabilities, a decision
+  pipeline to the owner, dependency-shaped tickets, per-domain documents, and
+  the draft product map. Read before changing how lanes plan or split work.
 
 ## Decisions
 
@@ -259,6 +263,10 @@ repository root; `mise run kb-check` keeps this list complete.
 - [`docs/decisions/0187-a-deterministic-merge-tool-merges-on-the-principles-review-verdict.md`](decisions/0187-a-deterministic-merge-tool-merges-on-the-principles-review-verdict.md) — Refines ADR 0109: merge is deployment; the merge tool merges a head the principles review permits once required checks are green and the head is unchanged, with no judge pane or owner prompt.
 - [`docs/decisions/0188-local-proof-clears-a-flag-for-every-non-local-environment.md`](decisions/0188-local-proof-clears-a-flag-for-every-non-local-environment.md) — Refines ADR 0077: the release gate clears a flag from local proof of activation and flagged runtime behaviour, for every non-local environment including production; evidence freshness decides when that proof is stale.
 - [`docs/decisions/0189-goal-check-decides-an-idea-s-outcome-from-observed-evidence.md`](decisions/0189-goal-check-decides-an-idea-s-outcome-from-observed-evidence.md) — Refines ADR 0079: goal check compares the idea's stated goal with evidence observed in the intended environment, never a merge, a closed ticket or a flag flip, and an inconclusive result ends pursuit.
+- [`docs/decisions/0190-lanes-are-products-built-from-capabilities.md`](decisions/0190-lanes-are-products-built-from-capabilities.md) — The factory runs one lane per product: a domain product is a domain found by grouping capabilities, and a cross-domain product owns only the integration of the domains it needs.
+- [`docs/decisions/0191-product-scope-and-architecture-reach-the-owner-as-researched-challenged-briefs.md`](decisions/0191-product-scope-and-architecture-reach-the-owner-as-researched-challenged-briefs.md) — Refines ADR 0120: product scope and architecture become reserved, and reach the owner only as a one-page brief that a domain researcher wrote and a challenger tested, sorted in one inbox by what each unblocks.
+- [`docs/decisions/0192-work-is-shaped-as-decision-contract-flagged-implementation-live-proof-and-activation.md`](decisions/0192-work-is-shaped-as-decision-contract-flagged-implementation-live-proof-and-activation.md) — Every capability is planned as a fixed chain of shaped tickets with explicit blocked-by edges, including edges for shared files, so most tickets merge on unit proof and the ready queue sorts by what each item unblocks.
+- [`docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md`](decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md) — The repository moves from a single context to one folder per domain under docs/domains, with its ADRs physically moved there, so agents read by progressive disclosure.
 
 ## Proposed Decisions
 
