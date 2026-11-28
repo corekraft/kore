@@ -28,7 +28,11 @@ vi.mock("../guardrail/index.js", async (importOriginal) => ({
   findInventory: vi.fn(),
   modeOf: vi.fn(),
 }));
-vi.mock("./guard-evaluate.js", () => ({ asCall: vi.fn(), evaluate: vi.fn() }));
+vi.mock("./guard-evaluate.js", () => ({
+  asCall: vi.fn(),
+  evaluate: vi.fn(),
+  withWriterBudget: vi.fn((verdict: unknown) => Promise.resolve(verdict)),
+}));
 vi.mock("./guard-host-shell.js", () => ({
   helpExemptOn: vi.fn(),
   hostFacts: vi.fn(),
