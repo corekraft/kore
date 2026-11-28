@@ -24,7 +24,7 @@ vi.mock("./guard-verdict.js", () => ({ block: vi.fn() }));
 
 /** The handoff text the budget's block carries: what to do, and what is still allowed. */
 const HANDOFF_MESSAGE =
-  "This writer has reached the handoff point of 80,000 cumulative tokens; the limit is 100,000. Stop the work now. Commit and push your branch, then write the handoff under .kore/report and run `node skills/bin/harness.mjs session report --outcome blocked --file <path>`. The handoff names the branch, the diff, the checks run and the remaining work. Until then only git status, diff, log, show, add, commit and push, the session report, and writes under .kore/report are allowed.";
+  "This writer has reached the handoff point of 80,000 cumulative tokens; the limit is 100,000. Stop the work now. Commit and push your branch: write the commit message to a file under .kore/report and run `git commit -F .kore/report/<file>`, since a commit command holding ( ) < > $ or a heredoc is stopped. Then write the handoff under .kore/report and run `node skills/bin/harness.mjs session report --outcome blocked --file <path>`. The handoff names the branch, the diff, the checks run and the remaining work. Until then only git status, diff, log, show, add, commit and push, the session report, and writes under .kore/report are allowed.";
 /** What the mocked block helper builds, so a stop is the budget's block and nothing else. */
 const BUDGET_BLOCK: Hit = {
   action: "block",
@@ -229,6 +229,27 @@ describe("writer token budget: the handoff allowlist", () => {
     "node skills/bin/harness.mjs pr open --title x",
   ])("stops `%s` at the handoff point", async (command) => {
     expect(await writerBudgetHit(bash(command), fs, ROOT)).toBe(BUDGET_BLOCK);
+  });
+
+  it("lets the handoff commit from a message file under .kore/report", async () => {
+    expect(
+      await writerBudgetHit(
+        bash("git commit -F .kore/report/msg.txt"),
+        fs,
+        ROOT,
+      ),
+    ).toBeNull();
+    expect(block).not.toHaveBeenCalled();
+  });
+
+  it("stops a commit whose -m message holds parentheses, with the hint to commit from a file", async () => {
+    const scoped = bash("git commit -m 'feat(harness): hand back'");
+
+    expect(await writerBudgetHit(scoped, fs, ROOT)).toBe(BUDGET_BLOCK);
+    expect(block).toHaveBeenCalledExactlyOnceWith(BUDGET_RULE, HANDOFF_MESSAGE);
+    expect(HANDOFF_MESSAGE).toContain(
+      "write the commit message to a file under .kore/report and run `git commit -F .kore/report/<file>`",
+    );
   });
 
   it("lets a write under .kore/report through", async () => {
