@@ -33,6 +33,12 @@
         "applies": ["local", "vps", "managed-example"]
       },
       {
+        "name": "agentgateway-data-plane-scrape-bypass",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"],
+        "requires": ["agentgateway-data-plane-metrics"]
+      },
+      {
         "name": "platform-organization-service-apis",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]

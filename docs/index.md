@@ -371,6 +371,8 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0092-merge-on-principles-verdict.md`](ideas/0092-merge-on-principles-verdict.md) — Implements ADR 0187 behind factory-merge: a head the principles review permits merges once required checks are green and the head is unchanged, with no judge pane.
 - [`docs/ideas/0093-flag-activate-accepts-clearance.md`](ideas/0093-flag-activate-accepts-clearance.md) — Implements ADR 0188: flag activate turns a flag on in any non-local environment from a recorded release gate clearance of local proof, and AGENTS.md's It just works rule is rewritten with it.
 - [`docs/ideas/0094-goal-check-records-outcome.md`](ideas/0094-goal-check-records-outcome.md) — Implements ADR 0189: goal check compares an idea's stated goal with evidence observed in its environment and records the result through outcome record.
+- [`docs/ideas/0095-agentgateway-data-plane-metrics-scrape.md`](ideas/0095-agentgateway-data-plane-metrics-scrape.md) — Scrape the agentgateway data plane into Prometheus, behind agentgateway-data-plane-metrics
+- [`docs/ideas/0096-agentgateway-data-plane-scrape-bypass.md`](ideas/0096-agentgateway-data-plane-scrape-bypass.md) — Bypass ambient inbound capture on the agentgateway data-plane pods, behind agentgateway-data-plane-scrape-bypass
 
 ## Operations and Guides
 
