@@ -1,12 +1,11 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import { withFailFast } from "./fail-fast.js";
-import { desiredFingerprint } from "./fingerprint.js";
+import { desiredFingerprint, helmReleaseArgs } from "./fingerprint.js";
 import {
   assertChartDelivery,
   assertGoldenPathDelivery,
   envOption,
   helmEnv,
-  helmUpgradeArgs,
   releaseGatewayClassChange,
   withAbsoluteChart,
 } from "./helm.js";
@@ -37,7 +36,7 @@ beforeEach(() => {
     run(runner),
   );
   vi.mocked(desiredFingerprint).mockReturnValue("fp-desired");
-  vi.mocked(helmUpgradeArgs).mockReturnValue(["upgrade"]);
+  vi.mocked(helmReleaseArgs).mockReturnValue(["upgrade"]);
   vi.mocked(helmEnv).mockReturnValue(undefined);
   vi.mocked(envOption).mockReturnValue({});
   vi.mocked(withAbsoluteChart).mockImplementation((_repo, _c, args) => args);

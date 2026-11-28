@@ -27,6 +27,7 @@ test("the security barrel exposes exactly the local secret sync, local trust, lo
     "applyBackupCredential",
     "applyCloudflareTokens",
     "applySmtpCredentials",
+    "cloudflareTokenChecksumAnnotation",
     "cloudflareTokenSecretName",
     "ensureLocalCaTrust",
     "installLocalTrust",

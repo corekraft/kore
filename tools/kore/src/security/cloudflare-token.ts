@@ -14,7 +14,9 @@ import type { Runner } from "../runtime/index.js";
 
 export const cloudflareTokenSecretName = "cloudflare-token";
 export const cloudflareTokenKey = "api-token";
-const checksumAnnotation = "platform.kore.dev/document-sha256";
+/** The annotation on the token Secret that holds the checksum of its sops document. */
+export const cloudflareTokenChecksumAnnotation =
+  "platform.kore.dev/document-sha256";
 
 /**
  * A consumer of a Cloudflare token: the flag that needs it, the namespace its
@@ -129,7 +131,7 @@ export function tokenSecretManifest(
     metadata: {
       name: cloudflareTokenSecretName,
       namespace: consumer.namespace,
-      annotations: { [checksumAnnotation]: checksum },
+      annotations: { [cloudflareTokenChecksumAnnotation]: checksum },
     },
     type: "Opaque",
     stringData: { [cloudflareTokenKey]: token },

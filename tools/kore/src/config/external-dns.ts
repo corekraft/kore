@@ -8,6 +8,12 @@ import type { Environment } from "./types.js";
 /** The catalog component external-dns is installed as (infra/catalog/components.yaml). */
 export const externalDnsComponent = "external-dns";
 
+/**
+ * The pod-template annotation a token version lands in (ADR 0075). The chart
+ * takes it through podAnnotations, so Helm rolls the pod when it changes.
+ */
+export const secretVersionAnnotation = "platform.kore.dev/secret-version";
+
 /** The address a local run's records target: the loopback entry point (ADR 0132). */
 const localTarget = "127.0.0.1";
 
@@ -108,4 +114,20 @@ export function externalDnsHelmArgs(
       ? []
       : ["--set-string", `extraArgs.zone-id-filter=${zone}`]),
   ];
+}
+
+/**
+ * The Helm argument that puts a token version in external-dns's pod template,
+ * so a rotated token rolls the pod through Helm (ADR 0075). The dotted key is
+ * escaped for Helm's `--set-string` path. None for another component.
+ */
+export function externalDnsSecretVersionArgs(
+  component: string,
+  secretVersion: string,
+): string[] {
+  if (component !== externalDnsComponent) {
+    return [];
+  }
+  const key = secretVersionAnnotation.replaceAll(".", "\\.");
+  return ["--set-string", `podAnnotations.${key}=${secretVersion}`];
 }

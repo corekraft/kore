@@ -5,6 +5,7 @@ expected-outcome: up for both data-plane pods is 1, and the EOF scrape error is 
 measurement: The live query in docs/operations/agentgateway-data-plane-series.md, step 3, with both flags on in a throwaway overlay copy
 safety-pattern: feature-flagged
 date: 2026-11-28
+issue: https://github.com/corekraft/kore/issues/2138
 ---
 
 # Idea 0096: The ambient capture bypass lets Prometheus scrape the data plane

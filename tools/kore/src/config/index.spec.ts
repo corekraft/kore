@@ -168,6 +168,8 @@ const entryPoints = [
   "exemptionCheckMode",
   "exists",
   "expandVersions",
+  "externalDnsComponent",
+  "externalDnsSecretVersionArgs",
   "externalGatewayAcmeIssuersErrors",
   "featureEnabled",
   "featureHelmArgs",

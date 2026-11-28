@@ -73,6 +73,7 @@
       "otlp-route": false,
       "in-cluster-ca": false,
       "k3s-registry-trust": false,
+      "k3s-kubelet-reserves": false,
       "host-published-ports": false,
       "platform-hostname-ownership": false,
       "platform-portal": false,

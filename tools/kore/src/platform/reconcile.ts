@@ -1,14 +1,17 @@
 import type { Component, Repository } from "../config/index.js";
 import { CommandError, type Runner } from "../runtime/index.js";
 import { FailFastError, withFailFast, type WatchOptions } from "./fail-fast.js";
-import { desiredFingerprint } from "./fingerprint.js";
+import {
+  desiredFingerprint,
+  helmReleaseArgs,
+  type HelmRuntime,
+} from "./fingerprint.js";
 import {
   assertAcmeTokenSecret,
   assertChartDelivery,
   assertGoldenPathDelivery,
   envOption,
   helmEnv,
-  helmUpgradeArgs,
   manifestSource,
   patchFailure,
   releaseGatewayClassChange,
@@ -17,6 +20,7 @@ import {
 import {
   assertOwnedCrdsExist,
   errorMessage,
+  externalDnsSecretVersion,
   helmReleaseStatus,
 } from "./probe.js";
 import { waitFor } from "./readiness.js";
@@ -35,6 +39,24 @@ export async function recoverUndeployedRelease(
   component: Component,
 ): Promise<boolean> {
   return (await recoverRelease(repository, runner, component)) !== "none";
+}
+
+/**
+ * The live values a release is applied with: external-dns's token version, read
+ * from the cluster and never rendered (ADR 0075). Empty for every other release,
+ * and while the external-dns flag is off.
+ */
+async function helmRuntime(
+  repository: Repository,
+  runner: Runner,
+  component: Component,
+): Promise<HelmRuntime> {
+  const secretVersion = await externalDnsSecretVersion(
+    repository,
+    runner,
+    component,
+  );
+  return secretVersion === undefined ? {} : { secretVersion };
 }
 
 async function applyComponent(
@@ -64,6 +86,7 @@ async function applyComponent(
   assertGoldenPathDelivery(repository, component);
   await assertAcmeTokenSecret(repository, runner, component);
   await releaseGatewayClassChange(repository, runner, component);
+  const runtime = await helmRuntime(repository, runner, component);
   const upgrade = () =>
     withFailFast(
       repository,
@@ -73,9 +96,9 @@ async function applyComponent(
         guarded.run(
           "helm",
           withAbsoluteChart(repository, component, [
-            ...helmUpgradeArgs(repository, component),
+            ...helmReleaseArgs(repository, component, runtime),
             "--description",
-            desiredFingerprint(repository, component),
+            desiredFingerprint(repository, component, runtime),
           ]),
           {
             capture: false,
@@ -210,7 +233,11 @@ async function releaseMatchesDesiredState(
     repository,
     runner,
     component,
-    desiredFingerprint(repository, component),
+    desiredFingerprint(
+      repository,
+      component,
+      await helmRuntime(repository, runner, component),
+    ),
   );
 }
 
