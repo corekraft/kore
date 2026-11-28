@@ -11,7 +11,7 @@ import { loadRepository } from "../../src/config/index.js";
  * names the real repository, which a fixture's git would read or rewrite, #368)
  * and without any pull request commit id, which each case sets itself.
  */
-function cleanEnv(): Record<string, string> {
+function cleanGitEnv(): Record<string, string> {
   const env: Record<string, string> = {};
   for (const [name, value] of Object.entries(process.env)) {
     if (
@@ -29,7 +29,7 @@ function git(cwd: string, args: string[]): string {
   return execFileSync("git", args, {
     cwd,
     encoding: "utf8",
-    env: cleanEnv(),
+    env: cleanGitEnv(),
   }).trim();
 }
 
@@ -87,19 +87,18 @@ async function fixture(): Promise<Fixture> {
 /** Runs the range script in the fixture, with the stub first on PATH. */
 async function scan(
   fx: Fixture,
-  env: Record<string, string>,
+  commitIds: Record<string, string>,
   args: string[] = ["--fail"],
 ) {
   const { root } = await loadRepository("local");
   const script = join(root, "tools/kore/scripts/secret-history.sh");
+  const env = cleanGitEnv();
+  env.PATH = `${fx.stubDir}${delimiter}${process.env.PATH ?? ""}`;
+  Object.assign(env, commitIds);
   return spawnSync("bash", [script, ...args], {
     cwd: fx.dir,
     encoding: "utf8",
-    env: {
-      ...cleanEnv(),
-      ...env,
-      PATH: `${fx.stubDir}${delimiter}${process.env.PATH ?? ""}`,
-    },
+    env,
   });
 }
 
