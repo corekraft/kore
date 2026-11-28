@@ -163,7 +163,10 @@ describe("the app-images workflow refuses a step it cannot complete, and signs n
       },
     );
     expect(result.status).not.toBe(0);
-    expect(result.stderr).toContain("expected three attestations");
+    expect(result.stderr).toContain(
+      "kore eval's report for api held 2 attestations, not three, so api is not attested (images before it may already be); report it against corekraft/kore, then rerun the workflow",
+    );
+    expect(result.stderr).not.toContain("nothing is attested");
     expect(existsSync(join(result.root, "calls"))).toBe(false);
   });
 });
