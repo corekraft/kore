@@ -31,7 +31,7 @@ A flag today is a name in each overlay's `features:` map and a constant in code.
   - feature, local only for v1: `registry-tag-pruning`;
   - applicability pending the naming concept (#1480 to #1486): `platform-dns`, `registry-by-name`.
 - **Harness flags leave the vps overlay now.** They are inert there. Moving them out of every overlay into a harness-only flags file is a follow-up.
-- **The all-off assertion is replaced.** The vps spec instead requires that every flag in the vps overlay is declared in the manifest as applying to vps, and that every true flag has a recorded live-run outcome for vps. This is `flag audit` limited to vps, failing instead of warning. `flag audit` is a guardrail in audit mode, so enforcing it is a guardrail request that needs the owner's approval (ADR 0080); until then it stays a warning.
+- **The all-off assertion is replaced.** The vps spec instead requires that every flag in the vps overlay is declared in the manifest as applying to vps, and that every true flag has a recorded live-run outcome for vps. This is `flag audit` limited to vps, failing instead of warning. That is the `vps-flag-proof` guardrail, in enforce mode since the owner's approval of 2026-11-28 on #1493 (ADR 0080), so the vps audit exits 1 rather than warning.
 
 ## Consequences
 

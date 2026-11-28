@@ -107,8 +107,6 @@ describe("the committed inventory", () => {
       // New in #1620 (ADR 0164): audit until a person activates it.
       "platform-domain-leak",
       "role-hc-raw",
-      // New in #1493 (ADR 0080, ADR 0147): audit until a person activates it.
-      "vps-flag-proof",
     ]);
   });
 });
