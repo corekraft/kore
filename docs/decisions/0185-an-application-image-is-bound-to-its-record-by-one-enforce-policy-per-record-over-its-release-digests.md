@@ -5,7 +5,7 @@ date: 2026-11-25
 last-verified: 2026-11-25
 ---
 
-# ADR 0184: an application image is bound to its record by one enforce policy per record over its release digests
+# ADR 0185: an application image is bound to its record by one enforce policy per record over its release digests
 
 Source: [`infra/plans/2-implementation.md` § Step 9](../../infra/plans/2-implementation.md#step-9-workload-identity-application-image-trust-and-policy)
 

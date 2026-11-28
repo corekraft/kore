@@ -11,7 +11,7 @@ Source: [issue #1484](https://github.com/corekraft/kore/issues/1484), under the 
 
 Refines: [ADR 0043](0043-platform-configuration-through-argo-cd.md) and [ADR 0045](0045-static-frontends-as-signed-images.md), for services whose source is outside this repository.
 
-> Refined by [ADR 0184](0184-an-application-image-is-bound-to-its-record-by-one-enforce-policy-per-record-over-its-release-digests.md) (proposed): the binding compares the signature's GitHub workflow repository (Fulcio OID 1.3.6.1.4.1.57264.1.5), the only repository field Policy Controller v0.13.1 passes to a policy, with the record's `repository`, which must be `github.com/<owner>/<name>`.
+> Refined by [ADR 0185](0185-an-application-image-is-bound-to-its-record-by-one-enforce-policy-per-record-over-its-release-digests.md) (proposed): the binding compares the signature's GitHub workflow repository (Fulcio OID 1.3.6.1.4.1.57264.1.5), the only repository field Policy Controller v0.13.1 passes to a policy, with the record's `repository`, which must be `github.com/<owner>/<name>`.
 
 ## Context
 
