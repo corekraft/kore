@@ -40,8 +40,6 @@ jobs:
       # platform's kore executable is built in platform/.
       APP: ${{ github.workspace }}/app
       KORE: ${{ github.workspace }}/platform/tools/kore/dist/src/cli/cli.js
-      # Scratch files for this run; each step reads what an earlier step wrote.
-      OUT: ${{ runner.temp }}/app-images
       REGISTRY: ghcr.io
       REPO: ${{ github.repository }}
       SHA: ${{ github.sha }}
@@ -81,6 +79,10 @@ jobs:
         working-directory: platform
         run: |
           set -euo pipefail
+          # Scratch files for this run. The runner context is not readable at job level,
+          # so the directory is set here and later steps read it from GITHUB_ENV.
+          OUT="$RUNNER_TEMP/app-images"
+          echo "OUT=$OUT" >> "$GITHUB_ENV"
           mkdir -p "$OUT"
           mise exec -- node "$KORE" app-images "$APP" > "$OUT/plan.json"
           cat "$OUT/plan.json"
