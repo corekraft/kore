@@ -200,14 +200,14 @@ test("the Gateway, its namespace, its port and the issuer come from the environm
     "--set-string",
     "internalGateway.namespace=other-system",
     "--set",
-    "internalGateway.port=8443",
+    "internalGateway.port=9443",
     "--set-string",
     "internalGateway.issuer=other-issuer",
   ]);
   const listenerSet = ofKind(rendered, "ListenerSet")!;
   assert.match(listenerSet, /^    name: other-gateway$/m);
   assert.match(listenerSet, /^    namespace: other-system$/m);
-  assert.match(listenerSet, /^      port: 8443$/m);
+  assert.match(listenerSet, /^      port: 9443$/m);
   const certificate = ofKind(rendered, "Certificate")!;
   assert.match(certificate, /^    name: other-issuer$/m);
 });
