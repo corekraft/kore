@@ -19,6 +19,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { nodeFileSystem } from "../../src/runtime/index.js";
+import { cleanGitEnv } from "../../src/testing/index.js";
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
 const WORKFLOW = join(repo, ".github/workflows/app-images.yml");
@@ -90,16 +91,17 @@ function runStep(
   options.setup?.(root);
   const scriptPath = join(root, "step.sh");
   writeFileSync(scriptPath, stepScript(body, name));
+  const env = cleanGitEnv({
+    PATH: `${bin}:${process.env.PATH ?? ""}`,
+    HOME: root,
+    RUNNER_TEMP: root,
+    GITHUB_ENV: join(root, "github-env"),
+    ...options.env(root),
+  });
   const result = spawnSync("bash", [scriptPath], {
     cwd: root,
     encoding: "utf8",
-    env: {
-      PATH: `${bin}:${process.env.PATH ?? ""}`,
-      HOME: root,
-      RUNNER_TEMP: root,
-      GITHUB_ENV: join(root, "github-env"),
-      ...options.env(root),
-    },
+    env,
   });
   return { status: result.status, stderr: result.stderr, root };
 }
@@ -174,7 +176,9 @@ describe("the app-images workflow refuses a step it cannot complete, and signs n
         env: (root) => ({ APP: join(root, "app"), BASE: NO_COMMIT }),
         setup: (root) => {
           mkdirSync(join(root, "app"));
-          spawnSync("git", ["init", "-q", join(root, "app")]);
+          spawnSync("git", ["init", "-q", join(root, "app")], {
+            env: cleanGitEnv(),
+          });
         },
       },
     );
