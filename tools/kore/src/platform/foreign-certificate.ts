@@ -28,8 +28,8 @@ const unservedCause = /wrong status code|invalid response|unexpected/i;
 
 /** The Certificate resources a component waits on for its foreign names; none for another component. */
 export function foreignCertificateResources(
-  repository: Repository,
-  component: Component,
+  repository: Pick<Repository, "foreignNames">,
+  component: Pick<Component, "name">,
 ): string[] {
   if (component.name !== platformCertificateComponent) {
     return [];
@@ -39,35 +39,55 @@ export function foreignCertificateResources(
   );
 }
 
-/** The cause a challenge's reason names, read by the rules above; the fallback names the name. */
-function causeOf(host: string, reason: string | undefined): string {
+/** What is wrong, and the owner's fix for it, read from a challenge's reason by the rules above. */
+interface Diagnosis {
+  readonly cause: string;
+  readonly fix: string;
+}
+
+/** The cause a challenge's reason names, with the one fix that clears that cause; the fallback names the challenge to read. */
+function diagnose(host: string, reason: string | undefined): Diagnosis {
   if (reason === undefined) {
-    return "no challenge exists yet, so its Certificate has not started";
+    return {
+      cause: "no challenge exists yet, so its Certificate has not started",
+      fix: "Fix: read the platform's Certificates with kubectl describe certificates, then run kore platform up again.",
+    };
   }
   if (dnsCause.test(reason)) {
-    return `the public DNS of ${host} does not resolve to the platform`;
+    return {
+      cause: `the public DNS of ${host} does not resolve to the platform`,
+      fix: `Fix: at the DNS provider of ${host}, create an A record for ${host} that points at the platform's external address (ADR 0160), then run kore platform up again.`,
+    };
   }
   if (unreachableCause.test(reason)) {
-    return `port 80 of the platform's external address cannot be reached for ${host}`;
+    return {
+      cause: `port 80 of the platform's external address cannot be reached for ${host}`,
+      fix: `Fix: open port 80 on the platform's external Gateway, so the HTTP-01 challenge for ${host} can reach it, then run kore platform up again.`,
+    };
   }
   if (unservedCause.test(reason)) {
-    return `${host} reaches the platform but the challenge path is not served`;
+    return {
+      cause: `${host} reaches the platform but the challenge path is not served`,
+      fix: `Fix: check the external Gateway's HTTP listener and the solver HTTPRoute for ${host}, then run kore platform up again.`,
+    };
   }
-  return `the ACME challenge for ${host} did not pass`;
+  return {
+    cause: `the ACME challenge for ${host} did not pass`,
+    fix: `Fix: read the challenge for ${host} with kubectl describe challenges, then run kore platform up again.`,
+  };
 }
 
 /**
- * The failure message of a foreign name that is not proven: the cause, the owner's fix
- * (an A record at the external address, ADR 0160) and, when cert-manager gave one, the
- * ACME reason verbatim.
+ * The failure message of a foreign name that is not proven: the cause, the owner's fix for
+ * that cause and, when cert-manager gave one, the ACME reason verbatim.
  */
 export function foreignCertificateMessage(
   host: string,
   reason: string | undefined,
 ): string {
-  const fix = `Fix: at the DNS provider of ${host}, create an A record for ${host} that points at the platform's external address (ADR 0160), then run kore platform up again.`;
+  const { cause, fix } = diagnose(host, reason);
   const said = reason === undefined ? "" : ` ACME said: ${reason}`;
-  return `foreign name ${host} is not proven: ${causeOf(host, reason)}. ${fix}${said}`;
+  return `foreign name ${host} is not proven: ${cause}. ${fix}${said}`;
 }
 
 /** The reason of the challenge that proves a host, from the listed lines, or undefined when none gives one. */

@@ -11,7 +11,6 @@ import {
   gatewayClassName,
   keycloakOperatorProbeHelmArgs,
   noMatchPolicy,
-  platformHelmArgs,
   prometheusPortalHelmArgs,
   registeredServiceHelmArgs,
   registryConsumers,
@@ -21,8 +20,10 @@ import {
   type Repository,
 } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
+import { backupFactsHelmArgs } from "./backup-facts-values.js";
 import { goldenPathArgs } from "./golden-path-args.js";
 import { featureFreeCharts } from "./feature-free-charts.js";
+import { platformChartArgs } from "./platform-chart-args.js";
 import { applyProbePatches } from "./patches.js";
 
 // The install preflights reconcile runs before it applies a release are read through here: the acme-dns01 token Secret (ADR 0161) and the gateway class change, beside the chart and template locks.
@@ -77,15 +78,10 @@ const gatewayClassKeys: Record<string, string | undefined> = {
 function trailingArgs(repository: Repository, component: Component): string[] {
   return [
     ...goldenPathArgs(repository, component),
-    ...platformHelmArgs(
-      repository.environment,
-      component.name,
-      process.env,
-      repository.suborgs ?? [],
-      repository.foreignNames ?? [],
-    ),
+    ...platformChartArgs(repository, component),
     ...suborgDeliveryArgs(repository, component.name),
     ...alertAndServiceArgs(repository, component),
+    ...backupFactsHelmArgs(repository, component),
     ...dashboardSidecarHelmArgs(repository.environment, component.name),
     ...prometheusPortalHelmArgs(repository.environment, component.name),
     ...keycloakOperatorProbeHelmArgs(repository.environment, component.name),

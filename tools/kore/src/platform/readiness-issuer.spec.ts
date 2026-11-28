@@ -190,7 +190,7 @@ test("a timed-out wait on a foreign name's Certificate is replaced by the named 
   await expect(
     namedForeignFailure(
       {
-        repository: { foreignNames: names } as unknown as Repository,
+        repository: { foreignNames: names },
         runner,
         base: BASE,
       },
@@ -220,9 +220,7 @@ test("a foreign name's wait that fails for a reason other than a timeout, such a
   await expect(
     namedForeignFailure(
       {
-        repository: {
-          foreignNames: ["pay.example.net"],
-        } as unknown as Repository,
+        repository: { foreignNames: ["pay.example.net"] },
         runner: fakeRunner({}).runner,
         base: BASE,
       },

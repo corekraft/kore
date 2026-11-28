@@ -5,6 +5,7 @@ import { promisify } from "node:util";
 import { test } from "vitest";
 import {
   featureHelmArgs,
+  foreignCertificateName,
   loadRepository,
   platformHelmArgs,
   type Repository,
@@ -21,7 +22,12 @@ const chartPath = "infra/charts/platform-certificate";
 // The domains are the documentation values example.com and example.net, never real ones.
 const exampleDomain = "example.com";
 const runTime = { KORE_PLATFORM_DOMAIN: exampleDomain };
-const foreignNames = ["pay.example.net", "shop.example.org"];
+// The last name runs past forty characters once its dots are dashes, so its Certificate name is cut.
+const foreignNames = [
+  "pay.example.net",
+  "shop.example.org",
+  "payments-checkout-service-east.example.net",
+];
 
 /** The overlay with the given flags set; every other flag is the overlay's own. */
 async function withFlags(
@@ -118,6 +124,25 @@ test("each foreign Certificate selects the HTTP-01 solver by its label and takes
       name,
     );
   }
+});
+
+test("each foreign Certificate's metadata.name is the name foreignCertificateName derives, even past forty characters, so readiness waits on the one that renders", async () => {
+  const rendered = await renderCertificate(
+    await withFlags("vps", { [dnsFlag]: true }),
+    foreignNames,
+  );
+  for (const name of foreignNames) {
+    const [certificate] = certificatesFor(rendered, name);
+    assert.equal(
+      /^  name: (\S+)$/m.exec(certificate ?? "")?.[1],
+      foreignCertificateName(name),
+      name,
+    );
+  }
+  assert.ok(
+    foreignNames.some((name) => name.replaceAll(".", "-").length > 40),
+    "one foreign name runs past forty characters",
+  );
 });
 
 test("with a foreign name and acme-issuers off, each issuer lists the labelled HTTP-01 solver on the external Gateway's port 80 before its DNS-01 solver", async () => {

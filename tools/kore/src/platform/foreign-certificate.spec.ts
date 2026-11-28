@@ -16,11 +16,11 @@ vi.mock("../config/index.js", () => ({
 }));
 
 // The domains below are the documentation values example.net and example.org, never real ones.
-const repository = (foreignNames: string[]): Repository =>
-  ({ foreignNames }) as unknown as Repository;
+const repository = (
+  foreignNames: string[],
+): Pick<Repository, "foreignNames"> => ({ foreignNames });
 
-const component = (name: string): Component =>
-  ({ name, namespace: "kore-system" }) as unknown as Component;
+const component = (name: string): Pick<Component, "name"> => ({ name });
 
 const base = ["--context", "kore-vps", "--namespace", "kore-system"];
 
@@ -58,39 +58,39 @@ test("a name that does not resolve is named as the cause, with the A record that
   );
 });
 
-test("a name that resolves but cannot be reached on port 80 is named as the cause, not as a timeout", () => {
+test("a name that resolves but cannot be reached on port 80 is named as the cause, with the port to open, never the A record", () => {
   expect(
     foreignCertificateMessage(
       "pay.example.net",
       "Waiting for HTTP-01 challenge propagation: dial tcp 203.0.113.9:80: connect: connection refused",
     ),
   ).toBe(
-    "foreign name pay.example.net is not proven: port 80 of the platform's external address cannot be reached for pay.example.net. Fix: at the DNS provider of pay.example.net, create an A record for pay.example.net that points at the platform's external address (ADR 0160), then run kore platform up again. ACME said: Waiting for HTTP-01 challenge propagation: dial tcp 203.0.113.9:80: connect: connection refused",
+    "foreign name pay.example.net is not proven: port 80 of the platform's external address cannot be reached for pay.example.net. Fix: open port 80 on the platform's external Gateway, so the HTTP-01 challenge for pay.example.net can reach it, then run kore platform up again. ACME said: Waiting for HTTP-01 challenge propagation: dial tcp 203.0.113.9:80: connect: connection refused",
   );
 });
 
-test("a name that reaches the platform but whose challenge path answers with another status is named as the cause", () => {
+test("a name that reaches the platform but whose challenge path answers with another status is named as the cause, with the Gateway and route to check", () => {
   expect(
     foreignCertificateMessage(
       "shop.example.org",
       "Waiting for HTTP-01 challenge propagation: wrong status code '404', expected '200'",
     ),
   ).toBe(
-    "foreign name shop.example.org is not proven: shop.example.org reaches the platform but the challenge path is not served. Fix: at the DNS provider of shop.example.org, create an A record for shop.example.org that points at the platform's external address (ADR 0160), then run kore platform up again. ACME said: Waiting for HTTP-01 challenge propagation: wrong status code '404', expected '200'",
+    "foreign name shop.example.org is not proven: shop.example.org reaches the platform but the challenge path is not served. Fix: check the external Gateway's HTTP listener and the solver HTTPRoute for shop.example.org, then run kore platform up again. ACME said: Waiting for HTTP-01 challenge propagation: wrong status code '404', expected '200'",
   );
 });
 
-test("a challenge reason no rule recognises still names the name and the reason, never a bare timeout", () => {
+test("a challenge reason no rule recognises still names the name and the reason, with the challenge to read, never a bare timeout", () => {
   expect(
     foreignCertificateMessage("shop.example.org", "something new went wrong"),
   ).toBe(
-    "foreign name shop.example.org is not proven: the ACME challenge for shop.example.org did not pass. Fix: at the DNS provider of shop.example.org, create an A record for shop.example.org that points at the platform's external address (ADR 0160), then run kore platform up again. ACME said: something new went wrong",
+    "foreign name shop.example.org is not proven: the ACME challenge for shop.example.org did not pass. Fix: read the challenge for shop.example.org with kubectl describe challenges, then run kore platform up again. ACME said: something new went wrong",
   );
 });
 
-test("a foreign name with no challenge yet is named as not started, with the same fix", () => {
+test("a foreign name with no challenge yet is named as not started, with the Certificate to read, not the A record", () => {
   expect(foreignCertificateMessage("shop.example.org", undefined)).toBe(
-    "foreign name shop.example.org is not proven: no challenge exists yet, so its Certificate has not started. Fix: at the DNS provider of shop.example.org, create an A record for shop.example.org that points at the platform's external address (ADR 0160), then run kore platform up again.",
+    "foreign name shop.example.org is not proven: no challenge exists yet, so its Certificate has not started. Fix: read the platform's Certificates with kubectl describe certificates, then run kore platform up again.",
   );
 });
 
@@ -100,7 +100,7 @@ test("the failure reads the challenges in the namespace and names the one for th
       "pay.example.net\tWaiting for HTTP-01 challenge propagation: lookup pay.example.net: no such host\nshop.example.org\tWaiting for HTTP-01 challenge propagation: wrong status code '404', expected '200'\n",
     stderr: "",
   });
-  const runner = { run } as unknown as Runner;
+  const runner: Runner = { run };
   const message = await foreignCertificateFailure(
     runner,
     base,
@@ -128,7 +128,7 @@ test("the failure reads the challenges in the namespace and names the one for th
 
 test("a Certificate that no service record claims a foreign name for is named as unclaimed, with the command that finds the record", async () => {
   const run = vi.fn().mockResolvedValue({ stdout: "", stderr: "" });
-  const runner = { run } as unknown as Runner;
+  const runner: Runner = { run };
   expect(
     await foreignCertificateFailure(
       runner,

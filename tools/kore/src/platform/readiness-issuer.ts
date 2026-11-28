@@ -19,7 +19,11 @@ const TIMED_OUT = /timed out waiting/i;
  * error as it was.
  */
 export async function namedForeignFailure(
-  context: { repository: Repository; runner: Runner; base: string[] },
+  context: {
+    repository: Pick<Repository, "foreignNames">;
+    runner: Runner;
+    base: string[];
+  },
   resource: string,
   error: unknown,
 ): Promise<void> {

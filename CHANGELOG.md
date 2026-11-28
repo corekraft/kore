@@ -1,5 +1,36 @@
 # Changelog
 
+## [0.31.0](https://github.com/corekraft/kore/compare/v0.30.0...v0.31.0) (2026-11-28)
+
+
+### Features
+
+* **hosts:** raise the agents VM inotify limits through the agents role ([#2025](https://github.com/corekraft/kore/issues/2025)) ([573a760](https://github.com/corekraft/kore/commit/573a760cf2bda394a6a90a20a34b55bc1d559836))
+* **images:** turn registry-revert-keep on in local after its live proof ([#2114](https://github.com/corekraft/kore/issues/2114)) ([3362635](https://github.com/corekraft/kore/commit/3362635fa749fbfbed51a041705006ac3a5a61aa))
+* **platform:** log the apiserver readiness wait when it passes ([#2017](https://github.com/corekraft/kore/issues/2017)) ([fde8645](https://github.com/corekraft/kore/commit/fde864548879b820fc92b6e60dfcd423dc801a2c)), closes [#2011](https://github.com/corekraft/kore/issues/2011)
+* **platform:** wait for the Keycloak rollout to settle before applying the portal behind a flag ([#2040](https://github.com/corekraft/kore/issues/2040)) ([6b0a5d7](https://github.com/corekraft/kore/commit/6b0a5d75d3b8efeec88804ec98378a5d8261dfe4))
+
+
+### Bug fixes
+
+* **harness:** bring the guardrail spec and its note in step with the enforced vps-flag-proof ([#2119](https://github.com/corekraft/kore/issues/2119)) ([4f17040](https://github.com/corekraft/kore/commit/4f170400938eb21faad3fb373ca3d0eff93a99b7))
+* **images:** restart the registry proxy when its certificate gains the name ([#1925](https://github.com/corekraft/kore/issues/1925)) ([35b3a06](https://github.com/corekraft/kore/commit/35b3a064c31c22ea6aae414305118c05c21a0823))
+* **platform:** bypass ambient inbound capture on the data-plane scrape ([#2041](https://github.com/corekraft/kore/issues/2041)) ([3c4e43d](https://github.com/corekraft/kore/commit/3c4e43d1ef94dde6737e404faf6cd493daaa9711)), closes [#1514](https://github.com/corekraft/kore/issues/1514)
+
+## [0.30.0](https://github.com/corekraft/kore/compare/v0.29.0...v0.30.0) (2026-11-28)
+
+
+### Features
+
+* **backup:** add the controller prune and the write-only backup credential ([#2087](https://github.com/corekraft/kore/issues/2087)) ([f9c826d](https://github.com/corekraft/kore/commit/f9c826d4342dba13e2fbf25f7c5698c64a65909d))
+* **hosts:** install the pinned bd on the agents VM through the agents role ([#2109](https://github.com/corekraft/kore/issues/2109)) ([6897088](https://github.com/corekraft/kore/commit/68970886c9a5075315c7631d0eb6f9a0ed3421c2))
+* **hosts:** keep bd usage metrics off on the agents VM ([#2110](https://github.com/corekraft/kore/issues/2110)) ([da5a06c](https://github.com/corekraft/kore/commit/da5a06cc3c19ab966c3bb70d207e89d6b01dc240))
+* **platform:** claim a hostname by its label and refuse a full name under the platform domain ([#2091](https://github.com/corekraft/kore/issues/2091)) ([ff1f1fa](https://github.com/corekraft/kore/commit/ff1f1fa50537f99a360b597bad4c3fdde982eedd))
+* **platform:** give each suborg its own secret store behind suborg-secret-store ([#2090](https://github.com/corekraft/kore/issues/2090)) ([756c812](https://github.com/corekraft/kore/commit/756c8126640ac3a7e31103010df8a2931d95d0c8))
+* **platform:** name every missing vps prerequisite before platform up changes anything ([#2085](https://github.com/corekraft/kore/issues/2085)) ([0c640bc](https://github.com/corekraft/kore/commit/0c640bce640a3bb8273dc7037b93519c84b7095e))
+* **platform:** run the golden-path migration as an Argo PreSync hook ([#2074](https://github.com/corekraft/kore/issues/2074)) ([3dc1520](https://github.com/corekraft/kore/commit/3dc1520ecf02e7355b43a6fbd7834bbb1c665efd))
+* **vps:** install the registry CA on the k3s node from its Secret, with no by-hand export ([#2094](https://github.com/corekraft/kore/issues/2094)) ([6c191ec](https://github.com/corekraft/kore/commit/6c191ecbc685e8b35157d73a23c0a3ebaa3151a3)), closes [#1505](https://github.com/corekraft/kore/issues/1505)
+
 ## [0.29.0](https://github.com/corekraft/kore/compare/v0.28.0...v0.29.0) (2026-11-25)
 
 

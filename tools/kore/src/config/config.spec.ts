@@ -15,7 +15,10 @@ import {
 import { exists } from "./files.js";
 import { orderedComponents } from "./order.js";
 import { suborgNames } from "./organization-records.js";
-import { loadServiceRegistrations } from "./service-registrations.js";
+import {
+  loadForeignNames,
+  loadServiceRegistrations,
+} from "./service-registrations.js";
 import { FileExemptionSource } from "./exemption-source.js";
 import { validateRepository } from "./validate.js";
 import {
@@ -243,6 +246,16 @@ test("loading carries the derived Service names on the repository, read from its
   expect(loaded.registeredServices).toEqual(["blog", "shop"]);
   expect(vi.mocked(loadServiceRegistrations).mock.calls).toEqual([
     ["/repo", "local"],
+  ]);
+});
+
+test("loading carries the foreign names the service records give, read from its root and its environment", async () => {
+  filesPresent("/repo/infra/catalog/components.yaml");
+  vi.mocked(loadForeignNames).mockResolvedValue(["pay.example.net"]);
+  const loaded = await loadRepository("local", "/repo");
+  expect(loaded.foreignNames).toEqual(["pay.example.net"]);
+  expect(vi.mocked(loadForeignNames).mock.calls).toEqual([
+    ["/repo", expect.objectContaining({ name: "local" })],
   ]);
 });
 
