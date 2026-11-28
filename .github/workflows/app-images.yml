@@ -47,11 +47,35 @@ jobs:
       BASE: ${{ github.event.before }}
       ISSUER: https://token.actions.githubusercontent.com
     steps:
+      - name: Resolve the platform commit from this workflow's own identity
+        id: platform
+        run: |
+          set -euo pipefail
+          # In a called workflow the github context is the caller's, so github.workflow_sha is the app's
+          # commit. The job's OIDC token names this workflow file and its commit in the job_workflow_ref
+          # and job_workflow_sha claims, which is the platform commit the caller pinned.
+          workflow="corekraft/kore/.github/workflows/app-images.yml"
+          if [[ -z "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" || -z "${ACTIONS_ID_TOKEN_REQUEST_TOKEN:-}" ]]; then
+            echo "app-images cannot read its own platform commit: this job has no OIDC token. Grant id-token: write to the job that calls $workflow, then rerun the workflow." >&2
+            exit 1
+          fi
+          token="$(curl -fsS -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL" | jq -r .value)"
+          claims="${token#*.}"
+          claims="$(tr '_-' '/+' <<< "${claims%%.*}")"
+          while (( ${#claims} % 4 )); do claims+="="; done
+          claims="$(base64 -d <<< "$claims")"
+          ref="$(jq -r '.job_workflow_ref // ""' <<< "$claims")"
+          sha="$(jq -r '.job_workflow_sha // ""' <<< "$claims")"
+          if [[ "$ref" != "$workflow@"* || ! "$sha" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "app-images cannot check out the platform: its OIDC token names workflow '$ref' at '$sha', not a 40-character commit of $workflow. Call it as $workflow@<full commit SHA>, then rerun the workflow." >&2
+            exit 1
+          fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
       - name: Check out the platform at the commit the caller pinned
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: corekraft/kore
-          ref: ${{ github.workflow_sha }}
+          ref: ${{ steps.platform.outputs.sha }}
           path: platform
           persist-credentials: false
       - name: Check out the application at the caller's commit
@@ -123,7 +147,7 @@ jobs:
               "$context"
             digest="$(jq -r '.["containerimage.digest"]' "$meta")"
             if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
-              echo "$name: the build reported no image digest" >&2
+              echo "$name: the build reported no image digest, so nothing is signed. Check the buildx output above and that the builder pushed $ref with push-by-digest, then rerun the workflow." >&2
               exit 1
             fi
             jq -cn --arg name "$name" --arg ref "$ref" --arg digest "$digest" \
