@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.31.0](https://github.com/corekraft/kore/compare/v0.30.0...v0.31.0) (2026-11-28)
+
+
+### Features
+
+* **hosts:** raise the agents VM inotify limits through the agents role ([#2025](https://github.com/corekraft/kore/issues/2025)) ([573a760](https://github.com/corekraft/kore/commit/573a760cf2bda394a6a90a20a34b55bc1d559836))
+* **images:** turn registry-revert-keep on in local after its live proof ([#2114](https://github.com/corekraft/kore/issues/2114)) ([3362635](https://github.com/corekraft/kore/commit/3362635fa749fbfbed51a041705006ac3a5a61aa))
+* **platform:** log the apiserver readiness wait when it passes ([#2017](https://github.com/corekraft/kore/issues/2017)) ([fde8645](https://github.com/corekraft/kore/commit/fde864548879b820fc92b6e60dfcd423dc801a2c)), closes [#2011](https://github.com/corekraft/kore/issues/2011)
+* **platform:** wait for the Keycloak rollout to settle before applying the portal behind a flag ([#2040](https://github.com/corekraft/kore/issues/2040)) ([6b0a5d7](https://github.com/corekraft/kore/commit/6b0a5d75d3b8efeec88804ec98378a5d8261dfe4))
+
+
+### Bug fixes
+
+* **harness:** bring the guardrail spec and its note in step with the enforced vps-flag-proof ([#2119](https://github.com/corekraft/kore/issues/2119)) ([4f17040](https://github.com/corekraft/kore/commit/4f170400938eb21faad3fb373ca3d0eff93a99b7))
+* **images:** restart the registry proxy when its certificate gains the name ([#1925](https://github.com/corekraft/kore/issues/1925)) ([35b3a06](https://github.com/corekraft/kore/commit/35b3a064c31c22ea6aae414305118c05c21a0823))
+* **platform:** bypass ambient inbound capture on the data-plane scrape ([#2041](https://github.com/corekraft/kore/issues/2041)) ([3c4e43d](https://github.com/corekraft/kore/commit/3c4e43d1ef94dde6737e404faf6cd493daaa9711)), closes [#1514](https://github.com/corekraft/kore/issues/1514)
+
 ## [0.30.0](https://github.com/corekraft/kore/compare/v0.29.0...v0.30.0) (2026-11-28)
 
 
