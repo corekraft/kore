@@ -354,5 +354,67 @@ spec:
                       namespace: external-secrets
             {{- end }}`}}
 {{- end }}
+{{- if and (index $features "suborg-tenancy") (index $features "service-listener-sets") (index $features "platform-hostname-ownership") }}
+    # With suborg-tenancy, service-listener-sets and platform-hostname-ownership on (ADR 0159,
+    # issue 1634), each suborg gets one ListenerSet and one wildcard Certificate, both in its own
+    # namespace. The ListenerSet attaches to the internal Gateway and serves one HTTPS listener for
+    # the wildcard of the suborg's internal zone, which its record states (spec #1612), and admits
+    # routes from its own namespace only. The certificate comes from the internal Gateway's issuer
+    # and lands in the Secret the listener names. Both belong to the suborg, so removing the suborg
+    # removes both. The platform organization has no parent and composes neither. The Gateway, its
+    # namespace, its port and the issuer are the environment's, passed by kore and spliced in by
+    # Helm; the rest is evaluated by Crossplane.
+    - step: compose-suborg-listener-set
+      functionRef: { name: function-go-templating }
+      input:
+        apiVersion: gotemplating.fn.crossplane.io/v1beta1
+        kind: GoTemplate
+        source: Inline
+        inline:
+          template: |
+            {{`{{- $suborg := .observed.composite.resource }}
+            {{- with $suborg.spec.parent }}
+            ---
+            apiVersion: gateway.networking.k8s.io/v1
+            kind: ListenerSet
+            metadata:
+              name: internal
+              namespace: {{ $suborg.metadata.name }}
+              annotations:
+                gotemplating.fn.crossplane.io/composition-resource-name: listener-set
+            spec:
+              parentRef:
+                group: gateway.networking.k8s.io
+                kind: Gateway
+                name: `}}{{ required "set internalGateway.name, which kore passes from the internal Gateway while service-listener-sets is on" .Values.internalGateway.name }}{{`
+                namespace: `}}{{ required "set internalGateway.namespace, which kore passes from the internal Gateway while service-listener-sets is on" .Values.internalGateway.namespace }}{{`
+              listeners:
+                - name: internal
+                  hostname: "*.{{ $suborg.spec.internalZone }}"
+                  port: `}}{{ required "set internalGateway.port, which kore passes from the internal Gateway while service-listener-sets is on" .Values.internalGateway.port }}{{`
+                  protocol: HTTPS
+                  tls:
+                    mode: Terminate
+                    certificateRefs:
+                      - {kind: Secret, name: internal-wildcard-tls}
+                  allowedRoutes:
+                    namespaces: {from: Same}
+            ---
+            apiVersion: cert-manager.io/v1
+            kind: Certificate
+            metadata:
+              name: internal-wildcard
+              namespace: {{ $suborg.metadata.name }}
+              annotations:
+                gotemplating.fn.crossplane.io/composition-resource-name: certificate
+            spec:
+              secretName: internal-wildcard-tls
+              dnsNames:
+                - "*.{{ $suborg.spec.internalZone }}"
+              issuerRef:
+                kind: ClusterIssuer
+                name: `}}{{ required "set gateways.internal.issuer in the environment: the issuer its suborgs' wildcard certificates come from, for example kore-local-ca, while service-listener-sets is on" .Values.internalGateway.issuer }}{{`
+            {{- end }}`}}
+{{- end }}
     - step: mark-ready
       functionRef: { name: function-auto-ready }

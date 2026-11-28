@@ -1,5 +1,6 @@
 // Docs: docs/decisions/0042-organization-domains-by-delegation.md
 // Spec #1612: the environment declares an internal Gateway and an optional external one.
+import { featureEnabled, serviceListenerSetsFlag } from "./features.js";
 import type { Environment, GatewayEntry, GatewayRef } from "./types.js";
 
 /** A lowercase DNS label: the rule a Gateway's name, namespace and issuer follow. */
@@ -28,6 +29,38 @@ export function internalGateway(environment: Environment): GatewayRef {
     throw new Error(noGateway(environment.name));
   }
   return entry;
+}
+
+/**
+ * With service-listener-sets on, the Helm arguments that name the internal Gateway each
+ * suborg's ListenerSet attaches to, and the issuer its wildcard Certificate comes from (issue
+ * 1634), for the platform-apis chart. The issuer is the one gateways.internal declares; the
+ * single gateway field declares none, so none is passed and the chart refuses to render without
+ * one. Off, or for any other component, nothing is passed.
+ */
+export function gatewayArgs(
+  environment: Environment,
+  component: string,
+): string[] {
+  if (
+    component !== "kore-platform-apis" ||
+    !featureEnabled(environment, serviceListenerSetsFlag)
+  ) {
+    return [];
+  }
+  const gateway = internalGateway(environment);
+  const issuer = environment.gateways?.internal?.issuer;
+  return [
+    "--set-string",
+    `internalGateway.name=${gateway.name}`,
+    "--set-string",
+    `internalGateway.namespace=${gateway.namespace}`,
+    "--set",
+    `internalGateway.port=${gateway.port}`,
+    ...(issuer === undefined
+      ? []
+      : ["--set-string", `internalGateway.issuer=${issuer}`]),
+  ];
 }
 
 /** The external Gateway, when gateways.external is declared. */
