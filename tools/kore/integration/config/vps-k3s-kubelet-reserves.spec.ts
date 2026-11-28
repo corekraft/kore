@@ -138,6 +138,21 @@ test("with the flag on and a figure absent, the role stops before it writes the 
   );
 });
 
+test("with the flag on, both kubelet checks run before the role touches the host: the volume, its mount and /etc/rancher/k3s come after, so a refusal changes nothing", async () => {
+  const tasks = await readRole("tasks/main.yaml");
+  const firstHostChange = tasks.indexOf("- name: Read the k3s data volume\n");
+  assert.ok(firstHostChange >= 0, "the role starts with the data volume");
+  for (const name of [
+    "Refuse kubelet reserves the overlay does not declare",
+    "Refuse an eviction floor at or below the kubelet default",
+  ]) {
+    assert.ok(
+      tasks.indexOf(`- name: ${name}\n`) < firstHostChange,
+      `"${name}" runs before the data volume is read`,
+    );
+  }
+});
+
 test("the figures the check reads are every field the flag needs, each named by its path; imagefs inodes free is optional", async () => {
   const defaults = await readRole("defaults/main.yaml");
   for (const field of [

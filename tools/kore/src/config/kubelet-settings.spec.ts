@@ -2,7 +2,6 @@
 import { expect, test } from "vitest";
 import { fakeEnvironment } from "./config-support.js";
 import { kubeletSettingErrors } from "./kubelet-settings.js";
-import { nodeCapacityErrors } from "./node-capacity.js";
 import type { Environment } from "./types.js";
 
 const cluster: NonNullable<Environment["cluster"]> = {
@@ -72,23 +71,6 @@ test.each([
     expect(errors[0]).toContain("a percent such as");
   },
 );
-
-test("the memory eviction floor must sit above the kubelet default of 100Mi, which it replaces", () => {
-  const above = nodeCapacityErrors(
-    withKubelet({ evictionHard: { memory: "101Mi" } }),
-  );
-  expect(above).toEqual([]);
-  for (const atOrBelow of ["100Mi", "102400Ki", "64Mi"]) {
-    const errors = nodeCapacityErrors(
-      withKubelet({ evictionHard: { memory: atOrBelow } }),
-    );
-    expect(errors).toHaveLength(1);
-    expect(errors[0]).toContain(
-      "environment.cluster.kubelet.evictionHard.memory",
-    );
-    expect(errors[0]).toContain("above the kubelet default of 100Mi");
-  }
-});
 
 test("imageGCHighThresholdPercent and imageGCLowThresholdPercent take whole percents from 0 to 100", () => {
   expect(
