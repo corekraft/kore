@@ -78,6 +78,18 @@ VM. The API answers on the tailnet only. `mise run vps-apply` writes the
 kubeconfig to `~/.kube/kore-vps.yaml` on your machine with the context
 `kore-vps`; it is a credential and never enters the repository.
 
+### Kubelet reserves
+
+While the `k3s-kubelet-reserves` flag is on in `infra/environments/vps/environment.yaml`
+(off until a live run and `harness flag activate`), the role writes the kubelet's
+`kube-reserved` and `system-reserved` into `/etc/rancher/k3s/config.yaml` as
+`kubelet-arg`, from the overlay's `cluster.kubelet`. The figures are the
+measurement's (#1542) and the role holds none. With the flag on and a figure
+absent, the run stops before it writes the config and names the overlay field it
+lacks. A run with the flag off changes nothing here. The eviction floor, the
+nodefs and imagefs thresholds, image garbage collection and graceful shutdown are
+not written yet.
+
 ### Trusting the in-cluster registry
 
 k3s pulls from the in-cluster registry (`registry.address` in

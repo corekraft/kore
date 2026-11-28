@@ -10,3 +10,9 @@ tls-san:
   - {{ inventory_hostname }}
   - {{ ansible_facts['tailscale0']['ipv4']['address'] }}
 secrets-encryption: true
+{% if k3s_kubelet_reserves | bool %}
+# The kubelet keeps its reserves for the node's own processes (ADR 0152).
+kubelet-arg:
+  - "kube-reserved=cpu={{ k3s_kubelet.kubeReserved.cpu }},memory={{ k3s_kubelet.kubeReserved.memory }}"
+  - "system-reserved=cpu={{ k3s_kubelet.systemReserved.cpu }},memory={{ k3s_kubelet.systemReserved.memory }}"
+{% endif %}

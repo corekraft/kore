@@ -46,6 +46,23 @@
     group: root
     mode: "0755"
 
+# With the flag on, every reserve the kubelet needs must be in the overlay. The
+# check names the first field it lacks and stops before the config is written,
+# so the node keeps the config it has.
+- name: Refuse kubelet reserves the overlay does not declare
+  ansible.builtin.assert:
+    that:
+      - item.value | string | length > 0
+    fail_msg:
+      "{{ item.name }} is not set in infra/environments/vps/environment.yaml.
+      The kubelet reserves come from the vps measurement (#1542): record them
+      there, or turn k3s-kubelet-reserves off."
+    quiet: true
+  loop: "{{ k3s_kubelet_figures }}"
+  loop_control:
+    label: "{{ item.name }}"
+  when: k3s_kubelet_reserves | bool
+
 - name: Configure k3s
   ansible.builtin.template:
     src: config.yaml.j2

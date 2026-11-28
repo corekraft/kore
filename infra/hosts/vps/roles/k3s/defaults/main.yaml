@@ -19,6 +19,25 @@ k3s_io_weight: 400
 # the flag below; the role reads them and holds no second copy.
 k3s_vps_environment: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/../../environments/vps/environment.yaml') | from_yaml }}"
 
+# The kubelet's reserves, read from the overlay's cluster.kubelet (ADR 0152).
+# The vps figures are absent until the measurement (#1542) records them; the
+# check in tasks names the first field it lacks, and the role holds no figure.
+k3s_kubelet: "{{ k3s_vps_environment.cluster.kubelet | default({}, true) }}"
+k3s_kubelet_figures:
+  - name: cluster.kubelet.kubeReserved.cpu
+    value: "{{ (k3s_kubelet.kubeReserved | default({}, true)).cpu | default('', true) }}"
+  - name: cluster.kubelet.kubeReserved.memory
+    value: "{{ (k3s_kubelet.kubeReserved | default({}, true)).memory | default('', true) }}"
+  - name: cluster.kubelet.systemReserved.cpu
+    value: "{{ (k3s_kubelet.systemReserved | default({}, true)).cpu | default('', true) }}"
+  - name: cluster.kubelet.systemReserved.memory
+    value: "{{ (k3s_kubelet.systemReserved | default({}, true)).memory | default('', true) }}"
+
+# Dark launch: with the overlay's k3s-kubelet-reserves flag off (it is, until a
+# live run and harness flag activate), the config carries no kubelet reserve and
+# a run changes nothing for it.
+k3s_kubelet_reserves: "{{ k3s_vps_environment.features['k3s-kubelet-reserves'] | default(false) }}"
+
 # The in-cluster registry's address. It is a ClusterIP, so the node's
 # containerd reaches it and the CA below is the only trust it needs.
 k3s_registry_address: "{{ k3s_vps_environment.registry.address }}"
