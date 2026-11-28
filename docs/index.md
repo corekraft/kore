@@ -359,6 +359,7 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0084-drift-listing-mappings-works-live-on-release-locks.md`](ideas/0084-drift-listing-mappings-works-live-on-release-locks.md) — drift-listing-mappings works live in local on the v0.26.0 locks
 - [`docs/ideas/0085-golden-path-signin-after-portal-works-live-on-release-locks.md`](ideas/0085-golden-path-signin-after-portal-works-live-on-release-locks.md) — golden-path-signin-after-portal works live in local on the v0.26.0 locks
 - [`docs/ideas/0086-vps-flag-proof-audit.md`](ideas/0086-vps-flag-proof-audit.md) — A vps-limited flag audit warns on each true vps flag with no live-run outcome; its guardrail decides whether it fails
+- [`docs/ideas/0087-registry-revert-keep.md`](ideas/0087-registry-revert-keep.md) — registry-revert-keep spares each service's recent release-lock digests and their signature tags from the tag prune
 
 ## Operations and Guides
 
