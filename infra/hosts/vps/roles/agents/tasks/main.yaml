@@ -7,7 +7,6 @@
       - git
       - jq
       - lsof
-      - mosh
       - tmux
       - unzip
     state: present
@@ -104,8 +103,8 @@
     mode: "0644"
 
 - name: Put the agent's tools on the non-interactive PATH
-  # Above Debian's interactive-only guard, so commands run over SSH (Moshi
-  # starting tmux, Ansible) find hc, claude and gh.
+  # Above Debian's interactive-only guard, so commands run over SSH (Herdr,
+  # Ansible) find hc, claude and gh.
   ansible.builtin.lineinfile:
     path: "/home/{{ agents_user }}/.bashrc"
     regexp: '^export PATH="\$HOME/\.local/'
@@ -140,6 +139,15 @@
   ansible.builtin.file:
     path: "/home/{{ agents_user }}/.local/share/mise/installs/herdr"
     state: absent
+
+# mosh is no longer installed: nothing uses it, and the Herdr app on the phone
+# reaches herdr-core over plain SSH. A host that still has it converges by
+# losing the package and its config.
+- name: Remove the mosh package
+  ansible.builtin.apt:
+    name: mosh
+    state: absent
+    purge: true
 
 # The pinned tarball rather than install.sh piped to sh, which installs the
 # latest release. install.sh's own steps for Linux are the same: unpack
