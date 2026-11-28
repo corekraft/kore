@@ -21,7 +21,25 @@ vi.mock("./feedback-tokens.js", () => ({ readTokens: vi.fn() }));
 vi.mock("./guard-local-flag.js", () => ({ localFlagOn: vi.fn() }));
 
 const ROOT = "/repo";
-const fs = {} as FileSystem;
+/** A member the budget never calls: it reads files only through the mocked transcript reader and flag. */
+const unused = (name: string) => (): Promise<never> =>
+  Promise.reject(new Error(`${name} is not used by the writer budget`));
+/** A typed file system with every member rejecting, so a call to any of them fails the case. */
+const fs: FileSystem = {
+  readFile: unused("readFile"),
+  writeFile: unused("writeFile"),
+  createFile: unused("createFile"),
+  appendFile: unused("appendFile"),
+  exists: unused("exists"),
+  readdir: unused("readdir"),
+  remove: unused("remove"),
+  readlink: unused("readlink"),
+  mtimeMs: unused("mtimeMs"),
+  isDirectory: unused("isDirectory"),
+  readHead: unused("readHead"),
+  readFrom: unused("readFrom"),
+  hasGlobMatch: unused("hasGlobMatch"),
+};
 
 const writerCall = (
   tool: string,
