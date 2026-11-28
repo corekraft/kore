@@ -129,6 +129,27 @@ export const issueJob = (
     over.name === undefined ? {} : { name: over.name },
   );
 
+/** The platform's reusable app-images workflow: its `sign` job holds the signing scopes; `on` is the trigger block verbatim and `extra` is one more job appended verbatim. */
+export const appImages = (
+  over: {
+    on?: string;
+    job?: string;
+    permissions?: string;
+    extra?: string;
+  } = {},
+) => `name: app-images
+on:
+${over.on ?? "  workflow_call:"}
+permissions: {}
+jobs:
+  ${over.job ?? "sign"}:
+    runs-on: ubuntu-latest
+    permissions:
+${over.permissions ?? "      contents: read\n      id-token: write\n      packages: write"}
+    steps:
+      - run: echo sign
+${over.extra ?? ""}`;
+
 /** Workflow text for the other-workflows rules. */
 export const CI_ID_TOKEN = `on:
   pull_request:
