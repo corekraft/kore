@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { environments, readOverlay } from "../flag/index.js";
-import type { FileSystem } from "../runtime/index.js";
+import { MemoryFileSystem } from "../testing/index.js";
 import {
   FACTORY_ROLES,
   FACTORY_ROLES_FLAG,
@@ -10,7 +10,8 @@ import {
 
 vi.mock("../flag/index.js");
 
-const fs = {} as FileSystem;
+/** A typed file system the unit only passes on to its mocked flag read. */
+const fs = new MemoryFileSystem();
 
 function overlayWith(features: Record<string, boolean>) {
   vi.mocked(environments).mockResolvedValue(["local"]);

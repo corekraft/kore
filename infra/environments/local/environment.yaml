@@ -109,8 +109,8 @@
       "app-sizing": false,
       "workload-defaults-admission": false,
       "pvc-ownership-admission": false,
-      "decision-advisor": true,
-      "factory-roles": false
+      "factory-roles": false,
+      "decision-advisor": true
     },
   "imageInventory": "audit",
   "exemptionCheck": "audit",

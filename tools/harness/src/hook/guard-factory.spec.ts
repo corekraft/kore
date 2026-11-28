@@ -1,11 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
-import type { FileSystem } from "../runtime/index.js";
+import { MemoryFileSystem } from "../testing/index.js";
 import { factoryRolesFor } from "./guard-factory.js";
 import { localFlagOn } from "./guard-local-flag.js";
 
 vi.mock("./guard-local-flag.js");
 
-const fs = {} as FileSystem;
+/** A typed file system the unit only passes on to its mocked flag read. */
+const fs = new MemoryFileSystem();
 
 describe("factoryRolesFor: the factory-roles flag, read only for a flagged role", () => {
   it("reads the local overlay's factory-roles flag for the advisor", async () => {
