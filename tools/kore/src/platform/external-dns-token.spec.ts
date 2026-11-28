@@ -1,10 +1,13 @@
 // Docs: docs/decisions/0075-token-source-has-one-owner-and-rotation-rolls-consumers.md
 import { beforeEach, expect, test, vi } from "vitest";
-import type { Component, Repository } from "../config/index.js";
 import { isLocalProvider } from "../config/index.js";
-import type { Runner } from "../runtime/index.js";
 import { activeTokenConsumers } from "../security/index.js";
 import { externalDnsSecretVersion } from "./external-dns-token.js";
+import {
+  fakeComponent,
+  fakeRepository,
+  fakeRunner,
+} from "./platform-support.js";
 
 vi.mock("../config/index.js", () => ({
   externalDnsComponent: "external-dns",
@@ -16,13 +19,12 @@ vi.mock("../security/index.js", () => ({
   cloudflareTokenSecretName: "cloudflare-token",
 }));
 
-type Run = Runner["run"];
-
-const repository = {
-  environment: { name: "vps", kubeContext: "kore-vps", provider: "managed" },
-} as unknown as Repository;
-
-const externalDns = { name: "external-dns" } as Component;
+const repository = fakeRepository({
+  name: "vps",
+  provider: "managed",
+  kubeContext: "kore-vps",
+});
+const externalDns = fakeComponent({ name: "external-dns" });
 
 const externalConsumer = {
   name: "external-dns",
@@ -49,13 +51,12 @@ const readChecksum = [
 
 /** A runner that answers the one kubectl read it is given with the reply, or throws it. */
 function runnerReplying(reply: string | Error) {
-  const run = vi.fn<Run>(async () => {
+  return fakeRunner(() => {
     if (reply instanceof Error) {
       throw reply;
     }
-    return { stdout: reply, stderr: "", code: 0 };
+    return reply;
   });
-  return { runner: { run } as Runner, run };
 }
 
 beforeEach(() => {
@@ -76,9 +77,11 @@ test("with the external-dns flag off there is no consumer, so nothing is read fr
 test("a component other than external-dns reads nothing, even with the flag on", async () => {
   const { runner, run } = runnerReplying(digest);
   await expect(
-    externalDnsSecretVersion(repository, runner, {
-      name: "kore-platform-config",
-    } as Component),
+    externalDnsSecretVersion(
+      repository,
+      runner,
+      fakeComponent({ name: "kore-platform-config" }),
+    ),
   ).resolves.toBeUndefined();
   expect(run).not.toHaveBeenCalled();
 });
