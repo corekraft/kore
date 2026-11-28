@@ -1,8 +1,49 @@
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
-import { absolute, type Component, type Repository } from "../config/index.js";
+import {
+  absolute,
+  externalDnsSecretVersionArgs,
+  type Component,
+  type Repository,
+} from "../config/index.js";
 import { helmUpgradeArgs } from "./helm.js";
+
+/**
+ * Values read from the live cluster when a release is applied, not rendered
+ * from the repository. They are part of the release's desired state: the
+ * fingerprint covers them, so a changed value upgrades the release.
+ */
+export interface HelmRuntime {
+  /** external-dns's token version, the pod-template marker that rolls the pod on rotation (ADR 0075). */
+  secretVersion?: string;
+}
+
+/** The Helm arguments the live values add; none when no value is read, as before the flag. */
+export function helmRuntimeArgs(
+  component: Component,
+  runtime: HelmRuntime,
+): string[] {
+  return runtime.secretVersion === undefined
+    ? []
+    : externalDnsSecretVersionArgs(component.name, runtime.secretVersion);
+}
+
+/**
+ * The arguments a release is upgraded with: the repository's upgrade arguments,
+ * then the live values. The fingerprint is computed from the same list, so the
+ * upgrade and the drift check always agree about the desired state.
+ */
+export function helmReleaseArgs(
+  repository: Repository,
+  component: Component,
+  runtime: HelmRuntime = {},
+): string[] {
+  return [
+    ...helmUpgradeArgs(repository, component),
+    ...helmRuntimeArgs(component, runtime),
+  ];
+}
 
 const prefix = "kore desired-state sha256:";
 
@@ -57,13 +98,17 @@ export function argsFingerprint(
   return `${prefix}${hash.digest("hex")}`;
 }
 
-/** The fingerprint of a platform component's Helm release. */
+/**
+ * The fingerprint of a platform component's Helm release. The live values it
+ * is upgraded with are part of it, so a rotated token is a changed desired state.
+ */
 export function desiredFingerprint(
   repository: Repository,
   component: Component,
+  runtime: HelmRuntime = {},
 ): string {
   return argsFingerprint(
-    helmUpgradeArgs(repository, component),
+    helmReleaseArgs(repository, component, runtime),
     component.kind === "local-chart"
       ? absolute(repository, component.chart!)
       : undefined,

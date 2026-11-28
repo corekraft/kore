@@ -61,8 +61,15 @@ is touched and names the document and the fix.
 Rotation is replacing the document with `sops`, then running
 `kore secrets tokens --environment vps` again. The Secret's
 `platform.kore.dev/document-sha256` annotation changes with the document, and an
-unchanged document applies nothing new. The consumer pod rolls on rotation only
-once its chart carries that checksum in its pod template.
+unchanged document applies nothing new. The command then names
+`kore platform up --environment vps` as the next step. That apply reads the
+annotation from the live external-dns Secret, never its value, and passes the
+first 16 hex characters as the `platform.kore.dev/secret-version` pod-template
+annotation through the chart's `podAnnotations`, so Helm rolls the external-dns
+pod (ADR 0075). A document that did not change gives the same marker, so the
+release is not upgraded. A first apply, before the Secret exists, adds no marker,
+and the flag off reads nothing. cert-manager reads its token at challenge time,
+so the acme-dns01 document needs no roll.
 
 ## Backup credential documents
 
