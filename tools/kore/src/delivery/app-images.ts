@@ -121,42 +121,48 @@ function imageOf(
   problems: string[],
 ): AppImage | undefined {
   const at = `images.json[${index}]`;
-  if (typeof entry !== "object" || entry === null || Array.isArray(entry)) {
+  if (!isRecord(entry)) {
     problems.push(
       `${at} must be an object with name, context, dockerfile and carriesPlan`,
     );
     return undefined;
   }
-  const fields = entry as Record<string, unknown>;
+  const { name, context, dockerfile, carriesPlan } = entry;
   const before = problems.length;
-  if (typeof fields["name"] !== "string") {
+  if (typeof name !== "string") {
     problems.push(`${at} needs a name`);
-  } else if (!IMAGE_NAME.test(fields["name"])) {
+  } else if (!IMAGE_NAME.test(name)) {
     problems.push(
-      `${at} name "${fields["name"]}" must be lower-case letters and digits, with . _ or - between them`,
+      `${at} name "${name}" must be lower-case letters and digits, with . _ or - between them`,
     );
-  } else if (accepted.some((image) => image.name === fields["name"])) {
+  } else if (accepted.some((image) => image.name === name)) {
     problems.push(
-      `${at} repeats the name "${fields["name"]}"; each image needs its own name`,
+      `${at} repeats the name "${name}"; each image needs its own name`,
     );
   }
-  for (const key of ["context", "dockerfile"]) {
-    if (!isInsideApp(fields[key])) {
-      problems.push(`${at} ${key} must be a relative path inside the app`);
-    }
+  if (!isInsideApp(context)) {
+    problems.push(`${at} context must be a relative path inside the app`);
   }
-  if (typeof fields["carriesPlan"] !== "boolean") {
+  if (!isInsideApp(dockerfile)) {
+    problems.push(`${at} dockerfile must be a relative path inside the app`);
+  }
+  if (typeof carriesPlan !== "boolean") {
     problems.push(`${at} needs carriesPlan: true or false`);
   }
-  if (problems.length > before) {
+  if (
+    problems.length > before ||
+    typeof name !== "string" ||
+    !isInsideApp(context) ||
+    !isInsideApp(dockerfile) ||
+    typeof carriesPlan !== "boolean"
+  ) {
     return undefined;
   }
-  return {
-    name: fields["name"] as string,
-    context: fields["context"] as string,
-    dockerfile: fields["dockerfile"] as string,
-    carriesPlan: fields["carriesPlan"] as boolean,
-  };
+  return { name, context, dockerfile, carriesPlan };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 /** A relative path that stays inside the app: no absolute start, no parent step, not empty. */
