@@ -1,0 +1,108 @@
+// Docs: docs/decisions/0148-a-flag-manifest-declares-each-flags-kind-environments-and-prerequisites.md
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { FlagError } from "./overlay.js";
+import { removeMember } from "./retire-remove.js";
+import { withoutManifestEntry } from "./retire-manifest.js";
+
+vi.mock("./retire-remove.js");
+
+const MANIFEST = `{
+  "$schema": "./schemas/flags.schema.json",
+  "retireSoakDays": 14,
+  "flags":
+    [
+      {
+        "name": "agentgateway-mesh-enrollment",
+        "kind": "feature",
+        "applies": ["local", "vps"]
+      },
+      {
+        "name": "suborg-tenancy",
+        "kind": "feature",
+        "applies": ["local", "vps"],
+        "requires":
+          [
+            "platform-organization-service-apis"
+          ]
+      },
+      { "name": "acme-dns01", "kind": "feature", "applies": ["vps"] }
+    ]
+}
+`;
+
+const SUBORG_ENTRY = `{
+        "name": "suborg-tenancy",
+        "kind": "feature",
+        "applies": ["local", "vps"],
+        "requires":
+          [
+            "platform-organization-service-apis"
+          ]
+      }`;
+const ACME_ENTRY =
+  '{ "name": "acme-dns01", "kind": "feature", "applies": ["vps"] }';
+
+/** The span of the first occurrence of an entry's text in the manifest, as removeMember is given it. */
+function spanOfEntry(text: string, entry: string): [number, number] {
+  const start = text.indexOf(entry);
+  if (start === -1) {
+    throw new Error(`fixture has no entry ${entry.slice(0, 24)}`);
+  }
+  return [start, start + entry.length];
+}
+
+/** The text a removal leaves in these tests: fixed, so each test checks what withoutManifestEntry returns. */
+const REMOVED = '{"retireSoakDays":14,"flags":[]}';
+
+beforeEach(() => {
+  vi.mocked(removeMember).mockReturnValue(REMOVED);
+});
+
+describe("withoutManifestEntry", () => {
+  it("removes the span of the named entry that spans several lines, and returns the text the removal leaves", () => {
+    const result = withoutManifestEntry(MANIFEST, "suborg-tenancy");
+    expect(removeMember).toHaveBeenCalledWith(
+      MANIFEST,
+      ...spanOfEntry(MANIFEST, SUBORG_ENTRY),
+    );
+    expect(result).toBe(REMOVED);
+  });
+
+  it("removes the span of the named entry written on one line, the last one in the list", () => {
+    withoutManifestEntry(MANIFEST, "acme-dns01");
+    expect(removeMember).toHaveBeenCalledWith(
+      MANIFEST,
+      ...spanOfEntry(MANIFEST, ACME_ENTRY),
+    );
+  });
+
+  it("never removes an entry that only names the flag in its requires", () => {
+    const manifest =
+      '{ "flags": [ { "name": "a", "kind": "feature", "applies": [], "requires": ["b"] }, { "name": "b", "kind": "feature", "applies": [] } ] }';
+    withoutManifestEntry(manifest, "b");
+    expect(removeMember).toHaveBeenCalledWith(
+      manifest,
+      ...spanOfEntry(
+        manifest,
+        '{ "name": "b", "kind": "feature", "applies": [] }',
+      ),
+    );
+  });
+
+  it("refuses a flag the manifest does not declare, naming the manifest, and removes nothing", () => {
+    expect(() => withoutManifestEntry(MANIFEST, "no-such-flag")).toThrow(
+      FlagError,
+    );
+    expect(() => withoutManifestEntry(MANIFEST, "no-such-flag")).toThrow(
+      /infra\/catalog\/flags\.yaml does not declare no-such-flag/,
+    );
+    expect(removeMember).not.toHaveBeenCalled();
+  });
+
+  it("refuses a removal that would leave the manifest unreadable, so the file is never written broken", () => {
+    vi.mocked(removeMember).mockReturnValue('{ "flags": [');
+    expect(() => withoutManifestEntry(MANIFEST, "acme-dns01")).toThrow(
+      /Removing acme-dns01 would leave infra\/catalog\/flags\.yaml unreadable, so it is unchanged\./,
+    );
+  });
+});
