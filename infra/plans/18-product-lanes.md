@@ -136,8 +136,7 @@ A domain judge and the principles review both pass a change.
 ## Draft Product Map
 
 Classified on 2026-11-28 from all 114 open bd items, capabilities first. This
-draft becomes `docs/domains/context-map.md` in Step 4, after the owner settles
-the open decisions below.
+draft becomes `docs/domains/context-map.md` in Step 4.
 
 ### Domain products
 
@@ -156,8 +155,9 @@ the open decisions below.
 | 11  | Data protection and recovery | Daily backup, restore, scratch clone, OpenBao snapshot, ledger copy, restorable proof            | 1644–1665, 1670, 1671                          |
 | 12  | Name serving                 | Gateways and listeners per suborg; served from the record; hostname ownership                    | 1626, 1634, 1636, 1642, 1646, 1653, 1673, 1675 |
 | 13  | Names and certificates       | Internal zone on the tailnet; ACME DNS-01 and HTTP-01; public records; registration expiry       | 1622, 1623, 1624, 1625, 1640, 1645, 1678       |
-| 14  | Signals and alerts           | Disk and volume alerts; data-plane metrics; the single notify-only alert path                    | 1516, 2118                                     |
+| 14  | Signals and alerts           | Disk and volume alerts; the single notify-only alert path                                        | 1516                                           |
 | 15  | Factory delivery loop        | Spawn with guards; fixed advisor handoff; merge on the principles verdict; writer token limit    | 1988, 2019, 2020, 2021                         |
+| 16  | Mesh and network security    | Ambient enrollment; inbound capture and its bypass trade-offs                                    | 2118, PR 2127                                  |
 
 ### Cross-domain products
 
@@ -278,7 +278,7 @@ progress is measured in two parts:
 
 ### Step 4: Product Map and Domain Charters
 
-- [ ] The owner settles the open decisions below.
+- [x] The owner settles the domain map decisions (2026-11-28).
 - [ ] `docs/domains/context-map.md`: the domains, the cross-domain products,
       how they depend on each other, and terms that mean different things in
       different domains.
@@ -371,39 +371,33 @@ makes evidence the reason a two-way door can merge without the owner.
   capability, since no capability is finished yet.
 - Every pull request carries evidence: the thing run, a diagram and proofs.
 
-## Open Decisions for the Owner
+### Domain map decisions (owner, 2026-11-28, on recommendation)
 
-The domain questions are next, each with a recommendation:
-
-1. **The three merges** in the map: images (trust with supply), host
-   (resilience with the vps host), and evidence with flag governance.
-   Recommend accepting all three.
-2. **Names: one domain or two?** Recommend two, serving and names and
-   certificates: Gateway policy and zone and ACME change at different rates.
-3. **#1585 and #1524:** recommend keeping #1524 in Evidence and activation
-   and closing #1585 as its duplicate.
-4. **Rebuild the box and host maintenance:** recommend two cross-domain
-   products; a full rebuild is not a routine reboot.
-5. **Mesh has no domain:** the scrape bypass (#2118, PR #2127) and ambient
-   enrollment have no home. Recommend a small mesh and network-security
-   domain, so the trade-off has one judge.
-6. **Architecture, narrowly:** a new dependency or external service,
-   superseding an accepted ADR, or a change of who owns a resource. Recommend
-   this rather than "anything ADR-worthy".
-7. **Where writer compute comes from,** now that proofs leave kore-agents:
-   recommend unit tests and checks in CI first, then writers off kore-agents.
-
-Decided by recommendation unless the owner objects: one maintenance window
-owned by Host and node (closing #1501); Signals and alerts owns the alert
-contract; Secrets owns token rotation; the golden-path kit is its own domain;
-#1556 lands before #1568; bd's events journal stays off; activation is
-reported for local and kore-vps separately.
+- The three merges stand: images (trust with supply), host and node
+  (resilience with the vps host), and evidence and activation with flag
+  governance.
+- Names are two domains: name serving, and names and certificates.
+- #1524 stays in Evidence and activation; #1585 closes as its duplicate.
+- Rebuild the box and host maintenance are two cross-domain products.
+- Mesh and network security becomes domain 16. It owns the scrape-bypass
+  trade-off (#2118, PR #2127) and ambient enrollment; Signals and alerts files
+  requests against it.
+- Architecture means a new dependency or external service, superseding an
+  accepted ADR, or a change of who owns a resource.
+- Writer compute: unit tests and checks move to CI first, then writers move off
+  kore-agents.
+- Also as recommended: one maintenance window owned by Host and node (closing
+  #1501); Signals and alerts owns the alert contract; Secrets owns token
+  rotation; the golden-path kit is its own domain; #1556 lands before #1568;
+  bd's events journal stays off; activation is reported for local and kore-vps
+  separately.
 
 ## Next
 
-**Proposed (2026-11-28).** Nothing is built or moved. First action: the owner
-answers the open domain decisions and accepts or changes ADRs 0190 to 0195.
-Step 1 can start before that, since it only adds measurement.
+**Proposed (2026-11-28).** Nothing is built or moved. Every open decision is
+answered. First action: the owner reviews ADRs 0190 to 0195 in this pull
+request; they become accepted when it merges. Then Step 1 (measurement) and
+Step 4 (context map and domain charters) start in parallel.
 
 ## Done When
 
