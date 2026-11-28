@@ -3,12 +3,12 @@ import { beforeEach, expect, test, vi } from "vitest";
 import { loadForeignCertificateNames } from "./foreign-certificates.js";
 import { acmeDns01Flag, featureEnabled } from "./features.js";
 import { platformPlan } from "./platform-domain.js";
+import { fakeEnvironment } from "./config-support.js";
 import {
   loadForeignNames,
   loadServiceRegistrations,
   registeredServiceHelmArgs,
 } from "./service-registrations.js";
-import type { Environment } from "./types.js";
 
 vi.mock("node:fs/promises");
 // featureEnabled is a helper of this domain, so it is mocked; the flag constant stays real.
@@ -256,12 +256,7 @@ test("with platform-portal off, the observability chart is handed no names", () 
   ]);
 });
 
-// The overlay fields these units never read (registry, platform, secrets, telemetry) are left out.
-const vps = {
-  name: "vps",
-  provider: "k3d",
-  kubeContext: "k3d-kore-vps",
-} as Environment;
+const vps = fakeEnvironment({ name: "vps", kubeContext: "k3d-kore-vps" });
 
 test("with acme-dns01 off, no spec is read and there are no foreign names, so the render is what it was", async () => {
   vi.mocked(featureEnabled).mockReturnValue(false);
