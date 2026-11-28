@@ -7,33 +7,33 @@ import {
   remainingReferences,
   retireRefusals,
 } from "../flag/index.js";
-import type { ManifestEntry, RetireFacts } from "../flag/index.js";
+import type { ManifestEntry, ReleaseLock, RetireFacts } from "../flag/index.js";
 import type { Ledger } from "../ledger/index.js";
 import type { CommandContext } from "../runtime/index.js";
 import { fakeContext, NOW } from "./command-support.js";
+import { guarded, releaseLock, root } from "./flag-command-helpers.js";
 import { openLedger } from "./ledger-commands.js";
 import { retireEdits, type RetireEdits } from "./flag-retire-edits.js";
 import { retireFactsOf } from "./flag-retire-facts.js";
-import { writeEditsThen } from "./flag-retire-write.js";
+import { retiredEvent, writeEditsThen } from "./flag-retire-write.js";
 import { retire } from "./flag-retire-command.js";
 
+// Only the error class stays real: every helper with behaviour is mocked (ADR 0098).
 vi.mock("../flag/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../flag/index.js")>()),
+  FlagError: (await importOriginal<typeof import("../flag/index.js")>())
+    .FlagError,
   parseManifest: vi.fn(),
   readManifestText: vi.fn(),
   remainingReferences: vi.fn(),
   retireRefusals: vi.fn(),
 }));
+vi.mock("./flag-command-helpers.js");
 vi.mock("./ledger-commands.js");
 vi.mock("./flag-retire-facts.js");
 vi.mock("./flag-retire-edits.js");
-vi.mock("./flag-retire-write.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./flag-retire-write.js")>()),
-  writeEditsThen: vi.fn(),
-}));
+vi.mock("./flag-retire-write.js");
 
 const FLAG = "suborg-tenancy";
-const FAILED = 1;
 const MANIFEST_TEXT = '{ "retireSoakDays": 14, "flags": [] }';
 const ENTRY: ManifestEntry = {
   name: FLAG,
@@ -57,6 +57,14 @@ const EDITS: RetireEdits = {
     text: "MANIFEST WITHOUT",
   },
 };
+/** The event the mocked retiredEvent builds; the command records it as given. */
+const EVENT = {
+  source: "claude",
+  kind: "flag.retired",
+  occurredAt: "EVENT TIME",
+  label: "EVENT LABEL",
+};
+const LOCK = { charts: {} } as unknown as ReleaseLock;
 const SEARCH_FAILED = `Cannot search the checkout for ${FLAG}: fatal: not a git repository. Fix the checkout, then rerun.`;
 
 /** A ledger that records every event given to it, as the command's own record call sees it. */
@@ -75,6 +83,13 @@ function recordingLedger(accept = true) {
 const retireContext = (overrides: Partial<CommandContext> = {}) =>
   fakeContext({ operand: FLAG, ...overrides });
 
+/** The refusal a run throws; the guard that prints it and exits 1 is mocked to pass it through. */
+async function refusal(context: CommandContext): Promise<string> {
+  const thrown = await retire.run(context).catch((error: unknown) => error);
+  expect(thrown).toBeInstanceOf(FlagError);
+  return (thrown as FlagError).message;
+}
+
 const facts = (): RetireFacts => ({
   flag: FLAG,
   entry: ENTRY,
@@ -88,12 +103,16 @@ let ledger = recordingLedger();
 
 beforeEach(() => {
   ledger = recordingLedger();
+  vi.mocked(guarded).mockImplementation((_context, action) => action());
+  vi.mocked(root).mockResolvedValue("/repo");
+  vi.mocked(releaseLock).mockResolvedValue(LOCK);
   vi.mocked(readManifestText).mockResolvedValue(MANIFEST_TEXT);
   vi.mocked(parseManifest).mockReturnValue([ENTRY]);
   vi.mocked(openLedger).mockResolvedValue({ ledger: ledger.ledger });
   vi.mocked(retireFactsOf).mockResolvedValue(facts());
   vi.mocked(retireRefusals).mockReturnValue([]);
   vi.mocked(retireEdits).mockResolvedValue(EDITS);
+  vi.mocked(retiredEvent).mockReturnValue(EVENT);
   vi.mocked(remainingReferences).mockResolvedValue([]);
   // The write helper runs the commit after its writes; its own writes are specified in flag-retire-write.spec.ts.
   vi.mocked(writeEditsThen).mockImplementation((_fs, _base, _edits, commit) =>
@@ -101,12 +120,37 @@ beforeEach(() => {
   );
 });
 
+describe("flag retire: the guard and the facts it judges", () => {
+  it("runs the retirement inside the flag commands' guard, which prints a refusal and exits 1", async () => {
+    vi.mocked(guarded).mockResolvedValue(1);
+    const { context } = retireContext();
+    expect(await retire.run(context)).toBe(1);
+    expect(guarded).toHaveBeenCalledWith(context, expect.any(Function));
+  });
+
+  it("judges the facts read under the checkout root, with the ledger and the release chart lock", async () => {
+    const { context } = retireContext();
+    expect(await retire.run(context)).toBe(0);
+    expect(root).toHaveBeenCalledWith(context);
+    expect(releaseLock).toHaveBeenCalledWith(context, "/repo");
+    expect(retireFactsOf).toHaveBeenCalledWith({
+      fs: context.deps.fs,
+      clock: context.deps.clock,
+      base: "/repo",
+      ledger: ledger.ledger,
+      release: LOCK,
+      flag: FLAG,
+      entry: ENTRY,
+    });
+    expect(retireRefusals).toHaveBeenCalledWith(facts());
+  });
+});
+
 describe("flag retire refusals before any write", () => {
   it("refuses a command with no flag name, naming the usage, and writes nothing", async () => {
-    const { context, err } = retireContext({ operand: undefined });
-    expect(await retire.run(context)).toBe(FAILED);
-    expect(err()).toBe(
-      "Missing flag name; run `harness flag retire <flag>`.\n",
+    const { context } = retireContext({ operand: undefined });
+    expect(await refusal(context)).toBe(
+      "Missing flag name; run `harness flag retire <flag>`.",
     );
     expect(writeEditsThen).not.toHaveBeenCalled();
     expect(ledger.record).not.toHaveBeenCalled();
@@ -117,10 +161,9 @@ describe("flag retire refusals before any write", () => {
       `${FLAG} is off in local`,
       "the soak after 2026-11-01T00:00:00.000Z ends 2026-11-15T00:00:00.000Z and has not elapsed",
     ]);
-    const { context, err } = retireContext();
-    expect(await retire.run(context)).toBe(FAILED);
-    expect(err()).toBe(
-      `${FLAG} is not eligible to retire: ${FLAG} is off in local; the soak after 2026-11-01T00:00:00.000Z ends 2026-11-15T00:00:00.000Z and has not elapsed. No file or ledger event was written.\n`,
+    const { context } = retireContext();
+    expect(await refusal(context)).toBe(
+      `${FLAG} is not eligible to retire: ${FLAG} is off in local; the soak after 2026-11-01T00:00:00.000Z ends 2026-11-15T00:00:00.000Z and has not elapsed. No file or ledger event was written.`,
     );
     expect(writeEditsThen).not.toHaveBeenCalled();
     expect(ledger.record).not.toHaveBeenCalled();
@@ -130,9 +173,11 @@ describe("flag retire refusals before any write", () => {
     vi.mocked(openLedger).mockResolvedValue({
       error: "No ledger; run the command from a repository.",
     });
-    const { context, err } = retireContext();
-    expect(await retire.run(context)).toBe(FAILED);
-    expect(err()).toBe("No ledger; run the command from a repository.\n");
+    const { context } = retireContext();
+    expect(await refusal(context)).toBe(
+      "No ledger; run the command from a repository.",
+    );
+    expect(retireRefusals).not.toHaveBeenCalled();
     expect(writeEditsThen).not.toHaveBeenCalled();
   });
 
@@ -144,13 +189,23 @@ describe("flag retire refusals before any write", () => {
     expect(ledger.record).not.toHaveBeenCalled();
   });
 
+  it("builds the flag.retired event at the clock's time before any write, so an invalid event refuses with nothing written", async () => {
+    vi.mocked(retiredEvent).mockImplementation(() => {
+      throw new FlagError("EVENT INVALID");
+    });
+    const { context } = retireContext();
+    expect(await refusal(context)).toBe("EVENT INVALID");
+    expect(retiredEvent).toHaveBeenCalledWith(FLAG, new Date(NOW));
+    expect(writeEditsThen).not.toHaveBeenCalled();
+    expect(ledger.record).not.toHaveBeenCalled();
+  });
+
   it("searches the checkout before any write, so a search that cannot run refuses with nothing written", async () => {
     vi.mocked(remainingReferences).mockRejectedValueOnce(
       new FlagError(SEARCH_FAILED),
     );
-    const { context, err } = retireContext();
-    expect(await retire.run(context)).toBe(FAILED);
-    expect(err()).toBe(`${SEARCH_FAILED}\n`);
+    const { context } = retireContext();
+    expect(await refusal(context)).toBe(SEARCH_FAILED);
     expect(writeEditsThen).not.toHaveBeenCalled();
     expect(ledger.record).not.toHaveBeenCalled();
   });
@@ -168,7 +223,7 @@ describe("flag retire on an eligible flag: the writes", () => {
     );
   });
 
-  it("searches before the write and again after it, and records one flag.retired event after both", async () => {
+  it("searches before the write and again after it, and records the built flag.retired event once, after both", async () => {
     const { context } = retireContext();
     expect(await retire.run(context)).toBe(0);
     const searches = vi.mocked(remainingReferences).mock.invocationCallOrder;
@@ -183,22 +238,16 @@ describe("flag retire on an eligible flag: the writes", () => {
     expect(ledger.record.mock.invocationCallOrder[0]).toBeGreaterThan(
       searches[1] ?? 0,
     );
-    expect(ledger.record).toHaveBeenCalledWith({
-      source: "claude",
-      kind: "flag.retired",
-      occurredAt: NOW,
-      label: FLAG,
-    });
+    expect(ledger.record).toHaveBeenCalledWith(EVENT);
   });
 
   it("refuses a rejected event, saying the files were put back so nothing changed, with no advice to skip a rerun", async () => {
     ledger = recordingLedger(false);
     vi.mocked(openLedger).mockResolvedValue({ ledger: ledger.ledger });
-    const { context, err } = retireContext();
-    expect(await retire.run(context)).toBe(FAILED);
-    const message = err();
+    const { context } = retireContext();
+    const message = await refusal(context);
     expect(message).toBe(
-      `${FLAG} is not retired: its flag.retired ledger event was rejected: bad label. The files were put back, so nothing changed: fix the ledger, then rerun.\n`,
+      `${FLAG} is not retired: its flag.retired ledger event was rejected: bad label. The files were put back, so nothing changed: fix the ledger, then rerun.`,
     );
     expect(message).not.toContain("do not rerun");
   });
@@ -207,9 +256,8 @@ describe("flag retire on an eligible flag: the writes", () => {
     vi.mocked(remainingReferences)
       .mockResolvedValueOnce([])
       .mockRejectedValueOnce(new FlagError(SEARCH_FAILED));
-    const { context, err } = retireContext();
-    expect(await retire.run(context)).toBe(FAILED);
-    expect(err()).toBe(`${SEARCH_FAILED}\n`);
+    const { context } = retireContext();
+    expect(await refusal(context)).toBe(SEARCH_FAILED);
     expect(writeEditsThen).toHaveBeenCalledTimes(1);
     expect(ledger.record).not.toHaveBeenCalled();
   });
@@ -265,6 +313,8 @@ describe("flag retire on an eligible flag: the output", () => {
   it("builds the rewrites from the manifest text it judged, so the edit matches the check", async () => {
     const { context } = retireContext();
     await retire.run(context);
+    expect(readManifestText).toHaveBeenCalledWith(context.deps.fs, "/repo");
+    expect(parseManifest).toHaveBeenCalledWith(MANIFEST_TEXT);
     expect(retireEdits).toHaveBeenCalledWith(
       context.deps.fs,
       "/repo",

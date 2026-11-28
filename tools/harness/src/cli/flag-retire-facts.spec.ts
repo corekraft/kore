@@ -1,6 +1,11 @@
 // Docs: docs/decisions/0149-a-feature-flag-retires-after-it-soaks-on-in-every-environment-it-applies-to.md
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { recordedProofs, environments, readOverlay } from "../flag/index.js";
+import {
+  environments,
+  readOverlay,
+  recordedProofs,
+  retirementEnvironments,
+} from "../flag/index.js";
 import type { ManifestEntry } from "../flag/index.js";
 import type { Ledger, LedgerEvent } from "../ledger/index.js";
 import type { Clock, FileSystem } from "../runtime/index.js";
@@ -9,11 +14,12 @@ import { retireFactsOf } from "./flag-retire-facts.js";
 import { readRetireSoakDays } from "./flag-retire-soak.js";
 
 vi.mock("../idea/index.js", () => ({ IdeaRepository: vi.fn() }));
-vi.mock("../flag/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../flag/index.js")>()),
+// Every flag helper retireFactsOf calls is mocked; it uses nothing else from the barrel but types (ADR 0098).
+vi.mock("../flag/index.js", () => ({
   environments: vi.fn(),
   readOverlay: vi.fn(),
   recordedProofs: vi.fn(),
+  retirementEnvironments: vi.fn(),
 }));
 vi.mock("./flag-retire-soak.js");
 
@@ -75,6 +81,7 @@ function inputs(
 beforeEach(() => {
   vi.mocked(readRetireSoakDays).mockResolvedValue(14);
   vi.mocked(environments).mockResolvedValue(["local", "vps"]);
+  vi.mocked(retirementEnvironments).mockReturnValue(["local", "vps"]);
   vi.mocked(readOverlay).mockImplementation((_fs, _base, name) =>
     Promise.resolve({
       environment: name,
@@ -200,18 +207,22 @@ describe("retireFactsOf: the outcomes, the reverts and the soak", () => {
     await expect(retireFactsOf(inputs(ledger))).rejects.toThrow("no soak");
   });
 
-  it("lists no environment for a flag the manifest does not declare", async () => {
+  it("lists no environment for a flag the manifest does not declare, and asks for none", async () => {
     const { ledger } = ledgerWith([]);
     const facts = await retireFactsOf(inputs(ledger, { entry: undefined }));
     expect(facts.entry).toBeUndefined();
     expect(facts.environments).toEqual([]);
+    expect(retirementEnvironments).not.toHaveBeenCalled();
   });
 
-  it("leaves out an environment the entry marks not applicable", async () => {
+  it("reads only the environments the eligibility rule names for the entry, in its order", async () => {
+    vi.mocked(retirementEnvironments).mockReturnValue(["vps"]);
+    const entry = { ...ENTRY, notApplicable: ["local"] };
     const { ledger } = ledgerWith([]);
-    const facts = await retireFactsOf(
-      inputs(ledger, { entry: { ...ENTRY, notApplicable: ["vps"] } }),
-    );
-    expect(facts.environments.map((e) => e.name)).toEqual(["local"]);
+    const facts = await retireFactsOf(inputs(ledger, { entry }));
+    expect(retirementEnvironments).toHaveBeenCalledWith(entry);
+    expect(facts.environments.map((e) => e.name)).toEqual(["vps"]);
+    expect(readOverlay).toHaveBeenCalledTimes(1);
+    expect(readOverlay).toHaveBeenCalledWith(fs, BASE, "vps");
   });
 });
