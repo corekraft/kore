@@ -5,6 +5,15 @@ all:
     kore-vps:
       ansible_user: debian
       ansible_become: true
+      # The k3s maintenance window, in UTC (ADR 0151). An upgrade or rollback of
+      # k3s runs only inside it. day_of_month is the first and last day it covers;
+      # the window proposed in the record is the first Sunday of the month at 03:00
+      # UTC. It is not confirmed by the owner yet, and the role says so when it refuses.
+      k3s_maintenance_window:
+        confirmed: false
+        day_of_month: [1, 7]
+        weekday: sunday
+        hour_utc: 3
     kore-agents:
       # Reached through the host over the private Incus bridge, so Ansible
       # works before and after the VM joins the tailnet.

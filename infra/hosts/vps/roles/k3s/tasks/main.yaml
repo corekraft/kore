@@ -32,6 +32,100 @@
     quiet: true
   when: k3s_kubelet_reserves | bool
 
+# The maintenance window is repository data in the vps inventory (ADR 0151). Its data
+# is checked on every run. An upgrade is checked against it before any host change: a
+# k3s version change outside the window is refused unless the run names the override.
+# A first install has nothing to upgrade from, so it is not an upgrade.
+- name: Refuse a maintenance window the role cannot read
+  ansible.builtin.assert:
+    that:
+      - k3s_maintenance_window is defined
+      - k3s_maintenance_window.day_of_month | length == 2
+      - k3s_maintenance_window.weekday in k3s_weekday_numbers
+      - k3s_maintenance_window.hour_utc | int in range(0, 24)
+      - k3s_maintenance_window.confirmed is defined
+    fail_msg:
+      "The k3s maintenance window in infra/hosts/vps/inventory.yaml needs
+      day_of_month (the first and last day), a weekday from monday to sunday,
+      hour_utc from 0 to 23, and confirmed."
+    quiet: true
+
+# Read before anything changes, in check mode too, so the checks below can see the
+# version the host runs. The read changes nothing.
+- name: Read the installed k3s version
+  ansible.builtin.command: k3s --version
+  register: k3s_installed
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Note the k3s version this run finds installed
+  ansible.builtin.set_fact:
+    k3s_installed_version: "{{ (k3s_installed.stdout | default('')) | regex_search('v[0-9]+\\.[0-9]+\\.[0-9]+\\+k3s[0-9]+') | default('', true) }}"
+
+- name: Note whether this run upgrades k3s
+  ansible.builtin.set_fact:
+    k3s_upgrade: "{{ k3s_installed_version != '' and k3s_installed_version != k3s_version }}"
+
+# One minor at a time: the pin may move within its minor and one minor either way (a
+# rollback reinstalls the previous pin). A jump of more than one minor is refused, and
+# no override reaches this check.
+- name: Refuse a k3s jump of more than one minor version
+  ansible.builtin.assert:
+    that:
+      - "k3s_version.split('.')[0] == k3s_installed_version.split('.')[0]"
+      - "((k3s_version.split('.')[1] | int) - (k3s_installed_version.split('.')[1] | int)) | abs <= 1"
+    fail_msg:
+      "k3s {{ k3s_installed_version }} to {{ k3s_version }} skips a minor version.
+      Upgrade one minor at a time, each in its own maintenance window: pin the next
+      minor first, and move the overlay's kubernetesVersion with it."
+    quiet: true
+  when: k3s_upgrade | bool
+
+- name: Read the host's UTC clock
+  ansible.builtin.command:
+    argv:
+      - date
+      - -u
+      - "+%d %u %H"
+  register: k3s_clock
+  changed_when: false
+  check_mode: false
+  when: k3s_upgrade | bool
+
+# date's output is the day of the month, the ISO weekday (1 Monday to 7 Sunday) and the
+# hour, all in UTC.
+- name: Work out whether the clock is inside the k3s maintenance window
+  ansible.builtin.set_fact:
+    k3s_in_window: >-
+      {{ (k3s_clock.stdout.split()[0] | int) >= k3s_maintenance_window.day_of_month[0]
+      and (k3s_clock.stdout.split()[0] | int) <= k3s_maintenance_window.day_of_month[1]
+      and (k3s_clock.stdout.split()[1] | int) == k3s_weekday_numbers[k3s_maintenance_window.weekday]
+      and (k3s_clock.stdout.split()[2] | int) == k3s_maintenance_window.hour_utc | int }}
+  when: k3s_upgrade | bool
+
+- name: Refuse a k3s upgrade outside the maintenance window
+  ansible.builtin.assert:
+    that:
+      - k3s_in_window | bool or k3s_outside_window_override | bool
+    fail_msg: >-
+      k3s {{ k3s_installed_version }} to {{ k3s_version }} is an upgrade outside the
+      k3s maintenance window: the window in infra/hosts/vps/inventory.yaml is days
+      {{ k3s_maintenance_window.day_of_month[0] }} to {{ k3s_maintenance_window.day_of_month[1] }}
+      of the month, {{ k3s_maintenance_window.weekday }} at hour {{ k3s_maintenance_window.hour_utc }} UTC
+      ({{ 'confirmed' if k3s_maintenance_window.confirmed | bool else 'unconfirmed' }}). Run inside
+      it, or name the override for this run: -e k3s_outside_window_override=true. The playbook
+      prints that the override is used.
+    quiet: true
+  when: k3s_upgrade | bool
+
+- name: Say the k3s upgrade is an override outside the window
+  ansible.builtin.debug:
+    msg: >-
+      OVERRIDE: k3s {{ k3s_installed_version }} to {{ k3s_version }} runs outside the
+      k3s maintenance window because k3s_outside_window_override is set.
+  when: k3s_upgrade | bool and not (k3s_in_window | bool) and k3s_outside_window_override | bool
+
 - name: Read the k3s data volume
   ansible.builtin.command: lvs --noheadings vg/{{ k3s_data_lv }}
   register: k3s_data_lv_state
@@ -206,6 +300,32 @@
     mode: "0644"
   notify: Restart k3s
 
+# Before the version changes, the datastore is copied for a rollback (ADR 0151). It runs
+# only for an upgrade, and in check mode it changes nothing.
+- name: Create the k3s datastore snapshot directory
+  ansible.builtin.file:
+    path: "{{ k3s_snapshot_path }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+  when: k3s_upgrade | bool and not ansible_check_mode
+
+# SQLite's online backup copies the file while k3s keeps running, so the copy is whole.
+# It is the rollback aid of ADR 0156: a rebuild never restores it.
+- name: Snapshot the k3s datastore before the upgrade
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/python3
+      - -c
+      - "import sqlite3, sys; source = sqlite3.connect(sys.argv[1]);
+        target = sqlite3.connect(sys.argv[2]); source.backup(target);
+        target.close(); source.close()"
+      - "{{ k3s_datastore_path }}"
+      - "{{ k3s_snapshot_path }}/state-{{ k3s_installed_version }}.db"
+  when: k3s_upgrade | bool and not ansible_check_mode
+  changed_when: true
+
 - name: Download the pinned k3s installer
   ansible.builtin.get_url:
     url: "https://raw.githubusercontent.com/k3s-io/k3s/{{ k3s_version | urlencode }}/install.sh"
@@ -214,13 +334,6 @@
     owner: root
     group: root
     mode: "0755"
-
-- name: Read the installed k3s version
-  ansible.builtin.command: k3s --version
-  register: k3s_installed
-  changed_when: false
-  failed_when: false
-  check_mode: false
 
 - name: Install the pinned k3s
   ansible.builtin.command: "/usr/local/lib/k3s-install-{{ k3s_version }}.sh"
