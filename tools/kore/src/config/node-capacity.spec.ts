@@ -1,5 +1,5 @@
 // Docs: docs/decisions/0152-one-node-capacity-is-a-declared-budget-that-quotas-enforce-and-memory-favours-the-cluster.md
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { fakeEnvironment, malformed } from "./config-support.js";
 import {
   DEFAULT_COMMITTED_FRACTION,
@@ -10,6 +10,12 @@ import {
   nodeCount,
 } from "./node-capacity.js";
 import type { Environment } from "./types.js";
+
+// The kubelet's own setting checks are another unit with its own spec; here they
+// read as clean, so only the floor and the capacity rules this unit owns are judged.
+vi.mock("./kubelet-settings.js", () => ({
+  kubeletSettingErrors: vi.fn(() => []),
+}));
 
 const cluster: NonNullable<Environment["cluster"]> = {
   profile: "external",
@@ -234,4 +240,21 @@ test("a CPU reserve given as a whole number of cores is read as thousands of mil
     judged: true,
     perNode: { cpuMillis: 4000 - 1000 - 500 },
   });
+});
+
+test("the memory eviction floor must sit above the kubelet default of 100Mi, which it replaces", () => {
+  const above = nodeCapacityErrors(
+    managed({ kubelet: { evictionHard: { memory: "101Mi" } } }),
+  );
+  expect(above).toEqual([]);
+  for (const atOrBelow of ["100Mi", "102400Ki", "64Mi"]) {
+    const errors = nodeCapacityErrors(
+      managed({ kubelet: { evictionHard: { memory: atOrBelow } } }),
+    );
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toContain(
+      "environment.cluster.kubelet.evictionHard.memory",
+    );
+    expect(errors[0]).toContain("above the kubelet default of 100Mi");
+  }
 });

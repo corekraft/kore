@@ -1,4 +1,5 @@
 // Docs: docs/decisions/0152-one-node-capacity-is-a-declared-budget-that-quotas-enforce-and-memory-favours-the-cluster.md
+import { kubeletSettingErrors } from "./kubelet-settings.js";
 import type { Environment } from "./types.js";
 
 /** One node unless an overlay declares more (ADR 0152). */
@@ -282,6 +283,20 @@ function allocatableErrors(environment: Environment): string[] {
   return errors;
 }
 
+/** The kubelet's own memory.available floor; an overlay's floor must sit above it (ADR 0152). */
+const KUBELET_DEFAULT_MEMORY_FLOOR_MIB = 100;
+
+/** The memory eviction floor replaces kubelet's default, so it must sit above that default. */
+function evictionFloorErrors(environment: Environment): string[] {
+  const memory = environment.cluster?.kubelet?.evictionHard?.memory;
+  const floor = memory === undefined ? undefined : memoryMiB(memory);
+  return floor !== undefined && floor <= KUBELET_DEFAULT_MEMORY_FLOOR_MIB
+    ? [
+        `environment.cluster.kubelet.evictionHard.memory must be above the kubelet default of ${KUBELET_DEFAULT_MEMORY_FLOOR_MIB}Mi, which it replaces; for example 1Gi`,
+      ]
+    : [];
+}
+
 /**
  * Errors of the node count, the committed fraction and the kubelet and disk
  * reserves, each naming its field and how to fix it. An overlay that declares
@@ -292,6 +307,8 @@ export function nodeCapacityErrors(environment: Environment): string[] {
     ...countErrors(environment),
     ...fractionErrors(environment),
     ...quantityErrors(environment),
+    ...evictionFloorErrors(environment),
+    ...kubeletSettingErrors(environment),
     ...allocatableErrors(environment),
   ];
 }

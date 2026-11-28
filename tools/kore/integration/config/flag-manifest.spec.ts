@@ -92,12 +92,15 @@ test("the flags that apply to vps are the ones the manifest declares, pending fl
     "gateway-rollback-order",
     "ingress-agentgateway",
     "agentgateway-data-plane-metrics",
+    "agentgateway-data-plane-scrape-bypass",
+    "prometheus-disk-alerts",
     "platform-organization-service-apis",
     "platform-argocd-delivery",
     "suborg-tenancy",
     "suborg-network-policy",
     "suborg-delivery-project",
     "suborg-secret-store",
+    "suborg-image-policy",
     "platform-sync-window",
     "platform-shared-gateway",
     "service-listener-sets",
@@ -134,6 +137,7 @@ test("the flags that apply to vps are the ones the manifest declares, pending fl
     "platform-dns",
     "in-cluster-ca",
     "k3s-registry-trust",
+    "k3s-kubelet-reserves",
     "registry-tailnet-forward",
   ]);
 });

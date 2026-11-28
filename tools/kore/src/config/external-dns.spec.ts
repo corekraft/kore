@@ -1,6 +1,10 @@
 // Docs: docs/decisions/0162-external-dns-publishes-route-records-for-the-external-gateway-behind-external-dns.md
 import { beforeEach, expect, test, vi } from "vitest";
-import { externalDnsErrors, externalDnsHelmArgs } from "./external-dns.js";
+import {
+  externalDnsErrors,
+  externalDnsHelmArgs,
+  externalDnsSecretVersionArgs,
+} from "./external-dns.js";
 import { featureEnabled } from "./features.js";
 import { isLocalProvider } from "./provider.js";
 import { runTimeDomain } from "./run-time-domain.js";
@@ -123,6 +127,21 @@ test("the Helm arguments never set pod annotations or a ServiceMonitor: the scra
   expect(args).not.toContain("podAnnotations");
   expect(args).not.toContain("prometheus.io");
   expect(args).not.toMatch(/serviceMonitor/i);
+});
+
+test("the token version is the external-dns pod-template marker, set through the chart's podAnnotations with the dotted key escaped for Helm", () => {
+  expect(
+    externalDnsSecretVersionArgs("external-dns", "0123456789abcdef"),
+  ).toEqual([
+    "--set-string",
+    "podAnnotations.platform\\.kore\\.dev/secret-version=0123456789abcdef",
+  ]);
+});
+
+test("a token version takes no effect on any other component", () => {
+  expect(externalDnsSecretVersionArgs("reference", "0123456789abcdef")).toEqual(
+    [],
+  );
 });
 
 test("the exclusion is internal.<domain>, so an internal name is excluded by the configured list, not by luck", () => {

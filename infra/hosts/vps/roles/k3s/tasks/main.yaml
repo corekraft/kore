@@ -1,3 +1,37 @@
+# With the flag on, every reserve the kubelet needs must be in the overlay. The
+# check names the first field it lacks and stops before the config is written,
+# so the node keeps the config it has. It runs first, before any host change:
+# the volume, its mount and /etc/rancher/k3s come after it.
+- name: Refuse kubelet reserves the overlay does not declare
+  ansible.builtin.assert:
+    that:
+      - item.value | string | length > 0
+    fail_msg:
+      "{{ item.name }} is not set in infra/environments/vps/environment.yaml.
+      The kubelet reserves come from the vps measurement (#1542): record them
+      there, or turn k3s-kubelet-reserves off."
+    quiet: true
+  loop: "{{ k3s_kubelet_figures }}"
+  loop_control:
+    label: "{{ item.name }}"
+  when: k3s_kubelet_reserves | bool
+
+# The memory eviction floor replaces kubelet's own floor, so it must sit above the
+# default. The figure is read in MiB from its unit, and a floor at or below the
+# default is refused before the role touches the host.
+- name: Refuse an eviction floor at or below the kubelet default
+  ansible.builtin.assert:
+    that:
+      - "(k3s_kubelet.evictionHard.memory | regex_search('^[0-9]+') | int)
+        * ({'Ki': 0.0009765625, 'Mi': 1, 'Gi': 1024, 'Ti': 1048576}[k3s_kubelet.evictionHard.memory | regex_search('[A-Za-z]+$')])
+        > k3s_kubelet_default_memory_floor_mib"
+    fail_msg:
+      "cluster.kubelet.evictionHard.memory must be above kubelet's default
+      of {{ k3s_kubelet_default_memory_floor_mib }}Mi, which it replaces, in
+      infra/environments/vps/environment.yaml; choose a larger floor."
+    quiet: true
+  when: k3s_kubelet_reserves | bool
+
 - name: Read the k3s data volume
   ansible.builtin.command: lvs --noheadings vg/{{ k3s_data_lv }}
   register: k3s_data_lv_state

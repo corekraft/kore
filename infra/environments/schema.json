@@ -73,10 +73,52 @@
             },
             "evictionHard": {
               "type": "object",
+              "description": "Every eviction signal the node enforces; the role writes them together, because setting eviction-hard replaces kubelet's defaults (ADR 0152). memory is a quantity above the kubelet default of 100Mi; the nodefs and imagefs signals are a percent, or a quantity where kubelet takes one.",
               "additionalProperties": false,
               "properties": {
-                "memory": { "type": "string", "pattern": "^\\d+(Ki|Mi|Gi|Ti)$" }
+                "memory": {
+                  "type": "string",
+                  "pattern": "^\\d+(Ki|Mi|Gi|Ti)$"
+                },
+                "nodefsAvailable": {
+                  "type": "string",
+                  "pattern": "^(\\d+(\\.\\d+)?%|\\d+(Ki|Mi|Gi|Ti))$"
+                },
+                "nodefsInodesFree": {
+                  "type": "string",
+                  "pattern": "^\\d+(\\.\\d+)?%$"
+                },
+                "imagefsAvailable": {
+                  "type": "string",
+                  "pattern": "^(\\d+(\\.\\d+)?%|\\d+(Ki|Mi|Gi|Ti))$"
+                },
+                "imagefsInodesFree": {
+                  "type": "string",
+                  "pattern": "^\\d+(\\.\\d+)?%$"
+                }
               }
+            },
+            "imageGCHighThresholdPercent": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100,
+              "description": "Image garbage collection starts above this percent of disk use (kubelet's image-gc-high-threshold)."
+            },
+            "imageGCLowThresholdPercent": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100,
+              "description": "Image garbage collection stops at this percent of disk use; not above imageGCHighThresholdPercent."
+            },
+            "shutdownGracePeriod": {
+              "type": "string",
+              "pattern": "^\\d+(s|m|h)$",
+              "description": "The whole graceful node shutdown period, such as 10m."
+            },
+            "shutdownGracePeriodCriticalPods": {
+              "type": "string",
+              "pattern": "^\\d+(s|m|h)$",
+              "description": "The part of the shutdown period kept for critical pods; not above shutdownGracePeriod."
             }
           }
         },

@@ -35,8 +35,16 @@ the same facts. The fields are in the overlay and the
 - `committedFraction` (top level): the share of the budget app quotas may
   commit, from `0` to `1`. Unset reads as `0.8`.
 - `cluster.kubelet` (managed only): the kubelet's `kubeReserved` and
-  `systemReserved` (`cpu` as `500m` or `1`, `memory` as `512Mi` or `1Gi`) and its
-  `evictionHard.memory` floor.
+  `systemReserved` (`cpu` as `500m` or `1`, `memory` as `512Mi` or `1Gi`), and
+  its settings: `evictionHard` (`memory`, which must be above kubelet's 100Mi
+  default; `nodefsAvailable`, `nodefsInodesFree`, `imagefsAvailable` and
+  `imagefsInodesFree` as a percent such as `10%`, or a memory quantity for the
+  available signals), `imageGCHighThresholdPercent` and
+  `imageGCLowThresholdPercent` (whole percents from 0 to 100, low not above
+  high), and `shutdownGracePeriod` and `shutdownGracePeriodCriticalPods` (a
+  duration such as `10m`, the critical part not above the whole). The k3s role
+  writes them into the node's config behind the `k3s-kubelet-reserves` flag; see
+  [the vps host README](../../infra/hosts/vps/README.md#kubelet-reserves).
 - `cluster.diskReserve` (managed only): disk kept back from `cluster.diskSize`,
   in GiB such as `20g`.
 

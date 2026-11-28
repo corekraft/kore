@@ -218,6 +218,16 @@ export interface BackupTargetDeclaration {
   kind: "interim" | "off-host";
 }
 
+/**
+ * The two gate facts the external Gateway check reads (ADR 0155): the overlay's target
+ * kind, and for each service of the environment whether it has data. Rendered into a
+ * ConfigMap only while database-backups is on.
+ */
+export interface BackupFacts {
+  targetKind: BackupTargetDeclaration["kind"];
+  services: Record<string, { hasData: boolean }>;
+}
+
 /** The backup declaration of an overlay: the target, the retention and the daily schedule (ADR 0155). */
 export interface BackupDeclaration {
   target: BackupTargetDeclaration;
@@ -266,7 +276,20 @@ export interface Environment {
     kubelet?: {
       kubeReserved?: { cpu?: string; memory?: string };
       systemReserved?: { cpu?: string; memory?: string };
-      evictionHard?: { memory?: string };
+      /** Every eviction signal the node enforces; the role writes them together (ADR 0152). */
+      evictionHard?: {
+        memory?: string;
+        nodefsAvailable?: string;
+        nodefsInodesFree?: string;
+        imagefsAvailable?: string;
+        imagefsInodesFree?: string;
+      };
+      /** Image garbage collection: start above the high percent, stop at the low one. */
+      imageGCHighThresholdPercent?: number;
+      imageGCLowThresholdPercent?: number;
+      /** Graceful node shutdown: the whole period, and the part kept for critical pods. */
+      shutdownGracePeriod?: string;
+      shutdownGracePeriodCriticalPods?: string;
     };
     /**
      * The disk the platform keeps back from `diskSize` for the kubelet and the
@@ -516,11 +539,34 @@ export interface Repository {
    */
   registeredServices?: readonly string[] | undefined;
   /**
+   * The gate facts for the external Gateway check, loaded only while database-backups
+   * is on and a backup target is declared (ADR 0155); undefined otherwise.
+   */
+  backupFacts?: BackupFacts | undefined;
+  /**
    * The suborg names the Organization records of the environment give, in name
    * order, each a record that passes the checks; set by `loadRepository` whatever
    * the flags are. The acme-dns01 flag renders a wildcard pair for each (ADR 0161).
    */
   suborgs?: readonly string[] | undefined;
+  /**
+   * The app records' images while suborg-image-policy is on (issue 1556): each
+   * record with a release digest, read by `loadRepository` only while the flag is
+   * on. The image-policy chart renders one enforce policy per entry.
+   */
+  applicationImages?: readonly ApplicationImage[] | undefined;
   /** Findings that warn without failing validation; set by `loadRepository`. */
   warnings?: string[] | undefined;
+}
+
+/** One app record's application images (issue 1556): its release digests, bound to its repository. */
+export interface ApplicationImage {
+  /** The service name, the record's file stem. */
+  service: string;
+  /** The spec file, as a repository path, for the messages. */
+  file: string;
+  /** The spec's repository, github.com/<owner>/<name>; absent when the spec names none. */
+  repository?: string | undefined;
+  /** The release digests, frontend first. */
+  digests: string[];
 }
