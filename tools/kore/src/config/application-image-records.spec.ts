@@ -108,6 +108,15 @@ test("a file that is not strict JSON is passed on as no manifest, so the record 
   ]);
 });
 
+test("a record file that cannot be read for another reason fails, rather than passing on no manifest and admitting its images at warn", async () => {
+  directory({ "checkout.json": '{"spec":{"repository":"c"}}' });
+  vi.mocked(readFile).mockRejectedValue(
+    Object.assign(new Error("denied"), { code: "EACCES" }),
+  );
+  await expect(loadApplicationImages("/repo", vps)).rejects.toThrow("denied");
+  expect(vi.mocked(applicationImagesOf).mock.calls).toStrictEqual([]);
+});
+
 test("an environment with no services directory has no application images", async () => {
   vi.mocked(readdir).mockRejectedValue(
     Object.assign(new Error("missing"), { code: "ENOENT" }),

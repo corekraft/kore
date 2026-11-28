@@ -17,12 +17,22 @@ import type { ApplicationImage, Environment } from "./types.js";
 const specSuffix = ".json";
 const releaseSuffix = ".release.json";
 
-/** A record file parsed, or undefined when it is missing or not strict JSON. */
+/**
+ * A record file parsed, or undefined when it is missing or not strict JSON. Any
+ * other read failure (permissions, a directory in its place) is rethrown, so an
+ * unreadable record never silently falls to the warn policy.
+ */
 async function manifest(path: string): Promise<unknown> {
   try {
     return JSON.parse(await readFile(path, "utf8")) as unknown;
-  } catch {
-    return undefined;
+  } catch (error) {
+    if (
+      error instanceof SyntaxError ||
+      (error as NodeJS.ErrnoException).code === "ENOENT"
+    ) {
+      return undefined;
+    }
+    throw error;
   }
 }
 
