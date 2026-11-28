@@ -8,4 +8,4 @@ date: 2026-11-28
 issue: 1540
 ---
 
-# Idea 0095: platform-sync-window: deny Argo CD syncs inside a maintenance hold
+# Idea 0097: platform-sync-window: deny Argo CD syncs inside a maintenance hold

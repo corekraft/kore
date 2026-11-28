@@ -8,4 +8,4 @@ date: 2026-11-28
 issue: 1541
 ---
 
-# Idea 0096: release-recovery-argocd-refusal: refuse a Helm rollback of an Argo CD-owned release
+# Idea 0098: release-recovery-argocd-refusal: refuse a Helm rollback of an Argo CD-owned release
