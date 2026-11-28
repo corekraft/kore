@@ -1,30 +1,21 @@
 import {
   absolute,
-  alertEmailHelmArgs,
-  alertForwardingHelmArgs,
-  dashboardSidecarHelmArgs,
   componentValues,
   componentVersion,
   databaseRoutesDeliveryArgs,
   expandVersions,
   featureHelmArgs,
   gatewayClassName,
-  keycloakOperatorProbeHelmArgs,
   noMatchPolicy,
-  platformHelmArgs,
-  prometheusPortalHelmArgs,
-  registeredServiceHelmArgs,
   registryConsumers,
   registryHelmArgs,
-  suborgDeliveryArgs,
   type Component,
   type Repository,
 } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
-import { backupFactsHelmArgs } from "./backup-facts-values.js";
-import { goldenPathArgs } from "./golden-path-args.js";
 import { featureFreeCharts } from "./feature-free-charts.js";
 import { applyProbePatches } from "./patches.js";
+import { trailingArgs } from "./helm-trailing-args.js";
 
 // The install preflights reconcile runs before it applies a release are read through here: the acme-dns01 token Secret (ADR 0161) and the gateway class change, beside the chart and template locks.
 export { assertAcmeTokenSecret } from "./acme-dns01-token.js";
@@ -73,41 +64,6 @@ const gatewayClassKeys: Record<string, string | undefined> = {
   "kore-platform-config": "gateway.className",
   "kore-platform-backstage": "gatewayClassName",
 };
-
-/** The arguments a component takes last: its golden-path values, then its alert email and registered Services. */
-function trailingArgs(repository: Repository, component: Component): string[] {
-  return [
-    ...goldenPathArgs(repository, component),
-    ...platformHelmArgs(
-      repository.environment,
-      component.name,
-      process.env,
-      repository.suborgs ?? [],
-    ),
-    ...suborgDeliveryArgs(repository, component.name),
-    ...alertAndServiceArgs(repository, component),
-    ...backupFactsHelmArgs(repository, component),
-    ...dashboardSidecarHelmArgs(repository.environment, component.name),
-    ...prometheusPortalHelmArgs(repository.environment, component.name),
-    ...keycloakOperatorProbeHelmArgs(repository.environment, component.name),
-  ];
-}
-
-/** The alert email, alert forwarding and registered Service arguments a component takes last. */
-function alertAndServiceArgs(
-  repository: Repository,
-  component: Component,
-): string[] {
-  return [
-    ...alertEmailHelmArgs(repository.environment, component.name),
-    ...alertForwardingHelmArgs(repository.environment, component.name),
-    ...registeredServiceHelmArgs(
-      repository.environment,
-      component.name,
-      repository.registeredServices ?? [],
-    ),
-  ];
-}
 
 /** The kore-config-delivery chart's composed values as Helm arguments; none for any other component. */
 function chartDeliveryArgs(
