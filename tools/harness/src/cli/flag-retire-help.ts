@@ -38,13 +38,13 @@ export const retireHelp: CommandHelp = {
     {
       code: 1,
       meaning:
-        "refused and nothing is written: a missing flag name, a flag the manifest does not declare or that is not a feature flag, a flag that is off, unproven, unactivated or reverted in an environment it applies to, a soak that has not elapsed, a harness config that does not set retireSoakDays or cannot be read, a ledger that cannot be opened, or a search of the checkout that cannot run. The ledger event is rejected only after the files are written, which the pre-write check makes unlikely; the reason is named",
+        "refused and the checkout is left as it was: a missing flag name, a flag the manifest does not declare or that is not a feature flag, a flag that is off, unproven, unactivated or reverted in an environment it applies to, a soak that has not elapsed, a harness config that does not set retireSoakDays or cannot be read, a ledger that cannot be opened, or a search of the checkout that cannot run. Nothing is written before these checks pass; a file already rewritten when a later step fails (a write, the search after the writes, or the ledger event) is put back to its original text, and the reason is named. A rerun after a refusal starts from the same place",
     },
   ],
   effects: {
     kind: "mutates",
     detail:
-      "when eligible, rewrites each environment overlay that declares the flag and infra/catalog/flags.yaml without the flag's entries, and appends one flag.retired event to the ledger; reads the overlays, the manifest, the idea records, the ledger and the tracked files to print the remaining references. A refused run writes nothing",
+      "when eligible, rewrites each environment overlay that declares the flag and infra/catalog/flags.yaml without the flag's entries, and appends one flag.retired event to the ledger; reads the overlays, the manifest, the idea records, the ledger and the tracked files to print the remaining references. A refused run leaves the checkout as it was",
   },
   seeAlso: ["flag activate", "flag progress", "flag audit"],
 };

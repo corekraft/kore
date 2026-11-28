@@ -1,7 +1,10 @@
 // Docs: docs/decisions/0148-a-flag-manifest-declares-each-flags-kind-environments-and-prerequisites.md
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FlagError } from "./overlay.js";
+import { removeMember } from "./retire-remove.js";
 import { withoutManifestEntry } from "./retire-manifest.js";
+
+vi.mock("./retire-remove.js");
 
 const MANIFEST = `{
   "$schema": "./schemas/flags.schema.json",
@@ -27,49 +30,79 @@ const MANIFEST = `{
 }
 `;
 
+const SUBORG_ENTRY = `{
+        "name": "suborg-tenancy",
+        "kind": "feature",
+        "applies": ["local", "vps"],
+        "requires":
+          [
+            "platform-organization-service-apis"
+          ]
+      }`;
+const ACME_ENTRY =
+  '{ "name": "acme-dns01", "kind": "feature", "applies": ["vps"] }';
+
+/** The span of the first occurrence of an entry's text in the manifest, as removeMember is given it. */
+function spanOfEntry(text: string, entry: string): [number, number] {
+  const start = text.indexOf(entry);
+  if (start === -1) {
+    throw new Error(`fixture has no entry ${entry.slice(0, 24)}`);
+  }
+  return [start, start + entry.length];
+}
+
+/** The text a removal leaves in these tests: fixed, so each test checks what withoutManifestEntry returns. */
+const REMOVED = '{"retireSoakDays":14,"flags":[]}';
+
+beforeEach(() => {
+  vi.mocked(removeMember).mockReturnValue(REMOVED);
+});
+
 describe("withoutManifestEntry", () => {
-  it("removes the named entry and keeps every other entry and key", () => {
+  it("removes the span of the named entry that spans several lines, and returns the text the removal leaves", () => {
     const result = withoutManifestEntry(MANIFEST, "suborg-tenancy");
-    const parsed = JSON.parse(result) as {
-      retireSoakDays: number;
-      flags: { name: string }[];
-    };
-    expect(parsed.flags.map((entry) => entry.name)).toEqual([
-      "agentgateway-mesh-enrollment",
-      "acme-dns01",
-    ]);
-    expect(parsed.retireSoakDays).toBe(14);
+    expect(removeMember).toHaveBeenCalledWith(
+      MANIFEST,
+      ...spanOfEntry(MANIFEST, SUBORG_ENTRY),
+    );
+    expect(result).toBe(REMOVED);
   });
 
-  it("removes an entry written on one line, the last one in the list", () => {
-    const result = withoutManifestEntry(MANIFEST, "acme-dns01");
-    expect(JSON.parse(result)).toMatchObject({
-      flags: [
-        { name: "agentgateway-mesh-enrollment" },
-        { name: "suborg-tenancy" },
-      ],
-    });
-    expect(result).not.toContain("acme-dns01");
+  it("removes the span of the named entry written on one line, the last one in the list", () => {
+    withoutManifestEntry(MANIFEST, "acme-dns01");
+    expect(removeMember).toHaveBeenCalledWith(
+      MANIFEST,
+      ...spanOfEntry(MANIFEST, ACME_ENTRY),
+    );
   });
 
-  it("refuses a flag the manifest does not declare, naming the manifest", () => {
+  it("never removes an entry that only names the flag in its requires", () => {
+    const manifest =
+      '{ "flags": [ { "name": "a", "kind": "feature", "applies": [], "requires": ["b"] }, { "name": "b", "kind": "feature", "applies": [] } ] }';
+    withoutManifestEntry(manifest, "b");
+    expect(removeMember).toHaveBeenCalledWith(
+      manifest,
+      ...spanOfEntry(
+        manifest,
+        '{ "name": "b", "kind": "feature", "applies": [] }',
+      ),
+    );
+  });
+
+  it("refuses a flag the manifest does not declare, naming the manifest, and removes nothing", () => {
     expect(() => withoutManifestEntry(MANIFEST, "no-such-flag")).toThrow(
       FlagError,
     );
     expect(() => withoutManifestEntry(MANIFEST, "no-such-flag")).toThrow(
       /infra\/catalog\/flags\.yaml does not declare no-such-flag/,
     );
+    expect(removeMember).not.toHaveBeenCalled();
   });
 
-  it("keeps the text byte for byte outside the removed entry", () => {
-    const result = withoutManifestEntry(MANIFEST, "suborg-tenancy");
-    expect(
-      result.startsWith(
-        '{\n  "$schema": "./schemas/flags.schema.json",\n  "retireSoakDays": 14,\n  "flags":\n    [\n',
-      ),
-    ).toBe(true);
-    expect(result).toContain(
-      '"name": "acme-dns01", "kind": "feature", "applies": ["vps"] }',
+  it("refuses a removal that would leave the manifest unreadable, so the file is never written broken", () => {
+    vi.mocked(removeMember).mockReturnValue('{ "flags": [');
+    expect(() => withoutManifestEntry(MANIFEST, "acme-dns01")).toThrow(
+      /Removing acme-dns01 would leave infra\/catalog\/flags\.yaml unreadable, so it is unchanged\./,
     );
   });
 });

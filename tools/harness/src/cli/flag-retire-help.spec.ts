@@ -9,17 +9,18 @@ describe("retireHelp for flag retire", () => {
     );
   });
 
-  it("states that a refusal writes nothing, and that an eligible run changes the overlays and manifest", () => {
+  it("states that a refusal leaves the checkout as it was, and that an eligible run changes the overlays and manifest", () => {
     expect(retireHelp.exits).toContainEqual(
       expect.objectContaining({
         code: 1,
         meaning: expect.stringMatching(
-          /nothing is written|refused and nothing is written/,
+          /refused and the checkout is left as it was/,
         ),
       }),
     );
     expect(retireHelp.effects.kind).toBe("mutates");
     expect(retireHelp.effects.detail).toMatch(/infra\/catalog\/flags\.yaml/);
+    expect(retireHelp.effects.detail).toMatch(/leaves the checkout as it was/);
   });
 
   it("shows the command with its flag operand in an example", () => {

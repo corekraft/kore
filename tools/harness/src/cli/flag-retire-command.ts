@@ -8,11 +8,11 @@ import {
   retireRefusals,
   type Reference,
 } from "../flag/index.js";
-import { parseEvent } from "../ledger/index.js";
 import type { Command, CommandContext } from "../runtime/index.js";
 import { retireEdits, type RetireEdits } from "./flag-retire-edits.js";
 import { retireFactsOf } from "./flag-retire-facts.js";
 import { retireHelp } from "./flag-retire-help.js";
+import { retiredEvent, writeEditsThen } from "./flag-retire-write.js";
 import { guarded, releaseLock, root } from "./flag-command-helpers.js";
 import { openLedger } from "./ledger-commands.js";
 
@@ -60,40 +60,13 @@ function retirementJson(
   })}\n`;
 }
 
-/** The flag.retired event for a flag, checked against the ledger's rules before any file is written. */
-function retiredEvent(flag: string, now: Date) {
-  const event = {
-    source: "claude",
-    kind: "flag.retired",
-    occurredAt: now.toISOString(),
-    label: flag,
-  };
-  const checked = parseEvent(event, "input");
-  if (!checked.ok) {
-    throw new FlagError(
-      `${flag} is not retired: its flag.retired ledger event is invalid: ${checked.message}. No file was written.`,
-    );
-  }
-  return event;
-}
-
-/** Writes each rewritten overlay and then the manifest, under the repository root. */
-async function writeEdits(
-  fs: CommandContext["deps"]["fs"],
-  base: string,
-  edits: RetireEdits,
-): Promise<void> {
-  for (const overlay of edits.overlays) {
-    await fs.writeFile(`${base}/${overlay.path}`, overlay.text);
-  }
-  await fs.writeFile(`${base}/${edits.manifest.path}`, edits.manifest.text);
-}
-
 /**
- * Retires one flag when the rule passes. The eligibility check and the event
- * are both settled before the first write, so a refused run writes nothing.
- * The event is recorded through the ledger here, the only code path that
- * writes a flag.retired event (ADR 0149).
+ * Retires one flag when the rule passes. The eligibility check, the event and
+ * a search of the checkout are all settled before the first write. The writes,
+ * the search that lists what remains and the ledger record run as one step: if
+ * any of them fails, the files are put back, so a refused run leaves the
+ * checkout as it was. The event is recorded through the ledger here, the only
+ * code path that writes a flag.retired event (ADR 0149).
  */
 async function retireFlag(context: CommandContext): Promise<number> {
   const { deps, json } = context;
@@ -122,14 +95,19 @@ async function retireFlag(context: CommandContext): Promise<number> {
   }
   const edits = await retireEdits(deps.fs, base, flag, manifestText);
   const event = retiredEvent(flag, deps.clock.now());
-  await writeEdits(deps.fs, base, edits);
-  const logged = await opened.ledger.record(event);
-  if (!logged.ok) {
-    throw new FlagError(
-      `${flag} is retired, but its flag.retired ledger event was rejected: ${logged.message}. The files are already rewritten, so fix the ledger and do not rerun: a rerun finds nothing left to retire.`,
-    );
-  }
-  const references = await remainingReferences(deps.runner, base, flag);
+  // Searched before the first write, so a checkout the search cannot read refuses with nothing written.
+  await remainingReferences(deps.runner, base, flag);
+  const references = await writeEditsThen(deps.fs, base, edits, async () => {
+    // Searched again once the files are rewritten, so the list is what the retirement left.
+    const left = await remainingReferences(deps.runner, base, flag);
+    const logged = await opened.ledger.record(event);
+    if (!logged.ok) {
+      throw new FlagError(
+        `${flag} is not retired: its flag.retired ledger event was rejected: ${logged.message}. The files were put back, so nothing changed: fix the ledger, then rerun.`,
+      );
+    }
+    return left;
+  });
   deps.stdout(
     json
       ? retirementJson(flag, edits, references)

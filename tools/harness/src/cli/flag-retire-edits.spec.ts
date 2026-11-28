@@ -54,11 +54,12 @@ beforeEach(() => {
 });
 
 describe("retireEdits", () => {
-  it("rewrites each overlay that declares the flag, and no other", async () => {
+  it("rewrites each overlay that declares the flag, and no other, keeping the text each held before", async () => {
     const edits = await retireEdits(fs, BASE, FLAG, MANIFEST_TEXT);
     expect(edits.overlays).toEqual([
       {
         path: "infra/environments/local/environment.yaml",
+        original: "TEXT of local",
         text: `WITHOUT ${FLAG} in local`,
       },
     ]);
@@ -70,6 +71,7 @@ describe("retireEdits", () => {
     expect(withoutManifestEntry).toHaveBeenCalledWith(MANIFEST_TEXT, FLAG);
     expect(edits.manifest).toEqual({
       path: "infra/catalog/flags.yaml",
+      original: MANIFEST_TEXT,
       text: "MANIFEST WITHOUT",
     });
   });
