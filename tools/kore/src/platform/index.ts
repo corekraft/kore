@@ -3,11 +3,14 @@ export { bootstrapControllers, closeGateIfDegraded } from "./bootstrap.js";
 export type { GateCheckResult } from "./bootstrap.js";
 export { readinessFailureSummary } from "./readiness-manifest.js";
 export { platformStop, platformDestroy } from "./lifecycle.js";
+export { uninstallGatedRelease } from "./gated-uninstall.js";
+export type { UninstallOptions, UninstallResult } from "./gated-uninstall.js";
 export { platformRender } from "./render.js";
 export { applyProbePatches } from "./patches.js";
 export { platformStatusReport } from "./crd-ownership-status.js";
 export type { CrdOwnershipStatus } from "./crd-ownership-status.js";
 export { platformStatus } from "./status.js";
+export { chartVersionRowPrefix } from "./chart-version-status.js";
 export { platformClaimsStatus } from "./platform-claims-status.js";
 export type {
   ClaimStatus,
@@ -23,9 +26,12 @@ export {
 } from "./chart-lock-drift.js";
 export type { ChartLockRow } from "./chart-lock-drift.js";
 export { composeGoldenPathDelivery } from "./golden-path-delivery.js";
+export { composeSuborgDelivery } from "./suborg-delivery.js";
 export { fetchMainChartLock } from "./chart-lock-fetch.js";
 export type { MainChartLock } from "./chart-lock-fetch.js";
 export { platformUp } from "./up.js";
+export { platformPreflight } from "./preflight.js";
+export type { PreflightLocks } from "./preflight.js";
 export { argsFingerprint } from "./fingerprint.js";
 export { releaseMatchesFingerprint } from "./reconcile.js";
 export {

@@ -1,7 +1,11 @@
 // Docs: infra/plans/2-implementation.md#step-6-repository-and-local-cluster-foundation
-import { expect, test, vi } from "vitest";
+import { expect, expectTypeOf, test, vi } from "vitest";
 import * as config from "./index.js";
 import { approvedImageList } from "./approved.js";
+import {
+  backedUpDatabases,
+  platformOwnedDatabases,
+} from "./database-backup.js";
 import { checkCrdOwnership } from "./crd-ownership.js";
 import { exists } from "./files.js";
 import { featureEnabled } from "./features.js";
@@ -28,6 +32,10 @@ vi.mock("./alert-forwarding.js", () => ({
 }));
 vi.mock("./dashboard-sidecar.js", () => ({
   dashboardSidecarHelmArgs: vi.fn(),
+}));
+vi.mock("./database-backup.js", () => ({
+  backedUpDatabases: vi.fn(),
+  platformOwnedDatabases: [],
 }));
 vi.mock("./keycloak-operator-probe.js", () => ({
   keycloakOperatorProbeHelmArgs: vi.fn(),
@@ -80,6 +88,7 @@ vi.mock("./features.js", () => ({
   platformDnsFlag: "platform-dns",
   platformPortalFlag: "platform-portal",
   registryPruneFlag: "registry-tag-pruning",
+  revertKeepFlag: "registry-revert-keep",
 }));
 vi.mock("./ownership.js", () => ({
   helmInstalledComponents: vi.fn(),
@@ -120,8 +129,10 @@ vi.mock("./registry-name.js", () => ({
 vi.mock("./validate.js", () => ({ validateRepository: vi.fn() }));
 
 const entryPoints = [
+  "PLACEHOLDER_RECIPIENT",
   "RunTimeFileError",
   "absolute",
+  "acmeCertificateIssuer",
   "agentgatewayMeshEnrollmentFlag",
   "alertEmailHelmArgs",
   "alertForwardingHelmArgs",
@@ -130,17 +141,20 @@ const entryPoints = [
   "approvedImageList",
   "auditEvidence",
   "autoscalingFlag",
+  "backedUpDatabases",
   "backstageHostname",
   "chartDeliveryValues",
   "chartRepositoryUrls",
   "checkAppRecords",
   "checkCrdOwnership",
+  "checkCrossFileRules",
   "checkOrganizationRecords",
   "committedFraction",
   "componentGatedOff",
   "componentValues",
   "componentVersion",
   "configDeliveryRelease",
+  "cpuMillis",
   "crdGroupErrors",
   "crdNameFormatErrors",
   "crdOwners",
@@ -148,10 +162,12 @@ const entryPoints = [
   "databaseRoutesDeliveryArgs",
   "driftListingMappingsFlag",
   "enabledComponents",
+  "environmentRecipients",
   "evaluateAudit",
   "exemptionCheckMode",
   "exists",
   "expandVersions",
+  "externalGatewayAcmeIssuersErrors",
   "featureEnabled",
   "featureHelmArgs",
   "findRoot",
@@ -163,6 +179,7 @@ const entryPoints = [
   "helmInstalledComponents",
   "ingressFlag",
   "internalGateway",
+  "isAgeRecipient",
   "isLocalProvider",
   "keycloakHostname",
   "keycloakOperatorProbeHelmArgs",
@@ -175,6 +192,7 @@ const entryPoints = [
   "localImageReuseFlag",
   "localSigner",
   "managedCluster",
+  "memoryMiB",
   "missingRunTimeValues",
   "neverRetires",
   "noMatchPolicy",
@@ -192,6 +210,7 @@ const entryPoints = [
   "platformDomainOrigin",
   "platformDomainVariable",
   "platformHelmArgs",
+  "platformOwnedDatabases",
   "platformPlan",
   "platformPortalFlag",
   "policyPromotionErrors",
@@ -215,7 +234,10 @@ const entryPoints = [
   "releaseOwner",
   "releaseRecoveryArgocdRefusalFlag",
   "renderedCrdNames",
+  "requiredFlags",
+  "revertKeepFlag",
   "rollbackConstraint",
+  "runTimeDomain",
   "runTimeDomainErrors",
   "runTimeFilePath",
   "runTimeNeededBy",
@@ -225,6 +247,8 @@ const entryPoints = [
   "smtpSecretName",
   "smtpSecretNamespace",
   "startsAfterDelivery",
+  "suborgDeliveryArgs",
+  "suborgDeliveryProjectFlag",
   "trustedSigners",
   "validateRepository",
 ];
@@ -250,4 +274,11 @@ test("each entry point is the function its own unit defines, not a copy", () => 
   expect(config.managedCluster).toBe(managedCluster);
   expect(config.validateRepository).toBe(validateRepository);
   expect(config.exists).toBe(exists);
+  expect(config.backedUpDatabases).toBe(backedUpDatabases);
+  expect(config.platformOwnedDatabases).toBe(platformOwnedDatabases);
+});
+
+test("the barrel exports the database entry types, which have no runtime value, so a removed type fails the typecheck", () => {
+  expectTypeOf<config.DatabaseEntry>().toHaveProperty("retentionPolicy");
+  expectTypeOf<config.ServiceDatabases>().toHaveProperty("databases");
 });

@@ -9,6 +9,7 @@ import {
 } from "../cluster/index.js";
 import {
   bootstrapControllers,
+  chartVersionRowPrefix,
   closeGateIfDegraded,
   platformClaimsStatus,
   platformDestroy,
@@ -17,14 +18,21 @@ import {
   platformStop,
   composeChartDelivery,
   composeGoldenPathDelivery,
+  composeSuborgDelivery,
+  platformPreflight,
   platformUp,
   readinessFailureSummary,
+  uninstallGatedRelease,
 } from "../platform/index.js";
+import type { Runner } from "../runtime/index.js";
 import { mutateAction } from "./context.js";
 import type { CommandContext } from "./context.js";
 import { boolFlag, stringFlag } from "./flags.js";
 import { imageLockFlag } from "./image-lock-flag.js";
 import { print } from "./output.js";
+
+// Backup prune and policy sit with the data commands, since they manage retained data's copies.
+export { backupCommand } from "./commands-backup.js";
 
 function destroyOptions(context: CommandContext): {
   yes: boolean;
@@ -74,6 +82,46 @@ export async function statusCommand(context: CommandContext): Promise<number> {
   return report.status === "degraded" ? 1 : 0;
 }
 
+/**
+ * The repository `platform up` installs: the chart lock, the template lock and the Kore
+ * URL the suborg projects admit, all composed before any cluster call (issue 1553).
+ */
+async function platformUpRepository(context: CommandContext, runner: Runner) {
+  const charts = await composeChartDelivery(
+    context.repository,
+    stringFlag(context.parsed, "platform-chart-lock"),
+  );
+  const golden = await composeGoldenPathDelivery(
+    charts,
+    runner,
+    stringFlag(context.parsed, "platform-template-lock"),
+  );
+  return await composeSuborgDelivery(golden, runner);
+}
+
+/**
+ * Installs the platform. A vps run is preflighted first, which names every
+ * missing prerequisite before the first change (ADR 0147); then the repository
+ * delivery is composed, with the chart lock schema-checked before any cluster
+ * call, and the install runs.
+ */
+async function platformUpAction(
+  context: CommandContext,
+  mutationRunner: Runner,
+): Promise<void> {
+  const { repository } = context;
+  const chartLock = stringFlag(context.parsed, "platform-chart-lock");
+  const templateLock = stringFlag(context.parsed, "platform-template-lock");
+  await platformPreflight(repository, mutationRunner, {
+    chartLock,
+    templateLock,
+  });
+  await platformUp(
+    await platformUpRepository(context, mutationRunner),
+    mutationRunner,
+  );
+}
+
 export async function platformCommand(
   context: CommandContext,
 ): Promise<number> {
@@ -83,12 +131,13 @@ export async function platformCommand(
     const rows = await platformStatusReport(repository, runner);
     print(rows, json);
     // Success is never reported before the gate is open, nor while any
-    // prerequisite is unready (ADR 0067). CRD ownership and backup freshness
-    // are audit-only: neither is a prerequisite of admitting applications.
+    // prerequisite is unready (ADR 0067). CRD ownership, backup freshness and
+    // the chart rows are audit-only: none is a prerequisite of admitting applications.
     return rows.some(
       ({ name, status }) =>
         name !== "crd-ownership" &&
         name !== "backups" &&
+        !name.startsWith(chartVersionRowPrefix) &&
         status !== "ready" &&
         status !== "gated-off",
     )
@@ -102,18 +151,7 @@ export async function platformCommand(
     bootstrap: async (_context, mutationRunner) =>
       await bootstrapControllers(repository, mutationRunner),
     up: async (_context, mutationRunner) =>
-      // Schema-check the chart lock before any cluster call, then install.
-      await platformUp(
-        await composeGoldenPathDelivery(
-          await composeChartDelivery(
-            repository,
-            stringFlag(context.parsed, "platform-chart-lock"),
-          ),
-          mutationRunner,
-          stringFlag(context.parsed, "platform-template-lock"),
-        ),
-        mutationRunner,
-      ),
+      await platformUpAction(context, mutationRunner),
     "gate-check": async (_context, mutationRunner) => {
       const result = await closeGateIfDegraded(repository, mutationRunner);
       print(
@@ -143,7 +181,32 @@ export async function platformCommand(
         mutationRunner,
         destroyOptions(context),
       ),
+    uninstall: async (_context, mutationRunner) =>
+      await platformUninstall(context, mutationRunner),
   });
+}
+
+/**
+ * Uninstalls the release of a turned-off feature flag, named by the positional
+ * argument. Without --yes it removes nothing and says what it would remove.
+ */
+async function platformUninstall(
+  context: CommandContext,
+  runner: Runner,
+): Promise<void> {
+  const name = context.parsed.positional[0];
+  if (!name) {
+    throw new Error(
+      "platform uninstall requires the component name: kore platform uninstall <component> --environment <name> [--yes] [--purge-data]",
+    );
+  }
+  print(
+    await uninstallGatedRelease(context.repository, runner, name, {
+      yes: boolFlag(context.parsed, "yes"),
+      purgeData: boolFlag(context.parsed, "purge-data"),
+    }),
+    context.json,
+  );
 }
 
 export async function appCommand(context: CommandContext): Promise<number> {

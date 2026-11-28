@@ -97,6 +97,10 @@ validated, pinned and rendered like any other, but `kore local up` and
 as `gated-off` without failing. If a flag is turned off after the component
 was installed, status reports it `degraded` with the fix in its detail, and
 `up` fails fast until the release is removed or the flag is turned back on.
+`kore platform uninstall <component> --environment <name>` names the release
+and the context it would remove and removes nothing; `--yes` removes it. Retained
+data in its namespace also needs `--purge-data`, and a namespace shared with
+another component is refused.
 
 Kore records per-machine image digests under ignored `.kore/` state and keeps its
 local-only signing key as the `kore-system/kore-local-signing-key` Secret, never
@@ -370,6 +374,7 @@ is the source of truth.
 | `kore cluster`  | Starts, stops, destroys, or reports the k3d cluster.                                                                                                                                                                                                                                                                                                           |
 | `kore platform` | Bootstraps, reconciles, stops, destroys, renders, or reports platform releases.                                                                                                                                                                                                                                                                                |
 | `kore app`      | Deploys, removes, or reports one application's resources and workload releases.                                                                                                                                                                                                                                                                                |
+| `kore backup`   | Prunes past-retention backups of an environment as the controller, with consent on a terminal, or prints the backup job's write-only policy. Dark-launched behind `database-backups`.                                                                                                                                                                          |
 | `kore data`     | Exports retained CloudNativePG data as an age-encrypted, digest-manifested artifact, or restores it into a fresh profile.                                                                                                                                                                                                                                      |
 | `kore local`    | Brings the whole local environment up or down (`--prune` destroys it; `--prune --purge-data` also purges retained data). `local lock-check --platform-chart-lock <file>` is read-only: it compares the lock with the charts the checkout packages to and exits 1 on drift, and `local up --require-fresh-lock` refuses on the same drift (otherwise it warns). |
 | `kore registry` | Rotates the registry's push and read passwords and the enrolled pull Secrets (`rotate-credentials --yes`).                                                                                                                                                                                                                                                     |

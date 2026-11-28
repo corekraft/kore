@@ -5,6 +5,10 @@ export {
   smtpSecretNamespace,
 } from "./alert-email.js";
 export { alertForwardingHelmArgs } from "./alert-forwarding.js";
+export {
+  acmeCertificateIssuer,
+  externalGatewayAcmeIssuersErrors,
+} from "./acme-issuers.js";
 export { dashboardSidecarHelmArgs } from "./dashboard-sidecar.js";
 export { keycloakOperatorProbeHelmArgs } from "./keycloak-operator-probe.js";
 export { prometheusPortalHelmArgs } from "./prometheus-memory.js";
@@ -15,12 +19,12 @@ export {
 export { isLocalProvider } from "./provider.js";
 export {
   absolute,
-  componentValues,
   componentVersion,
   expandVersions,
   loadRepository,
   orderedComponents,
 } from "./config.js";
+export { componentValues } from "./component-values.js";
 export {
   checkCrdOwnership,
   providerCrdGroupErrors,
@@ -61,9 +65,11 @@ export {
   runTimeDomainErrors,
 } from "./platform-domain.js";
 export type { PlatformPlan } from "./platform-domain.js";
+export { suborgDeliveryArgs } from "./suborg-delivery-args.js";
 export {
   platformDomainOrigin,
   platformDomainVariable,
+  runTimeDomain,
 } from "./run-time-domain.js";
 export {
   loadRunTimeFile,
@@ -127,7 +133,9 @@ export {
   startsAfterDelivery,
   registryPruneFlag,
   registryTailnetForwardFlag,
+  revertKeepFlag,
   signinAwaitsPortal,
+  suborgDeliveryProjectFlag,
 } from "./features.js";
 export {
   chartDeliveryValues,
@@ -143,17 +151,30 @@ export {
 } from "./ownership.js";
 export { managedCluster } from "./managed-cluster.js";
 export type { ManagedCluster } from "./managed-cluster.js";
-export { committedFraction, nodeBudget, nodeCount } from "./node-capacity.js";
+export {
+  committedFraction,
+  cpuMillis,
+  memoryMiB,
+  nodeBudget,
+  nodeCount,
+} from "./node-capacity.js";
 export type { NodeBudget } from "./node-capacity.js";
+export type { Amount, PlatformRequests } from "./capacity-fit.js";
 export { findRoot } from "./config.js";
 export {
   appliedFlags,
   flagEntry,
   neverRetires,
   notApplicableReason,
+  requiredFlags,
 } from "./flag-manifest.js";
 export { exemptionCheckMode, validateRepository } from "./validate.js";
 export type { WarningSource } from "./validate.js";
+export {
+  environmentRecipients,
+  isAgeRecipient,
+  PLACEHOLDER_RECIPIENT,
+} from "./sops-recipients.js";
 export { exists } from "./files.js";
 export { platformClaimErrors } from "./platform-claims.js";
 export {
@@ -161,6 +182,17 @@ export {
   type AppRecordCheck,
   type AppRecordReport,
 } from "./app-records.js";
+export {
+  backedUpDatabases,
+  platformOwnedDatabases,
+  type DatabaseEntry,
+  type ServiceDatabases,
+} from "./database-backup.js";
+export {
+  checkCrossFileRules,
+  type CrossFileCheck,
+} from "./cross-file-check.js";
+export type { CrossFileRulesReport } from "./cross-file-rules.js";
 export {
   checkOrganizationRecords,
   type OrganizationRecordCheck,

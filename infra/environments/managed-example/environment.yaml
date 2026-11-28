@@ -37,6 +37,7 @@
     },
   "features":
     {
+      "registry-revert-keep": false,
       "agentgateway-mesh-enrollment": false,
       "autoscaling-defaults": false,
       "gateway-class-change-release": false,
@@ -45,6 +46,10 @@
       "agentgateway-data-plane-metrics": false,
       "platform-organization-service-apis": false,
       "platform-argocd-delivery": false,
+      "suborg-tenancy": false,
+      "suborg-network-policy": false,
+      "suborg-delivery-project": false,
+      "suborg-secret-store": false,
       "platform-sync-window": false,
       "release-recovery-argocd-refusal": false,
       "database-routes": false,
@@ -55,6 +60,9 @@
       "external-gateway": false,
       "external-gateway-limits": false,
       "external-dns": false,
+      "openbao": false,
+      "database-backups": false,
+      "openbao-snapshots": false,
       "registry-by-name": false,
       "registry-tailnet-forward": false,
       "otlp-route": false,
@@ -67,10 +75,16 @@
       "golden-path-template-admission": false,
       "golden-path-signin-after-portal": false,
       "postgresql-service-class-instances": false,
+      "database-role-split": false,
       "gateway-proxy-defaults": false,
+      "data-path-guaranteed-qos": false,
+      "data-path-priority-class": false,
       "golden-path-safety-defaults": false,
+      "golden-path-service-identity": false,
       "app-delivery": false,
-      "workload-defaults-admission": false
+      "app-sizing": false,
+      "workload-defaults-admission": false,
+      "pvc-ownership-admission": false
     },
   "secrets": { "storeName": "platform-secrets", "sourceNamespace": "external" },
   "telemetry":
@@ -111,6 +125,8 @@
           "infra/environments/managed-example/values/mirror/external-dns.yaml",
           "infra/environments/managed-example/values/external-dns.yaml"
         ],
+      "openbao":
+        ["infra/environments/managed-example/values/mirror/openbao.yaml"],
       "external-secrets":
         [
           "infra/environments/managed-example/values/mirror/external-secrets.yaml"

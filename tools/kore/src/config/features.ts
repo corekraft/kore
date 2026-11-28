@@ -62,6 +62,20 @@ export function readinessGatedOff(
   return flag !== undefined && !featureEnabled(environment, flag);
 }
 
+/**
+ * Whether a component's value file is left out of its Helm arguments because the
+ * flag that gates it is off: a component's valuesFlags names the flag per file, so a
+ * file that carries only a flag's numbers is not passed to Helm while the flag is off (issue 1593).
+ */
+export function valuesGatedOff(
+  environment: Pick<Environment, "features">,
+  component: { valuesFlags?: Record<string, string> | undefined },
+  path: string,
+): boolean {
+  const flag = component.valuesFlags?.[path];
+  return flag !== undefined && !featureEnabled(environment, flag);
+}
+
 /** Catalog components the environment installs, in dependency order. */
 export function enabledComponents(repository: Repository): Component[] {
   return orderedComponents(repository.catalog).filter(
@@ -75,8 +89,26 @@ export const localImageReuseFlag = "local-image-reuse";
 /** The flag that lets `kore local up` prune old per-run tags from the registry (ADR 0094). */
 export const registryPruneFlag = "registry-tag-pruning";
 
+/** The flag that makes a registry prune spare the digests a revert needs (ADR 0153); off, the prune is as before. */
+export const revertKeepFlag = "registry-revert-keep";
+
 /** The flag that installs metrics-server and turns on autoscaling defaults (ADR 0047). */
 export const autoscalingFlag = "autoscaling-defaults";
+
+/** The app sizing flag (#1525): the record's worst-case judge at kore validate; off, validation is unchanged. */
+export const appSizingFlag = "app-sizing";
+
+/** The flag that creates each suborg's namespace, labels, ResourceQuota and LimitRange from the Organization composition, and stops the Service composition creating a namespace per environment (ADR 0165, issue 1550). Needs the Organization API, the records Application and the portal, which together make the Organization the one namespace owner. Off in every overlay until a recorded live outcome. */
+export const suborgTenancyFlag = "suborg-tenancy";
+
+/** The flag that renders the suborg ingress and egress NetworkPolicies and the grant policies (ADR 0165, issue 1552); needs suborg-tenancy. Off in every overlay until a recorded live outcome (#1559). */
+export const suborgNetworkPolicyFlag = "suborg-network-policy";
+
+/** The flag that makes each suborg's Argo CD AppProject, which deploys only into the suborg's namespace from the Kore repository (ADR 0165, issue 1553); needs suborg-tenancy and platform-argocd-delivery. Off in every overlay until a recorded live outcome. */
+export const suborgDeliveryProjectFlag = "suborg-delivery-project";
+
+/** The flag that makes each suborg's External Secrets ClusterSecretStore, limited to the suborg's own namespace (ADR 0167, issue 1555); needs suborg-tenancy. Off in every overlay until a recorded live outcome (#1559). */
+export const suborgSecretStoreFlag = "suborg-secret-store";
 
 /** The flag that installs the Organization and Service platform APIs, for the platform organization only (plan 15 step 2). */
 export const organizationServiceApisFlag = "platform-organization-service-apis";
@@ -170,11 +202,17 @@ export const externalDnsFlag = "external-dns";
 /** The flag that renders the Let's Encrypt staging and production ClusterIssuers, which solve DNS-01 through Cloudflare for the platform domain's one zone, and the cert-manager resolvers that let the challenge record be seen (ADR 0161, issue 1618). vps only, because it needs a real zone; off in the vps overlay until a recorded live outcome. */
 export const acmeDns01Flag = "acme-dns01";
 
+/** The flag that adds an HTTP-01 solver to the two issuers acme-dns01 renders, so a name the external Gateway serves is proved through its port 80 listener and needs no DNS token (ADR 0157, issue 1637). Needs acme-dns01, which renders the issuers it adds the solver to, and is needed by external-gateway. vps only; off in the vps overlay until a recorded live outcome. */
+export const acmeIssuersFlag = "acme-issuers";
+
 /** The flag that renders the kore-template-images policy, which admits the golden-path template images by signature under the release identity (plan 15 Step 4, issue 1884), and labels the golden-path namespaces its creators make (the golden-path sync and the Service composition) for policy.sigstore.dev/include (ADR 0181). The policy admits only the template repository; off in every overlay until a recorded live outcome. */
 export const goldenPathTemplateAdmissionFlag = "golden-path-template-admission";
 
 /** The flag that routes databases by name through the shared Gateway's passthrough listener, and gives each database its certificate from the local CA (ADR 0136, ADR 0137). */
 export const databaseRoutesFlag = "database-routes";
+
+/** The flag that gives the PostgreSQL composition a DDL and a DML role beside the app role, their passwords generated and rotated, for the expand step of the role split (ADR 0171). Off in every overlay until a recorded live outcome. */
+export const databaseRoleSplitFlag = "database-role-split";
 
 /** The flag that derives a PostgreSQL's CloudNativePG instances from its serviceClass (standard 2 with the disruption budget, development 1 without), switchover, and a memory request equal to limit (ADR 0154). Off in every overlay until a recorded live outcome. */
 export const postgresqlServiceClassInstancesFlag =
@@ -183,12 +221,21 @@ export const postgresqlServiceClassInstancesFlag =
 /** The flag that gives the shared gateway proxy the app defaults: two replicas, a RollingUpdate with maxUnavailable 0 and maxSurge 1, a readiness gate (minReadySeconds, progressDeadlineSeconds) and a PodDisruptionBudget (ADR 0154, issue 1529). Off in every overlay until a recorded live outcome. */
 export const gatewayProxyDefaultsFlag = "gateway-proxy-defaults";
 
+/** The flag that gives the gateway proxy, platform DNS, the policy controller and the registry Guaranteed QoS: each requests its limit for CPU and memory, so its pods are Guaranteed (ADR 0152, issue 1593). Off in every overlay until a recorded live outcome; the numbers are the environment's values. */
+export const dataPathGuaranteedQosFlag = "data-path-guaranteed-qos";
+
 /** The flag that routes OTLP by name through the shared Gateway to the standard collector receiver on 4318 (ADR 0140, issue 1224). */
 export const otlpRouteFlag = "otlp-route";
 
 /** The flag that renders the golden-path workload safety defaults: two replicas, an explicit rolling update, a PodDisruptionBudget, separate readiness and liveness endpoints and the termination settings (ADR 0154, issue 1521). Off in every overlay until a recorded live outcome. */
 export const goldenPathSafetyDefaultsFlag = "golden-path-safety-defaults";
+
+/** The flag that renders each golden-path service's identity: a Service and a ServiceAccount named after the service, and each Deployment running as that account with its API token not mounted (issue 1551). Off in every overlay until a recorded live outcome. */
+export const goldenPathServiceIdentityFlag = "golden-path-service-identity";
 export const workloadDefaultsAdmissionFlag = "workload-defaults-admission";
+
+/** The flag that installs the Gatekeeper constraint refusing a PersistentVolumeClaim in an app namespace CloudNativePG does not own, in dryrun, so v1 backup gaps show in an audit before any refusal (ADR 0072, issue 1666). Off in every overlay until a recorded live outcome. */
+export const pvcOwnershipAdmissionFlag = "pvc-ownership-admission";
 
 /** The flag that delivers each app's record through the golden-path ApplicationSet: a release file is a values file of its Application and the workload deploys its digest (ADR 0166, ADR 0172, issue 1569). Off in every overlay until a recorded live outcome turns it on. */
 export const appDeliveryFlag = "app-delivery";

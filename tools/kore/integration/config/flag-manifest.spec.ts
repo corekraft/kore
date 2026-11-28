@@ -6,6 +6,7 @@ import {
   loadRepository,
   neverRetires,
   notApplicableReason,
+  requiredFlags,
   validateRepository,
 } from "../../src/config/index.js";
 import type { Repository } from "../../src/config/index.js";
@@ -93,6 +94,10 @@ test("the flags that apply to vps are the ones the manifest declares, pending fl
     "agentgateway-data-plane-metrics",
     "platform-organization-service-apis",
     "platform-argocd-delivery",
+    "suborg-tenancy",
+    "suborg-network-policy",
+    "suborg-delivery-project",
+    "suborg-secret-store",
     "platform-sync-window",
     "platform-shared-gateway",
     "service-listener-sets",
@@ -100,6 +105,8 @@ test("the flags that apply to vps are the ones the manifest declares, pending fl
     "external-gateway-limits",
     "external-dns",
     "acme-dns01",
+    "domain-expiry-alert",
+    "acme-issuers",
     "platform-hostname-ownership",
     "platform-portal",
     "portal-staged-install",
@@ -108,12 +115,22 @@ test("the flags that apply to vps are the ones the manifest declares, pending fl
     "golden-path-template-admission",
     "golden-path-signin-after-portal",
     "postgresql-service-class-instances",
+    "database-role-split",
     "gateway-proxy-defaults",
+    "data-path-guaranteed-qos",
+    "data-path-priority-class",
     "golden-path-safety-defaults",
+    "golden-path-service-identity",
     "app-delivery",
+    "app-sizing",
     "workload-defaults-admission",
+    "pvc-ownership-admission",
     "release-recovery-argocd-refusal",
     "host-published-ports",
+    "openbao",
+    "database-backups",
+    "openbao-snapshots",
+    "registry-revert-keep",
     "platform-dns",
     "in-cluster-ca",
     "k3s-registry-trust",
@@ -132,6 +149,95 @@ test("an environment flag marked never-retire is reported as never retiring, and
     assert.equal(neverRetires(flags, name), true, name);
   }
   assert.equal(neverRetires(flags, "autoscaling-defaults"), false);
+});
+
+test("the real manifest declares each prerequisite the overlay check enforces, so the requirement is stated once in the manifest and the old check agrees with it", async () => {
+  const { flags } = await loadRepository("local");
+  assert.deepEqual(requiredFlags(flags, "registry-by-name"), [
+    "platform-shared-gateway",
+  ]);
+  assert.deepEqual(requiredFlags(flags, "otlp-route"), [
+    "platform-shared-gateway",
+  ]);
+  assert.deepEqual(requiredFlags(flags, "service-listener-sets"), [
+    "platform-shared-gateway",
+  ]);
+  assert.deepEqual(requiredFlags(flags, "external-gateway"), [
+    "service-listener-sets",
+  ]);
+  assert.deepEqual(requiredFlags(flags, "acme-issuers"), ["acme-dns01"]);
+  assert.deepEqual(requiredFlags(flags, "external-gateway-limits"), [
+    "external-gateway",
+  ]);
+  assert.deepEqual(requiredFlags(flags, "external-dns"), ["external-gateway"]);
+  assert.deepEqual(requiredFlags(flags, "autoscaling-defaults"), []);
+});
+
+test("in-cluster-ca is refused in the local overlay by the manifest and by the provider check, each in its own words", async () => {
+  const message = await rejectionOf(
+    await withFeatures("local", {
+      ...(await loadRepository("local")).environment.features,
+      "in-cluster-ca": true,
+    }),
+  );
+  assert.ok(
+    message.includes(
+      "flag in-cluster-ca is in the local overlay but its entry applies to vps, managed-example only; add local to its applies or remove it from the local overlay (ADR 0148)",
+    ),
+    message,
+  );
+  assert.ok(
+    message.includes(
+      "environment local turns on in-cluster-ca, which creates the cluster's own root CA, but a k3d environment's CA comes from kore trust install and the two would own one ClusterIssuer; turn in-cluster-ca off in the local environment overlay",
+    ),
+    message,
+  );
+});
+
+test("each prerequisite edge is refused by validation when the flag is on and its required flag is off, naming both flags", async () => {
+  const edges = [
+    ["registry-by-name", "platform-shared-gateway"],
+    ["otlp-route", "platform-shared-gateway"],
+    ["service-listener-sets", "platform-shared-gateway"],
+    ["external-gateway", "service-listener-sets"],
+    ["external-gateway-limits", "external-gateway"],
+    ["external-dns", "external-gateway"],
+  ] as const;
+  const { environment } = await loadRepository("local");
+  const allOff = Object.fromEntries(
+    Object.keys(environment.features ?? {}).map((name) => [name, false]),
+  );
+  for (const [flag, needed] of edges) {
+    const message = await rejectionOf(
+      await withFeatures("local", { ...allOff, [flag]: true }),
+    );
+    assert.ok(
+      message.includes(
+        `flag ${flag} is on in the local overlay but requires ${needed}, which is off there; set "${needed}": true in the local overlay, or turn ${flag} off (ADR 0148)`,
+      ),
+      `${flag} needs ${needed}: ${message}`,
+    );
+  }
+});
+
+// Issue 1637: external-gateway keeps the environments it applies to, and its requires holds service-listener-sets only.
+// Its prerequisite acme-issuers applies to vps alone, and a requires edge cannot yet bind only where the required flag
+// applies (ADR 0148), so vps refuses the pair in the environment check instead (acme-issuers.ts, ADR 0157).
+test("external-gateway applies to local, vps and managed-example, and every one of those overlays lists it false", async () => {
+  const { flags } = await loadRepository("vps");
+  assert.deepEqual(flagEntry(flags, "external-gateway")?.applies, [
+    "local",
+    "vps",
+    "managed-example",
+  ]);
+  for (const name of ["local", "vps", "managed-example"]) {
+    const repository = await loadRepository(name);
+    assert.equal(
+      repository.environment.features?.["external-gateway"],
+      false,
+      name,
+    );
+  }
 });
 
 test("a fixture overlay that turns a flag on still validates, so activating a flag does not break the vps overlay", async () => {
@@ -172,8 +278,8 @@ test("a fixture that turns one of the not-applicable flags on for vps fails vali
   assert.equal(
     message,
     [
-      'environment vps turns on otlp-route, which needs platform-shared-gateway: its route is served only through the shared Gateway; set "platform-shared-gateway": true in the vps environment overlay, or turn otlp-route off',
       "flag otlp-route is on in the vps overlay but infra/catalog/flags.yaml marks it not applicable to vps (pods send OTLP to the in-cluster collector, and no route goes on a Gateway reachable without OTLP authentication (ADR 0174, ADR 0140).); keep it off there (ADR 0148)",
+      'flag otlp-route is on in the vps overlay but requires platform-shared-gateway, which is off there; set "platform-shared-gateway": true in the vps overlay, or turn otlp-route off (ADR 0148)',
     ].join("\n"),
   );
 });

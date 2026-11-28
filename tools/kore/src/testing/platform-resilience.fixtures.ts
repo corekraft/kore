@@ -57,6 +57,47 @@ export function healthyRouteOutput(
   });
 }
 
+/** An initialised, unsealed OpenBao that has its audit file, as the in-pod reads of its readiness check see it. */
+export function healthyOpenbaoOutput(
+  args: readonly string[],
+): string | undefined {
+  const command = args.at(-1) ?? "";
+  if (!args.includes("openbao-0")) {
+    return undefined;
+  }
+  if (command.includes("bao status")) {
+    return JSON.stringify({ initialized: true, sealed: false });
+  }
+  return command.includes("audit.log") ? "audit" : undefined;
+}
+
+/** An XRD Crossplane has rendered (its condition observed its generation) and its CRD; neither declares a field, so nothing is missing. */
+export function healthyXrdOutput(args: readonly string[]): string | undefined {
+  if (!args.includes("json")) {
+    return undefined;
+  }
+  if (
+    args.some((arg) =>
+      arg.startsWith(
+        "compositeresourcedefinition.apiextensions.crossplane.io/",
+      ),
+    )
+  ) {
+    return JSON.stringify({
+      metadata: { generation: 1 },
+      spec: { versions: [] },
+      status: {
+        conditions: [
+          { type: "Established", status: "True", observedGeneration: 1 },
+        ],
+      },
+    });
+  }
+  return args.some((arg) => arg.startsWith("crd/"))
+    ? JSON.stringify({ spec: { versions: [] } })
+    : undefined;
+}
+
 /** What a healthy cluster answers to any read-only readiness check, if args are one. */
 export function healthyClusterOutput(args: readonly string[]): string {
   return (
@@ -65,6 +106,8 @@ export function healthyClusterOutput(args: readonly string[]): string {
     healthyRouteOutput(args) ??
     healthyDaemonSetOutput(args) ??
     healthyWebhookOutput(args) ??
+    healthyOpenbaoOutput(args) ??
+    healthyXrdOutput(args) ??
     "ready"
   );
 }

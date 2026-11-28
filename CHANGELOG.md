@@ -1,5 +1,70 @@
 # Changelog
 
+## [0.29.0](https://github.com/corekraft/kore/compare/v0.28.0...v0.29.0) (2026-11-25)
+
+
+### Features
+
+* **config:** add a service's database entry with an opt-in backup ([#2078](https://github.com/corekraft/kore/issues/2078)) ([d922152](https://github.com/corekraft/kore/commit/d92215203aebbf1c211515fb076928933340652d))
+* **config:** declare the backup flags and the typed backup target, and validate them ([#2069](https://github.com/corekraft/kore/issues/2069)) ([675a8cc](https://github.com/corekraft/kore/commit/675a8ccabe4a38041b16b826f122408bdb5bbb5f))
+* **harness:** audit true vps flags for a live-run outcome in audit mode ([#2081](https://github.com/corekraft/kore/issues/2081)) ([af227c3](https://github.com/corekraft/kore/commit/af227c3e07e76993c55b3dbaeb4d9721dcbd37c7))
+* **harness:** refuse an owner waiver as proof in a production environment ([#2076](https://github.com/corekraft/kore/issues/2076)) ([83c4ce4](https://github.com/corekraft/kore/commit/83c4ce4a4541cfcfb339cd4fa2bdad8beba17694))
+* **harness:** report an environment's flag progress and the next flag to prove ([#2080](https://github.com/corekraft/kore/issues/2080)) ([a3a4f16](https://github.com/corekraft/kore/commit/a3a4f16df9294dd306f214763efba9c2ab215f2e))
+* **images:** keep the digests a revert needs when pruning registry tags ([#2063](https://github.com/corekraft/kore/issues/2063)) ([d8bd81a](https://github.com/corekraft/kore/commit/d8bd81a020f0067d17ed474904729c01fec63615))
+* **platform:** declare a DDL and a DML database role behind database-role-split ([#2082](https://github.com/corekraft/kore/issues/2082)) ([ca3d887](https://github.com/corekraft/kore/commit/ca3d8878042f636dce1a021546faf094fc540d45))
+* **platform:** deploy OpenBao on vps as a pinned platform component behind the openbao flag ([#2060](https://github.com/corekraft/kore/issues/2060)) ([6192f02](https://github.com/corekraft/kore/commit/6192f0284240b64fe2df5d5a16be647ffa05e408))
+* **platform:** give each suborg an Argo CD AppProject behind suborg-delivery-project ([#2083](https://github.com/corekraft/kore/issues/2083)) ([55cbfe7](https://github.com/corekraft/kore/commit/55cbfe74f6c127b4251b5de4e203d3c5e8718d5b))
+* **platform:** give the organization api an internal zone beside its zone ([#2073](https://github.com/corekraft/kore/issues/2073)) ([38a0831](https://github.com/corekraft/kore/commit/38a08316f4db9aa4b681e593dbfae98ee29ea7a2)), closes [#1629](https://github.com/corekraft/kore/issues/1629)
+* **platform:** read the platform domain's registration expiry behind domain-expiry-alert ([#2064](https://github.com/corekraft/kore/issues/2064)) ([c0c05f4](https://github.com/corekraft/kore/commit/c0c05f4c0eb57641d27172e788cbf1495692243e))
+* **platform:** record a platform rollout and check it for drift ([#2059](https://github.com/corekraft/kore/issues/2059)) ([ed2f42a](https://github.com/corekraft/kore/commit/ed2f42afcd08b1833d8921c61646c8b02460453c))
+* **platform:** scrape external-dns metrics through pod annotations while its flag is on ([#2075](https://github.com/corekraft/kore/issues/2075)) ([279ae10](https://github.com/corekraft/kore/commit/279ae10632c148695c48dfb7b85841adae1eff7d))
+* **platform:** turn a suborg grant into policy behind suborg-tenancy ([#2079](https://github.com/corekraft/kore/issues/2079)) ([095453c](https://github.com/corekraft/kore/commit/095453cc28ab25e13ca9045e6c264ce10813fd59))
+* **policy:** audit PVCs CloudNativePG does not own behind a flag ([#2043](https://github.com/corekraft/kore/issues/2043)) ([0f64f33](https://github.com/corekraft/kore/commit/0f64f3370b3521166d1ad9160310db6f9eb31ece)), closes [#1666](https://github.com/corekraft/kore/issues/1666)
+
+
+### Bug fixes
+
+* **config:** fail validation when the vps k3s pin and overlay disagree ([#1961](https://github.com/corekraft/kore/issues/1961)) ([178effa](https://github.com/corekraft/kore/commit/178effa0e8626b12f104ddfb0dfebbe60043ec00)), closes [#1499](https://github.com/corekraft/kore/issues/1499)
+* **harness:** judge the test budget on the commit's own unit report ([#2065](https://github.com/corekraft/kore/issues/2065)) ([07b0897](https://github.com/corekraft/kore/commit/07b08972e1b58a0c18319f13dad73cae843946f6)), closes [#2062](https://github.com/corekraft/kore/issues/2062)
+* **platform:** regenerate the suborg-tenancy golden for the databases field ([#2086](https://github.com/corekraft/kore/issues/2086)) ([eed31f2](https://github.com/corekraft/kore/commit/eed31f2c961c5bd8cb1c74dbed25ed53fb64eae3)), closes [#1552](https://github.com/corekraft/kore/issues/1552)
+* **platform:** render the platform XRD schemas in Crossplane and check they are rendered ([#2072](https://github.com/corekraft/kore/issues/2072)) ([6bd9f55](https://github.com/corekraft/kore/commit/6bd9f556446ae5bff7f1bac7ebd889770dd23520))
+* **platform:** set the internal domain in the features-on XRD render test ([#2077](https://github.com/corekraft/kore/issues/2077)) ([2fc9389](https://github.com/corekraft/kore/commit/2fc93890a6cd33ee63bf53d532b2d428fa885b70)), closes [#2047](https://github.com/corekraft/kore/issues/2047)
+
+## [0.28.0](https://github.com/corekraft/kore/compare/v0.27.0...v0.28.0) (2026-11-24)
+
+
+### Features
+
+* **config:** declare each flag's requires in the flag manifest ([#2024](https://github.com/corekraft/kore/issues/2024)) ([8b3f505](https://github.com/corekraft/kore/commit/8b3f505f00d03452aecf720904851e54899f6216))
+* **harness:** check hostname claims through kore validate in the judge precheck ([#2016](https://github.com/corekraft/kore/issues/2016)) ([fecca0e](https://github.com/corekraft/kore/commit/fecca0e8e3db61f0dc5804c40c7f42d1abd44939))
+* **image-policy:** trust the v0.27.0 release signer for the template policy in local ([#2036](https://github.com/corekraft/kore/issues/2036)) ([7fedd2d](https://github.com/corekraft/kore/commit/7fedd2de31749653edcfd6e6126624e71834b713))
+* **platform:** add an HTTP-01 solver to the ACME issuers behind acme-issuers ([#2030](https://github.com/corekraft/kore/issues/2030)) ([d517fbb](https://github.com/corekraft/kore/commit/d517fbb020343201b07b0704fa9ecccb3e6e7339))
+* **platform:** add the owner-steps wizard for the Cloudflare account ([#2048](https://github.com/corekraft/kore/issues/2048)) ([cc9b73e](https://github.com/corekraft/kore/commit/cc9b73ef25d25afeb9ea663681b033c274ed4585)), closes [#1621](https://github.com/corekraft/kore/issues/1621)
+* **platform:** add the per-rollout soak and refuse a contract step inside it ([#2056](https://github.com/corekraft/kore/issues/2056)) ([2fd52a0](https://github.com/corekraft/kore/commit/2fd52a0f2d125c7895c3a0b3e6a23bfd1762a942))
+* **platform:** alert on external-dns sync errors and certificates behind their flags ([#2026](https://github.com/corekraft/kore/issues/2026)) ([53c2c24](https://github.com/corekraft/kore/commit/53c2c2460e83a1c3008814c727f098ef2df941cf))
+* **platform:** create each suborg's namespace and quota from the Organization composition ([#2032](https://github.com/corekraft/kore/issues/2032)) ([613733e](https://github.com/corekraft/kore/commit/613733e1f9e2fd08338e031180934606787ee1ba)), closes [#1550](https://github.com/corekraft/kore/issues/1550)
+* **platform:** deliver the release digest behind the app-delivery flag ([#2015](https://github.com/corekraft/kore/issues/2015)) ([80eeabb](https://github.com/corekraft/kore/commit/80eeabb569df835958ad505c53579f6c0a803323)), closes [#1569](https://github.com/corekraft/kore/issues/1569)
+* **platform:** give each service a Service and a ServiceAccount named after it ([#2038](https://github.com/corekraft/kore/issues/2038)) ([4f83297](https://github.com/corekraft/kore/commit/4f832972c38a8505f92d8d74cf9198e5b1b40265))
+* **platform:** give the data path Guaranteed QoS behind a flag ([#2042](https://github.com/corekraft/kore/issues/2042)) ([5e7315d](https://github.com/corekraft/kore/commit/5e7315d7cc99938c584a8381fa9554ad18bca6fa))
+* **platform:** give the data path one kore-owned PriorityClass behind a flag ([#2057](https://github.com/corekraft/kore/issues/2057)) ([5f63b87](https://github.com/corekraft/kore/commit/5f63b876e8e7724ac6b71ed82e72d54dc6cad959))
+* **platform:** issue per-suborg wildcard certificates behind acme-dns01 ([#2034](https://github.com/corekraft/kore/issues/2034)) ([3b548df](https://github.com/corekraft/kore/commit/3b548df4996d0a7958ff33f019304d6a0f43ef2c))
+* **platform:** judge a record's worst-case surge against its suborg quota behind app-sizing ([#2033](https://github.com/corekraft/kore/issues/2033)) ([3eb2758](https://github.com/corekraft/kore/commit/3eb2758ae53acaf60d93ce04c80216dd8b3f722c))
+* **platform:** prove external-dns in local through an opt-in live test ([#2014](https://github.com/corekraft/kore/issues/2014)) ([1f0b376](https://github.com/corekraft/kore/commit/1f0b376d466046a3ea449c6d426c3b0b56557ec9))
+* **platform:** refuse a record that does not fit its suborg, grant or capacity ([#2013](https://github.com/corekraft/kore/issues/2013)) ([6f9a09b](https://github.com/corekraft/kore/commit/6f9a09ba87c3914b3a5d84f68e58981bdaceaeb4))
+* **platform:** subtract the platform's pod requests from allocatable in the capacity verdict ([#2058](https://github.com/corekraft/kore/issues/2058)) ([7627d2c](https://github.com/corekraft/kore/commit/7627d2c15aea29e57616243e600ca45622b8f6a7))
+* **platform:** uninstall a turned-off flag's leftover release with consent ([#1958](https://github.com/corekraft/kore/issues/1958)) ([94c13ad](https://github.com/corekraft/kore/commit/94c13ad7d1b99f7df0dba61c90c87edd1451e6f2)), closes [#1498](https://github.com/corekraft/kore/issues/1498)
+* **vps:** place the OpenBao static seal key through the openbao role ([#2046](https://github.com/corekraft/kore/issues/2046)) ([5b490a9](https://github.com/corekraft/kore/commit/5b490a931f32d8aac858164c58f17129c5dee699))
+
+
+### Refactoring
+
+* **config:** delete the hardcoded flag dependency check now the manifest holds its edges ([#2029](https://github.com/corekraft/kore/issues/2029)) ([0d454aa](https://github.com/corekraft/kore/commit/0d454aa4fa56b9db63800772d554e52ebca19f8f))
+
+
+### Documentation
+
+* **plans:** confirm template image admission in the plan 15 outcome record ([#2035](https://github.com/corekraft/kore/issues/2035)) ([75b913c](https://github.com/corekraft/kore/commit/75b913c02a44900675cc4d45a5bc01376552272b))
+
 ## [0.27.0](https://github.com/corekraft/kore/compare/v0.26.0...v0.27.0) (2026-11-24)
 
 

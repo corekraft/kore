@@ -1,4 +1,4 @@
-import { internalGateway } from "./gateways.js";
+import { externalGateway, internalGateway } from "./gateways.js";
 import {
   databaseRoutesFlag,
   featureEnabled,
@@ -7,10 +7,13 @@ import {
   platformSharedGatewayFlag,
 } from "./features.js";
 import { dnsHelmArgs } from "./dns-helm-args.js";
-import { clusterResolutionArgs } from "./platform-cluster-resolution.js";
+import {
+  clusterResolutionArgs,
+  suborgNetworkArgs,
+} from "./platform-cluster-resolution.js";
 import { keycloakWaitArgs } from "./platform-keycloak-wait.js";
 import { platformDomainVariable, runTimeDomain } from "./run-time-domain.js";
-import { serviceClassArgs } from "./service-class-args.js";
+import { postgresqlFlagArgs } from "./postgresql-flag-args.js";
 import type { Environment } from "./types.js";
 
 /** The platform domain and the platform organization's identifier. */
@@ -348,8 +351,24 @@ function databaseRoutesArgs(
 export { localCaConfigMap } from "./platform-cluster-resolution.js";
 
 /**
+ * The internal domain in force (spec #1612): internal.<domain> with an external
+ * Gateway, else the platform domain, the run-time domain over the overlay's as
+ * platformPlan reads it. A suborg's internal zone is <organization>.<internal domain>.
+ */
+export function internalDomainOf(
+  environment: Environment,
+  env: NodeJS.ProcessEnv = process.env,
+): string {
+  const { domain } = platformPlan(environment, env);
+  return externalGateway(environment) === undefined
+    ? domain
+    : `internal.${domain}`;
+}
+
+/**
  * With platform-hostname-ownership on, the organization identifier the
- * Organization API builds its zone default from, `<organizationId>.<domain>`;
+ * Organization API builds its zone default from, `<organizationId>.<domain>`, and
+ * the internal domain its internal zone default is built from (spec #1612);
  * otherwise none, so the flag off renders what it rendered before.
  */
 function zoneArgs(
@@ -366,18 +385,22 @@ function zoneArgs(
   return [
     "--set-string",
     `platformOrganizationId=${platformPlan(environment, env).organizationId}`,
+    "--set-string",
+    `platformInternalDomain=${internalDomainOf(environment, env)}`,
   ];
 }
 
 /**
  * Helm arguments that hand the platform domain to a component that names it:
  * the overlay's values files and the chart defaults hold no copy, so the
- * environment's field is the one source.
+ * environment's field is the one source. `suborgs` are the names the Organization
+ * records give (ADR 0161), which only the acme-dns01 flag reads.
  */
 export function platformHelmArgs(
   environment: Environment,
   component: string,
   env: NodeJS.ProcessEnv = process.env,
+  suborgs: readonly string[] = [],
 ): string[] {
   const key = domainValueKeys[component];
   const wildcard = wildcardValueKeys[component];
@@ -389,9 +412,10 @@ export function platformHelmArgs(
     ...sharedGatewayArgs(environment, component, env),
     ...clusterResolutionArgs(environment, component),
     ...databaseRoutesArgs(environment, component, env),
-    ...serviceClassArgs(environment, component),
+    ...postgresqlFlagArgs(environment, component),
+    ...suborgNetworkArgs(environment, component),
     ...otlpRouteArgs(environment, component, env),
-    ...dnsHelmArgs(environment, component, env),
+    ...dnsHelmArgs(environment, component, env, suborgs),
   ];
   if (key === undefined && wildcard === undefined) {
     return shared;

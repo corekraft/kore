@@ -11,6 +11,7 @@ import {
   type Repository,
 } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
+import { git, koreRepositoryURL } from "./kore-repository.js";
 
 // Docs: docs/decisions/0043-platform-configuration-through-argo-cd.md (the handover values)
 
@@ -65,16 +66,22 @@ function safetyDefaultsValues(repository: Repository): {
     : {};
 }
 
-async function git(
-  repository: Repository,
-  runner: Runner,
-  args: string[],
-): Promise<string> {
-  const { stdout } = await runner.run("git", args, {
-    cwd: repository.root,
-    capture: true,
-  });
-  return stdout.trim();
+/** Only while golden-path-service-identity is on, so the flag-off values are unchanged (issue 1551). */
+function serviceIdentityValues(repository: Repository): {
+  serviceIdentity?: true;
+} {
+  return repository.environment.features?.["golden-path-service-identity"] ===
+    true
+    ? { serviceIdentity: true }
+    : {};
+}
+
+/** The workload flags the sync passes on, each only while its flag is on. */
+function workloadFlagValues(repository: Repository) {
+  return {
+    ...safetyDefaultsValues(repository),
+    ...serviceIdentityValues(repository),
+  };
 }
 
 /**
@@ -111,16 +118,11 @@ export async function composeGoldenPathDelivery(
     );
   }
   const templates = templateImages(lock);
-  const repoURL = await git(repository, runner, [
-    "remote",
-    "get-url",
-    "origin",
-  ]);
-  if (!repoURL.startsWith("https://")) {
-    throw new Error(
-      `the git origin ${repoURL} is not an https URL, which the golden-path ApplicationSet needs; set origin to the https URL of the repository`,
-    );
-  }
+  const repoURL = await koreRepositoryURL(
+    repository,
+    runner,
+    "the golden-path ApplicationSet needs",
+  );
   return {
     ...repository,
     goldenPathDelivery: {
@@ -139,7 +141,7 @@ export async function composeGoldenPathDelivery(
         repository.environment.features?.["golden-path-template-admission"] ===
         true,
       autoscaling: repository.environment.features?.[autoscalingFlag] === true,
-      ...safetyDefaultsValues(repository),
+      ...workloadFlagValues(repository),
       ...appDeliveryValues(repository),
       // All three flags on: the sync also applies the Service records (ADR 0166).
       serviceRecords:

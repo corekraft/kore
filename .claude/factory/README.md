@@ -14,16 +14,16 @@ role in is a separate change that must:
   new definition with front matter;
 - give a new role a guard group in `tools/harness/src/hook/guard-roles.ts` and
   its bypass-corpus cases before it can be spawned;
-- turn on the flag its ADR names: `factory-orchestrator` (ADR 0182),
-  `factory-merge` (ADR 0183), the release gate's clearance in
-  `flag activate` (ADR 0184); goal check records outcomes (ADR 0185).
+- turn on the flag its ADR names: `factory-orchestrator` (ADR 0184),
+  `factory-merge` (ADR 0185), the release gate's clearance in
+  `flag activate` (ADR 0186); goal check records outcomes (ADR 0187).
 
-Open work is tracked as ideas: the roles under `session spawn` (idea 0088,
-#2019), the orchestrator's handoff to the advisor (0089, #2020), the merge on
-the principles review verdict (0090, #2021), `flag activate` accepting a
-clearance (0091, #2022), goal check's outcomes (0092, #2023), the writer's
-100K cumulative token budget (0086, #1988) and the provenance evidence
-freshness needs (0087, #1989). Idea 0088 comes first; 0091 needs 0087.
+Open work is tracked as ideas: the roles under `session spawn` (idea 0089,
+#2019), the orchestrator's handoff to the advisor (0090, #2020), the merge on
+the principles review verdict (0091, #2021), `flag activate` accepting a
+clearance (0092, #2022), goal check's outcomes (0093, #2023), the writer's
+100K cumulative token budget (0087, #1988) and the provenance evidence
+freshness needs (0088, #1989). Idea 0089 comes first; 0092 needs 0088.
 Griller runs only on the owner's machine, where the
 `/mattpocock:grill-with-docs`, `/mattpocock:to-spec` and
 `/mattpocock:to-tickets` skills are installed; it chains every ticket to
