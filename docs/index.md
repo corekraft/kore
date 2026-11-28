@@ -374,6 +374,8 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0094-goal-check-records-outcome.md`](ideas/0094-goal-check-records-outcome.md) — Implements ADR 0189: goal check compares an idea's stated goal with evidence observed in its environment and records the result through outcome record.
 - [`docs/ideas/0095-agentgateway-data-plane-metrics-scrape.md`](ideas/0095-agentgateway-data-plane-metrics-scrape.md) — Scrape the agentgateway data plane into Prometheus, behind agentgateway-data-plane-metrics
 - [`docs/ideas/0096-agentgateway-data-plane-scrape-bypass.md`](ideas/0096-agentgateway-data-plane-scrape-bypass.md) — Bypass ambient inbound capture on the agentgateway data-plane pods, behind agentgateway-data-plane-scrape-bypass
+- [`docs/ideas/0097-platform-sync-window.md`](ideas/0097-platform-sync-window.md) — Deny Argo CD syncs during a maintenance hold, behind the platform-sync-window flag
+- [`docs/ideas/0098-release-recovery-argocd-refusal.md`](ideas/0098-release-recovery-argocd-refusal.md) — Refuse a Helm rollback of an Argo CD-owned release, behind the release-recovery-argocd-refusal flag
 
 ## Operations and Guides
 
