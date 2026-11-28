@@ -11,11 +11,13 @@ import {
   expandVersions,
   featureHelmArgs,
   gatewayClassName,
+  keycloakOperatorProbeHelmArgs,
   noMatchPolicy,
   platformHelmArgs,
   prometheusPortalHelmArgs,
   registeredServiceHelmArgs,
   registryHelmArgs,
+  suborgDeliveryArgs,
 } from "../config/index.js";
 
 /** Sets each config answer to the value a helm argument needs, as the real barrel gives it. */
@@ -31,8 +33,10 @@ export function configAnswers(): void {
   vi.mocked(expandVersions).mockImplementation((_repo, value) => value);
   vi.mocked(featureHelmArgs).mockReturnValue([]);
   vi.mocked(gatewayClassName).mockReturnValue("kore-gateway");
+  vi.mocked(keycloakOperatorProbeHelmArgs).mockReturnValue([]);
   vi.mocked(noMatchPolicy).mockReturnValue("warn");
   vi.mocked(platformHelmArgs).mockReturnValue([]);
+  vi.mocked(suborgDeliveryArgs).mockReturnValue([]);
   vi.mocked(prometheusPortalHelmArgs).mockReturnValue([]);
   vi.mocked(registeredServiceHelmArgs).mockReturnValue([]);
   vi.mocked(registryHelmArgs).mockImplementation((_env, name) => [

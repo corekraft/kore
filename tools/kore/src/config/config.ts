@@ -4,7 +4,10 @@ import {
   loadFlagManifest,
   loadImageTrustValues,
   loadJSON,
+  loadK3sHostPin,
   loadRegistryComponentValues,
+  loadSopsRecipients,
+  loadSuborgNames,
 } from "./overlay-files.js";
 import { loadServiceRegistrations } from "./service-registrations.js";
 import { validateRepository } from "./validate.js";
@@ -95,11 +98,18 @@ export async function loadRepository(
     flags,
     environment,
     imageTrustValues,
+    k3sHostPin: await loadK3sHostPin(root, environment.name),
     registryComponentValues: await loadRegistryComponentValues(
       root,
       environment,
     ),
     registeredServices: await loadServiceRegistrations(root, environmentName),
+    sopsRecipients: await loadSopsRecipients(root, environmentName),
+    suborgs: await loadSuborgNames(
+      root,
+      environment,
+      catalog.components.map((component) => component.namespace),
+    ),
   };
   const exemptions = new ExemptionCheck(new FileExemptionSource(root));
   const warnings = await validateRepository(repository, [], (repo) =>
@@ -128,14 +138,4 @@ export function expandVersions(repository: Repository, value: string): string {
 
 export function absolute(repository: Repository, path: string): string {
   return isAbsolute(path) ? path : join(repository.root, path);
-}
-
-export function componentValues(
-  repository: Repository,
-  component: Component,
-): string[] {
-  return [
-    ...(component.values ?? []),
-    ...(repository.environment.componentValues?.[component.name] ?? []),
-  ];
 }

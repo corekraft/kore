@@ -68,6 +68,8 @@ export interface Component {
   readiness: string[];
   /** Readiness resources that exist only while a flag is on, keyed by resource (issue 1884). */
   readinessFlags?: Record<string, string>;
+  /** Value files that carry only a flag's numbers, keyed by the file in values, with the flag as value; a flag-off file is not passed to Helm (issue 1593). */
+  valuesFlags?: Record<string, string>;
   helm?: HelmOptions;
   /** Probe fields a chart gives no value for, applied by a Helm post-renderer (see the probe patches ADR). */
   patches?: ProbePatch[];
@@ -172,6 +174,8 @@ export interface FlagEntry {
   applies: string[];
   /** An environment flag that is never retired. */
   neverRetire?: boolean;
+  /** The flags that must be on in an environment before this flag may be turned on there (ADR 0148). */
+  requires?: string[];
   /** Declared but not yet applicable: left out of what applies, pending a decision. */
   pending?: boolean;
   /** The environments of `applies` where the flag is not applicable in v1; it is left out of what applies there (ADR 0148). */
@@ -196,6 +200,31 @@ export interface GatewayRef {
 /** A Gateway entry in gateways: the Gateway and the certificate issuer it uses (chosen per Gateway, never per app). */
 export interface GatewayEntry extends GatewayRef {
   issuer: string;
+}
+
+/** The typed backup target an overlay declares, with its endpoint, bucket and credentials reference (ADR 0155). */
+export interface BackupTargetDeclaration {
+  /** The endpoint's origin over https, for example https://s3.example.com. */
+  endpoint: string;
+  bucket: string;
+  region: string;
+  /** Path-style addresses the bucket in the path; otherwise in the host name. */
+  pathStyle: boolean;
+  /** An optional repository path to a PEM bundle the endpoint's certificate chains to. */
+  caBundle?: string;
+  /** The name of the platform secret that holds the write-only credential. */
+  credentials: { secret: string };
+  /** `interim` stays on the box until an off-host target exists; `off-host` must lie outside it. */
+  kind: "interim" | "off-host";
+}
+
+/** The backup declaration of an overlay: the target, the retention and the daily schedule (ADR 0155). */
+export interface BackupDeclaration {
+  target: BackupTargetDeclaration;
+  /** The newest daily backups kept per database and per snapshot; ADR 0155 fixes it at 14. */
+  retention: { daily: number };
+  /** The daily time the job runs, `HH:MM` in UTC. */
+  schedule: string;
 }
 
 export interface Environment {
@@ -285,6 +314,12 @@ export interface Environment {
    * by the CLI and passed into local chart values as `features.<name>`.
    */
   features?: Record<string, boolean>;
+  /**
+   * The backup declaration: the typed target the scheduled backup job writes
+   * to, its retention and its daily schedule (ADR 0155). Unset on an overlay
+   * that declares no backups; the backup flags then must be off.
+   */
+  backup?: BackupDeclaration;
   /**
    * Where the platform's default alerts email (plan 15 step 6). Unset until the
    * owner names an address; then the alerts have no contact point. SMTP
@@ -421,6 +456,10 @@ export interface GoldenPathDeliveryValues {
   templateAdmission?: boolean;
   /** Set only while golden-path-safety-defaults is on: the sync sets safetyDefaults on each workload (ADR 0154). */
   safetyDefaults?: boolean;
+  /** Set only while golden-path-service-identity is on: the sync sets serviceIdentity on each workload, so it renders its Service, ServiceAccount and pod-spec identity (issue 1551). */
+  serviceIdentity?: boolean;
+  /** Set only while app-delivery is on: each Application takes its service's release file as an optional values file, so the workload deploys the release's digest (ADR 0166, ADR 0172). */
+  appDelivery?: boolean;
   autoscaling?: boolean;
   /** True while platform-portal, platform-organization-service-apis and platform-argocd-delivery are all on: the sync also applies the Service records (ADR 0166). */
   serviceRecords?: boolean;
@@ -441,6 +480,12 @@ export interface Repository {
   /** Parsed environment overlay of the kore-image-policy component. */
   imageTrustValues?: Record<string, unknown> | undefined;
   /**
+   * The k3s release the vps host role pins (ADR 0141), loaded for the host
+   * environment only; validation checks it against the overlay's Kubernetes
+   * version.
+   */
+  k3sHostPin?: string | undefined;
+  /**
    * Parsed environment overlays of the components that receive the registry
    * address as a platform value; validation rejects hardcoded registry values.
    */
@@ -456,12 +501,26 @@ export interface Repository {
    * touches the cluster (ADR 0043).
    */
   goldenPathDelivery?: GoldenPathDeliveryValues | undefined;
+  /** Composed from the git origin while suborg-delivery-project is on (issue 1553): the Kore repository URL each suborg AppProject admits as its source. */
+  suborgDelivery?: { repoURL: string } | undefined;
+  /**
+   * The age recipients `.sops.yaml` names for this environment's secrets, read
+   * by `loadRepository`; undefined when the file has no creation rule for it
+   * (ADR 0155). Checked only when the overlay declares a backup target.
+   */
+  sopsRecipients?: string[] | undefined;
   /**
    * The Service names the registrations in git declare, sorted; set by
    * `loadRepository` whatever the flags are. Every consumer reads the registered
    * Services from here (plan 15, #1235).
    */
   registeredServices?: readonly string[] | undefined;
+  /**
+   * The suborg names the Organization records of the environment give, in name
+   * order, each a record that passes the checks; set by `loadRepository` whatever
+   * the flags are. The acme-dns01 flag renders a wildcard pair for each (ADR 0161).
+   */
+  suborgs?: readonly string[] | undefined;
   /** Findings that warn without failing validation; set by `loadRepository`. */
   warnings?: string[] | undefined;
 }

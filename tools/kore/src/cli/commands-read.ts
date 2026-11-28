@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import {
   checkAppRecords,
+  checkCrossFileRules,
   checkOrganizationRecords,
   featureEnabled,
   orderedComponents,
@@ -91,28 +92,43 @@ export async function validateCommand(
     (component) => component.name,
   );
   const portability = await validatePortability(repository, context.runner);
+  const catalogNamespaces = repository.catalog.components.map(
+    (component) => component.namespace,
+  );
   const records = await checkAppRecords({
     root: repository.root,
     environment: repository.environment.name,
     runner: context.runner,
     yqVersion: repository.versions.tools.yq ?? "",
     recordBase: stringFlag(context.parsed, "record-base"),
+    backupTarget: repository.environment.backup !== undefined,
+    hostnames: {
+      root: repository.root,
+      environment: repository.environment,
+      catalogNamespaces,
+    },
   });
   const suborgs = await checkOrganizationRecords({
     root: repository.root,
     environment: repository.environment,
-    catalogNamespaces: repository.catalog.components.map(
-      (component) => component.namespace,
-    ),
+    catalogNamespaces,
   });
-  const failures = [...suborgs.errors, ...records.errors];
+  const crossFile = await checkCrossFileRules({
+    root: repository.root,
+    environment: repository.environment,
+  });
+  const failures = [...suborgs.errors, ...records.errors, ...crossFile.errors];
   if (failures.length > 0) {
     throw new Error(failures.join("\n"));
   }
-  const warnings = [...(repository.warnings ?? []), ...records.warnings];
-  for (const warning of warnings) {
-    console.error(`warning: ${warning}`);
-  }
+  const warnings = [
+    ...(repository.warnings ?? []),
+    ...records.warnings,
+    ...crossFile.warnings,
+  ];
+  // A warning goes to stderr, one line each, and never fails validation, so the
+  // report on stdout stays the only output a caller parses.
+  warnings.forEach((warning) => console.error(`warning: ${warning}`));
   print(
     {
       environment: repository.environment.name,

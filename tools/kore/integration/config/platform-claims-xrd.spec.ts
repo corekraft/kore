@@ -23,7 +23,7 @@ const mirroredRules = [
   "must be at most 63 characters",
   "must not use a reserved prefix",
   "metadata.name must be at most 54 characters, so <suborg>--preview fits 63",
-  "enum: [platform]",
+  'pattern: "^[a-z0-9]([a-z0-9]|-[a-z0-9])*$"',
   "metadata.name must start with a lowercase letter",
   "metadata.name must be at most 51 characters",
   // The Organization rules for a suborg (ADR 0165), as the claim check words them.
@@ -76,6 +76,13 @@ test("the Organization XRD's quota patterns are the ones the claim check mirrors
       `the chart lost the quota pattern: ${pattern}`,
     ).toContain(pattern);
   }
+});
+
+test("the Service XRD's database entry carries the fields the backup rules read, and backup is an opt-in that defaults to false", async () => {
+  const service = await xrd("service-xrd.yaml");
+  expect(service).toContain("required: [name, version, size, retentionPolicy]");
+  expect(service).toContain("enum: [Delete, Retain]");
+  expect(service).toMatch(/type: boolean,\s+default: false,/);
 });
 
 test("a suborg's zone is refused unless it is <suborg>.<platform domain>, inside the hostname-ownership flag", async () => {

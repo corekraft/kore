@@ -7,12 +7,16 @@
 
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
+import type { SuborgRecord } from "./hostname-claims.js";
+import { suborgInternalZoneErrors } from "./internal-zone.js";
 import { platformClaimErrors } from "./platform-claims.js";
 import { platformPlan } from "./platform-domain.js";
 import {
   reservedNameErrors,
   reservedSuborgNames,
+  secretStoreNameErrors,
   suborgDefaultZone,
+  suborgSecretStoreOn,
 } from "./suborg-names.js";
 import type { Environment } from "./types.js";
 
@@ -36,6 +40,8 @@ export interface OrganizationRecordInput {
   /** The file names of the environment's suborg records: a parent that is one is depth two. */
   suborgs: ReadonlySet<string>;
   reserved: ReadonlySet<string>;
+  /** Whether suborg-secret-store is on, so the name must also fit its source namespace (issue 1555). */
+  secretStore?: boolean | undefined;
 }
 
 /** The record's kind and name, with the rules every record shares. */
@@ -105,6 +111,9 @@ export function organizationRecordErrors(
     );
   }
   errors.push(...reservedNameErrors(name, file, reserved));
+  if (input.secretStore === true) {
+    errors.push(...secretStoreNameErrors(name, file));
+  }
   return errors;
 }
 
@@ -202,6 +211,7 @@ export async function checkOrganizationRecords(
   }
   const reserved = reservedSuborgNames(check.catalogNamespaces);
   const suborgs = new Set(files.keys());
+  const secretStore = suborgSecretStoreOn(check.environment);
   const organizations: OrganizationSummary[] = [];
   for (const [stem, record] of parsed) {
     if (record.manifest === undefined) {
@@ -213,8 +223,18 @@ export async function checkOrganizationRecords(
       manifest: record.manifest,
       suborgs,
       reserved,
+      secretStore,
     });
     errors.push(...recordErrors);
+    errors.push(
+      ...suborgInternalZoneErrors({
+        environment: check.environment,
+        env: check.env,
+        file: record.file,
+        organization: stem,
+        manifest: record.manifest,
+      }),
+    );
     if (recordErrors.length === 0) {
       organizations.push({
         name: stem,
@@ -226,4 +246,30 @@ export async function checkOrganizationRecords(
     }
   }
   return { errors: [...new Set(errors)], organizations };
+}
+
+/**
+ * The names of an environment's suborgs: the records that pass the checks, in name
+ * order (ADR 0161). A suborg with no Organization record, or with a record that fails
+ * the checks, has no name, so it gets no certificate. Read-only, as the check is.
+ */
+export async function suborgNames(
+  check: OrganizationRecordCheck,
+): Promise<string[]> {
+  const report = await checkOrganizationRecords(check);
+  return report.organizations.map((organization) => organization.name);
+}
+
+/**
+ * The suborg records of an environment by name, each a repository path: the names
+ * the hostname claim rules read (ADR 0159). A directory that cannot be listed holds
+ * no suborgs; the record check reports the directory's own problems.
+ */
+export async function suborgRecords(
+  root: string,
+  environment: Environment,
+): Promise<SuborgRecord[]> {
+  const directory = organizationsDirectory(environment.name);
+  const files = await recordFiles(join(root, directory), directory, []);
+  return [...files].map(([name, file]) => ({ name, file }));
 }

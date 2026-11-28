@@ -54,8 +54,9 @@ backup of its own ([ADR 0156](../decisions/0156-the-box-is-rebuilt-from-git-ghcr
   of kore platform up --environment vps --recover, which is not built yet.
 - **Credentials and the CA are regenerated.** The registry's push and read
   credentials and its CA are made again on install and never backed up. After a
-  rebuild, k3s must trust the new CA. That is a by-hand step, gated by the
-  `k3s-registry-trust` flag, in the [host README](../../infra/hosts/vps/README.md#trusting-the-in-cluster-registry).
+  rebuild, k3s must trust the new CA. The k3s role reads it from the registry's
+  Secret with no by-hand step, gated by the `k3s-registry-trust` flag, in the
+  [host README](../../infra/hosts/vps/README.md#trusting-the-in-cluster-registry).
 - **The order.** The registry is installed by the platform, then the image copy
   runs before apps sync. The full order is in [rebuilding the box](rebuild-the-box.md),
   steps 8 to 12.
@@ -81,6 +82,16 @@ would free nothing. No `kore` command does garbage collection. The supported way
 to reclaim space is to recreate the registry claim or the profile and republish
 (`kore local up`). Watch the claim with `kubectl --context kore-local --namespace
 kore-registry get pvc`; `kore platform status` does not report its usage.
+
+With the `registry-tag-pruning` flag on and the `registry-revert-keep` flag on
+(both off in every overlay), `kore local up` spares, whatever their per-run
+tags' age, every digest a revert needs
+([ADR 0153](../decisions/0153-rollback-goes-through-the-release-owner-and-host-maintenance-never-drains.md)):
+each service's last three distinct digests in the release lock's git history
+(`infra/catalog/images.lock.json`), every digest still soaking, and the
+`.sig` and `.att` tags of each kept digest. Until activation is recorded
+(#1485), every digest the lock history names counts as soaking. A shallow
+checkout refuses the prune, because its history is incomplete.
 
 ## Signature retention
 

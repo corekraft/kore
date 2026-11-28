@@ -13,6 +13,8 @@ import {
   proofAudit,
   unprovenFlags,
   unprovenLine,
+  vpsLine,
+  vpsUnprovenFlags,
   waivedLine,
 } from "./audit.js";
 import { fakeFileSystem } from "./flag-support.js";
@@ -33,12 +35,14 @@ const clock: Clock = { now: () => new Date(0), sleep: () => Promise.resolve() };
 function overlayFor(
   environment: string,
   features: Record<string, boolean>,
+  production = false,
 ): Overlay {
   return {
     environment,
     path: `infra/environments/${environment}/environment.yaml`,
     text: "",
     features,
+    production,
   };
 }
 
@@ -62,6 +66,7 @@ describe("unprovenFlags", () => {
         flag: "ingress-agentgateway",
         environment: "local",
         path: "infra/environments/local/environment.yaml",
+        production: false,
       },
     ]);
   });
@@ -96,11 +101,13 @@ describe("unprovenFlags", () => {
         flag: "a",
         environment: "local",
         path: "infra/environments/local/environment.yaml",
+        production: false,
       },
       {
         flag: "b",
         environment: "managed-example",
         path: "infra/environments/managed-example/environment.yaml",
+        production: false,
       },
     ]);
   });
@@ -136,6 +143,19 @@ describe("unprovenLine", () => {
       "Flag ingress-agentgateway is on in local (infra/environments/local/environment.yaml) with no verification outcome. Set it back to false, then turn it on with `harness flag activate ingress-agentgateway --environment local` once a live run is recorded.",
     );
   });
+
+  it("says an owner waiver does not count in a production environment, and names the live run required", () => {
+    expect(
+      unprovenLine({
+        flag: "ingress-agentgateway",
+        environment: "vps",
+        path: "infra/environments/vps/environment.yaml",
+        production: true,
+      }),
+    ).toBe(
+      "Flag ingress-agentgateway is on in vps (infra/environments/vps/environment.yaml) with no live-run verification outcome. An owner waiver does not count in a production environment (ADR 0147). Set it back to false, then turn it on with `harness flag activate ingress-agentgateway --environment vps` once a live run is recorded.",
+    );
+  });
 });
 
 describe("proofAudit", () => {
@@ -160,6 +180,7 @@ describe("proofAudit", () => {
           flag: "bare",
           environment: "local",
           path: "infra/environments/local/environment.yaml",
+          production: false,
         },
       ],
       waived: [
@@ -185,6 +206,38 @@ describe("proofAudit", () => {
   });
 });
 
+describe("proofAudit in a production environment (ADR 0147)", () => {
+  it("asks each environment's proof with its production mark, so vps refuses a waiver", async () => {
+    overlays({
+      local: overlayFor("local", { on: true }),
+      vps: overlayFor("vps", { on: true }, true),
+    });
+    await proofAudit(fs, clock, BASE);
+    expect(
+      vi.mocked(findProof).mock.calls.map((call) => [call[2], call[4]]),
+    ).toEqual([
+      ["local", false],
+      ["vps", true],
+    ]);
+  });
+
+  it("lists a production flag that rests on an owner waiver as unproven, not waived", async () => {
+    overlays({ vps: overlayFor("vps", { waived: true }, true) });
+    vi.mocked(findProof).mockResolvedValue(undefined);
+    expect(await proofAudit(fs, clock, BASE)).toEqual({
+      unproven: [
+        {
+          flag: "waived",
+          environment: "vps",
+          path: "infra/environments/vps/environment.yaml",
+          production: true,
+        },
+      ],
+      waived: [],
+    });
+  });
+});
+
 describe("waivedLine", () => {
   it("says the flag rests on an owner waiver and not on a live run", () => {
     expect(
@@ -197,6 +250,64 @@ describe("waivedLine", () => {
       }),
     ).toBe(
       "Flag automatic-revert is on in local (infra/environments/local/environment.yaml) under an owner waiver, not a live run: docs/ideas/0044-proof.md.",
+    );
+  });
+});
+
+describe("vpsUnprovenFlags", () => {
+  const VPS_OVERLAY = "infra/environments/vps/environment.yaml";
+
+  it("lists a flag that is on in vps with no outcome", async () => {
+    overlays({
+      vps: overlayFor("vps", { openbao: true, "other-flag": false }),
+    });
+    expect(await vpsUnprovenFlags(fs, clock, BASE)).toEqual([
+      { flag: "openbao", environment: "vps", path: VPS_OVERLAY },
+    ]);
+  });
+
+  it("lists a vps flag that rests on an owner waiver, because a waiver never proves vps", async () => {
+    overlays({ vps: overlayFor("vps", { waived: true }) });
+    vi.mocked(findProof).mockResolvedValue({
+      idea: "0044",
+      path: "docs/ideas/0044-proof.md",
+      source: "owner-waiver",
+    });
+    expect(await vpsUnprovenFlags(fs, clock, BASE)).toEqual([
+      { flag: "waived", environment: "vps", path: VPS_OVERLAY },
+    ]);
+  });
+
+  it("reports nothing when every true vps flag has a live-run outcome", async () => {
+    overlays({ vps: overlayFor("vps", { a: true, b: true }) });
+    vi.mocked(findProof).mockResolvedValue({
+      idea: "0001",
+      path: "docs/ideas/0001.md",
+      source: "live-run",
+    });
+    expect(await vpsUnprovenFlags(fs, clock, BASE)).toEqual([]);
+  });
+
+  it("ignores flags on in other environments, and looks for proof only in vps", async () => {
+    overlays({
+      local: overlayFor("local", { a: true }),
+      vps: overlayFor("vps", { b: false }),
+    });
+    expect(await vpsUnprovenFlags(fs, clock, BASE)).toEqual([]);
+    expect(findProof).not.toHaveBeenCalled();
+  });
+});
+
+describe("vpsLine", () => {
+  it("names the flag and vps, and says a live run is needed before the flag goes on", () => {
+    expect(
+      vpsLine({
+        flag: "openbao",
+        environment: "vps",
+        path: "infra/environments/vps/environment.yaml",
+      }),
+    ).toBe(
+      "Flag openbao is on in vps (infra/environments/vps/environment.yaml) with no live-run outcome. Set it back to false, then turn it on with `harness flag activate openbao --environment vps` once a live run is recorded.",
     );
   });
 });

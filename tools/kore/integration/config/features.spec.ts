@@ -118,11 +118,55 @@ test("local charts receive flag values and upstream charts do not", async () => 
   );
 });
 
+test("app-delivery is listed false in every overlay, so no record is delivered until a recorded live outcome turns it on (ADR 0172)", async () => {
+  for (const name of ["local", "vps", "managed-example"]) {
+    const repository = await loadRepository(name);
+    assert.equal(
+      repository.environment.features?.["app-delivery"],
+      false,
+      `${name} overlay`,
+    );
+  }
+});
+
 test("golden-path-safety-defaults is listed false in every overlay, so no workload changes until a recorded live outcome turns it on (ADR 0154)", async () => {
   for (const name of ["local", "vps", "managed-example"]) {
     const repository = await loadRepository(name);
     assert.equal(
       repository.environment.features?.["golden-path-safety-defaults"],
+      false,
+      `${name} overlay`,
+    );
+  }
+});
+
+test("golden-path-service-identity is listed false in every overlay, so no workload gains a Service, ServiceAccount or pod identity until a recorded live outcome turns it on (issue 1551)", async () => {
+  for (const name of ["local", "vps", "managed-example"]) {
+    const repository = await loadRepository(name);
+    assert.equal(
+      repository.environment.features?.["golden-path-service-identity"],
+      false,
+      `${name} overlay`,
+    );
+  }
+});
+
+test("workload-defaults-admission is listed false in every overlay, so the admission constraint installs nothing until a recorded live outcome turns it on (issue 1526, ADR 0154)", async () => {
+  for (const name of ["local", "vps", "managed-example"]) {
+    const repository = await loadRepository(name);
+    assert.equal(
+      repository.environment.features?.["workload-defaults-admission"],
+      false,
+      `${name} overlay`,
+    );
+  }
+});
+
+test("pvc-ownership-admission is listed false in every overlay, so the PVC-ownership constraint installs nothing until a recorded live outcome turns it on (issue 1666, ADR 0072)", async () => {
+  for (const name of ["local", "vps", "managed-example"]) {
+    const repository = await loadRepository(name);
+    assert.equal(
+      repository.environment.features?.["pvc-ownership-admission"],
       false,
       `${name} overlay`,
     );
@@ -142,6 +186,8 @@ test("the managed-example overlay validates with and without flags", async () =>
         "gateway-class-change-release": false,
         "gateway-rollback-order": false,
         "ingress-agentgateway": false,
+        "external-dns": false,
+        openbao: false,
         "otlp-route": false,
         "platform-argocd-delivery": false,
         "platform-dns": false,
@@ -149,6 +195,8 @@ test("the managed-example overlay validates with and without flags", async () =>
         "platform-organization-service-apis": false,
         "platform-portal": false,
         "platform-shared-gateway": false,
+        "workload-defaults-admission": false,
+        "pvc-ownership-admission": false,
       },
     },
   });
