@@ -5,7 +5,7 @@ date: 2026-11-23
 last-verified: 2026-11-23
 ---
 
-# ADR 0185: A deterministic merge tool merges on the principles review verdict
+# ADR 0186: A deterministic merge tool merges on the principles review verdict
 
 Source: [`infra/plans/11-agent-delivery-loop.md` § Step 5](../../infra/plans/11-agent-delivery-loop.md#step-5-judge-and-merge)
 

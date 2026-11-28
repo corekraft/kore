@@ -5,7 +5,7 @@ date: 2026-11-23
 last-verified: 2026-11-23
 ---
 
-# ADR 0186: Local proof clears a flag for every non-local environment
+# ADR 0187: Local proof clears a flag for every non-local environment
 
 Source: [`infra/plans/11-agent-delivery-loop.md` § Step 4](../../infra/plans/11-agent-delivery-loop.md#step-4-feature-flags-and-activation-proof)
 

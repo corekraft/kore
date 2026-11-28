@@ -5,7 +5,7 @@ date: 2026-11-23
 last-verified: 2026-11-23
 ---
 
-# ADR 0187: Goal check decides an idea's outcome from observed evidence
+# ADR 0188: Goal check decides an idea's outcome from observed evidence
 
 Source: [`infra/plans/11-agent-delivery-loop.md` § Step 1](../../infra/plans/11-agent-delivery-loop.md#step-1-idea-and-outcome-records)
 

@@ -14,9 +14,9 @@ role in is a separate change that must:
   new definition with front matter;
 - give a new role a guard group in `tools/harness/src/hook/guard-roles.ts` and
   its bypass-corpus cases before it can be spawned;
-- turn on the flag its ADR names: `factory-orchestrator` (ADR 0184),
-  `factory-merge` (ADR 0185), the release gate's clearance in
-  `flag activate` (ADR 0186); goal check records outcomes (ADR 0187).
+- turn on the flag its ADR names: `factory-orchestrator` (ADR 0185),
+  `factory-merge` (ADR 0186), the release gate's clearance in
+  `flag activate` (ADR 0187); goal check records outcomes (ADR 0188).
 
 Open work is tracked as ideas: the roles under `session spawn` (idea 0089,
 #2019), the orchestrator's handoff to the advisor (0090, #2020), the merge on
