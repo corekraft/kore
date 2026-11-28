@@ -181,9 +181,12 @@ test("with the flag on and the controller's kubeconfig absent, the role names th
     say,
     /\{\{ k3s_controller_kubeconfig \}\} is missing on the controller/,
   );
-  assert.match(say, /writes\s+it\s+later\s+in\s+this\s+run/);
-  assert.match(say, /the\s+next\s+vps-apply\s+installs/);
+  assert.match(
+    say,
+    /The\s+CA\s+is\s+installed\s+by\s+the\s+next\s+vps-apply\s+after\s+kore\s+platform\s+up\s+has\s+deployed\s+the\s+registry/,
+  );
   assert.doesNotMatch(say, /not deployed/);
+  assert.doesNotMatch(say, /writes\s+it\s+later/);
   assert.match(
     say,
     /^ {2}when: k3s_registry_trust \| bool and not k3s_controller_kubeconfig_stat\.stat\.exists$/m,
