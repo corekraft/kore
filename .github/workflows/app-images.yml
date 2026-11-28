@@ -103,7 +103,11 @@ jobs:
         working-directory: app
         run: |
           set -euo pipefail
-          docker buildx create --name app-images --driver docker-container --use
+          # The builder is BuildKit v0.35.1 by digest. The driver's default tag floats, and the builder
+          # is what makes the signed image, so it must not change between runs.
+          docker buildx create --name app-images --driver docker-container \
+            --driver-opt image=moby/buildkit:v0.35.1@sha256:baf6138eb8c37644800c7c913fba051e840ebb9ba13eaf92d92ef9a1712d0b4c \
+            --use
           : > "$OUT/candidates.ndjson"
           while read -r -u 3 image; do
             name="$(jq -r .name <<< "$image")"
@@ -152,6 +156,7 @@ jobs:
               echo '{}' > "$published"
             else
               cat "$inspect_err" >&2
+              echo "$name: could not read $ref:$tag from the registry, so nothing is signed. Check the registry login for $REGISTRY and that this job holds packages: write, then rerun the workflow." >&2
               exit 1
             fi
             extra=()

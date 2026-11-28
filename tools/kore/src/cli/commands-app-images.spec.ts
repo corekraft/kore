@@ -1,4 +1,7 @@
+import { statSync } from "node:fs";
 import { readFile, stat } from "node:fs/promises";
+import { dirname } from "node:path";
+import { fileURLToPath } from "node:url";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { planAppImages, type AppImagesPlan } from "../delivery/index.js";
 import { appImagesCommand } from "./commands-delivery.js";
@@ -25,8 +28,10 @@ const plan: AppImagesPlan = {
     },
   ],
 };
-const FILE = { isDirectory: () => false, isFile: () => true };
-const DIRECTORY = { isDirectory: () => true, isFile: () => false };
+// Real Stats values, so the mocks return what stat returns: this spec file is a file, its folder a directory.
+const HERE = fileURLToPath(import.meta.url);
+const FILE = statSync(HERE);
+const DIRECTORY = statSync(dirname(HERE));
 
 function enoent(): Error {
   return Object.assign(new Error("ENOENT"), { code: "ENOENT" });
@@ -38,8 +43,8 @@ const run = () =>
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(planAppImages).mockResolvedValue(plan);
-  vi.mocked(stat).mockResolvedValue(FILE as never);
-  vi.mocked(readFile).mockImplementation((async (path: string) => {
+  vi.mocked(stat).mockResolvedValue(FILE);
+  vi.mocked(readFile).mockImplementation(async (path) => {
     if (path === "/work/leads/VERSION") {
       return "1.2.3\n";
     }
@@ -47,7 +52,7 @@ beforeEach(() => {
       return IMAGES;
     }
     throw enoent();
-  }) as never);
+  });
 });
 
 describe("app-images reads the app directory and hands the planner its files", () => {
