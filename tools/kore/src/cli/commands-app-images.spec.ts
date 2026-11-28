@@ -75,12 +75,12 @@ describe("app-images reads the app directory and hands the planner its files", (
   });
 
   test("detects migrations/ as a directory at the app root", async () => {
-    vi.mocked(stat).mockImplementation((async (path: string) => {
+    vi.mocked(stat).mockImplementation(async (path) => {
       if (path === "/work/leads/migrations") {
         return DIRECTORY;
       }
       return FILE;
-    }) as never);
+    });
     await run();
     expect(planAppImages).toHaveBeenCalledWith(
       expect.objectContaining({ migrations: true }),
