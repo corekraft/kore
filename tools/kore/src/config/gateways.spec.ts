@@ -1,6 +1,7 @@
 // Docs: docs/decisions/0042-organization-domains-by-delegation.md
 import { expect, test } from "vitest";
 import { fakeEnvironment, malformed } from "./config-support.js";
+import { serviceListenerSetsFlag } from "./features.js";
 import {
   externalGateway,
   gatewayErrors,
@@ -79,6 +80,41 @@ test("an external Gateway under the internal domain has no validation errors", (
       staging({
         platform: { ...platform, internalDomain: "internal.example.com" },
         gateways: { internal, external },
+      }),
+    ),
+  ).toEqual([]);
+});
+
+const issuerNeeded =
+  "service-listener-sets is on in environment staging, which needs an issuer on gateways.internal: each suborg's wildcard certificate comes from it; add gateways.internal with name, namespace, port and issuer, for example kore-gateway in kore-system on port 443 with issuer kore-local-ca, or turn service-listener-sets off";
+
+test("service-listener-sets on with no issuer on gateways.internal is refused before any mutation, naming the entry to add", () => {
+  const listenerSets = { features: { [serviceListenerSetsFlag]: true } };
+  expect(
+    gatewayErrors(staging({ ...listenerSets, gateways: { internal: legacy } })),
+  ).toEqual([issuerNeeded]);
+  expect(gatewayErrors(staging({ ...listenerSets, gateway: legacy }))).toEqual([
+    issuerNeeded,
+  ]);
+});
+
+test("service-listener-sets on with an issuer on gateways.internal has no validation errors", () => {
+  expect(
+    gatewayErrors(
+      staging({
+        features: { [serviceListenerSetsFlag]: true },
+        gateways: { internal },
+      }),
+    ),
+  ).toEqual([]);
+});
+
+test("service-listener-sets off needs no issuer, so the single gateway field alone is valid", () => {
+  expect(
+    gatewayErrors(
+      staging({
+        features: { [serviceListenerSetsFlag]: false },
+        gateway: legacy,
       }),
     ),
   ).toEqual([]);
