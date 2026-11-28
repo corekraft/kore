@@ -10,7 +10,7 @@ import {
 import type { NonSharedBuffer } from "node:buffer";
 import { join, relative } from "node:path";
 import { beforeEach, expect, test, vi } from "vitest";
-import { absolute } from "../config/index.js";
+import { absolute, externalDnsSecretVersionArgs } from "../config/index.js";
 import { argsFingerprint, desiredFingerprint } from "./fingerprint.js";
 import { helmUpgradeArgs } from "./helm.js";
 import { fakeComponent, fakeRepository } from "./platform-support.js";
@@ -146,6 +146,26 @@ test("a Helm chart from a repository is fingerprinted by its arguments alone", (
   expect(desiredFingerprint(repository, component)).toBe(`${prefix}hex-digest`);
   expect(existsSync).not.toHaveBeenCalled();
   expect(helmUpgradeArgs).toHaveBeenCalledWith(repository, component);
+});
+
+test("a live token version is fingerprinted with the upgrade arguments, so a rotated token is a changed desired state", () => {
+  vi.mocked(helmUpgradeArgs).mockReturnValue(["upgrade"]);
+  vi.mocked(externalDnsSecretVersionArgs).mockReturnValue([
+    "--set-string",
+    "podAnnotations.marker=x",
+  ]);
+  desiredFingerprint(
+    fakeRepository(),
+    fakeComponent({ name: "external-dns" }),
+    {
+      secretVersion: "x",
+    },
+  );
+  expect(chunks).toEqual([
+    ...part("arg", "upgrade"),
+    ...part("arg", "--set-string"),
+    ...part("arg", "podAnnotations.marker=x"),
+  ]);
 });
 
 test("a local chart is fingerprinted by its directory as well as its arguments", () => {
