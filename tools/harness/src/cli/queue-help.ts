@@ -106,7 +106,7 @@ export const escalateHelp: CommandHelp = {
 
 export const lanesReadyHelp: CommandHelp = {
   purpose:
-    "Lists the ready items of one lane, in the order to take them: open issues the lane places, with no assignee and no open dependency, sorted by bd priority, then unblock count, then age. Reads GitHub and bd; writes nothing.",
+    "Lists the ready items of one lane, in the order to take them: open issues the lane places, with no assignee and no open dependency. Without a product ranking (docs/domains/ranking.yaml) they sort by bd priority, then unblock count, then age. With one, each item's computed class (expedite first) sorts them, then its score (the value of the ranked products it unblocks), then unblock count, then age. The class and score are computed on read and never written to bd. Reads GitHub, bd and the ranking; writes nothing.",
   when: "When a lane's writer needs its next ticket, or to see what a lane can start now.",
   whenNot:
     "When you need the approved ideas and send-backs the orchestrator takes: use queue next. To mirror GitHub into bd, use lanes sync.",
@@ -120,7 +120,8 @@ export const lanesReadyHelp: CommandHelp = {
     },
     {
       command: "harness queue lanes-ready plan18-graph --json",
-      shows: "the lane and its ready items as one object",
+      shows:
+        "the lane and its ready items as one object, each with its computed class and score",
     },
   ],
   exits: [
