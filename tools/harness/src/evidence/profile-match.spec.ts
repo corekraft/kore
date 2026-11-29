@@ -120,6 +120,25 @@ describe("profileFindings", () => {
   });
 });
 
+describe("profileFindings reads a code section's Diagram part by its fence", () => {
+  it("finds nothing when the Diagram part opens with a mermaid fence wider than three backticks", () => {
+    const wide = "````mermaid\nflowchart LR\n  a --> b\n````";
+    expect(profileFindings(42, CODE, section(wide, TESTS))).toEqual([]);
+  });
+
+  it("finds a Diagram part that is empty", () => {
+    expect(
+      profileFindings(42, CODE, section("", TESTS)).map((f) => f.detail),
+    ).toEqual([expect.stringContaining("needs a Diagram part")]);
+  });
+
+  it("finds a Diagram part fenced in another language", () => {
+    expect(
+      profileFindings(42, CODE, section("```text\nflowchart LR\n```", TESTS)),
+    ).toEqual([expect.objectContaining({ item: PROFILE_ITEM })]);
+  });
+});
+
 describe("profileFindings for the docs-only profile", () => {
   it("accepts a docs-only section whose Run has kb-check and whose Diagram and Proof parts are stated skips", () => {
     expect(

@@ -6,6 +6,9 @@ import { PROOF_SKIP } from "./section.js";
 
 export const PROFILE_ITEM = "evidence-profile";
 
+/** A Diagram part that opens with a mermaid fence: three or more backticks, then `mermaid`, whatever width the writer's fence was. */
+const MERMAID_FENCE = /^`{3,}mermaid(?![\w-])/;
+
 /** The text of one `### <name>` part of a section, trimmed; empty when the section has no such part. */
 function partOf(section: string, name: string): string {
   const lines = section.split("\n");
@@ -36,7 +39,7 @@ export function profileFindings(
     fix: `run harness pr evidence ${pr} with ${fix}`,
   });
   const findings: AuditFinding[] = [];
-  if (profile.diagram && !partOf(section, "Diagram").startsWith("```mermaid")) {
+  if (profile.diagram && !MERMAID_FENCE.test(partOf(section, "Diagram"))) {
     findings.push(
       finding(
         "needs a Diagram part, and the Evidence section has none",

@@ -1,0 +1,148 @@
+---
+status: active
+summary: The terms Data protection and recovery uses in its own sense, from the export, its manifest and retained data to the backup target, the restorable backup, drill evidence, the canary database and the recovery identities; shared terms link to the context map.
+last-verified: 2026-11-29
+---
+
+# Data protection and recovery glossary
+
+The terms this domain defines. A term every domain uses with one meaning is a
+shared term in the [context map](../context-map.md#shared-terms). From it this
+domain uses the flag terms (feature flag, flag manifest, proof run), the
+delivery loop's safety pattern and outcome, and the app model's service and
+app record. No term here is listed under the context map's
+[Terms with two meanings](../context-map.md#terms-with-two-meanings).
+
+**Restorable backup** is defined here, and every other domain reads it from
+here. Database change safety's contract release gate is one of them
+([its glossary](../database-change/GLOSSARY.md)). The root
+[glossary](../../../GLOSSARY.md#backup-and-recovery) holds the same meaning
+until #2431 moves this domain's terms here. **Protection class** and
+**Recovery hold** stay in the root glossary: ADR 0156 is platform-wide, and
+Rebuild the box, a cross-domain product, has no glossary of its own.
+
+**Retained data**:
+Data whose claim has `retentionPolicy: Retain`, so it outlives the claim:
+retained claims, their labelled volume claims, and every PersistentVolume of
+the `kore-retained` class, a `Released` one included. Retention keeps data;
+it is not a backup (ADR 0003, ADR 0061).
+_Avoid_: Persistent data, kept data
+
+**Export**:
+An age-encrypted `pg_dump` of one retained database, written by
+`kore data export` to `.kore/exports/<environment>/` on the controller with its
+**Manifest** beside it. It is the local backup (ADR 0029, ADR 0074). On vps it
+is an extra manual copy that counts for no gate.
+_Avoid_: Dump file, local backup file
+
+**Manifest**:
+The JSON record beside an **Export** or a **Backup**: environment, time,
+recipients, contents, and the artifact's file name, SHA-256 and size. A backup's
+manifest also names the target kind, the dump tool version and the PostgreSQL
+major. Only an artifact that still matches its manifest counts as a verified
+export or backup; a bare checksum file never does.
+_Avoid_: Checksum file, sidecar
+
+**Recovery objective**:
+One entry of `infra/catalog/recovery.yaml`: a kind of data in one environment,
+its protection (`data-export`, `rebuild` or `scheduled-backup`), its schedule,
+its recovery point (RPO) and recovery time (RTO) in minutes, and its restore
+test. Every stateful component has one (ADR 0070).
+_Avoid_: SLA, backup policy
+
+**Backup**:
+On vps, one scheduled or on-demand encrypted dump of a backed-up database or
+an OpenBao snapshot, written write-only to the **Backup target** under
+`<environment>/<namespace>/<cluster>/<database>/<UTC timestamp>.dump.age`
+with its **Manifest** (ADR 0155, proposed). Locally, the **Export** stands in
+for it.
+_Avoid_: Snapshot (for a database), archive
+
+**Backed-up database**:
+A database entry whose `backup` field is `true`, or a database the platform
+owns, which is always backed up. A `Retain` database with backup off is
+reported unprotected; backup on a `Delete` claim is refused.
+_Avoid_: Protected database, opted-in database
+
+**Backup target**:
+The S3-compatible store that backups are written to, declared once for an
+environment with a kind, `interim` or `off-host`. The box holds only a
+credential that creates objects; reading and deleting stay on the controller.
+_Avoid_: Backup bucket, backup destination
+
+**Interim target**:
+A **Backup target** that does not survive the loss of the box: today a pinned
+SeaweedFS in its own Incus container on the host. Backups written to it prove
+the mechanics, not the protection, and every report says "mechanics proven,
+not off-host".
+_Avoid_: Local target, test target
+
+**Off-host target**:
+A **Backup target** outside the box's failure domain, with object lock. A
+service with data does not go public until the environment has one. The
+provider is the owner's purchase (#2115).
+_Avoid_: Remote target, cloud target
+
+**Freshness record**:
+The one record of each backup's last success (database, time, digest, size,
+target kind), written by the job into a ConfigMap. The `backups` row, the
+**Restorable backup** rule and the external Gateway check read it with
+`kubectl` and never decrypt. Locally, the newest verified **Export** stands in
+for it.
+_Avoid_: Backup status, last backup
+
+**Restorable backup**:
+A database's newest **Backup** when all three hold: its **Manifest**'s digest
+and size match the object in the target, it is under 24 hours old, and the
+mechanism has a passing **Restore drill** in the **Drill evidence** from the
+last 30 days. It is one rule, read from the **Freshness record** and the
+**Drill evidence** without decrypting. A contract release (Database change
+safety's gate, #1579), a vps destroy and a
+rollout that changes a database or OpenBao each need one. It is ADR 0155's
+draft, decided by #1652.
+_Avoid_: Fresh backup, valid backup, verified backup
+
+**Restore drill**:
+A restore of a real **Backup** from the target into a scratch database next to
+the live one, run from the controller. It checks row counts against the
+**Manifest** and measures the time. Its result is recorded as a live-run
+outcome and in the **Drill evidence** (#1671).
+_Avoid_: Backup test, recovery test
+
+**Drill evidence**:
+The append-only record of each restore drill and weekly canary restore: its
+source, time, database and result. It is written only by its owning command
+and read by the **Restorable backup** rule (#2535).
+_Avoid_: Drill log, test results
+
+**Canary database**:
+A platform-owned synthetic database with fixed rows, backed up like any
+other. Every week its restore is checked without a person, using the
+**Drill-only identity**. It holds no real data.
+_Avoid_: Test database, drill database
+
+**Drill-only identity**:
+The age identity, kept on kore-agents, that decrypts only the **Canary
+database**'s backups. No real-data recipient list names it. It is a recorded
+exception to "only public recipients on the box" (#1670).
+_Avoid_: Test key, canary key
+
+**Recovery recipient**:
+The second age recipient on every real-data **Backup**. Its identity is kept
+by the owner, off the box and off the controller, so losing the controller does
+not make every backup unreadable. The recovery kit lists where it is held,
+never its value.
+_Avoid_: Backup key, escrow key
+
+**Scratch clone**:
+A copy of a live database, dumped from the primary straight into a scratch
+database and never stored, so nothing in the cluster decrypts a **Backup**.
+Database change safety's shadow run may use it (#1657); whether it does, or
+restores the latest backup instead, is open under #2505.
+_Avoid_: Shadow restore, backup restore
+
+**Final backup**:
+The on-demand **Backup** taken before any removal of data on vps, such as
+`--purge-data`. Its location is printed, and it is never deleted; it ages out
+by retention.
+_Avoid_: Last backup, pre-delete snapshot
