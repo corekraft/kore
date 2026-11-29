@@ -110,7 +110,7 @@ describe("pollSignals workflow runs, first attempts and bounds", () => {
     const result = await t.poll();
     expect(result.ok).toBe(false);
     expect(result.ok ? "" : result.message).toMatch(
-      /more than 2000 runs.*--since/,
+      /more than 1000 runs.*--since/,
     );
     expect(await t.stored()).toEqual([]);
   });

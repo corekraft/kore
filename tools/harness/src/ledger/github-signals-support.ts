@@ -65,8 +65,8 @@ export const runsOf = (total: number) =>
 
 /** The runs the unit asks GitHub for in one page: the runs API's own page size. */
 export const RUN_PAGE = 100;
-/** The pages the unit reads a workflow's runs through before it refuses; the unit's MAX_RUN_PAGES. */
-export const MAX_RUN_PAGES = 20;
+/** The pages the unit reads a workflow's runs through before it refuses; the unit's MAX_RUN_PAGES, which reaches GitHub's 1000-run cap. */
+export const MAX_RUN_PAGES = 10;
 
 /** Page `page` of the check workflow's runs on main (pushed), created since 2026-01-01T03:00:00Z. */
 export const checkPage = (page: number) =>

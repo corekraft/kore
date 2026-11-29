@@ -95,9 +95,28 @@ describe("pollSignals: CI runs, listed", () => {
     expect(await poll()).toEqual({
       ok: false,
       message:
-        "The check.yml run listing has more than 2000 runs in this window, the most one poll reads, so some may be missing. Pass --since with a later time, or raise MAX_RUN_PAGES in github-signals.ts.",
+        "The check.yml run listing has more than 1000 runs in this window, the most one poll reads (MAX_RUN_PAGES in github-signals.ts). GitHub lists no more than 1000 runs of a filtered listing; pass --since with a later time to narrow the window.",
     });
     expect(listedPaths()).toHaveLength(MAX_RUN_PAGES);
+    expect(fake.record).not.toHaveBeenCalled();
+  });
+
+  it("refuses a listing whose total count is more than its pages hold, naming both counts", async () => {
+    const { fake, poll } = setup();
+    const listing = runsOf(2 * RUN_PAGE);
+    vi.mocked(json).mockImplementation((_runner, _what, args) => {
+      const query = new URLSearchParams(/\?(.*)$/.exec(args[1] ?? "")?.[1]);
+      const page = Number(query.get("page"));
+      return Promise.resolve({
+        total_count: 2 * RUN_PAGE + 50,
+        workflow_runs: listing.slice((page - 1) * RUN_PAGE, page * RUN_PAGE),
+      });
+    });
+    expect(await poll()).toEqual({
+      ok: false,
+      message:
+        "The check.yml run listing reports 250 runs in this window but its pages hold 200, so some may be missing. Pass --since with a later time to narrow the window.",
+    });
     expect(fake.record).not.toHaveBeenCalled();
   });
 

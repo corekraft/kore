@@ -34,8 +34,10 @@ type Workflow = (typeof WORKFLOWS)[number];
 
 /** The runs the runs API lists in one page: the most it returns. */
 const RUN_PAGE = 100;
-/** A workflow's runs are read this many pages deep, newest first; a window that holds more is refused. */
-const MAX_RUN_PAGES = 20;
+/** The most runs GitHub lists for one filtered listing: it returns no run past this, so a window that holds more is refused. */
+const LISTING_CAP = 1000;
+/** A workflow's runs are read this many pages deep, newest first, which reaches LISTING_CAP. */
+const MAX_RUN_PAGES = LISTING_CAP / RUN_PAGE;
 
 /** Success is a pass; every other conclusion (failure, timed out, cancelled, never started) counts against. */
 function outcomeOf(conclusion: unknown): "success" | "failure" | undefined {
@@ -101,7 +103,11 @@ async function runsPage(
   };
 }
 
-/** Every completed run of a workflow in the window, newest first, or the message of what failed. */
+/**
+ * Every completed run of a workflow in the window, newest first, or the message of what failed.
+ * A listing that reports more runs than its pages hold, or more than MAX_RUN_PAGES
+ * reach, is refused: some runs would be missing.
+ */
 async function workflowRuns(
   runner: Runner,
   repo: string,
@@ -119,10 +125,12 @@ async function workflowRuns(
       got.runs.length < RUN_PAGE ||
       (got.total !== undefined && all.length >= got.total)
     ) {
-      return all;
+      return got.total !== undefined && all.length < got.total
+        ? `The ${workflow.file} run listing reports ${got.total} runs in this window but its pages hold ${all.length}, so some may be missing. Pass --since with a later time to narrow the window.`
+        : all;
     }
   }
-  return `The ${workflow.file} run listing has more than ${MAX_RUN_PAGES * RUN_PAGE} runs in this window, the most one poll reads, so some may be missing. Pass --since with a later time, or raise MAX_RUN_PAGES in github-signals.ts.`;
+  return `The ${workflow.file} run listing has more than ${MAX_RUN_PAGES * RUN_PAGE} runs in this window, the most one poll reads (MAX_RUN_PAGES in github-signals.ts). GitHub lists no more than ${LISTING_CAP} runs of a filtered listing; pass --since with a later time to narrow the window.`;
 }
 
 async function fromRuns(
