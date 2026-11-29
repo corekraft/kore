@@ -112,8 +112,8 @@
       "app-sizing": false,
       "workload-defaults-admission": false,
       "pvc-ownership-admission": false,
-      "decision-advisor": true,
-      "decision-two-way-check": false
+      "decision-two-way-check": false,
+      "decision-advisor": true
     },
   "imageInventory": "audit",
   "exemptionCheck": "audit",
