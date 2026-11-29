@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0176-the-kore-local-listener-and-the-8443-mapping-are-removed.md
+// ADR: 0176
 import { expect, test } from "vitest";
 import { fakeEnvironment } from "./config-support.js";
 import type { Environment } from "./types.js";

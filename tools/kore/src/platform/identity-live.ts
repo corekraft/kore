@@ -14,7 +14,7 @@ import {
   type Runner,
 } from "../runtime/index.js";
 
-// Docs: docs/decisions/0059-identity-policy-evidence.md
+// ADR: 0059
 // Live and opt-in: needs a running local profile with the `reference`
 // application up (`kore local up`, `kore app up reference`). Identity and
 // authorization checks only read pods, logs, and policy status. The one

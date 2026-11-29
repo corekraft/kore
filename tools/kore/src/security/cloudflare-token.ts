@@ -10,7 +10,9 @@ import {
 import { withSecretsRedacted } from "../images/index.js";
 import type { Runner } from "../runtime/index.js";
 
-// Docs: docs/decisions/0161-cert-manager-solves-dns-01-through-cloudflare-and-issues-per-suborg-wildcards-behind-acme-dns01.md, docs/decisions/0162-external-dns-publishes-route-records-for-the-external-gateway-behind-external-dns.md, docs/decisions/0163-one-cloudflare-zone-holds-the-platform-domain-opentofu-owns-fixed-records-and-external-dns-owns-route-records.md
+// ADR: 0161
+// ADR: 0162
+// ADR: 0163
 
 export const cloudflareTokenSecretName = "cloudflare-token";
 export const cloudflareTokenKey = "api-token";

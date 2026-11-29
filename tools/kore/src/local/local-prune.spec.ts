@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md
+// ADR: 0094
 import { beforeEach, expect, test, vi } from "vitest";
 import { isLocalProvider } from "../config/index.js";
 import {

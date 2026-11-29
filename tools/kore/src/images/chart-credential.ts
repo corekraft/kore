@@ -7,8 +7,8 @@ import {
 } from "./registry-auth.js";
 import type { Runner } from "../runtime/index.js";
 
-// Docs: docs/decisions/0034-registry-authentication-and-authorization.md (stream-only Secrets)
-// Docs: docs/decisions/0043-platform-configuration-through-argo-cd.md (repository credentials)
+// ADR: 0034 (stream-only Secrets)
+// ADR: 0043 (repository credentials)
 
 const argocdNamespace = "argocd";
 const fieldManager = "kore-chart-credential";

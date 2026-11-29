@@ -6,8 +6,8 @@ import { keycloakAdminUser } from "./keycloak-support.js";
 
 export { ensureKeycloakProviderCredentials } from "./keycloak-provider-credentials.js";
 
-// Docs: docs/decisions/0034-registry-authentication-and-authorization.md (stream-only Secrets)
-// Docs: docs/decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md
+// ADR: 0034 (stream-only Secrets)
+// ADR: 0113
 
 const namespace = "keycloak";
 const secretName = "keycloak-admin";

@@ -7,7 +7,7 @@ import {
 } from "../images/index.js";
 import type { Runner } from "../runtime/index.js";
 
-// Docs: docs/decisions/0028-image-trust-authority.md
+// ADR: 0028
 // For the opt-in live specs: a spec that replaces the local signing key leaves
 // the reference image signed with a key the cluster no longer trusts, and every
 // later suite that deploys it is denied. This signs the image again with the

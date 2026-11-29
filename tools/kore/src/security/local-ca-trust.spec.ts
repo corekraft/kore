@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md
+// ADR: 0132
 import { expect, test } from "vitest";
 import { ensureLocalCaTrust } from "./local-ca-trust.js";
 import { fakeRepository, fakeRunner } from "./security-support.js";

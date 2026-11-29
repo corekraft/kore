@@ -5,7 +5,7 @@ import { findRoot } from "../config/index.js";
 import { ProcessRunner, liveEnvironment } from "../runtime/index.js";
 import { assertDatabasePersistence } from "./platform.database.live.spec.js";
 
-// Docs: docs/decisions/0093-the-nightly-live-proof-runs-on-a-hosted-linux-runner-under-bounded-timeouts.md
+// ADR: 0093
 // Live and opt-in (`npm run test:live:database`): needs a running local
 // profile with the `reference` application up. It writes a row, deletes the
 // reference database's primary pod, and waits for the replacement (up to 5

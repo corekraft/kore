@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md
+// ADR: 0132
 import { beforeEach, expect, test, vi } from "vitest";
 import { registryByName, registryHostname } from "../config/index.js";
 import { registryNameProblem } from "../images/index.js";

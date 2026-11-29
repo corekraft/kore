@@ -6,8 +6,8 @@
 // allowed only under a foreign domain. A name inside the claimant's own zone needs no
 // claim; a claim is a name directly under the platform domain, and the first record
 // that lists it holds it exclusively.
-// Docs: docs/decisions/0159-services-attach-to-the-platform-gateways-through-listener-sets-and-hostname-claims.md
-// Docs: docs/decisions/0164-the-platform-domain-is-a-run-time-value-and-the-repository-holds-a-placeholder.md
+// ADR: 0159
+// ADR: 0164
 
 import { platformDomainVariable } from "./run-time-domain.js";
 import {

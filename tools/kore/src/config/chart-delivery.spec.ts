@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0043-platform-configuration-through-argo-cd.md (the handover values)
+// ADR: 0043 (the handover values)
 import { beforeEach, expect, test, vi } from "vitest";
 import {
   chartDeliveryErrors,

@@ -12,7 +12,7 @@ vi.mock("./image-inventory.js", () => ({
   enrollmentLabel: "policy.sigstore.dev/include",
 }));
 
-// Docs: docs/decisions/0134-the-shared-gateway-admits-routes-only-from-platform-labelled-namespaces.md
+// ADR: 0134
 // A route waits for admission inside its own component's readiness check, so
 // the namespace is labelled before that component, not after every phase (#1388).
 

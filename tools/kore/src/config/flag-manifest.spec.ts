@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0148-a-flag-manifest-declares-each-flags-kind-environments-and-prerequisites.md
+// ADR: 0148
 import { expect, test } from "vitest";
 import {
   fakeEnvironment,

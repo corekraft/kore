@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0042-organization-domains-by-delegation.md
+// ADR: 0042
 import {
   featureEnabled,
   organizationServiceApisFlag,

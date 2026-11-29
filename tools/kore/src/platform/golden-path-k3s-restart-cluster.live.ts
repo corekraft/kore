@@ -26,7 +26,7 @@ import {
 import { countRound, loadArgs } from "./route-load.js";
 import { goldenPathRouteSet } from "./golden-path-routes.js";
 
-// Docs: docs/decisions/0153-rollback-goes-through-the-release-owner-and-host-maintenance-never-drains.md
+// ADR: 0153
 //
 // The cluster half of the in-place k3s restart drill, used by
 // golden-path-k3s-restart.live.spec.ts: the restart over SSH, the API server's

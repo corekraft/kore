@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { featureEnabled } from "./features.js";
 import type { Environment } from "./types.js";
 
-// Docs: docs/decisions/0164-the-platform-domain-is-a-run-time-value-and-the-repository-holds-a-placeholder.md
+// ADR: 0164
 
 /**
  * The public facts the repository never holds (ADR 0164). Each is an

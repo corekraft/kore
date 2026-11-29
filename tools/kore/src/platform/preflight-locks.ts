@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { describeSigners, isReleaseLock } from "./release-lock.js";
 import { reasonOf, type MissingPrerequisite } from "./preflight-message.js";
 
-// Docs: docs/decisions/0147-vps-v1-is-every-applicable-flag-proven-live-one-per-run-from-release-locks.md
+// ADR: 0147
 
 /** The two release locks a managed environment takes, each named as the run's flag and file. */
 interface LockKind {

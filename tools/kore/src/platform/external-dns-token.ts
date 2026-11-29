@@ -7,7 +7,7 @@ import {
   cloudflareTokenSecretName,
 } from "../security/index.js";
 
-// Docs: docs/decisions/0075-token-source-has-one-owner-and-rotation-rolls-consumers.md
+// ADR: 0075
 
 const NOT_FOUND = /NotFound|not found/i;
 const sha256Hex = /^[0-9a-f]{64}$/;
