@@ -104,10 +104,12 @@ describe("pr evidence refuses before it runs anything", () => {
     expect(reachesCluster).toHaveBeenCalledWith("kubectl get pods");
     expect(failed).toHaveBeenCalledWith(context, expect.any(JudgeError));
     const error = vi.mocked(failed).mock.calls[0]?.[1];
-    expect((error as JudgeError).message).toContain(
-      "command 2 reaches a cluster",
-    );
-    expect((error as JudgeError).message).not.toContain("kubectl get pods");
+    expect(error).toMatchObject({
+      message: expect.stringContaining("command 2 reaches a cluster"),
+    });
+    expect(error).toMatchObject({
+      message: expect.not.stringContaining("kubectl get pods"),
+    });
     expect(run).not.toHaveBeenCalled();
     expect(writeEvidence).not.toHaveBeenCalled();
   });
@@ -121,10 +123,11 @@ describe("pr evidence refuses before it runs anything", () => {
     const { context } = fixture(["rm -rf build"]);
     expect(await prEvidenceRun(context)).toBe(1);
     expect(failed).toHaveBeenCalledWith(context, expect.any(JudgeError));
-    const error = vi.mocked(failed).mock.calls[0]?.[1];
-    expect((error as JudgeError).message).toContain(
-      "command 1 is blocked by the destructive rule",
-    );
+    expect(vi.mocked(failed).mock.calls[0]?.[1]).toMatchObject({
+      message: expect.stringContaining(
+        "command 1 is blocked by the destructive rule",
+      ),
+    });
     expect(writeEvidence).not.toHaveBeenCalled();
   });
 });
