@@ -635,7 +635,7 @@ No step here needs a live run; every check runs locally.
       item or argues for a permanent "never" goes to the owner, in one batched
       brief. Moving owned code between two merged charters is architecture.
       One charter ticket per domain, 24 with the dormant ones (#2287 to #2302,
-      #2332 to #2339). Charters merged so far: App flags (#2497, #2289) and App release pipeline (#2501, #2288). The batched owner brief is #2306.
+      #2332 to #2339). Charters merged so far: App flags (#2497, #2289), App release pipeline (#2501, #2288) and Database change safety (#2507, #2291). The batched owner brief is #2306.
 - [x] `CAPABILITIES.md` front matter is JSON-compatible YAML: a
       `capabilities:` list of `id` (unique across domains), `title`, `status`
       (`decided`, `contract`, `built`, `proven`, `live`), `flag` (or `none`
@@ -691,7 +691,7 @@ from main by its script, never rebased by hand, and lands through
       into `// ADR: NNNN`, and the kb upward-link finding resolves the number
       in either folder and fails on an unknown one. `Docs:` and `Plan:` keep
       paths. kb-check resolves a bare `ADR: NNNN` code marker in either folder
-      (#2394, #2309); the code headers were converted to `// ADR: NNNN` (#2479, #2310).
+      (#2394, #2309); converting the code headers to `// ADR: NNNN` runs in five batches under #2310: `tools/harness` (#2479) and `tools/kore/integration` (#2513) merged; the three `tools/kore/src` batches (#2503, #2504, #2516) wait on a safety-pattern decision recorded on #2310.
 - [ ] **Expand:** the harness, `write-adr`, the flag verdict code and the agent
       definitions find ADR `NNNN` by number in `docs/decisions/` or
       `docs/domains/*/decisions/`, and a command prints an ADR's path from its
@@ -760,7 +760,7 @@ from main by its script, never rebased by hand, and lands through
 - [ ] Working ahead and resume state, as in Coordination. `plan resume` is
       #2231, and the inbox re-check of a brief prepared ahead #2232.
 - [ ] The lanes relaunch as product lanes from the context map, staggered.
-      `lanes sync` proposing the next product lead is #2234, and the relaunch
+      `lanes sync` proposing the next product lead merged (#2511, #2234), and the relaunch
       #2235.
 
 ### Step 7: Evidence on Every Pull Request
@@ -804,7 +804,7 @@ that needs no kore-vps run. The owner's only touch is the last item.
       are run at the merge base with `--test` (#2362, #2195); the profile
       choice and the Diagram part or its stated skip merged (#2380, #2197);
       the end-to-end integration test merged (#2460, #2201); the contract
-      render merged (#2491, #2198); live-proof Proof #2199 remains.
+      render merged (#2491, #2198); the live-proof Proof part merged (#2519, #2199).
 - [x] `pr open` runs `pr evidence` after the first push, and `pr check`
       reports missing or stale evidence after every push, as a warning while
       in audit. Pull requests open before the tool lands are not backfilled.
