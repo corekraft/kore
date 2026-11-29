@@ -23,7 +23,7 @@ export interface Proof {
 export const DIAGRAM_SKIP =
   "Skipped: harness pr evidence does not draw the diagram yet (ADR 0195).";
 export const PROOF_SKIP =
-  "Skipped: harness pr evidence does not write the proof yet (ADR 0195).";
+  "Skipped: no `--test` was given, so harness pr evidence ran no test at the merge base (ADR 0195).";
 
 const VERDICT_PHRASE: Record<ProofVerdict, string> = {
   "no-match": " and matched no test, so it does not prove the change.",

@@ -16,7 +16,7 @@ vi.mock("./output.js", () => ({
 
 const HEAD = "0123456789abcdef0123456789abcdef01234567";
 const SKIPS =
-  "### Diagram\n\nSkipped: harness pr evidence does not draw the diagram yet (ADR 0195).\n\n### Proof\n\nSkipped: harness pr evidence does not write the proof yet (ADR 0195).\n";
+  "### Diagram\n\nSkipped: harness pr evidence does not draw the diagram yet (ADR 0195).\n\n### Proof\n\nSkipped: no `--test` was given, so harness pr evidence ran no test at the merge base (ADR 0195).\n";
 
 beforeEach(() => {
   vi.clearAllMocks();
