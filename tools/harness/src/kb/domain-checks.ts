@@ -1,4 +1,4 @@
-// The domain checks kb-check runs over the domain documents. A check adds itself to DOMAIN_CHECKS and reports findings (kb-check counts them and fails --strict on them) and warnings (audit lines it prints and never counts), so the findings core never changes.
+// The domain checks kb-check runs over the domain documents. A check adds itself to DOMAIN_CHECKS and reports findings (kb-check counts them and fails --strict on them), warnings (audit lines it prints and never counts) and details (the per-item lines behind a warning, printed only on request), so the findings core never changes.
 // Docs: docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md
 
 import type { TreeDeps } from "./findings.js";
@@ -15,10 +15,17 @@ export interface DomainInput {
   files: readonly string[];
 }
 
-/** What one domain check reports: findings fail kb-check; warnings are audit lines that never change its exit status. */
+/** What one domain check reports: findings fail kb-check; warnings are audit lines that never change its exit status; details are the per-item lines behind a warning. */
 export interface DomainReport {
   findings: Finding[];
   warnings: Finding[];
+  details: Finding[];
+}
+
+/** The warnings of every domain check, with the details each one summarises. */
+export interface DomainWarnings {
+  warnings: Finding[];
+  details: Finding[];
 }
 
 /** One domain check. */
@@ -32,7 +39,7 @@ export function domainReport(
   deps: TreeDeps,
   checks: readonly DomainCheck[] = DOMAIN_CHECKS,
 ): DomainReport {
-  const report: DomainReport = { findings: [], warnings: [] };
+  const report: DomainReport = { findings: [], warnings: [], details: [] };
   if (checks.length === 0) {
     return report;
   }
@@ -44,6 +51,7 @@ export function domainReport(
     const result = check(input);
     report.findings.push(...result.findings);
     report.warnings.push(...result.warnings);
+    report.details.push(...result.details);
   }
   return report;
 }
@@ -53,7 +61,8 @@ export function domainFindings(deps: TreeDeps): Finding[] {
   return domainReport(deps).findings;
 }
 
-/** The warnings of every domain check, which kb-check prints and never counts as a failure. */
-export function domainWarnings(deps: TreeDeps): Finding[] {
-  return domainReport(deps).warnings;
+/** The warnings of every domain check and their details, which kb-check prints and never counts as a failure. */
+export function domainWarnings(deps: TreeDeps): DomainWarnings {
+  const { warnings, details } = domainReport(deps);
+  return { warnings, details };
 }

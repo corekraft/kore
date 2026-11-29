@@ -103,10 +103,11 @@ async function readTree(
   return tree;
 }
 
-/** Runs the knowledge health check against the repository. */
+/** Runs the knowledge health check against the repository. `listUnowned` prints each unowned file, not only the summary (ADR 0193). */
 export async function kbCheck(
   strict: boolean,
   deps: CliDeps,
+  { listUnowned = false }: { listUnowned?: boolean } = {},
 ): Promise<HookResult> {
   const root = await deps.root();
   const tree = await readTree(deps, root);
@@ -123,8 +124,10 @@ export async function kbCheck(
     repositoryProblems: () => repositoryProblems(deps, root),
     commands: () => deps.commands,
   };
-  const code = await run(strict ? ["--strict"] : [], kbDeps, (line) =>
-    lines.push(line),
-  );
+  const flags = [
+    ...(strict ? ["--strict"] : []),
+    ...(listUnowned ? ["--list-unowned"] : []),
+  ];
+  const code = await run(flags, kbDeps, (line) => lines.push(line));
   return { code, stdout: lines.map((line) => `${line}\n`).join("") };
 }

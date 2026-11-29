@@ -73,10 +73,11 @@ async function printAudit(
   return report.failing;
 }
 
-/** Prints the findings, the repository problems, then the domain warnings (ADR 0193), which are counted but never fail --strict. */
+/** Prints the findings, the repository problems, then the domain warnings (ADR 0193), which are counted but never fail --strict. The details behind them print only with --list-unowned. */
 async function printProblems(
   deps: KbDeps,
   log: (line: string) => void,
+  listDetails: boolean,
 ): Promise<{ total: number; warnings: Finding[] }> {
   const problems = findings(deps);
   for (const problem of problems) {
@@ -86,8 +87,8 @@ async function printProblems(
   for (const line of repository) {
     log(line);
   }
-  const warnings = domainWarnings(deps);
-  for (const warning of warnings) {
+  const { warnings, details } = domainWarnings(deps);
+  for (const warning of [...warnings, ...(listDetails ? details : [])]) {
     log(`warning: ${format(warning)}`);
   }
   return { total: problems.length + repository.length, warnings };
@@ -99,7 +100,11 @@ async function runChecks(
   log: (line: string) => void,
 ): Promise<number> {
   const strict = argv.includes("--strict");
-  const { total, warnings } = await printProblems(deps, log);
+  const { total, warnings } = await printProblems(
+    deps,
+    log,
+    argv.includes("--list-unowned"),
+  );
   // Staleness is warn-only for now: it never changes the exit code, even --strict.
   const stale = await staleDocuments(deps);
   for (const item of stale) {

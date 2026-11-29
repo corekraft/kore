@@ -38,7 +38,7 @@ async function runWith(argv: string[], overrides: Partial<KbDeps> = {}) {
 
 beforeEach(() => {
   vi.mocked(findings).mockReturnValue([]);
-  vi.mocked(domainWarnings).mockReturnValue([]);
+  vi.mocked(domainWarnings).mockReturnValue({ warnings: [], details: [] });
   vi.mocked(staleDocuments).mockResolvedValue([]);
 });
 
@@ -149,9 +149,19 @@ const unowned = {
   fix: "add a glob that matches it to owns:",
 };
 const unownedLine = `warning: ${format(unowned)}`;
+const detail = {
+  file: "docs/orphan.md",
+  line: 1,
+  message: "docs/orphan.md is owned by no charter",
+  fix: "add a glob for it to a charter's owns:",
+};
+const detailLine = `warning: ${format(detail)}`;
 
 test("a domain warning prints as a warning line, never fails --strict, and suppresses the clean line", async () => {
-  vi.mocked(domainWarnings).mockReturnValue([unowned]);
+  vi.mocked(domainWarnings).mockReturnValue({
+    warnings: [unowned],
+    details: [detail],
+  });
   for (const argv of [[], ["--strict"]]) {
     expect(await runWith(argv)).toEqual({
       status: 0,
@@ -160,9 +170,29 @@ test("a domain warning prints as a warning line, never fails --strict, and suppr
   }
 });
 
+test("--list-unowned prints each detail line after the warnings, and nothing else changes", async () => {
+  const other = { ...detail, file: "docs/other.md" };
+  vi.mocked(domainWarnings).mockReturnValue({
+    warnings: [unowned],
+    details: [detail, other],
+  });
+  expect(await runWith(["--list-unowned"])).toEqual({
+    status: 0,
+    lines: [
+      unownedLine,
+      detailLine,
+      `warning: ${format(other)}`,
+      "kb-check: 1 domain warning (warn only)",
+    ],
+  });
+});
+
 test("domain warnings are counted in the plural beside a finding, and the finding alone fails --strict", async () => {
   vi.mocked(findings).mockReturnValue([broken]);
-  vi.mocked(domainWarnings).mockReturnValue([unowned, unowned]);
+  vi.mocked(domainWarnings).mockReturnValue({
+    warnings: [unowned, unowned],
+    details: [],
+  });
   expect(await runWith(["--strict"])).toEqual({
     status: 1,
     lines: [
