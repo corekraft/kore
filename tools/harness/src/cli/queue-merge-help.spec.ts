@@ -15,6 +15,12 @@ describe("the queue merge help record", () => {
     expect(queueMergeHelp.effects.detail).not.toContain("gh pr merge");
   });
 
+  it("says which pull requests the run writes to, and when it stops", () => {
+    expect(queueMergeHelp.effects.detail).toContain(
+      "each approved pull request behind main, until the run lands one or a write fails",
+    );
+  });
+
   it("marks the command as mutating, and says a dry run writes nothing", () => {
     expect(queueMergeHelp.effects.kind).toBe("mutates");
     expect(queueMergeHelp.effects.detail).toContain("--dry-run");

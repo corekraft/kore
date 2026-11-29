@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import type { MergeQueuePlan, QueueStep } from "./merge-queue.js";
-import { runMergeQueue, type MergeQueueActions } from "./merge-queue-run.js";
+import {
+  runMergeQueue,
+  type MergeQueueActions,
+  type WriteResult,
+} from "./merge-queue-run.js";
 
 // The actions are the only effects: each one is a fake here, and the spec checks which ones a plan
 // calls, in what order, and what the run stops on (ADR 0098).
@@ -16,23 +20,16 @@ const plan = (steps: QueueStep[], landing?: number): MergeQueuePlan => ({
   landing,
 });
 
-const ok = () => Promise.resolve({ ok: true as const });
-const fail = (error: string) => Promise.resolve({ ok: false as const, error });
+const ok = (): Promise<WriteResult> => Promise.resolve({ ok: true });
+const fail = (error: string): Promise<WriteResult> =>
+  Promise.resolve({ ok: false, error });
 
-function actionsWith(
-  overrides: Partial<MergeQueueActions> = {},
-): MergeQueueActions & {
-  updateBranch: ReturnType<typeof vi.fn>;
-  land: ReturnType<typeof vi.fn>;
-} {
-  return {
-    updateBranch: vi.fn(ok),
-    land: vi.fn(ok),
-    ...overrides,
-  } as MergeQueueActions & {
-    updateBranch: ReturnType<typeof vi.fn>;
-    land: ReturnType<typeof vi.fn>;
-  };
+/** The two actions as spies: each answers ok unless a test overrides it, and records its calls. */
+function actionsWith(overrides: Partial<MergeQueueActions> = {}) {
+  const updateBranch: MergeQueueActions["updateBranch"] =
+    overrides.updateBranch ?? ok;
+  const land: MergeQueueActions["land"] = overrides.land ?? ok;
+  return { updateBranch: vi.fn(updateBranch), land: vi.fn(land) };
 }
 
 describe("runMergeQueue", () => {

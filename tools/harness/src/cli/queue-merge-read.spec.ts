@@ -127,6 +127,14 @@ describe("readMergeQueue: evidence and priorities", () => {
     expect(pr?.evidenceHead).toBeUndefined();
   });
 
+  it("refuses an unreadable commit status, naming the head and the rerun", async () => {
+    vi.mocked(listRows).mockResolvedValue([row()]);
+    vi.mocked(gh).mockResolvedValue("<html>not json</html>");
+    await expect(
+      readMergeQueue(repoRead.context, repoRead.root, repoRead.repo),
+    ).rejects.toThrow(`unreadable commit status for ${HEAD.slice(0, 7)}`);
+  });
+
   it("leaves a pull request with no referenced issue out of the priorities, and reports the ranking", async () => {
     vi.mocked(listRows).mockResolvedValue([row({ body: "No reference." })]);
     vi.mocked(gh).mockResolvedValue(statusAt("success"));

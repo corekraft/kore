@@ -43,7 +43,7 @@ export const queueMergeHelp: CommandHelp = {
   effects: {
     kind: "mutates",
     detail:
-      "without --dry-run: runs gh pr update-branch for each open pull request behind main, and lands at most one pull request through judge merge, which re-runs the precheck, appends its events to the ledger and squash-merges; with --dry-run it reads GitHub, bd and the ranking and writes nothing",
+      "without --dry-run: runs gh pr update-branch for each approved pull request behind main, until the run lands one or a write fails, and lands at most one pull request through judge merge, which re-runs the precheck, appends its events to the ledger and squash-merges; with --dry-run it reads GitHub, bd and the ranking and writes nothing",
   },
   seeAlso: ["judge merge", "queue lanes-ready", "judge precheck"],
 };

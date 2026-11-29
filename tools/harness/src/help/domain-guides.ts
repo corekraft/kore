@@ -114,7 +114,7 @@ export const domainGuides: Record<DomainName, DomainGuide> = {
   queue: {
     purpose:
       "The work queue: approved ideas and pending judge send-backs, and the escalation that relaunches a writer on a stronger model.",
-    flow: "Run queue next to list what to work on, oldest first (the whole ticket frontier behind tick-ticket-queue); queue escalate --check to count a PR's send-backs and name the writer model; queue escalate to record the escalation at two send-backs; queue lanes-ready <lane> to list a lane's ready items in priority order, then the flow limits (audit reports, never refuses); queue merge --dry-run to print the merge queue's steps in priority order, and queue merge to bring the pull requests behind main up to main and land the first ready one through judge merge, one at a time.",
+    flow: "Run queue next to list what to work on, oldest first (the whole ticket frontier behind tick-ticket-queue); queue escalate --check to count a PR's send-backs and name the writer model; queue escalate to record the escalation at two send-backs; queue lanes-ready <lane> to list a lane's ready items in priority order, then the flow limits (audit reports, never refuses); queue merge --dry-run to print the merge queue's steps in priority order, and queue merge to bring each approved pull request behind main up to main, until the run lands one or a write fails, landing the first ready one through judge merge.",
   },
   retro: {
     purpose:

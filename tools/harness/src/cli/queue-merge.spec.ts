@@ -1,13 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { CliDeps, CommandContext } from "../runtime/index.js";
+import type { CommandContext, Runner } from "../runtime/index.js";
 import {
   planMergeQueue,
   runMergeQueue,
   type MergeQueueActions,
   type MergeQueuePlan,
   type MergeQueueRun,
+  type QueueStep,
 } from "../queue/index.js";
 import { queueMergeCommand as queueMerge } from "./queue-merge.js";
+import { fakeContext } from "./command-support.js";
 import { QueueError } from "./queue-error.js";
 import { repoName } from "./queue-gh.js";
 import { readMergeQueue } from "./queue-merge-read.js";
@@ -30,41 +32,45 @@ vi.mock("./judge-merge-commands.js", () => ({
   mergeCommand: { summary: "merge", run: judgeRun },
 }));
 
-const PLAN: MergeQueuePlan = {
+const LANDS: QueueStep = {
+  pr: 7,
+  action: "land",
+  reason: "approved, current, and proven at the head",
+};
+const BEHIND: QueueStep = {
+  pr: 9,
+  action: "merge-main",
+  reason: "behind main",
+};
+const PLAN: MergeQueuePlan = { steps: [LANDS, BEHIND], landing: 7 };
+const RUN: MergeQueueRun = {
   steps: [
-    {
-      pr: 7,
-      action: "land",
-      reason: "approved, current, and proven at the head",
-    },
-    { pr: 9, action: "merge-main", reason: "behind main" },
+    { ...LANDS, outcome: "landed" },
+    { ...BEHIND, outcome: "not-run" },
   ],
-  landing: 7,
+  landed: 7,
 };
 
 /** The command's context, with its output captured and its gh runner a fake. */
 function setup(options: Record<string, string | boolean> = {}, json = false) {
-  const out: string[] = [];
-  const err: string[] = [];
-  const run = vi.fn(() => Promise.resolve({ code: 0, stdout: "", stderr: "" }));
-  const deps = {
-    runner: { run },
-    root: () => Promise.resolve("/repo"),
-    stdout: (text: string) => out.push(text),
-    stderr: (text: string) => err.push(text),
-  } as unknown as CliDeps;
-  const context = { json, options, deps } as CommandContext;
-  return {
-    context,
-    run,
-    out: () => out.join(""),
-    err: () => err.join(""),
+  const base = fakeContext({ json, options });
+  const run = vi.fn<Runner["run"]>(() =>
+    Promise.resolve({ code: 0, stdout: "", stderr: "" }),
+  );
+  const context: CommandContext = {
+    ...base.context,
+    deps: { ...base.deps, runner: { run } },
   };
+  return { context, run, out: base.out, err: base.err };
 }
 
 /** The actions the command handed the run, which the spec then drives as the run would. */
 function actionsOf(): MergeQueueActions {
-  return vi.mocked(runMergeQueue).mock.calls[0]?.[1] as MergeQueueActions;
+  const call = vi.mocked(runMergeQueue).mock.calls[0];
+  if (call === undefined) {
+    throw new Error("runMergeQueue was not called");
+  }
+  return call[1];
 }
 
 beforeEach(() => {
@@ -76,13 +82,7 @@ beforeEach(() => {
     ranked: false,
   });
   vi.mocked(planMergeQueue).mockReturnValue(PLAN);
-  vi.mocked(runMergeQueue).mockResolvedValue({
-    steps: [
-      { ...PLAN.steps[0]!, outcome: "landed" },
-      { ...PLAN.steps[1]!, outcome: "not-run" },
-    ],
-    landed: 7,
-  } as MergeQueueRun);
+  vi.mocked(runMergeQueue).mockResolvedValue(RUN);
   vi.mocked(judgeRun).mockResolvedValue(0);
 });
 
@@ -120,11 +120,13 @@ describe("queue merge, real run", () => {
     const { context, run } = setup();
     await queueMerge.run(context);
     expect(await actionsOf().updateBranch(9)).toEqual({ ok: true });
+    expect(run).toHaveBeenCalledTimes(1);
     expect(run).toHaveBeenCalledWith(
       "gh",
       ["pr", "update-branch", "9", "--repo", "o/r"],
       { cwd: "/repo" },
     );
+    expect(judgeRun).not.toHaveBeenCalled();
   });
 
   it("lands only through judge merge for that pull request, never gh pr merge", async () => {
@@ -139,16 +141,6 @@ describe("queue merge, real run", () => {
       expect.arrayContaining(["merge"]),
       expect.anything(),
     );
-  });
-
-  it("names the pull request and gh's error when a branch update fails", async () => {
-    const { context, run } = setup();
-    await queueMerge.run(context);
-    run.mockResolvedValueOnce({ code: 1, stdout: "", stderr: "conflicts\n" });
-    expect(await actionsOf().updateBranch(9)).toEqual({
-      ok: false,
-      error: expect.stringContaining("PR #9"),
-    });
   });
 
   it("keeps judge merge's own refusal as the error of a failed land", async () => {
@@ -166,7 +158,7 @@ describe("queue merge, real run", () => {
 
   it("names the pull request and error, and exits 1, when the run stops on a failed land", async () => {
     vi.mocked(runMergeQueue).mockResolvedValueOnce({
-      steps: [{ ...PLAN.steps[0]!, outcome: "failed" }],
+      steps: [{ ...LANDS, outcome: "failed" }],
       failed: {
         pr: 7,
         error: "PR #7 was not merged: the precheck did not pass.",
@@ -177,6 +169,43 @@ describe("queue merge, real run", () => {
     expect(err()).toContain("queue merge stopped at PR #7");
     expect(err()).toContain("the precheck did not pass.");
     expect(out()).toContain("#7 failed");
+  });
+});
+
+describe("queue merge, a failed branch update names its next step", () => {
+  /** Runs the command, then has gh fail the next update-branch with this stderr; returns the error. */
+  async function updateError(stderr: string): Promise<string> {
+    const { context, run } = setup();
+    await queueMerge.run(context);
+    run.mockResolvedValueOnce({ code: 1, stdout: "", stderr });
+    const result = await actionsOf().updateBranch(9);
+    if (result.ok) {
+      throw new Error("the update was expected to fail");
+    }
+    return result.error;
+  }
+
+  it("names the conflict and the next step, never gh auth status, when main cannot merge in", async () => {
+    const error = await updateError("merge conflict between base and head\n");
+    expect(error).toContain("PR #9");
+    expect(error).toContain("conflicts with main");
+    expect(error).toContain("never rebase");
+    expect(error).toContain("remove its approval");
+    expect(error).not.toContain("gh auth status");
+  });
+
+  it("suggests gh auth status for an authentication failure", async () => {
+    const error = await updateError("HTTP 401: Bad credentials\n");
+    expect(error).toContain("PR #9");
+    expect(error).toContain("gh auth status");
+  });
+
+  it("names gh's own error and says to rerun, for any other failure", async () => {
+    const error = await updateError("network unreachable\n");
+    expect(error).toContain("PR #9");
+    expect(error).toContain("network unreachable");
+    expect(error).toContain("rerun");
+    expect(error).not.toContain("gh auth status");
   });
 });
 

@@ -21,10 +21,13 @@ const EVIDENCE_CONTEXT = "kore/evidence";
 const REFERENCE = /Refs #(\d+)/;
 const PULL_FIELDS = "number,headRefOid,mergeStateStatus,body,reviews";
 
+/** Whether a value is a JSON object, by a type guard: an array or a scalar is not one. */
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 const recordOf = (value: unknown): Record<string, unknown> =>
-  typeof value === "object" && value !== null
-    ? (value as Record<string, unknown>)
-    : {};
+  isRecord(value) ? value : {};
 
 /** The first issue a body refers to with `Refs #n`, or undefined when it names none. */
 function referencedIssue(body: unknown): number | undefined {
@@ -45,6 +48,18 @@ interface ReadScope {
   readonly root: string;
 }
 
+/** The commit status gh returned, parsed; a reply that is not JSON is named with the rerun. */
+function parsedStatus(text: string, head: string): unknown {
+  try {
+    const parsed: unknown = JSON.parse(text);
+    return parsed;
+  } catch {
+    throw new QueueError(
+      `gh returned unreadable commit status for ${head.slice(0, 7)}; rerun the command.`,
+    );
+  }
+}
+
 /** The head's evidence, when GitHub's latest kore/evidence status there succeeded; undefined otherwise. */
 async function evidenceAt(
   { context, repo, root }: ReadScope,
@@ -55,14 +70,7 @@ async function evidenceAt(
     ["api", `repos/${repo}/commits/${head}/status`],
     root,
   );
-  let statuses: unknown;
-  try {
-    statuses = JSON.parse(text) as unknown;
-  } catch {
-    throw new QueueError(
-      `gh returned unreadable commit status for ${head.slice(0, 7)}; rerun the command.`,
-    );
-  }
+  const statuses = parsedStatus(text, head);
   const list = recordOf(statuses)["statuses"];
   const evidence = (Array.isArray(list) ? list : [])
     .map(recordOf)

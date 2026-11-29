@@ -37,7 +37,25 @@ async function guarded(
   }
 }
 
-/** Merges main into a pull request's head with gh; a failure names the pull request and gh's error. */
+const CONFLICT = /conflict/i;
+const AUTH = /\bauth|401|403|credentials|not logged/i;
+
+/**
+ * The error for a failed branch update, naming the next step that applies: a conflict is resolved by
+ * hand, an authentication failure by gh auth status, and any other failure is only rerun.
+ */
+function updateFailure(pr: number, stderr: string): string {
+  const detail = stderr.trim() || "no output";
+  if (CONFLICT.test(stderr)) {
+    return `PR #${pr} conflicts with main, so gh pr update-branch could not merge main in. Next step: merge origin/main into its branch by hand (never rebase or force-push), or remove its approval so the queue skips it; then rerun \`harness queue merge\`.`;
+  }
+  if (AUTH.test(stderr)) {
+    return `gh pr update-branch failed for PR #${pr}: ${detail}. Check \`gh auth status\`, then rerun \`harness queue merge\`.`;
+  }
+  return `gh pr update-branch failed for PR #${pr}: ${detail}. Then rerun \`harness queue merge\`.`;
+}
+
+/** Merges main into a pull request's head with gh (a merge commit, never a rebase); a failure names the pull request and the next step. */
 async function updateBranch(
   context: CommandContext,
   root: string,
@@ -51,10 +69,7 @@ async function updateBranch(
   );
   return done.code === 0
     ? { ok: true }
-    : {
-        ok: false,
-        error: `gh pr update-branch failed for PR #${pr}: ${done.stderr.trim() || "no output"}. Check \`gh auth status\`, then rerun \`harness queue merge\`.`,
-      };
+    : { ok: false, error: updateFailure(pr, done.stderr) };
 }
 
 /**
