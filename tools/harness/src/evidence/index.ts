@@ -7,3 +7,4 @@ export {
   type EvidenceResult,
 } from "./write.js";
 export { type Run } from "./section.js";
+export { evidenceAudits, type EvidenceAuditInput } from "./audit.js";
