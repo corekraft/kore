@@ -16,6 +16,19 @@ export {
   type GraphSelection,
 } from "./graph-gh.js";
 export {
+  GraphMeasureError,
+  compareMeasures,
+  gateOf,
+  measureOf,
+  parseMeasureRecord,
+  type GateTarget,
+  type GraphMeasure,
+  type MeasureChange,
+  type MeasureComparison,
+  type TargetName,
+  type TrialGate,
+} from "./graph-measure.js";
+export {
   RANKING_PATH,
   RankingError,
   capabilityRank,

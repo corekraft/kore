@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 import {
   GraphReadError,
   readGraphIssues,
+  type GraphSelection,
   type IssueInput,
 } from "../plan/index.js";
 import { CommandError, type CommandContext } from "../runtime/index.js";
@@ -11,9 +12,10 @@ import { draftIssues } from "./plan-graph-check-draft.js";
 import { QueueError } from "./queue-error.js";
 import { repoName } from "./queue-gh.js";
 
-/** Where the graph comes from: a feature's parent issue on GitHub, a draft file, or every open issue. */
+/** Where the graph comes from: a feature's parent issue on GitHub, a label's open issues, a draft file, or every open issue. */
 export type Source =
   | { readonly kind: "feature"; readonly parent: number }
+  | { readonly kind: "label"; readonly label: string }
   | { readonly kind: "draft"; readonly file: string }
   | { readonly kind: "open" };
 
@@ -24,6 +26,20 @@ export function sourceOf({ operand, options }: CommandContext): Source {
     throw new CommandError(
       "--from needs the path of a draft graph file, such as `harness plan graph-check --from draft.json`.",
     );
+  }
+  const label = options.label;
+  if (label !== undefined) {
+    if (typeof label !== "string" || label === "") {
+      throw new CommandError(
+        "--label needs the name of a label, such as `harness plan graph-check --label plan18-graph`.",
+      );
+    }
+    if (operand !== undefined || from !== undefined || options.all === true) {
+      throw new CommandError(
+        "Give one of a feature, --label, --from or --all. Each reads its own issues, so leave the others out.",
+      );
+    }
+    return { kind: "label", label };
   }
   if (options.all === true) {
     if (from !== undefined) {
@@ -54,6 +70,19 @@ export function sourceOf({ operand, options }: CommandContext): Source {
   return { kind: "feature", parent: Number(operand) };
 }
 
+/** What the GitHub reader selects for a source that it reads from GitHub. */
+function selectionOf(
+  source: Exclude<Source, { kind: "draft" }>,
+): GraphSelection {
+  if (source.kind === "open") {
+    return { kind: "open" };
+  }
+  if (source.kind === "label") {
+    return { kind: "label", label: source.label };
+  }
+  return { kind: "feature", parent: source.parent };
+}
+
 /** The issues the graph reads for a source; a read the graph cannot use is named with its fix. */
 export async function issuesOf(
   context: CommandContext,
@@ -74,13 +103,7 @@ export async function issuesOf(
   }
   try {
     const repo = await repoName(context, await deps.root());
-    return await readGraphIssues(
-      deps.runner,
-      repo,
-      source.kind === "open"
-        ? { kind: "open" }
-        : { kind: "feature", parent: source.parent },
-    );
+    return await readGraphIssues(deps.runner, repo, selectionOf(source));
   } catch (error) {
     if (error instanceof GraphReadError || error instanceof QueueError) {
       throw new CommandError(error.message);

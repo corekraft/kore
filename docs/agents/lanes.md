@@ -43,6 +43,11 @@ cutover, `harness lanes sync` (merged in #2340) replaces `bd-sync.py`.
   not in the inventory yet, so the check is audit: it reports and exits 0, and
   unshaped open tickets are counted as legacy, not failed, until the shape
   labelling pass. It reads GitHub and writes nothing.
+  `plan graph-check --label <name>` checks one label's open issues the same
+  way. `--measure` adds the trial's three numbers (chain depth, parallel items
+  and live gates) for a feature or a label, and `--json` writes them as a
+  record; `--baseline <file>` reads that record back and evaluates the trial
+  gate (two of three targets, ADR 0192 and plan 18 Step 3).
 
 ## Lane lead: never edit code yourself
 
