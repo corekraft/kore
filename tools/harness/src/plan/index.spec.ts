@@ -5,6 +5,7 @@ import * as graphGh from "./graph-gh.js";
 import * as graphRules from "./graph-rules/index.js";
 import * as next from "./next.js";
 import * as parser from "./parser.js";
+import * as ranking from "./ranking.js";
 import * as store from "./store.js";
 import * as tick from "./tick.js";
 import * as plan from "./index.js";
@@ -16,6 +17,7 @@ vi.mock("./graph-gh.js");
 vi.mock("./graph-rules/index.js");
 vi.mock("./next.js");
 vi.mock("./parser.js");
+vi.mock("./ranking.js");
 vi.mock("./store.js");
 vi.mock("./tick.js");
 
@@ -24,8 +26,11 @@ describe("plan barrel", () => {
     expect(Object.keys(plan).sort()).toEqual([
       "GraphBuildError",
       "GraphReadError",
+      "RANKING_PATH",
+      "RankingError",
       "activePlans",
       "buildWorkGraph",
+      "capabilityRank",
       "checkGraph",
       "listItemSpans",
       "listItems",
@@ -33,15 +38,27 @@ describe("plan barrel", () => {
       "nextStep",
       "openCounts",
       "openItems",
+      "parseRanking",
       "planActive",
       "planNext",
       "planStatus",
       "planTick",
+      "productRank",
       "readActivePlans",
       "readGraphIssues",
       "readPlans",
+      "readRanking",
       "upcomingSteps",
     ]);
+  });
+
+  it("re-exports the ranking loader and its rank readers the ranking module defines", () => {
+    expect(plan.RANKING_PATH).toBe(ranking.RANKING_PATH);
+    expect(plan.RankingError).toBe(ranking.RankingError);
+    expect(plan.parseRanking).toBe(ranking.parseRanking);
+    expect(plan.readRanking).toBe(ranking.readRanking);
+    expect(plan.productRank).toBe(ranking.productRank);
+    expect(plan.capabilityRank).toBe(ranking.capabilityRank);
   });
 
   it("re-exports the same commands and readers each module defines", () => {

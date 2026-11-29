@@ -20,9 +20,19 @@ export function inlineCode(text: string): string {
 
 /** Text in a fenced block that no backtick run inside can close early. */
 export function fenced(text: string): string {
+  return fencedAs("text", text);
+}
+
+/** A fenced block with the given info string, which no backtick run inside can close early. */
+function fencedAs(info: string, text: string): string {
   const longest = Math.max(0, ...backtickRuns(text));
   const fence = "`".repeat(Math.max(3, longest + 1));
-  return `${fence}text\n${text}\n${fence}`;
+  return `${fence}${info}\n${text}\n${fence}`;
+}
+
+/** A writer's Mermaid diagram, fenced as it was given: its text is never parsed or changed. */
+export function mermaid(text: string): string {
+  return fencedAs("mermaid", text.replace(/\n$/, ""));
 }
 
 /**
