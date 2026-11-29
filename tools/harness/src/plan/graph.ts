@@ -43,6 +43,8 @@ export interface GraphNode {
   readonly files: readonly string[];
   /** Whether the ticket is an owner action (`ready-for-human`). */
   readonly ownerAction: boolean;
+  /** Whether the issue is a spec parent (`spec`). A spec stays a node; only the shape rule skips it. */
+  readonly spec: boolean;
 }
 
 export interface GraphEdge {
@@ -63,6 +65,7 @@ const SHAPE_PREFIX = "shape:";
 const PRODUCT_PREFIX = "product-";
 const HOT_FILE_LABEL = "edge:hot-file";
 const OWNER_ACTION_LABEL = "ready-for-human";
+const SPEC_LABEL = "spec";
 const PROOF_SHAPES: ReadonlySet<Shape> = new Set(["live-proof", "activation"]);
 
 export function buildWorkGraph(issues: readonly IssueInput[]): WorkGraph {
@@ -104,6 +107,7 @@ function nodeOf(issue: IssueInput): GraphNode {
     product: productOf(issue),
     files: filesOf(issue.body),
     ownerAction: issue.labels.includes(OWNER_ACTION_LABEL),
+    spec: issue.labels.includes(SPEC_LABEL),
   };
 }
 

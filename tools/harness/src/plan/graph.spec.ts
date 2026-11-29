@@ -59,6 +59,28 @@ describe("buildWorkGraph edge kind", () => {
   });
 });
 
+describe("buildWorkGraph spec flag", () => {
+  it("marks an issue labelled spec, and leaves the other issues unmarked", () => {
+    const graph = buildWorkGraph([
+      issue({ number: 1, labels: ["spec"] }),
+      issue({ number: 2 }),
+    ]);
+    expect(graph.nodes.get(1)?.spec).toBe(true);
+    expect(graph.nodes.get(2)?.spec).toBe(false);
+  });
+
+  it("keeps a spec issue as a node with its blocked-by edges, so the other rules still see it", () => {
+    const graph = buildWorkGraph([
+      issue({ number: 1, labels: ["spec"] }),
+      issue({ number: 2, blockedBy: [1] }),
+    ]);
+    expect(graph.nodes.has(1)).toBe(true);
+    expect(graph.edges).toEqual([
+      { blocker: 1, blocked: 2, kind: "needed-to-build", hotFile: false },
+    ]);
+  });
+});
+
 describe("buildWorkGraph hot-file flag", () => {
   it("flags an edge into a ticket labelled edge:hot-file", () => {
     const graph = buildWorkGraph([

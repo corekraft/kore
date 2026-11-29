@@ -7,6 +7,11 @@ describe("plan graph-check help", () => {
     expect(graphCheckHelp.flags["from"]).toContain("no GitHub call");
   });
 
+  it("says the shape rule skips open issues labelled spec, and that every other rule still applies to them", () => {
+    expect(graphCheckHelp.purpose).toContain("skips open issues labelled spec");
+    expect(graphCheckHelp.purpose).toContain("every other rule still applies");
+  });
+
   it("names the feature operand, and that it is left out with --from or --all", () => {
     expect(graphCheckHelp.operand).toContain("parent issue");
     expect(graphCheckHelp.operand).toContain("--from");
