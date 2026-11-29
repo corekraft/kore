@@ -49,7 +49,8 @@ interface Report {
 }
 
 function sourceOf({ operand, options }: CommandContext): Source {
-  const from = options["from"];
+  // A dotted read, not options["from"]: the bundle's import scan reads a quoted `from` as a module specifier.
+  const from = options.from;
   if (from !== undefined && typeof from !== "string") {
     throw new CommandError(
       "--from needs the path of a draft graph file, such as `harness plan graph-check --from draft.json`.",
