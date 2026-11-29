@@ -39,6 +39,13 @@ export {
   type Ranking,
 } from "./ranking.js";
 export {
+  RANKING_ITEM_MARKER,
+  RankingAskError,
+  askRanking,
+  type Asked as RankingAsked,
+  type RankingAskPorts,
+} from "./ranking-ask.js";
+export {
   checkGraph,
   criticalPathOf,
   type CriticalPath,
