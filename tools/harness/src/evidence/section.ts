@@ -1,4 +1,5 @@
 // The Evidence section of a pull request body, and where it sits in the body (ADR 0195).
+import { createHash } from "node:crypto";
 import { inlineCode, renderOutput } from "./output.js";
 
 /** One named command the section records: its exit code and its output. */
@@ -35,6 +36,16 @@ export function renderSection({
     PROOF_SKIP,
   ];
   return `${blocks.join("\n\n")}\n`;
+}
+
+/**
+ * The digest of a section's text as the body holds it: the splice writes its lines without the
+ * final newline, so that is what is hashed. Any change to the section changes the digest, and
+ * the kore/evidence status carries it.
+ */
+export function digestOf(section: string): string {
+  const text = section.replace(/\n$/, "");
+  return `sha256:${createHash("sha256").update(text, "utf8").digest("hex")}`;
 }
 
 const SAFETY = /^\s*Safety pattern:/i;

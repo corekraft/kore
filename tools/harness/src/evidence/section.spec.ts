@@ -1,6 +1,12 @@
+import { createHash } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { inlineCode, renderOutput } from "./output.js";
-import { hasDeclaration, renderSection, spliceSection } from "./section.js";
+import {
+  digestOf,
+  hasDeclaration,
+  renderSection,
+  spliceSection,
+} from "./section.js";
 
 vi.mock("./output.js", () => ({
   inlineCode: vi.fn(),
@@ -62,6 +68,25 @@ describe("hasDeclaration reads whether a body carries a Safety pattern line", ()
 });
 
 const SECTION = "## Evidence\n\nHead: `abc`\n\n### Run\n\nran\n";
+
+describe("digestOf names a section by exactly the text the body holds", () => {
+  it("is the same for the same section text, every time", () => {
+    expect(digestOf(SECTION)).toBe(digestOf(SECTION));
+  });
+
+  it("changes when one character of the section changes", () => {
+    expect(digestOf(SECTION)).not.toBe(
+      digestOf(SECTION.replace("ran", "ran!")),
+    );
+  });
+
+  it("is a sha256 of the section's lines without the final newline the splice drops", () => {
+    const text = SECTION.slice(0, -1);
+    expect(digestOf(SECTION)).toBe(
+      `sha256:${createHash("sha256").update(text, "utf8").digest("hex")}`,
+    );
+  });
+});
 
 describe("spliceSection places the section before the declaration", () => {
   it("keeps the Safety pattern line last, after the section", () => {
