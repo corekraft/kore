@@ -11,6 +11,7 @@ import { openLedger } from "./ledger-commands.js";
 vi.mock("../kb/index.js", () => ({ readDomainDocuments: vi.fn() }));
 vi.mock("./ledger-commands.js", () => ({ openLedger: vi.fn() }));
 vi.mock("./flow-constraint-proofs.js", () => ({ verificationProofs: vi.fn() }));
+vi.mock("./ladder-reads.js", () => ({ reopensOf: vi.fn(), closesOf: vi.fn() }));
 
 const ROOT = "/repo";
 const REPO = "corekraft/kore";

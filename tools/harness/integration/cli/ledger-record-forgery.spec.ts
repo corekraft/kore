@@ -16,6 +16,7 @@ const POLLER_KINDS = [
   "issue.closed",
   "issue.labelled",
   "issue.unlabelled",
+  "issue.reopened",
   "issue.ready",
 ];
 
