@@ -1,6 +1,10 @@
 // The flow ladder's time-to-first-live figure as the command prints it, in the text and in the JSON. The report and the reads are mocked (ADR 0098); STARTING_POSITION stays real here, as in the command's own spec.
 import { beforeEach, expect, it, vi } from "vitest";
-import { ladderReport, type FirstLive } from "../flow/index.js";
+import {
+  ladderReport,
+  type FirstLive,
+  type LadderReport,
+} from "../flow/index.js";
 import { contextWith } from "./command-support.js";
 import { ladder } from "./flow-ladder-command.js";
 import { readLadder } from "./flow-ladder-facts.js";
@@ -30,7 +34,7 @@ const LIVE: FirstLive = {
 };
 
 /** The report with no capability listed, so only the time-to-live line varies. */
-const reportWith = (firstLive: FirstLive) => ({
+const reportWith = (firstLive: FirstLive): LadderReport => ({
   capabilities: [],
   climbs: { overall: { climbs: 0, falls: 0 }, byProduct: {}, weeks: [] },
   problems: [],
@@ -63,7 +67,7 @@ beforeEach(() => {
 });
 
 it("says none is live yet and prints the running count, as text", async () => {
-  vi.mocked(ladderReport).mockReturnValue(reportWith(OPEN) as never);
+  vi.mocked(ladderReport).mockReturnValue(reportWith(OPEN));
   const { context, stdout } = contextOf();
 
   await ladder.run(context);
@@ -74,9 +78,7 @@ it("says none is live yet and prints the running count, as text", async () => {
 });
 
 it("uses the singular for a single day so far", async () => {
-  vi.mocked(ladderReport).mockReturnValue(
-    reportWith({ ...OPEN, days: 1 }) as never,
-  );
+  vi.mocked(ladderReport).mockReturnValue(reportWith({ ...OPEN, days: 1 }));
   const { context, stdout } = contextOf();
 
   await ladder.run(context);
@@ -87,7 +89,7 @@ it("uses the singular for a single day so far", async () => {
 });
 
 it("names the first capability to reach live, its days from 2026-11-28, and its live date, as text", async () => {
-  vi.mocked(ladderReport).mockReturnValue(reportWith(LIVE) as never);
+  vi.mocked(ladderReport).mockReturnValue(reportWith(LIVE));
   const { context, stdout } = contextOf();
 
   await ladder.run(context);
@@ -98,7 +100,7 @@ it("names the first capability to reach live, its days from 2026-11-28, and its 
 });
 
 it("prints the same figure as one JSON field, with no target or pass and fail", async () => {
-  vi.mocked(ladderReport).mockReturnValue(reportWith(LIVE) as never);
+  vi.mocked(ladderReport).mockReturnValue(reportWith(LIVE));
   const { context, stdout } = contextOf(true);
 
   await ladder.run(context);
