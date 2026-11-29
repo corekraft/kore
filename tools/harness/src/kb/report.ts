@@ -1,9 +1,10 @@
-// The kb-check report: findings, staleness, the flag audit and the skill audit.
+// The kb-check report: findings, domain warnings, staleness, the flag audit and the skill audit.
 // Docs: infra/plans/4-knowledge.md#step-3-knowledge-health-check
 // Plan: infra/plans/5-self-maintenance.md#step-5-stale-documents
 // Plan: infra/plans/8-harness-measurement.md#step-2-skill-budget-audit
 
 import { CommandError } from "../runtime/index.js";
+import { domainWarnings } from "./domain-checks.js";
 import { findings } from "./findings.js";
 import type { Finding } from "./markdown.js";
 import { staleDocuments, type HistoryDeps } from "./stale.js";
@@ -72,12 +73,11 @@ async function printAudit(
   return report.failing;
 }
 
-async function runChecks(
-  argv: readonly string[],
+/** Prints the findings, the repository problems, then the domain warnings (ADR 0193), which are counted but never fail --strict. */
+async function printProblems(
   deps: KbDeps,
   log: (line: string) => void,
-): Promise<number> {
-  const strict = argv.includes("--strict");
+): Promise<{ total: number; warnings: Finding[] }> {
   const problems = findings(deps);
   for (const problem of problems) {
     log(format(problem));
@@ -86,7 +86,20 @@ async function runChecks(
   for (const line of repository) {
     log(line);
   }
-  const total = problems.length + repository.length;
+  const warnings = domainWarnings(deps);
+  for (const warning of warnings) {
+    log(`warning: ${format(warning)}`);
+  }
+  return { total: problems.length + repository.length, warnings };
+}
+
+async function runChecks(
+  argv: readonly string[],
+  deps: KbDeps,
+  log: (line: string) => void,
+): Promise<number> {
+  const strict = argv.includes("--strict");
+  const { total, warnings } = await printProblems(deps, log);
   // Staleness is warn-only for now: it never changes the exit code, even --strict.
   const stale = await staleDocuments(deps);
   for (const item of stale) {
@@ -110,9 +123,14 @@ async function runChecks(
         `kb-check: ${flags.length} flag audit ${flags.length === 1 ? "warning" : "warnings"} (warn only)`,
       );
     }
+    if (warnings.length > 0) {
+      log(
+        `kb-check: ${warnings.length} domain ${warnings.length === 1 ? "warning" : "warnings"} (warn only)`,
+      );
+    }
   };
   if (total === 0) {
-    if (stale.length === 0 && flags.length === 0) {
+    if (stale.length === 0 && flags.length === 0 && warnings.length === 0) {
       log("kb-check: clean");
     } else {
       staleNote();

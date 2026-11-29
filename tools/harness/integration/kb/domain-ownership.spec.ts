@@ -1,0 +1,128 @@
+// Ownership read end to end: the real charter and context-map parsers, the ownership check and kb-check's report run together over fake trees, and the repository's own platform charter. Overlaps are errors; unowned files and straddling code domains are warnings that never change the exit status (ADR 0193). The unit specs test each part alone; this one proves they run together (ADR 0098).
+// Docs: docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md
+
+import { spawnSync } from "node:child_process";
+import { readFileSync, statSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { expect, it } from "vitest";
+import { domains } from "../../src/cli/index.js";
+import {
+  findings,
+  readDomainDocuments,
+  run,
+  type TreeDeps,
+} from "../../src/kb/index.js";
+import { cleanGitEnv, fakeDeps, type Tree } from "../../src/testing/index.js";
+
+const ALPHA = "docs/domains/alpha/CHARTER.md";
+const BETA = "docs/domains/beta/CHARTER.md";
+const CONTEXT_MAP = "docs/domains/context-map.md";
+
+/** A charter or the context map: its front matter with the usual fields and the given owns line. */
+function charterFile(owns: string): string {
+  return `---
+status: accepted
+summary: Owns its code.
+last-verified: 2026-11-29
+${owns}
+---
+
+# Charter
+`;
+}
+
+/** Runs kb-check over the fake tree and returns its exit status and every line it printed. */
+async function kbCheck(tree: Tree, argv: string[]) {
+  const lines: string[] = [];
+  const status = await run(argv, fakeDeps(tree), (line) => lines.push(line));
+  return { status, lines };
+}
+
+/** The lines kb-check prints as warnings, so a test asserts only the audit output it means. */
+const warningsOf = (lines: string[]) =>
+  lines.filter((line) => line.startsWith("warning: "));
+
+it("two charters that own one file make kb-check fail under --strict, naming both charters and the file", async () => {
+  const tree: Tree = {
+    "docs/index.md": "",
+    [CONTEXT_MAP]: charterFile(`owns: ["docs/index.md"]`),
+    [ALPHA]: charterFile(`owns: ["docs/shared.md"]`),
+    [BETA]: charterFile(`owns: ["docs/shared.md"]`),
+    "docs/shared.md": "# Shared\n",
+  };
+  const { status, lines } = await kbCheck(tree, ["--strict"]);
+  expect(status).toBe(1);
+  expect(lines).toContain(
+    `docs/shared.md:1: docs/shared.md is owned by more than one charter: ${ALPHA} and ${BETA}; keep the file in one charter's owns: and remove the glob that claims it from the other`,
+  );
+});
+
+it("an unowned file and a straddling code domain are warnings: kb-check exits 0 under --strict and says so", async () => {
+  const tree: Tree = {
+    "docs/index.md": "",
+    [CONTEXT_MAP]: charterFile(`owns: ["docs/index.md", "${CONTEXT_MAP}"]`),
+    [ALPHA]: charterFile(`owns: ["${ALPHA}", "tools/harness/src/kb/a.ts"]`),
+    [BETA]: charterFile(`owns: ["${BETA}", "tools/harness/src/kb/b.ts"]`),
+    "tools/harness/src/kb/a.ts": "export {};\n",
+    "tools/harness/src/kb/b.ts": "export {};\n",
+    "docs/orphan.md": "# Orphan\n",
+  };
+  const { status, lines } = await kbCheck(tree, ["--strict"]);
+  expect(status).toBe(0);
+  expect(lines).toEqual([
+    "warning: docs/orphan.md:1: docs/orphan.md is owned by no charter; add a glob for it to a charter's owns:",
+    `warning: tools/harness/src/kb:1: code domain tools/harness/src/kb has files owned by more than one charter: ${ALPHA} and ${BETA}; split the code domain, or adjust the owns: globs so one charter owns all of it`,
+    "kb-check: 2 domain warnings (warn only)",
+  ]);
+});
+
+it("with no charter, every tracked file is one unowned warning, and kb-check still exits 0 under --strict", async () => {
+  const tree: Tree = {
+    "docs/index.md": "",
+    "docs/a.md": "# A\n",
+  };
+  const { status, lines } = await kbCheck(tree, ["--strict"]);
+  expect(status).toBe(0);
+  expect(warningsOf(lines)).toEqual([
+    "warning: docs/a.md:1: docs/a.md is owned by no charter; add a glob for it to a charter's owns:",
+    "warning: docs/index.md:1: docs/index.md is owned by no charter; add a glob for it to a charter's owns:",
+  ]);
+  expect(lines.filter((line) => !line.startsWith("warning: "))).toEqual([
+    "kb-check: 2 domain warnings (warn only)",
+  ]);
+});
+
+it("the repository's platform charter owns the root files, and no two charters claim one tracked file", () => {
+  const repo = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
+  const listed = spawnSync(
+    "git",
+    ["ls-files", "--cached", "--others", "--exclude-standard", "-z"],
+    { cwd: repo, encoding: "utf8", env: cleanGitEnv() },
+  );
+  const files = listed.stdout.split("\0").filter(Boolean);
+  const deps: TreeDeps = {
+    files: () => files,
+    // A listed directory (a nested worktree) has no text, as the hook's own reader skips it.
+    read: (path) => {
+      const full = resolve(repo, path);
+      return statSync(full, { throwIfNoEntry: false })?.isFile()
+        ? readFileSync(full, "utf8")
+        : null;
+    },
+    commands: () => domains,
+  };
+  const { charters } = readDomainDocuments(deps);
+  expect(charters).toContainEqual(
+    expect.objectContaining({
+      file: CONTEXT_MAP,
+      domain: "platform",
+      owns: expect.arrayContaining(["AGENTS.md", "docs/decisions/**"]),
+    }),
+  );
+  expect(
+    findings(deps).filter((problem) =>
+      problem.message.includes("owned by more than one charter"),
+    ),
+  ).toEqual([]);
+});

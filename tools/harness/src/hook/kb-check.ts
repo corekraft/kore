@@ -1,7 +1,8 @@
 // Knowledge health check as a hook: `harness hook kb-check [--strict]`.
 // Warn mode prints findings and exits 0; --strict exits 1 when there are any,
-// or when a skill is over its budget (ADR 0080). Staleness and the flag audit
-// are warnings only, so they never change the exit code.
+// or when a skill is over its budget (ADR 0080). Staleness, the flag audit and
+// the domain warnings (unowned files, ADR 0193) are warnings only, so they never
+// change the exit code.
 // Docs: infra/plans/4-knowledge.md#step-3-knowledge-health-check
 
 import { FlagError, unprovenFlags, unprovenLine } from "../flag/index.js";
