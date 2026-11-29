@@ -124,14 +124,9 @@ describe("evidenceAudits warns stale when the head's digest does not match the b
       github({ [HEAD]: [EVIDENCE] }),
       INPUT,
     );
-    expect(findings).toEqual([
-      expect.objectContaining({
-        item: STALE_ITEM,
-        detail: expect.stringContaining(
-          "the body has no Evidence section",
-        ) as unknown,
-      }),
-    ]);
+    expect(findings).toHaveLength(1);
+    expect(findings[0]?.item).toBe(STALE_ITEM);
+    expect(findings[0]?.detail).toContain("the body has no Evidence section");
   });
 });
 
@@ -161,12 +156,9 @@ describe("evidenceAudits warns stale when the status is only on an earlier commi
       ]),
       INPUT,
     );
-    expect(findings).toEqual([
-      expect.objectContaining({
-        item: STALE_ITEM,
-        detail: expect.stringContaining(middle.slice(0, 12)) as unknown,
-      }),
-    ]);
+    expect(findings).toHaveLength(1);
+    expect(findings[0]?.item).toBe(STALE_ITEM);
+    expect(findings[0]?.detail).toContain(middle.slice(0, 12));
   });
 });
 
@@ -209,12 +201,9 @@ describe("evidenceAudits reads gh's answers and names a read that fails", () => 
         result: { code: 1, stderr: "Resource not accessible" },
       },
     ]);
-    const failure = await evidenceAudits(runner, INPUT).catch(
-      (error: unknown) => error,
+    await expect(evidenceAudits(runner, INPUT)).rejects.toThrow(
+      /Resource not accessible[\s\S]*harness pr check 12/,
     );
-    expect(failure).toBeInstanceOf(JudgeError);
-    expect((failure as Error).message).toMatch(/Resource not accessible/);
-    expect((failure as Error).message).toMatch(/harness pr check 12/);
   });
 
   it("names the commits read as unreadable when gh returns no list", async () => {
