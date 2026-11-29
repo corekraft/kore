@@ -38,9 +38,13 @@ const capability = (decidedBy: number[], id = "kb-check"): Capability => ({
 });
 
 const TEXTS: Record<string, string> = {
-  [ACCEPTED]: "---\nstatus: accepted\nsummary: a\n---\n\n# ADR 0193\n",
-  [SUPERSEDED]: "---\nsummary: b\nstatus: superseded\n---\n\n# ADR 0190\n",
+  [ACCEPTED]:
+    "---\nstatus: accepted\nsummary: a\ndate: 2026-11-28\n---\n\n# ADR 0193\n",
+  [SUPERSEDED]:
+    "---\nsummary: b\nstatus: superseded\ndate: 2026-11-20\n---\n\n# ADR 0190\n",
   "docs/decisions/0007-no-front-matter.md": "# ADR 0007\n",
+  "docs/decisions/0006-bad-date.md":
+    "---\nstatus: accepted\nsummary: c\ndate: someday\n---\n\n# ADR 0006\n",
 };
 
 const deps: AdrDeps = {
@@ -73,10 +77,26 @@ test("each listed ADR is resolved in either decision folder and keyed by number 
       [193, "accepted"],
       [190, "superseded"],
     ]),
+    dates: new Map([
+      [193, new Date("2026-11-28T00:00:00Z")],
+      [190, new Date("2026-11-20T00:00:00Z")],
+    ]),
     problems: [],
   });
   expect(adrPathByNumber).toHaveBeenCalledWith(deps.fs, "/repo", 193);
   expect(adrPathByNumber).toHaveBeenCalledWith(deps.fs, "/repo", 190);
+});
+
+test("an accepted ADR whose front matter date is not a calendar date has a status and no date", async () => {
+  lookupAnswers({ 6: "docs/decisions/0006-bad-date.md" });
+
+  const result = await decidedByStatuses([capability([6])], deps);
+
+  expect(result).toEqual({
+    statuses: new Map([[6, "accepted"]]),
+    dates: new Map(),
+    problems: [],
+  });
 });
 
 test("a number two capabilities list is looked up once, and a capability with none looks nothing up", async () => {
@@ -95,7 +115,11 @@ test("an ADR with no status in its front matter, or no text, has no status, so i
 
   const result = await decidedByStatuses([capability([7, 8])], deps);
 
-  expect(result).toEqual({ statuses: new Map(), problems: [] });
+  expect(result).toEqual({
+    statuses: new Map(),
+    dates: new Map(),
+    problems: [],
+  });
 });
 
 test("a number no ADR carries, or two files carry, is a problem at the capability's line that names it", async () => {

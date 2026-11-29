@@ -62,6 +62,7 @@ beforeEach(() => {
     reverts: [],
     reopens: [],
     closes: new Map(),
+    adrs: new Map(),
     proofs: new Map(),
     activations: new Map(),
     skipped: 0,

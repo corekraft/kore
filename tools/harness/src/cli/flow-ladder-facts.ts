@@ -16,6 +16,7 @@ import {
 import type { LedgerEvent } from "../ledger/index.js";
 import type { CommandContext, Runner } from "../runtime/index.js";
 import { verificationProofs } from "./flow-constraint-proofs.js";
+import { ADR_FILE, decidedByAdrs } from "./ladder-adrs.js";
 import { closesOf, reopensOf } from "./ladder-reads.js";
 import { openLedger } from "./ledger-commands.js";
 
@@ -27,6 +28,8 @@ export interface LadderRead {
   reverts: Revert[];
   reopens: Reopen[];
   closes: Map<number, Date>;
+  /** The accept date of each accepted ADR the capabilities list in decided-by, by number (ADR 0193). */
+  adrs: Map<number, Date>;
   proofs: Map<string, EnvironmentRecord[]>;
   activations: Map<string, EnvironmentRecord[]>;
   skipped: number;
@@ -83,7 +86,9 @@ async function treeOf(
   }
   const files = listed.stdout.split("\0").filter((path) => path !== "");
   const texts = new Map<string, string>();
-  for (const path of files.filter((file) => DOCUMENTS.test(file))) {
+  for (const path of files.filter(
+    (file) => DOCUMENTS.test(file) || ADR_FILE.test(file),
+  )) {
     try {
       texts.set(path, await deps.fs.readFile(`${root}/${path}`));
     } catch (error) {
@@ -295,7 +300,9 @@ export async function readLadder(
   const { deps } = context;
   const root = await deps.root();
   try {
-    const documents = readDomainDocuments(await treeOf(context, root));
+    const tree = await treeOf(context, root);
+    const documents = readDomainDocuments(tree);
+    const adrs = await decidedByAdrs(documents, deps.fs, root, tree);
     const repo = await repoOf(deps.runner, root);
     const numbers = [
       ...new Set(documents.capabilities.flatMap((item) => item.items)),
@@ -311,11 +318,12 @@ export async function readLadder(
     const listed = new Set(numbers);
     return {
       capabilities: documents.capabilities,
-      problems: documents.problems,
+      problems: [...documents.problems, ...adrs.problems],
       items,
       reverts,
       reopens: reopensOf(events, listed),
       closes: closesOf(events, listed),
+      adrs: adrs.adrs,
       proofs: proofsOf(proofs),
       activations: activationsOf(events),
       skipped,
