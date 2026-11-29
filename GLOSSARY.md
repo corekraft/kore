@@ -475,6 +475,43 @@ _Avoid_: Shipped, delivered idea
 An idea whose issue has closed, which is its outcome. The flow report names a
 bottleneck only once enough ideas have completed.
 
+## Progress and evidence
+
+**Capability ladder**:
+The five rungs a capability climbs on its way to users: decided, contract
+merged, built behind a flag, proven on kore-vps, live. A rung is read from what
+has happened to the capability's items, never kept by hand. Progress is the
+rungs climbed per week, while no capability is live yet.
+_Avoid_: Status, maturity level
+
+**Live (capability)**:
+A capability whose flag is activated on kore-vps. Activation in local counts
+for no rung above built.
+_Avoid_: Done, shipped, enabled
+
+**Fall**:
+A rung a capability loses after climbing it, such as a reverted contract or a
+flag turned back off. Reported beside the climbs, never subtracted from them.
+_Avoid_: Regression, rollback
+
+**Flow baseline**:
+The waits, work in progress and shares measured over the 14 days to
+2026-11-28, frozen in plan 18, against which each later step's effect is an
+outcome.
+_Avoid_: Benchmark, before-state
+
+**Change evidence**:
+What a pull request shows of itself: the change run with its real output, a
+diagram of what changed, and the proofs of its guarantee, made by a tool for
+its head commit. A part is present or skipped by a stated reason, never
+silently absent.
+_Avoid_: Evidence set (an app flag's activation signals), PR description, proof
+
+**Stale change evidence**:
+Change evidence made for a commit that is no longer the pull request's head.
+It counts as missing.
+_Avoid_: Outdated, old evidence
+
 ## Harness commands
 
 **Help guide**:
