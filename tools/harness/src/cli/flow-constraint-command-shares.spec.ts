@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { constraintOf } from "../flow/index.js";
+import { constraintOf, DEFAULT_COST } from "../flow/index.js";
 import { constraint } from "./flow-constraint-command.js";
 import {
   SHARES,
@@ -27,7 +27,10 @@ vi.mock("./flow-constraint-shares-text.js", () => ({
 vi.mock("./flow-commands.js", () => ({
   loadCost: vi.fn(() => Promise.resolve({ cost: {} })),
 }));
-vi.mock("../flow/index.js", () => ({ constraintOf: vi.fn() }));
+vi.mock("../flow/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../flow/index.js")>()),
+  constraintOf: vi.fn(),
+}));
 
 const run = (context: ReturnType<typeof contextOf>["context"]) =>
   constraint.run(context);
@@ -75,13 +78,15 @@ describe("flow constraint: the cost settings the send-back share reads (#2169)",
     ledgerWith([]);
     vi.mocked(verificationProofs).mockResolvedValue([]);
     vi.mocked(loadCost).mockResolvedValueOnce({
-      cost: { minMergedChanges: 3 },
-    } as Awaited<ReturnType<typeof loadCost>>);
+      cost: { ...DEFAULT_COST, minMergedChanges: 3 },
+    });
     vi.mocked(constraintOf).mockReturnValue(ownerConstraint());
     const { context } = contextOf({ since: SINCE });
     expect(await run(context)).toBe(0);
     expect(constraintOf).toHaveBeenCalledWith(
-      expect.objectContaining({ cost: { minMergedChanges: 3 } }),
+      expect.objectContaining({
+        cost: { ...DEFAULT_COST, minMergedChanges: 3 },
+      }),
     );
   });
 
@@ -91,7 +96,7 @@ describe("flow constraint: the cost settings the send-back share reads (#2169)",
     vi.mocked(constraintOf).mockClear();
     vi.mocked(loadCost).mockResolvedValueOnce({
       error: "harness.config.json: minMergedChanges must be a whole number.",
-    } as Awaited<ReturnType<typeof loadCost>>);
+    });
     const { context, stdout, stderr } = contextOf({ since: SINCE });
     expect(await run(context)).toBe(1);
     expect(stderr).toHaveBeenCalledWith(
