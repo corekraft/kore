@@ -117,7 +117,7 @@ describe("recording a hook run's CPU with hook-server on", () => {
     },
   );
 
-  it("names an unexpected failure on stderr in one line, and still never throws into the hook's verdict", async () => {
+  it("names a non-file-system failure on stderr in one line without the state hint, and still never throws into the hook's verdict", async () => {
     const { deps, appendFile, stderr } = depsOf();
     appendFile.mockRejectedValue(new TypeError("line is not a string"));
     await expect(
@@ -125,11 +125,11 @@ describe("recording a hook run's CPU with hook-server on", () => {
     ).resolves.toBeUndefined();
     expect(stderr).toHaveBeenCalledTimes(1);
     expect(stderr).toHaveBeenCalledWith(
-      "[hook:guard] timing not recorded: line is not a string (unexpected; check .kore/state is writable)\n",
+      "[hook:guard] timing not recorded: line is not a string\n",
     );
   });
 
-  it("names an unexpected file-system failure on stderr too, since only the three expected codes stay quiet", async () => {
+  it("names an unexpected file-system failure such as ENOSPC with the state hint, since only the three expected codes stay quiet", async () => {
     const { deps, appendFile, stderr } = depsOf();
     appendFile.mockRejectedValue(fsError("ENOSPC"));
     await recordHookTime(deps, "guard", undefined, payload, () => 1);
@@ -153,17 +153,16 @@ describe("recording a hook run's CPU when the flag read fails", () => {
     },
   );
 
-  it("names a bad overlay on stderr in one line, and writes no timing", async () => {
-    vi.mocked(localFlagOn).mockRejectedValue(
-      new Error("overlay is not valid JSON"),
-    );
+  it("names a failed root lookup on stderr in its own words, without the state hint, and writes no timing", async () => {
     const { deps, appendFile, stderr } = depsOf();
+    deps.root = () => Promise.reject(new Error("not inside a git checkout"));
     await expect(
       recordHookTime(deps, "feedback", "post-edit", payload, () => 1),
     ).resolves.toBeUndefined();
+    expect(localFlagOn).not.toHaveBeenCalled();
     expect(appendFile).not.toHaveBeenCalled();
     expect(stderr).toHaveBeenCalledWith(
-      "[hook:feedback] timing not recorded: overlay is not valid JSON (unexpected; check .kore/state is writable)\n",
+      "[hook:feedback] timing not recorded: not inside a git checkout\n",
     );
   });
 });
