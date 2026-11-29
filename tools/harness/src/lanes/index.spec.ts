@@ -7,6 +7,7 @@ describe("lanes domain surface", () => {
       "LanesError",
       "applyWrites",
       "describeWrite",
+      "laneOf",
       "planSync",
       "readLanesInput",
       "resolveBdDatabase",

@@ -6,6 +6,7 @@ import * as flag from "./flag.js";
 import * as reserved from "./reserved.js";
 import * as issueBlocks from "./issue-blocks.js";
 import * as issueBlocksWrite from "./issue-blocks-write.js";
+import * as brief from "./brief.js";
 
 vi.mock("./decision.js", () => ({
   CATEGORY_NAME: /^x$/,
@@ -35,6 +36,7 @@ describe("the decision barrel", () => {
       "decisionFlagOn",
       "makeDecision",
       "openOwnerQuestions",
+      "parseBrief",
       "parseVerdict",
       "parseWriterMarker",
       "renderBrief",
@@ -55,5 +57,6 @@ describe("the decision barrel", () => {
     expect(barrel.classify).toBe(classify.classify);
     expect(barrel.spliceBlocks).toBe(issueBlocks.spliceBlocks);
     expect(barrel.writeIssueBlocks).toBe(issueBlocksWrite.writeIssueBlocks);
+    expect(barrel.parseBrief).toBe(brief.parseBrief);
   });
 });
