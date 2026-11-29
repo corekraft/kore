@@ -592,7 +592,7 @@ that needs no kore-vps run. The owner's only touch is the last item.
       commit status `kore/evidence` on the head SHA with a digest of exactly
       what the section shows. `kore/evidence` is not a required check on main.
       `harness pr evidence <pr> --run <command>` writes the Run part (#2320,
-      #2192); the status is #2193, merge-base tests #2195, profile and Diagram
+      #2192); the kore/evidence status merged (#2348, #2193), merge-base tests #2195, profile and Diagram
       #2197, contract render #2198, live-proof Proof #2199, integration test
       #2201.
 - [ ] `pr open` runs `pr evidence` after the first push, and `pr check`
