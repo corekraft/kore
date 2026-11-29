@@ -1354,8 +1354,8 @@ A limit is printed every time, so a bare zero is never shown:
   has no `issue.reopened` or flag-off event.
 
 A capability reaches decided from the day an ADR it lists in `decided-by` is accepted,
-read from that ADR's `date:`. A listed number that names no single ADR is printed as a
-problem and counts for nothing.
+read from that ADR's `date:`. A listed number that names no single ADR counts for
+nothing; `kb-check` reports it.
 
 Its options and exits are in `harness flow ladder --help`. The flow waits and the
 bottleneck are in `flow constraint` and `flow report`.

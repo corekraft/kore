@@ -318,12 +318,12 @@ export async function readLadder(
     const listed = new Set(numbers);
     return {
       capabilities: documents.capabilities,
-      problems: [...documents.problems, ...adrs.problems],
+      problems: documents.problems,
       items,
       reverts,
       reopens: reopensOf(events, listed),
       closes: closesOf(events, listed),
-      adrs: adrs.adrs,
+      adrs,
       proofs: proofsOf(proofs),
       activations: activationsOf(events),
       skipped,

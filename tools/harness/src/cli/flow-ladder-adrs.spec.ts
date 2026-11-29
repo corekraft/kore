@@ -1,12 +1,12 @@
-// The ADR reads behind flow ladder: the decided-by ADRs' dates and problems come from the ADR module, which the read calls, and the ADR text the lookup reads is preloaded into the tree. Every unit it calls is mocked here (ADR 0098), except the ADR file pattern, a constant; the runner is faked.
+// The ADR reads behind flow ladder: the accepted decided-by ADR dates come from the ADR module, which the read calls, and the ADR text the lookup reads is preloaded into the tree. Every unit it calls is mocked here (ADR 0098), except the ADR file pattern, a constant; the runner is faked.
 import { beforeEach, expect, it, vi } from "vitest";
-import type { Capability, Finding, TreeDeps } from "../kb/index.js";
+import type { Capability, TreeDeps } from "../kb/index.js";
 import { readDomainDocuments } from "../kb/index.js";
 import type { CommandContext, Runner, RunResult } from "../runtime/index.js";
 import { contextWith } from "./command-support.js";
 import { verificationProofs } from "./flow-constraint-proofs.js";
-import { decidedByAdrs } from "./ladder-adrs.js";
 import { readLadder } from "./flow-ladder-facts.js";
+import { decidedByAdrs } from "./ladder-adrs.js";
 import { openLedger } from "./ledger-commands.js";
 
 vi.mock("./ladder-adrs.js", async (importOriginal) => ({
@@ -19,17 +19,10 @@ vi.mock("./flow-constraint-proofs.js", () => ({ verificationProofs: vi.fn() }));
 vi.mock("./ladder-reads.js", () => ({ reopensOf: vi.fn(), closesOf: vi.fn() }));
 
 const ROOT = "/repo";
-const REPO = "corekraft/kore";
 const DOCUMENT = "docs/domains/knowledge/CAPABILITIES.md";
 const ADR = "docs/decisions/0193-each-domain.md";
 const ADR_TEXT = "---\nstatus: accepted\ndate: 2026-11-28\n---\n";
 const ACCEPTED_AT = new Date("2026-11-28T00:00:00Z");
-const PROBLEM: Finding = {
-  file: DOCUMENT,
-  line: 1,
-  message: "capability kb-check decided-by names ADR 999, which does not exist",
-  fix: "name an ADR that exists, or remove it",
-};
 
 const ok = (stdout: string): RunResult => ({ code: 0, stdout, stderr: "" });
 
@@ -38,7 +31,7 @@ function runnerWith(listed: string): Runner {
   const answers: Record<string, RunResult> = {
     "git ls-files -z": ok(listed),
     "gh repo view --json nameWithOwner": ok(
-      JSON.stringify({ nameWithOwner: REPO }),
+      JSON.stringify({ nameWithOwner: "corekraft/kore" }),
     ),
   };
   return {
@@ -90,20 +83,17 @@ beforeEach(() => {
     ledger: { list: vi.fn().mockResolvedValue({ events: [], skipped: 0 }) },
   } as unknown as Awaited<ReturnType<typeof openLedger>>);
   vi.mocked(verificationProofs).mockResolvedValue([]);
-  vi.mocked(decidedByAdrs).mockResolvedValue({ adrs: new Map(), problems: [] });
+  vi.mocked(decidedByAdrs).mockResolvedValue(new Map());
 });
 
-it("gives the read the accepted ADR dates and the problems the ADR module names", async () => {
-  vi.mocked(decidedByAdrs).mockResolvedValue({
-    adrs: new Map([[193, ACCEPTED_AT]]),
-    problems: [PROBLEM],
-  });
+it("gives the read the accepted ADR dates the ADR module returns, and prints no ADR problem", async () => {
+  vi.mocked(decidedByAdrs).mockResolvedValue(new Map([[193, ACCEPTED_AT]]));
 
   const read = await readLadder(contextOf(runnerWith(`${DOCUMENT}\0`)));
 
   expect(read).toMatchObject({
     adrs: new Map([[193, ACCEPTED_AT]]),
-    problems: [PROBLEM],
+    problems: [],
   });
 });
 

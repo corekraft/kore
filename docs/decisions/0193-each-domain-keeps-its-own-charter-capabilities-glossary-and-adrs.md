@@ -158,9 +158,10 @@ superseded.
   not print this gap.
 - **Only the ADRs a capability lists count.** An ADR that another capability
   lists, or that no capability lists, never decides this one. A listed number
-  that names no single ADR is a problem the ladder prints, and it counts
-  nothing. A listed ADR that is not `accepted`, or whose `date:` names no
-  calendar day, counts nothing.
+  that names no single ADR counts nothing, and the ladder keeps the capability:
+  as with a tree that holds no ADRs, kb-check's decided-by check reports the
+  number, not the reader. A listed ADR that is not `accepted`, or whose `date:`
+  names no calendar day, counts nothing.
 - **Older capability files keep their rungs.** `decided-by` is optional, so a
   capability without it reaches `decided` only through its closed decision
   items, as before. A ladder read with no ADR dates reads no ADR as accepted.

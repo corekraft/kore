@@ -13,7 +13,7 @@ vi.mock("./flow-constraint-proofs.js", () => ({ verificationProofs: vi.fn() }));
 vi.mock("./ladder-reads.js", () => ({ reopensOf: vi.fn(), closesOf: vi.fn() }));
 vi.mock("./ladder-adrs.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./ladder-adrs.js")>()),
-  decidedByAdrs: vi.fn(async () => ({ adrs: new Map(), problems: [] })),
+  decidedByAdrs: vi.fn(async () => new Map()),
 }));
 
 const ROOT = "/repo";

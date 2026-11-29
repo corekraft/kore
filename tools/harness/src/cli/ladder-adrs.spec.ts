@@ -1,4 +1,4 @@
-// The decided-by ADRs the flow ladder reads: the accept date of each accepted ADR, the lookup's problems, and the ADR files the tree preloads. The capability domain's resolver is mocked, since it is another domain's function (ADR 0098).
+// The decided-by ADRs the flow ladder reads: the accept date of each accepted ADR, the lookup's problems left out since kb-check reports them, and the ADR files the tree preloads. The capability domain's resolver is mocked, since it is another domain's function (ADR 0098).
 import { beforeEach, expect, it, vi } from "vitest";
 import { decidedByStatuses } from "../capability/index.js";
 import type { Capability, TreeDeps } from "../kb/index.js";
@@ -12,12 +12,6 @@ const ADR = "docs/decisions/0193-each-domain.md";
 const ADR_TEXT = "---\nstatus: accepted\ndate: 2026-11-28\n---\n";
 const ACCEPTED_AT = new Date("2026-11-28T00:00:00Z");
 const SUPERSEDED_AT = new Date("2026-11-20T00:00:00Z");
-const PROBLEM = {
-  file: "docs/domains/knowledge/CAPABILITIES.md",
-  line: 1,
-  message: "capability kb-check decided-by names ADR 999, which does not exist",
-  fix: "name an ADR that exists, or remove it",
-};
 
 const capability: Capability = {
   file: "docs/domains/knowledge/CAPABILITIES.md",
@@ -57,14 +51,14 @@ it("gives the accept date of each accepted ADR, and no date for one that is not 
     problems: [],
   });
 
-  const result = await decidedByAdrs(
+  const adrs = await decidedByAdrs(
     { capabilities: [capability] },
     fs,
     ROOT,
     tree,
   );
 
-  expect(result.adrs).toEqual(new Map([[193, ACCEPTED_AT]]));
+  expect(adrs).toEqual(new Map([[193, ACCEPTED_AT]]));
 });
 
 it("leaves out an accepted ADR whose date names no day, since it cannot be placed in time", async () => {
@@ -74,39 +68,57 @@ it("leaves out an accepted ADR whose date names no day, since it cannot be place
     problems: [],
   });
 
-  const result = await decidedByAdrs(
+  const adrs = await decidedByAdrs(
     { capabilities: [capability] },
     fs,
     ROOT,
     tree,
   );
 
-  expect(result.adrs).toEqual(new Map());
+  expect(adrs).toEqual(new Map());
 });
 
-it("resolves the documents' capabilities through the lookup, which reads each ADR's text from the tree, and hands back its problems", async () => {
+it("counts a listed number that names no single ADR as nothing, and prints no problem for it, since kb-check reports it", async () => {
   vi.mocked(decidedByStatuses).mockResolvedValue({
     statuses: new Map(),
     dates: new Map(),
-    problems: [PROBLEM],
+    problems: [
+      {
+        file: capability.file,
+        line: 1,
+        message: "capability kb-check decided-by names ADR 999",
+        fix: "name an ADR that exists",
+      },
+    ],
+  });
+
+  const adrs = await decidedByAdrs(
+    { capabilities: [capability] },
+    fs,
+    ROOT,
+    tree,
+  );
+
+  expect(adrs).toEqual(new Map());
+});
+
+it("resolves the documents' capabilities through the lookup, which reads each ADR's text from the tree", async () => {
+  vi.mocked(decidedByStatuses).mockResolvedValue({
+    statuses: new Map(),
+    dates: new Map(),
+    problems: [],
   });
   const withText: TreeDeps = {
     files: () => [ADR],
     read: (path) => (path === ADR ? ADR_TEXT : null),
   };
 
-  const result = await decidedByAdrs(
-    { capabilities: [capability] },
-    fs,
-    ROOT,
-    withText,
-  );
+  await decidedByAdrs({ capabilities: [capability] }, fs, ROOT, withText);
 
   const [listed, deps] = vi.mocked(decidedByStatuses).mock.calls[0] ?? [];
   expect(listed).toEqual([capability]);
   expect(deps).toMatchObject({ fs, root: ROOT });
   expect(deps?.read(ADR)).toBe(ADR_TEXT);
-  expect(result).toEqual({ adrs: new Map(), problems: [PROBLEM] });
 });
 
 it("preloads an ADR file at the root or in a domain folder, and no other file", () => {
