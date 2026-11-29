@@ -634,7 +634,7 @@ No step here needs a live run; every check runs locally.
       item or argues for a permanent "never" goes to the owner, in one batched
       brief. Moving owned code between two merged charters is architecture.
       One charter ticket per domain, 24 with the dormant ones (#2287 to #2302,
-      #2332 to #2339). Charters merged so far: App flags (#2497, #2289), App release pipeline (#2501, #2288), Database change safety (#2507, #2291), Mesh and network security (#2510, #2302) and Kore CLI (#2523, #2338). The batched owner brief is #2306.
+      #2332 to #2339). Charters merged so far: App flags (#2497, #2289), App release pipeline (#2501, #2288), Database change safety (#2507, #2291), Mesh and network security (#2510, #2302), Kore CLI (#2523, #2338) and Platform releases (#2530, #2295). The batched owner brief is #2306.
 - [x] `CAPABILITIES.md` front matter is JSON-compatible YAML: a
       `capabilities:` list of `id` (unique across domains), `title`, `status`
       (`decided`, `contract`, `built`, `proven`, `live`), `flag` (or `none`
@@ -739,7 +739,7 @@ from main by its script, never rebased by hand, and lands through
       normal, and capabilities take their product's value. `plan ranking record`
       writes the file once #2224 posts the item.
       The ranking file contract and schema check merged (#2387, #2223);
-      `plan ranking ask` merged (#2525, #2224); `plan ranking record` is #2225.
+      `plan ranking-ask` merged (#2525, #2224), named with a hyphen where the plan said `plan ranking ask`; `plan ranking record` is #2225.
       `lanes-ready` computes class and score from the product ranking, merged
       (#2402, #2227).
 - [ ] Each product has a standing lead only while it has ready work. Its
@@ -753,7 +753,7 @@ from main by its script, never rebased by hand, and lands through
       two or three flags per bring-up. The off-render comparison and rehearsal
       record merged (#2350, #2209); the `proof rehearse` command merged (#2480, #2210). `proof rehearse` renders without a
       cluster through `kore platform render --offline`, split from #2210 by the
-      advisor and merged in #2466 (#2446). Coordinator slot ordering is #2213,
+      advisor and merged in #2466 (#2446). Coordinator slot ordering of rehearsed flags merged (#2542, #2213),
       and the first proof through the kore-vps path, with the AGENTS.md wording
       change, is #2233.
 - [ ] Working ahead and resume state, as in Coordination. `plan resume` is
