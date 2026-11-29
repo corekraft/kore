@@ -9,6 +9,7 @@ import {
   spliceSection,
 } from "./section.js";
 import { postEvidenceStatus, stateOf } from "./status.js";
+import { mergeBaseOf, runAtMergeBase } from "./merge-base.js";
 
 // The status binding of writeEvidence, split from write.spec.ts to keep both under the line budget.
 vi.mock("./section.js", () => ({
@@ -20,6 +21,10 @@ vi.mock("./section.js", () => ({
 vi.mock("./status.js", () => ({
   postEvidenceStatus: vi.fn(),
   stateOf: vi.fn(),
+}));
+vi.mock("./merge-base.js", () => ({
+  mergeBaseOf: vi.fn(),
+  runAtMergeBase: vi.fn(),
 }));
 
 const PR = 2192;
@@ -33,7 +38,10 @@ const DIGEST = `sha256:${"b".repeat(64)}`;
 const view = (): FakeResponse => ({
   match: (command, args) => command === "gh" && args[1] === "view",
   result: {
-    stdout: JSON.stringify({ headRefOid: HEAD, body: "Summary.\n" }),
+    stdout: JSON.stringify({
+      headRefOid: HEAD,
+      body: "Summary.\nSafety pattern: no-behaviour-change\n",
+    }),
   },
 });
 
@@ -42,11 +50,14 @@ const bash = (command: string, stdout: string, code = 0): FakeResponse => ({
   result: { stdout, code },
 });
 
+// The code profile, which the body's no-behaviour-change pattern gives, needs a diagram and a named test.
 const input = (commands: string[]): EvidenceInput => ({
   pr: PR,
   repo: REPO,
   root: ROOT,
   commands,
+  tests: ["npx vitest run a"],
+  diagram: { path: "diagram.mmd", read: () => Promise.resolve("graph TD\n") },
   sign: (body) => ({ body }),
 });
 
@@ -63,6 +74,14 @@ beforeEach(() => {
   vi.mocked(digestOf).mockReturnValue(DIGEST);
   vi.mocked(stateOf).mockReturnValue("success");
   vi.mocked(postEvidenceStatus).mockResolvedValue(undefined);
+  vi.mocked(mergeBaseOf).mockResolvedValue(
+    "1111222233334444555566667777888899990000",
+  );
+  vi.mocked(runAtMergeBase).mockResolvedValue({
+    base: "1111222233334444555566667777888899990000",
+    applied: [],
+    runs: [],
+  });
 });
 
 describe("writeEvidence binds the section to its head with a kore/evidence status", () => {

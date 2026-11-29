@@ -78,23 +78,30 @@ const VERDICT_PROOF: Proof = {
   ],
 };
 
-const view = (): FakeResponse => ({
+const view = (labels: string[] = []): FakeResponse => ({
   match: (command, args) => command === "gh" && args[1] === "view",
   result: {
     stdout: JSON.stringify({
       headRefOid: HEAD,
       body: BODY,
       baseRefOid: BASE_OID,
+      labels: labels.map((name) => ({ name })),
     }),
   },
 });
 
-const input = (commands: string[], tests: string[] = []): EvidenceInput => ({
+// The code profile, which BODY's no-behaviour-change pattern gives, needs a diagram and a named test.
+const MERMAID = "graph TD\n  A --> B\n";
+const input = (
+  commands: string[],
+  tests: string[] = ["npx vitest run a"],
+): EvidenceInput => ({
   pr: PR,
   repo: REPO,
   root: ROOT,
   commands,
   tests,
+  diagram: { path: "diagram.mmd", read: () => Promise.resolve(MERMAID) },
   sign: (body) => ({ body: `sender: the main session (pr evidence)\n${body}` }),
 });
 
@@ -188,23 +195,35 @@ describe("writeEvidence hands each named test's verdict to the section", () => {
     expect(vi.mocked(renderSection)).toHaveBeenCalledWith({
       head: HEAD,
       runs: [{ command: "npm test", code: 0, output: "" }],
+      diagram: MERMAID,
       proof: VERDICT_PROOF,
     });
     expect(result.proof).toEqual(VERDICT_PROOF);
   });
 
-  it("does no merge-base work and renders no proof when no test is named", async () => {
+  it("does no merge-base work and renders no proof when no test is named, for a decision", async () => {
     vi.mocked(runCommands).mockResolvedValue([
       { command: "npm test", code: 0, output: "ok\n" },
     ]);
-    const runner = new FakeRunner([view()]);
-    const result = await writeEvidence(runner, input(["npm test"]));
+    const runner = new FakeRunner([view(["shape:decision"])]);
+    const result = await writeEvidence(runner, input(["npm test"], []));
     expect(vi.mocked(mergeBaseOf)).not.toHaveBeenCalled();
     expect(vi.mocked(runAtMergeBase)).not.toHaveBeenCalled();
     expect(result.proof).toBeUndefined();
     expect(vi.mocked(renderSection)).toHaveBeenCalledWith({
       head: HEAD,
       runs: [{ command: "npm test", code: 0, output: "ok\n" }],
+      diagram: MERMAID,
+      brief: 2192,
     });
+  });
+
+  it("refuses a code PR that names no test, before any command runs", async () => {
+    const runner = new FakeRunner([view()]);
+    await expect(
+      writeEvidence(runner, input(["npm test"], [])),
+    ).rejects.toThrow(/needs a Proof part, and no --test was given/);
+    expect(vi.mocked(runCommands)).not.toHaveBeenCalled();
+    expect(postedEdits(runner)).toEqual([]);
   });
 });

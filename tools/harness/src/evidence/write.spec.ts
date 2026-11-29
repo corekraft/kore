@@ -63,11 +63,18 @@ const view = (body = BODY): FakeResponse => ({
   result: { stdout: JSON.stringify({ headRefOid: HEAD, body }) },
 });
 
-const input = (commands: string[]): EvidenceInput => ({
+// The code profile, which BODY's no-behaviour-change pattern gives, needs a diagram and a named test.
+const MERMAID = "graph TD\n  A --> B\n";
+const input = (
+  commands: string[],
+  tests: string[] = ["npx vitest run a"],
+): EvidenceInput => ({
   pr: PR,
   repo: REPO,
   root: ROOT,
   commands,
+  tests,
+  diagram: { path: "diagram.mmd", read: () => Promise.resolve(MERMAID) },
   sign: (body) => ({ body: `sender: the main session (pr evidence)\n${body}` }),
 });
 
@@ -143,10 +150,13 @@ describe("writeEvidence hands the section and the body to their owners", () => {
   it("renders the head and the runs into the section, and splices it into the body the PR has", async () => {
     const runner = new FakeRunner([view()]);
     await writeEvidence(runner, input(["npm test"]));
-    expect(vi.mocked(renderSection)).toHaveBeenCalledWith({
-      head: HEAD,
-      runs: [{ command: "npm test", code: 0, output: "ok\n" }],
-    });
+    expect(vi.mocked(renderSection)).toHaveBeenCalledWith(
+      expect.objectContaining({
+        head: HEAD,
+        runs: [{ command: "npm test", code: 0, output: "ok\n" }],
+        diagram: MERMAID,
+      }),
+    );
     expect(vi.mocked(spliceSection)).toHaveBeenCalledWith(BODY, SECTION);
   });
 
@@ -166,9 +176,10 @@ describe("writeEvidence hands the section and the body to their owners", () => {
     expect(postedBodies(runner)).toEqual([
       `sender: the main session (pr evidence)\n${SPLICED}`,
     ]);
-    expect(result).toEqual({
+    expect(result).toMatchObject({
       head: HEAD,
       runs: [{ command: "npm test", code: 0, output: "ok\n" }],
+      profile: { name: "code", from: "safety pattern no-behaviour-change" },
     });
   });
 
@@ -181,10 +192,12 @@ describe("writeEvidence hands the section and the body to their owners", () => {
     expect(result.runs).toEqual([
       { command: "npm run lint", code: 1, output: "lint failed\n" },
     ]);
-    expect(vi.mocked(renderSection)).toHaveBeenCalledWith({
-      head: HEAD,
-      runs: [{ command: "npm run lint", code: 1, output: "lint failed\n" }],
-    });
+    expect(vi.mocked(renderSection)).toHaveBeenCalledWith(
+      expect.objectContaining({
+        head: HEAD,
+        runs: [{ command: "npm run lint", code: 1, output: "lint failed\n" }],
+      }),
+    );
     expect(vi.mocked(stateOf)).toHaveBeenCalledWith(result.runs);
     expect(postedBodies(runner)).toHaveLength(1);
   });

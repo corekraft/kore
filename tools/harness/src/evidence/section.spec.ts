@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { inlineCode, renderOutput } from "./output.js";
+import { inlineCode, mermaid, renderOutput } from "./output.js";
 import {
   digestOf,
   hasDeclaration,
@@ -11,17 +11,70 @@ import {
 
 vi.mock("./output.js", () => ({
   inlineCode: vi.fn(),
+  mermaid: vi.fn(),
   renderOutput: vi.fn(),
 }));
 
 const HEAD = "0123456789abcdef0123456789abcdef01234567";
 const SKIPS =
-  "### Diagram\n\nSkipped: harness pr evidence does not draw the diagram yet (ADR 0195).\n\n### Proof\n\nSkipped: no `--test` was given, so harness pr evidence ran no test at the merge base (ADR 0195).\n";
+  "### Diagram\n\nSkipped: this profile needs no diagram, and none was given (ADR 0195).\n\n### Proof\n\nSkipped: no `--test` was given, so harness pr evidence ran no test at the merge base (ADR 0195).\n";
 
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(inlineCode).mockImplementation((text) => `<code ${text}>`);
   vi.mocked(renderOutput).mockImplementation((output) => `<output ${output}>`);
+  vi.mocked(mermaid).mockImplementation((text) => `<mermaid ${text}>`);
+});
+
+describe("renderSection writes the Diagram part as the writer supplied it", () => {
+  const DIAGRAM_TEXT = "graph TD\n  A --> B\n";
+
+  it("writes the Mermaid block as given, in place of the skip line", () => {
+    expect(
+      renderSection({
+        head: HEAD,
+        runs: [{ command: "npm test", code: 0, output: "ok\n" }],
+        diagram: DIAGRAM_TEXT,
+      }),
+    ).toContain(`### Diagram\n\n<mermaid ${DIAGRAM_TEXT}>\n\n### Proof`);
+    expect(mermaid).toHaveBeenCalledWith(DIAGRAM_TEXT);
+  });
+
+  it("writes the stated skip line a profile gives when no diagram is supplied", () => {
+    expect(
+      renderSection({
+        head: HEAD,
+        runs: [],
+        diagramSkip: "Skipped: no structure or flow changed.",
+      }),
+    ).toContain(
+      "### Diagram\n\nSkipped: no structure or flow changed.\n\n### Proof",
+    );
+    expect(mermaid).not.toHaveBeenCalled();
+  });
+});
+
+describe("renderSection writes the Proof part a decision or a live proof gives", () => {
+  const RUN = { command: "npm test", code: 0, output: "ok\n" };
+
+  it("names the brief the decision is made under, in place of the skip", () => {
+    expect(renderSection({ head: HEAD, runs: [RUN], brief: 2300 })).toContain(
+      "### Proof\n\nBrief: #2300, the decision this change is made under.\n",
+    );
+  });
+
+  it("writes the stated skip a live-proof profile gives, in place of the default", () => {
+    expect(
+      renderSection({
+        head: HEAD,
+        runs: [RUN],
+        proofSkip:
+          "Skipped: a live proof's outcome is recorded on kore-vps, not in this section (ADR 0194).",
+      }),
+    ).toContain(
+      "### Proof\n\nSkipped: a live proof's outcome is recorded on kore-vps, not in this section (ADR 0194).\n",
+    );
+  });
 });
 
 describe("renderSection writes the Evidence section of a pull request", () => {
@@ -60,7 +113,7 @@ describe("renderSection writes the Proof part from the named tests at the merge 
   const BASE = "fedcba9876543210fedcba9876543210fedcba98";
   const RUN = { command: "npm test", code: 0, output: "ok\n" };
   const DIAGRAM =
-    "### Diagram\n\nSkipped: harness pr evidence does not draw the diagram yet (ADR 0195).\n\n";
+    "### Diagram\n\nSkipped: this profile needs no diagram, and none was given (ADR 0195).\n\n";
 
   it("shows the test files applied, and each named test's verdict and output in place of the skip", () => {
     expect(
@@ -130,7 +183,7 @@ describe("renderSection says a named test that matched no test does not prove th
         },
       }),
     ).toBe(
-      `## Evidence\n\nHead: <code ${HEAD}>\n\n### Run\n\n<code npm test> exits 0\n\n<output ok\n>\n\n### Diagram\n\nSkipped: harness pr evidence does not draw the diagram yet (ADR 0195).\n\n### Proof\n\nNo test file changed, so each named test runs unchanged at the merge base <code fedcba9876543210fedcba9876543210fedcba98>.\n\n<code npx vitest run typo> exits 1 at the merge base <code fedcba9876543210fedcba9876543210fedcba98> and matched no test, so it does not prove the change.\n\n<output No test files found, exiting with code 1\n>\n`,
+      `## Evidence\n\nHead: <code ${HEAD}>\n\n### Run\n\n<code npm test> exits 0\n\n<output ok\n>\n\n### Diagram\n\nSkipped: this profile needs no diagram, and none was given (ADR 0195).\n\n### Proof\n\nNo test file changed, so each named test runs unchanged at the merge base <code fedcba9876543210fedcba9876543210fedcba98>.\n\n<code npx vitest run typo> exits 1 at the merge base <code fedcba9876543210fedcba9876543210fedcba98> and matched no test, so it does not prove the change.\n\n<output No test files found, exiting with code 1\n>\n`,
     );
   });
 });

@@ -106,6 +106,7 @@ export async function writeEvidenceFor(
   pr: number,
   commands: readonly string[],
   tests: readonly string[] = [],
+  diagram?: string,
 ): Promise<EvidenceResult> {
   const { deps } = context;
   if (commands.length === 0) {
@@ -127,6 +128,11 @@ export async function writeEvidenceFor(
     root,
     commands,
     tests,
+    ...(diagram === undefined
+      ? {}
+      : {
+          diagram: { path: diagram, read: (path) => deps.fs.readFile(path) },
+        }),
     sign: (body) => signedBody(deps.env, "pr evidence", withoutSender(body)),
   });
 }
@@ -136,19 +142,23 @@ export async function prEvidenceRun(context: CommandContext): Promise<number> {
   const { deps, json } = context;
   try {
     const pr = prNumber(context.operand, USAGE);
+    const flag = context.options["diagram"];
     const result = await writeEvidenceFor(
       context,
       pr,
       context.lists?.["run"] ?? [],
       context.lists?.["test"] ?? [],
+      typeof flag === "string" ? flag : undefined,
     );
     const failures = result.runs.filter((run) => run.code !== 0).length;
     const proven = result.proof?.runs ?? [];
+    const { profile } = result;
     deps.stdout(
       json
         ? `${JSON.stringify({
             pr,
             head: result.head,
+            profile: { name: profile.name, from: profile.from },
             runs: result.runs.map((run) => ({
               command: run.command,
               exit: run.code,
@@ -159,7 +169,7 @@ export async function prEvidenceRun(context: CommandContext): Promise<number> {
               verdict: run.verdict,
             })),
           })}\n`
-        : `Evidence written to PR #${pr} for head ${result.head.slice(0, 12)}: ${result.runs.length} run(s), ${failures} failed${result.proof ? `, ${proven.length} test(s) at the merge base` : ""}.\n`,
+        : `Evidence written to PR #${pr} for head ${result.head.slice(0, 12)}, profile ${profile.name} (from ${profile.from}): ${result.runs.length} run(s), ${failures} failed${result.proof ? `, ${proven.length} test(s) at the merge base` : ""}.\n`,
     );
     return failures === 0 ? 0 : 1;
   } catch (error) {
@@ -169,21 +179,23 @@ export async function prEvidenceRun(context: CommandContext): Promise<number> {
 
 const evidenceHelp: CommandHelp = {
   purpose:
-    "Runs each named command in a clean checkout of a pull request's head commit, then writes the Run part of the PR body's Evidence section: each command's exit code and its output, cut to its last 60 lines with the full output collapsed when it fits. Each named test runs in a clean checkout of the merge base of the head and the PR's base, with only the test files the PR changes applied from the head; the Proof part then shows each test's output and what it proves: a test that fails at the merge base proves the change, one that passes does not, and one that fails only on a missing import or module is not enough. The Diagram part is a skip line for now. Then it posts the kore/evidence commit status on the head commit, carrying a digest of the section, so a later edit or push is detectable: success when every command exits 0, failure otherwise.",
+    "Runs each named command in a clean checkout of a pull request's head commit, then writes the Run part of the PR body's Evidence section: each command's exit code and its output, cut to its last 60 lines with the full output collapsed when it fits. Each named test runs in a clean checkout of the merge base of the head and the PR's base, with only the test files the PR changes applied from the head; the Proof part then shows each test's output and what it proves: a test that fails at the merge base proves the change, one that passes does not, and one that fails only on a missing import or module is not enough. The evidence profile comes from the PR's one shape label, else its safety pattern, and is printed: a code profile needs a Diagram part, a Mermaid file given with --diagram and included as written, and a Proof part, at least one --test; a decision needs its brief, a Refs line in the body; a part a profile does not need is a stated skip line. A part the profile needs but the writer did not supply refuses, before anything runs, with the flag that supplies it. Then it posts the kore/evidence commit status on the head commit, carrying a digest of the section, so a later edit or push is detectable: success when every command exits 0, failure otherwise.",
   when: "When a pull request's head is pushed and its change should show what it does and which tests prove it, before the judge reads it.",
   whenNot:
     "When the PR's checks are needed: use pr checks. A command or test that reaches a cluster, such as kubectl, helm or kore local, is refused, because evidence runs locally and never on a cluster.",
   flags: {
     run: "One command to run in the clean checkout of the head, as a shell line. Repeatable: the commands run in the order given. Required.",
-    test: "One named test to run at the merge base with only the test files applied, as a shell line that runs it. Repeatable, in the order given. Optional: without one, the Proof part is a skip line.",
+    test: "One named test to run at the merge base with only the test files applied, as a shell line that runs it. Repeatable, in the order given. Required for a code profile; for other profiles, without one the Proof part is a stated skip line.",
+    diagram:
+      "A file holding the change's Mermaid diagram, included in the Diagram part as it is written and never parsed. Required for a code profile; for other profiles, without one the Diagram part is a stated skip line.",
   },
   operand: "The pull request number, such as 2192.",
   examples: [
     {
       command:
-        "harness pr evidence 2192 --run 'npx vitest run src/evidence/cluster.spec.ts'",
+        "harness pr evidence 2192 --run 'npx vitest run src/evidence/cluster.spec.ts' --diagram .kore/diagram.mmd --test 'npx vitest run src/evidence/cluster.spec.ts -t refuses'",
       shows:
-        "the PR body gains one Evidence section with the spec run's exit code and its output, the head commit it ran at, and the Diagram and Proof skip lines",
+        "the PR body gains one Evidence section with the spec run's exit code and its output, the head commit it ran at, the Mermaid diagram as written, and the named test's verdict at the merge base; the printed profile is the one the PR's shape label or safety pattern gives",
     },
     {
       command:
@@ -201,7 +213,7 @@ const evidenceHelp: CommandHelp = {
     {
       code: 1,
       meaning:
-        "refused before anything ran: no --run, a command or test that reaches a cluster or that the guard would block, a PR that cannot be read or has no Safety pattern line, a head that cannot be checked out, or a merge base this checkout cannot name. Refused before posting: a secret the scan finds, a scanner that cannot run, a body over GitHub's limit, or a gh edit that fails. A status post that fails after the body is written exits 1 and names the rerun. A command that exited non-zero is still posted, with a failure status, and the run exits 1.",
+        "refused before anything ran: no --run, a command or test that reaches a cluster or that the guard would block, a PR that cannot be read or has no Safety pattern line, two shape labels, a part its profile requires that was not supplied (a --diagram or a --test), a --diagram file that cannot be read or is empty, a head that cannot be checked out, or a merge base this checkout cannot name. Refused before posting: a secret the scan finds, a scanner that cannot run, a body over GitHub's limit, or a gh edit that fails. A status post that fails after the body is written exits 1 and names the rerun. A command that exited non-zero is still posted, with a failure status, and the run exits 1.",
     },
   ],
   effects: {
@@ -216,7 +228,7 @@ export const prEvidenceCommand: Command = {
   summary:
     "Runs named commands at a pull request's head, and named tests at its merge base, in clean checkouts, and writes their output into the PR's Evidence section.",
   operand: "pr",
-  options: { run: "list", test: "list" },
+  options: { run: "list", test: "list", diagram: "string" },
   help: evidenceHelp,
   run: prEvidenceRun,
 };

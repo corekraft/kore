@@ -9,6 +9,12 @@ vi.mock("./pr-evidence-command.js", () => ({
 }));
 
 const URL = "https://github.com/corekraft/kore/pull/2203";
+const PROFILE = {
+  name: "code",
+  from: "safety pattern no-behaviour-change",
+  diagram: true,
+  proof: "tests",
+} as const;
 const context = {} as CommandContext;
 
 beforeEach(() => {
@@ -19,6 +25,7 @@ describe("pr open runs pr evidence for the PR it just opened", () => {
   it("runs the --run commands for the PR number in the URL gh printed", async () => {
     vi.mocked(writeEvidenceFor).mockResolvedValue({
       head: "abc",
+      profile: PROFILE,
       runs: [{ command: "npm test", code: 0, output: "ok\n" }],
     });
     await evidenceAfterOpen(context, URL, ["npm test"]);
@@ -28,6 +35,7 @@ describe("pr open runs pr evidence for the PR it just opened", () => {
   it("reports no warning when every command exits 0", async () => {
     vi.mocked(writeEvidenceFor).mockResolvedValue({
       head: "abc",
+      profile: PROFILE,
       runs: [{ command: "npm test", code: 0, output: "ok\n" }],
     });
     expect(await evidenceAfterOpen(context, URL, ["npm test"])).toEqual([]);
@@ -36,6 +44,7 @@ describe("pr open runs pr evidence for the PR it just opened", () => {
   it("reports a failed command as a warning, and never throws over it", async () => {
     vi.mocked(writeEvidenceFor).mockResolvedValue({
       head: "abc",
+      profile: PROFILE,
       runs: [{ command: "npm run lint", code: 1, output: "bad\n" }],
     });
     const warnings = await evidenceAfterOpen(context, URL, ["npm run lint"]);
