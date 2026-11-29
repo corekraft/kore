@@ -14,13 +14,12 @@ import type { EventInput } from "./schema.js";
 
 import {
   DAY_MS,
-  LIMIT,
   asRecord,
   count,
   json,
-  list,
   pages,
   when,
+  type Raw,
 } from "./github-gh.js";
 import { fromActions } from "./github-owner-actions.js";
 import { decisionIssues, fromOverturns } from "./github-overturns.js";
@@ -30,6 +29,13 @@ const WORKFLOWS = [
   { file: "check.yml", kind: "ci.main", branch: "main", event: "push" },
   { file: "nightly.yml", kind: "ci.nightly", event: "schedule" },
 ] as const;
+
+type Workflow = (typeof WORKFLOWS)[number];
+
+/** The runs the runs API lists in one page: the most it returns. */
+const RUN_PAGE = 100;
+/** A workflow's runs are read this many pages deep, newest first; a window that holds more is refused. */
+const MAX_RUN_PAGES = 20;
 
 /** Success is a pass; every other conclusion (failure, timed out, cancelled, never started) counts against. */
 function outcomeOf(conclusion: unknown): "success" | "failure" | undefined {
@@ -61,47 +67,84 @@ async function firstAttempt(
     : { conclusion: raw["conclusion"], at: raw["updated_at"] };
 }
 
+/** One page of a workflow's completed runs created since `since`, newest first: its runs, and the total the listing counts. */
+async function runsPage(
+  runner: Runner,
+  repo: string,
+  workflow: Workflow,
+  since: string | undefined,
+  page: number,
+): Promise<{ runs: Raw[]; total: number | undefined } | string> {
+  const query = new URLSearchParams({
+    per_page: String(RUN_PAGE),
+    page: String(page),
+    status: "completed",
+    event: workflow.event,
+    ...("branch" in workflow ? { branch: workflow.branch } : {}),
+    ...(since === undefined ? {} : { created: `>=${since}` }),
+  });
+  const got = await json(runner, `${workflow.file} runs`, [
+    "api",
+    `repos/${repo}/actions/workflows/${workflow.file}/runs?${query}`,
+  ]);
+  if (typeof got === "string") {
+    return got;
+  }
+  const answer = asRecord(got);
+  const listing = answer["workflow_runs"];
+  if (!Array.isArray(listing)) {
+    return `gh ${workflow.file} runs did not print a run list; the gh version may have changed its output.`;
+  }
+  return {
+    runs: listing.map(asRecord),
+    total: count(answer["total_count"]),
+  };
+}
+
+/** Every completed run of a workflow in the window, newest first, or the message of what failed. */
+async function workflowRuns(
+  runner: Runner,
+  repo: string,
+  workflow: Workflow,
+  since: string | undefined,
+): Promise<Raw[] | string> {
+  const all: Raw[] = [];
+  for (let page = 1; page <= MAX_RUN_PAGES; page++) {
+    const got = await runsPage(runner, repo, workflow, since, page);
+    if (typeof got === "string") {
+      return got;
+    }
+    all.push(...got.runs);
+    if (
+      got.runs.length < RUN_PAGE ||
+      (got.total !== undefined && all.length >= got.total)
+    ) {
+      return all;
+    }
+  }
+  return `The ${workflow.file} run listing has more than ${MAX_RUN_PAGES * RUN_PAGE} runs in this window, the most one poll reads, so some may be missing. Pass --since with a later time, or raise MAX_RUN_PAGES in github-signals.ts.`;
+}
+
 async function fromRuns(
   runner: Runner,
   repo: string,
   known: Known,
 ): Promise<EventInput[] | string> {
   const out: EventInput[] = [];
-  for (const { file, kind, ...rest } of WORKFLOWS) {
-    const runs = await list(runner, "run list", [
-      "run",
-      "list",
-      "--repo",
-      repo,
-      "--workflow",
-      file,
-      ...("branch" in rest ? ["--branch", rest.branch] : []),
-      "--event",
-      rest.event,
-      "--status",
-      "completed",
-      "--limit",
-      String(LIMIT),
-      ...(known.since === undefined
-        ? []
-        : ["--created", `>=${known.since.slice(0, 10)}`]),
-      "--json",
-      "databaseId,conclusion,updatedAt,attempt",
-    ]);
+  for (const workflow of WORKFLOWS) {
+    const { kind } = workflow;
+    const runs = await workflowRuns(runner, repo, workflow, known.since);
     if (typeof runs === "string") {
       return runs;
     }
-    if (runs.length >= LIMIT) {
-      return `gh returned ${LIMIT} ${file} runs, the most one poll lists, so some may be missing. Pass --since with a later time.`;
-    }
     for (const raw of runs) {
-      const id = count(raw["databaseId"]);
+      const id = count(raw["id"]);
       if (id === undefined || known.have.has(`github:${kind}:${id}`)) {
         continue;
       }
       let conclusion = raw["conclusion"];
-      let at = raw["updatedAt"];
-      if ((count(raw["attempt"]) ?? 1) > 1) {
+      let at = raw["updated_at"];
+      if ((count(raw["run_attempt"]) ?? 1) > 1) {
         const first = await firstAttempt(runner, repo, id);
         if (typeof first === "string") {
           return first;

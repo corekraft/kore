@@ -9,20 +9,19 @@ import {
 } from "./ledger-support.js";
 import { heldLock } from "./github-poll-support.js";
 import {
-  CHECK_LIST,
-  CI_RECORDS,
-  NIGHTLY_LIST,
   OWNER,
   OWNER_ACTIONS,
   REPO,
   REVERT_COMMITS,
-  RUN_LIMIT,
   T,
+  checkPage,
   defaultSignals,
+  listedPaths,
+  run,
   runs,
   signal,
 } from "./github-signals-support.js";
-import { json, list, pages } from "./github-gh.js";
+import { json, pages } from "./github-gh.js";
 import { fromActions } from "./github-owner-actions.js";
 import { acquire } from "./poll-lock.js";
 import { pollSignals } from "./github-signals.js";
@@ -30,15 +29,17 @@ import { pollSignals } from "./github-signals.js";
 // Factories, not automocks: an automock loads the real module, which the budget charges to each test.
 vi.mock("./github-gh.js", () => ({
   DAY_MS: 86_400_000,
-  LIMIT: 200,
   asRecord: vi.fn(),
   count: vi.fn(),
   json: vi.fn(),
-  list: vi.fn(),
   pages: vi.fn(),
   when: vi.fn(),
 }));
 vi.mock("./github-owner-actions.js", () => ({ fromActions: vi.fn() }));
+vi.mock("./github-overturns.js", () => ({
+  decisionIssues: vi.fn(),
+  fromOverturns: vi.fn(),
+}));
 vi.mock("./poll-lock.js", () => ({ acquire: vi.fn() }));
 
 /** One poll over fakes, holding the given recorded events; `since` only when the test gives one. */
@@ -79,7 +80,7 @@ describe("pollSignals: the lock", () => {
     const { poll } = setup();
     vi.mocked(acquire).mockResolvedValue({ ok: false, message: "held" });
     expect(await poll()).toEqual({ ok: false, message: "held" });
-    expect(vi.mocked(list)).not.toHaveBeenCalled();
+    expect(vi.mocked(json)).not.toHaveBeenCalled();
     expect(vi.mocked(pages)).not.toHaveBeenCalled();
   });
 
@@ -97,7 +98,7 @@ describe("pollSignals: where it starts", () => {
   it("starts a day before now when nothing is recorded, so the first poll never lists every run", async () => {
     const { runner, poll } = setup();
     await poll();
-    expect(vi.mocked(list).mock.calls[0]?.[2]).toContain(">=2026-01-01");
+    expect(listedPaths()[0]).toBe(checkPage(1));
     expect(vi.mocked(fromActions).mock.calls).toEqual([
       [runner, REPO, OWNER, "2026-01-01T03:00:00Z"],
     ]);
@@ -117,8 +118,17 @@ describe("pollSignals: where it starts", () => {
       signal("issue.opened", "github:issue.opened:2", "2026-03-01T00:00:00Z"),
     ]);
     await poll();
-    expect(vi.mocked(list).mock.calls[0]?.[2]).toContain(">=2026-02-09");
     expect(vi.mocked(pages).mock.calls[0]?.[3]).toBe("2026-02-09T12:00:00Z");
+  });
+
+  it("passes the window start to the created filter as its full timestamp, not its date", async () => {
+    const { poll } = setup([
+      signal("ci.main", "github:ci.main:1", "2026-02-10T12:00:00.000Z"),
+    ]);
+    await poll();
+    expect(listedPaths()[0]).toBe(
+      "repos/corekraft/kore/actions/workflows/check.yml/runs?per_page=100&page=1&status=completed&event=push&branch=main&created=%3E%3D2026-02-09T12%3A00%3A00Z",
+    );
   });
 
   it("uses --since when it reaches back further than that", async () => {
@@ -130,90 +140,6 @@ describe("pollSignals: where it starts", () => {
     expect(vi.mocked(fromActions).mock.calls[0]?.[3]).toBe(
       "2026-01-01T00:00:00Z",
     );
-  });
-});
-
-describe("pollSignals: CI runs, listed", () => {
-  it("lists check runs on main by push, and nightly runs by schedule", async () => {
-    const { poll } = setup();
-    await poll();
-    expect(vi.mocked(list).mock.calls.map((c) => c[2])).toEqual([
-      CHECK_LIST,
-      NIGHTLY_LIST,
-    ]);
-  });
-
-  it("drops a run with no conclusion yet", async () => {
-    const { fake, poll } = setup();
-    runs([{ databaseId: 7, conclusion: "", updatedAt: T, attempt: 1 }]);
-    await poll();
-    expect(fake.record).not.toHaveBeenCalled();
-  });
-
-  it("refuses a full run listing, since some runs may be missing", async () => {
-    const { poll } = setup();
-    runs(Array.from({ length: RUN_LIMIT }, (_, i) => ({ databaseId: i + 1 })));
-    expect(await poll()).toEqual({
-      ok: false,
-      message:
-        "gh returned 200 check.yml runs, the most one poll lists, so some may be missing. Pass --since with a later time.",
-    });
-  });
-
-  it("returns the message of a run listing that failed", async () => {
-    const { poll } = setup();
-    vi.mocked(list).mockResolvedValue("gh run list failed");
-    expect(await poll()).toEqual({ ok: false, message: "gh run list failed" });
-  });
-});
-
-describe("pollSignals: CI runs, judged", () => {
-  it("records a passing run as success, and any other conclusion as failure", async () => {
-    const { fake, poll } = setup();
-    runs([
-      { databaseId: 7, conclusion: "success", updatedAt: T, attempt: 1 },
-      { databaseId: 8, conclusion: "timed_out", updatedAt: T, attempt: 1 },
-    ]);
-    await poll();
-    expect(fake.record.mock.calls.map((c) => c[0])).toEqual(CI_RECORDS);
-  });
-
-  it("judges a re-run by its first attempt, so a failure re-run to success still counts", async () => {
-    const { fake, poll } = setup();
-    runs([{ databaseId: 9, conclusion: "success", updatedAt: T, attempt: 2 }]);
-    vi.mocked(json).mockResolvedValue({
-      conclusion: "failure",
-      updated_at: "2026-02-10T11:00:00Z",
-    });
-    await poll();
-    expect(vi.mocked(json).mock.calls[0]?.[2]).toEqual([
-      "api",
-      "repos/corekraft/kore/actions/runs/9/attempts/1",
-    ]);
-    expect(fake.record.mock.calls[0]?.[0]).toMatchObject({
-      id: "github:ci.main:9",
-      occurredAt: "2026-02-10T11:00:00Z",
-      outcome: "failure",
-    });
-  });
-
-  it("does not look at a run it already holds", async () => {
-    const { fake, poll } = setup([
-      signal("ci.main", "github:ci.main:7", `${T}.000Z`),
-    ]);
-    runs([{ databaseId: 7, conclusion: "success", updatedAt: T, attempt: 1 }]);
-    await poll();
-    expect(fake.record).not.toHaveBeenCalled();
-  });
-
-  it("returns the message when a first attempt cannot be read", async () => {
-    const { poll } = setup();
-    runs([{ databaseId: 9, conclusion: "success", updatedAt: T, attempt: 2 }]);
-    vi.mocked(json).mockResolvedValue("gh api run attempt failed");
-    expect(await poll()).toEqual({
-      ok: false,
-      message: "gh api run attempt failed",
-    });
   });
 });
 
@@ -281,14 +207,7 @@ describe("pollSignals: recording", () => {
       signal("owner.action", "github:owner.action:comment:5", `${T}.000Z`),
     ]);
     vi.mocked(fromActions).mockResolvedValue(OWNER_ACTIONS);
-    runs([
-      {
-        databaseId: 3,
-        conclusion: "success",
-        updatedAt: "2026-02-09T00:00:00Z",
-        attempt: 1,
-      },
-    ]);
+    runs([{ ...run(3, "success"), updated_at: "2026-02-09T00:00:00Z" }]);
     const result = await poll();
     expect(result).toMatchObject({ ok: true, recorded: 2 });
     expect(fake.record.mock.calls.map((c) => c[0].id)).toEqual([
@@ -299,7 +218,7 @@ describe("pollSignals: recording", () => {
 
   it("stops at the first record the ledger refuses, and returns its message", async () => {
     const { fake, poll } = setup();
-    runs([{ databaseId: 7, conclusion: "success", updatedAt: T, attempt: 1 }]);
+    runs([run(7, "success")]);
     fake.record.mockResolvedValue({ ok: false, field: "kind", message: "no" });
     expect(await poll()).toEqual({ ok: false, message: "no" });
     expect(fake.record).toHaveBeenCalledTimes(1);
