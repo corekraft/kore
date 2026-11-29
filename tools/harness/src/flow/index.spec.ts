@@ -26,6 +26,7 @@ describe("flow barrel", () => {
         "REPORT_VERSION",
         "STAGES",
         "buildReport",
+        "capabilityRung",
         "constraintOf",
         "flowMetricNames",
         "ownerDecisionWaits",

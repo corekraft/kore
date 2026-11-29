@@ -27,6 +27,16 @@ export {
   type DecisionBrief,
   type MissingField,
 } from "./brief.js";
+export {
+  DIGEST_LINE_CAP,
+  renderTwoWayDigest,
+  type DigestCount,
+  type DigestItem,
+  type DigestKind,
+  type DigestMark,
+  type DigestModel,
+  type TwoWayDigest,
+} from "./two-way-digest-render.js";
 export { spliceBlocks, type IssueBlock } from "./issue-blocks.js";
 export {
   writeIssueBlocks,
