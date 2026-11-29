@@ -8,14 +8,14 @@ Record of the backfill that issue #2353 asked for. Each open issue outside #2154
 - **Files.** The section lists the paths the body names, or the directory the ticket would change, and reads `none in the repo` where no repository file changes. A section is added before `## Edges` when the body has one, else at the end.
 - **Never changed:** `product-*`, the triage labels (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`) and `paused`.
 - **Skipped on purpose:** spec parents (`spec`), which keep their own convention; idea mirrors, whose body `harness idea sync` renders and nothing edits by hand (ADR 0079); and the issues under #2154's sub-issues.
-- **Concept rollups and grilling sources** (the `concept` label, and the issues filed for a grilling session) are ready-to-grill decisions, not buildable tickets. They take `shape:decision` with `none in the repo`. This is a judgement for the owner to confirm: the brief exempted only specs and ideas.
+- **Concept rollups and grilling sources** are exempt, like spec parents. The advisor ruled this on #2353 (comment 7258781912): they are containers, not decisions anyone is asked to make, and an open `shape:decision` with no brief would fail `plan graph-check`. Their `shape:decision` labels and `## Files` sections added by the first run were reverted; their bodies are otherwise as they were.
 - The legacy `live-proof` label is not a shape and stays where it is; those tickets also got `shape:live-proof` (or the shape their body states).
 
 ## Totals
 
 - Open issues: 360. Under #2154's sub-issues (out of scope): 24 open.
-- Outside #2154: 336, of which spec parents 37, idea mirrors 8, concept rollups and grilling sources 9, and 294 tickets this record covers.
-- Tickets changed: 270 (shape label and Files 180; shape label only 78; Files only 12). Done: 270; not done: 0.
+- Outside #2154: 336, of which spec parents 37, idea mirrors 8, concept rollups and grilling sources 10, and 294 tickets this record covers.
+- Tickets changed: 260 (shape label and Files 170; shape label only 78; Files only 12). Done: 260; not done: 0.
 - Already compliant, unchanged: 24.
 
 ## Changed tickets
@@ -24,10 +24,8 @@ Record of the backfill that issue #2353 asked for. Each open issue outside #2154
 | ----- | ----------------- | ------------------- | ------ | ---------------------------------------------------------------------------------------------------- |
 | #225  | shape:live-proof  | yes                 | done   | Live proof of the closed loop                                                                        |
 | #626  | shape:dev-tooling | yes                 | done   | Record the host-pressure baseline in plan 12                                                         |
-| #994  | shape:decision    | yes                 | done   | Haiku writers' real cost against Sonnet, with rework, and how to cut it                              |
 | #1016 | shape:dev-tooling | yes                 | done   | Cut the main session's cost: a Haiku tick that compacts early and keeps its state in a file          |
 | #1020 | shape:dev-tooling | yes                 | done   | Record the writer-tier window's result as the idea's outcome for the owner's decision                |
-| #1021 | shape:decision    | yes                 | done   | Haiku writers' PRs fail review three times as often as Sonnet's: why, and what cuts it               |
 | #1122 | shape:decision    | yes                 | done   | Adopt four CNCF projects: OBI, kube-burner, OpenFGA and Microcks                                     |
 | #1133 | shape:live-proof  | yes                 | done   | Decide kube-burner or a kubectl script for a pod-startup figure, then run it live once               |
 | #1134 | shape:contract    | yes                 | done   | Check the unverified OBI facts and write the OBI ADR                                                 |
@@ -75,14 +73,6 @@ Record of the backfill that issue #2353 asked for. Each open issue outside #2154
 | #1248 | shape:live-proof  | yes                 | done   | Run the negative test between two Service namespaces live and record the outcome                     |
 | #1358 | shape:live-proof  | yes                 | done   | Prove Backstage and Keycloak by name once the portal runs                                            |
 | #1404 | shape:impl        | yes                 | done   | Deliver kore onto the vps environment                                                                |
-| #1479 | shape:decision    | yes                 | done   | Platform v1, concept 1: VPS v1 activation, the flag lifecycle, and delivering the platform itself to |
-| #1480 | shape:decision    | yes                 | done   | Platform v1, concept 2: Change safety, runtime defaults and single-node capacity                     |
-| #1481 | shape:decision    | yes                 | done   | Platform v1, concept 3: Backup, restore and recovery of the box                                      |
-| #1482 | shape:decision    | yes                 | done   | Platform v1, concept 4: Ingress, gateway policies and hostname claims                                |
-| #1483 | shape:decision    | yes                 | done   | Platform v1, concept 5: DNS and the domain on Cloudflare                                             |
-| #1484 | shape:decision    | yes                 | done   | Platform v1, concept 6: App model: repositories, the app record, tenancy layout and app secrets      |
-| #1485 | shape:decision    | yes                 | done   | Platform v1, concept 7: App delivery, judgment and activation                                        |
-| #1486 | shape:decision    | yes                 | done   | Platform v1, concept 8: Observability as the evidence for activation                                 |
 | #1493 | shape:dev-tooling | yes                 | done   | The flag audit reports every true vps flag with no live-run outcome, and a guardrail request asks to |
 | #1500 | shape:impl        | yes                 | done   | k3s upgrades run only inside a maintenance window held as repository data, one minor at a time, afte |
 | #1504 | shape:activation  | yes                 | done   | Prove and activate every applicable vps flag, one per run, in prerequisite order                     |
@@ -326,8 +316,9 @@ Record of the backfill that issue #2353 asked for. Each open issue outside #2154
 
 - **Spec parents** (37, the `spec` label): #615, #806, #818, #998, #1105, #1128, #1129, #1130, #1131, #1149, #1150, #1151, #1172, #1173, #1174, #1175, #1176, #1194, #1195, #1230, #1231, #1232, #1233, #1234, #1356, #1489, #1510, #1511, #1527, #1561, #1610, #1611, #1612, #2154, #2156, #2157, #2222.
 - **Idea mirrors** (8, body rendered by `harness idea sync`): #804, #1988, #1989, #2019, #2020, #2021, #2022, #2023.
+- **Concept rollups and grilling sources** (10, exempt like spec parents per the advisor ruling on #2353, comment 7258781912): #994, #1021, #1479, #1480, #1481, #1482, #1483, #1484, #1485, #1486. #1483 carries no `concept` label; it is exempt as a grilling source, and the label is not added.
 - **Under #2154's sub-issues** (24, out of scope): #2182, #2204, #2213, #2218, #2219, #2220, #2221, #2224, #2225, #2226, #2229, #2230, #2231, #2232, #2233, #2234, #2235, #2238, #2352, #2353, #2449, #2455, #2483, #2486.
 
-## Open owner decision
+## Open question
 
-- Concept rollups and grilling sources (9: #994, #1021, #1479, #1480, #1481, #1482, #1484, #1485, #1486) were given `shape:decision` with `none in the repo`. If the owner wants them left unshaped, or shaped as a rollup, reverse those labels and sections.
+- Four grilling sources filed for a grilling session, #1122, #1146, #1171 and #1221, are not named in the ruling. They keep the `shape:decision` label and `none in the repo` Files section from the first run. Whether they are exempt the same way is open.
