@@ -634,7 +634,7 @@ No step here needs a live run; every check runs locally.
       item or argues for a permanent "never" goes to the owner, in one batched
       brief. Moving owned code between two merged charters is architecture.
       One charter ticket per domain, 24 with the dormant ones (#2287 to #2302,
-      #2332 to #2339). Charters merged so far: App flags (#2497, #2289), App release pipeline (#2501, #2288), Database change safety (#2507, #2291) and Mesh and network security (#2510, #2302). The batched owner brief is #2306.
+      #2332 to #2339). Charters merged so far: App flags (#2497, #2289), App release pipeline (#2501, #2288), Database change safety (#2507, #2291), Mesh and network security (#2510, #2302) and Kore CLI (#2523, #2338). The batched owner brief is #2306.
 - [x] `CAPABILITIES.md` front matter is JSON-compatible YAML: a
       `capabilities:` list of `id` (unique across domains), `title`, `status`
       (`decided`, `contract`, `built`, `proven`, `live`), `flag` (or `none`
@@ -739,7 +739,7 @@ from main by its script, never rebased by hand, and lands through
       normal, and capabilities take their product's value. `plan ranking record`
       writes the file once #2224 posts the item.
       The ranking file contract and schema check merged (#2387, #2223);
-      `plan ranking ask` is #2224 and `plan ranking record` #2225.
+      `plan ranking ask` merged (#2525, #2224); `plan ranking record` is #2225.
       `lanes-ready` computes class and score from the product ranking, merged
       (#2402, #2227).
 - [ ] Each product has a standing lead only while it has ready work. Its
@@ -747,7 +747,7 @@ from main by its script, never rebased by hand, and lands through
       domain's documents; expertise lives in the documents. (#2352)
 - [ ] The flow limits are enforced, and landing goes through a merge queue. Flow
       limits reported by `lanes-ready` in audit merged (#2492, #2228); the merge queue
-      planner #2229 and `queue merge` #2230.
+      planner merged (#2540, #2229); `queue merge` is #2230.
 - [ ] The CI `check` runs fast on each pull request (typecheck, lint, related tests) and the full suites and coverage once per landing, dispatched by `queue merge` for the head commit (owner, 2026-11-28, PR #2237; #2238).
 - [ ] Live proofs move to kore-vps, rehearsed locally first, top cross-domain products first,
       two or three flags per bring-up. The off-render comparison and rehearsal
@@ -788,7 +788,7 @@ that needs no kore-vps run. The owner's only touch is the last item.
       live proof shows its recorded outcome; a decision links its brief; a
       docs-only change shows `kb-check` and states its diagram skip unless it
       changes a structure or a flow. Profile selection merged in #2380. The docs-only profile, a `kb-check` Run and a stated Diagram skip, merged (#2477, #2405).
-- [ ] A new `pr evidence` harness command makes the section locally for the head commit. It
+- [x] A new `pr evidence` harness command makes the section locally for the head commit. It
       runs the commands the writer names (`--run`, repeatable) itself in a
       clean checkout of the head, refusing any that reaches a cluster or that
       the guard would refuse; cuts each output to its last 60 lines, with the
@@ -803,7 +803,7 @@ that needs no kore-vps run. The owner's only touch is the last item.
       are run at the merge base with `--test` (#2362, #2195); the profile
       choice and the Diagram part or its stated skip merged (#2380, #2197);
       the end-to-end integration test merged (#2460, #2201); the contract
-      render merged (#2491, #2198); the live-proof Proof part merged (#2519, #2199).
+      render merged (#2491, #2198); the live-proof Proof part merged (#2519, #2199). All its tickets are closed.
 - [x] `pr open` runs `pr evidence` after the first push, and `pr check`
       reports missing or stale evidence after every push, as a warning while
       in audit. Pull requests open before the tool lands are not backfilled.
