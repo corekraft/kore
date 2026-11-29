@@ -299,7 +299,7 @@ the rest once the form and the role definitions merge.
       any later overturned or reverted, each linking its evidence (the pull
       request until Step 7). It keeps to about 50 lines with counts by product
       and pattern; a read-only `decision two-way-digest --since <date>
-    [--json]` renders any window. It never truncates silently and sends no
+  [--json]` renders any window. It never truncates silently and sends no
       notification.
 - [ ] A new `decision default` harness command closes each two-way decision
       whose date passed with no owner reply, after re-checking it against
@@ -473,9 +473,9 @@ makes evidence the reason a two-way door can merge without the owner.
 
 ## Next
 
-**Accepted (2026-11-28).** ADRs 0190 to 0195 were accepted on the merge of
-#2130. Each step is being grilled into a spec and tickets; Step 2 is grilled. Then Step 1 (measurement) and
-Step 4 (context map and domain charters) start in parallel.
+**Accepted (2026-11-28).** The owner merged #2130 and accepted ADRs 0190 to 0195. Each topic was grilled into a spec with tickets for the plan 18 lanes on
+kore-agents: measure (Steps 1 and 7, #2156), graph (Steps 3 and 6, #2154),
+domains (Steps 4 and 5, #2157) and decide (Step 2).
 
 ## Done When
 
