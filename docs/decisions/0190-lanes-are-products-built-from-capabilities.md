@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 summary: The factory runs one lane per product: a domain product is a domain found by grouping capabilities, and a cross-domain product owns only the integration of the domains it needs.
 date: 2026-11-28
 last-verified: 2026-11-28

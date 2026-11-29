@@ -411,10 +411,10 @@ makes evidence the reason a two-way door can merge without the owner.
 
 ## Next
 
-**Proposed (2026-11-28).** Nothing is built or moved. Every open decision is
-answered. First action: the owner reviews ADRs 0190 to 0195 in this pull
-request; they become accepted when it merges. Then Step 1 (measurement) and
-Step 4 (context map and domain charters) start in parallel.
+**Accepted (2026-11-28).** The owner merged #2130 and accepted ADRs 0190 to
+0195. Each topic was grilled into a spec with tickets for the plan 18 lanes on
+kore-agents: measure (Steps 1 and 7, #2156), graph (Steps 3 and 6, #2154),
+domains (Steps 4 and 5, #2157) and decide (Step 2).
 
 ## Done When
 

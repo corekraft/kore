@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 summary: Refines ADR 0188: live proofs run on kore-vps away from the agents' load, rehearsed locally first (never live), two or three flags per bring-up, with proof slots and activation going first to the top-ranked outcomes.
 date: 2026-11-28
 last-verified: 2026-11-28
