@@ -1462,6 +1462,17 @@ must start in audit. That item starts in audit mode, so today it is reported
 under `audited`, and a person turns it on with the same request and activate
 steps.
 
+The judge's `judge-evidence` item ([ADR 0195](../decisions/0195-every-pull-request-carries-evidence-tied-to-its-head-commit.md))
+would refuse a pull request whose change evidence is missing, stale, or does not
+match its profile: a code profile whose Evidence section skips its Diagram or
+its named tests, or a decision that names no brief. It starts in audit mode, so
+it never changes the verdict. Each would-refuse is an `evidence.would-refuse`
+ledger event naming the pull request, its head commit and every reason, and a
+verdict that passes with the evidence missing is also an
+`evidence.would-pass-missing` event; a rerun at the same head writes neither
+again. A failed evidence read is an `evidence-unreadable` reason, never an
+error that stops the judge. `pr check` shows the same findings as audit items.
+
 ## Guard replay
 
 `harness guardrail replay` (`harness guardrail replay --help` names its options) lists the recorded Bash, Read, Write and

@@ -34,6 +34,7 @@ describe("plan barrel", () => {
       "checkGraph",
       "listItemSpans",
       "listItems",
+      "longestChain",
       "nextBlocks",
       "nextStep",
       "openCounts",

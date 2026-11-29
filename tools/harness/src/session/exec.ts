@@ -6,12 +6,15 @@ import { isInheritedFromCore } from "../terminal/index.js";
 import { readRoleAgent } from "./exec-agent.js";
 import { hasIdentity, roleToken } from "./role-token.js";
 
-/** One session's launch: the role, its model and effort, and the brief that is claude's first prompt. */
+/**
+ * One session's launch: the role, its model and effort, and the brief that is claude's first prompt. A held launch
+ * has no brief: claude starts with no first prompt, and the spawn sends the brief once the pane's model is verified.
+ */
 export interface LaunchInput {
   readonly role: string;
   readonly model: string;
   readonly effort: string;
-  readonly brief: string;
+  readonly brief?: string;
 }
 
 /** The claude flags this wrapper passes. Each must appear in `claude --help`, or the wrapper refuses to start. */
@@ -209,7 +212,7 @@ export async function launchClaude(
       "user",
       "--settings",
       join(main, ".claude", "settings.json"),
-      input.brief,
+      ...(input.brief === undefined ? [] : [input.brief]),
     ],
     {
       env: {
@@ -230,11 +233,19 @@ export async function launchClaude(
 const USAGE =
   "session exec needs --role, --model and --effort, and one brief operand. Rerun with all of them.\n";
 
+const HOLD_USAGE =
+  "session exec --hold takes no brief operand: the brief is sent to the pane once its model is verified. Rerun without the operand, or without --hold.\n";
+
 export const execCommand: Command = {
   summary:
-    "start one role's claude session as the wrapper for an hc terminal (`session exec --role <role> --model <model> --effort <effort> <brief>`): run from the main checkout's bundle only, it reads the role's agent definition from the main checkout as --agents, checks that `claude --help` names every flag it passes and that claude is at least 2.1.330, mints the role's token from the identity store with any inherited GitHub token and any variable an hc terminal inherits from its core scrubbed, and runs claude in place with Code Mode off, the fixed argv and the brief as its first prompt",
+    "start one role's claude session as the wrapper for an hc terminal (`session exec --role <role> --model <model> --effort <effort> <brief>`, or with --hold and no brief): run from the main checkout's bundle only, it reads the role's agent definition from the main checkout as --agents, checks that `claude --help` names every flag it passes and that claude is at least 2.1.330, mints the role's token from the identity store with any inherited GitHub token and any variable an hc terminal inherits from its core scrubbed, and runs claude in place with Code Mode off, the fixed argv and the brief as its first prompt, or with no first prompt when held",
   operand: "brief",
-  options: { role: "string", model: "string", effort: "string" },
+  options: {
+    role: "string",
+    model: "string",
+    effort: "string",
+    hold: "boolean",
+  },
   help: {
     purpose:
       "Starts one role's claude session as the wrapper for an hc terminal. It reads the role's agent definition from the main checkout's .claude/agents/<role>.md and passes it as --agents, since --setting-sources user loads no project agent; a role with no definition, or one with no description, is refused. It checks that the installed claude names every flag the wrapper passes and is at least 2.1.330, the oldest that turns Code Mode off with CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=0, and mints the role's GitHub token from the main checkout's identity store with any inherited GitHub token and any variable an hc terminal inherits from its core scrubbed, and runs claude with Code Mode off (CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=0), the fixed argv and the brief as its first prompt.",
@@ -247,9 +258,10 @@ export const execCommand: Command = {
         "The claude model the session runs on, passed as --model; required.",
       effort:
         "The effort level the session runs at, passed as --effort, such as medium or high; required.",
+      hold: "Starts claude with no first prompt, so the pane idles until the brief is sent to it: session spawn does this for a researcher or challenger, sends the brief once the pane's model is verified, and refuses a drifted one before the brief. Takes no brief operand.",
     },
     operand:
-      "The brief claude receives as its first prompt; one non-empty argument, quoted when it has spaces.",
+      "The brief claude receives as its first prompt; one non-empty argument, quoted when it has spaces. Omitted with --hold.",
     examples: [
       {
         command:
@@ -273,7 +285,7 @@ export const execCommand: Command = {
       {
         code: 1,
         meaning:
-          "refused before claude started: a flag or the brief is missing, the bundle is not the main checkout's, claude is absent, lacks a flag the wrapper passes, is older than 2.1.330 or reports no version, or the role's token could not be minted; stderr names the fix",
+          "refused before claude started: a flag is missing, the brief is missing or given with --hold, the bundle is not the main checkout's, claude is absent, lacks a flag the wrapper passes, is older than 2.1.330 or reports no version, or the role's token could not be minted; stderr names the fix",
       },
     ],
     effects: {
@@ -284,15 +296,24 @@ export const execCommand: Command = {
     seeAlso: ["session spawn", "session tier", "session check"],
   },
   async run({ options, operand, deps }) {
-    const { role, model, effort } = options;
+    const { role, model, effort, hold } = options;
     if (
       typeof role !== "string" ||
       role === "" ||
       typeof model !== "string" ||
-      typeof effort !== "string" ||
-      operand === undefined ||
-      operand === ""
+      typeof effort !== "string"
     ) {
+      deps.stderr(USAGE);
+      return 1;
+    }
+    if (hold === true) {
+      if (operand !== undefined) {
+        deps.stderr(HOLD_USAGE);
+        return 1;
+      }
+      return await launchClaude(deps, { role, model, effort });
+    }
+    if (operand === undefined || operand === "") {
       deps.stderr(USAGE);
       return 1;
     }
