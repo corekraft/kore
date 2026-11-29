@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import type { CliDeps } from "../runtime/index.js";
-import { buildBrief } from "./brief.js";
+import { buildBrief, type ProductBrief } from "./brief.js";
 import { hcMessage } from "./backend.js";
 import {
   isHeld,
@@ -112,11 +112,13 @@ function runWrapper(
 /**
  * Starts an admitted session: writes its starting record first, runs the exec wrapper as one hc run under the parent,
  * then settles the record with the terminal and records the launch. A run hc refuses closes the record as blocked.
- * A checked role's pane is verified and sent its brief before the launch is recorded.
+ * A checked role's pane is verified and sent its brief before the launch is recorded. `product` is the product
+ * documents an on-demand role's brief names, when its item carries a product (plan 18 Step 6, #2352).
  */
 export async function startSession(
   deps: CliDeps,
   admitted: Admitted,
+  product?: ProductBrief,
 ): Promise<{ terminal: string; verified?: string } | { error: string }> {
   const { requested, reserved, group } = admitted;
   const { values } = requested;
@@ -133,6 +135,7 @@ export async function startSession(
     name: values.name,
     role: values.role,
     ...(group === undefined ? {} : { group }),
+    ...(product === undefined ? {} : { product }),
   });
   const launch = await launchArgs(deps.fs, main, values, brief);
   const started = await runWrapper(admitted, main, launch);

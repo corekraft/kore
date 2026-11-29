@@ -76,7 +76,11 @@ const graphJson = (report: GraphReport) =>
   `${JSON.stringify({ graph: report })}\n`;
 /** What the stubbed renderLead returns: the next-lead line that sits between the writes and the graph report. */
 const LEAD_TEXT = "lead text\n";
-const LEAD: LeadReport = { start: { next: "none", reason: "x" }, stop: [] };
+const LEAD: LeadReport = {
+  start: { next: "none", reason: "x" },
+  stop: [],
+  stopLeads: [],
+};
 /** The next-lead proposal under --json: one JSON object on stderr, after the database line and before the graph. */
 const leadJson = (report: LeadReport) =>
   `${JSON.stringify({ lead: report })}\n`;

@@ -15,6 +15,7 @@ const base = (extra: Partial<LeadInput> = {}): LeadInput => ({
   spaces: new Set(["product-backup", "product-portal"]),
   load: 1,
   topics: new Map(),
+  productLeads: new Set(),
   ...extra,
 });
 
@@ -182,6 +183,53 @@ describe("proposeLead: the topic lanes to stop", () => {
     );
     expect(stop).toEqual(["plan18-graph"]);
     expect(start).toMatchObject({ next: "wait" });
+  });
+});
+
+describe("proposeLead: the product leads to stop", () => {
+  it("names a running product lead whose product has no ready work left", () => {
+    const { stopLeads } = proposeLead(
+      base({
+        lanes: ["product-backup"],
+        productLeads: new Set(["product-backup", "product-old"]),
+      }),
+    );
+    expect(stopLeads).toEqual(["product-old"]);
+  });
+
+  it("does not name a running product lead whose product still has ready work", () => {
+    const { stopLeads } = proposeLead(
+      base({
+        lanes: ["product-backup"],
+        productLeads: new Set(["product-backup"]),
+      }),
+    );
+    expect(stopLeads).toEqual([]);
+  });
+
+  it("names every such lead, sorted by name, and none when no product lead runs", () => {
+    const { stopLeads } = proposeLead(
+      base({
+        lanes: ["product-backup"],
+        productLeads: new Set(["product-zeta", "product-alpha"]),
+      }),
+    );
+    expect(stopLeads).toEqual(["product-alpha", "product-zeta"]);
+    expect(proposeLead(base()).stopLeads).toEqual([]);
+  });
+
+  it("leaves the start and the topic stops as they were: a stop is not a start", () => {
+    const { start, stop, stopLeads } = proposeLead(
+      base({
+        lanes: ["product-backup"],
+        leads: new Set(),
+        productLeads: new Set(["product-old"]),
+        topics: new Map([["plan18-graph", 0]]),
+      }),
+    );
+    expect(start).toMatchObject({ next: "start", lane: "product-backup" });
+    expect(stop).toEqual(["plan18-graph"]);
+    expect(stopLeads).toEqual(["product-old"]);
   });
 });
 

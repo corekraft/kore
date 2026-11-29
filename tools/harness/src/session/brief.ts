@@ -7,8 +7,20 @@ interface BriefBase {
   role?: string;
 }
 
+/**
+ * The product an on-demand role's item carries (plan 18 Step 6, #2352): the domain documents of that product's folder,
+ * or `unread` when GitHub could not say which product the item is.
+ */
+export type ProductBrief =
+  | {
+      readonly kind: "documents";
+      readonly product: string;
+      readonly files: readonly string[];
+    }
+  | { readonly kind: "unread" };
+
 /** A session finishes by running session report, and a paired one messages its partner by name. */
-export type BriefInput = BriefBase & { group?: string };
+export type BriefInput = BriefBase & { group?: string; product?: ProductBrief };
 
 /** The roles that push code, so they follow the review rules; read-only roles never do. */
 const PUSHING_ROLES: ReadonlySet<string> = new Set(["writer", "fixer"]);
@@ -61,9 +73,25 @@ function skillSection(task: string): string {
   ].join("\n");
 }
 
-/** The task, the session name, the skills and live-proof sections for pushing roles, and the finish instructions. */
+/** The product section: the domain documents of the item's product, or the reason none can be named. */
+function productSection(product: ProductBrief): string[] {
+  if (product.kind === "unread") {
+    return [
+      "Product:",
+      "- GitHub could not say which product this item belongs to, so no domain documents are named. Read docs/domains/context-map.md for the products.",
+    ];
+  }
+  return [
+    `Product: ${product.product}. Read its domain documents before you start:`,
+    ...product.files.map((file) => `- ${file}`),
+  ];
+}
+
+/** The task, the session name, the product section, the skills and live-proof sections for pushing roles, and the finish instructions. */
 export function buildBrief(input: BriefInput): string {
   const { task, name, role } = input;
+  const product =
+    input.product === undefined ? [] : [...productSection(input.product), ""];
   const followUp =
     role !== undefined && PUSHING_ROLES.has(role)
       ? [skillSection(task), "", LIVE_PROOF, ""]
@@ -81,6 +109,7 @@ export function buildBrief(input: BriefInput): string {
     "",
     `You are ${name}; your session name is ${name}.`,
     "",
+    ...product,
     ...followUp,
     ...group,
     ...finish,
