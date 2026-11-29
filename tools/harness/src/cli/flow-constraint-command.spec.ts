@@ -193,7 +193,7 @@ describe("flow constraint: the PR wait (#2321)", () => {
     ledgerWith(OWNER_EVENTS);
     vi.mocked(verificationProofs).mockResolvedValue([]);
     const pull = { number: 9, createdAt: new Date(SINCE) };
-    vi.mocked(prWaitPullsOf).mockResolvedValue([pull]);
+    vi.mocked(prWaitPullsOf).mockResolvedValueOnce([pull]);
     vi.mocked(constraintOf).mockReturnValue(ownerConstraint());
     const { context } = contextOf({ since: SINCE });
     expect(await run(context)).toBe(0);
@@ -207,7 +207,7 @@ describe("flow constraint: the PR wait (#2321)", () => {
     ledgerWith(OWNER_EVENTS);
     vi.mocked(verificationProofs).mockResolvedValue([]);
     vi.mocked(constraintOf).mockClear();
-    vi.mocked(prWaitPullsOf).mockResolvedValue({
+    vi.mocked(prWaitPullsOf).mockResolvedValueOnce({
       error: "gh pr list failed: exit code 1",
     });
     const { context, stdout, stderr } = contextOf({});
@@ -221,7 +221,7 @@ describe("flow constraint: the PR wait (#2321)", () => {
     ledgerWith([]);
     vi.mocked(verificationProofs).mockResolvedValue([]);
     vi.mocked(constraintOf).mockReturnValue(proofConstraint());
-    vi.mocked(prWaitLines).mockReturnValue([
+    vi.mocked(prWaitLines).mockReturnValueOnce([
       "PR wait: resolved none; open none",
     ]);
     const { context, stdout } = contextOf({ since: SINCE });
