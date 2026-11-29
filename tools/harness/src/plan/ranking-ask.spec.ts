@@ -1,7 +1,7 @@
-// The ranking ask's item and its post: the item lists each product's value and time-criticality, pre-fills the capabilities, never defaults on silence, and is signed with its sender line. A rerun updates the item it posted, and two items are refused with nothing written. The ports are mocked, so this spec tests only the ask's own steps (ADR 0098).
+// The ranking ask's item and its post: the item lists each product's value and time-criticality, pre-fills the capabilities and never defaults on silence. The post is the sender domain's signed body, passed through unchanged; a refused signature posts nothing. The sender domain is mocked, so this spec tests only the ask's own steps (ADR 0098).
 
-import { describe, expect, it, vi } from "vitest";
-import { carriesApproval } from "../sender/index.js";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { carriesApproval, signedBody } from "../sender/index.js";
 import {
   RANKING_ITEM_MARKER,
   RankingAskError,
@@ -10,6 +10,11 @@ import {
   type RankingAskPorts,
 } from "./ranking-ask.js";
 import type { Ranking } from "./ranking.js";
+
+vi.mock("../sender/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../sender/index.js")>()),
+  signedBody: vi.fn(),
+}));
 
 const PRODUCTS: Ranking["products"] = new Map([
   [
@@ -24,33 +29,27 @@ const PRODUCTS: Ranking["products"] = new Map([
 
 const RANKING: Ranking = { products: PRODUCTS, capabilities: new Map() };
 
+const ENV = { KORE_ROLE: "writer", KORE_AGENT: "fix-x" };
+const SIGNED = "sender: writer fix-x (plan ranking-ask)\nthe signed item";
 const POSTED = "https://github.com/corekraft/kore/issues/1923#issuecomment-9";
 const UPDATED = "https://github.com/corekraft/kore/issues/1923#issuecomment-42";
-const SENDER = "sender: the main session (plan ranking-ask)\n";
 
-function portsWith(
-  overrides: Partial<RankingAskPorts> = {},
-): RankingAskPorts & {
-  existing: ReturnType<typeof vi.fn<() => Promise<readonly number[]>>>;
-  post: ReturnType<typeof vi.fn<(body: string) => Promise<string>>>;
-  update: ReturnType<
-    typeof vi.fn<(id: number, body: string) => Promise<string>>
-  >;
-} {
+/** Ports whose calls the spec reads back: a typed mock for each, with the given existing items. */
+function portsWith(existing: readonly number[] = []) {
   return {
-    env: {},
-    existing: vi.fn(() => Promise.resolve([])),
-    post: vi.fn(() => Promise.resolve(POSTED)),
-    update: vi.fn(() => Promise.resolve(UPDATED)),
-    ...overrides,
-  } as RankingAskPorts & {
-    existing: ReturnType<typeof vi.fn<() => Promise<readonly number[]>>>;
-    post: ReturnType<typeof vi.fn<(body: string) => Promise<string>>>;
-    update: ReturnType<
-      typeof vi.fn<(id: number, body: string) => Promise<string>>
-    >;
-  };
+    env: ENV,
+    existing: vi.fn<RankingAskPorts["existing"]>(() =>
+      Promise.resolve(existing),
+    ),
+    post: vi.fn<RankingAskPorts["post"]>(() => Promise.resolve(POSTED)),
+    update: vi.fn<RankingAskPorts["update"]>(() => Promise.resolve(UPDATED)),
+  } satisfies RankingAskPorts;
 }
+
+beforeEach(() => {
+  vi.mocked(signedBody).mockReset();
+  vi.mocked(signedBody).mockReturnValue({ body: SIGNED });
+});
 
 describe("rankingItem", () => {
   it("lists each product with its value and time-criticality, in the ranking's order", () => {
@@ -106,50 +105,34 @@ describe("rankingItem", () => {
 });
 
 describe("askRanking", () => {
-  it("posts one comment signed with the main session's sender line when no item exists", async () => {
+  it("signs the item with the spawn environment, then posts the signed body unchanged", async () => {
     const ports = portsWith();
 
     const asked = await askRanking(ports, RANKING);
 
     expect(asked).toEqual({ action: "posted", url: POSTED });
+    expect(signedBody).toHaveBeenCalledWith(
+      ENV,
+      "plan ranking-ask",
+      rankingItem(RANKING),
+    );
     expect(ports.post).toHaveBeenCalledTimes(1);
-    const body = ports.post.mock.calls[0]?.[0] ?? "";
-    expect(body.startsWith(SENDER)).toBe(true);
-    expect(body).toContain(RANKING_ITEM_MARKER);
+    expect(ports.post).toHaveBeenCalledWith(SIGNED);
     expect(ports.update).not.toHaveBeenCalled();
   });
 
-  it("signs the post with the session's own sender line when a pane asks", async () => {
-    const ports = portsWith({
-      env: { KORE_ROLE: "writer", KORE_AGENT: "fix-x" },
-    });
-
-    await askRanking(ports, RANKING);
-
-    const body = ports.post.mock.calls[0]?.[0] ?? "";
-    expect(body.startsWith("sender: writer fix-x (plan ranking-ask)\n")).toBe(
-      true,
-    );
-  });
-
-  it("updates the item it posted instead of posting a second one", async () => {
-    const ports = portsWith({
-      existing: vi.fn(() => Promise.resolve([42])),
-    });
+  it("updates the item it posted with the signed body, instead of posting a second one", async () => {
+    const ports = portsWith([42]);
 
     const asked = await askRanking(ports, RANKING);
 
     expect(asked).toEqual({ action: "updated", url: UPDATED });
-    expect(ports.update).toHaveBeenCalledTimes(1);
-    expect(ports.update.mock.calls[0]?.[0]).toBe(42);
-    expect(ports.update.mock.calls[0]?.[1]).toContain(RANKING_ITEM_MARKER);
+    expect(ports.update).toHaveBeenCalledWith(42, SIGNED);
     expect(ports.post).not.toHaveBeenCalled();
   });
 
   it("refuses two items and changes neither, naming each one", async () => {
-    const ports = portsWith({
-      existing: vi.fn(() => Promise.resolve([42, 43])),
-    });
+    const ports = portsWith([42, 43]);
 
     const failure = askRanking(ports, RANKING);
 
@@ -159,22 +142,28 @@ describe("askRanking", () => {
     expect(ports.update).not.toHaveBeenCalled();
   });
 
-  it("refuses a ranking with no products and posts nothing", async () => {
+  it("refuses a ranking with no products without signing or posting", async () => {
     const ports = portsWith();
 
     await expect(
       askRanking(ports, { products: new Map(), capabilities: new Map() }),
     ).rejects.toThrow(/no products/);
+    expect(signedBody).not.toHaveBeenCalled();
     expect(ports.post).not.toHaveBeenCalled();
     expect(ports.update).not.toHaveBeenCalled();
   });
 
-  it("refuses a pane whose sender line cannot name its session, and posts nothing", async () => {
-    const ports = portsWith({ env: { KORE_ROLE: "writer" } });
+  it("posts nothing when the sender domain refuses the item, and names its refusal", async () => {
+    vi.mocked(signedBody).mockReturnValue({
+      error: "REFUSED: no session name",
+    });
+    const ports = portsWith();
 
-    await expect(askRanking(ports, RANKING)).rejects.toBeInstanceOf(
-      RankingAskError,
-    );
+    const failure = askRanking(ports, RANKING);
+
+    await expect(failure).rejects.toBeInstanceOf(RankingAskError);
+    await expect(failure).rejects.toThrow("REFUSED: no session name");
+    expect(ports.existing).not.toHaveBeenCalled();
     expect(ports.post).not.toHaveBeenCalled();
     expect(ports.update).not.toHaveBeenCalled();
   });
