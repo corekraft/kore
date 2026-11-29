@@ -52,15 +52,32 @@ describe("cross-product rule: an implementation's build edge fails across produc
     expect(found).toEqual([expect.objectContaining({ issue: 1 })]);
     expect(found[0]?.message).toContain("an owner action");
   });
+});
 
-  it("names a hot-file link that crosses products, since that link is legal only inside one product", () => {
+describe("cross-product rule: a hot-file link is legal only inside one product", () => {
+  it("names a hot-file link that crosses products even when the blocker is a contract, since that link is legal only inside one product", () => {
     const found = crossProductFindings(
       graphOf(
         [
           ticket(1, { shape: "impl", product: "a" }),
-          ticket(2, { shape: "impl", product: "b" }),
+          ticket(2, { shape: "contract", product: "b" }),
         ],
         [link(2, 1, "needed-to-build", true)],
+      ),
+    );
+    expect(found).toEqual([expect.objectContaining({ issue: 1 })]);
+    expect(found[0]?.message).toContain("edge:hot-file");
+    expect(found[0]?.fix).toContain("edge:hot-file");
+  });
+
+  it("names a hot-file link that crosses products into a ticket that is not an implementation", () => {
+    const found = crossProductFindings(
+      graphOf(
+        [
+          ticket(1, { shape: "live-proof", product: "a" }),
+          ticket(2, { shape: "contract", product: "b" }),
+        ],
+        [link(2, 1, "needed-to-prove", true)],
       ),
     );
     expect(found).toEqual([expect.objectContaining({ issue: 1 })]);

@@ -10,8 +10,9 @@ interface Products {
 /**
  * An implementation builds on its own product, or on another product's contract (ADR 0192). A
  * blocked-by link from an open implementation to another product's implementation, live proof or
- * owner action fails, and so does an edge:hot-file link across products, which is legal only inside
- * one product. Items without a product label are skipped until the labelling pass (Step 4).
+ * owner action fails. Any edge:hot-file link across products fails, whatever the shapes, since that
+ * link is legal only inside one product. Items without a product label are skipped until the
+ * labelling pass (Step 4).
  */
 export function crossProductFindings(graph: WorkGraph): Finding[] {
   const found: Finding[] = [];
@@ -21,7 +22,7 @@ export function crossProductFindings(graph: WorkGraph): Finding[] {
     if (blocked === undefined || blocker === undefined) {
       continue;
     }
-    const products = refusedProducts(blocked, blocker);
+    const products = refusedProducts(edge, blocked, blocker);
     if (products !== undefined) {
       found.push(findingOf(edge, blocked, blocker, products));
     }
@@ -29,8 +30,13 @@ export function crossProductFindings(graph: WorkGraph): Finding[] {
   return found;
 }
 
-/** The two products of a refused link, or undefined when the link is legal or a product is unlabelled. */
+/**
+ * The two products of a refused link, or undefined when the link is legal or a product is unlabelled.
+ * A hot-file link is refused across products at any shape; any other link only when an implementation
+ * builds on another product's implementation, live proof or owner action.
+ */
 function refusedProducts(
+  edge: GraphEdge,
   blocked: GraphNode,
   blocker: GraphNode,
 ): Products | undefined {
@@ -38,12 +44,15 @@ function refusedProducts(
   const blockerProduct = blocker.product;
   if (
     blocked.state !== "open" ||
-    blocked.shape !== "impl" ||
     blockedProduct === undefined ||
     blockerProduct === undefined ||
-    blockedProduct === blockerProduct ||
-    !refusedBlocker(blocker)
+    blockedProduct === blockerProduct
   ) {
+    return undefined;
+  }
+  const refused =
+    edge.hotFile || (blocked.shape === "impl" && refusedBlocker(blocker));
+  if (!refused) {
     return undefined;
   }
   return { blocked: blockedProduct, blocker: blockerProduct };
@@ -69,7 +78,16 @@ function describeBlocker(node: GraphNode): string {
   if (node.shape === "live-proof") {
     return "a live proof";
   }
-  return "an owner action";
+  if (node.ownerAction) {
+    return "an owner action";
+  }
+  if (node.shape === "contract") {
+    return "a contract";
+  }
+  if (node.shape === "decision") {
+    return "a decision";
+  }
+  return "a ticket";
 }
 
 function findingOf(
@@ -78,14 +96,21 @@ function findingOf(
   blocker: GraphNode,
   products: Products,
 ): Finding {
-  const hotFile = edge.hotFile
-    ? " The link is edge:hot-file, which is legal only between two implementations of one product."
-    : "";
+  const subject = `#${blocked.number} (product ${products.blocked}) is blocked by #${blocker.number} (product ${products.blocker}), ${describeBlocker(blocker)}`;
+  if (edge.hotFile) {
+    return {
+      rule: "cross-product",
+      severity: "error",
+      issue: blocked.number,
+      message: `${subject}, over an edge:hot-file link. That link exists only because the two tickets share a file, and it is legal only between two implementations of one product.`,
+      fix: `Remove the edge:hot-file link from #${blocked.number} to #${blocker.number}: give the shared file to one product, or route the change through a shape:contract ticket that both products build against (ADR 0192).`,
+    };
+  }
   return {
     rule: "cross-product",
     severity: "error",
     issue: blocked.number,
-    message: `#${blocked.number} (product ${products.blocked}) is blocked by #${blocker.number} (product ${products.blocker}), ${describeBlocker(blocker)}, so the build crosses products.${hotFile}`,
+    message: `${subject}, so the build crosses products.`,
     fix: `Route the dependency through a contract: block #${blocked.number} on a shape:contract ticket of product ${products.blocker} instead of #${blocker.number}, or remove the link if the build does not need it (cross-product build dependencies go through contracts, ADR 0192).`,
   };
 }
