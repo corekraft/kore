@@ -1,6 +1,7 @@
 import type { Command } from "../runtime/index.js";
 import { AdrError, Adrs, type AdrReport } from "./adr.js";
 import { adrPathByNumber } from "./lookup.js";
+import { moveCommand } from "./move-command.js";
 import { Supersession } from "./supersede.js";
 
 const REQUIRED = ["title", "summary", "status", "source"] as const;
@@ -275,4 +276,5 @@ export const adrCommands: Record<string, Command> = {
   new: newAdr,
   supersede,
   show,
+  move: moveCommand,
 };

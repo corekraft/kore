@@ -2,6 +2,7 @@ import type { LineStream, Runner } from "../runtime/index.js";
 import { refuseRun } from "./hc-argv.js";
 import { hcFailure, unfinishedWait } from "./hc-errors.js";
 import { parseEventLine } from "./hc-events.js";
+import { noteForLine } from "./hc-line-note.js";
 import {
   isHcList,
   isHcRead,
@@ -24,6 +25,7 @@ import {
   type Terminal,
   type TerminalError,
   type TerminalEvent,
+  type TerminalNotice,
   type Terminals,
   type Waited,
   type WaitTarget,
@@ -235,9 +237,12 @@ export class HcTerminals implements Terminals {
 
   /**
    * Follows hc events --json until the stream ends, one event per parsed line. The version is checked
-   * before the stream starts, and a line that is no hc event ends the stream with an error naming the pin.
+   * before the stream starts. A line that is no hc event yields a notice with its note (redacted and cut), and
+   * the stream goes on: hc's process ending is what ends it, and a failure of hc surfaces as the stream's error.
    */
-  async *events(filter: EventFilter = {}): AsyncGenerator<TerminalEvent> {
+  async *events(
+    filter: EventFilter = {},
+  ): AsyncGenerator<TerminalEvent | TerminalNotice> {
     const pinned = await checkHcVersion(this.#runner);
     if (pinned !== undefined) {
       const { message, hint } = pinned.error;
@@ -254,11 +259,10 @@ export class HcTerminals implements Terminals {
     for await (const line of this.#lines.lines("hc", args)) {
       const events = parseEventLine(line);
       if (events === undefined) {
-        throw new Error(
-          "hc events printed a line that is not an event (" + SHAPE_HINT + ")",
-        );
+        yield { notice: noteForLine(line) };
+      } else {
+        yield* events;
       }
-      yield* events;
     }
   }
 

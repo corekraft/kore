@@ -17,8 +17,10 @@ describe("the ADR file pattern", () => {
     "docs/decisions/0001-first.txt",
     "docs/domains/identity/decisions/nested/0150-sessions.md",
     "infra/plans/1-initialize.md",
+    "docs/decisions/moved.md",
+    "docs/domains/identity/decisions/README.md",
   ])(
-    "does not match %s, which is not an ADR file in a decisions folder",
+    "does not match %s, which is not a numbered ADR file in a decisions folder",
     (path) => {
       expect(ADR.test(path)).toBe(false);
     },
