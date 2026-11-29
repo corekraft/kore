@@ -36,6 +36,23 @@ describe("parseInventory: a valid inventory", () => {
     });
   });
 
+  it("accepts a report kind for a harness command that reads its own mode", () => {
+    const inventory = parseInventory(
+      text(
+        entry({
+          rule: "graph-check-whole",
+          kind: "report",
+          mode: "audit",
+          owner: "tools/harness/src/cli/plan-graph-check.ts",
+        }),
+      ),
+    );
+    expect(inventory.guardrails[0]).toMatchObject({
+      kind: "report",
+      mode: "audit",
+    });
+  });
+
   it("keeps a deny list on a bash rule as written", () => {
     const inventory = parseInventory(
       text(entry({ deny: ["Bash(helm uninstall:*)"] })),
