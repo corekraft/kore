@@ -171,8 +171,8 @@ describe("guardrail activate usage and failures", () => {
 
   it("exits 1 with the unit's message when it throws an expected error", async () => {
     const { GuardrailError } = await vi.importActual<
-      typeof import("../guardrail/index.js")
-    >("../guardrail/index.js");
+      typeof import("../guardrail/inventory.js")
+    >("../guardrail/inventory.js");
     unit.mockRejectedValue(new GuardrailError("already in enforce mode"));
     expect(await activate.run(ctx(FLAGS, true))).toBe(1);
     expect(stderr.mock.calls).toEqual([
