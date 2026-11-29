@@ -184,12 +184,13 @@ const gate = ({ file, name, needs }, results) => {
       needs.map((need, i) => [need, { result: results[i], outputs: {} }]),
     ),
   );
-  // GitHub runs a bash step as `bash --noprofile --norc -eo pipefail`.
+  // GitHub runs a bash step as `bash --noprofile --norc -eo pipefail`. The step
+  // gets only PATH and the results, so no GIT_DIR from a hook reaches it (#368).
   return spawnSync(
     "bash",
     ["--noprofile", "--norc", "-eo", "pipefail", "-c", script],
     {
-      env: { ...process.env, NEEDS },
+      env: { PATH: process.env.PATH, NEEDS },
       encoding: "utf8",
     },
   );
