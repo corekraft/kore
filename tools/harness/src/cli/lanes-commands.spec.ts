@@ -42,9 +42,10 @@ vi.mock("../lanes/index.js", async (importOriginal) => ({
 }));
 
 // The graph report reads GitHub, checks the graph and prints it as text; lanes-graph.spec.ts covers all three (#2202).
-// Here both are mocked, so this spec checks only where the command puts the report, not what the text says.
-vi.mock("./lanes-graph.js", async (importOriginal) => ({
-  ...(await importOriginal<Record<string, unknown>>()),
+// Here all three are mocked, so this spec checks only where the command puts the report, not what the text says.
+// The real module is not imported at all: it pulls in the whole plan-graph check, which alone took over 2 s
+// to load and broke the 1 s file budget (#2524).
+vi.mock("./lanes-graph.js", () => ({
   openGraphOf: graph.openGraphOf,
   graphReportOf: graph.graphReportOf,
   renderGraph: graph.renderGraph,
