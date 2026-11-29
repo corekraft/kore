@@ -1,4 +1,4 @@
-import { externalGateway, internalGateway } from "./gateways.js";
+import { externalGateway, gatewayArgs, internalGateway } from "./gateways.js";
 import {
   databaseRoutesFlag,
   featureEnabled,
@@ -412,6 +412,7 @@ export function platformHelmArgs(
     ...keycloakWaitArgs(environment, component),
     ...zoneArgs(environment, component, env),
     ...sharedGatewayArgs(environment, component, env),
+    ...gatewayArgs(environment, component),
     ...clusterResolutionArgs(environment, component),
     ...databaseRoutesArgs(environment, component, env),
     ...postgresqlFlagArgs(environment, component),
