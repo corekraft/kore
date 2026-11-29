@@ -1316,7 +1316,7 @@ milliseconds and its session) only while the `hook-server` flag is on in the loc
 overlay; with it off the file is not written, and a window with no runs reads as
 none. When the file cannot be written for an expected reason (no state directory, no
 permission, a read-only disk) the run is skipped quietly; any other failure prints
-one `[hook:<name>] timing not recorded: <reason>` line and leaves the hook's exit
+one `[hook:<name>] timing not recorded: <reason> (unexpected; check .kore/state is writable)` line and leaves the hook's exit
 code alone.
 
 The window runs from `--since` (default an hour before now) to `--until` (default

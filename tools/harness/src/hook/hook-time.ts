@@ -70,7 +70,9 @@ export async function recordHookTime(
   } catch (error) {
     if (!expectedFsError(error)) {
       const reason = error instanceof Error ? error.message : String(error);
-      deps.stderr(`[hook:${name}] timing not recorded: ${reason}\n`);
+      deps.stderr(
+        `[hook:${name}] timing not recorded: ${reason} (unexpected; check .kore/state is writable)\n`,
+      );
     }
   }
 }

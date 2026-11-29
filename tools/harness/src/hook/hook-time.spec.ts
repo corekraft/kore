@@ -125,7 +125,7 @@ describe("recording a hook run's CPU with hook-server on", () => {
     ).resolves.toBeUndefined();
     expect(stderr).toHaveBeenCalledTimes(1);
     expect(stderr).toHaveBeenCalledWith(
-      "[hook:guard] timing not recorded: line is not a string\n",
+      "[hook:guard] timing not recorded: line is not a string (unexpected; check .kore/state is writable)\n",
     );
   });
 
@@ -134,7 +134,7 @@ describe("recording a hook run's CPU with hook-server on", () => {
     appendFile.mockRejectedValue(fsError("ENOSPC"));
     await recordHookTime(deps, "guard", undefined, payload, () => 1);
     expect(stderr).toHaveBeenCalledWith(
-      "[hook:guard] timing not recorded: ENOSPC: refused\n",
+      "[hook:guard] timing not recorded: ENOSPC: refused (unexpected; check .kore/state is writable)\n",
     );
   });
 });
@@ -163,7 +163,7 @@ describe("recording a hook run's CPU when the flag read fails", () => {
     ).resolves.toBeUndefined();
     expect(appendFile).not.toHaveBeenCalled();
     expect(stderr).toHaveBeenCalledWith(
-      "[hook:feedback] timing not recorded: overlay is not valid JSON\n",
+      "[hook:feedback] timing not recorded: overlay is not valid JSON (unexpected; check .kore/state is writable)\n",
     );
   });
 });
