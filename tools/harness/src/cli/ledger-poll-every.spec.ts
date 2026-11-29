@@ -1,13 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { pollEvery, type Ledger } from "../ledger/index.js";
+import { pollEvery, writePollStamp, type Ledger } from "../ledger/index.js";
 import { GITHUB_EVENT, LEDGER_PATH, ctx } from "./ledger-command-support.js";
 import { pollEveryPeriod } from "./ledger-poll-every.js";
 import { pollOnce } from "./ledger-poll-once.js";
 
-// The loop and one poll are doubles: their own specs cover them (ADR 0098).
+// The loop, one poll and the stamp are doubles: their own specs cover them (ADR 0098).
 vi.mock("../ledger/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../ledger/index.js")>()),
   pollEvery: vi.fn(),
+  writePollStamp: vi.fn(),
 }));
 vi.mock("./ledger-poll-once.js");
 
@@ -17,6 +18,7 @@ const LEDGER = { path: LEDGER_PATH } as unknown as Ledger;
 
 beforeEach(() => {
   vi.mocked(pollEvery).mockReset();
+  vi.mocked(writePollStamp).mockReset();
   vi.mocked(pollOnce).mockReset();
   vi.mocked(pollOnce).mockResolvedValue({
     ok: true,
@@ -61,6 +63,35 @@ describe("pollEveryPeriod: the loop polls once each period (#2408)", () => {
       { ok: true, summary: "recorded 2 github event(s)" },
       { ok: false, message: "rate" },
     ]);
+  });
+
+  it("stamps the ledger with the context's clock after each poll that succeeds (#2459)", async () => {
+    vi.mocked(pollEvery).mockImplementation(async (loop) => {
+      await loop.poll();
+    });
+    const { context, deps } = ctx();
+
+    await pollEveryPeriod(context, LEDGER, REPO, undefined, 300_000);
+    expect(writePollStamp).toHaveBeenCalledTimes(1);
+    expect(writePollStamp).toHaveBeenCalledWith(
+      deps.fs,
+      deps.clock,
+      LEDGER_PATH,
+    );
+  });
+
+  it("writes no stamp after a poll that fails, so the next session start still polls (#2459)", async () => {
+    vi.mocked(pollOnce).mockResolvedValue({
+      ok: false,
+      message: "rate",
+      field: "github",
+    });
+    vi.mocked(pollEvery).mockImplementation(async (loop) => {
+      await loop.poll();
+    });
+
+    await pollEveryPeriod(ctx().context, LEDGER, REPO, undefined, 300_000);
+    expect(writePollStamp).not.toHaveBeenCalled();
   });
 
   it("gives every poll the ledger, the repo and the --since it was given", async () => {

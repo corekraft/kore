@@ -106,7 +106,7 @@ const recordHelp: CommandHelp = {
   effects: {
     kind: "mutates",
     detail:
-      "appends stage-ledger events. session-start on a startup, clear or resume records session.start and starts ledger poll-github detached, so they run in the background, unless poll-schedule is on and a poll stamped the ledger under ten minutes ago; on a compaction it records one session.compacted. turn-end records owner.asked only when the final message asks the owner; owner-asked records it for AskUserQuestion",
+      "appends stage-ledger events. session-start on a startup, clear or resume records session.start and starts ledger poll-github detached, so they run in the background, unless poll-schedule is on and a scheduled poll stamped the ledger under ten minutes ago; on a compaction it records one session.compacted. turn-end records owner.asked only when the final message asks the owner; owner-asked records it for AskUserQuestion",
   },
   seeAlso: ["ledger record", "ledger list", "hook context"],
 };

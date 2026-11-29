@@ -50,21 +50,18 @@ describe("pollOnce: the GitHub records, then the outcome signals", () => {
   });
 });
 
-describe("pollOnce: the freshness stamp follows a poll that succeeds", () => {
-  it("stamps the ledger with the deps' clock once both halves succeed", async () => {
-    const { context, deps } = ctx();
+describe("pollOnce: a one-shot poll leaves no freshness stamp (#2459)", () => {
+  it("writes no stamp once both halves succeed, so the session start that polled never makes the next one skip", async () => {
+    const { context } = ctx();
 
-    await pollOnce(context, LEDGER, REPO, undefined);
-
-    expect(writePollStamp).toHaveBeenCalledTimes(1);
-    expect(writePollStamp).toHaveBeenCalledWith(
-      deps.fs,
-      deps.clock,
-      LEDGER_PATH,
-    );
+    expect(await pollOnce(context, LEDGER, REPO, undefined)).toEqual({
+      ok: true,
+      events: [GITHUB_EVENT, GITHUB_EVENT],
+    });
+    expect(writePollStamp).not.toHaveBeenCalled();
   });
 
-  it("stamps nothing and names GitHub when the records fail", async () => {
+  it("writes no stamp when the records fail, and names GitHub", async () => {
     vi.mocked(pollGithub).mockResolvedValue({ ok: false, message: "down" });
 
     expect(await pollOnce(ctx().context, LEDGER, REPO, undefined)).toEqual({
@@ -76,7 +73,7 @@ describe("pollOnce: the freshness stamp follows a poll that succeeds", () => {
     expect(writePollStamp).not.toHaveBeenCalled();
   });
 
-  it("stamps nothing and names the signal's own field when the signals fail", async () => {
+  it("writes no stamp when the signals fail, and names the signal's own field", async () => {
     vi.mocked(pollOutcomeSignals).mockResolvedValue({
       ok: false,
       message: "bad owner",
