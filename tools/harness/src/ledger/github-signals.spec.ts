@@ -149,12 +149,45 @@ describe("pollSignals: reverts on main", () => {
     vi.mocked(pages).mockResolvedValue(REVERT_COMMITS);
     await poll();
     expect(vi.mocked(pages).mock.calls[0]?.[2]).toBe(
-      "repos/corekraft/kore/commits?sha=main",
+      "repos/corekraft/kore/commits?sha=main&since=2026-01-01T03:00:00Z",
     );
     expect(fake.record.mock.calls.map((c) => c[0].id)).toEqual([
       "github:main.revert:abc1234",
       "github:main.revert:def5678",
     ]);
+  });
+
+  it("catches up an 8-day window of 450 commits: it asks GitHub for the commits since the window start and records every revert in it", async () => {
+    const { fake, poll } = setup([
+      signal("ci.main", "github:ci.main:1", "2026-11-22T07:40:08.000Z"),
+    ]);
+    const reverts = ["a000001", "a000150", "a000300", "a000449"];
+    const commits = Array.from({ length: 450 }, (_, i) => {
+      const sha = `a${String(i).padStart(6, "0")}`;
+      return {
+        sha,
+        commit: {
+          message: reverts.includes(sha) ? 'Revert "x"' : "feat: y",
+          committer: {
+            date: new Date(Date.parse("2026-11-29T00:00:00Z") - i * 1_500_000)
+              .toISOString()
+              .replace(".000Z", "Z"),
+          },
+        },
+      };
+    });
+    vi.mocked(pages).mockResolvedValue(commits);
+    await poll();
+    expect(vi.mocked(pages).mock.calls[0]?.slice(1)).toEqual([
+      "api commits",
+      "repos/corekraft/kore/commits?sha=main&since=2026-11-21T07:40:08Z",
+      "2026-11-21T07:40:08Z",
+    ]);
+    expect(
+      fake.record.mock.calls
+        .map((c) => String(c[0].id))
+        .sort((a, b) => a.localeCompare(b)),
+    ).toEqual(reverts.map((sha) => `github:main.revert:${sha}`));
   });
 
   it("ignores a commit whose id is not hex, or that has no time", async () => {
@@ -183,11 +216,45 @@ describe("pollSignals: reverts on main", () => {
 describe("pollSignals: the owner's actions", () => {
   it("records the owner's actions that GitHub reports", async () => {
     const { fake, poll } = setup();
-    vi.mocked(fromActions).mockResolvedValue(OWNER_ACTIONS.slice(0, 1));
+    vi.mocked(fromActions).mockResolvedValue({
+      events: OWNER_ACTIONS.slice(0, 1),
+      warnings: [],
+    });
     await poll();
     expect(fake.record.mock.calls.map((c) => c[0].kind)).toEqual([
       "owner.action",
     ]);
+  });
+
+  it("records what a capped owner listing read and succeeds, carrying its warning", async () => {
+    const { fake, poll } = setup();
+    vi.mocked(fromActions).mockResolvedValue({
+      events: OWNER_ACTIONS,
+      warnings: ["gh api issues/events reached back only to T"],
+    });
+    expect(await poll()).toEqual({
+      ok: true,
+      recorded: 2,
+      events: OWNER_ACTIONS,
+      warnings: ["gh api issues/events reached back only to T"],
+    });
+    expect(fake.record.mock.calls.map((c) => c[0].id)).toEqual([
+      "github:owner.action:comment:5",
+      "github:owner.action:review:6",
+    ]);
+  });
+
+  it("carries no warnings when every listing reached the window start", async () => {
+    const { poll } = setup();
+    vi.mocked(fromActions).mockResolvedValue({
+      events: OWNER_ACTIONS,
+      warnings: [],
+    });
+    expect(await poll()).toEqual({
+      ok: true,
+      recorded: 2,
+      events: OWNER_ACTIONS,
+    });
   });
 
   it("returns the message when the owner's actions cannot be read, and records nothing", async () => {
@@ -206,7 +273,10 @@ describe("pollSignals: recording", () => {
     const { fake, poll } = setup([
       signal("owner.action", "github:owner.action:comment:5", `${T}.000Z`),
     ]);
-    vi.mocked(fromActions).mockResolvedValue(OWNER_ACTIONS);
+    vi.mocked(fromActions).mockResolvedValue({
+      events: OWNER_ACTIONS,
+      warnings: [],
+    });
     runs([{ ...run(3, "success"), updated_at: "2026-02-09T00:00:00Z" }]);
     const result = await poll();
     expect(result).toMatchObject({ ok: true, recorded: 2 });

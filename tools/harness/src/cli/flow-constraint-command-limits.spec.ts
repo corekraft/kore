@@ -3,6 +3,7 @@ import { constraintOf } from "../flow/index.js";
 import { constraint } from "./flow-constraint-command.js";
 import {
   ASOF,
+  IDLE_PR,
   LIMITS,
   OWNER_EVENTS,
   SHARES,
@@ -30,7 +31,16 @@ vi.mock("./flow-constraint-shares-text.js", () => ({
 vi.mock("./flow-commands.js", () => ({
   loadCost: vi.fn(() => Promise.resolve({ cost: {} })),
 }));
-vi.mock("../flow/index.js", () => ({ constraintOf: vi.fn() }));
+vi.mock("./flow-constraint-pr-wait-reads.js", () => ({
+  prWaitPullsOf: vi.fn(() => Promise.resolve([])),
+}));
+vi.mock("./flow-constraint-pr-wait-text.js", () => ({
+  prWaitLines: vi.fn(() => []),
+}));
+vi.mock("../flow/index.js", () => ({
+  constraintOf: vi.fn(),
+  constraintWindowOf: vi.fn(() => [0, 1]),
+}));
 
 const run = (context: ReturnType<typeof contextOf>["context"]) =>
   constraint.run(context);
@@ -78,6 +88,7 @@ describe("flow constraint: --json gives the same figures (#2166)", () => {
         },
       ],
       largest: { wait: "owner-decision", totalSeconds: 10800 },
+      prWait: IDLE_PR,
       limits: LIMITS,
       sendBacksPerMergedChange: SHARES.sendBacksPerMergedChange,
       hostPressure: SHARES.hostPressure,
@@ -97,6 +108,7 @@ describe("flow constraint: --json gives the same figures (#2166)", () => {
       pulls: [],
       flags: [],
       cost: {},
+      prs: [],
       asOf: new Date(ASOF),
       since: new Date(SINCE),
     });

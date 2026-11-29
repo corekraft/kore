@@ -2,7 +2,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { failed, fakeRunner, ok } from "./ledger-support.js";
 import { rateLimited } from "./github-rate.js";
 import { isTimestamp } from "./schema.js";
-import { asRecord, count, json, list, pages, when } from "./github-gh.js";
+import {
+  asRecord,
+  count,
+  json,
+  list,
+  pages,
+  pagesUpTo,
+  when,
+} from "./github-gh.js";
 
 vi.mock("./schema.js", () => ({ isTimestamp: vi.fn() }));
 // A plain factory. RATE_LIMITED is a constant github-gh.ts reads, so it stays real here.
@@ -201,27 +209,124 @@ describe("pages", () => {
   });
 });
 
-describe("pages limits", () => {
+/** `length` commits as the commits API lists them, each committed at `date`. */
+const commits = (length: number, date: string) =>
+  Array.from({ length }, () => ({ commit: { committer: { date } } }));
+
+const WINDOW = "2026-11-21T07:40:08Z";
+const COMMITS = `repos/a/b/commits?sha=main&since=${WINDOW}`;
+
+describe("pages: a stale window caught up through since=", () => {
+  it("reads an 8-day window of 450 commits in five calls, each carrying since=, and returns all 450", async () => {
+    const runner = fakeRunner();
+    answerPages(
+      runner,
+      commits(100, "2026-11-29T00:00:00Z"),
+      commits(100, "2026-11-27T00:00:00Z"),
+      commits(100, "2026-11-25T00:00:00Z"),
+      commits(100, "2026-11-23T00:00:00Z"),
+      commits(50, "2026-11-21T09:00:00Z"),
+    );
+    const got = await pages(runner, "api commits", COMMITS, WINDOW);
+    expect(Array.isArray(got) && got.length).toBe(450);
+    expect(runner.run.mock.calls.map((c) => c[1])).toEqual(
+      [1, 2, 3, 4, 5].map((page) => [
+        "api",
+        `${COMMITS}&per_page=100&page=${page}`,
+      ]),
+    );
+  });
+
+  it("makes one call, as before, for a window that fits in one page", async () => {
+    const runner = fakeRunner();
+    answerPages(runner, commits(40, "2026-11-29T00:00:00Z"));
+    const got = await pages(runner, "api commits", COMMITS, WINDOW);
+    expect(Array.isArray(got) && got.length).toBe(40);
+    expect(runner.run.mock.calls).toEqual([
+      ["gh", ["api", `${COMMITS}&per_page=100&page=1`]],
+    ]);
+  });
+});
+
+/** Ten full pages, 16 hours apart from 2026-11-28 back to 2026-11-22, none of which reaches the window start. */
+const tenFullPages = () =>
+  Array.from({ length: 10 }, (_, i) =>
+    full(
+      new Date(Date.parse("2026-11-28T00:00:00Z") - i * 16 * 3_600_000)
+        .toISOString()
+        .replace(".000Z", "Z"),
+    ),
+  );
+
+describe("pages: past the page bound it fails closed", () => {
   it.each<[string | undefined, string]>([
     [
       undefined,
-      "gh api x had more than 300 entries, so some would be missing. Pass --since with a later time.",
+      "gh api x had more than 1000 entries, the most one poll reads (MAX_PAGES in github-gh.ts), so some would be missing. Pass --since with a later time.",
     ],
     [
-      "2026-01-01T00:00:00Z",
-      "gh api x had more than 300 entries since 2026-01-01T00:00:00Z, so some would be missing. Poll more often.",
+      "2026-11-01T00:00:00Z",
+      "gh api x had more than 1000 entries since 2026-11-01T00:00:00Z, the most one poll reads (MAX_PAGES in github-gh.ts), so some would be missing. The window starts a day before the latest recorded signal, and nothing is recorded until a poll succeeds, so every later poll starts there too; --since only moves the start earlier. Raise MAX_PAGES to read the whole window.",
     ],
   ])(
-    "refuses a listing of more than three full pages, since %s",
+    "refuses a listing of more than ten full pages, naming the bound and the window start %s, and stops asking",
     async (since, message) => {
       const runner = fakeRunner();
-      answerPages(
-        runner,
-        full("2026-02-05T00:00:00Z"),
-        full("2026-02-04T00:00:00Z"),
-        full("2026-02-03T00:00:00Z"),
-      );
-      expect(await pages(runner, "api x", "repos/a/b", since)).toBe(message);
+      answerPages(runner, ...tenFullPages(), full("2026-11-19T00:00:00Z"));
+      const got = await pages(runner, "api x", "repos/a/b", since);
+      expect(got).toBe(message);
+      expect(got).not.toContain("Poll more often");
+      expect(runner.run).toHaveBeenCalledTimes(10);
     },
   );
+});
+
+describe("pagesUpTo: a listing read up to the page bound, then warned about", () => {
+  it("returns every entry and no warning when the listing reaches the window start", async () => {
+    const runner = fakeRunner();
+    answerPages(
+      runner,
+      full("2026-11-29T00:00:00Z"),
+      full("2026-11-20T00:00:00Z"),
+    );
+    expect(await pagesUpTo(runner, "api x", "repos/a/b", WINDOW)).toEqual({
+      entries: [
+        ...full("2026-11-29T00:00:00Z"),
+        ...full("2026-11-20T00:00:00Z"),
+      ],
+    });
+    expect(runner.run).toHaveBeenCalledTimes(2);
+  });
+
+  it("past the bound, keeps the 1000 entries it read and warns, naming the bound, the stretch it did not reach and how to record it", async () => {
+    const runner = fakeRunner();
+    answerPages(runner, ...tenFullPages(), full("2026-11-19T00:00:00Z"));
+    expect(
+      await pagesUpTo(runner, "api issues/events", "repos/a/b", WINDOW),
+    ).toEqual({
+      entries: tenFullPages().flat(),
+      warning:
+        "gh api issues/events reached back only to 2026-11-22T00:00:00Z after 1000 entries, the most one poll reads (MAX_PAGES in github-gh.ts). What it read is recorded. Its entries from 2026-11-21T07:40:08Z to 2026-11-22T00:00:00Z stay unrecorded under this bound, by design. To record them, raise MAX_PAGES in github-gh.ts and poll once more with --since 2026-11-21T07:40:08Z.",
+    });
+    expect(runner.run).toHaveBeenCalledTimes(10);
+  });
+
+  it("past the bound with no window start, warns that the entries before the oldest it read stay unrecorded, and says how to reach back past them", async () => {
+    const runner = fakeRunner();
+    answerPages(runner, ...tenFullPages());
+    const got = await pagesUpTo(runner, "api x", "repos/a/b");
+    expect(typeof got !== "string" && got.warning).toBe(
+      "gh api x reached back only to 2026-11-22T00:00:00Z after 1000 entries, the most one poll reads (MAX_PAGES in github-gh.ts). What it read is recorded. Its entries before 2026-11-22T00:00:00Z stay unrecorded under this bound, by design. To record them, raise MAX_PAGES in github-gh.ts and poll once more with a --since that reaches back past them.",
+    );
+  });
+
+  it("returns the message of a page that failed, and keeps nothing", async () => {
+    const runner = fakeRunner();
+    runner.run
+      .mockResolvedValueOnce(ok(JSON.stringify(full("2026-11-29T00:00:00Z"))))
+      .mockResolvedValueOnce(failed(1, "gone"));
+    expect(await pagesUpTo(runner, "api x", "repos/a/b", WINDOW)).toBe(
+      "gh api x failed: gone. Is gh installed and logged in (gh auth status)?",
+    );
+  });
 });

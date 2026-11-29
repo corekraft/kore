@@ -106,3 +106,26 @@ describe("pollEveryPeriod: the loop polls once each period (#2408)", () => {
     expect(pollOnce).toHaveBeenLastCalledWith(context, LEDGER, REPO, SINCE);
   });
 });
+
+describe("pollEveryPeriod: a poll that read a listing only in part (#2481)", () => {
+  it("adds each warning of a poll that succeeded to its summary, and the poll still succeeds", async () => {
+    vi.mocked(pollOnce).mockResolvedValue({
+      ok: true,
+      events: [GITHUB_EVENT],
+      warnings: ["events reached back only to T"],
+    });
+    const steps: unknown[] = [];
+    vi.mocked(pollEvery).mockImplementation(async (loop) => {
+      steps.push(await loop.poll());
+    });
+
+    await pollEveryPeriod(ctx().context, LEDGER, REPO, undefined, 300_000);
+    expect(steps).toEqual([
+      {
+        ok: true,
+        summary:
+          "recorded 1 github event(s)\nwarning: events reached back only to T",
+      },
+    ]);
+  });
+});

@@ -10,6 +10,7 @@ export {
   type HostnameClaimCheck,
   type HostnameClaimReport,
 } from "./hostname-claims.js";
+export { cliBuilt, KORE_CLI } from "./hostname-claims-validate.js";
 export type { ChangedFile } from "./diff.js";
 export type { AuditFinding } from "./file-length.js";
 export { renderPrBody, type PrBody, type PrBodyInput } from "./pr-body.js";

@@ -27,6 +27,15 @@ export {
 } from "./lanes-ready.js";
 export { topProductOf } from "./priority.js";
 export {
+  UNBLOCKING_ADVICE,
+  flowLimitLines,
+  flowLimitRows,
+  type FlowLimitReport,
+  type LimitMode,
+  type LimitRow,
+  type Position,
+} from "./flow-limits.js";
+export {
   unblockOf,
   type Unblock,
   type UnblockEdge,

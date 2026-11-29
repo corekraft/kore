@@ -1,5 +1,5 @@
 // Capability and glossary checks end to end: the real capability and glossary readers, the capability and glossary check, and kb-check's report run together over fake trees, and the repository's own domain documents. A capability with no flag or no products, a `flag: none` with no reason, and an id two domains use are errors; a term one glossary defines twice is an error, and a term two glossaries define is a pair, not an error (ADR 0193). The unit specs test each part alone; this one proves they run together (ADR 0098).
-// Docs: docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md
+// ADR: 0193
 
 import { spawnSync } from "node:child_process";
 import { readFileSync, statSync } from "node:fs";

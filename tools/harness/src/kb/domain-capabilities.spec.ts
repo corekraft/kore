@@ -1,5 +1,5 @@
 // One capability's map read into a record: readCapability hands the map to each field reader, assembles the record from what they return, and turns each reported problem into a finding at the capabilities line. The field readers are mocked, since domain-capability-fields.spec.ts tests each rule alone (ADR 0098); only the unknown-key check is readCapability's own.
-// Docs: docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md
+// ADR: 0193
 
 import { beforeEach, expect, test, vi } from "vitest";
 import { readCapability } from "./domain-capabilities.js";

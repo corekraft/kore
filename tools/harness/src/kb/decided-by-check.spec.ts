@@ -1,5 +1,5 @@
 // kb-check's decided-by check: each ADR number a capability lists in decided-by resolves through the ADR lookup to one ADR, or is a finding at the capability's line. The parser reads the numbers only (ADR 0193).
-// Docs: docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md
+// ADR: 0193
 
 import { beforeEach, expect, test, vi } from "vitest";
 import { AdrDuplicateError, AdrNotFoundError } from "../adr/index.js";

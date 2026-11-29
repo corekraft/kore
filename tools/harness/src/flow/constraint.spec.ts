@@ -9,12 +9,14 @@ import {
   type ProofActivationWaits,
   type ProofStart,
 } from "./proof-activation.js";
+import { prWaitOf, type PrWait } from "./pr-wait.js";
 import type { SlotWaits } from "./slot-wait.js";
 import { slotWaits } from "./slot-wait.js";
 
-// The three waits, the flow limits and the send-back share and host load are units of their own (ADR 0098): each is stubbed here, so these specs test only how constraintOf combines them.
+// The waits, the flow limits and the send-back share and host load are units of their own (ADR 0098): each is stubbed here, so these specs test only how constraintOf combines them.
 vi.mock("./owner-decision-wait.js", () => ({ ownerDecisionWaits: vi.fn() }));
 vi.mock("./slot-wait.js", () => ({ slotWaits: vi.fn() }));
+vi.mock("./pr-wait.js", () => ({ prWaitOf: vi.fn() }));
 vi.mock("./proof-activation.js", () => ({ proofActivationWaits: vi.fn() }));
 vi.mock("./flow-limits.js", () => ({ flowLimitsOf: vi.fn() }));
 vi.mock("./constraint-shares.js", () => ({ constraintSharesOf: vi.fn() }));
@@ -55,6 +57,15 @@ function stubWaits({
   vi.mocked(ownerDecisionWaits).mockReturnValue(owner);
   vi.mocked(slotWaits).mockReturnValue(slot);
   vi.mocked(proofActivationWaits).mockReturnValue(proof);
+  // The PR wait is idle here: nothing merged or open, so its row waits zero seconds.
+  const none = { count: 0, p50Hours: null, p75Hours: null, p90Hours: null };
+  const idle: PrWait = {
+    resolved: [],
+    open: [],
+    merged: { all: none, twoWay: none, notTwoWay: none },
+    openPulls: { count: 0, twoWay: 0, notTwoWay: 0, oldest: null, byAge: [] },
+  };
+  vi.mocked(prWaitOf).mockReturnValue(idle);
 }
 
 beforeEach(() => {
@@ -89,6 +100,7 @@ describe("constraintOf: combines the three waits and names the largest (#2166)",
     expect(constraint.rows.map((row) => row.totalSeconds)).toEqual([
       5 * 3600,
       3600,
+      0,
       3600,
     ]);
   });
@@ -145,7 +157,7 @@ describe("constraintOf: the largest wait (#2166)", () => {
       asOf: ASOF,
     });
     expect(constraint.largest).toBeNull();
-    expect(constraint.rows.map((row) => row.totalSeconds)).toEqual([0, 0]);
+    expect(constraint.rows.map((row) => row.totalSeconds)).toEqual([0, 0, 0]);
     expect(constraint.window).toEqual([ASOF.getTime(), ASOF.getTime()]);
   });
 });
@@ -294,7 +306,7 @@ describe("constraintOf: the flow limits beside the waits (#2167)", () => {
     });
   });
 
-  it("returns flowLimitsOf's figures as limits, beside the three waits", () => {
+  it("returns flowLimitsOf's figures as limits, beside the waits", () => {
     stubWaits();
     vi.mocked(flowLimitsOf).mockReturnValue(LIMITS);
     const constraint = constraintOf({
@@ -305,6 +317,6 @@ describe("constraintOf: the flow limits beside the waits (#2167)", () => {
       asOf: ASOF,
     });
     expect(constraint.limits).toBe(LIMITS);
-    expect(constraint.rows).toHaveLength(2);
+    expect(constraint.rows).toHaveLength(3);
   });
 });

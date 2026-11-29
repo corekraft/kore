@@ -1,5 +1,5 @@
 // Each domain's GLOSSARY.md read into the terms it defines, in path order. Only a glossary directly under docs/domains/<domain>/ is read, and a file the tree cannot read is skipped.
-// Docs: docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md
+// ADR: 0193
 
 import type { TreeDeps } from "./findings.js";
 import { termsOf, type GlossaryTerm } from "./glossary-terms.js";

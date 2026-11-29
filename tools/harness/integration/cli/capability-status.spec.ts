@@ -1,5 +1,5 @@
 // The capability status through the command table, with a fake runner for git and gh, a fake tree and fake ledger activations: the statuses it writes follow the evidence, local evidence never yields proven or live, and a second run writes nothing (ADR 0193, ADR 0188, #2281). Only the ledger opener and the idea-record proof lookup are mocked.
-// Docs: docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md
+// ADR: 0193
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { findProof } from "../../src/flag/index.js";

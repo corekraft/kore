@@ -78,7 +78,7 @@ describe("ledger poll-github: one poll maps its result to the command's output (
 
     expect(await poll(context)).toBe(0);
     expect(deps.stdout).toHaveBeenCalledWith(
-      `${JSON.stringify({ recorded: 2, events: [GITHUB_EVENT, GITHUB_EVENT] })}\n`,
+      `${JSON.stringify({ recorded: 2, events: [GITHUB_EVENT, GITHUB_EVENT], warnings: [] })}\n`,
     );
   });
 
@@ -165,5 +165,43 @@ describe("ledger poll-github: --every hands the period to the loop (#2408)", () 
       300_000,
     );
     expect(pollOnce).not.toHaveBeenCalled();
+  });
+});
+
+describe("ledger poll-github: a poll that read a listing only in part (#2481)", () => {
+  it("prints each warning of a poll that succeeded to stderr, and still exits 0", async () => {
+    vi.mocked(pollOnce).mockResolvedValue({
+      ok: true,
+      events: [GITHUB_EVENT],
+      warnings: [
+        "comments reached back only to T1",
+        "events reached back only to T2",
+      ],
+    });
+    const { context, deps } = ctx();
+
+    expect(await poll(context)).toBe(0);
+    expect(deps.stdout.mock.calls).toEqual([["recorded 1 github event(s)\n"]]);
+    expect(deps.stderr.mock.calls).toEqual([
+      ["warning: comments reached back only to T1\n"],
+      ["warning: events reached back only to T2\n"],
+    ]);
+  });
+
+  it("under --json, puts each warning in the payload beside the events, prints no plain warning line, and still exits 0", async () => {
+    vi.mocked(pollOnce).mockResolvedValue({
+      ok: true,
+      events: [GITHUB_EVENT],
+      warnings: ["comments reached back only to T1"],
+    });
+    const { context, deps } = ctx({}, { json: true });
+
+    expect(await poll(context)).toBe(0);
+    expect(deps.stdout.mock.calls).toEqual([
+      [
+        `${JSON.stringify({ recorded: 1, events: [GITHUB_EVENT], warnings: ["comments reached back only to T1"] })}\n`,
+      ],
+    ]);
+    expect(deps.stderr).not.toHaveBeenCalled();
   });
 });

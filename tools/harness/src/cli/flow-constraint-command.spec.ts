@@ -10,6 +10,8 @@ import {
   ownerConstraint,
   proofConstraint,
 } from "./flow-constraint-command-support.js";
+import { prWaitPullsOf } from "./flow-constraint-pr-wait-reads.js";
+import { prWaitLines } from "./flow-constraint-pr-wait-text.js";
 import { verificationProofs } from "./flow-constraint-proofs.js";
 import { openLedger } from "./ledger-commands.js";
 
@@ -28,7 +30,16 @@ vi.mock("./flow-constraint-shares-text.js", () => ({
 vi.mock("./flow-commands.js", () => ({
   loadCost: vi.fn(() => Promise.resolve({ cost: {} })),
 }));
-vi.mock("../flow/index.js", () => ({ constraintOf: vi.fn() }));
+vi.mock("./flow-constraint-pr-wait-reads.js", () => ({
+  prWaitPullsOf: vi.fn(() => Promise.resolve([])),
+}));
+vi.mock("./flow-constraint-pr-wait-text.js", () => ({
+  prWaitLines: vi.fn(() => []),
+}));
+vi.mock("../flow/index.js", () => ({
+  constraintOf: vi.fn(),
+  constraintWindowOf: vi.fn(() => [0, 1]),
+}));
 
 const run = (context: ReturnType<typeof contextOf>["context"]) =>
   constraint.run(context);
@@ -174,5 +185,65 @@ describe("flow constraint: writes and refusals (#2166)", () => {
     const { context, stderr } = contextOf({});
     expect(await run(context)).toBe(1);
     expect(stderr).toHaveBeenCalledWith("No ledger here.\n");
+  });
+});
+
+describe("flow constraint: the PR wait (#2321)", () => {
+  it("reads the pull requests over the window and hands them to constraintOf", async () => {
+    ledgerWith(OWNER_EVENTS);
+    vi.mocked(verificationProofs).mockResolvedValue([]);
+    const pull = { number: 9, createdAt: new Date(SINCE) };
+    vi.mocked(prWaitPullsOf).mockResolvedValueOnce([pull]);
+    vi.mocked(constraintOf).mockReturnValue(ownerConstraint());
+    const { context } = contextOf({ since: SINCE });
+    expect(await run(context)).toBe(0);
+    expect(prWaitPullsOf).toHaveBeenCalledWith(context, [0, 1]);
+    expect(constraintOf).toHaveBeenCalledWith(
+      expect.objectContaining({ prs: [pull] }),
+    );
+  });
+
+  it("exits 1 with gh's message, and prints no constraint, when the pull requests cannot be read", async () => {
+    ledgerWith(OWNER_EVENTS);
+    vi.mocked(verificationProofs).mockResolvedValue([]);
+    vi.mocked(constraintOf).mockClear();
+    vi.mocked(prWaitPullsOf).mockResolvedValueOnce({
+      error: "gh pr list failed: exit code 1",
+    });
+    const { context, stdout, stderr } = contextOf({});
+    expect(await run(context)).toBe(1);
+    expect(stderr).toHaveBeenCalledWith("gh pr list failed: exit code 1\n");
+    expect(stdout).not.toHaveBeenCalled();
+    expect(constraintOf).not.toHaveBeenCalled();
+  });
+
+  it("prints the PR wait's lines after the slot wait and before the proof waits", async () => {
+    ledgerWith([]);
+    vi.mocked(verificationProofs).mockResolvedValue([]);
+    vi.mocked(constraintOf).mockReturnValue(proofConstraint());
+    vi.mocked(prWaitLines).mockReturnValueOnce([
+      "PR wait: resolved none; open none",
+    ]);
+    const { context, stdout } = contextOf({ since: SINCE });
+    await run(context);
+    expect(prWaitLines).toHaveBeenCalledWith(proofConstraint().prWait);
+    const text = String(stdout.mock.calls[0]?.[0]);
+    expect(text.split("\n").slice(1, 4)).toEqual([
+      "Owner decision wait: resolved none; open none",
+      "Slot wait: resolved none; open none",
+      "PR wait: resolved none; open none",
+    ]);
+  });
+
+  it("carries the PR wait's figures in the JSON", async () => {
+    ledgerWith([]);
+    vi.mocked(verificationProofs).mockResolvedValue([]);
+    const constraintFixture = ownerConstraint();
+    vi.mocked(constraintOf).mockReturnValue(constraintFixture);
+    const { context, stdout } = contextOf({ since: SINCE }, true);
+    await run(context);
+    expect(JSON.parse(String(stdout.mock.calls[0]?.[0]))).toEqual(
+      expect.objectContaining({ prWait: constraintFixture.prWait }),
+    );
   });
 });
