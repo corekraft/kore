@@ -11,7 +11,7 @@ import {
   registryTrustProblem,
 } from "../../src/images/index.js";
 
-// Docs: docs/decisions/0058-registry-transport-tls.md
+// ADR: 0058
 
 const home = mkdtempSync(join(tmpdir(), "kore-registry-tls-"));
 afterAll(() => rmSync(home, { recursive: true, force: true }));

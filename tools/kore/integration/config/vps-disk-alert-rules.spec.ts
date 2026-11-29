@@ -5,8 +5,8 @@ import { promisify } from "node:util";
 import { test } from "vitest";
 import { findRoot } from "../../src/config/index.js";
 
-// Docs: docs/decisions/0114-give-the-platform-organization-default-dashboards-notify-only-alerts-and-default-retention.md
-// Docs: docs/decisions/0177-service-alert-rules-are-grafana-managed-rules-over-the-prometheus-datasource.md
+// ADR: 0114
+// ADR: 0177
 // Issue: #1516 (node disk and volume fill, notify-only, and the free-space series for the activation floor)
 
 const run = promisify(execFile);

@@ -6,7 +6,7 @@ import {
   runPromtool,
 } from "./platform-alert-rules-support.js";
 
-// Docs: docs/decisions/0177-service-alert-rules-are-grafana-managed-rules-over-the-prometheus-datasource.md
+// ADR: 0177
 
 /** The rendered rules keyed by title, for the proof below. */
 const ruleByTitle = async (title: string) => {

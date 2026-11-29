@@ -14,7 +14,7 @@ import { withAbsoluteChart } from "../../src/testing/index.js";
 import { lock, namespaces } from "./platform-config-delivery-chart-support.js";
 import { localPlatform } from "../local-platform-support.js";
 
-// Docs: docs/decisions/0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md
+// ADR: 0132
 
 const run = promisify(execFile);
 const platform = await localPlatform();

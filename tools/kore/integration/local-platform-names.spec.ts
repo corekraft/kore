@@ -10,7 +10,7 @@ import {
   platformOf,
 } from "./local-platform-support.js";
 
-// Docs: docs/decisions/0042-organization-domains-by-delegation.md
+// ADR: 0042
 // The integration specs name the platform through the local overlay's platform
 // field and gateway port, so the one default changes in one place (#1214).
 

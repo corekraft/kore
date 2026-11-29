@@ -16,7 +16,7 @@ import {
 } from "./gateway-service-support.js";
 import { withGatewayFlagsOff } from "../../src/testing/index.js";
 
-// Docs: docs/decisions/0136-the-shared-gateway-serves-database-routes-on-a-loopback-5432-passthrough-listener-behind-database-routes.md
+// ADR: 0136
 
 // The flag that adds the passthrough listener on 5432, its Service port and the loopback mapping.
 const databaseRoutesFlag = "database-routes";

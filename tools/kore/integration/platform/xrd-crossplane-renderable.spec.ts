@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0166-an-app-is-a-service-with-a-two-file-record-in-kore-and-its-source-in-its-own-repository.md
+// ADR: 0166
 // Crossplane renders an XRD's schema into a CRD and refuses a schema node that has both
 // `properties` and `additionalProperties` ("additionalProperties and properties are
 // mutual exclusive", an EstablishComposite event on the #2033 live run). The XRD object

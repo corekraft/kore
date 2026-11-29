@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0063-lifecycle-resume-and-release-only-app-up.md
+// ADR: 0063
 // Real units together, no cluster: app up through its own units, the platform
 // gate, the image lock and verification. Only the runner (a recorded fake
 // cluster) and the registry lookup are faked. The unit specs in src/app cover
