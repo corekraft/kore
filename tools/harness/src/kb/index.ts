@@ -8,6 +8,8 @@ export type {
   Charter,
   DomainDocuments,
 } from "./domain-documents.js";
+export { FlowError, parseFlow } from "./flow-value.js";
+export type { Flow } from "./flow-value.js";
 export { slug } from "./markdown.js";
 export type { Finding } from "./markdown.js";
 export { format, run } from "./report.js";
