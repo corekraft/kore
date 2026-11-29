@@ -61,6 +61,15 @@ export {
   type DigestModel,
   type TwoWayDigest,
 } from "./two-way-digest-render.js";
+export {
+  ownerApproved,
+  twoWayDigestItems,
+  type DigestComment,
+  type DigestDefault,
+  type DigestPull,
+  type DigestReview,
+  type TwoWayDigestInput,
+} from "./two-way-digest.js";
 export { spliceBlocks, type IssueBlock } from "./issue-blocks.js";
 export {
   writeIssueBlocks,

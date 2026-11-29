@@ -1,0 +1,208 @@
+import { describe, expect, it } from "vitest";
+import {
+  ownerApproved,
+  twoWayDigestItems,
+  type DigestDefault,
+  type DigestPull,
+} from "./two-way-digest.js";
+
+const SINCE = "2026-11-22";
+const OWNER = "corekraft-owner";
+const MERGED_AT = "2026-11-25T10:00:00Z";
+
+/** A merged pull request that declares no approval: the default fixture each test changes. */
+function pull(overrides: Partial<DigestPull> = {}): DigestPull {
+  return {
+    number: 2362,
+    title: "Evidence proof",
+    body: "Safety pattern: no-behaviour-change\n",
+    labels: ["product-harness"],
+    mergedAt: MERGED_AT,
+    reviews: [],
+    comments: [],
+    ...overrides,
+  };
+}
+
+/** A defaulted decision that no later owner action overturned. */
+function defaulted(overrides: Partial<DigestDefault> = {}): DigestDefault {
+  return {
+    number: 2264,
+    title: "Decision: which store holds the backups?",
+    labels: ["product-factory"],
+    defaultedAt: "2026-11-24T09:00:00Z",
+    overturned: false,
+    ...overrides,
+  };
+}
+
+const APPROVAL_BY_OWNER = {
+  author: OWNER,
+  state: "APPROVED",
+  at: "2026-11-25T09:00:00Z",
+};
+
+describe("ownerApproved: the owner's approval before the merge", () => {
+  it("counts an APPROVED review by the owner login submitted before the merge", () => {
+    expect(ownerApproved(pull({ reviews: [APPROVAL_BY_OWNER] }), OWNER)).toBe(
+      true,
+    );
+  });
+
+  it("matches the owner login without regard to case", () => {
+    const review = { ...APPROVAL_BY_OWNER, author: "Corekraft-Owner" };
+    expect(ownerApproved(pull({ reviews: [review] }), OWNER)).toBe(true);
+  });
+
+  it("does not count a review by another login, or one that is not an approval", () => {
+    const reviews = [
+      { ...APPROVAL_BY_OWNER, author: "kore-judge" },
+      { ...APPROVAL_BY_OWNER, state: "COMMENTED" },
+    ];
+    expect(ownerApproved(pull({ reviews }), OWNER)).toBe(false);
+  });
+
+  it("does not count an approval given after the merge", () => {
+    const late = { ...APPROVAL_BY_OWNER, at: "2026-11-26T09:00:00Z" };
+    expect(ownerApproved(pull({ reviews: [late] }), OWNER)).toBe(false);
+  });
+
+  it("counts a bare approve comment by the owner login", () => {
+    const comments = [
+      { author: OWNER, body: "  Approve\n", at: "2026-11-25T08:00:00Z" },
+    ];
+    expect(ownerApproved(pull({ comments }), OWNER)).toBe(true);
+  });
+
+  it("does not count a comment that only mentions approve, or a sender-signed relay of it", () => {
+    const comments = [
+      {
+        author: OWNER,
+        body: "I would approve this after the tests",
+        at: "2026-11-25T08:00:00Z",
+      },
+      {
+        author: OWNER,
+        body: "sender: the main session (gh pr comment)\n\napprove",
+        at: "2026-11-25T08:01:00Z",
+      },
+    ];
+    expect(ownerApproved(pull({ comments }), OWNER)).toBe(false);
+  });
+});
+
+describe("twoWayDigestItems: the window", () => {
+  it("lists a default taken on the window's first day, and leaves out one taken the day before", () => {
+    const items = twoWayDigestItems({
+      since: SINCE,
+      owner: OWNER,
+      defaults: [
+        defaulted({ number: 1, defaultedAt: "2026-11-22T00:00:00Z" }),
+        defaulted({ number: 2, defaultedAt: "2026-11-21T23:59:59Z" }),
+      ],
+      pulls: [],
+      reverted: new Set(),
+    });
+    expect(items.map((item) => item.subject)).toEqual(["#1"]);
+  });
+
+  it("leaves out a merged pull request that merged before the window", () => {
+    const items = twoWayDigestItems({
+      since: SINCE,
+      owner: OWNER,
+      defaults: [],
+      pulls: [pull({ mergedAt: "2026-11-21T12:00:00Z" })],
+      reverted: new Set(),
+    });
+    expect(items).toEqual([]);
+  });
+});
+
+describe("twoWayDigestItems: defaults", () => {
+  it("lists a defaulted decision as a two-way default, dated by its default, with no evidence yet", () => {
+    const [item] = twoWayDigestItems({
+      since: SINCE,
+      owner: OWNER,
+      defaults: [defaulted()],
+      pulls: [],
+      reverted: new Set(),
+    });
+    expect(item).toEqual({
+      kind: "default",
+      subject: "#2264",
+      title: "Decision: which store holds the backups?",
+      date: "2026-11-24",
+      pattern: "two-way",
+      product: "factory",
+      evidence: undefined,
+      mark: "none",
+    });
+  });
+
+  it("marks a default that an owner action later overturned", () => {
+    const [item] = twoWayDigestItems({
+      since: SINCE,
+      owner: OWNER,
+      defaults: [defaulted({ overturned: true })],
+      pulls: [],
+      reverted: new Set(),
+    });
+    expect(item?.mark).toBe("overturned");
+  });
+});
+
+describe("twoWayDigestItems: merges without an owner approval", () => {
+  it("lists a merged pull request the owner did not approve, tagged with its declared pattern and product", () => {
+    const [item] = twoWayDigestItems({
+      since: SINCE,
+      owner: OWNER,
+      defaults: [],
+      pulls: [pull()],
+      reverted: new Set(),
+    });
+    expect(item).toEqual({
+      kind: "unasked-merge",
+      subject: "PR #2362",
+      title: "Evidence proof",
+      date: "2026-11-25",
+      pattern: "no-behaviour-change",
+      product: "harness",
+      evidence: undefined,
+      mark: "none",
+    });
+  });
+
+  it("names a pull request whose body declares no safety pattern as none declared, with no product", () => {
+    const [item] = twoWayDigestItems({
+      since: SINCE,
+      owner: OWNER,
+      defaults: [],
+      pulls: [pull({ body: "no pattern here", labels: [] })],
+      reverted: new Set(),
+    });
+    expect(item?.pattern).toBe("none declared");
+    expect(item?.product).toBeUndefined();
+  });
+
+  it("excludes a pull request the owner approved", () => {
+    const items = twoWayDigestItems({
+      since: SINCE,
+      owner: OWNER,
+      defaults: [],
+      pulls: [pull({ reviews: [APPROVAL_BY_OWNER] })],
+      reverted: new Set(),
+    });
+    expect(items).toEqual([]);
+  });
+
+  it("marks a pull request that a later revert reverted", () => {
+    const [item] = twoWayDigestItems({
+      since: SINCE,
+      owner: OWNER,
+      defaults: [],
+      pulls: [pull({ number: 2300 })],
+      reverted: new Set([2300]),
+    });
+    expect(item?.mark).toBe("reverted");
+  });
+});

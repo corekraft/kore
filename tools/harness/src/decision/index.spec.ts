@@ -58,6 +58,7 @@ describe("the decision barrel", () => {
       "decisionFlagOn",
       "makeDecision",
       "openOwnerQuestions",
+      "ownerApproved",
       "parseBrief",
       "parseVerdict",
       "parseWriterMarker",
@@ -69,6 +70,7 @@ describe("the decision barrel", () => {
       "renderWriterMarker",
       "reservedCategory",
       "spliceBlocks",
+      "twoWayDigestItems",
       "writeIssueBlocks",
     ]);
   });
