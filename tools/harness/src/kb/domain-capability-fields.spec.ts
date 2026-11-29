@@ -151,6 +151,18 @@ describe("environmentsOf", () => {
     ).toEqual(new Map());
   });
 
+  it("accepts a hyphenated environment name such as kore-vps beside local", () => {
+    const { report } = reporter();
+    const both: Flow = new Map([
+      ["local", "outcome 12"],
+      ["kore-vps", "flag.activated 2026-11-29"],
+    ]);
+    expect(environmentsOf(new Map([["environments", both]]), report)).toEqual(
+      both,
+    );
+    expect(report).not.toHaveBeenCalled();
+  });
+
   it("reports a key that is not an environment name, and evidence that is blank", () => {
     const { report } = reporter();
     const badKey: Flow = new Map([["Local", "outcome 12"]]);

@@ -113,6 +113,17 @@ describe("issue", () => {
       "gh issue view 2278 failed: not found",
     );
   });
+  it("names the command to run by hand and the version check when gh prints no JSON, so the reader knows the next step", async () => {
+    const { source } = sourceWith({
+      runner: gh({
+        "issue view 2278 --json state,stateReason,labels,closedByPullRequestsReferences":
+          { stdout: "not json" },
+      }),
+    });
+    await expect(source.issue(2278)).rejects.toThrow(
+      "gh issue view 2278 did not print JSON. Run gh issue view 2278 --json state,stateReason,labels,closedByPullRequestsReferences by hand to see what it prints, and check gh --version for a release that changed its output; then rerun.",
+    );
+  });
 });
 
 describe("pullRequestMerged", () => {

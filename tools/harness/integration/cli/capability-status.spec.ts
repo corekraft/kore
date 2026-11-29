@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { findProof } from "../../src/flag/index.js";
 import type { CliDeps, Runner, RunResult } from "../../src/runtime/index.js";
 import { run } from "../../src/cli/index.js";
+import { MemoryFileSystem } from "../../src/testing/index.js";
 // oxlint-disable-next-line no-restricted-imports -- the cli barrel exports only run, and this spec mocks the ledger opener the status command calls (#2281)
 import { openLedger } from "../../src/cli/ledger-commands.js";
 
@@ -98,48 +99,42 @@ function runnerOf(listed: Record<string, string> = FILES): Runner {
   };
 }
 
+/** The repository on an in-memory file system under /repo: each write is recorded and kept in the tree it was seeded from, and a folder lists each child once, as the real one does. */
+class RepositoryFs extends MemoryFileSystem {
+  readonly writes: Array<{ path: string; text: string }> = [];
+  readonly tree: Record<string, string>;
+
+  constructor(tree: Record<string, string>) {
+    super();
+    this.tree = tree;
+    for (const [path, text] of Object.entries(tree)) {
+      this.files.set(`/repo/${path}`, text);
+    }
+  }
+
+  override writeFile(path: string, text: string): Promise<void> {
+    this.writes.push({ path, text });
+    this.tree[path.replace("/repo/", "")] = text;
+    return super.writeFile(path, text);
+  }
+
+  override async readdir(path: string): Promise<string[]> {
+    return [...new Set(await super.readdir(path))];
+  }
+}
+
 /** The deps the dispatcher needs, with a fake file system that records each write into the files it reads. */
 function depsOf(files: Record<string, string>, runner: Runner) {
-  const writes: Array<{ path: string; text: string }> = [];
   const out: string[] = [];
   const err: string[] = [];
-  const relative = (path: string) => path.replace("/repo/", "");
-  const deps = {
+  const fs = new RepositoryFs(files);
+  const deps: CliDeps = {
     runner,
     clock: {
       now: () => new Date("2026-11-29T00:00:00Z"),
       sleep: () => Promise.resolve(),
     },
-    fs: {
-      readFile: vi.fn((path: string) => {
-        const text = files[relative(path)];
-        return text === undefined
-          ? Promise.reject(
-              Object.assign(new Error("ENOENT"), { code: "ENOENT" }),
-            )
-          : Promise.resolve(text);
-      }),
-      writeFile: vi.fn((path: string, text: string) => {
-        writes.push({ path, text });
-        files[relative(path)] = text;
-        return Promise.resolve();
-      }),
-      // The ADR lookup lists the decision folders: a folder is any path prefix of a file.
-      isDirectory: vi.fn((path: string) =>
-        Promise.resolve(
-          Object.keys(files).some((file) =>
-            file.startsWith(`${relative(path)}/`),
-          ),
-        ),
-      ),
-      readdir: vi.fn((path: string) => {
-        const prefix = `${relative(path)}/`;
-        const names = Object.keys(files)
-          .filter((file) => file.startsWith(prefix))
-          .map((file) => file.slice(prefix.length).split("/")[0] ?? "");
-        return Promise.resolve([...new Set(names)]);
-      }),
-    },
+    fs,
     root: () => Promise.resolve("/repo"),
     ids: { next: () => "id-1" },
     env: {},
@@ -147,10 +142,10 @@ function depsOf(files: Record<string, string>, runner: Runner) {
     stdin: () => Promise.resolve(""),
     stdout: (text: string) => out.push(text),
     stderr: (text: string) => err.push(text),
-  } as unknown as CliDeps;
+  };
   return {
     deps,
-    writes,
+    writes: fs.writes,
     out: () => out.join(""),
     err: () => err.join(""),
   };

@@ -60,7 +60,7 @@ async function ghJson(
     return record(JSON.parse(found.stdout));
   } catch {
     throw new CommandError(
-      `${what} did not print JSON; the gh version may have changed its output.`,
+      `${what} did not print JSON. Run gh ${args.join(" ")} by hand to see what it prints, and check gh --version for a release that changed its output; then rerun.`,
     );
   }
 }
