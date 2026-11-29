@@ -310,6 +310,15 @@ sandbox.
 
 ## Open questions
 
+- **Does Admission policy carve out `KoreSecrets`?** The context map's
+  Admission policy code line names `infra/policies/gatekeeper/**`, and this
+  charter claims the `KoreSecrets` template, constraint, suite and `sec-*`
+  objects inside it, as Mesh and network security and Name serving claim
+  their own constraints. The context map says each domain owns its own
+  constraints and policy owns the engine. This charter asks the map for the
+  carve-out on #2573, and the Admission policy charter's globs leave these
+  files out; the two lanes settle it, and it asks no owner decision.
+
 - **Who owns the suborg store's specs?**
   `integration/platform/suborg-secret-store-render.spec.ts` and
   `integration/config/suborg-secret-store-flag.spec.ts` test the store this
