@@ -276,10 +276,8 @@ describe("fromActions: the owner's untagged replies, which close a reserved ques
         reply(OWNER, `${APPROVED_MARKER}\nwhy`, 8),
       ],
     });
-    const ids = (await actionsFound()) as {
-      id: string;
-    }[];
-    expect(ids.map((e) => e.id)).toEqual([
+    const found = await actionsFound();
+    expect(typeof found === "string" ? found : found.map((e) => e.id)).toEqual([
       "github:owner.action:comment:5",
       "github:owner.action:comment:6",
     ]);

@@ -14,17 +14,20 @@ import {
 export const REPO = "corekraft/kore";
 export const OWNER = "junners";
 
+const isRaw = (value: unknown): value is Raw =>
+  typeof value === "object" && value !== null;
+
 /** The helpers, stubbed to what they promise: records, present times and whole counts. */
 export function stubGhHelpers() {
   vi.mocked(asRecord).mockImplementation((value) =>
-    typeof value === "object" && value !== null ? (value as Raw) : {},
+    isRaw(value) ? value : {},
   );
   vi.mocked(when).mockImplementation((value) =>
     typeof value === "string" ? value : undefined,
   );
   vi.mocked(count).mockImplementation((value) =>
-    Number.isSafeInteger(value) && (value as number) >= 1
-      ? (value as number)
+    typeof value === "number" && Number.isSafeInteger(value) && value >= 1
+      ? value
       : undefined,
   );
 }
