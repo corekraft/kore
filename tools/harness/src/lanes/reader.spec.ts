@@ -2,6 +2,14 @@ import { describe, expect, it, vi } from "vitest";
 import type { Runner, RunResult } from "../runtime/index.js";
 import { LanesError } from "./lanes-error.js";
 import { readLanesInput } from "./reader.js";
+import { subIssueTotalOf } from "./reader-rows.js";
+
+// The row helpers have their own spec; here the sub-issue helper is a spy that
+// behaves as the real one unless a test makes it fail.
+vi.mock("./reader-rows.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./reader-rows.js")>();
+  return { ...actual, subIssueTotalOf: vi.fn(actual.subIssueTotalOf) };
+});
 
 /** A runner that answers each command from a table keyed by its first arguments, and fails any call the table omits. */
 function runnerAnswering(answers: Record<string, Partial<RunResult>>) {
@@ -250,18 +258,18 @@ describe("reading in the checkout, and failing closed", () => {
 });
 
 describe("reading the fields the selection reads", () => {
-  it("stops the sync when gh returns an issue with no sub-issue total, since guessing none would place a parent", async () => {
+  it("passes the sub-issue helper's error through unchanged, so the reader adds no message of its own", async () => {
+    const stub = new LanesError("stubbed sub-issue total error");
+    vi.mocked(subIssueTotalOf).mockImplementationOnce(() => {
+      throw stub;
+    });
+    const row = { number: 4, title: "x", state: "OPEN", labels: [], body: "" };
     const { runner } = runnerAnswering({
       ...FULL,
-      "gh issue list": {
-        stdout: JSON.stringify([
-          { number: 4, title: "x", state: "OPEN", labels: [], body: "" },
-        ]),
-      },
+      "gh issue list": { stdout: JSON.stringify([row]) },
     });
-    await expect(readLanesInput(runner, "/repo", DB)).rejects.toThrow(
-      /issue #4 with no sub-issue total.*the reader must be updated/,
-    );
+    await expect(readLanesInput(runner, "/repo", DB)).rejects.toBe(stub);
+    expect(subIssueTotalOf).toHaveBeenCalledWith(row, 4);
   });
 });
 
