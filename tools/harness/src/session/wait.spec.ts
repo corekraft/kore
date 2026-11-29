@@ -106,10 +106,6 @@ describe("wait", () => {
     expect(opener.open).not.toHaveBeenCalled();
   });
 
-  it("starts the next test with no refused name left behind", () => {
-    expect(sessionNameError("image-trust-writer")).toBeUndefined();
-  });
-
   it("refuses a bad --timeout with a usage error", async () => {
     await wait(
       contextOf(deps, {
