@@ -1,0 +1,150 @@
+// `queue merge [--dry-run]`: lands the approved pull requests one at a time, in computed priority
+// order. A pull request behind main is brought up to main; the first one approved, current and
+// proven at its head lands through `judge merge`, the same command a judge runs. Reads GitHub, bd and
+// the ranking; --dry-run changes nothing, and a failed write stops the run and names the pull request.
+import {
+  planMergeQueue,
+  runMergeQueue,
+  type MergeQueueActions,
+  type MergeQueuePlan,
+  type MergeQueueRun,
+  type RunStep,
+  type WriteResult,
+} from "../queue/index.js";
+import type { Command, CommandContext } from "../runtime/index.js";
+import { mergeCommand } from "./judge-merge-commands.js";
+import { QueueError } from "./queue-error.js";
+import { repoName } from "./queue-gh.js";
+import { readMergeQueue } from "./queue-merge-read.js";
+
+const FAILED = 1;
+
+/** Runs an action, turning a reported error into its message and a non-zero exit. */
+async function guarded(
+  { json, deps }: CommandContext,
+  action: () => Promise<number>,
+): Promise<number> {
+  try {
+    return await action();
+  } catch (error) {
+    if (!(error instanceof QueueError)) {
+      throw error;
+    }
+    deps.stderr(
+      `${json ? `${JSON.stringify({ error: error.message })}\n` : ""}${error.message}\n`,
+    );
+    return FAILED;
+  }
+}
+
+/** Merges main into a pull request's head with gh; a failure names the pull request and gh's error. */
+async function updateBranch(
+  context: CommandContext,
+  root: string,
+  repo: string,
+  pr: number,
+): Promise<WriteResult> {
+  const done = await context.deps.runner.run(
+    "gh",
+    ["pr", "update-branch", String(pr), "--repo", repo],
+    { cwd: root },
+  );
+  return done.code === 0
+    ? { ok: true }
+    : {
+        ok: false,
+        error: `gh pr update-branch failed for PR #${pr}: ${done.stderr.trim() || "no output"}. Check \`gh auth status\`, then rerun \`harness queue merge\`.`,
+      };
+}
+
+/**
+ * Lands one pull request through judge merge, run in this process with its output captured: its
+ * own refusal, which names the pull request, is the error. Nothing here calls gh pr merge.
+ */
+async function land(context: CommandContext, pr: number): Promise<WriteResult> {
+  const printed: string[] = [];
+  const code = await mergeCommand.run({
+    json: false,
+    options: {},
+    operand: String(pr),
+    deps: {
+      ...context.deps,
+      stdout: (text: string) => printed.push(text),
+      stderr: (text: string) => printed.push(text),
+    },
+  });
+  return code === 0
+    ? { ok: true }
+    : { ok: false, error: printed.join("").trim() };
+}
+
+/** The run's two writes, bound to this checkout and repository. */
+function actionsOf(
+  context: CommandContext,
+  root: string,
+  repo: string,
+): MergeQueueActions {
+  return {
+    updateBranch: (pr) => updateBranch(context, root, repo, pr),
+    land: (pr) => land(context, pr),
+  };
+}
+
+/** One step's line: its pull request, its label (the planned action, or what became of it), and why. */
+const lineOf = (step: { pr: number; reason: string }, label: string): string =>
+  `#${step.pr} ${label}: ${step.reason}\n`;
+
+function renderPlan(plan: MergeQueuePlan, json: boolean): string {
+  if (json) {
+    return `${JSON.stringify({ dryRun: true, landing: plan.landing, steps: plan.steps })}\n`;
+  }
+  const lines = plan.steps.map((step) => lineOf(step, step.action));
+  return `${lines.join("")}dry run: nothing was changed\n`;
+}
+
+function renderRun(
+  plan: MergeQueuePlan,
+  run: MergeQueueRun,
+  json: boolean,
+): string {
+  if (json) {
+    return `${JSON.stringify({
+      dryRun: false,
+      landing: plan.landing,
+      steps: run.steps,
+      ...(run.landed === undefined ? {} : { landed: run.landed }),
+      ...(run.failed === undefined ? {} : { failed: run.failed }),
+    })}\n`;
+  }
+  const lines = run.steps.map((step: RunStep) => lineOf(step, step.outcome));
+  const verdict =
+    run.landed === undefined ? "nothing landed" : `landed #${run.landed}`;
+  return `${lines.join("")}${verdict}\n`;
+}
+
+async function queueMerge(context: CommandContext): Promise<number> {
+  const { deps, json, options } = context;
+  const root = await deps.root();
+  const repo = await repoName(context, root);
+  const plan = planMergeQueue(await readMergeQueue(context, root, repo));
+  if (options["dry-run"] === true) {
+    deps.stdout(renderPlan(plan, json));
+    return 0;
+  }
+  const run = await runMergeQueue(plan, actionsOf(context, root, repo));
+  deps.stdout(renderRun(plan, run, json));
+  if (run.failed !== undefined) {
+    deps.stderr(
+      `queue merge stopped at PR #${run.failed.pr}: ${run.failed.error}\n`,
+    );
+    return FAILED;
+  }
+  return 0;
+}
+
+export const queueMergeCommand = {
+  summary:
+    "Lands the approved pull requests one at a time, in computed priority order: brings a pull request behind main up to main, and lands the first that is approved, current and proven at its head through judge merge.",
+  options: { "dry-run": "boolean" },
+  run: (context: CommandContext) => guarded(context, () => queueMerge(context)),
+} satisfies Omit<Command, "help">;

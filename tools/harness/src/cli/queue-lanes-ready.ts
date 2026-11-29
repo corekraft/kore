@@ -40,7 +40,7 @@ function laneOperand({ operand }: CommandContext): string {
 }
 
 /** Every open issue, with each blocker the reader followed; a read that failed is named with its fix. */
-async function openIssues(
+export async function openIssues(
   context: CommandContext,
   root: string,
 ): Promise<IssueInput[]> {
@@ -56,7 +56,7 @@ async function openIssues(
 }
 
 /** The work graph the planner builds from the issues; one it cannot build is named with its fix. */
-function graphOf(issues: IssueInput[]): WorkGraph {
+export function graphOf(issues: IssueInput[]): WorkGraph {
   try {
     return buildWorkGraph(issues);
   } catch (error) {
@@ -79,7 +79,9 @@ export function productsOf(graph: WorkGraph): ReadonlyMap<number, string> {
 }
 
 /** The product ranking, or null when the repository has none yet; an invalid file is named with its fix. */
-async function rankingOf(context: CommandContext): Promise<Ranking | null> {
+export async function rankingOf(
+  context: CommandContext,
+): Promise<Ranking | null> {
   try {
     return await readRanking(context.deps);
   } catch (error) {

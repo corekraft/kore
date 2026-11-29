@@ -1,0 +1,49 @@
+import type { CommandHelp } from "../runtime/index.js";
+
+/** The help record of `queue merge`; the queue domain's table reads it from queue-help.ts. */
+export const queueMergeHelp: CommandHelp = {
+  purpose:
+    "Lands the approved pull requests one at a time, in computed priority order. Each open pull request is ordered by its issue's priority (the same order lanes-ready uses). A pull request behind main is brought up to main with gh pr update-branch, a merge commit and never a rebase, and its head then needs its evidence rerun and a new approval. The first pull request approved on its head, with a passing kore/evidence status there, lands through judge merge, the one land a judge runs. Only one land per run; a failed write stops the run and names the pull request and its error. It is not GitHub's merge queue: no ruleset changes and no paid CI re-run.",
+  when: "When approved pull requests are waiting to land, from the orchestrator or the judge; with --dry-run first, to see the steps without changing anything.",
+  whenNot:
+    "To land one pull request by hand, the judge runs judge merge <pr>. To see a lane's ready work, use queue lanes-ready.",
+  flags: {
+    "dry-run":
+      "Print each pull request's planned step and why, and change nothing: no branch update and no land.",
+  },
+  examples: [
+    {
+      command: "harness queue merge --dry-run",
+      shows:
+        "each open pull request's step in priority order, then that nothing was changed",
+    },
+    {
+      command: "harness queue merge --dry-run --json",
+      shows:
+        "the plan as one object: dryRun, the landing pull request and the steps",
+    },
+    {
+      command: "harness queue merge",
+      shows:
+        "the pull requests behind main brought up to main, then the one that landed through judge merge, or the pull request the run stopped at and its error",
+    },
+  ],
+  exits: [
+    {
+      code: 0,
+      meaning:
+        "the run finished: the plan was printed (dry run), or every write it made succeeded, whether or not a pull request landed",
+    },
+    {
+      code: 1,
+      meaning:
+        "refused: GitHub, bd or the ranking could not be read, or a write failed, a branch update or a judge merge refusal; stderr names the pull request and the error",
+    },
+  ],
+  effects: {
+    kind: "mutates",
+    detail:
+      "without --dry-run: runs gh pr update-branch for each open pull request behind main, and lands at most one pull request through judge merge, which re-runs the precheck, appends its events to the ledger and squash-merges; with --dry-run it reads GitHub, bd and the ranking and writes nothing",
+  },
+  seeAlso: ["judge merge", "queue lanes-ready", "judge precheck"],
+};
