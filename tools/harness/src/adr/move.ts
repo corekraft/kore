@@ -55,6 +55,22 @@ async function run(
   return result.stdout;
 }
 
+/** Writes one planned file; a write that fails names the file, the cause and the recovery, since the moves before it are already done. */
+async function writePlanned(
+  deps: MoveDeps,
+  root: string,
+  write: MarkdownFile,
+): Promise<void> {
+  try {
+    await deps.fs.writeFile(`${root}/${write.path}`, write.text);
+  } catch (error) {
+    const cause = error instanceof Error ? error.message : String(error);
+    throw new AdrError(
+      `${write.path} could not be written: ${cause}. ${RECOVER}`,
+    );
+  }
+}
+
 /** Refuses unless the domain's charter is in the main ref, so no ADR lands in a folder without one. */
 async function requireCharter(
   deps: MoveDeps,
@@ -145,7 +161,7 @@ export async function moveDomain(
       await run(deps, root, "git", ["mv", "--", move.from, move.to], RECOVER);
     }
     for (const write of plan.writes) {
-      await deps.fs.writeFile(`${root}/${write.path}`, write.text);
+      await writePlanned(deps, root, write);
     }
     if (plan.writes.length > 0) {
       const paths = plan.writes.map((write) => write.path);
