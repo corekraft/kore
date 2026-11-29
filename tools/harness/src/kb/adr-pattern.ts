@@ -1,0 +1,5 @@
+// The tracked-file pattern for an ADR: a Markdown file in docs/decisions or in a domain's decisions folder. kb classifies tracked files with it; to find one ADR by number, kb asks the adr lookup (ADR 0193 Refinements). Constants only, so the kb checks that import it form no cycle with the adr barrel.
+// ADR: 0193
+
+/** An ADR's repository-relative path in either decision folder: `docs/decisions` or `docs/domains/<slug>/decisions`. */
+export const ADR = /^docs\/(?:decisions|domains\/[^/]+\/decisions)\/[^/]+\.md$/;
