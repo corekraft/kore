@@ -9,8 +9,65 @@ on:
 permissions:
   contents: read
 
+# The required check `check` is the last job: it needs the three parallel jobs
+# (the kore and harness unit suites with their coverage thresholds, and the
+# static checks), always runs, and fails unless each of them passed (#2572).
+# A manual dispatch runs every job. The unit jobs start four vitest workers: a
+# runner has four cores and no cluster (tools/kore/.husky/test-workers.mjs).
 jobs:
-  check:
+  unit-kore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      MISE_TASK_RUN_AUTO_INSTALL: "false"
+      KORE_TEST_WORKERS: "4"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b # v5.2.7
+        with:
+          install: true
+          install_args: node npm
+          cache: true
+      - name: Install CLI dependencies
+        run: npm ci --prefix tools/kore
+      - name: Install harness dependencies
+        run: npm ci --prefix tools/harness
+      - name: Build harness bundle
+        run: mise run harness-build
+      - name: Kore and reference app unit tests
+        run: mise run test-kore
+
+  unit-harness:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      MISE_TASK_RUN_AUTO_INSTALL: "false"
+      KORE_TEST_WORKERS: "4"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b # v5.2.7
+        with:
+          install: true
+          install_args: node npm
+          cache: true
+      - name: Install CLI dependencies
+        run: npm ci --prefix tools/kore
+      - name: Install harness dependencies
+        run: npm ci --prefix tools/harness
+      - name: Build harness bundle
+        run: mise run harness-build
+      - name: Harness unit tests
+        run: mise run harness-test
+
+  static-checks:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -35,8 +92,6 @@ jobs:
         run: mise run harness-build
       - name: Typecheck
         run: npm --prefix tools/kore run check
-      - name: Unit tests
-        run: mise run test
       - name: Harness tests
         run: mise run test-hooks
       - name: Harness typecheck and lint
@@ -53,6 +108,26 @@ jobs:
         run: mise run validate-tofu
       - name: Knowledge base
         run: mise run kb-check -- --strict
+
+  check:
+    needs: [unit-kore, unit-harness, static-checks]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Fail unless every check job passed
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          failed="$(jq -r 'to_entries[] | select(.value.result != "success" and .value.result != "skipped") | "\(.key): \(.value.result)"' <<<"$NEEDS")"
+          if [ -n "$failed" ]; then
+            echo "These jobs did not pass; open each one for its failing step:"
+            echo "$failed"
+            exit 1
+          fi
+          echo "Every check job passed."
 
   scan:
     runs-on: ubuntu-latest
