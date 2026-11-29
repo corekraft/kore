@@ -24,6 +24,7 @@ describe("the ledger barrel", () => {
       "KINDS",
       "Ledger",
       "MAX_RULE_LABELS",
+      "OWNER_ITEMS_ISSUE",
       "POLLER_KINDS",
       "REFUSED_MARKER",
       "RULE_LABEL_LENGTH",
