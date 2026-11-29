@@ -34,7 +34,7 @@ export interface Ranking {
 /** A ranking file that cannot be used; the message names each problem and its fix. */
 export class RankingError extends Error {}
 
-const SECTIONS = ["products", "capabilities"] as const;
+const SECTIONS: readonly string[] = ["products", "capabilities"];
 const ENTRY_KEYS = ["value", "timeCriticality"];
 const VALUE_FIX = `use one of ${RANKING_VALUES.join(", ")}`;
 const TIME_FIX = "use normal (x1) or urgent (x2)";
@@ -49,6 +49,11 @@ function describe(flow: Flow | undefined): string {
     return flow;
   }
   return flow instanceof Map ? "a map" : "a list";
+}
+
+/** Whether a read failed because the file is not there, the one failure that means no ranking. */
+function isMissingFile(error: unknown): boolean {
+  return error instanceof Error && "code" in error && error.code === "ENOENT";
 }
 
 function unusable(file: string, problems: readonly string[]): RankingError {
@@ -117,7 +122,7 @@ function rankOf(
 /** One section's ranks by name, reporting each problem with the section's shape. */
 function readSection(
   top: ReadonlyMap<string, Flow>,
-  section: (typeof SECTIONS)[number],
+  section: string,
   problems: string[],
 ): Map<string, Rank> {
   const ranks = new Map<string, Rank>();
@@ -163,7 +168,7 @@ export function parseRanking(text: string, file: string): Ranking {
   }
   const problems: string[] = [];
   for (const key of document.keys()) {
-    if (!(SECTIONS as readonly string[]).includes(key)) {
+    if (!SECTIONS.includes(key)) {
       problems.push(
         `ranking has an unknown key ${key}; keep only products and capabilities`,
       );
@@ -211,7 +216,7 @@ export async function readRanking(
   try {
     text = await deps.fs.readFile(path);
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+    if (isMissingFile(error)) {
       return null;
     }
     throw error;
