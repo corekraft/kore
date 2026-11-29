@@ -9,6 +9,12 @@ export {
 } from "./decision.js";
 export { decisionFlagOn } from "./flag.js";
 export { classify } from "./classify.js";
+export {
+  checkRoute,
+  type Route,
+  type RouteDecision,
+  type RouteInput,
+} from "./two-way-check.js";
 export { RESERVED_CATEGORIES, reservedCategory } from "./reserved.js";
 export {
   ASK_LABEL,

@@ -1,0 +1,102 @@
+// The evidence profile of a pull request: which parts its Evidence section must carry, chosen from its shape label, else its safety pattern (ADR 0195).
+import { JudgeError, parseDeclaration } from "../judge/index.js";
+
+export type ProfileName = "code" | "decision" | "live-proof" | "activation";
+
+/** What a profile's Proof part must carry: named tests, the decision's brief, or nothing here. */
+export type ProofKind = "tests" | "brief" | "outcome";
+
+export interface Profile {
+  name: ProfileName;
+  /** Where the profile came from: the shape label, or the safety pattern. */
+  from: string;
+  /** Whether the Diagram part is required; when it is not, a stated skip stands in for it. */
+  diagram: boolean;
+  proof: ProofKind;
+}
+
+/** The shape label each profile is chosen by (ADR 0192). */
+const SHAPE_PROFILES: Readonly<Record<string, ProfileName>> = {
+  "shape:impl": "code",
+  "shape:contract": "code",
+  "shape:dev-tooling": "code",
+  "shape:decision": "decision",
+  "shape:live-proof": "live-proof",
+  "shape:activation": "activation",
+};
+
+/**
+ * What each profile requires. A live proof's outcome is recorded on kore-vps, not in this
+ * section, so its Proof part is a stated skip here.
+ */
+const REQUIREMENTS: Record<ProfileName, Pick<Profile, "diagram" | "proof">> = {
+  code: { diagram: true, proof: "tests" },
+  decision: { diagram: false, proof: "brief" },
+  "live-proof": { diagram: false, proof: "outcome" },
+  activation: { diagram: false, proof: "outcome" },
+};
+
+/**
+ * The profile a pull request is written under: its one shape label when it has one, else the
+ * code profile its safety pattern gives. Refuses two shape labels, since either could be the
+ * profile, and a body whose safety pattern cannot be read.
+ */
+export function profileOf(labels: readonly string[], body: string): Profile {
+  const shapes = labels.filter((label) => Object.hasOwn(SHAPE_PROFILES, label));
+  if (shapes.length > 1) {
+    throw new JudgeError(
+      `The PR carries ${shapes.length} shape labels (${shapes.join(", ")}), so harness pr evidence cannot tell which evidence profile it is. Keep exactly one shape label, then rerun.`,
+    );
+  }
+  const [shape] = shapes;
+  const named = shape === undefined ? undefined : SHAPE_PROFILES[shape];
+  if (shape !== undefined && named !== undefined) {
+    return { name: named, from: shape, ...REQUIREMENTS[named] };
+  }
+  const declared = parseDeclaration(body);
+  if (!declared.ok) {
+    throw new JudgeError(declared.reason);
+  }
+  return {
+    name: "code",
+    from: `safety pattern ${declared.pattern}`,
+    ...REQUIREMENTS.code,
+  };
+}
+
+/** The issue a body names as its brief: the first `Refs #<n>` line, or undefined when it names none. */
+export function briefOf(body: string): number | undefined {
+  const match = /^\s*Refs\s+#(\d+)\b/m.exec(body);
+  return match?.[1] === undefined ? undefined : Number(match[1]);
+}
+
+/** What the writer supplied: a diagram file, the named tests, and the body the brief is read from. */
+export interface Supplied {
+  diagram: boolean;
+  tests: readonly string[];
+  body: string;
+}
+
+/**
+ * Why each part the profile requires is missing, each naming the flag that supplies it. An empty
+ * list means the writer supplied every required part, and the section can be written.
+ */
+export function missingPartsOf(profile: Profile, supplied: Supplied): string[] {
+  const reasons: string[] = [];
+  if (profile.diagram && !supplied.diagram) {
+    reasons.push(
+      `The ${profile.name} profile (from ${profile.from}) needs a Diagram part, and none was given: pass --diagram <file>, a file holding the change's Mermaid diagram, then rerun harness pr evidence.`,
+    );
+  }
+  if (profile.proof === "tests" && supplied.tests.length === 0) {
+    reasons.push(
+      `The ${profile.name} profile (from ${profile.from}) needs a Proof part, and no --test was given: pass --test '<command>' for each test that asserts the change, then rerun harness pr evidence.`,
+    );
+  }
+  if (profile.proof === "brief" && briefOf(supplied.body) === undefined) {
+    reasons.push(
+      `The ${profile.name} profile (from ${profile.from}) needs its brief in the Proof part, and the PR names none: open the PR with --issue <brief>, or add a Refs #<brief> line to its body, then rerun harness pr evidence.`,
+    );
+  }
+  return reasons;
+}

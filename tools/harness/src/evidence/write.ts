@@ -8,6 +8,7 @@ import {
   runCommands,
 } from "./checkout.js";
 import { mergeBaseOf, runAtMergeBase } from "./merge-base.js";
+import { briefOf, missingPartsOf, profileOf, type Profile } from "./profile.js";
 import {
   digestOf,
   renderSection,
@@ -37,6 +38,8 @@ export interface EvidenceInput {
   commands: readonly string[];
   /** Each named test, run in order at the merge base with only the test files applied. */
   tests?: readonly string[];
+  /** The Mermaid file the writer gave for the Diagram part, read as it is. */
+  diagram?: { path: string; read: (path: string) => Promise<string> };
   /** Signs the body with its sender line, or refuses it. */
   sign(body: string): { body: string } | { error: string };
 }
@@ -46,6 +49,8 @@ export interface EvidenceResult {
   runs: Run[];
   /** The named tests at the merge base, when any were named. */
   proof?: Proof;
+  /** The profile the section was written under, and where it came from. */
+  profile: Profile;
 }
 
 interface View {
@@ -53,6 +58,22 @@ interface View {
   body: string;
   /** The PR's base commit, read when a named test needs the merge base. */
   baseRefOid?: string;
+  /** The names of the PR's labels, which a shape label chooses the profile by. */
+  labels: string[];
+}
+
+/** The names of a gh JSON label list; an entry with no readable name is no label. */
+function namesOf(value: unknown): string[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  return value.flatMap((label: unknown) => {
+    const name: unknown =
+      typeof label === "object" && label !== null
+        ? Reflect.get(label, "name")
+        : undefined;
+    return typeof name === "string" ? [name] : [];
+  });
 }
 
 function viewOf(stdout: string, pr: number): View {
@@ -77,6 +98,7 @@ function viewOf(stdout: string, pr: number): View {
   return {
     headRefOid: record["headRefOid"],
     body: record["body"],
+    labels: namesOf(record["labels"]),
     ...(typeof base === "string" ? { baseRefOid: base } : {}),
   };
 }
@@ -91,7 +113,7 @@ async function readView(runner: Runner, input: EvidenceInput): Promise<View> {
       "--repo",
       input.repo,
       "--json",
-      "headRefOid,body,baseRefOid",
+      "headRefOid,body,baseRefOid,labels",
     ],
     { cwd: input.root },
   );
@@ -150,20 +172,87 @@ async function scanBody(
   }
 }
 
+/** The stated Proof line for a live proof: its outcome is recorded on kore-vps, not in the section (ADR 0194). */
+const OUTCOME_SKIP =
+  "Skipped: the live-proof outcome this change is gated on is recorded on kore-vps, not in this section (ADR 0194).";
+
+/**
+ * The Mermaid text the writer gave for the Diagram part, or undefined when no --diagram was given.
+ * Refuses a file that cannot be read, or that holds nothing, since neither can show a diagram.
+ */
+async function diagramOf(input: EvidenceInput): Promise<string | undefined> {
+  if (input.diagram === undefined) {
+    return undefined;
+  }
+  const { path, read } = input.diagram;
+  let text: string;
+  try {
+    text = await read(path);
+  } catch (error) {
+    throw new JudgeError(
+      `harness pr evidence could not read the --diagram file ${path}: ${error instanceof Error ? error.message : String(error)}. Write the Mermaid diagram into that file, then rerun.`,
+    );
+  }
+  if (text.trim() === "") {
+    throw new JudgeError(
+      `The --diagram file ${path} is empty, so it holds no diagram. Write the Mermaid diagram into it, then rerun harness pr evidence.`,
+    );
+  }
+  return text;
+}
+
+/** The brief or the stated Proof line the profile gives the section, when its Proof part is not tests. */
+function proofPartOf(
+  profile: Profile,
+  body: string,
+): { brief?: number; proofSkip?: string } {
+  if (profile.proof === "brief") {
+    const brief = briefOf(body);
+    return brief === undefined ? {} : { brief };
+  }
+  return profile.proof === "outcome" ? { proofSkip: OUTCOME_SKIP } : {};
+}
+
+/**
+ * The profile the PR is written under and the Diagram the writer gave it. Refuses, before anything
+ * runs, a part the profile requires that the writer did not supply, naming the flag that supplies it.
+ */
+async function partsFor(
+  input: EvidenceInput,
+  view: View,
+): Promise<{ profile: Profile; diagram?: string }> {
+  const profile = profileOf(view.labels, view.body);
+  const diagram = await diagramOf(input);
+  const missing = missingPartsOf(profile, {
+    diagram: diagram !== undefined,
+    tests: input.tests ?? [],
+    body: view.body,
+  });
+  if (missing.length > 0) {
+    throw new JudgeError(
+      `harness pr evidence refuses to write the Evidence section of PR #${input.pr}, so nothing ran or was posted. ${missing.join(" ")}`,
+    );
+  }
+  return { profile, ...(diagram === undefined ? {} : { diagram }) };
+}
+
 /**
  * Runs the commands at the head and the named tests at the merge base, then writes one Evidence
- * section into the body: the Run part with each command's exit code and output, the Diagram skip
- * line, and the Proof part with each named test's verdict and output, or its skip line when no test
- * is named. Refuses, before posting, a body with no declaration, a head that cannot be checked out,
- * a merge base this checkout cannot name, a body over GitHub's limit, and any secret the scan finds.
+ * section into the body: the Run part with each command's exit code and output, the Diagram part
+ * the writer gave or its stated skip, and the Proof part with each named test's verdict and output,
+ * or the brief or stated skip its profile gives. Refuses, before anything runs, a part the profile
+ * requires that the writer did not supply, and, before posting, a body with no declaration, a head
+ * that cannot be checked out, a merge base this checkout cannot name, a body over GitHub's limit,
+ * and any secret the scan finds.
  */
 export async function writeEvidence(
   runner: Runner,
   input: EvidenceInput,
 ): Promise<EvidenceResult> {
   const view = await readView(runner, input);
-  const site = { pr: input.pr, root: input.root };
+  const { profile, diagram } = await partsFor(input, view);
   const tests = input.tests ?? [];
+  const site = { pr: input.pr, root: input.root };
   const mergeBase =
     tests.length > 0
       ? await mergeBaseOf(runner, site, view.headRefOid, view.baseRefOid)
@@ -176,7 +265,9 @@ export async function writeEvidence(
   const section = renderSection({
     head: view.headRefOid,
     runs,
+    ...(diagram === undefined ? {} : { diagram }),
     ...(proof === undefined ? {} : { proof }),
+    ...proofPartOf(profile, view.body),
   });
   const spliced = spliceSection(view.body, section);
   if ("error" in spliced) {
@@ -210,5 +301,10 @@ export async function writeEvidence(
     state: stateOf(runs),
     digest: digestOf(section),
   });
-  return { head: view.headRefOid, runs, ...(proof ? { proof } : {}) };
+  return {
+    head: view.headRefOid,
+    runs,
+    ...(proof ? { proof } : {}),
+    profile,
+  };
 }
