@@ -27,9 +27,16 @@ vi.mock("./flow-constraint-shares-text.js", () => ({
 vi.mock("./flow-commands.js", () => ({
   loadCost: vi.fn(() => Promise.resolve({ cost: {} })),
 }));
+vi.mock("./flow-constraint-pr-wait-reads.js", () => ({
+  prWaitPullsOf: vi.fn(() => Promise.resolve([])),
+}));
+vi.mock("./flow-constraint-pr-wait-text.js", () => ({
+  prWaitLines: vi.fn(() => []),
+}));
 vi.mock("../flow/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../flow/index.js")>()),
   constraintOf: vi.fn(),
+  constraintWindowOf: vi.fn(() => [0, 1]),
 }));
 
 const run = (context: ReturnType<typeof contextOf>["context"]) =>

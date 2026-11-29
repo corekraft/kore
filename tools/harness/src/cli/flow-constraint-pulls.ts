@@ -78,7 +78,7 @@ function factsOf(
 }
 
 /** One `gh pr list` call's entries, or the message saying why it could not be read; a listing at the limit gets `atLimit`. */
-async function listing(
+export async function listing(
   runner: Runner,
   args: string[],
   atLimit: string,

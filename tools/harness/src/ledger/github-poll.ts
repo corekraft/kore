@@ -6,7 +6,13 @@ import type { Ledger } from "./ledger.js";
 import { isTimestamp, type EventInput } from "./schema.js";
 
 export type GithubPollResult =
-  | { ok: true; recorded: number; events: EventInput[] }
+  | {
+      ok: true;
+      recorded: number;
+      events: EventInput[];
+      /** What a listing read only in part says it did not reach; the poll still succeeds. */
+      warnings?: string[];
+    }
   | { ok: false; message: string };
 
 const LIMIT = 1000;
