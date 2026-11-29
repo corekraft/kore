@@ -37,6 +37,39 @@ The declared reason a change is safe to land on trunk: no behaviour change,
 feature flagged, dark launched, branch by abstraction, or expand and contract.
 _Avoid_: Merge strategy
 
+**Two-way door**:
+A change or decision that is behind an off flag or changes no behaviour, is
+undone completely by a revert, has no external effect and destroys or
+supersedes nothing. Something other than its author judges it so.
+_Avoid_: Low-risk, safe decision
+
+**One-way door**:
+A change or decision that fails any part of the two-way-door test. It never
+takes a default and waits for the owner.
+_Avoid_: Risky change
+
+**Decision brief**:
+The one-page form in which a decision reaches the owner: question, options,
+evidence, recommendation, reversibility and what was tried to make it
+reversible, what it unblocks, and its default if it is a two-way door.
+_Avoid_: Proposal, RFC
+
+**Default on silence**:
+A two-way-door decision taking its recommended option when the owner has not
+answered by its stated date.
+_Avoid_: Auto-approval, lazy consensus
+
+**Owner inbox**:
+The one place the owner reads decisions waiting for them, sorted by how many
+items each unblocks.
+_Avoid_: Owner queue, needs-the-owner list
+
+**Two-way digest**:
+The record of decisions that took their default and changes that merged
+without the owner, for the owner to read when they choose. It is not the
+advisor's digest.
+_Avoid_: Changelog, advisor digest
+
 **Friction**:
 Anything that makes Kore fail to just work for its user; treated as a breaking
 point.
@@ -48,6 +81,18 @@ _Avoid_: Papercut, nice-to-have
 The role that drives an approved idea to an outcome, filled by a tool rather
 than an agent.
 _Avoid_: Planner, manager, lead
+
+**Researcher**:
+The role that investigates a product's decision, tries to make a one-way door
+a two-way door, and writes its decision brief.
+_Avoid_: Analyst, planner
+
+**Challenger**:
+The role that tests a decision brief on a different model from its
+researcher, judges whether it is a two-way door, and adds its strongest
+counter-argument. One from outside the product also tests every brief that
+reaches the owner.
+_Avoid_: Reviewer, critic
 
 **Main session**:
 The session the owner attends, which starts role sessions and talks to them. It
@@ -714,3 +759,48 @@ _Avoid_: Health check, metrics
 **App flag outcome**:
 The platform-written, append-only record of one activation window's verdict and evidence for an app's flag. It is not an Outcome, which closes an idea.
 _Avoid_: Flag proof, verdict
+
+## Work graph
+
+**Shape**:
+The one kind of step a ticket is in a capability's chain: decision, contract,
+implementation, live proof or activation, or developer tooling outside any
+chain.
+_Avoid_: Ticket type, category
+
+**Needed-to-build edge**:
+A blocked-by link without which the blocked ticket cannot be written. Any edge
+into a ticket that is not a live proof or an activation.
+_Avoid_: Hard dependency
+
+**Needed-to-prove edge**:
+A blocked-by link that only a proof needs: an edge into a live-proof or
+activation ticket. The build it belongs to proceeds against a stub.
+_Avoid_: Soft dependency
+
+**Hot-file edge**:
+A blocked-by link that exists only because two tickets change the same file,
+so they never run at once.
+_Avoid_: Merge conflict, lock
+
+**Contract test**:
+A test of the boundary between two products, written and owned by the
+product that asks for a capability and passed by the product that provides
+it before the request closes.
+_Avoid_: Integration test, acceptance test
+
+**Merge queue**:
+The single ordered line in which approved pull requests land, one at a time,
+each brought up to date with main and re-proven before it merges.
+_Avoid_: Auto-merge, merge train
+
+**Proof rehearsal**:
+The local run of a flag's tests and renders at the head commit that must pass
+before the flag takes a live-proof slot. It never runs anything live.
+_Avoid_: Dry run, shadow migration
+
+**Resume state**:
+The written note a parked piece of work keeps on its issue: what was done,
+what comes next and the main commit it was checked against, so a returning
+agent neither repeats nor contradicts it.
+_Avoid_: Handoff, checkpoint

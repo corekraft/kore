@@ -54,6 +54,37 @@ after agents have researched them.
 - **Owner actions found at planning time** (purchases, credentials) are filed
   as decisions before the work that needs them.
 
+### Refined with the owner (2026-11-28)
+
+- **Three routes.** A question in no reserved category goes to the advisor
+  and is decided at once, as ADR 0120 says, with no brief and no date. A
+  product-scope or architecture question (or an ADR refinement that leaves
+  the accepted ADR standing) that research makes a two-way door gets a brief,
+  a default and a date. Everything else reserved (destruction, credentials,
+  spend and accounts, external services, flag activation, guardrail mode,
+  dispatch, superseding an ADR, the advisor's own files) is a one-way door
+  by definition. An external sign-up stays a one-way door even behind an off
+  flag; research splits off the in-repository part, which may be two-way.
+- **Both layers decide, not either.** A two-way door needs a deterministic
+  check (the brief's four tests ticked, and the reserved matcher matching no
+  category but product scope or architecture) and a challenger verdict of
+  two-way, posted by a challenger session on a different model. An unticked
+  test, a missing verdict or a verdict from the author's session makes it a
+  one-way door. The advisor and the challenger may escalate, never
+  downgrade.
+- **The owner's reply.** `approve`, `option <X>`, `reject` (closes without
+  unblocking; its dependents go back to triage) and `hold` (a one-way wait)
+  are keywords; any other untagged text is still an answer, read back by the
+  researcher and, on a one-way door, acted on only after the owner approves
+  that reading. `approve all` on the inbox applies to the decisions listed
+  when it was written.
+- **A default only closes the decision.** It is re-checked against main
+  before it acts, never turns a flag on, merges or runs anything live, and an
+  owner reopen after it counts as a revert.
+
+This is stricter than "a check or the challenger" above: requiring both
+fails closed, at the cost of a challenger run per two-way decision.
+
 ## Consequences
 
 - Adding the two categories is a change to the reserved list, which ADR 0120

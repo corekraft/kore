@@ -11,6 +11,7 @@ export const KINDS = [
   "pane.closed",
   "issue.opened",
   "issue.labelled",
+  "issue.unlabelled",
   "issue.closed",
   "pr.opened",
   "pr.merged",
@@ -73,6 +74,7 @@ export type Kind = (typeof KINDS)[number];
 export const NUMBER_KINDS: readonly Kind[] = [
   "issue.opened",
   "issue.labelled",
+  "issue.unlabelled",
   "issue.closed",
   "pr.opened",
   "pr.merged",
@@ -124,6 +126,7 @@ export const LINK_RULES: ReadonlyArray<{
 export const LABEL_KINDS: readonly Kind[] = [
   "tick.self-update-failed",
   "issue.labelled",
+  "issue.unlabelled",
   "session.labelled",
   "outcome",
   "flag.activated",
