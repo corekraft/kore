@@ -65,10 +65,33 @@ export const usage = [
   "`;",
 ].join("\n");
 
-/** A tree that passes every check. Override or add files per test. */
+const CONTEXT_MAP = "docs/domains/context-map.md";
+
+/** A context map whose owns list names the given paths, so the ownership audit finds no unowned file (ADR 0193). */
+export function contextMapOwning(paths: readonly string[]): string {
+  return [
+    "---",
+    "status: active",
+    "summary: Owns the fixture's files.",
+    "last-verified: 2026-11-29",
+    `owns: ${JSON.stringify([...new Set([...paths, CONTEXT_MAP])])}`,
+    "---",
+    "",
+    "# Context map",
+    "",
+  ].join("\n");
+}
+
+/** A tree that passes every check, its files all owned by the context map. Override or add files per test. */
 export function cleanTree(
   overrides: Record<string, string | null> = {},
 ): Record<string, string | null> {
+  const files = { ...baseTree(), ...overrides };
+  const owned = Object.keys(files).filter((path) => files[path] !== null);
+  return { [CONTEXT_MAP]: contextMapOwning(owned), ...files };
+}
+
+function baseTree(): Record<string, string | null> {
   return {
     "README.md": [
       "# Kore",
@@ -105,7 +128,6 @@ export function cleanTree(
     "tools/kore/src/cli/cli.ts": `// Docs: infra/plans/1-a.md#step-1-do-it\n${usage}\n`,
     "tools/kore/src/app/index.ts":
       "// Plan: docs/decisions/0001-a.md. Main module.\nexport {};\n",
-    ...overrides,
   };
 }
 
