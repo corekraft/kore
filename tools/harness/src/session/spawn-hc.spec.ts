@@ -111,3 +111,30 @@ describe("spawnHc starts the ledger watch after the session, under its parent", 
     );
   });
 });
+
+describe("spawnHc prints the verified model for a checked role", () => {
+  beforeEach(() => {
+    admitted.requested.values.role = "challenger";
+    admitted.requested.values.model = "claude-sonnet-5-5";
+    vi.mocked(startSession).mockResolvedValue({
+      terminal: "t2",
+      verified: "claude-sonnet-5-5",
+    });
+  });
+
+  it("prints model verified on its own line after the spawned line", async () => {
+    await expect(spawnHc(contextOf(deps))).resolves.toBe(0);
+
+    expect(deps.stdout).toHaveBeenCalledExactlyOnceWith(
+      "Spawned image-trust-reader (claude-sonnet-5-5) on hc terminal t2; collect its result with `session wait image-trust-reader`.\nmodel verified: claude-sonnet-5-5\n",
+    );
+  });
+
+  it("adds the verified model as modelVerified in the JSON object", async () => {
+    await spawnHc(contextOf(deps, { json: true }));
+
+    expect(deps.stdout).toHaveBeenCalledExactlyOnceWith(
+      '{"name":"image-trust-reader","terminal":"t2","model":"claude-sonnet-5-5","role":"challenger","effort":"high","modelVerified":"claude-sonnet-5-5"}\n',
+    );
+  });
+});

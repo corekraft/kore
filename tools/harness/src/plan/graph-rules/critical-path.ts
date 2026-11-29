@@ -68,7 +68,7 @@ function successorsOf(
  * The longest chain, as its tickets in order, or undefined when the links hold a loop. Ties go to
  * the chain that starts at the lowest issue number, then to the lowest next ticket at each step.
  */
-function longestChain(
+export function longestChain(
   open: ReadonlySet<number>,
   successors: ReadonlyMap<number, readonly number[]>,
 ): number[] | undefined {

@@ -35,6 +35,7 @@ describe("plan barrel", () => {
       "criticalPathOf",
       "listItemSpans",
       "listItems",
+      "longestChain",
       "nextBlocks",
       "nextStep",
       "openCounts",

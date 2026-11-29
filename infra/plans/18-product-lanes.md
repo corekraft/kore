@@ -248,6 +248,8 @@ baseline table needs only the wait functions; `flow constraint` needs both.
       2026-11-28: PR wait, the hours from a pull request opening to merging, as
       `flow/pr-wait.ts` (p50, p75, p90, open pull requests by age, split by
       two-way door), printed by `flow constraint` with the other three (#2321).
+      The three waits print and name the largest (#2376, #2166); WIP is
+      #2167, send-back share and host load #2169, PR wait #2321.
 - [x] **The flow baseline** is frozen as a dated table in this plan: the 14
       days to 2026-11-28, computed after the fact from GitHub label timelines
       (the method behind the Purpose figures; a difference from them is
@@ -365,6 +367,8 @@ report --json --since 2026-11-20T00:00:00Z --until 2026-11-28T00:00:00Z
       climbs. After that a skipped rung counts once when crossed. A rung lost
       later (a revert, a flag turned off) is a **fall**, reported beside the
       climbs and never netted against them. The owner's digest embeds it.
+      Climbs and falls per week merged (#2389, #2175); the flow ladder
+      command is #2179.
 - [ ] **Time to first live capability** of the first cross-domain product, "ship an app from
       push to flag-on", counted in days from 2026-11-28 (#2130 merged), with
       no target.
@@ -412,12 +416,14 @@ the rest once the form and the role definitions merge.
       high) definitions merged in #2368 (#2247), which refines ADR 0078 so the
       challenger runs on Sonnet; the role guard holds both read-only (#2383,
       #2377), and the verified-model report is #2242.
-- [ ] One unblock counter, `queue/unblock.ts`, returns the set of transitive
+- [x] One unblock counter, `queue/unblock.ts`, returns the set of transitive
       dependents of an item (each once, open items only, cycle-safe), with the
       directly-ready ones apart. It stops at `edge:hot-file` edges and counts
       across products. The GitHub blocked-by reader is a separate unit. Step 3
       reuses it and adds edge kinds and weighting through its input. The
-      contract and stub merged (#2344, #2186); the real counter is #2248.
+      contract and stub (#2344, #2186), the real counter (#2373, #2248) and
+      its edge list from the graph reader, `queue/unblock-edges.ts` (#2396,
+      #2255), are merged.
 - [ ] The two-way-door test is a check, not the author's claim, behind an off
       flag. Two layers must both pass: every test ticked and the reserved
       matcher (used as a library) matching nothing but product scope or
@@ -427,6 +433,8 @@ the rest once the form and the role definitions merge.
       non-reserved question goes to the advisor at once (ADR 0120); a reserved
       one that research makes a two-way door gets a default and a date; the
       rest never default. The brief parser merged (#2363, #2246).
+      The pure routing check merged (#2391, #2253); recording its route
+      behind the off flag `decision-two-way-check` is #2254.
 - [ ] A decision that fails the two-way-door test goes back to the researcher
       first, to find a flag, a split, a staged step or a reversible
       alternative that makes it pass. Only what still fails reaches the owner,
@@ -451,8 +459,10 @@ the rest once the form and the role definitions merge.
       once and fails naming the cause. The lane coordinator keeps only its own
       `lanes-status` block; anything it finds for the owner is filed as a
       decision. `approve all` on #1923 applies to the decisions listed when
-      it was written. The marked-block writer merged (#2358, #2244); #2245 adds
-      the markers and #2262 the command.
+      it was written. The marked-block writer merged (#2358, #2244). The
+      inbox renderer merged (#2386, #2249), and the decision-inbox,
+      two-way-digest and lanes-status markers were added to #1923 on
+      2026-11-29 (#2245); the command is #2262.
 - [ ] The two-way digest lists every decision that defaulted and every pull
       request merged without an owner approval, tagged with its pattern, from
       the owner's last untagged comment on #1923 (at least 7 days), marking
@@ -655,6 +665,8 @@ from main by its script, never rebased by hand, and lands through
       maintenance with no hand 3; a suborg is a safe sandbox 2; all others
       normal, and capabilities take their product's value. `plan ranking record`
       writes the file once #2224 posts the item.
+      The ranking file contract and schema check merged (#2387, #2223);
+      `plan ranking ask` is #2224 and `plan ranking record` #2225.
 - [ ] Each product has a standing lead only while it has ready work. Its
       researcher, challenger and judge are spawned on demand and load the
       domain's documents; expertise lives in the documents.
@@ -691,7 +703,7 @@ that needs no kore-vps run. The owner's only touch is the last item.
       the flag on as rendered output or an integration test, never a cluster; a
       live proof shows its recorded outcome; a decision links its brief; a
       docs-only change shows `kb-check` and states its diagram skip unless it
-      changes a structure or a flow.
+      changes a structure or a flow. Profile selection merged in #2380.
 - [ ] A new `pr evidence` harness command makes the section locally for the head commit. It
       runs the commands the writer names (`--run`, repeatable) itself in a
       clean checkout of the head, refusing any that reaches a cluster or that
@@ -704,9 +716,10 @@ that needs no kore-vps run. The owner's only touch is the last item.
       what the section shows. `kore/evidence` is not a required check on main.
       `harness pr evidence <pr> --run <command>` writes the Run part (#2320,
       #2192); the kore/evidence status merged (#2348, #2193), and named tests
-      are run at the merge base with `--test` (#2362, #2195); remaining:
-      profile and Diagram #2197, contract render #2198, live-proof Proof #2199,
-      integration test #2201.
+      are run at the merge base with `--test` (#2362, #2195); the profile
+      choice and the Diagram part or its stated skip merged (#2380, #2197);
+      remaining: contract render #2198, live-proof Proof #2199, integration
+      test #2201.
 - [x] `pr open` runs `pr evidence` after the first push, and `pr check`
       reports missing or stale evidence after every push, as a warning while
       in audit. Pull requests open before the tool lands are not backfilled.
