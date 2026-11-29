@@ -22,6 +22,7 @@ export {
   type RuleName,
   type Severity,
 } from "./finding.js";
+export { criticalPathOf, type CriticalPath } from "./critical-path.js";
 
 /**
  * Every graph-check rule over the graph. The decision rule reads each issue's body through `parse`,
