@@ -12,17 +12,14 @@ export async function reportOpened(
   url: string,
   warnings: readonly string[],
   idea: string,
+  commands: readonly string[],
 ): Promise<void> {
   const { deps, json } = context;
   const linkWarning = await linkPullRequest(deps, url, idea);
   if (linkWarning !== undefined) {
     deps.stderr(`warning: ${linkWarning}\n`);
   }
-  const evidence = await evidenceAfterOpen(
-    context,
-    url,
-    context.lists?.["run"] ?? [],
-  );
+  const evidence = await evidenceAfterOpen(context, url, commands);
   for (const warning of evidence) {
     deps.stderr(`warning: ${warning}\n`);
   }

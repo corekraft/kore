@@ -114,7 +114,13 @@ export async function prOpenRun(context: CommandContext): Promise<number> {
         `gh pr create failed: ${done.stderr.trim()}. Check \`gh auth status\`, that the branch is pushed, and that no PR is open for it, then rerun \`harness pr open\`.`,
       );
     }
-    await reportOpened(context, done.stdout.trim(), rendered.warnings, idea);
+    await reportOpened(
+      context,
+      done.stdout.trim(),
+      rendered.warnings,
+      idea,
+      context.lists?.["run"] ?? [],
+    );
     return 0;
   } catch (error) {
     return failed(context, error);
