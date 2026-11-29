@@ -415,6 +415,7 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/operations/agentgateway-listener-probe.md`](operations/agentgateway-listener-probe.md) — the opt-in probe for a passthrough and an HTTPS listener on one port, and listener sets, and how to read its result. Read before running it or deciding the registry and database routes.
 - [`docs/operations/agentgateway-data-plane-series.md`](operations/agentgateway-data-plane-series.md) — which agentgateway data-plane series carry request count, errors and latency, what carries the service key, the candidate names (unverified), the data-plane scrape, and the live query the coordinator runs. Read before writing an evidence window that reads request series, or before changing the agentgateway scrape.
 - [`docs/agents/lanes.md`](agents/lanes.md) — the lane and coordinator protocol kore-agents runs: the bd work graph, a lane lead's loop, the coordinator's merges, live proofs and owner needs in the `lanes-status` block of #1923. Read before running a lane or the coordinator; `harness lanes sync` replaces `bd-sync.py` after the cutover.
+- [`docs/agents/contract-tests.md`](agents/contract-tests.md) — the contract-test convention between products: the requester writes and owns the test under `tools/<pkg>/integration/contracts/<requester>/` (render-only and byte-identical for charts), the provider runs it locally and never edits it, it is not a CI gate, and the request closes once it passes in the provider. Read before writing a request between products or its test.
 
 ## Reference
 
