@@ -248,8 +248,9 @@ baseline table needs only the wait functions; `flow constraint` needs both.
       2026-11-28: PR wait, the hours from a pull request opening to merging, as
       `flow/pr-wait.ts` (p50, p75, p90, open pull requests by age, split by
       two-way door), printed by `flow constraint` with the other three (#2321).
-      The three waits print and name the largest (#2376, #2166); WIP is
-      #2167, send-back share and host load #2169, PR wait #2321.
+      The three waits print and name the largest (#2376, #2166); WIP per
+      stage against the flow limits merged (#2400, #2167); send-back share and
+      host load #2169 and PR wait #2321 remain.
 - [x] **The flow baseline** is frozen as a dated table in this plan: the 14
       days to 2026-11-28, computed after the fact from GitHub label timelines
       (the method behind the Purpose figures; a difference from them is
@@ -415,7 +416,9 @@ the rest once the form and the role definitions merge.
       in #2345 (#2241). The researcher (Haiku, high) and challenger (Sonnet,
       high) definitions merged in #2368 (#2247), which refines ADR 0078 so the
       challenger runs on Sonnet; the role guard holds both read-only (#2383,
-      #2377), and the verified-model report is #2242.
+      #2377), and the verified-model report is #2242. Session spawn verifies a
+      researcher's or challenger's model before its brief (#2393, #2242).
+      Posting through a harness command is #2251 and #2252.
 - [x] One unblock counter, `queue/unblock.ts`, returns the set of transitive
       dependents of an item (each once, open items only, cycle-safe), with the
       directly-ready ones apart. It stops at `edge:hot-file` edges and counts
@@ -462,7 +465,9 @@ the rest once the form and the role definitions merge.
       it was written. The marked-block writer merged (#2358, #2244). The
       inbox renderer merged (#2386, #2249), and the decision-inbox,
       two-way-digest and lanes-status markers were added to #1923 on
-      2026-11-29 (#2245); the command is #2262.
+      2026-11-29 (#2245); the command is #2262. An integration test runs the
+      brief parser, the two-way check, the unblock counter and the inbox
+      renderer together, merged (#2404, #2267).
 - [ ] The two-way digest lists every decision that defaulted and every pull
       request merged without an owner approval, tagged with its pattern, from
       the owner's last untagged comment on #1923 (at least 7 days), marking
@@ -480,7 +485,8 @@ the rest once the form and the role definitions merge.
       mode, posting "would default"; the period is one constant, 24 hours,
       which the owner set on 2026-11-29 in place of the 72-hour placeholder,
       because #2275's audit window cannot close until a full period has passed
-      (#2276, #2263).
+      (#2276, #2263). The pure default-on-silence rule merged (#2397, #2263);
+      the command in audit is #2264.
 - [ ] Activation, the owner's act, one flag at a time: the check flag after an
       audit outcome comparing its verdicts with the challengers', then the
       default flag after an audit window with at least a few "would default"
@@ -532,14 +538,20 @@ the rest once the form and the role definitions merge.
       blocker, and two unblocked tickets sharing a file with no edge. The work
       graph model and its GitHub reader merged (#2329, #2342); the first rules
       (cycles, critical path, shape, activation, decision and owner action)
-      merged in #2385 (#2191); #2194 and the command #2196 remain.
+      merged in #2385 (#2191). The shared-file and cross-product build-edge
+      rules merged (#2395, #2194); the command #2196 remains.
 - [ ] Every dependency edge says whether it is **needed to build** or **needed
       to prove**. A build that only needs a contract proceeds against a stub
       behind a flag; only its proof waits. #2115's eight dependents are the
       first case.
-- [ ] A request between products carries a **contract test** at the boundary,
+- [x] A request between products carries a **contract test** at the boundary,
       written by the requester and passing in the provider's lane before the
-      request closes.
+      request closes. The convention is `docs/agents/contract-tests.md`
+      (#2409, #2172): the requester owns the test under
+      `tools/<pkg>/integration/contracts/<requester>/` for TypeScript surfaces,
+      or as a render-only byte-identical test for charts and manifests; the
+      provider runs it locally as evidence and never edits it; it is not a CI
+      gate.
 - [ ] A repo skill, `plan-feature`, builds a feature's whole chain and runs
       `graph-check` before anything is filed.
 - [ ] Trial on the backup domain: one decision (what makes a backup
@@ -667,6 +679,8 @@ from main by its script, never rebased by hand, and lands through
       writes the file once #2224 posts the item.
       The ranking file contract and schema check merged (#2387, #2223);
       `plan ranking ask` is #2224 and `plan ranking record` #2225.
+      `lanes-ready` computes class and score from the product ranking, merged
+      (#2402, #2227).
 - [ ] Each product has a standing lead only while it has ready work. Its
       researcher, challenger and judge are spawned on demand and load the
       domain's documents; expertise lives in the documents.
@@ -733,12 +747,20 @@ that needs no kore-vps run. The owner's only touch is the last item.
       profile, and writes each would-refuse, and each would-pass with evidence
       missing, as a ledger event. It is filed as a harness idea whose primary
       metric is false refusals, judged by the advisor on each would-refuse.
+      The checklist item with the `evidence.would-refuse` and
+      `evidence.would-pass-missing` ledger events merged (#2399, #2206), and
+      the AGENTS.md line and harness idea 0099 merged (#2403, #2208). Measuring
+      its false refusals and would-pass-missing count in the flow report and
+      outcome summary moved to #2406 by the advisor decision on #2208. This
+      item stays open.
 - [ ] A guard hook refuses a `kore/evidence` status posted any other way, in
       audit. It and `judge-evidence` both edit the guardrail inventory, so
       they are one ticket or linked by `edge:hot-file`.
 - [ ] AGENTS.md § Changes gains one line for the rule, _Audited:
       `judge-evidence`_, becoming _Enforced_ in the change that records the
-      activation.
+      activation. The line landed in § Changes marked _Audited:
+      `judge-evidence`_ (#2403, #2208); it becomes _Enforced_ with the
+      activation (#2217). This item stays open.
 - [ ] After 20 consecutive audited pull requests whose would-refuses, if any,
       the advisor all confirmed as real (a pull request with none counts), both guardrails are filed with `guardrail request` as
       one batch in the decision inbox (Step 2); the owner's one `approve all`
@@ -818,8 +840,9 @@ grounding, is the graph grilling record.
   implementation, live proof or owner action; an `edge:hot-file` edge between
   two implementations of one product is legal.
 - **Contract tests** are owned by the requester, in the integration tier under
-  `contracts/<requester>/` (or render-only for charts and manifests), run by
-  the provider locally as evidence, never a CI gate.
+  `tools/<pkg>/integration/contracts/<requester>/` (#2409) (or render-only for
+  charts and manifests), run by the provider locally as evidence, never a CI
+  gate.
 - **`bd-sync.py` becomes a harness command,** `lanes sync`, placing items by
   label, with `PROTOCOL.md` moved to `docs/agents/lanes.md`. It runs as a
   dry-run shadow beside the live script, diffing bd writes, before the

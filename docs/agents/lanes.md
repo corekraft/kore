@@ -35,6 +35,11 @@ cutover, `harness lanes sync` (merged in #2340) replaces `bd-sync.py`.
 - **Priority:** P0 open PRs (land them first), P1 owner-gated prep, P2 tickets.
 - **Lanes (10):** factory (PR #1983 and its ideas, first), flags, observe,
   capacity, appmodel, delivery, backup, dns, ingress, local.
+- **Feature check:** `harness plan graph-check <parent>` reads a feature's
+  issues and every issue they are blocked by, prints the critical path, and
+  fails on a cycle or a finding (ADR 0192). `plan graph-check --from <file>`
+  checks a draft graph before any issue is filed. It reads GitHub and writes
+  nothing.
 
 ## Lane lead: never edit code yourself
 
