@@ -146,6 +146,27 @@ it("reads a reopened listed issue as done before its reopen, and as not done fro
   );
 });
 
+it("reads a second reopen of the same issue as undone with no done step before it, so it books no fall: the ledger holds one close per issue", () => {
+  const SECOND_REOPEN = new Date("2026-12-05T09:00:00Z");
+  ladderReport(
+    input({
+      reopens: [
+        { number: DECISION, at: REOPEN },
+        { number: DECISION, at: SECOND_REOPEN },
+      ],
+      closes: new Map([[DECISION, DONE]]),
+    }),
+    ASOF,
+  );
+
+  expect(doneAtsOf(DECISION)).toEqual([
+    [EPOCH, undefined],
+    [DONE, DONE],
+    [REOPEN, undefined],
+    [SECOND_REOPEN, undefined],
+  ]);
+});
+
 it("ignores a reopen of an issue no listed item is, so its capability's history stays as it was", () => {
   ladderReport(input({ reopens: [{ number: 9999, at: REOPEN }] }), ASOF);
 

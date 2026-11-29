@@ -1305,6 +1305,24 @@ The pull requests come from `gh pr list`, so `gh` must be installed and logged i
 `--json` carries these figures under `limits`, with `provisional` set while the dark
 limit is provisional.
 
+## Flow hooks
+
+`node skills/bin/harness.mjs flow hooks` prints what the hooks cost the host in a
+window: the hook runs it holds, the CPU seconds they used, the same per minute, the
+share of one CPU, and each hook's part. It reads the hook-times file,
+`.kore/state/hook-times.jsonl` under the main checkout, beside the ledger but not
+part of it. A hook run appends one line there (when it ended, the hook, its CPU
+milliseconds and its session) only while the `hook-server` flag is on in the local
+overlay; with it off the file is not written, and a window with no runs reads as
+none. When the file cannot be written for an expected reason (no state directory, no
+permission, a read-only disk) the run is skipped quietly; any other failure prints
+one `[hook:<name>] timing not recorded: <reason> (unexpected; check .kore/state is writable)` line and leaves the hook's exit
+code alone.
+
+The window runs from `--since` (default an hour before now) to `--until` (default
+now); `--file` reads another hook-times file and `--json` prints one object. The
+command writes nothing. Its options and exits are in `harness flow hooks --help`.
+
 ## Flow ladder
 
 `node skills/bin/harness.mjs flow ladder` prints each capability's rung on the

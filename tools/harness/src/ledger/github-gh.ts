@@ -1,5 +1,11 @@
 import type { Runner } from "../runtime/index.js";
-import { RATE_LIMITED, rateLimited } from "./github-rate.js";
+import {
+  BudgetSpent,
+  POLL_SHARES,
+  RATE_LIMITED,
+  rateLimited,
+  type PollShare,
+} from "./github-rate.js";
 import { isTimestamp } from "./schema.js";
 
 export type Raw = Record<string, unknown>;
@@ -26,6 +32,46 @@ export const count = (value: unknown): number | undefined =>
     : undefined;
 
 const noop = () => Promise.resolve();
+
+/** The request budget of one `ledger poll-github` run, shared by every pass it makes (#2517). */
+export interface PollBudget {
+  /** A runner whose `gh` calls count against `share`; the call past it rejects with BudgetSpent and never runs. */
+  runner(share: PollShare): Runner;
+  /** The `gh` calls the poll has made so far. */
+  spent(): number;
+}
+
+const isRateCheck = (args: readonly string[]) =>
+  args[0] === "api" && args[1] === "rate_limit";
+
+/**
+ * Counts every `gh` call made through its runners, each against its pass's share. The rate_limit
+ * call is not counted: GitHub does not charge it, and a rate-limit message needs it.
+ */
+export function pollBudget(
+  runner: Runner,
+  shares: Readonly<Record<PollShare, number>> = POLL_SHARES,
+): PollBudget {
+  const used: Record<PollShare, number> = {
+    windowed: 0,
+    ready: 0,
+    overturns: 0,
+  };
+  return {
+    runner: (share) => ({
+      run(command, args, options) {
+        if (command === "gh" && !isRateCheck(args)) {
+          if (used[share] >= shares[share]) {
+            return Promise.reject(new BudgetSpent(share, shares[share]));
+          }
+          used[share] += 1;
+        }
+        return runner.run(command, args, options);
+      },
+    }),
+    spent: () => used.windowed + used.ready + used.overturns,
+  };
+}
 
 /** A failed `gh` call as a message: the rate limit with its retry time, else the cause. */
 async function failure(

@@ -296,9 +296,9 @@ describe("fromOverturns: reading the comments of each decision's issue", () => {
       "api issues/862/comments",
       "repos/corekraft/kore/issues/862/comments",
     );
-    expect(events).toEqual([
-      expect.objectContaining({ id: "github:advisor.overturned:2" }),
-    ]);
+    expect(events).toEqual({
+      events: [expect.objectContaining({ id: "github:advisor.overturned:2" })],
+    });
   });
 
   it("returns the message of a listing that failed, so the poll fails with its cause", async () => {
@@ -315,7 +315,7 @@ describe("fromOverturns: reading the comments of each decision's issue", () => {
     const events = await fromOverturns({} as Runner, REPO, OWNER, []);
 
     expect(pages).not.toHaveBeenCalled();
-    expect(events).toEqual([]);
+    expect(events).toEqual({ events: [] });
   });
 });
 

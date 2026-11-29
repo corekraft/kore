@@ -9,25 +9,23 @@ import {
 } from "./ledger-support.js";
 import { OWNER, REPO, T, defaultSignals } from "./github-signals-support.js";
 import { decisionIssues, fromOverturns } from "./github-overturns.js";
+import type { PollBudget } from "./github-gh.js";
+import type { PollShare } from "./github-rate.js";
+import { readPollCursor, writePollCursor } from "./poll-cursor.js";
+import type { Runner } from "../runtime/index.js";
 import { pollSignals } from "./github-signals.js";
 
 // Factories, not automocks: an automock loads the real module, which the budget charges to each test.
-vi.mock("./github-gh.js", () => ({
-  DAY_MS: 86_400_000,
-  LIMIT: 200,
-  asRecord: vi.fn(),
-  count: vi.fn(),
-  json: vi.fn(),
-  list: vi.fn(),
-  pages: vi.fn(),
-  when: vi.fn(),
-}));
-vi.mock("./github-owner-actions.js", () => ({ fromActions: vi.fn() }));
+vi.mock("./github-windowed.js", () => ({ readWindowed: vi.fn() }));
 vi.mock("./github-overturns.js", () => ({
   decisionIssues: vi.fn(),
   fromOverturns: vi.fn(),
 }));
 vi.mock("./poll-lock.js", () => ({ acquire: vi.fn() }));
+vi.mock("./poll-cursor.js", () => ({
+  readPollCursor: vi.fn(),
+  writePollCursor: vi.fn(),
+}));
 
 const DECISION: LedgerEvent = {
   schema: 1,
@@ -50,8 +48,22 @@ const OVERTURN: EventInput = {
   idea: "#862",
 };
 
+/** A budget whose runner for each share is one stand-in, so a spec can tell which share a pass was given. */
+function tagged() {
+  const runners = new Map<PollShare, Runner>();
+  const budget: PollBudget = {
+    runner: (share) => {
+      const made = runners.get(share) ?? ({ share } as unknown as Runner);
+      runners.set(share, made);
+      return made;
+    },
+    spent: () => 0,
+  };
+  return { budget, runners };
+}
+
 /** One poll over fakes; the ledger answers the decision.made listing with `decisions`. */
-function setup(decisions: LedgerEvent[] = []) {
+function setup(decisions: LedgerEvent[] = [], budget?: PollBudget) {
   const runner = fakeRunner();
   const fake = fakeLedger();
   fake.list.mockImplementation((filter) =>
@@ -71,6 +83,7 @@ function setup(decisions: LedgerEvent[] = []) {
       fs,
       repo: REPO,
       owner: OWNER,
+      ...(budget === undefined ? {} : { budget }),
     });
   return { runner, fake, fs, clock, poll };
 }
@@ -78,7 +91,7 @@ function setup(decisions: LedgerEvent[] = []) {
 beforeEach(() => {
   defaultSignals();
   vi.mocked(decisionIssues).mockReturnValue([]);
-  vi.mocked(fromOverturns).mockResolvedValue([]);
+  vi.mocked(fromOverturns).mockResolvedValue({ events: [] });
 });
 
 describe("pollSignals: the owner's replies to advisor decisions", () => {
@@ -91,12 +104,18 @@ describe("pollSignals: the owner's replies to advisor decisions", () => {
   it("reads the comments of each decided issue, and records the overturns they hold", async () => {
     const { runner, fake, poll } = setup([DECISION]);
     vi.mocked(decisionIssues).mockReturnValue([862]);
-    vi.mocked(fromOverturns).mockResolvedValue([OVERTURN]);
+    vi.mocked(fromOverturns).mockResolvedValue({ events: [OVERTURN] });
 
     await poll();
 
     expect(decisionIssues).toHaveBeenCalledWith([DECISION]);
-    expect(fromOverturns).toHaveBeenCalledWith(runner, REPO, OWNER, [862]);
+    expect(fromOverturns).toHaveBeenCalledWith(
+      runner,
+      REPO,
+      OWNER,
+      [862],
+      undefined,
+    );
     expect(fake.record.mock.calls.map((c) => c[0].kind)).toEqual([
       "advisor.overturned",
     ]);
@@ -114,5 +133,73 @@ describe("pollSignals: the owner's replies to advisor decisions", () => {
       message: "gh api issues/862/comments failed",
     });
     expect(fake.record).not.toHaveBeenCalled();
+  });
+});
+
+describe("pollSignals: the overturns pass under its share of the budget (#2517)", () => {
+  it("reads the decided issues on the overturns share, resuming after the issue the cursor names", async () => {
+    vi.mocked(readPollCursor).mockResolvedValue({ overturns: 40 });
+    const { budget, runners } = tagged();
+    const { fs, poll } = setup([DECISION], budget);
+    vi.mocked(decisionIssues).mockReturnValue([862]);
+
+    await poll();
+
+    expect(readPollCursor).toHaveBeenCalledWith(
+      fs,
+      "/repo/.kore/state/ledger.jsonl",
+    );
+    expect(fromOverturns).toHaveBeenCalledWith(
+      runners.get("overturns"),
+      REPO,
+      OWNER,
+      [862],
+      40,
+    );
+  });
+
+  it("records the lap's overturns, then keeps where it stopped in the cursor, and passes its warning on", async () => {
+    vi.mocked(fromOverturns).mockResolvedValue({
+      events: [OVERTURN],
+      resume: 862,
+      warning: "the overturns pass stopped",
+    });
+    const { fs, fake, poll } = setup([DECISION]);
+
+    expect(await poll()).toEqual({
+      ok: true,
+      recorded: 1,
+      events: [OVERTURN],
+      warnings: ["the overturns pass stopped"],
+    });
+    expect(writePollCursor).toHaveBeenCalledWith(
+      fs,
+      "/repo/.kore/state/ledger.jsonl",
+      { overturns: 862 },
+    );
+    expect(fake.record.mock.invocationCallOrder[0]).toBeLessThan(
+      vi.mocked(writePollCursor).mock.invocationCallOrder[0] ?? 0,
+    );
+  });
+
+  it("clears the overturns point once a lap finished", async () => {
+    vi.mocked(readPollCursor).mockResolvedValue({ overturns: 40 });
+    const { fs, poll } = setup([DECISION]);
+
+    await poll();
+
+    expect(writePollCursor).toHaveBeenCalledWith(
+      fs,
+      "/repo/.kore/state/ledger.jsonl",
+      { overturns: undefined },
+    );
+  });
+
+  it("leaves the cursor file alone when no point moved", async () => {
+    const { poll } = setup([DECISION]);
+
+    await poll();
+
+    expect(writePollCursor).not.toHaveBeenCalled();
   });
 });

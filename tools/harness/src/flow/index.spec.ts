@@ -32,6 +32,7 @@ describe("flow barrel", () => {
         "constraintWindowOf",
         "flowLimitsOf",
         "flowMetricNames",
+        "hookCpu",
         "ladderClimbs",
         "ladderReport",
         "ownerDecisionWaits",

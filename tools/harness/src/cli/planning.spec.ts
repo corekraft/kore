@@ -5,9 +5,11 @@ const fakes = vi.hoisted(() => ({
   planTick: { name: "tick" },
   planNext: { name: "next" },
   graphCheck: { name: "graph-check" },
+  rankingAsk: { name: "ranking-ask" },
   lanesCommands: { sync: { name: "sync" } },
   capabilityCommands: { status: { name: "status" } },
   proofRehearse: { name: "rehearse" },
+  proofSlots: { name: "slots" },
 }));
 
 vi.mock("../plan/index.js", () => ({
@@ -19,22 +21,29 @@ vi.mock("./lanes-commands.js", () => ({ lanesCommands: fakes.lanesCommands }));
 vi.mock("./plan-graph-check.js", () => ({
   graphCheckCommand: fakes.graphCheck,
 }));
+vi.mock("./plan-ranking-ask.js", () => ({
+  rankingAskCommand: fakes.rankingAsk,
+}));
 vi.mock("./capability-commands.js", () => ({
   capabilityCommands: fakes.capabilityCommands,
 }));
 vi.mock("./proof-rehearse-command.js", () => ({
   proofRehearseCommand: fakes.proofRehearse,
 }));
+vi.mock("./proof-slots-command.js", () => ({
+  proofSlotsCommand: fakes.proofSlots,
+}));
 
 import { planning } from "./planning.js";
 
 describe("the planning domains", () => {
-  it("routes plan to its active, tick, next and graph-check commands", () => {
+  it("routes plan to its active, tick, next, graph-check and ranking-ask commands", () => {
     expect(planning.plan).toEqual({
       active: fakes.planActive,
       tick: fakes.planTick,
       next: fakes.planNext,
       "graph-check": fakes.graphCheck,
+      "ranking-ask": fakes.rankingAsk,
     });
   });
 
@@ -46,7 +55,7 @@ describe("the planning domains", () => {
     expect(planning.capability).toBe(fakes.capabilityCommands);
   });
 
-  it("names exactly the five planning domains, the proof rehearsal among them", () => {
+  it("names exactly the five planning domains, the proof rehearsal and slots among them", () => {
     expect(Object.keys(planning).sort()).toEqual([
       "capability",
       "lanes",
@@ -54,6 +63,9 @@ describe("the planning domains", () => {
       "products",
       "proof",
     ]);
-    expect(planning.proof).toEqual({ rehearse: fakes.proofRehearse });
+    expect(planning.proof).toEqual({
+      rehearse: fakes.proofRehearse,
+      slots: fakes.proofSlots,
+    });
   });
 });

@@ -56,9 +56,12 @@ describe("the flow ladder help record (#2179)", () => {
     expect(ladderHelp.purpose).toContain("stays counted");
   });
 
-  it("says what a fall books, and that every count states what it does not measure", () => {
+  it("says what a fall books, that a second reopen of the same issue books no fall, and that every count states what it does not measure", () => {
     expect(ladderHelp.purpose).toContain(
       "A fall is booked for a revert on main of a listed item's pull request, and for a listed issue reopened after it closed",
+    );
+    expect(ladderHelp.purpose).toContain(
+      "The ledger records one close per issue, so a second reopen of the same issue books no fall",
     );
     expect(ladderHelp.purpose).toContain(
       "Every count states what it does not measure",

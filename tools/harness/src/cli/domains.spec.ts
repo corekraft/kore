@@ -12,10 +12,12 @@ const fakes = vi.hoisted(() => ({
   planTick: vi.fn(),
   planNext: vi.fn(),
   graphCheck: vi.fn(),
+  rankingAsk: vi.fn(),
   hostDomains: { hook: {}, session: {}, skill: {} },
   measurement: { measure: {} },
   records: { record: {} },
   proofRehearse: vi.fn(),
+  proofSlots: vi.fn(),
 }));
 
 vi.mock("../adr/index.js", () => ({ adrCommands: fakes.adrCommands }));
@@ -30,11 +32,17 @@ vi.mock("../plan/index.js", () => ({
 vi.mock("./plan-graph-check.js", () => ({
   graphCheckCommand: fakes.graphCheck,
 }));
+vi.mock("./plan-ranking-ask.js", () => ({
+  rankingAskCommand: fakes.rankingAsk,
+}));
 vi.mock("./host.js", () => ({ hostDomains: fakes.hostDomains }));
 vi.mock("./measurement.js", () => ({ measurement: fakes.measurement }));
 vi.mock("./records.js", () => ({ records: fakes.records }));
 vi.mock("./proof-rehearse-command.js", () => ({
   proofRehearseCommand: fakes.proofRehearse,
+}));
+vi.mock("./proof-slots-command.js", () => ({
+  proofSlotsCommand: fakes.proofSlots,
 }));
 
 function contextOf(json: boolean) {
@@ -50,13 +58,17 @@ describe("domain table", () => {
       tick: fakes.planTick,
       next: fakes.planNext,
       "graph-check": fakes.graphCheck,
+      "ranking-ask": fakes.rankingAsk,
     });
     expect(domains.adr).toBe(fakes.adrCommands);
     expect(domains.guardrail).toBe(fakes.guardrailCommands);
     expect(domains.hook).toBe(fakes.hostDomains.hook);
     expect(domains.session).toBe(fakes.hostDomains.session);
     expect(domains.skill).toBe(fakes.hostDomains.skill);
-    expect(domains.proof).toEqual({ rehearse: fakes.proofRehearse });
+    expect(domains.proof).toEqual({
+      rehearse: fakes.proofRehearse,
+      slots: fakes.proofSlots,
+    });
     expect(domains).toEqual(
       expect.objectContaining({ ...fakes.records, ...fakes.measurement }),
     );

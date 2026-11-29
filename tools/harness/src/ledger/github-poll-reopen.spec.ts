@@ -51,7 +51,7 @@ function setup(gh: Gh, held: ReturnType<typeof known>[] = []) {
 beforeEach(() => {
   vi.mocked(isTimestamp).mockReturnValue(true);
   vi.mocked(acquire).mockResolvedValue(heldLock());
-  vi.mocked(readyEvents).mockResolvedValue([]);
+  vi.mocked(readyEvents).mockResolvedValue({ events: [] });
 });
 
 describe("pollGithub: an issue reopen", () => {
