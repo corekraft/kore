@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "vitest";
 
-// Docs: docs/decisions/0093-the-nightly-live-proof-runs-on-a-hosted-linux-runner-under-bounded-timeouts.md
+// ADR: 0093
 // The nightly runs only named `test:live:<name>` suites, so an
 // live spec that registers a test but that no named script runs is never
 // proved at night, and a named script that runs only helper modules (no test)

@@ -14,7 +14,7 @@ import {
 import { signInTokenProgram } from "./signin-token-program.js";
 
 // Docs: infra/plans/15-next-horizon.md (Step 7, the browser token test)
-// Docs: docs/decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md
+// ADR: 0113
 
 /**
  * The browser token test (#1116) on one golden-path Service. It signs in through

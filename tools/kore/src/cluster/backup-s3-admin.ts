@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md
+// ADR: 0155
 // The controller's list and remove over the same SigV4 signing as the job's store.
 // The read and delete credentials are held only on the controller; the box never
 // gets this module's credentials.

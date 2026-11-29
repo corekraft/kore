@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0009-encrypted-secrets-through-external-secrets.md
+// ADR: 0009
 export { syncLocalSecrets } from "./secrets.js";
 export {
   installLocalTrust,
