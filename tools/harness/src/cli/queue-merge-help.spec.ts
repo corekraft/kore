@@ -15,6 +15,12 @@ describe("the queue merge help record", () => {
     expect(queueMergeHelp.effects.detail).not.toContain("gh pr merge");
   });
 
+  it("names the coordinator as the one who runs it, from the main checkout, and no judge pane", () => {
+    expect(queueMergeHelp.when).toContain("The coordinator runs it");
+    expect(queueMergeHelp.when).toContain("from the main checkout");
+    expect(queueMergeHelp.when).toContain("never a judge pane");
+  });
+
   it("says which pull requests the run writes to, and when it stops", () => {
     expect(queueMergeHelp.effects.detail).toContain(
       "each approved pull request behind main, until the run lands one or a write fails",

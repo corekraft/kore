@@ -2,22 +2,27 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { GraphEdge, IssueInput, Ranking } from "../plan/index.js";
 import { itemsOf } from "./lanes-ready.js";
 import { unblockOf } from "./unblock.js";
+import { classOf, criticalChainOf, scoreOf } from "./priority.js";
 
 // The class and score come from the ranking's own rules, which priority.ts specs (ADR 0098): this
 // spec gives them fixed answers, so it tests only what itemsOf does with them. The unblock counter
 // is another unit's too, so its dependents are fixed here as well.
 vi.mock("./priority.js", () => ({
-  classOf: vi.fn(() => "standard"),
-  criticalChainOf: vi.fn(() => new Set<number>()),
-  scoreOf: vi.fn(() => 0),
+  classOf: vi.fn(),
+  criticalChainOf: vi.fn(),
+  scoreOf: vi.fn(),
 }));
 vi.mock("./unblock.js", () => ({ unblockOf: vi.fn() }));
 
 beforeEach(() => {
+  vi.clearAllMocks();
   vi.mocked(unblockOf).mockReturnValue({
     dependents: new Set<number>(),
     ready: new Set<number>(),
   });
+  vi.mocked(classOf).mockReturnValue("standard");
+  vi.mocked(criticalChainOf).mockReturnValue(new Set<number>());
+  vi.mocked(scoreOf).mockReturnValue(0);
 });
 
 const issue = (
@@ -85,15 +90,40 @@ describe("itemsOf", () => {
     expect(items.get(1)).toMatchObject({ priority: 2, unblocks: 1 });
     expect(items.get(2)).toMatchObject({ priority: 2, unblocks: 0 });
   });
+});
 
-  it("scores each issue by its ranking, and classes it, once the repository has a ranking", () => {
+describe("itemsOf, by the ranking", () => {
+  it("classes and scores each issue by the ranking, once the repository has one", () => {
+    const products = new Map([[1, "ship-an-app"]]);
+    vi.mocked(criticalChainOf).mockReturnValue(new Set([1]));
+    vi.mocked(classOf).mockReturnValue("expedite");
+    vi.mocked(scoreOf).mockReturnValue(42);
     const items = itemsOf({
       issues: [issue(1)],
       edges: [],
       priorities: new Map(),
       ranking: RANKING,
-      products: new Map([[1, "ship-an-app"]]),
+      products,
+    });
+    expect(items.get(1)).toMatchObject({ class: "expedite", score: 42 });
+    expect(criticalChainOf).toHaveBeenCalledWith({
+      ranking: RANKING,
+      edges: [],
+      products,
+      open: new Set([1]),
+    });
+    expect(classOf).toHaveBeenCalledWith(0, true);
+    expect(scoreOf).toHaveBeenCalledWith(new Set<number>(), RANKING, products);
+  });
+
+  it("gives standard and zero, and calls no ranking rule, when there is no ranking", () => {
+    const items = itemsOf({
+      issues: [issue(1)],
+      edges: [],
+      priorities: new Map(),
     });
     expect(items.get(1)).toMatchObject({ class: "standard", score: 0 });
+    expect(classOf).not.toHaveBeenCalled();
+    expect(scoreOf).not.toHaveBeenCalled();
   });
 });

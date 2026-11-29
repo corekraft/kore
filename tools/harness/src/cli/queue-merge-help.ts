@@ -4,7 +4,7 @@ import type { CommandHelp } from "../runtime/index.js";
 export const queueMergeHelp: CommandHelp = {
   purpose:
     "Lands the approved pull requests one at a time, in computed priority order. Each open pull request is ordered by its issue's priority (the same order lanes-ready uses). A pull request behind main is brought up to main with gh pr update-branch, a merge commit and never a rebase, and its head then needs its evidence rerun and a new approval. The first pull request approved on its head, with a passing kore/evidence status there, lands through judge merge, the one land a judge runs. Only one land per run; a failed write stops the run and names the pull request and its error. It is not GitHub's merge queue: no ruleset changes and no paid CI re-run.",
-  when: "When approved pull requests are waiting to land, from the orchestrator or the judge; with --dry-run first, to see the steps without changing anything.",
+  when: "When approved pull requests are waiting to land. The coordinator runs it from the main checkout, never a judge pane, which cannot merge through the queue; with --dry-run first, to see the steps without changing anything.",
   whenNot:
     "To land one pull request by hand, the judge runs judge merge <pr>. To see a lane's ready work, use queue lanes-ready.",
   flags: {
