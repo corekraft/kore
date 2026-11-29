@@ -16,7 +16,6 @@ const ASOF = "2026-12-10T00:00:00.000Z";
 const FILE = "docs/domains/knowledge/CAPABILITIES.md";
 const NOT_MEASURED = [
   "falls from a flag turned off: the ledger has no flag-off event, so a flag turned off by hand is not counted as a fall",
-  "the ADR path to decided: CAPABILITIES.md links no ADR yet, so no accepted ADR counts toward decided",
 ];
 const PROBLEM =
   "#2343 has no role: its issue or pull request has no shape:decision, shape:contract or shape:impl label, so it counts toward no rung";
@@ -64,6 +63,7 @@ const READ = {
   reverts: [],
   reopens: [],
   closes: new Map(),
+  adrs: new Map(),
   proofs: new Map(),
   activations: new Map(),
   skipped: 0,
@@ -115,7 +115,6 @@ it("prints the rungs, the climbs and falls apart, the weeks, and the problems as
       `  kb-check: ${PROBLEM}`,
       "Not measured:",
       `  ${NOT_MEASURED[0]}`,
-      `  ${NOT_MEASURED[1]}`,
       "",
     ].join("\n"),
   );
@@ -266,6 +265,7 @@ it("computes the report as of the clock, from what it read", async () => {
       reverts: reads.reverts,
       reopens: reads.reopens,
       closes: reads.closes,
+      adrs: reads.adrs,
       proofs: reads.proofs,
       activations: reads.activations,
     },
