@@ -21,7 +21,8 @@ export {
 } from "./guard-corpus-evidence.js";
 // The resident hook server (#2354): the bundle serves it with --serve-hooks, and answers each request through these.
 export { answerRequest, type Answer, type Serving } from "./serve-answer.js";
-export { listenForHooks } from "./serve-listen.js";
+export { serveHooks } from "./serve-hooks.js";
+export { serveIo } from "./serve-io.js";
 // The hook-times file a hook run writes while hook-server is on, and `flow hooks` reads (#2354).
 export {
   HOOK_TIMES_FILE,

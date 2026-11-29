@@ -1,6 +1,8 @@
 import type { Command, CommandHelp } from "../runtime/index.js";
 import { escalateCommand, nextCommand } from "./queue-commands.js";
 import { lanesReadyCommand } from "./queue-lanes-ready.js";
+import { queueMergeHelp } from "./queue-merge-help.js";
+import { queueMergeCommand } from "./queue-merge.js";
 
 /**
  * The queue domain's table: each command with its help record. The records sit here, not in
@@ -149,4 +151,5 @@ export const queueDomain: Record<string, Command> = {
   next: { ...nextCommand, help: nextHelp },
   escalate: { ...escalateCommand, help: escalateHelp },
   "lanes-ready": { ...lanesReadyCommand, help: lanesReadyHelp },
+  merge: { ...queueMergeCommand, help: queueMergeHelp },
 };

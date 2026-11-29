@@ -1,0 +1,455 @@
+---
+status: active
+summary: Name serving runs the platform Gateway on agentgateway, with its class change and its ordered rollback, serves each delivered service at its default host, and audits that every hostname has one owner inside its organization's zones. Once ADRs 0133, 0134, 0136, 0159 and 0160 are decided, it also serves the shared Gateway, the database listener, each suborg's ListenerSets and hostname claims, and the internal and external Gateways on vps. It never issues a certificate, answers DNS, publishes a host port or enrolls a pod in the mesh.
+last-verified: 2026-11-29
+owns:
+  [
+    "docs/domains/name-serving/**",
+    "docs/operations/agentgateway-listener-probe.md",
+    "infra/charts/platform-config/templates/gateway.yaml",
+    "infra/charts/platform-config/templates/gateway-service.yaml",
+    "infra/charts/platform-config/templates/gateway-external.yaml",
+    "infra/charts/platform-config/templates/gateway-external-limits.yaml",
+    "infra/charts/platform-config/templates/gateway-proxy-budget.yaml",
+    "infra/charts/golden-path-workload/templates/ingress.yaml",
+    "infra/charts/platform-apis/templates/suborg-listener-set-rbac.yaml",
+    "infra/charts/kore-hostname-ownership/**",
+    "infra/charts/kore-hostname-ownership-templates/**",
+    "infra/catalog/reserved-hostnames.json",
+    "infra/catalog/schemas/reserved-hostnames.schema.json",
+    "infra/environments/*/values/agentgateway.yaml",
+    "infra/environments/*/values/mirror/agentgateway.yaml",
+    "infra/policies/gatekeeper/tests/hostnameownership.yaml",
+    "infra/policies/gatekeeper/tests/objects/host-*.yaml",
+    "tools/kore/scripts/agentgateway-listener-probe.sh",
+    "tools/kore/scripts/agentgateway-live-proof.sh",
+    "tools/kore/src/config/gateways*",
+    "tools/kore/src/config/external-gateway-data*",
+    "tools/kore/src/config/hostname-check*",
+    "tools/kore/src/config/hostname-claims*",
+    "tools/kore/src/config/reserved-hostnames*",
+    "tools/kore/src/config/platform-domain-listener-set.spec.ts",
+    "tools/kore/src/platform/gateway-class-change*",
+    "tools/kore/src/platform/helm-shared-gateway.spec.ts",
+    "tools/kore/src/platform/enrollment-shared-gateway-route.spec.ts",
+    "tools/kore/src/platform/ingress-*",
+    "tools/kore/src/platform/agentgateway-fixtures.ts",
+    "tools/kore/src/platform/platform.agentgateway-install.spec.ts",
+    "tools/kore/src/platform/readiness-gateway*",
+    "tools/kore/src/runtime/agentgateway-listener-probe-script.spec.ts",
+    "tools/kore/src/runtime/agentgateway-live-proof-script.spec.ts",
+    "tools/kore/src/testing/gateway-flags-off.fixtures*",
+    "tools/harness/src/judge/hostname-claims*",
+    "tools/harness/src/judge/precheck-hostnames.spec.ts",
+    "tools/harness/integration/judge-hostname-claims.spec.ts",
+    "tools/kore/integration/cli-validate-hostnames.spec.ts",
+    "tools/kore/integration/config/config-gateways.spec.ts",
+    "tools/kore/integration/config/external-gateway-data.spec.ts",
+    "tools/kore/integration/config/external-gateway-limits-flag.spec.ts",
+    "tools/kore/integration/config/gateway-proxy-defaults-flag.spec.ts",
+    "tools/kore/integration/config/service-listener-sets-flag.spec.ts",
+    "tools/kore/integration/config/fixtures/golden-path-workload-ingress.golden.yaml",
+    "tools/kore/integration/platform/gateway-class.spec.ts",
+    "tools/kore/integration/platform/gateway-database-listener.spec.ts",
+    "tools/kore/integration/platform/gateway-external-delivery.spec.ts",
+    "tools/kore/integration/platform/gateway-external-limits.spec.ts",
+    "tools/kore/integration/platform/gateway-external.spec.ts",
+    "tools/kore/integration/platform/gateway-proxy-defaults.spec.ts",
+    "tools/kore/integration/platform/gateway-service-support.ts",
+    "tools/kore/integration/platform/gateway-service.spec.ts",
+    "tools/kore/integration/platform/gateway-shared-routes.spec.ts",
+    "tools/kore/integration/platform/gateway-shared-wildcard.spec.ts",
+    "tools/kore/integration/platform/hostname-ownership-zones.spec.ts",
+    "tools/kore/integration/platform/ingress-measurement.spec.ts",
+    "tools/kore/integration/platform/platform-domain-shared-gateway.spec.ts",
+    "tools/kore/integration/platform/platform.readiness-agentgateway.spec.ts",
+    "tools/kore/integration/platform/service-composition-shared-gateway.spec.ts",
+    "tools/kore/integration/platform/shared-gateway-route-namespaces.spec.ts",
+    "tools/kore/integration/platform/shared-gateway-routes.spec.ts",
+    "tools/kore/integration/platform/suborg-listener-set-render.spec.ts",
+    "tools/*/integration/contracts/name-serving/**",
+  ]
+---
+
+# Name serving
+
+A name is served when a request for it reaches the right workload through a
+Gateway. Name serving is the domain that runs the platform's Gateways, decides
+which routes and listeners each one admits, and keeps every hostname to one
+owner. It takes the certificate a listener presents and the DNS record that
+points at the Gateway from Names and certificates, and the host port that
+publishes it from Host and node.
+
+Read [`AGENTS.md`](../../../AGENTS.md), then the
+[context map](../context-map.md), then this charter, then this domain's
+[glossary](GLOSSARY.md) and [capabilities](CAPABILITIES.md)
+([ADR 0193](../../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md)).
+
+## What it offers
+
+- **One platform Gateway with a readiness check** (capability
+  `platform-gateway`). `kore-gateway` in `kore-system` serves the Gateway API
+  for the whole platform. The platform chart `kore-platform-config` renders it
+  and its Service, with the port the overlay declares. Kore waits until the
+  Gateway is Programmed, and until a route it waits on is Accepted, before it
+  calls the step done. Decided by
+  [ADR 0006](../../decisions/0006-istio-ambient-gateway-api.md) and
+  [ADR 0081](../../decisions/0081-agentgateway-replaces-istio-ingress.md#decision).
+- **agentgateway serves ingress** (capability `agentgateway-ingress`). With
+  `ingress-agentgateway` on, agentgateway, not Istio, implements the Gateway
+  API. ztunnel stays for workload identity and mutual TLS. Activated in local
+  on idea 0002's live run (#207); the ingress footprint was measured as the
+  idea's outcome (#212). Decided by
+  [ADR 0081](../../decisions/0081-agentgateway-replaces-istio-ingress.md#decision).
+- **The Istio gateway proxy released on a class change** (capability
+  `gateway-class-change-release`). When the Gateway's class changes to
+  agentgateway, kore releases the Istio proxy in the same run, so the Gateway
+  keeps one owner. Activated in local on idea 0003's live run (#207). Decided by
+  [ADR 0081](../../decisions/0081-agentgateway-replaces-istio-ingress.md#consequences).
+- **A rollback to Istio in order** (capability `gateway-rollback-order`). With
+  `gateway-rollback-order` on and agentgateway turned off, `kore local up`
+  reconciles every component first, then refuses, naming the two
+  `helm uninstall` steps the operator runs, and exits non-zero. Activated in
+  local on idea 0004's live run (#207). Decided by
+  [ADR 0081](../../decisions/0081-agentgateway-replaces-istio-ingress.md#consequences).
+- **Each delivered service at its default host** (capability
+  `service-default-hostname`). A service gets
+  `<service>.<organization>.<platform domain>`. The golden-path workload chart
+  renders, for that host, a Gateway, a certificate request and a route in the
+  service namespace, or, with `platform-shared-gateway` on and the host inside
+  the platform domain, only a route on the shared Gateway. The certificate
+  request is Names and certificates' rule, rendered in the same file until
+  #2553 splits it out; this domain owns the Gateway and the route. Decided by
+  [ADR 0042](../../decisions/0042-organization-domains-by-delegation.md#decision),
+  "Every organization gets one default zone", Names and certificates' ADR,
+  whose zones this domain reads (#2554).
+- **One owner per hostname, audited** (capability `hostname-ownership-audit`).
+  With `platform-hostname-ownership` on, the `KoreHostnameOwnership` Gatekeeper
+  constraint reports a route whose host is outside its organization's zones or
+  already held by another namespace. It runs in `dryrun`. Decided by
+  [ADR 0042](../../decisions/0042-organization-domains-by-delegation.md#decision),
+  "One owner per hostname".
+
+### Waiting on ADRs 0133, 0134, 0136, 0159 and 0160
+
+The rest of this domain's offer rests on five ADRs that are all `proposed`.
+They are not yet capabilities: a capability enters `CAPABILITIES.md` only once
+an accepted ADR or a closed decision item decides it (ADR 0193, Refinements of
+2026-11-29). #2551 asks for that decision.
+
+- **The shared Gateway and its platform wildcard listener**
+  ([ADR 0133](../../decisions/0133-the-platform-owns-the-gateway-its-listeners-and-its-certificate-charts-own-routes-only.md)),
+  **admitting routes only from platform-labelled namespaces**
+  ([ADR 0134](../../decisions/0134-the-shared-gateway-admits-routes-only-from-platform-labelled-namespaces.md)).
+  Built behind `platform-shared-gateway`, which is on in local after idea
+  0049's live run (#1210, #1359).
+- **A database passthrough listener on 5432**
+  ([ADR 0136](../../decisions/0136-the-shared-gateway-serves-database-routes-on-a-loopback-5432-passthrough-listener-behind-database-routes.md)).
+  Built behind `database-routes`, which is on in local. Idea 0070 records a
+  confirmed live run (#1225), yet `harness flag progress` reports it with no
+  live run; see Open questions.
+- **Service ListenerSets and hostname claims**
+  ([ADR 0159](../../decisions/0159-services-attach-to-the-platform-gateways-through-listener-sets-and-hostname-claims.md)).
+  The claim rules, the reserved-name file, `kore validate` and the judge
+  precheck's claim check are built; the flag `service-listener-sets` is off
+  everywhere. Items: #1634 (each suborg's internal wildcard ListenerSet), #1636
+  (each service's route and its claimed names' listeners), #1642 (the
+  constraint reads claims from the Service and covers every hostname-carrying
+  kind), #1646 (each hostname's chain in `kore platform status`), #1653 (the
+  contract that removes the per-service Gateway path) and #1673 (sandbox
+  suborgs), with #1242 (one derivation of the Service host, paused).
+- **An internal Gateway on the tailnet and an external Gateway on public 443**
+  ([ADR 0160](../../decisions/0160-vps-has-an-internal-gateway-on-the-tailnet-and-an-external-gateway-on-public-443.md)),
+  with the limits on the external Gateway. The environment's `gateways` field
+  and the external Gateway are built behind `external-gateway` and
+  `external-gateway-limits`, both off everywhere. #1675 adds a per-client rate
+  key.
+
+## What it does not offer
+
+Each line below is "not today". Each would come as a filed capability request,
+unless it restates a rule cited beside it.
+
+- **Uninstalling the agentgateway CRDs or a gated-off gateway release.** Not
+  offered: kore never uninstalls CRDs, and that consent stays with the
+  operator. A run that needs it refuses and names the `helm uninstall` steps
+  ([ADR 0081](../../decisions/0081-agentgateway-replaces-istio-ingress.md#consequences);
+  [AGENTS.md](../../../AGENTS.md#safety), Destruction requires consent).
+- **Replacing the mesh with agentgateway.** Name serving does not offer it
+  today. ADR 0081 makes it a separate idea, raised only with the measured
+  evidence; it would come as a filed capability request against Mesh and
+  network security.
+- **Enforcing hostname ownership at admission.** Not offered today: the
+  constraint stays in `dryrun` until its audit is clean
+  ([AGENTS.md](../../../AGENTS.md#platform), Audit before enforce;
+  [ADR 0042](../../decisions/0042-organization-domains-by-delegation.md#decision)).
+- **Admission that fails closed for hostnames while Gatekeeper is down.** Name
+  serving does not offer it today; it would come as a filed capability
+  request. Under ADR 0159 (`proposed`) the owner accepted fail-open hostname
+  admission on 2026-11-20 as a recorded exception, because the claim check,
+  the listener match and the older-listener-wins rule stay closed; #1626
+  records it beside AGENTS.md's Fail closed.
+- **A per-client rate limit on the external Gateway.** Name serving does not
+  offer it today. #1675 adds it once a live proof shows the proxy sees the real
+  client address (ADR 0160, `proposed`).
+- **Database, TCP, TLS passthrough or platform names on the external
+  Gateway.** Name serving does not offer them today; each would come as a
+  filed capability request. ADR 0160 (`proposed`) keeps the external Gateway
+  to HTTPS routes of services that opt in, and the flag manifest marks
+  `database-routes` not applicable to vps.
+- **A platform sign-in for a public service.** Name serving does not offer it
+  today; it would come as a filed capability request, against Identity and
+  access. ADR 0160 (`proposed`) keeps Keycloak, Backstage and Argo CD
+  internal-only.
+- **Tuning a Gateway limit from an app record.** Name serving does not offer
+  it today; it would come as a filed capability request. Under ADR 0160
+  (`proposed`) the limits live in the overlay and raising one is a platform
+  change.
+- **Issuing a certificate, answering DNS or writing a public record.** Name
+  serving does not offer it today; it would come as a filed capability request
+  against Names and certificates, which owns the local CA, the issuers, every
+  certificate request, the platform DNS and ExternalDNS
+  ([AGENTS.md](../../../AGENTS.md#platform), One owner per resource). A
+  listener names the Secret it serves. The workload chart's `ingress.yaml`
+  still renders a service's certificate request beside its Gateway and route;
+  that object is Names and certificates', and #2553 moves it into a template
+  that domain owns.
+- **Publishing a Gateway on a host port, or the port table.** Name serving
+  does not offer it today; it would come as a filed capability request against
+  Host and node, which owns the host's network role (#1628, #1632)
+  ([AGENTS.md](../../../AGENTS.md#platform), One owner per resource). On k3d,
+  Local environment owns the node-port mapping
+  ([ADR 0085](../../decisions/0085-k3d-gateway-answers-through-a-node-port.md)).
+- **Enrolling the gateway data plane in the mesh, or its scrape bypass.** Name
+  serving does not offer it today; it would come as a filed capability request
+  against Mesh and network security, which owns `agentgateway-mesh-enrollment`
+  and the bypass (#2509)
+  ([AGENTS.md](../../../AGENTS.md#platform), One owner per resource;
+  [ADR 0081](../../decisions/0081-agentgateway-replaces-istio-ingress.md#consequences)'s
+  addendum).
+
+## Next to other domains
+
+- **Names and certificates** owns the local CA and the issuers, the wildcard
+  certificate the shared listener serves
+  (`platform-config/templates/wildcard-certificate.yaml`), the platform DNS
+  that resolves a name to the Gateway, ExternalDNS and the domain
+  ([ADRs 0013, 0042, 0132, 0157, 0158](../../decisions/classification.yaml)).
+  This domain owns the listener that presents a certificate; that domain owns
+  the certificate and its request, including the one `ingress.yaml` renders
+  today (#2553). ADR 0042 is that domain's ADR. It decides this domain's
+  default host and hostname-ownership rule from the organizations' zones, which
+  that domain offers and this one reads (#2554), so both capabilities list
+  `names-certificates` among their products.
+- **Host and node** publishes each Gateway's node port on the vps host and
+  keeps the port table `kore validate` checks the overlay against (#1628,
+  #1632; ADR 0160).
+- **Mesh and network security** enrolls the gateway data plane and keeps its
+  listener-port `PeerAuthentication` and the scrape bypass (capability
+  `gateway-mesh-enrollment`; ADR 0081's addendum). Its `mesh-policy.yaml`
+  lets only the Gateway's listener port into `kore-system`.
+- **Suborg tenancy** owns the Organization and Service APIs. Its Organization
+  composition renders each suborg's internal wildcard ListenerSet (#1634) from
+  this domain's template and RBAC (`suborg-listener-set-rbac.yaml`).
+- **Golden-path app kit** owns the workload chart; this domain owns its
+  `ingress.yaml`, which renders a service's Gateway and route, and today also
+  its certificate request (#2553).
+- **App release pipeline** owns the delivery ApplicationSet that hands the
+  workload chart its `ingress.host` and `ingress.sharedGateway`.
+- **Data services** owns each database's TLS route (ADR 0139); this domain owns
+  the listener it attaches to (ADR 0136).
+- **Admission policy** owns the Gatekeeper engine and the audit-first
+  promotion; this domain owns the hostname constraint and its tests.
+- **Catalog engine** waits on each release's readiness and owns the
+  `readiness*` module family in `tools/kore/src/platform/`. This domain owns
+  `readiness-gateway*` inside it, the Gateway and route checks.
+- **Operator portal and GitOps** and **Identity and access** attach their own
+  routes to the shared Gateway, and own those routes.
+- **Telemetry** owns the agentgateway data-plane metrics and their scrape
+  (ideas 0095 and 0096).
+- **Names serve on vps** is the cross-domain product that proves the internal
+  and external paths end to end (#1648, #1651). **A suborg is a safe sandbox**
+  needs claims confined to a sandbox suborg's own zone (#1673).
+
+## Invariants
+
+- **The Gateway API is the only ingress API.** agentgateway implements it;
+  ztunnel keeps workload identity, mutual TLS and the peer identity OPA
+  receives
+  ([ADR 0081](../../decisions/0081-agentgateway-replaces-istio-ingress.md#decision);
+  [ADR 0006](../../decisions/0006-istio-ambient-gateway-api.md)).
+- **One owner per Gateway.** The platform chart in `kore-system` owns each
+  Gateway object and its Service, and a class change releases the old proxy in
+  the same run, so no two tools manage one Gateway
+  ([AGENTS.md](../../../AGENTS.md#platform), One owner per resource;
+  [ADR 0081](../../decisions/0081-agentgateway-replaces-istio-ingress.md#consequences)).
+- **One owner per hostname.** A route's host lies inside its organization's
+  zones and is held by one owner; the constraint that checks it starts in audit
+  mode
+  ([ADR 0042](../../decisions/0042-organization-domains-by-delegation.md#decision);
+  [AGENTS.md](../../../AGENTS.md#platform), Audit before enforce).
+- **Kore never uninstalls the gateway CRDs.** A rollback that needs them gone
+  refuses, names the operator's `helm uninstall` steps and exits non-zero
+  ([ADR 0081](../../decisions/0081-agentgateway-replaces-istio-ingress.md#consequences);
+  [AGENTS.md](../../../AGENTS.md#safety), Destruction requires consent).
+- **A step is done when the Gateway is Programmed and the routes it waits on
+  are Accepted.** A failed check names the Gateway or route and its condition,
+  never only a timeout
+  ([AGENTS.md](../../../AGENTS.md#platform), Fail closed and It just works).
+- **Validate before touching a cluster.** The environment's Gateway fields and
+  every hostname claim are checked by `kore validate` and the preflight before
+  any mutation
+  ([AGENTS.md](../../../AGENTS.md#safety), Validate before touching a cluster).
+- **Live proof before it counts.** A change to what a Gateway serves declares a
+  safety pattern. A flagged change ships with its flag off in every overlay,
+  and only `harness flag activate` turns it on, after a recorded live-run
+  outcome for that flag and environment. A cluster-facing
+  `no-behaviour-change` has no flag, so it needs a live run before merge
+  ([AGENTS.md](../../../AGENTS.md#platform), It just works;
+  [ADR 0077](../../decisions/0077-live-proof-gates-activation-not-merge.md#decision)).
+- **Pinned versions.** The Gateway API and agentgateway run at exact versions
+  from `infra/catalog/versions.yaml`
+  ([AGENTS.md](../../../AGENTS.md#platform), Pin everything).
+- **Apps name no Gateway implementation.** An app's record and chart name a
+  host, never a class or a provider; the environment declares its Gateways
+  ([AGENTS.md](../../../AGENTS.md#platform), Applications stay
+  provider-neutral).
+- **Status, validation and the claim check never mutate.**
+  `hostname-check.ts` reads the working tree and contacts no cluster
+  ([AGENTS.md](../../../AGENTS.md#safety), Read-only by default).
+- **Side effects through the runner.** The gateway code reaches `helm` and
+  `kubectl` only through the injectable runner
+  ([AGENTS.md](../../../AGENTS.md#code), Side effects behind an interface).
+
+## Owned code
+
+The `owns:` globs above are the claim; the ownership check reads them.
+
+- `infra/charts/platform-config/templates/gateway*.yaml`: the internal and
+  external Gateways, their Service, the external Gateway's limits and the
+  proxy's disruption budget. The rest of `kore-platform-config` (namespaces,
+  the secret store, backup facts, the mesh policy, the wildcard certificate)
+  stays with its own domains.
+- `infra/charts/golden-path-workload/templates/ingress.yaml` and its golden
+  fixture: a service's Gateway and route. The certificate request it also
+  renders is Names and certificates' until #2553 splits it out.
+- `infra/charts/platform-apis/templates/suborg-listener-set-rbac.yaml`: what a
+  suborg may do with ListenerSets.
+- `infra/charts/kore-hostname-ownership*/**`, `hostnameownership.yaml` and the
+  `host-*.yaml` test objects: the hostname constraint and its tests.
+- `infra/catalog/reserved-hostnames.json` and its schema: the reserved names
+  the owner reviews.
+- The agentgateway values under `infra/environments/*/values/` and its mirror
+  values.
+- `tools/kore/src/config/`: `gateways*` (the environment's Gateways),
+  `external-gateway-data*`, `hostname-check*`, `hostname-claims*` and
+  `reserved-hostnames*` (the claim rules), and the listener-set spec of
+  `platform-domain`.
+- `tools/kore/src/platform/`: `gateway-class-change*`, `readiness-gateway*`,
+  `ingress-*` (the ingress measurement of ADR 0081), the
+  agentgateway fixtures and install spec, and the shared-Gateway specs of
+  `helm` and `enrollment`.
+- The listener probe and live-proof scripts in `tools/kore/scripts/`, their
+  specs, and `docs/operations/agentgateway-listener-probe.md`.
+- `tools/harness/src/judge/hostname-claims*` and `precheck-hostnames.spec.ts`:
+  the judge precheck's claim check.
+- The gateway, listener and hostname integration specs named in `owns:`.
+- `tools/*/integration/contracts/name-serving/**`: the contract tests this
+  domain writes as a requester
+  ([ADR 0192](../../decisions/0192-work-is-shaped-as-decision-contract-flagged-implementation-live-proof-and-activation.md)).
+- Not claimed:
+  - `gateway-mesh-enrollment.spec.ts`, `platform.agentgateway-enrollment.spec.ts`
+    and the `mesh-*` Gatekeeper objects: Mesh and network security's.
+  - `platform.agentgateway-data-plane-metrics.spec.ts`,
+    `agentgateway-data-plane-metrics-chart.spec.ts` and
+    `docs/operations/agentgateway-data-plane-series.md`: Telemetry's.
+  - The database-routes composition in `infra/apis/postgresql/` and
+    `platform-domain-database-routes.spec.ts`: Data services'.
+  - `platform-backstage-shared-gateway.spec.ts` and
+    `platform-keycloak-gateway.spec.ts`: each tests its own chart's route, so
+    each stays with Operator portal and GitOps or Identity and access.
+  - `tools/kore/src/config/platform-domain.ts` and `internal-zone.ts`: they
+    hand every chart its domain values, which Names and certificates decides.
+  - `infra/environments/*/values/platform-config.yaml`: it holds the values of
+    every template in `kore-platform-config`.
+  - `gateway-proof*`, `gateway-cluster*` and `gateway.live.spec.ts`, the opt-in
+    Gateway, TLS and Secret proof of
+    [ADR 0013](../../decisions/0013-local-tls-before-gateway.md), Names and
+    certificates' ADR. It judges a route and a certificate in one proof, so it
+    stays unclaimed here until its route check is split out.
+    `readiness-gateway*` imports that route check.
+- Straddling: the context map's code lines start another domain from a wider
+  path that holds these files. Each is a carve-out for that path's owner,
+  listed as a follow-up on this charter's pull request; until then the
+  ownership check reports the overlap once both charters claim it:
+  - `infra/charts/platform-config/templates/gateway*.yaml` sit in
+    `infra/charts/platform-config/**`, which the context map starts Operator
+    portal and GitOps from. Mesh and network security already claims
+    `mesh-policy.yaml` from the same chart.
+  - The hostname test files sit under `infra/policies/gatekeeper/**`, which
+    the context map starts Admission policy from. The context map also says
+    the `kore-hostname-ownership*` charts stay with the domain whose rules they
+    hold, which is this one.
+  - `readiness-gateway*` sits in the catalog engine's `readiness*` family in
+    `tools/kore/src/platform/`.
+  - `gateway-proxy-budget.yaml` implements ADR 0154 (`proposed`,
+    platform-wide).
+
+## Capability requests
+
+Name serving files requests against:
+
+- **Names and certificates:** the internal wildcard certificate each suborg
+  ListenerSet serves (#1634), the certificate of each claimed external name
+  (#1636), the issuer a sandbox suborg uses (#1673), the default-host
+  certificate split out of `ingress.yaml` (#2553), and each organization's
+  zones, which the default host and the ownership audit read (#2554).
+- **Host and node:** each Gateway published on the vps host and the port table
+  (#1628, #1632).
+- **Suborg tenancy:** the Organization composition that renders a suborg's
+  ListenerSet (#1634), and the `sandbox` field on the Organization API (#1673).
+- **Admission policy:** the sync of the Service object's `spec.hostnames` and
+  the reserved-name ConfigMap through `kore-policy-sync` (#1642).
+
+The context map's row for this domain names Names and certificates and Host and
+node; Suborg tenancy and Admission policy are added here, and that follow-up is
+the context map's owner's.
+
+Requests filed against Name serving: Suborg tenancy (#1634), A suborg is a safe
+sandbox, Names serve on vps, and Data services (ADR 0139), per the context map.
+Capabilities found while drafting this charter are filed as requests against
+this domain:
+
+- #2551: decide ADRs 0133, 0134, 0136, 0159 and 0160, so the shared Gateway,
+  the database listener, ListenerSets and claims, and the two Gateways can
+  enter the capability list.
+
+## Open questions
+
+- **Are ADRs 0133, 0134, 0136, 0159 and 0160 accepted?** The owner settled
+  0159's and 0160's parked questions on 2026-11-20 (#1626), and the shared
+  Gateway is on in local, yet all five are `proposed`. #2551 asks.
+- **Does `database-routes` have a recorded local proof?** Idea 0070 records a
+  confirmed live run on #1225, but `harness flag progress --environment local`
+  reports the flag on with no live run. Evidence and activation owns that
+  lookup.
+- **#1626 may be partly done.** The four drafted decisions already carry the
+  numbers 0157 to 0160; what is left is the refinement pointers and the
+  AGENTS.md exception.
+
+## Decisions
+
+This domain's ADRs, from
+[`docs/decisions/classification.yaml`](../../decisions/classification.yaml):
+[ADR 0081](../../decisions/0081-agentgateway-replaces-istio-ingress.md)
+(`accepted`),
+[ADR 0133](../../decisions/0133-the-platform-owns-the-gateway-its-listeners-and-its-certificate-charts-own-routes-only.md),
+[ADR 0134](../../decisions/0134-the-shared-gateway-admits-routes-only-from-platform-labelled-namespaces.md),
+[ADR 0136](../../decisions/0136-the-shared-gateway-serves-database-routes-on-a-loopback-5432-passthrough-listener-behind-database-routes.md),
+[ADR 0159](../../decisions/0159-services-attach-to-the-platform-gateways-through-listener-sets-and-hostname-claims.md)
+and
+[ADR 0160](../../decisions/0160-vps-has-an-internal-gateway-on-the-tailnet-and-an-external-gateway-on-public-443.md)
+(all `proposed`). They move into `decisions/` here with #2429. ADR 0006, which
+binds the Gateway API with the mesh and identity, stays platform-wide, and ADR
+0042, which decides the default host and one owner per hostname, is Names and
+certificates'.
