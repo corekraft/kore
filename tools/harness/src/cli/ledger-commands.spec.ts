@@ -28,9 +28,11 @@ const { ledgerRecord, ledgerList } = vi.hoisted(() => ({
 vi.mock("../ledger/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../ledger/index.js")>()),
   Ledger: vi.fn(function fakeLedger() {
-    return { record: ledgerRecord, list: ledgerList };
+    return { record: ledgerRecord, list: ledgerList, path: LEDGER_PATH };
   }),
   pollGithub: vi.fn(),
+  pollEvery: vi.fn(),
+  writePollStamp: vi.fn(),
   isTimestamp: vi.fn(),
 }));
 vi.mock("../runtime/index.js", async (importOriginal) => ({

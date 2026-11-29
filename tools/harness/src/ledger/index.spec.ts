@@ -42,8 +42,11 @@ describe("the ledger barrel", () => {
       "parseCharts",
       "parseEvent",
       "planTerminals",
+      "pollEvery",
       "pollGithub",
       "pollSignals",
+      "readSharedPollStamp",
+      "writePollStamp",
     ]);
   });
 
