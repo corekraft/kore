@@ -2,7 +2,7 @@ import type { CommandHelp } from "../runtime/index.js";
 
 export const spawnHelp: CommandHelp = {
   purpose:
-    "Starts one Claude session as one hc terminal under the caller's terminal, named, briefed and recorded: writes the session record in the main checkout before the terminal starts, starts the ledger watch, records the launch, and never waits. Collect the result with session wait. Usage errors are refused before any hc call. A writer is refused while the host lease is held or the 1-minute load average is above KORE_SPAWN_MAX_LOAD (unset by default, so no load check runs; a number such as 20 sets the limit). The output says the model the session launches at.",
+    "Starts one Claude session as one hc terminal under the caller's terminal, named, briefed and recorded: writes the session record in the main checkout before the terminal starts, starts the ledger watch, records the launch, and never waits. Collect the result with session wait. Usage errors are refused before any hc call. A writer is refused while the host lease is held or the 1-minute load average is above KORE_SPAWN_MAX_LOAD (unset by default, so no load check runs; a number such as 20 sets the limit). The output says the model the session launches at. For a researcher or challenger, the pane starts held, the command reads its screen until it shows the model named, prints model verified: <model> (in --json as modelVerified) and sends the brief only then; a pane that runs another model, or whose model never shows, is stopped and refused before its brief is sent.",
   when: "When the main session hands a piece of work to a role, such as a reader or a writer, and the session must run as its own terminal with its own brief, then session wait collects its result.",
   whenNot:
     "When only the model and effort a role would launch at are needed: use session tier. When a session is already running and needs a message: use session send. session exec is the wrapper an hc terminal runs, not a session you start by hand.",
@@ -14,7 +14,7 @@ export const spawnHelp: CommandHelp = {
       "The effort level the session runs at, overriding the role's definition; omitted, the definition supplies it. While the window is open, every eligible writer runs at the window effort whatever effort it names here: KORE_WRITER_EXPERIMENT_EFFORT, one of low, medium, high, xhigh or max, required while KORE_WRITER_EXPERIMENT_START is a UTC date and ignored while it is unset. The main session names no effort for a writer then.",
     name: "The session's name, in the words of its subject such as image-trust-reader: lowercase letters, digits, - and _, at most 32 characters. A name with a letter, ordinal or step number as a segment is refused.",
     brief:
-      "The brief the session receives as its first prompt, passed as claude's own first-prompt argument, or to a file when it is longer than 128 KiB.",
+      "The brief the session receives as its first prompt, passed as claude's own first-prompt argument, or to a file when it is longer than 128 KiB. A researcher or challenger's brief is written to its file under the main checkout's .kore/brief, and its pane is sent one line that names the file, once its model is verified, so a drifted pane never gets it.",
     "no-wait":
       "Accepted for compatibility: a session on hc never waits, so this changes nothing. Collect the result with session wait.",
     worktree:
@@ -61,7 +61,7 @@ export const spawnHelp: CommandHelp = {
     {
       code: 1,
       meaning:
-        "failed after the checks: a writer held back by the host lease or the load, a name already in use, no terminal parent to run under, a role identity that could not be minted, or an hc call that failed",
+        "failed after the checks: a writer held back by the host lease or the load, a name already in use, no terminal parent to run under, a role identity that could not be minted, an hc call that failed, or a researcher or challenger whose pane runs another model or never shows its model (the pane is stopped and no brief is sent)",
     },
     {
       code: 2,
@@ -72,7 +72,7 @@ export const spawnHelp: CommandHelp = {
   effects: {
     kind: "mutates",
     detail:
-      "writes the session record in the main checkout before the terminal starts, starts one hc terminal and the ledger watch, records the launch, and creates a worktree when asked. It appends ledger events: session.launch, a session.labelled per issue label for a writer with --idea, spawn.unstamped when a writer, judge or principles-review names no idea or any role gives --no-idea, and a host-sample. With --worktree it creates a git worktree and branch under .claude/worktrees. The role's token is made inside the terminal by session exec, from the identity store, never on argv or disk.",
+      "writes the session record in the main checkout before the terminal starts, starts one hc terminal and the ledger watch, records the launch, and creates a worktree when asked. A researcher or challenger's pane is held and its brief sent with hc send after the model check; a stopped pane's record is closed as blocked. It appends ledger events: session.launch, a session.labelled per issue label for a writer with --idea, spawn.unstamped when a writer, judge or principles-review names no idea or any role gives --no-idea, and a host-sample. With --worktree it creates a git worktree and branch under .claude/worktrees. The role's token is made inside the terminal by session exec, from the identity store, never on argv or disk.",
   },
   seeAlso: ["session wait", "session tier", "session check", "session close"],
 };
