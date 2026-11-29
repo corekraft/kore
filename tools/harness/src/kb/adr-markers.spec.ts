@@ -1,6 +1,6 @@
 // The bare ADR: NNNN code marker: adrMarkerFindings resolves its number through the ADR lookup and checks its anchor in that ADR.
 // Docs: infra/plans/4-knowledge.md#step-3-knowledge-health-check
-// Docs: docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md
+// ADR: 0193
 
 import { beforeEach, expect, test, vi } from "vitest";
 import { AdrDuplicateError, AdrNotFoundError } from "../adr/index.js";

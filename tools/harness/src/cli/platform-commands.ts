@@ -14,7 +14,7 @@ import type { Command, CommandContext } from "../runtime/index.js";
 import { openLedger } from "./ledger-commands.js";
 import { driftHelp, recordHelp } from "./platform-help.js";
 
-// Docs: docs/decisions/0150-platform-releases-reach-vps-by-a-recorded-rollout-and-roll-back-by-revert.md
+// ADR: 0150
 
 const FAILED = 1;
 const RECORD_USAGE =

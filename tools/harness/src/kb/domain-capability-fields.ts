@@ -1,5 +1,5 @@
 // The field readers of one capability's flow map: each returns its value, or null after reporting the rule the field breaks. readCapability assembles them into the record.
-// Docs: docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md
+// ADR: 0193
 
 import type { CapabilityFlag } from "./domain-capabilities.js";
 import type { Flow } from "./flow-value.js";
