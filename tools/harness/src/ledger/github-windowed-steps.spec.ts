@@ -57,8 +57,13 @@ function backlog(days: number[], calls = Infinity) {
   });
 }
 
-/** One read at NOW over LATEST, resuming at `resumeAt`; `since` when given. */
-const read = (resumeAt?: string, since?: string) =>
+/** One read at NOW over the latest recorded signal, resuming at the cursor's points; `since` when given. */
+const read = (
+  resumeAt?: string,
+  since?: string,
+  latest = LATEST,
+  actions?: string,
+) =>
   readWindowed(
     {
       runner: fakeRunner(),
@@ -67,9 +72,12 @@ const read = (resumeAt?: string, since?: string) =>
       owner: "junners",
       ...(since === undefined ? {} : { since }),
     },
-    [LATEST],
+    [latest],
     new Set(),
-    resumeAt,
+    {
+      ...(resumeAt === undefined ? {} : { signals: resumeAt }),
+      ...(actions === undefined ? {} : { actions }),
+    },
   );
 
 /** The start and end of each stretch read, in order. */
@@ -104,9 +112,10 @@ describe("readWindowed: a long window caught up a day at a time (#2517)", () => 
     expect(await read()).toEqual({
       events: [runOn(9), runOn(10)],
       through: "2026-02-11T00:00:00Z",
+      actionsFrom: "2026-02-09T00:00:00Z",
       warnings: [
         "The windowed share of the poll's gh request budget (2 calls) ran out while reading the check.yml and nightly.yml runs and the main commits from 2026-02-11T00:00:00Z. What came before is recorded; the next poll resumes there, a day at a time.",
-        "The windowed share of the poll's gh request budget (2 calls) ran out before the owner-action listings finished, so none of them is recorded. The next poll reads them again.",
+        "The windowed share of the poll's gh request budget (2 calls) ran out before the owner-action listings finished, so none of them is recorded. The next poll reads them again from 2026-02-09T00:00:00Z.",
       ],
     });
   });
@@ -149,7 +158,52 @@ describe("readWindowed: a long window caught up a day at a time (#2517)", () => 
     );
     expect(second).not.toHaveProperty("through");
   });
+});
 
+describe("readWindowed: the owner's actions across a catch-up (#2517)", () => {
+  it("loses no owner action when the first of two polls spends its share on runs that move the window on", async () => {
+    // The owner commented on the 9th; the runs of days 9 to 11 use up the first poll's share.
+    const comment: EventInput = {
+      id: "github:owner.action:comment:9",
+      source: "github",
+      kind: "owner.action",
+      occurredAt: "2026-02-09T12:00:00Z",
+      number: 7,
+    };
+    backlog([9, 10, 11, 12, 13, 14], 3);
+    const first = await read();
+    if (typeof first === "string") {
+      throw new Error(first);
+    }
+    // The second poll sees the runs recorded, so its window starts a day before the 11th's run.
+    backlog([9, 10, 11, 12, 13, 14], 3);
+    vi.mocked(fromActions).mockImplementation(async (_r, _repo, _o, since) => ({
+      events:
+        Date.parse(since ?? "") <= Date.parse(comment.occurredAt)
+          ? [comment]
+          : [],
+      warnings: [],
+    }));
+    const second = await read(
+      first.through,
+      undefined,
+      runOn(11),
+      first.actionsFrom,
+    );
+    if (typeof second === "string") {
+      throw new Error(second);
+    }
+
+    expect(first.events).not.toContainEqual(comment);
+    expect(vi.mocked(fromActions).mock.calls.at(-1)?.[3]).toBe(
+      "2026-02-09T00:00:00Z",
+    );
+    expect(second.events).toContainEqual(comment);
+    expect(second).not.toHaveProperty("actionsFrom");
+  });
+});
+
+describe("readWindowed: a stretch that fails", () => {
   it("returns a stretch's message, so the poll fails with its cause", async () => {
     vi.mocked(fromStretch).mockResolvedValue("gh api commits failed");
     expect(await read()).toBe("gh api commits failed");

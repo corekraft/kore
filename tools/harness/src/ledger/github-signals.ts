@@ -43,6 +43,8 @@ interface SignalsDeps {
  * than two days is read a day at a time, oldest first, and the decided issues
  * one lap at a time; each keeps where it stopped in the poll cursor, written
  * only after what it read is recorded, so the next poll goes on from there.
+ * The owner's actions keep their own start there when the share ran out before
+ * them, since the runs recorded meanwhile move the window start on.
  */
 export async function pollSignals(
   deps: SignalsDeps,
@@ -78,7 +80,10 @@ async function poll(deps: SignalsDeps): Promise<GithubPollResult> {
     },
     known,
     have,
-    cursor.signals,
+    {
+      ...(cursor.signals === undefined ? {} : { signals: cursor.signals }),
+      ...(cursor.actions === undefined ? {} : { actions: cursor.actions }),
+    },
   );
   const overturns = await fromOverturns(
     deps.budget?.runner("overturns") ?? deps.runner,
@@ -110,6 +115,9 @@ async function poll(deps: SignalsDeps): Promise<GithubPollResult> {
     ...(windowed.through === cursor.signals
       ? {}
       : { signals: windowed.through }),
+    ...(windowed.actionsFrom === cursor.actions
+      ? {}
+      : { actions: windowed.actionsFrom }),
     ...(overturns.resume === cursor.overturns
       ? {}
       : { overturns: overturns.resume }),

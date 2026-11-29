@@ -108,9 +108,11 @@ describe("pollSignals: the lock", () => {
 });
 
 describe("pollSignals: what it reads", () => {
-  it("reads the window with the repo, owner, --since, the recorded signals, their ids and the cursor's point", async () => {
+  it("reads the window with the repo, owner, --since, the recorded signals, their ids and the cursor's points", async () => {
     vi.mocked(readPollCursor).mockResolvedValue({
       signals: "2026-01-01T00:00:00Z",
+      actions: "2025-12-31T00:00:00Z",
+      ready: 12,
     });
     const recorded = signal("ci.main", "github:ci.main:1", `${T}.000Z`);
     const { runner, fs, clock, poll } = setup([recorded], {
@@ -128,7 +130,7 @@ describe("pollSignals: what it reads", () => {
       },
       [recorded],
       new Set(["github:ci.main:1"]),
-      "2026-01-01T00:00:00Z",
+      { signals: "2026-01-01T00:00:00Z", actions: "2025-12-31T00:00:00Z" },
     );
   });
 
@@ -227,6 +229,32 @@ describe("pollSignals: where a catch-up resumes (#2517)", () => {
     await poll();
     expect(writePollCursor).toHaveBeenCalledWith(fs, PATH, {
       signals: undefined,
+    });
+  });
+
+  it("keeps where the owner's actions start when the share ran out before them, even as the runs move on", async () => {
+    const { fs, poll } = setup();
+    vi.mocked(readWindowed).mockResolvedValue({
+      events: [ciMain(9, "2026-02-09T01:00:00Z")],
+      through: "2026-02-10T00:00:00Z",
+      actionsFrom: "2026-02-08T00:00:00Z",
+      warnings: [],
+    });
+    await poll();
+    expect(writePollCursor).toHaveBeenCalledWith(fs, PATH, {
+      signals: "2026-02-10T00:00:00Z",
+      actions: "2026-02-08T00:00:00Z",
+    });
+  });
+
+  it("clears the owner-action point once the owner's actions are read", async () => {
+    vi.mocked(readPollCursor).mockResolvedValue({
+      actions: "2026-02-08T00:00:00Z",
+    });
+    const { fs, poll } = setup();
+    await poll();
+    expect(writePollCursor).toHaveBeenCalledWith(fs, PATH, {
+      actions: undefined,
     });
   });
 

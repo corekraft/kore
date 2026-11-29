@@ -42,11 +42,12 @@ describe("the poll cursor: where each stepped pass resumes (#2517)", () => {
 
   it("reads each pass's resume point", async () => {
     const fs = holding(
-      '{"signals":"2026-01-03T00:00:00Z","ready":12,"overturns":40}\n',
+      '{"signals":"2026-01-03T00:00:00Z","actions":"2026-01-02T00:00:00Z","ready":12,"overturns":40}\n',
     );
 
     expect(await readPollCursor(fs, PATH)).toEqual({
       signals: "2026-01-03T00:00:00Z",
+      actions: "2026-01-02T00:00:00Z",
       ready: 12,
       overturns: 40,
     });
@@ -57,7 +58,9 @@ describe("the poll cursor: where each stepped pass resumes (#2517)", () => {
     expect(await readPollCursor(holding("not json"), PATH)).toEqual({});
     expect(
       await readPollCursor(
-        holding('{"signals":5,"ready":"12","overturns":-1}'),
+        holding(
+          '{"signals":5,"actions":"yesterday","ready":"12","overturns":-1}',
+        ),
         PATH,
       ),
     ).toEqual({});

@@ -8,6 +8,8 @@ import { isTimestamp } from "./schema.js";
 export interface PollCursor {
   /** The start of the runs and commits window a catch-up has not read yet; unset once it reached now. */
   signals?: string;
+  /** Where the owner's actions start when the share ran out before they were read; unset once read. */
+  actions?: string;
   /** The last issue the ready pass finished in its unfinished lap; unset once a lap finished. */
   ready?: number;
   /** The last issue the overturns pass finished in its unfinished lap; unset once a lap finished. */
@@ -44,10 +46,12 @@ export async function readPollCursor(
     return {};
   }
   const signals = raw.get("signals");
+  const actions = raw.get("actions");
   const ready = issue(raw.get("ready"));
   const overturns = issue(raw.get("overturns"));
   return {
     ...(typeof signals === "string" && isTimestamp(signals) ? { signals } : {}),
+    ...(typeof actions === "string" && isTimestamp(actions) ? { actions } : {}),
     ...(ready === undefined ? {} : { ready }),
     ...(overturns === undefined ? {} : { overturns }),
   };

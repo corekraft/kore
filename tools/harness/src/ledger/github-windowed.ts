@@ -1,11 +1,13 @@
 // The windowed share of a signals poll (#2517): the runs and commits of the window, read a day at
-// a time while a catch-up lasts, then the owner's actions. They share one start, a day before the
-// latest recorded signal, and the windowed share of the poll's request budget.
+// a time while a catch-up lasts, then the owner's actions. They start a day before the latest
+// recorded signal and spend the windowed share of the poll's request budget. Each keeps its own
+// resume point, since the runs a poll records move that start on past owner actions not yet read.
 import type { Clock, Runner } from "../runtime/index.js";
 import { DAY_MS } from "./github-gh.js";
 import { fromActions } from "./github-owner-actions.js";
 import { BudgetSpent } from "./github-rate.js";
 import { fromStretch } from "./github-runs.js";
+import type { PollCursor } from "./poll-cursor.js";
 import type { EventInput } from "./schema.js";
 
 const iso = (ms: number) => new Date(ms).toISOString().replace(/\.\d+Z$/, "Z");
@@ -66,13 +68,15 @@ async function fromWindow(
   }
 }
 
-/** The owner's actions, or the warning that the windowed share ran out before their listings finished. */
+/** The owner's actions, or, when the windowed share ran out before their listings finished, where the next poll reads them from. */
 async function ownerActions(
   runner: Runner,
   repo: string,
   owner: string,
   since: string | undefined,
-): Promise<{ events: EventInput[]; warnings: string[] } | string> {
+): Promise<
+  { events: EventInput[]; warnings: string[]; from?: string } | string
+> {
   try {
     return await fromActions(runner, repo, owner, since);
   } catch (error) {
@@ -81,8 +85,9 @@ async function ownerActions(
     }
     return {
       events: [],
+      ...(since === undefined ? {} : { from: since }),
       warnings: [
-        `The windowed share of the poll's gh request budget (${error.limit} calls) ran out before the owner-action listings finished, so none of them is recorded. The next poll reads them again.`,
+        `The windowed share of the poll's gh request budget (${error.limit} calls) ran out before the owner-action listings finished, so none of them is recorded. The next poll reads them again from ${since ?? "a day before now"}.`,
       ],
     };
   }
@@ -131,26 +136,31 @@ export interface Windowed {
   events: EventInput[];
   /** The start of the first day of runs and commits not read; unset once they reached now. */
   through?: string;
+  /** Where the owner's actions start when the share ran out before they were read; unset once read. */
+  actionsFrom?: string;
   warnings: string[];
 }
 
+/** The earliest of the times given. */
+const earliest = (...times: (string | undefined)[]): string | undefined =>
+  times.filter((t) => t !== undefined).sort()[0];
+
 /**
  * The runs, reverts and owner actions of the window, or the message of the first listing that
- * failed. The runs and commits resume at `resumeAt`, the cursor's point, while a catch-up lasts;
- * a --since can still reach back further. The owner's actions always read from the window start,
- * as before.
+ * failed. The runs and commits resume at the cursor's `signals` point while a catch-up lasts; a
+ * --since can still reach back further. The owner's actions read from the window start, or from
+ * the cursor's earlier `actions` point that a spent share left, so the runs recorded in between
+ * never move their start past an action not yet read.
  */
 export async function readWindowed(
   deps: WindowedDeps,
   known: { kind: string; occurredAt: string }[],
   have: Set<string>,
-  resumeAt: string | undefined,
+  resume: Pick<PollCursor, "signals" | "actions">,
 ): Promise<Windowed | string> {
   const since = windowStart(known, deps.clock, deps.since);
   const from =
-    resumeAt === undefined
-      ? since
-      : [deps.since, resumeAt].filter((t) => t !== undefined).sort()[0];
+    resume.signals === undefined ? since : earliest(deps.since, resume.signals);
   const now = deps.clock.now().getTime();
   const window = await fromWindow(
     deps.runner,
@@ -159,7 +169,12 @@ export async function readWindowed(
     from ?? iso(now - DAY_MS),
     now,
   );
-  const actions = await ownerActions(deps.runner, deps.repo, deps.owner, since);
+  const actions = await ownerActions(
+    deps.runner,
+    deps.repo,
+    deps.owner,
+    earliest(since, resume.actions),
+  );
   if (typeof window === "string") {
     return window;
   }
@@ -169,6 +184,7 @@ export async function readWindowed(
   return {
     events: [...window.events, ...actions.events],
     ...(window.through === undefined ? {} : { through: window.through }),
+    ...(actions.from === undefined ? {} : { actionsFrom: actions.from }),
     warnings: [
       ...(window.warning === undefined ? [] : [window.warning]),
       ...actions.warnings,

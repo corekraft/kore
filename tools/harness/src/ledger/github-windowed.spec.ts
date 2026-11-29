@@ -27,10 +27,10 @@ const COMMENT: EventInput = {
   number: 7,
 };
 
-/** One read at NOW over the recorded signals given, resuming at `resumeAt`; `since` when given. */
+/** One read at NOW over the recorded signals given, resuming at the cursor's points; `since` when given. */
 function read(
   signals = [known("ci.main", "2026-02-14T00:00:00Z")],
-  resumeAt?: string,
+  resume: { signals?: string; actions?: string } = {},
   since?: string,
 ) {
   return readWindowed(
@@ -43,7 +43,7 @@ function read(
     },
     signals,
     new Set(),
-    resumeAt,
+    resume,
   );
 }
 
@@ -70,7 +70,7 @@ describe("readWindowed: where it starts", () => {
   });
 
   it("takes --since as given when nothing is recorded, even a later one", async () => {
-    await read([], undefined, "2026-02-14T12:00:00Z");
+    await read([], {}, "2026-02-14T12:00:00Z");
     expect(vi.mocked(fromActions).mock.calls[0]?.[3]).toBe(
       "2026-02-14T12:00:00Z",
     );
@@ -85,7 +85,7 @@ describe("readWindowed: where it starts", () => {
   });
 
   it("uses --since when it reaches back further than that", async () => {
-    await read(undefined, undefined, "2026-02-13T00:00:00Z");
+    await read(undefined, {}, "2026-02-13T00:00:00Z");
     expect(vi.mocked(fromActions).mock.calls[0]?.[3]).toBe(
       "2026-02-13T00:00:00Z",
     );
@@ -124,14 +124,40 @@ describe("readWindowed: the owner's actions", () => {
     expect(await read()).toBe("gh api commits failed");
   });
 
-  it("keeps none of the owner's actions, and warns, when the windowed share runs out before they finish (#2517)", async () => {
+  it("keeps none of the owner's actions, names where they start for the next poll, and warns, when the windowed share runs out before they finish (#2517)", async () => {
     vi.mocked(fromActions).mockRejectedValue(new BudgetSpent("windowed", 50));
     expect(await read()).toEqual({
       events: [],
+      actionsFrom: "2026-02-13T00:00:00Z",
       warnings: [
-        "The windowed share of the poll's gh request budget (50 calls) ran out before the owner-action listings finished, so none of them is recorded. The next poll reads them again.",
+        "The windowed share of the poll's gh request budget (50 calls) ran out before the owner-action listings finished, so none of them is recorded. The next poll reads them again from 2026-02-13T00:00:00Z.",
       ],
     });
+  });
+
+  it("reads the owner's actions from the cursor's point, which the runs recorded since cannot move on (#2517)", async () => {
+    await read(undefined, { actions: "2026-02-10T00:00:00Z" });
+    expect(vi.mocked(fromActions).mock.calls[0]?.[3]).toBe(
+      "2026-02-10T00:00:00Z",
+    );
+  });
+
+  it("reaches back past the cursor's owner-action point to a --since given earlier", async () => {
+    await read(
+      undefined,
+      { actions: "2026-02-10T00:00:00Z" },
+      "2026-02-09T00:00:00Z",
+    );
+    expect(vi.mocked(fromActions).mock.calls[0]?.[3]).toBe(
+      "2026-02-09T00:00:00Z",
+    );
+  });
+
+  it("keeps the cursor's owner-action point when the share runs out again, so no action is skipped", async () => {
+    vi.mocked(fromActions).mockRejectedValue(new BudgetSpent("windowed", 50));
+    expect(
+      await read(undefined, { actions: "2026-02-10T00:00:00Z" }),
+    ).toMatchObject({ actionsFrom: "2026-02-10T00:00:00Z" });
   });
 
   it("passes any other failure on, since only a spent share is a planned stop", async () => {
