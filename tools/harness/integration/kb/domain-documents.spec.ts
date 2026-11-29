@@ -1,5 +1,5 @@
 // Domain documents read end to end: the real flow, front matter and capability parsers on fake trees, the Prettier forms they accept and the problems they report. The unit specs test each parser alone; this one proves they run together, and that kb-check reports no new finding for a domain document.
-// Docs: docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md
+// ADR: 0193
 
 import { expect, test } from "vitest";
 import {

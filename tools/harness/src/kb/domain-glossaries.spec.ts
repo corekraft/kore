@@ -1,5 +1,5 @@
 // readGlossaries: each domain's GLOSSARY.md is read in path order, with its domain and its terms; other files are not read, and an unreadable glossary is skipped. The term reader is mocked, so each case states the terms it assumes (ADR 0098).
-// Docs: docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md
+// ADR: 0193
 
 import { beforeEach, expect, test, vi } from "vitest";
 import { readGlossaries } from "./domain-glossaries.js";

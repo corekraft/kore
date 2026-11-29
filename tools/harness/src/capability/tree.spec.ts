@@ -1,5 +1,5 @@
 // The repository tree the capability status reads: every tracked path, with the text of only the domain documents, the ADRs and the flag manifest preloaded. The runner and file system are faked (ADR 0098).
-// Docs: docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md
+// ADR: 0193
 
 import { describe, expect, it, vi } from "vitest";
 import type { FileSystem, Runner } from "../runtime/index.js";

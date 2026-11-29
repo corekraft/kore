@@ -1,5 +1,5 @@
 // The repository tree the capability status reads. Its listing is every tracked path; its text is preloaded only for the domain documents, the ADRs and the flag manifest, since the status reads no other file (ADR 0193, #2281).
-// Docs: docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md
+// ADR: 0193
 
 import { FLAG_MANIFEST } from "../flag/index.js";
 import type { TreeDeps } from "../kb/index.js";

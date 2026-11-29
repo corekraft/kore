@@ -1,7 +1,7 @@
 // The vps-limited flag audit (`harness flag audit --vps`). Every true vps flag
 // needs a live-run outcome, never an owner waiver (ADR 0147). Its mode is the
 // vps-flag-proof guardrail's: audit warns and exits zero, enforce fails (ADR 0080).
-// Docs: docs/decisions/0147-vps-v1-is-every-applicable-flag-proven-live-one-per-run-from-release-locks.md
+// ADR: 0147
 
 import {
   FlagError,

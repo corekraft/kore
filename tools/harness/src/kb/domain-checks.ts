@@ -1,5 +1,5 @@
 // The domain checks kb-check runs over the domain documents. A check adds itself to DOMAIN_CHECKS and reports findings (kb-check counts them and fails --strict on them), warnings (audit lines it prints and never counts) and details (the per-item lines behind a warning, printed only on request), so the findings core never changes.
-// Docs: docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md
+// ADR: 0193
 
 import { capabilityGlossaryCheck } from "./capability-glossary-check.js";
 import type { TreeDeps } from "./findings.js";

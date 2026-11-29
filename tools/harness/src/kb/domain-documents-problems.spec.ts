@@ -1,5 +1,5 @@
 // readDomainDocuments' own problems: a capability id that two files define, the files it reads, and a document with no front matter. Every parser is mocked; each field's problems are tested in that parser's own unit spec (ADR 0098).
-// Docs: docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md
+// ADR: 0193
 
 import { beforeEach, expect, test, vi } from "vitest";
 import { readCapability } from "./domain-capabilities.js";
