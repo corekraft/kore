@@ -22,6 +22,7 @@ const ENFORCE: ItemModes = {
   "expand-step": "enforce",
   "pattern-match": "enforce",
   "guardrail-activation": "enforce",
+  evidence: "enforce",
 };
 const CHECKS: Checks = {
   ci: { result: "pass" },

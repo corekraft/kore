@@ -25,6 +25,7 @@ const ENFORCE: ItemModes = {
   "expand-step": "enforce",
   "pattern-match": "enforce",
   "guardrail-activation": "enforce",
+  evidence: "enforce",
 };
 const PASSING: Findings = {
   ci: { result: "pass" },
@@ -205,6 +206,7 @@ describe("modes today", () => {
       "judge-expand-step",
       "judge-pattern-match",
       "judge-guardrail-activation",
+      "judge-evidence",
     ]);
   });
 });

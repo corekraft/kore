@@ -103,6 +103,8 @@ describe("the committed inventory", () => {
       "idea-issue-close",
       "idea-outcome",
       "image-digest",
+      // New in plan 18 Step 7 (#2206, ADR 0195): audit until a person activates it.
+      "judge-evidence",
       // New in plan 12 Step 4: starts in audit until a person activates it.
       "judge-guardrail-activation",
       // New in #1620 (ADR 0164): audit until a person activates it.

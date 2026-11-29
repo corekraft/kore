@@ -2,7 +2,7 @@
 // An enforce item that fails sends the change back; an audit item that fails is
 // reported and never does (ADR 0080, AGENTS.md "Audit before enforce").
 import { modeOf, type Inventory, type Mode } from "../guardrail/index.js";
-import type { Check, ItemVerdict } from "./checks.js";
+import type { AuditFinding, Check, ItemVerdict } from "./checks.js";
 import { JudgeError } from "./errors.js";
 import type { Report } from "./precheck.js";
 
@@ -14,6 +14,7 @@ export const ITEMS = [
   "expand-step",
   "pattern-match",
   "guardrail-activation",
+  "evidence",
 ] as const;
 export type Item = (typeof ITEMS)[number];
 
@@ -22,11 +23,16 @@ export type ItemModes = Readonly<Record<Item, Mode>>;
 /** The inventory rule an item's mode is read from. */
 export const ruleOf = (item: Item): string => `judge-${item}`;
 
-/** What the precheck found for each item; the expand step only when the diff needed one. */
+/** What the precheck found for each item; the expand step only when the diff needed one, the evidence only when it was read. */
 export type Findings = Readonly<
-  { [I in Exclude<Item, "expand-step" | "guardrail-activation">]: Check } & {
+  {
+    [
+      I in Exclude<Item, "expand-step" | "guardrail-activation" | "evidence">
+    ]: Check;
+  } & {
     "expand-step"?: Check;
     "guardrail-activation"?: Check;
+    evidence?: Check;
   }
 >;
 
@@ -98,6 +104,19 @@ function activationCheck(
 }
 
 /**
+ * The judge-evidence check (ADR 0195): it would refuse a PR with any change-evidence finding, a
+ * missing, stale or profile-mismatched Evidence section, and names each one.
+ */
+function evidenceCheck(findings: readonly AuditFinding[]): Check {
+  return findings.length === 0
+    ? { result: "pass" }
+    : {
+        result: "fail",
+        detail: findings.map((f) => `${f.item}: ${f.detail}`).join("; "),
+      };
+}
+
+/**
  * The report under the modes: an item that fails in enforce mode makes it not ready; one
  * that fails in audit mode is listed under `audited` and changes nothing else. A report
  * that stopped at its declaration has no items and is returned as it is.
@@ -132,6 +151,9 @@ export function applyChecklist(
               activated,
             ),
           }),
+      ...(report.evidence === undefined
+        ? {}
+        : { evidence: evidenceCheck(report.evidence) }),
     },
     modes,
   );
