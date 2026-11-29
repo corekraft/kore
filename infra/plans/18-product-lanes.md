@@ -226,6 +226,11 @@ baseline table needs only the wait functions; `flow constraint` needs both.
       `ready-for-agent` is set.
 - [ ] The terminal spawn path writes `host-sample` again; it stopped on
       2026-11-22.
+- [ ] One scheduled GitHub poll on kore-agents instead of one per session
+      start, behind the off flag `poll-schedule` (owner, 2026-11-29; #2408).
+      `ledger poll-github --every <seconds>` and the stamp that lets a session
+      start skip its poll merged in #2420; the `ledger-poll` terminal,
+      retiring the stand-in hold script and the kore-agents rehearsal remain.
 - [x] Pure functions `flow/owner-decision-wait.ts`, `flow/slot-wait.ts` and
       `flow/proof-activation.ts`, each reporting resolved and still-open
       spans separately; an open span runs to now. Owner decision wait runs
@@ -378,9 +383,12 @@ report --json --since 2026-11-20T00:00:00Z --until 2026-11-28T00:00:00Z
       listed item. Falls from a reopened issue or a flag turned off moved to
       #2413, which adds those ledger events; the owner's digest embedding the
       falls is #2351.
-- [ ] **Time to first live capability** of the first cross-domain product, "ship an app from
+- [x] **Time to first live capability** of the first cross-domain product, "ship an app from
       push to flag-on", counted in days from 2026-11-28 (#2130 merged), with
-      no target.
+      no target. `flow ladder` prints it, and `firstLive` in `--json` (#2418,
+      #2181). It counts whole days from #2130's merge at 2026-11-29T00:17:34Z
+      (UTC; the same instant as 2026-11-28 in US Pacific time) to the first
+      kore-vps activation, or the days so far while none is live.
 - [ ] The share of changes merged as two-way doors, the share of decisions
       closed by default, and how many of each were later reverted, by week of
       the merge or default with no cutoff. A change is reverted when a merged
@@ -647,7 +655,8 @@ from main by its script, never rebased by hand, and lands through
 - [ ] **Expand, first:** a script turns every code header that links an ADR
       into `// ADR: NNNN`, and the kb upward-link finding resolves the number
       in either folder and fails on an unknown one. `Docs:` and `Plan:` keep
-      paths.
+      paths. kb-check resolves a bare `ADR: NNNN` code marker in either folder
+      (#2394, #2309); converting the code headers is #2310.
 - [ ] **Expand:** the harness, `write-adr`, the flag verdict code and the agent
       definitions find ADR `NNNN` by number in `docs/decisions/` or
       `docs/domains/*/decisions/`, and a command prints an ADR's path from its
@@ -660,7 +669,9 @@ from main by its script, never rebased by hand, and lands through
       means it sets a rule for the whole repository or factory or binds three
       or more domains; otherwise the ADR goes to the domain that owns the
       resource it decides. Superseded ADRs move with their domain. The list
-      becomes `docs/decisions/moved.md`.
+      becomes `docs/decisions/moved.md`. The classification list merged: every
+      ADR number maps to a domain or to platform (#2372, #2314); filing the
+      move chain is still open on #2314.
 - [ ] **Move,** one domain at a time, by an idempotent script, after that
       domain's charter merges: `git mv` the ADRs, rewrite every Markdown link,
       regenerate `docs/index.md`. The tracer is the domain with the fewest
