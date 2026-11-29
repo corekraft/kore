@@ -4,7 +4,7 @@ import type { CommandHelp } from "../runtime/index.js";
 /** The help record for `capability status`: writes or checks each capability's status from its evidence. */
 export const statusHelp: CommandHelp = {
   purpose:
-    "Reads every domain's CAPABILITIES.md and sets each capability's status from its evidence, through the shared rung function: decided from a closed shape:decision item or an accepted ADR in decided-by; contract when every shape:contract item has merged, at least one; built when every shape:impl item has merged, for either flag kind, with the declared-flag check not applied yet; proven from a confirmed live run in vps, for a flag capability; live from a flag activated in vps, for a flag capability. Local evidence never counts above built (ADR 0188). A capability with no decided evidence, or a CAPABILITIES file with a problem, is refused in every mode.",
+    "Reads every domain's CAPABILITIES.md and sets each capability's status from its evidence, through the shared rung function: decided from a closed shape:decision item or an accepted ADR in decided-by; contract when every shape:contract item has merged, at least one; built when every shape:impl item has merged, for either flag kind, with the declared-flag check not applied yet; proven from a confirmed live run in vps, for a flag capability; live from a flag activated in vps, for a flag capability. Local evidence never counts above built (ADR 0188). A capability with no decided evidence, a decided-by number that names no single ADR in docs/decisions or a domain's decisions folder, or a CAPABILITIES file with a problem, is refused in every mode.",
   when: "After a decision, contract, implementation or live run merges, to bring each capability's status up to its evidence. With --check, in a check that fails when a file no longer holds the status its evidence gives.",
   whenNot:
     "To change a capability's title, flag, items or environments: edit its CAPABILITIES.md by hand. The status token is the only field this command writes.",
@@ -45,7 +45,7 @@ export const statusHelp: CommandHelp = {
     {
       code: 1,
       meaning:
-        "a CAPABILITIES file has a problem, or a capability has no decided evidence (nothing is written in any mode); or --check found a difference",
+        "a CAPABILITIES file has a problem, a decided-by number names no single ADR, or a capability has no decided evidence (nothing is written in any mode); or --check found a difference",
     },
   ],
   effects: {

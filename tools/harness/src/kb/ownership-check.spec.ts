@@ -47,7 +47,6 @@ const check = (charters: Charter[], files: string[]) => {
     charters,
     capabilities: [],
     problems: [],
-    adrs: new Map(),
   };
   return ownershipCheck({ documents, files });
 };

@@ -121,7 +121,6 @@ beforeEach(() => {
     charters: [],
     capabilities: [capability()],
     problems: [],
-    adrs: new Map(),
   });
   vi.mocked(openLedger).mockResolvedValue(
     ledgerWith([]) as unknown as Awaited<ReturnType<typeof openLedger>>,

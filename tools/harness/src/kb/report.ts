@@ -10,7 +10,7 @@ import type { Finding } from "./markdown.js";
 import { staleDocuments, type HistoryDeps } from "./stale.js";
 
 export interface KbDeps extends HistoryDeps {
-  /** The path of the ADR a bare `ADR: NNNN` marker names, in either decision folder; rejects when the number names no single ADR. */
+  /** The path of the ADR a bare `ADR: NNNN` marker or a capability's decided-by names, in either decision folder; rejects when the number names no single ADR. */
   adrPath(number: string): Promise<string>;
   /** The skill audit: its report text, and whether a skill is over budget or invalid. */
   audit?(): Promise<{ text: string; failing: boolean }>;
@@ -75,18 +75,21 @@ async function printAudit(
   return report.failing;
 }
 
-/** Prints the findings, the repository problems, then the domain warnings (ADR 0193), which are counted but never fail --strict. The details behind them print only with --list-unowned. */
+/** Prints the findings (with each bare ADR marker and decided-by ADR resolved through adrPath), the repository problems, then the domain warnings (ADR 0193), which are counted but never fail --strict. The details behind them print only with --list-unowned. */
 async function printProblems(
   deps: KbDeps,
   log: (line: string) => void,
   listDetails: boolean,
 ): Promise<{ total: number; warnings: Finding[] }> {
-  // Loaded on demand: adr-markers imports the adr barrel, which loads kb's
-  // barrel back through classification.ts, so a static import is a load cycle.
+  // Loaded on demand: adr-markers and decided-by-check import the adr barrel,
+  // which loads kb's barrel back through classification.ts, so a static import
+  // is a load cycle.
   const { adrMarkerFindings } = await import("./adr-markers.js");
+  const { decidedByFindings } = await import("./decided-by-check.js");
   const problems = [
     ...findings(deps),
     ...(await adrMarkerFindings(deps, (number) => deps.adrPath(number))),
+    ...(await decidedByFindings(deps, (number) => deps.adrPath(number))),
   ];
   for (const problem of problems) {
     log(format(problem));

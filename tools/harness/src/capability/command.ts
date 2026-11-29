@@ -1,4 +1,4 @@
-// The capability status run: it reads each CAPABILITIES.md, gathers the evidence, and computes each status. Read-only by default; --write rewrites only the status tokens that differ; --check fails on any difference. Any problem refuses every mode and writes nothing (ADR 0193, AGENTS.md read-only by default, #2281).
+// The capability status run: it reads each CAPABILITIES.md, resolves each decided-by ADR and its status, gathers the evidence, and computes each status. Read-only by default; --write rewrites only the status tokens that differ; --check fails on any difference. Any problem refuses every mode and writes nothing (ADR 0193, AGENTS.md read-only by default, #2281).
 // Docs: docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md
 
 import {
@@ -8,14 +8,18 @@ import {
   type TreeDeps,
 } from "../kb/index.js";
 import type { Clock, FileSystem } from "../runtime/index.js";
+import { decidedByStatuses } from "./adr-statuses.js";
 import { gatherFacts, type EvidenceSource } from "./gather.js";
 import { planStatuses } from "./plan.js";
 import { rewriteStatuses } from "./rewrite.js";
 
 export type StatusMode = "read-only" | "write" | "check";
 
-/** The file-system methods a status run calls: it reads each CAPABILITIES.md and writes the ones that differ. */
-export type StatusFileSystem = Pick<FileSystem, "readFile" | "writeFile">;
+/** The file-system methods a status run calls: it lists the decision folders to resolve each decided-by ADR, reads each CAPABILITIES.md and writes the ones that differ. */
+export type StatusFileSystem = Pick<
+  FileSystem,
+  "readFile" | "writeFile" | "isDirectory" | "readdir"
+>;
 
 /** What a run reads and writes: the repository root, the file system, the tree and the evidence source. */
 export interface StatusDeps {
@@ -119,10 +123,16 @@ export async function capabilityStatus(
   deps: StatusDeps,
 ): Promise<StatusResult> {
   const documents = readDomainDocuments(deps.tree);
+  // The kb parser reads decided-by as numbers only, so the run resolves each ADR and its status itself.
+  const adrs = await decidedByStatuses(documents.capabilities, {
+    fs: deps.fs,
+    root: deps.root,
+    read: (path) => deps.tree.read(path),
+  });
   const facts = await gatherFacts(documents.capabilities, deps.source);
   const plan = planStatuses(
     documents.capabilities,
-    documents.adrs,
+    adrs.statuses,
     facts,
     deps.clock.now(),
   );
@@ -130,6 +140,7 @@ export async function capabilityStatus(
     ...documents.problems.filter((problem) =>
       CAPABILITY_FILE.test(problem.file),
     ),
+    ...adrs.problems,
     ...plan.problems,
   ];
   const rows = rowsOf(plan.statuses);

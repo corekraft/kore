@@ -3,6 +3,7 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { readDomainDocuments } from "../kb/index.js";
+import { decidedByStatuses } from "./adr-statuses.js";
 import { gatherFacts } from "./gather.js";
 import { capabilityStatus, type StatusDeps } from "./command.js";
 import {
@@ -20,6 +21,7 @@ import { planStatuses } from "./plan.js";
 import { rewriteStatuses } from "./rewrite.js";
 
 vi.mock("../kb/index.js", () => ({ readDomainDocuments: vi.fn() }));
+vi.mock("./adr-statuses.js", () => ({ decidedByStatuses: vi.fn() }));
 vi.mock("./gather.js", () => ({ gatherFacts: vi.fn() }));
 vi.mock("./plan.js", () => ({ planStatuses: vi.fn() }));
 vi.mock("./rewrite.js", () => ({ rewriteStatuses: vi.fn() }));
@@ -76,6 +78,32 @@ describe("read-only (the default)", () => {
     expect(readDomainDocuments).toHaveBeenCalledWith(deps.tree);
     expect(gatherFacts).toHaveBeenCalledWith([built], deps.source);
     expect(planStatuses).toHaveBeenCalledWith([built], new Map(), FACTS, AS_OF);
+  });
+
+  it("resolves the decided-by ADRs itself, listing folders through its file system and reading each ADR through its tree, and plans with their statuses", async () => {
+    const decided = { ...capability("kb-check", "built"), decidedBy: [193] };
+    const statuses = new Map([[193, "accepted"]]);
+    documents([decided], { adrs: { statuses, problems: [] } });
+    const read = vi.fn(() => "adr text");
+    const base = depsWith(filesystem({}));
+    const deps: StatusDeps = { ...base, tree: { ...base.tree, read } };
+
+    await capabilityStatus("read-only", deps);
+
+    expect(decidedByStatuses).toHaveBeenCalledWith([decided], {
+      fs: deps.fs,
+      root: ROOT,
+      read: expect.any(Function),
+    });
+    const resolver = vi.mocked(decidedByStatuses).mock.calls.at(0)?.[1];
+    expect(resolver?.read("docs/decisions/0193-a.md")).toBe("adr text");
+    expect(read).toHaveBeenCalledWith("docs/decisions/0193-a.md");
+    expect(planStatuses).toHaveBeenCalledWith(
+      [decided],
+      statuses,
+      FACTS,
+      AS_OF,
+    );
   });
 });
 

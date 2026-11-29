@@ -26,8 +26,6 @@ const DOCUMENTS: DomainDocuments = {
   charters: [],
   capabilities: [],
   problems: [],
-
-  adrs: new Map(),
 };
 const FINDING = { file: "a.md", line: 1, message: "f", fix: "fix f" };
 const WARNING = { file: "b.md", line: 1, message: "w", fix: "fix w" };

@@ -191,11 +191,10 @@ export function itemsOf(
   return numbers;
 }
 
-/** The ADR numbers that decide the capability, possibly none; each must name an ADR the tree holds. */
+/** The ADR numbers that decide the capability, possibly none. Whether each ADR exists is kb-check's decided-by check, not the parser's, so a reader with no ADRs in its tree keeps the capability (ADR 0193). */
 export function decidedByOf(
   map: ReadonlyMap<string, Flow>,
   report: Report,
-  adrs: ReadonlyMap<number, string>,
 ): number[] | null {
   const value = map.get("decided-by");
   if (value === undefined) {
@@ -211,15 +210,7 @@ export function decidedByOf(
       report("decided-by is not a list of ADR numbers", FIX_DECIDED_BY);
       return null;
     }
-    const number = Number(item);
-    if (!adrs.has(number)) {
-      report(
-        `decided-by names ADR ${number}, which does not exist`,
-        "name an ADR that exists under docs/decisions or docs/domains/<domain>/decisions, or remove it",
-      );
-      return null;
-    }
-    numbers.push(number);
+    numbers.push(Number(item));
   }
   return numbers;
 }

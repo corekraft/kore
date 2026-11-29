@@ -1,10 +1,11 @@
-// Fixtures shared by the status run's specs: capabilities, findings, a recording file system, and the documents the kb reader returns. A support file is not a unit, so it needs no spec of its own (ADR 0098). The specs that import it mock the reader and the planner themselves.
+// Fixtures shared by the status run's specs: capabilities, findings, a recording file system, the documents the kb reader returns, and the decided-by ADR statuses. A support file is not a unit, so it needs no spec of its own (ADR 0098). The specs that import it mock the reader, the ADR resolver and the planner themselves.
 import { vi } from "vitest";
 import {
   readDomainDocuments,
   type Capability,
   type Finding,
 } from "../kb/index.js";
+import { decidedByStatuses, type AdrStatuses } from "./adr-statuses.js";
 import type { EvidenceSource, GatheredFacts } from "./gather.js";
 import { planStatuses, type Plan } from "./plan.js";
 import type { StatusDeps, StatusFileSystem } from "./command.js";
@@ -42,30 +43,33 @@ export const finding = (file: string, message: string): Finding => ({
   fix: "fix it",
 });
 
-/** The file system: each file's text by path; writes are recorded. */
+/** The file system: each file's text by path; writes are recorded. The folder reads are the ADR lookup's, which the specs mock, so they answer nothing. */
 export function filesystem(files: Record<string, string>) {
   return {
     readFile: vi.fn((path: string) => Promise.resolve(files[path] ?? "")),
     writeFile: vi.fn(() => Promise.resolve()),
+    isDirectory: vi.fn(() => Promise.resolve(false)),
+    readdir: vi.fn(() => Promise.resolve([])),
   };
 }
 
-/** Whether a value has the two file-system methods the status run calls, each a function. */
+const METHODS = ["readFile", "writeFile", "isDirectory", "readdir"] as const;
+
+/** Whether a value has the four file-system methods the status run calls, each a function. */
 export function isStatusFileSystem(value: unknown): value is StatusFileSystem {
   return (
     typeof value === "object" &&
     value !== null &&
-    "readFile" in value &&
-    "writeFile" in value &&
-    typeof value.readFile === "function" &&
-    typeof value.writeFile === "function"
+    METHODS.every((method) => typeof Reflect.get(value, method) === "function")
   );
 }
 
 /** The deps a run reads, with the tree and source faked and the file system given; a fake that lacks a method is refused, not cast. */
 export function depsWith(fs: unknown): StatusDeps {
   if (!isStatusFileSystem(fs)) {
-    throw new Error("depsWith needs a file system with readFile and writeFile");
+    throw new Error(
+      "depsWith needs a file system with readFile, writeFile, isDirectory and readdir",
+    );
   }
   return {
     root: ROOT,
@@ -76,17 +80,24 @@ export function depsWith(fs: unknown): StatusDeps {
   };
 }
 
-/** Sets the documents the kb reader returns, and the plan the planner returns for the capabilities. */
+/** The decided-by ADR statuses the run resolves when a spec gives none: no ADR and no problem. */
+export const NO_ADRS: AdrStatuses = { statuses: new Map(), problems: [] };
+
+/** Sets the documents the kb reader returns, the decided-by ADR statuses the run resolves, and the plan the planner returns for the capabilities. */
 export function documents(
   capabilities: Capability[],
-  options: { problems?: Finding[]; plan?: Partial<Plan> } = {},
+  options: {
+    problems?: Finding[];
+    plan?: Partial<Plan>;
+    adrs?: AdrStatuses;
+  } = {},
 ): void {
   vi.mocked(readDomainDocuments).mockReturnValue({
     charters: [],
     capabilities,
     problems: options.problems ?? [],
-    adrs: new Map(),
   });
+  vi.mocked(decidedByStatuses).mockResolvedValue(options.adrs ?? NO_ADRS);
   vi.mocked(planStatuses).mockReturnValue({
     statuses: capabilities.map((item) => ({
       capability: item,

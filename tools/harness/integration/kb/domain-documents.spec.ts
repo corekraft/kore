@@ -284,12 +284,7 @@ test("files outside a charter, a capability list and the context map in a domain
       "docs/domains/knowledge/decisions/0001-x.md": charter("owns: nope"),
     }),
   );
-  expect(result).toEqual({
-    charters: [],
-    capabilities: [],
-    problems: [],
-    adrs: new Map([[1, "accepted"]]),
-  });
+  expect(result).toEqual({ charters: [], capabilities: [], problems: [] });
 });
 
 const BASE = {

@@ -13,8 +13,6 @@ import {
 } from "./domain-capability-fields.js";
 import type { Flow } from "./flow-value.js";
 
-const ADRS: ReadonlyMap<number, string> = new Map([[193, "accepted"]]);
-
 /** A fake report callback: each message and fix the reader reports is recorded on it. */
 function reporter() {
   return { report: vi.fn<(message: string, fix: string) => void>() };
@@ -118,34 +116,24 @@ describe("productsOf and itemsOf", () => {
 });
 
 describe("decidedByOf", () => {
-  it("is empty when the field is absent, and names each ADR that exists", () => {
+  it("is empty when the field is absent, and reads each ADR number without checking it exists", () => {
     const { report } = reporter();
-    expect(decidedByOf(new Map(), report, ADRS)).toEqual([]);
+    expect(decidedByOf(new Map(), report)).toEqual([]);
     expect(
-      decidedByOf(new Map([["decided-by", ["193"]]]), report, ADRS),
-    ).toEqual([193]);
+      decidedByOf(new Map([["decided-by", ["193", "999"]]]), report),
+    ).toEqual([193, 999]);
     expect(report).not.toHaveBeenCalled();
   });
 
-  it("reports a value that is not a list of whole numbers, and an ADR the tree does not hold", () => {
+  it("reports a value that is not a list of whole numbers", () => {
     const { report } = reporter();
-    expect(
-      decidedByOf(new Map([["decided-by", "193"]]), report, ADRS),
-    ).toBeNull();
+    expect(decidedByOf(new Map([["decided-by", "193"]]), report)).toBeNull();
     expect(report).toHaveBeenLastCalledWith(
       "decided-by is not a list of ADR numbers",
       "list the ADR numbers that decide the capability, e.g. decided-by: [193]",
     );
-    expect(
-      decidedByOf(new Map([["decided-by", ["0193"]]]), report, ADRS),
-    ).toBeNull();
-    expect(
-      decidedByOf(new Map([["decided-by", ["999"]]]), report, ADRS),
-    ).toBeNull();
-    expect(report).toHaveBeenLastCalledWith(
-      "decided-by names ADR 999, which does not exist",
-      "name an ADR that exists under docs/decisions or docs/domains/<domain>/decisions, or remove it",
-    );
+    expect(decidedByOf(new Map([["decided-by", ["0193"]]]), report)).toBeNull();
+    expect(report).toHaveBeenCalledTimes(2);
   });
 });
 

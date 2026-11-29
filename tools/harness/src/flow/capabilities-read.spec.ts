@@ -41,12 +41,7 @@ const capability = (overrides: Partial<Capability> = {}): Capability => ({
 const documents = (
   capabilities: Capability[],
   problems: DomainDocuments["problems"] = [],
-): DomainDocuments => ({
-  charters: [],
-  capabilities,
-  problems,
-  adrs: new Map(),
-});
+): DomainDocuments => ({ charters: [], capabilities, problems });
 
 test("every listed item comes back with its capability and each product it serves", () => {
   vi.mocked(readDomainDocuments).mockReturnValue(

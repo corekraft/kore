@@ -28,6 +28,12 @@ describe("the capability status help record", () => {
     expect(purpose).not.toContain("declared in code");
   });
 
+  it("says a decided-by number that names no single ADR refuses the run", () => {
+    expect(statusHelp.purpose).toContain(
+      "a decided-by number that names no single ADR",
+    );
+  });
+
   it("says a plain run and --check write nothing, and that --write is the only change to a file", () => {
     expect(statusHelp.effects.kind).toBe("mutates");
     expect(statusHelp.effects.detail).toContain("with --write");

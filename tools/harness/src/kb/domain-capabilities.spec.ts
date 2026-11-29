@@ -31,20 +31,8 @@ function fields(overrides: Record<string, Flow> = {}): Map<string, Flow> {
   ]);
 }
 
-/** The ADRs the tree holds, by number, with each one's status. */
-const ADRS: ReadonlyMap<number, string> = new Map([
-  [193, "accepted"],
-  [190, "superseded"],
-]);
-
 const read = (map: Map<string, Flow>) =>
-  readCapability(
-    "docs/domains/knowledge/CAPABILITIES.md",
-    "knowledge",
-    5,
-    map,
-    ADRS,
-  );
+  readCapability("docs/domains/knowledge/CAPABILITIES.md", "knowledge", 5, map);
 
 test("a complete capability reads into a record for its domain and file", () => {
   const result = read(fields());
@@ -71,7 +59,7 @@ test("decided-by lists the ADR numbers that decide a capability, and is optional
   expect(read(fields({ "decided-by": [] })).capability?.decidedBy).toEqual([]);
 });
 
-test("decided-by is a flow list of whole positive ADR numbers that exist", () => {
+test("decided-by is a flow list of whole positive ADR numbers, read without checking that each ADR exists", () => {
   expect(read(fields({ "decided-by": "193" })).problems).toEqual([
     expect.objectContaining({
       message: "decided-by is not a list of ADR numbers",
@@ -83,13 +71,9 @@ test("decided-by is a flow list of whole positive ADR numbers that exist", () =>
       message: "decided-by is not a list of ADR numbers",
     }),
   ]);
-  expect(read(fields({ "decided-by": ["999"] })).problems).toEqual([
-    expect.objectContaining({
-      message: "decided-by names ADR 999, which does not exist",
-      fix: "name an ADR that exists under docs/decisions or docs/domains/<domain>/decisions, or remove it",
-    }),
-  ]);
-  expect(read(fields({ "decided-by": ["999"] })).capability).toBeNull();
+  const unknown = read(fields({ "decided-by": ["999"] }));
+  expect(unknown.problems).toEqual([]);
+  expect(unknown.capability?.decidedBy).toEqual([999]);
 });
 
 test("every rung of the ladder is accepted, and an off-ladder status is refused with the ladder", () => {

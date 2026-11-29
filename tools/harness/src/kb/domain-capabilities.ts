@@ -51,13 +51,12 @@ const FIELDS = [
   "environments",
 ];
 
-/** One capability's record, or null after reporting each problem it has; `line` is the line of the capabilities key. `adrs` maps each ADR the tree holds to its status. */
+/** One capability's record, or null after reporting each problem it has; `line` is the line of the capabilities key. */
 export function readCapability(
   file: string,
   domain: string,
   line: number,
   map: ReadonlyMap<string, Flow>,
-  adrs: ReadonlyMap<number, string>,
 ): { capability: Capability | null; problems: Finding[] } {
   const problems: Finding[] = [];
   const report: Report = (message, fix) => {
@@ -77,7 +76,7 @@ export function readCapability(
   const flag = flagOf(map, report);
   const products = productsOf(map, report);
   const items = itemsOf(map, report);
-  const decidedBy = decidedByOf(map, report, adrs);
+  const decidedBy = decidedByOf(map, report);
   const environments = environmentsOf(map, report);
   if (
     id === null ||

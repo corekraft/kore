@@ -204,3 +204,34 @@ describe("harness hook kb-check, bare ADR markers", () => {
     expect(h.out()).not.toMatch(/^tools\/kore\/src\/a\.ts:[12]:/m);
   });
 });
+
+describe("harness hook kb-check, decided-by ADRs", () => {
+  it("resolves each decided-by ADR in either decision folder, and reports one that names no ADR at the capabilities line", async () => {
+    const capabilities = [
+      "---",
+      "status: accepted",
+      "summary: What the knowledge base offers.",
+      "last-verified: 2026-11-29",
+      "capabilities: [",
+      "  { id: kb-check, title: Knowledge health check, status: built, flag: kb.health, products: [kore-local], items: [2278], decided-by: [155, 150, 9999], environments: {} },",
+      "]",
+      "---",
+      "",
+      "# Knowledge capabilities",
+      "",
+    ].join("\n");
+    const tree = {
+      ...CLEAN,
+      "docs/decisions/0155-a.md": `${adrFrontmatter}# ADR 0155: A\n`,
+      "docs/domains/identity/decisions/0150-b.md": `${adrFrontmatter}# ADR 0150: B\n`,
+      "docs/domains/knowledge/CAPABILITIES.md": capabilities,
+    };
+    const h = repository(tree);
+
+    expect(await run(["hook", "kb-check", "--strict"], h.deps)).toBe(1);
+    expect(h.out()).toMatch(
+      /^docs\/domains\/knowledge\/CAPABILITIES\.md:5: capability kb-check decided-by names ADR 9999, which does not exist; name an ADR that exists under docs\/decisions or docs\/domains\/<domain>\/decisions, or remove it$/m,
+    );
+    expect(h.out()).not.toMatch(/decided-by names ADR 15[05]/);
+  });
+});

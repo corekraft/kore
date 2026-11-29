@@ -76,15 +76,15 @@ const reply = (value: unknown) =>
       : { code: 0, stdout: JSON.stringify(value), stderr: "" },
   );
 
-/** A runner that lists the fake tree for git and answers gh from the forge table. */
-function runnerOf(): Runner {
+/** A runner that lists the given tree for git and answers gh from the forge table. */
+function runnerOf(listed: Record<string, string> = FILES): Runner {
   return {
     run: vi.fn(
       (command: string, args: readonly string[]): Promise<RunResult> => {
         if (command === "git") {
           return Promise.resolve({
             code: 0,
-            stdout: Object.keys(FILES).join("\0"),
+            stdout: Object.keys(listed).join("\0"),
             stderr: "",
           });
         }
@@ -123,6 +123,21 @@ function depsOf(files: Record<string, string>, runner: Runner) {
         writes.push({ path, text });
         files[relative(path)] = text;
         return Promise.resolve();
+      }),
+      // The ADR lookup lists the decision folders: a folder is any path prefix of a file.
+      isDirectory: vi.fn((path: string) =>
+        Promise.resolve(
+          Object.keys(files).some((file) =>
+            file.startsWith(`${relative(path)}/`),
+          ),
+        ),
+      ),
+      readdir: vi.fn((path: string) => {
+        const prefix = `${relative(path)}/`;
+        const names = Object.keys(files)
+          .filter((file) => file.startsWith(prefix))
+          .map((file) => file.slice(prefix.length).split("/")[0] ?? "");
+        return Promise.resolve([...new Set(names)]);
       }),
     },
     root: () => Promise.resolve("/repo"),
@@ -218,6 +233,40 @@ describe("evidence through the command table", () => {
       );
       expect(await run(argv, deps)).toBe(1);
       expect(err()).toContain("capability kb-check has no decided evidence");
+      expect(writes).toEqual([]);
+    }
+  });
+});
+
+describe("decided-by ADRs through the command table", () => {
+  it("resolves a decided-by ADR that has moved into its domain's decisions folder", async () => {
+    ledgerWith([]);
+    const { "docs/decisions/0193-each-domain.md": adr, ...rest } = FILES;
+    const files = {
+      ...rest,
+      "docs/domains/knowledge/decisions/0193-each-domain.md": adr ?? "",
+    };
+    const { deps, out } = depsOf(files, runnerOf(files));
+    expect(await run(["capability", "status"], deps)).toBe(0);
+    expect(out()).toContain("knowledge/kb-check: built\n");
+  });
+
+  it("refuses every mode, naming the capability and the number, when a decided-by ADR does not exist, and writes nothing", async () => {
+    ledgerWith([]);
+    const missing = DOCUMENT.replace("decided-by: [193]", "decided-by: [999]");
+    for (const argv of [
+      ["capability", "status"],
+      ["capability", "status", "--check"],
+      ["capability", "status", "--write"],
+    ]) {
+      const { deps, writes, err } = depsOf(
+        { ...FILES, [CAPABILITIES]: missing },
+        runnerOf(),
+      );
+      expect(await run(argv, deps)).toBe(1);
+      expect(err()).toContain(
+        "capability kb-check decided-by names ADR 999, which does not exist",
+      );
       expect(writes).toEqual([]);
     }
   });

@@ -119,7 +119,7 @@ test("a charter with no owns entry reports it at line 1 and reads no list", () =
   ]);
 });
 
-test("each capability map is read through readCapability with its file, domain, capabilities line and the ADRs the tree holds", () => {
+test("each capability map is read through readCapability with its file, domain and capabilities line", () => {
   parsesTo({ [CAPABILITIES]: frontMatter(entry("capabilities", 6)) });
   const first = new Map<string, Flow>([["id", "kb-check"]]);
   const second = new Map<string, Flow>([["id", "kb-links"]]);
@@ -138,7 +138,6 @@ test("each capability map is read through readCapability with its file, domain, 
     "knowledge",
     6,
     first,
-    new Map(),
   );
   expect(readCapability).toHaveBeenNthCalledWith(
     2,
@@ -146,28 +145,9 @@ test("each capability map is read through readCapability with its file, domain, 
     "knowledge",
     6,
     second,
-    new Map(),
   );
   expect(result.capabilities).toEqual([checkRecord, linksRecord]);
   expect(result.problems).toEqual([]);
-});
-
-test("the ADRs in both decision folders are keyed by number with their status; other files are not ADRs", () => {
-  const root = "docs/decisions/0193-each-domain.md";
-  const domain = "docs/domains/knowledge/decisions/0190-a-domain.md";
-  const result = readDomainDocuments(
-    tree({
-      [root]: "---\nstatus: accepted\nsummary: x\n---\n\n# ADR 0193\n",
-      [domain]: "---\nstatus: superseded\nsummary: x\n---\n\n# ADR 0190\n",
-      "docs/decisions/notes.md": "---\nstatus: accepted\n---\n",
-    }),
-  );
-  expect(result.adrs).toEqual(
-    new Map([
-      [193, "accepted"],
-      [190, "superseded"],
-    ]),
-  );
 });
 
 test("a capability that readCapability refuses is left out, and its problems are kept", () => {

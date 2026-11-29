@@ -1,4 +1,4 @@
-// The status run's refusals: a problem in a CAPABILITIES file, a capability with no decided evidence, and a status that cannot be rewritten refuse with exit 1 and write nothing; a charter problem does not refuse (ADR 0098, #2281). Every step it runs is mocked, so this spec tests only the run's own choices.
+// The status run's refusals: a problem in a CAPABILITIES file, a decided-by ADR that names no single ADR, a capability with no decided evidence, and a status that cannot be rewritten refuse with exit 1 and write nothing; a charter problem does not refuse (ADR 0098, #2281). Every step it runs is mocked, so this spec tests only the run's own choices.
 // Docs: docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -19,6 +19,7 @@ import { planStatuses } from "./plan.js";
 import { rewriteStatuses } from "./rewrite.js";
 
 vi.mock("../kb/index.js", () => ({ readDomainDocuments: vi.fn() }));
+vi.mock("./adr-statuses.js", () => ({ decidedByStatuses: vi.fn() }));
 vi.mock("./gather.js", () => ({ gatherFacts: vi.fn() }));
 vi.mock("./plan.js", () => ({ planStatuses: vi.fn() }));
 vi.mock("./rewrite.js", () => ({ rewriteStatuses: vi.fn() }));
@@ -89,6 +90,25 @@ describe("a capability with no decided evidence", () => {
       const { code, report } = await capabilityStatus(mode, depsWith(fs));
       expect(code).toBe(1);
       expect(report.problems).toEqual([undecided]);
+    }
+    expect(fs.writeFile).not.toHaveBeenCalled();
+  });
+});
+
+describe("a decided-by ADR that names no single ADR", () => {
+  it("refuses every mode with the resolver's problem, and writes nothing", async () => {
+    const missing = finding(
+      FILE,
+      "capability kb-check decided-by names ADR 999, which does not exist",
+    );
+    documents([capability("kb-check", "built")], {
+      adrs: { statuses: new Map(), problems: [missing] },
+    });
+    const fs = filesystem({});
+    for (const mode of ["read-only", "check", "write"] as const) {
+      const { code, report } = await capabilityStatus(mode, depsWith(fs));
+      expect(code).toBe(1);
+      expect(report.problems).toEqual([missing]);
     }
     expect(fs.writeFile).not.toHaveBeenCalled();
   });

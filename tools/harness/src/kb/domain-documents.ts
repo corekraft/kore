@@ -26,19 +26,15 @@ export interface Charter {
   owns: string[];
 }
 
-/** Every domain document in the tree, with the problems found reading them and the status of each ADR the tree holds, by number. */
+/** Every domain document in the tree, with the problems found reading them. */
 export interface DomainDocuments {
   charters: Charter[];
   capabilities: Capability[];
   problems: Finding[];
-  adrs: Map<number, string>;
 }
 
 const CHARTER = /^docs\/domains\/([^/]+)\/CHARTER\.md$/;
 const CAPABILITY_LIST = /^docs\/domains\/([^/]+)\/CAPABILITIES\.md$/;
-// An ADR stays at the root or moves into its domain's folder; its number is global (ADR 0193).
-const ADR_FILE =
-  /^docs\/(?:decisions|domains\/[^/]+\/decisions)\/(\d{4})-[^/]*\.md$/;
 /** The context map: its owns list is the platform charter, and it holds no capabilities. */
 const CONTEXT_MAP = "docs/domains/context-map.md";
 const PLATFORM = "platform";
@@ -89,7 +85,6 @@ function capabilitiesOf(
   domain: string,
   entries: Map<string, Entry>,
   problems: Finding[],
-  adrs: ReadonlyMap<number, string>,
 ): Capability[] {
   const entry = entries.get("capabilities");
   if (entry === undefined) {
@@ -112,7 +107,7 @@ function capabilitiesOf(
       );
       continue;
     }
-    const read = readCapability(file, domain, entry.line, item, adrs);
+    const read = readCapability(file, domain, entry.line, item);
     problems.push(...read.problems);
     if (read.capability !== null) {
       capabilities.push(read.capability);
@@ -173,52 +168,20 @@ function readDocument(
     listDomain,
     entries,
     result.problems,
-    result.adrs,
   )) {
     admit(file, capability, line, result, definedIn);
   }
 }
 
-/** The status on an ADR's front matter, or undefined when the file has none. */
-function adrStatusOf(text: string): string | undefined {
-  const lines = text.split("\n");
-  const close = lines.indexOf("---", 1);
-  if (lines[0] !== "---" || close === -1) {
-    return undefined;
-  }
-  const line = lines.slice(1, close).find((item) => item.startsWith("status:"));
-  return line?.slice("status:".length).trim() || undefined;
-}
-
-/** The status of each ADR in the tree by number; a number defined twice keeps the first file in path order. */
-function adrsOf(files: readonly string[], deps: TreeDeps): Map<number, string> {
-  const adrs = new Map<number, string>();
-  for (const file of files) {
-    const number = ADR_FILE.exec(file)?.[1];
-    const text = number === undefined ? null : deps.read(file);
-    const status = text === null ? undefined : adrStatusOf(text);
-    if (
-      number !== undefined &&
-      status !== undefined &&
-      !adrs.has(Number(number))
-    ) {
-      adrs.set(Number(number), status);
-    }
-  }
-  return adrs;
-}
-
 /** Every charter and capability list in the tree, read in path order so each finding is stable. */
 export function readDomainDocuments(deps: TreeDeps): DomainDocuments {
-  const files = [...deps.files()].sort();
   const result: DomainDocuments = {
     charters: [],
     capabilities: [],
     problems: [],
-    adrs: adrsOf(files, deps),
   };
   const definedIn = new Map<string, string>();
-  for (const file of files) {
+  for (const file of [...deps.files()].sort()) {
     if (
       file !== CONTEXT_MAP &&
       !CHARTER.test(file) &&
