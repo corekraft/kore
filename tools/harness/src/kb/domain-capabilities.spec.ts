@@ -98,23 +98,37 @@ test("each field reader gets the map and one report, and the record is assembled
   }
 });
 
-test("a problem decidedByOf reports becomes a finding at the capabilities line, and no record is built", () => {
+test("a problem decidedByOf reports becomes a finding at the capabilities line, named by the capability's id, and no record is built", () => {
   vi.mocked(decidedByOf).mockImplementation((_map, report: Report) => {
     report("decided-by is not a list of ADR numbers", "list the ADR numbers");
     return null;
   });
 
-  expect(read(mapOf("decided-by"))).toEqual({
+  expect(read(new Map([["id", "kb-check"]]))).toEqual({
     capability: null,
     problems: [
       {
         file: FILE,
         line: 5,
-        message: "decided-by is not a list of ADR numbers",
+        message: "capability kb-check: decided-by is not a list of ADR numbers",
         fix: "list the ADR numbers",
       },
     ],
   });
+});
+
+test("a capability with no id, or a blank one, is named by a stand-in, since it has no name to give", () => {
+  vi.mocked(decidedByOf).mockImplementation((_map, report: Report) => {
+    report("decided-by is not a list of ADR numbers", "list the ADR numbers");
+    return null;
+  });
+
+  expect(read(new Map()).problems.map((problem) => problem.message)).toEqual([
+    "capability (no id): decided-by is not a list of ADR numbers",
+  ]);
+  expect(
+    read(new Map([["id", " "]])).problems.map((problem) => problem.message),
+  ).toEqual(["capability (no id): decided-by is not a list of ADR numbers"]);
 });
 
 test("a reader that reports a problem but returns a value still leaves the capability unbuilt", () => {
@@ -123,11 +137,16 @@ test("a reader that reports a problem but returns a value still leaves the capab
     return { kind: "flag", name: "kb.health" };
   });
 
-  const result = read(mapOf("flag"));
+  const result = read(
+    new Map<string, Flow>([
+      ["id", "kb-check"],
+      ["flag", "Kb_Health"],
+    ]),
+  );
 
   expect(result.capability).toBeNull();
   expect(result.problems.map((problem) => problem.message)).toEqual([
-    "flag Kb_Health is not a flag name",
+    "capability kb-check: flag Kb_Health is not a flag name",
   ]);
 });
 
@@ -139,23 +158,30 @@ test("a reader that returns null leaves the capability unbuilt", () => {
 test("an unknown key is reported with every key a capability takes, before the field readers' problems, and no record is built", () => {
   vi.mocked(textOf).mockImplementation((_map, key, report: Report) => {
     if (key === "title") {
-      report("capabilities entry has no title", "add title:");
+      report("title is missing", "add title:");
       return null;
     }
     return "kb-check";
   });
 
-  const result = read(mapOf("id", "colour"));
+  const result = read(
+    new Map<string, Flow>([
+      ["id", "kb-check"],
+      ["colour", "red"],
+    ]),
+  );
 
   expect(result.capability).toBeNull();
   expect(result.problems).toEqual([
     {
       file: FILE,
       line: 5,
-      message: "capabilities entry has an unknown key colour",
+      message: "capability kb-check: key colour is not a capability field",
       fix: "remove colour; a capability takes id, title, status, flag, flag-reason, products, items, decided-by, environments",
     },
-    expect.objectContaining({ message: "capabilities entry has no title" }),
+    expect.objectContaining({
+      message: "capability kb-check: title is missing",
+    }),
   ]);
 });
 

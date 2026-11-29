@@ -51,7 +51,13 @@ const FIELDS = [
   "environments",
 ];
 
-/** One capability's record, or null after reporting each problem it has; `line` is the line of the capabilities key. */
+/** The name a capability's findings carry: its id, or a stand-in when the id is missing or blank, since such a capability has no name. */
+function nameOf(map: ReadonlyMap<string, Flow>): string {
+  const id = map.get("id");
+  return typeof id === "string" && id.trim() !== "" ? id : "(no id)";
+}
+
+/** One capability's record, or null after reporting each problem it has; `line` is the line of the capabilities key. Each problem names the capability, so a finding says which one is wrong. */
 export function readCapability(
   file: string,
   domain: string,
@@ -59,13 +65,14 @@ export function readCapability(
   map: ReadonlyMap<string, Flow>,
 ): { capability: Capability | null; problems: Finding[] } {
   const problems: Finding[] = [];
+  const name = nameOf(map);
   const report: Report = (message, fix) => {
-    problems.push(finding(file, line, message, fix));
+    problems.push(finding(file, line, `capability ${name}: ${message}`, fix));
   };
   for (const key of map.keys()) {
     if (!FIELDS.includes(key)) {
       report(
-        `capabilities entry has an unknown key ${key}`,
+        `key ${key} is not a capability field`,
         `remove ${key}; a capability takes ${FIELDS.join(", ")}`,
       );
     }

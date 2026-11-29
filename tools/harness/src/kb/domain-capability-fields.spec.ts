@@ -27,12 +27,12 @@ describe("textOf", () => {
     expect(report).not.toHaveBeenCalled();
     expect(textOf(new Map(), "title", report)).toBeNull();
     expect(report).toHaveBeenLastCalledWith(
-      "capabilities entry has no title",
+      "title is missing",
       "add title: to the capability; every capability carries each field the list names",
     );
     expect(textOf(new Map([["title", " "]]), "title", report)).toBeNull();
     expect(report).toHaveBeenLastCalledWith(
-      "capabilities title is not a non-empty string",
+      "title is not a non-empty string",
       "write title as text",
     );
   });

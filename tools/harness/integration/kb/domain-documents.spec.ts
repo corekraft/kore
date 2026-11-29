@@ -292,7 +292,7 @@ const BASE = {
   "docs/domains/context-map.md": "# Context map\n",
 };
 
-test("a malformed charter and capability list add no kb-check finding", () => {
+test("a malformed charter and capability list are kb-check findings, each naming its file, the capability and the fix", () => {
   const withBroken = findings(
     tree({
       ...BASE,
@@ -302,7 +302,24 @@ test("a malformed charter and capability list add no kb-check finding", () => {
       ),
     }),
   );
-  expect(withBroken).toEqual(findings(tree(BASE)));
+  // The context map has no front matter in this fixture, so its own finding is left out.
+  expect(
+    withBroken.filter((item) => item.file !== "docs/domains/context-map.md"),
+  ).toEqual([
+    {
+      file: CAPABILITIES,
+      line: 5,
+      message:
+        "capability kb-check: status shipped is not on the capability ladder",
+      fix: "use one of decided, contract, built, proven, live",
+    },
+    {
+      file: CHARTER,
+      line: 5,
+      message: "frontmatter owns is not a flow list",
+      fix: 'write owns as a flow list of globs over tracked paths, e.g. owns: ["tools/harness/src/kb/**"]',
+    },
+  ]);
 });
 
 test("a valid charter and capability list add no kb-check finding either", () => {

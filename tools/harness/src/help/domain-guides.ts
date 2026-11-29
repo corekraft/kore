@@ -51,6 +51,12 @@ export const domainGuides: Record<DomainName, DomainGuide> = {
       "Records an idea's measured outcome on its record and its issue, and closes the issue once the outcome is recorded.",
     flow: "Run outcome record with the result (confirmed, refuted or inconclusive), its evidence and its summary; it publishes the outcome and closes the issue, and rerunning it with the same flags finishes publishing when a run stopped partway.",
   },
+  proof: {
+    purpose:
+      "Rehearses a flag locally at the head commit before its live proof: its named tests, its flag-off render against main's, and its flag-on render, written as an evidence record.",
+    flow: "Run proof rehearse with the flag's name and each test as --test, then read the verdict and the evidence record it names; a rehearsal that passes at the head is the condition for the flag's slot on kore-vps.",
+    seeAlso: ["proof rehearse", "pr evidence"],
+  },
   decision: {
     purpose:
       "Routes the questions the panes raise: the advisor decides what it may, and reserved questions go to the owner.",
