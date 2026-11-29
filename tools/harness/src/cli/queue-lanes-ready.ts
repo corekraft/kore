@@ -1,6 +1,7 @@
 // `queue lanes-ready <lane>`: the lane's ready items, in queue order. Reads GitHub's open
 // issues and their blocked-by links, and bd's priorities; writes nothing.
 import {
+  GraphBuildError,
   GraphReadError,
   buildWorkGraph,
   readGraphIssues,
@@ -44,7 +45,7 @@ function edgesOf(issues: IssueInput[]) {
   try {
     return buildWorkGraph(issues).edges;
   } catch (error) {
-    if (error instanceof Error) {
+    if (error instanceof GraphBuildError) {
       throw new QueueError(error.message);
     }
     throw error;

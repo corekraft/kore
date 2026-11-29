@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  GraphBuildError,
   GraphReadError,
   buildWorkGraph,
   readGraphIssues,
@@ -145,13 +146,24 @@ describe("queue lanes-ready failures", () => {
 
   it("names a graph the planner cannot build, and exits 1", async () => {
     vi.mocked(buildWorkGraph).mockImplementation(() => {
-      throw new Error("Issue #4 carries 2 shape labels. Keep exactly one.");
+      throw new GraphBuildError(
+        "Issue #4 carries 2 shape labels. Keep exactly one.",
+      );
     });
     const session = run({ operand: "plan18-graph" });
     expect(await session.exit()).toBe(1);
     expect(session.err()).toBe(
       "Issue #4 carries 2 shape labels. Keep exactly one.\n",
     );
+  });
+
+  it("lets a programming fault from the graph builder propagate, not as a refusal", async () => {
+    vi.mocked(buildWorkGraph).mockImplementation(() => {
+      throw new TypeError("Cannot read properties of undefined");
+    });
+    const session = run({ operand: "plan18-graph" });
+    await expect(session.exit()).rejects.toThrow(TypeError);
+    expect(session.err()).toBe("");
   });
 
   it("names a bd read that failed, and exits 1", async () => {
