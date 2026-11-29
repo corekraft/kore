@@ -1,8 +1,8 @@
 // Whether a session start may skip its background ledger poll (#2408). With the poll-schedule flag on
 // in the local overlay, one scheduled poller keeps the shared ledger fresh, so a session start skips
-// its own poll while the last successful poll is under ten minutes old. With the flag off, or with no
-// fresh stamp, every start polls as it always has. Every failure reads as "poll", so the session
-// start never depends on it.
+// its own poll while the last successful scheduled poll is under ten minutes old. A one-shot poll
+// stamps nothing (#2459). With the flag off, or with no fresh stamp, every start polls as it always
+// has. Every failure reads as "poll", so the session start never depends on it.
 import { readSharedPollStamp } from "../ledger/index.js";
 import { mainRoot, type CliDeps } from "../runtime/index.js";
 import { localFlagOn } from "./guard-local-flag.js";

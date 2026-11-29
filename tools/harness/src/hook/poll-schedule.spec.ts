@@ -49,7 +49,7 @@ describe("skipFreshPoll: a session start skips its poll only when poll-schedule 
     expect(await skipFreshPoll(DEPS)).toBe(false);
   });
 
-  it("starts the poll when no poll has ever stamped the ledger", async () => {
+  it("starts the poll when no scheduled poll has stamped the ledger, as after a one-shot poll (#2459)", async () => {
     vi.mocked(readSharedPollStamp).mockResolvedValue(undefined);
 
     expect(await skipFreshPoll(DEPS)).toBe(false);

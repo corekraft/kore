@@ -1,6 +1,7 @@
-// The freshness stamp a finished ledger poll leaves beside the ledger (#2408): the time the poll
-// finished, so a session start can see that a poll ran lately and skip its own. The ledger is
-// append-only, so the stamp is a separate file, written only by a poll that succeeded.
+// The freshness stamp a finished scheduled ledger poll (`ledger poll-github --every`) leaves beside
+// the ledger (#2408): the time the poll finished, so a session start can see that a scheduled poll
+// ran lately and skip its own. The ledger is append-only, so the stamp is a separate file, written
+// only by a scheduled poll that succeeded; a one-shot poll writes none (#2459).
 import { join } from "node:path";
 import type { Clock, FileSystem } from "../runtime/index.js";
 import { DEFAULT_LEDGER } from "./ledger.js";
@@ -11,7 +12,7 @@ const STAMP_SUFFIX = ".polled";
 export const pollStampPath = (ledgerFile: string): string =>
   `${ledgerFile}${STAMP_SUFFIX}`;
 
-/** Records the time a poll of `ledgerFile` finished, as an ISO 8601 UTC time. */
+/** Records the time a scheduled poll of `ledgerFile` finished, as an ISO 8601 UTC time. */
 export async function writePollStamp(
   fs: FileSystem,
   clock: Clock,
