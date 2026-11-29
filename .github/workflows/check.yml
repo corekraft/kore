@@ -12,8 +12,7 @@ permissions:
 # The required check `check` is the last job: it needs the three parallel jobs
 # (the kore and harness unit suites with their coverage thresholds, and the
 # static checks), always runs, and fails unless each of them passed (#2572).
-# A manual dispatch runs every job. The unit jobs start four vitest workers: a
-# runner has four cores and no cluster (tools/kore/.husky/test-workers.mjs).
+# A manual dispatch runs every job.
 jobs:
   unit-kore:
     runs-on: ubuntu-latest
@@ -22,7 +21,6 @@ jobs:
       contents: read
     env:
       MISE_TASK_RUN_AUTO_INSTALL: "false"
-      KORE_TEST_WORKERS: "4"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -48,7 +46,6 @@ jobs:
       contents: read
     env:
       MISE_TASK_RUN_AUTO_INSTALL: "false"
-      KORE_TEST_WORKERS: "4"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
