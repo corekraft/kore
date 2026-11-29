@@ -303,8 +303,10 @@ async function refusalMessage(refusal: Promise<unknown>): Promise<string> {
     () => undefined,
     (caught: unknown) => caught,
   );
-  expect(error).toBeInstanceOf(DecisionError);
-  return (error as DecisionError).message;
+  if (!(error instanceof DecisionError)) {
+    throw new Error(`expected a DecisionError, got ${String(error)}`);
+  }
+  return error.message;
 }
 
 describe("makeDecision refusals on a plain ticket point to the owner on that issue, never to decision ask", () => {
