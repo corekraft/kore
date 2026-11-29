@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { resolveTier } from "./agent-definition.js";
+import { resolveTier, undefinedRoleError } from "./agent-definition.js";
 import { contextOf, fakeDeps } from "./deps-support.js";
 import { USAGE_ERROR, fail } from "./output.js";
 import { tier } from "./tier.js";
@@ -101,5 +101,27 @@ describe("tier", () => {
 
     expect(deps.runner.run).not.toHaveBeenCalled();
     expect(deps.fs.writeFile).not.toHaveBeenCalled();
+  });
+});
+
+describe("tier: an undefined role", () => {
+  it("refuses an undefined role with spawn's refusal, such as a factory role while factory-roles is off, and resolves no tier", async () => {
+    const deps = fakeDeps();
+    const refusal =
+      "Role griller is a factory role, defined under .claude/factory and started only while the factory-roles flag is on in the local overlay, so no session starts. The defined roles are reader, writer.";
+    vi.mocked(undefinedRoleError).mockResolvedValue(refusal);
+
+    const code = await tier(contextOf(deps, { operand: "griller" }));
+
+    expect(code).toBe(USAGE_ERROR);
+    expect(undefinedRoleError).toHaveBeenCalledWith(deps, "griller");
+    expect(fail).toHaveBeenCalledExactlyOnceWith(
+      deps,
+      false,
+      USAGE_ERROR,
+      refusal,
+    );
+    expect(resolveTier).not.toHaveBeenCalled();
+    expect(deps.stdout).not.toHaveBeenCalled();
   });
 });

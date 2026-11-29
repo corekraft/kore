@@ -114,18 +114,18 @@ describe("readRoleAgent: the role's definition from the main checkout", () => {
     expect(result).toMatchObject({ ok: true });
   });
 
-  it("refuses a role with no file under the main checkout, naming the role and the file, and says nothing was started", async () => {
+  it("refuses a role outside the factory with no file under the main checkout, naming the role and the file, and says nothing was started", async () => {
     const deps = fakeDeps();
     deps.fs.readFile.mockRejectedValue(
       Object.assign(new Error("no such file"), { code: "ENOENT" }),
     );
 
-    const result = await readRoleAgent(deps, MAIN, "reader");
+    const result = await readRoleAgent(deps, MAIN, "judge");
 
     expect(result).toStrictEqual({
       ok: false,
       message:
-        "The reader role has no agent definition: /repo/.claude/agents/reader.md was not found in the main checkout /repo. Add it there, then rerun. Nothing was started.\n",
+        "The judge role has no agent definition: /repo/.claude/agents/judge.md was not found in the main checkout /repo. Add it there, then rerun. Nothing was started.\n",
     });
   });
 
@@ -163,5 +163,45 @@ describe("readRoleAgent: the role's definition from the main checkout", () => {
     deps.fs.readFile.mockRejectedValue(denied);
 
     await expect(readRoleAgent(deps, MAIN, "writer")).rejects.toBe(denied);
+  });
+});
+
+describe("readRoleAgent: a factory role's missing definition", () => {
+  it("refuses a factory-only role while factory-roles is off, naming the flag, and never asks for a .claude/agents file", async () => {
+    const deps = fakeDeps();
+    deps.fs.readFile.mockRejectedValue(
+      Object.assign(new Error("no such file"), { code: "ENOENT" }),
+    );
+
+    const result = await readRoleAgent(deps, MAIN, "griller");
+
+    expect(factoryRolesOn).toHaveBeenCalledWith(deps.fs, MAIN);
+    expect(result).toStrictEqual({
+      ok: false,
+      message:
+        "The griller role is a factory role, defined under .claude/factory and started only while the factory-roles flag is on in the local overlay of the main checkout /repo, so session exec reads no definition for it. Nothing was started.\n",
+    });
+    expect((result as { message: string }).message).not.toContain(
+      ".claude/agents/griller.md",
+    );
+  });
+
+  it("keeps the missing-file refusal for a factory role while factory-roles is on, naming the factory file", async () => {
+    vi.mocked(factoryRolesOn).mockResolvedValue(true);
+    vi.mocked(definitionPath).mockReturnValue(
+      ".claude/factory/griller/agent.md",
+    );
+    const deps = fakeDeps();
+    deps.fs.readFile.mockRejectedValue(
+      Object.assign(new Error("no such file"), { code: "ENOENT" }),
+    );
+
+    const result = await readRoleAgent(deps, MAIN, "griller");
+
+    expect(result).toStrictEqual({
+      ok: false,
+      message:
+        "The griller role has no agent definition: /repo/.claude/factory/griller/agent.md was not found in the main checkout /repo. Add it there, then rerun. Nothing was started.\n",
+    });
   });
 });
