@@ -111,7 +111,15 @@ function replyOf(
   owner: string,
   file: string,
 ): { reply: RecordedComment } | { reason: string } {
-  const item = findRankingItem(comments);
+  let item: RecordedComment | undefined;
+  try {
+    item = findRankingItem(comments);
+  } catch (error) {
+    if (error instanceof RankingRecordError) {
+      throw new CommandError(error.message);
+    }
+    throw error;
+  }
   if (item === undefined) {
     throw new CommandError(
       `no ranking item on #${OWNER_ITEMS_ISSUE}; run \`harness plan ranking-ask --ranking ${file}\` first, then reply to it. Nothing was written.`,

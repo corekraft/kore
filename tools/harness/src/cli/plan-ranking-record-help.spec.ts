@@ -32,6 +32,12 @@ describe("the plan ranking-record help record", () => {
     }
   });
 
+  it("names the duplicate ranking items case in exit 1", () => {
+    const exit1 = rankingRecordHelp.exits.find((exit) => exit.code === 1);
+
+    expect(exit1?.meaning).toMatch(/more than one ranking item/);
+  });
+
   it("gives exit 0 and exit 1 each once, with a meaning", () => {
     const codes = rankingRecordHelp.exits.map((exit) => exit.code);
 

@@ -18,6 +18,7 @@ import {
   refusalMarkerOf,
   type Ranking,
 } from "../plan/index.js";
+import { CommandError } from "../runtime/index.js";
 import { contextWith } from "./command-support.js";
 import { ownerLogin } from "./poll-helpers.js";
 import { rankingRecordCommand } from "./plan-ranking-record.js";
@@ -207,6 +208,29 @@ describe("plan ranking-record: an invalid reply gets one signed refusal", () => 
     await expect(rankingRecordCommand.run(context)).rejects.toThrow();
 
     expect(postsOf(runner)).toHaveLength(1);
+  });
+});
+
+describe("plan ranking-record: more than one ranking item is refused cleanly", () => {
+  it("refuses with a command error naming the duplicates, writes nothing, and posts nothing", async () => {
+    const runner = runnerWith([ITEM, { ...ITEM, id: 11 }, GOOD]);
+    const { context, writeFile } = contextFor(runner);
+    vi.mocked(findRankingItem).mockImplementationOnce(() => {
+      throw new RankingRecordError(
+        "2 comments on the owner-items issue carry the ranking item, so a reply cannot be tied to one of them. Delete all but the one the owner replies to, then rerun.",
+      );
+    });
+
+    const failure = await rankingRecordCommand
+      .run(context)
+      .catch((e: unknown) => e);
+
+    expect(failure).toBeInstanceOf(CommandError);
+    expect((failure as CommandError).message).toMatch(
+      /2 comments on the owner-items issue/,
+    );
+    expect(writeFile).not.toHaveBeenCalled();
+    expect(postsOf(runner)).toHaveLength(0);
   });
 });
 

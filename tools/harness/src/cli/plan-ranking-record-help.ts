@@ -33,7 +33,7 @@ export const rankingRecordHelp: CommandHelp = {
     {
       code: 1,
       meaning:
-        "the ranking file is missing or invalid, no ranking item is on the owner-items issue, the owner's reply sets no ranking (its problems are named), the schema check refused the result, or gh could not read the issue; stderr names the cause and the fix, and nothing was written",
+        "the ranking file is missing or invalid, no ranking item is on the owner-items issue, more than one ranking item is on it (so a reply cannot be tied to one), the owner's reply sets no ranking (its problems are named), the schema check refused the result, or gh could not read the issue; stderr names the cause and the fix, and nothing was written",
     },
   ],
   effects: {
