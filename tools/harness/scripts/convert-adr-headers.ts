@@ -7,8 +7,11 @@
 // optional directory converts one batch of the tree, so a PR stays under the diff file limit:
 //   node tools/harness/scripts/convert-adr-headers.ts [directory]
 
-import { execFileSync } from "node:child_process";
-import { lstatSync, readFileSync, writeFileSync } from "node:fs";
+// The git calls go through the runtime domain's runner, imported from its barrel. Plain Node
+// does not map the barrel's .js specifiers to .ts files, so main registers a hook for that first.
+import type { Runner } from "../src/runtime/index.js";
+import { existsSync, lstatSync, readFileSync, writeFileSync } from "node:fs";
+import { registerHooks } from "node:module";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -232,41 +235,114 @@ export function planAdrHeaderConversion(
   return writes;
 }
 
-/** Reads every tracked code file under the repository root, skipping binary files. */
-function readTree(root: string): TreeFile[] {
-  const listed = execFileSync("git", ["ls-files", "-z"], {
-    cwd: root,
-    encoding: "utf8",
-  });
+/** The file reads the tree needs besides git: repository-relative paths, answered by the caller. */
+export interface TreeIO {
+  isFile(path: string): boolean;
+  read(path: string): Uint8Array;
+}
+
+/** A git command that exited non-zero; the message names the command and git's own error. */
+export class GitError extends Error {}
+
+/** Runs one git command through the runner and returns its output, or throws a GitError. */
+async function git(
+  runner: Runner,
+  args: readonly string[],
+  cwd?: string,
+): Promise<string> {
+  const result = await runner.run(
+    "git",
+    args,
+    cwd === undefined ? {} : { cwd },
+  );
+  if (result.code !== 0) {
+    throw new GitError(
+      `git ${args.join(" ")} exited ${result.code}: ${result.stderr.trim()}`,
+    );
+  }
+  return result.stdout;
+}
+
+/** The top of the worktree the script runs in. */
+export async function repositoryRoot(runner: Runner): Promise<string> {
+  return (await git(runner, ["rev-parse", "--show-toplevel"])).trim();
+}
+
+/** Every tracked path under the root, as git lists them. */
+export async function trackedPaths(
+  runner: Runner,
+  root: string,
+): Promise<string[]> {
+  return (await git(runner, ["ls-files", "-z"], root))
+    .split("\0")
+    .filter((path) => path !== "");
+}
+
+/** The text code files under the root. Markdown, symlinks, missing files and binary files are skipped. */
+export async function readRepositoryTree(
+  runner: Runner,
+  root: string,
+  io: TreeIO,
+): Promise<TreeFile[]> {
   const files: TreeFile[] = [];
-  for (const path of listed.split("\0")) {
-    const full = join(root, path);
-    // A symlink (a linked skill directory, say) is not a file of its own, and a deleted one has none.
-    const stat = lstatSync(full, { throwIfNoEntry: false });
-    if (path === "" || path.endsWith(".md") || !stat?.isFile()) {
+  for (const path of await trackedPaths(runner, root)) {
+    if (path.endsWith(".md") || !io.isFile(path)) {
       continue;
     }
-    const bytes = readFileSync(full);
+    const bytes = io.read(path);
     if (!bytes.includes(0)) {
-      files.push({ path, text: bytes.toString("utf8") });
+      files.push({ path, text: new TextDecoder().decode(bytes) });
     }
   }
   return files;
 }
 
-function main(): void {
-  const root = execFileSync("git", ["rev-parse", "--show-toplevel"], {
-    encoding: "utf8",
-  }).trim();
+/** The real file system under the root: a symlink is not a file of its own, and a deleted file has none. */
+function nodeTree(root: string): TreeIO {
+  return {
+    isFile: (path) =>
+      lstatSync(join(root, path), { throwIfNoEntry: false })?.isFile() === true,
+    read: (path) => readFileSync(join(root, path)),
+  };
+}
+
+/** Maps a relative .js specifier to its .ts file when only the .ts exists: the harness's own import style under plain Node. */
+function registerTsSpecifiers(): void {
+  registerHooks({
+    resolve(specifier, context, nextResolve) {
+      try {
+        return nextResolve(specifier, context);
+      } catch (error) {
+        if (specifier.endsWith(".js") && context.parentURL !== undefined) {
+          const source = new URL(
+            `${specifier.slice(0, -".js".length)}.ts`,
+            context.parentURL,
+          );
+          if (existsSync(fileURLToPath(source))) {
+            return { url: source.href, shortCircuit: true };
+          }
+        }
+        throw error;
+      }
+    },
+  });
+}
+
+async function main(): Promise<void> {
+  registerTsSpecifiers();
+  const { ProcessRunner } = await import("../src/runtime/index.js");
+  const runner = new ProcessRunner();
   try {
+    const root = await repositoryRoot(runner);
+    const files = await readRepositoryTree(runner, root, nodeTree(root));
     // An optional directory limits the run to one batch of the tree, such as tools/kore/src/platform.
-    const writes = planAdrHeaderConversion(readTree(root), process.argv[2]);
+    const writes = planAdrHeaderConversion(files, process.argv[2]);
     for (const write of writes) {
       writeFileSync(join(root, write.path), write.text);
     }
     console.log(`converted ADR headers in ${writes.length} files`);
   } catch (error) {
-    if (!(error instanceof AdrHeaderShapeError)) {
+    if (!(error instanceof AdrHeaderShapeError || error instanceof GitError)) {
       throw error;
     }
     console.error(error.message);
@@ -278,5 +354,5 @@ if (
   process.argv[1] !== undefined &&
   resolve(process.argv[1]) === fileURLToPath(import.meta.url)
 ) {
-  main();
+  void main();
 }
