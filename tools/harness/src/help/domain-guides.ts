@@ -10,9 +10,9 @@ export const domainGuides: Record<DomainName, DomainGuide> = {
   },
   plan: {
     purpose:
-      "Reads and edits the plan files under infra/plans: the active plan, its open items and its single Next: line.",
-    flow: "Run plan active to list the plans, plan next to set the Next: line, plan next --clear to remove it, and plan tick to tick an open item.",
-    seeAlso: ["plan active"],
+      "Reads and edits the plan files under infra/plans: the active plan, its open items and its single Next: line. It also checks a feature's work graph (ADR 0192) before its issues are filed.",
+    flow: "Run plan active to list the plans, plan next to set the Next: line, plan next --clear to remove it, plan tick to tick an open item, and plan graph-check <parent> to check a feature's work graph, or plan graph-check --from <file> to check a draft before anything is filed.",
+    seeAlso: ["plan active", "plan graph-check"],
   },
   adr: {
     purpose:

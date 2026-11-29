@@ -1274,8 +1274,55 @@ The window runs from `--since`, or from the earliest recorded time when it is ab
 to `--until` or as-of. A proof's start is the day its outcome was recorded, read at
 UTC midnight, so a proof wait is accurate to a day. `--json` prints the same figures
 as one object, with each span's start, end and seconds. The command writes nothing.
-Its options and exits are in `harness flow constraint --help`. The PR wait and the
-WIP, send-back and host-load figures plan 18 also names are not in this command yet.
+Its options and exits are in `harness flow constraint --help`. The PR wait, the
+send-back and host-load figures plan 18 also names are not in this command yet.
+
+It then prints the work in progress against plan 18's flow limits, each with its
+limit and whether it binds (at or above the limit). Open pull requests are counted
+per `plan18-*` label on the issue each one refs (its `Refs`, `Closes` or `Fixes` line),
+against 2. Approved but unlanded
+pull requests are open at as-of with a latest review of `APPROVED`, against 4. Dark
+unproven flags are off in every environment with no counted proof, against 1.5 times
+the weekly proof capacity: the counted proofs in the 14 days to as-of, divided by 2.
+Until a counted proof falls in those 14 days, the dark limit is the provisional 6.
+The pull requests come from `gh pr list`, so `gh` must be installed and logged in.
+`--json` carries these figures under `limits`, with `provisional` set while the dark
+limit is provisional.
+
+## Flow ladder
+
+`node skills/bin/harness.mjs flow ladder` prints each capability's rung on the
+capability ladder (decided, contract, built, proven, live) for the items its
+`CAPABILITIES.md` lists, computed from GitHub, the ledger and the flag proofs. It
+then prints the rungs climbed and lost per week, overall and per product. Climbs and
+falls are printed apart and never netted; a rung held at the end of 2026-11-28 is the
+starting position, not a climb. It also lists each capability whose hand-written
+status differs from its computed rung (a mismatch), and each listed item that carries
+no role (a problem). The command writes nothing.
+
+It also prints the time to first live capability of `ship-an-app`, the cross-domain
+product that ships an app from push to flag-on: the whole days, of 24 hours each, from
+the merge of #2130 at 2026-11-29T00:17:34Z to the first of that product's capabilities
+to be activated on kore-vps, with its live date. While none is live it prints the days
+so far, still open. The figure sets no target and has no pass or fail, and a capability
+once live stays counted. `--json` carries it as `firstLive`.
+
+`--json` prints the same figures as one object, with a null rung for a capability
+that reaches none. `--ledger <file>` reads a ledger other than the shared one in the
+main checkout. `--chart-lock <platform-charts.lock.json>` names the release lock, so a
+main-lock live run counts as a proof only when its charts equal that lock, as
+activation requires; without it no main-lock live run counts.
+
+Two limits are printed every time, so a bare zero is never shown:
+
+- A fall is booked only for a revert on main of a listed item's pull request. Falls
+  from a reopened issue or from a flag turned off are not measured, because the ledger
+  has no `issue.reopened` or flag-off event.
+- The accepted-ADR path to decided is not read yet: `CAPABILITIES.md` links no ADR, so
+  no accepted ADR counts toward decided.
+
+Its options and exits are in `harness flow ladder --help`. The flow waits and the
+bottleneck are in `flow constraint` and `flow report`.
 
 ## Retro due and record
 
@@ -1449,6 +1496,17 @@ loosens or removes one with no matching `guardrail.activated` event; a new rule
 must start in audit. That item starts in audit mode, so today it is reported
 under `audited`, and a person turns it on with the same request and activate
 steps.
+
+The judge's `judge-evidence` item ([ADR 0195](../decisions/0195-every-pull-request-carries-evidence-tied-to-its-head-commit.md))
+would refuse a pull request whose change evidence is missing, stale, or does not
+match its profile: a code profile whose Evidence section skips its Diagram or
+its named tests, or a decision that names no brief. It starts in audit mode, so
+it never changes the verdict. Each would-refuse is an `evidence.would-refuse`
+ledger event naming the pull request, its head commit and every reason, and a
+verdict that passes with the evidence missing is also an
+`evidence.would-pass-missing` event; a rerun at the same head writes neither
+again. A failed evidence read is an `evidence-unreadable` reason, never an
+error that stops the judge. `pr check` shows the same findings as audit items.
 
 ## Guard replay
 

@@ -11,6 +11,8 @@ export const RULES = [
   "activation",
   "decision",
   "owner-action",
+  "shared-file",
+  "cross-product",
 ] as const;
 
 export type RuleName = (typeof RULES)[number];

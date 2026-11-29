@@ -4,6 +4,7 @@ on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -71,4 +72,7 @@ jobs:
           install_args: trufflehog osv-scanner semgrep actionlint zizmor hadolint
           cache: true
       - name: Security and quality scans
+        env:
+          SCAN_PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          SCAN_PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: mise run scan

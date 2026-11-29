@@ -18,7 +18,11 @@ function polling(comments: unknown[], config?: unknown) {
   }
   const noReadyIssues = {
     data: {
-      search: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [] },
+      search: {
+        issueCount: 0,
+        pageInfo: { hasNextPage: false, endCursor: null },
+        nodes: [],
+      },
     },
   };
   const runner = new FakeRunner([
@@ -84,7 +88,11 @@ describe("ledger poll-github owner login", () => {
 /** The ready-for-agent search when no open issue carries the label. */
 const NO_READY = JSON.stringify({
   data: {
-    search: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [] },
+    search: {
+      issueCount: 0,
+      pageInfo: { hasNextPage: false, endCursor: null },
+      nodes: [],
+    },
   },
 });
 const isReadySearch = (c: string, a: readonly string[]) =>

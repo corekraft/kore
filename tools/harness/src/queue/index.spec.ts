@@ -23,6 +23,7 @@ describe("the queue barrel", () => {
       "lanesReady",
       "readReadyIssues",
       "ticketQueueOn",
+      "unblockInputOf",
       "unblockOf",
       "writerTier",
     ]);

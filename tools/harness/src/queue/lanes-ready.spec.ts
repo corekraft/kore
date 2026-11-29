@@ -63,7 +63,14 @@ describe("lanesReady: which items are ready", () => {
       priorities: new Map(),
     });
     expect(items).toEqual([
-      { number: 1, priority: 2, unblocks: 0, createdAt: CREATED },
+      {
+        number: 1,
+        priority: 2,
+        unblocks: 0,
+        class: "standard",
+        score: 0,
+        createdAt: CREATED,
+      },
     ]);
   });
 

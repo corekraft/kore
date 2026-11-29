@@ -1,3 +1,4 @@
+// oxlint-disable import/max-dependencies -- the rules index wires every graph-check rule, one module per rule
 /**
  * The graph-check rules index (ADR 0192): runs every rule over the work graph and lists the
  * findings sorted by rule, then issue, then message, so the same graph always reads the same way.
@@ -6,11 +7,13 @@
 
 import type { IssueInput, WorkGraph } from "../graph.js";
 import { activationFindings } from "./activation.js";
+import { crossProductFindings } from "./cross-product.js";
 import { criticalPathFindings } from "./critical-path.js";
 import { cycleFindings } from "./cycles.js";
 import { decisionFindings, type BriefParser } from "./decision.js";
 import { RULES, type Finding } from "./finding.js";
 import { ownerActionFindings } from "./owner-action.js";
+import { sharedFileFindings } from "./shared-file.js";
 import { shapeFindings } from "./shape.js";
 
 export {
@@ -19,6 +22,7 @@ export {
   type RuleName,
   type Severity,
 } from "./finding.js";
+export { criticalPathOf, type CriticalPath } from "./critical-path.js";
 
 /**
  * Every graph-check rule over the graph. The decision rule reads each issue's body through `parse`,
@@ -37,6 +41,8 @@ export function checkGraph(
     ...activationFindings(graph),
     ...decisionFindings(graph, issues, parse),
     ...ownerActionFindings(graph),
+    ...sharedFileFindings(graph),
+    ...crossProductFindings(graph),
   ].sort(compareFindings);
 }
 

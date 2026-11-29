@@ -27,9 +27,12 @@ export {
 } from "./ranking.js";
 export {
   checkGraph,
+  criticalPathOf,
+  type CriticalPath,
   type Finding,
   type RuleName,
 } from "./graph-rules/index.js";
+export { longestChain } from "./graph-rules/critical-path.js";
 export { planNext } from "./next.js";
 export { planTick } from "./tick.js";
 export { readPlans } from "./store.js";

@@ -7,10 +7,15 @@ import {
 } from "../flag/index.js";
 import type { CliDeps, RunResult, Runner } from "../runtime/index.js";
 import { CommandError } from "../runtime/index.js";
+import { adrPathByNumber } from "../adr/index.js";
 import { run, type KbDeps } from "../kb/index.js";
 import { skillAudit } from "../skill/index.js";
 import { kbCheck } from "./kb-check.js";
 
+vi.mock("../adr/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../adr/index.js")>()),
+  adrPathByNumber: vi.fn(),
+}));
 vi.mock("../flag/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../flag/index.js")>()),
   unprovenFlags: vi.fn(),
@@ -96,6 +101,14 @@ describe("kbCheck: how it runs the knowledge check", () => {
 
   it("prints nothing and exits 0 when the check logs no finding", async () => {
     expect(await kbCheck(false, deps)).toEqual({ code: 0, stdout: "" });
+  });
+
+  it("looks an ADR number up in the repository's decision folders, through the adr barrel", async () => {
+    vi.mocked(adrPathByNumber).mockResolvedValue("docs/decisions/0155-a.md");
+    await kbCheck(false, deps);
+
+    expect(await kbDepsOf().adrPath("0155")).toBe("docs/decisions/0155-a.md");
+    expect(adrPathByNumber).toHaveBeenCalledWith(FS, ROOT, "0155");
   });
 });
 
