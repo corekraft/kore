@@ -3,7 +3,8 @@ import type { DoorTests } from "./markers.js";
 /**
  * The typed brief of an owner decision (ADR 0191), read from the body of an issue filed from the
  * decision brief form. Pure: it reads text and returns a brief or the fields still missing. The
- * check, the inbox, the default and `plan graph-check` read briefs only through this function.
+ * two-way check (#2253), the inbox (#2262) and the default (#2264) will read briefs only through
+ * this function.
  */
 
 /** Each brief field, keyed as the brief names it, with the form's heading that carries it. */
