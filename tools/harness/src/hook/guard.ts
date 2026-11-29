@@ -9,13 +9,19 @@ import { createHash } from "node:crypto";
 // The root is the git top level of CLAUDE_PROJECT_DIR, else of the payload's cwd. The guardrail
 // inventory (.claude/guardrails.yaml) is found from that root, walking up
 // through its parents when the root is a subdirectory of the repository.
-import { asCall, evaluate, type GuardCall } from "./guard-evaluate.js";
+import {
+  asCall,
+  evaluate,
+  withWriterBudget,
+  type GuardCall,
+} from "./guard-evaluate.js";
 import {
   GuardrailError,
   modeOf,
   denyRules,
   findInventory,
   type Inventory,
+  type Mode,
 } from "../guardrail/index.js";
 import {
   factoryRolesFor,
@@ -79,6 +85,11 @@ function backgroundMark(call: GuardCall): { background?: true } {
     : {};
 }
 
+/** A rule's mode from the inventory; with no usable inventory every rule enforces (fail closed). */
+function modeFrom(inventory: Inventory | undefined): (rule: string) => Mode {
+  return (rule) => (inventory ? modeOf(inventory, rule) : "enforce");
+}
+
 /** Records one guard.audit event for each audit-mode rule that fired on the call. */
 async function recordAudits(
   deps: CliDeps,
@@ -135,22 +146,29 @@ export async function guard(
   }
   // A notice names an hc terminal whose own session record cannot be read: the call still gets its verdict.
   const notice = await terminalNotice(deps);
-  const verdict = await evaluate(payload, {
-    // The record's role, and whether factory-roles binds the call's role (idea 0090).
-    ...(await roleContext(deps, root, call)),
+  // The writer token budget (idea 0088) stops a writer past its handoff point; a rule's own block stands.
+  const verdict = await withWriterBudget(
+    await evaluate(payload, {
+      // The record's role, and whether factory-roles binds the call's role (idea 0090).
+      ...(await roleContext(deps, root, call)),
+      root,
+      cwd: callDirectory(call, root),
+      // The home a leading ~ expands to, and whether the hook's own environment names bash (the zsh rules skip only then).
+      ...(await hostFacts(deps.env, deps.fs, root)),
+      // Whether the local overlay turns gated-help-exempt on; read only for a Bash call that asks for help (#973).
+      helpExempt: await helpExemptOn(deps.fs, root, call),
+      readFile,
+      // Globs resolve from the directory the command runs in, as the shell runs them; the call's when none is given.
+      globMatches: (pattern, directory) =>
+        deps.fs.hasGlobMatch(directory ?? callDirectory(call, root), pattern),
+      modeOf: modeFrom(inventory),
+      denyRules: inventory ? denyRules(inventory) : [],
+    }),
+    call,
+    deps.fs,
     root,
-    cwd: callDirectory(call, root),
-    // The home a leading ~ expands to, and whether the hook's own environment names bash (the zsh rules skip only then).
-    ...(await hostFacts(deps.env, deps.fs, root)),
-    // Whether the local overlay turns gated-help-exempt on; read only for a Bash call that asks for help (#973).
-    helpExempt: await helpExemptOn(deps.fs, root, call),
-    readFile,
-    // Globs resolve from the directory the command runs in, as the shell runs them; the call's when none is given.
-    globMatches: (pattern, directory) =>
-      deps.fs.hasGlobMatch(directory ?? callDirectory(call, root), pattern),
-    modeOf: (rule) => (inventory ? modeOf(inventory, rule) : "enforce"),
-    denyRules: inventory ? denyRules(inventory) : [],
-  });
+    modeFrom(inventory),
+  );
   await started;
 
   if (verdict.action === "block") {

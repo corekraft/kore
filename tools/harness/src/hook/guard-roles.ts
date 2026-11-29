@@ -6,11 +6,15 @@
 // The factory's roles (idea 0090) each sit in a group here. A role only the factory defines starts
 // only while factory-roles is on (session/role-source.ts), so binding it changes nothing before then.
 
+// The researcher and the challenger (#2368) write a decision brief and test one. Neither posts through
+// `harness decision post` yet (#2251, #2252): when it exists, the guard allows that one posting command.
 /** Roles that read and report and never write a file: the delivery loop's, then the factory's. */
 export const READ_ONLY_ROLES = [
   "reader",
   "principles-review",
   "judgment",
+  "researcher",
+  "challenger",
   "advisor",
   "answerer",
   "orchestrator",
@@ -22,7 +26,13 @@ export const READ_ONLY_ROLES = [
 ];
 
 /** Roles the harness spawns in a pane for one notice, with no allowlist of its own. */
-export const SPAWNED_ROLES = ["reader", "principles-review", "judgment"];
+export const SPAWNED_ROLES = [
+  "reader",
+  "principles-review",
+  "judgment",
+  "researcher",
+  "challenger",
+];
 
 /** Delivery roles that read and report: they may run the harness and gh/git queries but change no file. */
 export const REPORTING_ROLES = ["judge"];

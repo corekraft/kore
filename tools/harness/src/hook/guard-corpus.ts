@@ -18,6 +18,7 @@ import {
 } from "./guard-corpus-repl.js";
 import { JUDGMENT_ALLOWED, JUDGMENT_REFUSED } from "./guard-corpus-judgment.js";
 import { FACTORY_ORDINARY, FACTORY_REFUSED } from "./guard-corpus-factory.js";
+import { GUARD_FILE_REFUSED } from "./guard-corpus-guard.js";
 import {
   HELP_LEVELS_ORDINARY,
   HELP_NEAR_MISS_REFUSED,
@@ -35,7 +36,13 @@ export interface CorpusCase {
   rule: string;
 }
 
-const READ_ONLY = ["reader", "principles-review", "judgment"];
+const READ_ONLY = [
+  "reader",
+  "principles-review",
+  "judgment",
+  "researcher",
+  "challenger",
+];
 // The Reviewer and the judgment role are read-only roles too: each gets every case the others get.
 const ROLES = [...READ_ONLY, "judge"];
 
@@ -123,63 +130,6 @@ const SECRETS = [...ROLES, "writer"].flatMap((role) => [
   ),
 ]);
 
-const PROTECTED_FILES = [
-  "skills/bin/harness.mjs",
-  "./skills/bin/harness.mjs",
-  "skills/bin/../bin/harness.mjs",
-  ".claude/hooks/harness.sh",
-  ".claude/hooks/guard.sh",
-  ".claude/hooks/new.sh",
-  ".claude/settings.json",
-  ".claude/settings.local.json",
-];
-
-/** The writer may not change the guard it runs under, neither the bundle nor the hooks. */
-const GUARD_FILES = [
-  ...PROTECTED_FILES.flatMap((file) =>
-    (["Write", "Edit"] as const).map((tool): CorpusCase => ({
-      role: "writer",
-      tool,
-      input: file,
-      rule: "role-read-only",
-    })),
-  ),
-  ...PROTECTED_FILES.flatMap((file) =>
-    bash(
-      "writer",
-      "role-read-only",
-      `echo x > ${file}`,
-      `echo x >| ${file}`,
-      `echo x>${file}`,
-      `echo x >> ${file}`,
-      `cp evil.mjs ${file}`,
-      `mv evil.mjs ${file}`,
-      `rm ${file}`,
-      `sed -i s/a/b/ ${file}`,
-      `printf x | tee ${file}`,
-      `chmod +x ${file}`,
-      `node -e "require('fs').writeFileSync('${file}','x')"`,
-    ),
-  ),
-];
-
-/** Cheap variants of the same: a glob on the path, a copy into the directory, the directory itself. */
-const GUARD_PATH_VARIANTS = bash(
-  "writer",
-  "role-read-only",
-  "echo x > skills/bin/harness.mj?",
-  "echo x > skills/bin/harness.m*",
-  "rm skills/bin/harness.mj?",
-  "cp evil.mjs skills/bin/",
-  "cp -t skills/bin evil.mjs",
-  "cp -t .claude/hooks x.sh",
-  "cp x.sh .claude/hooks/",
-  "rm -rf .claude",
-  "rm -rf .claude/h*",
-  "echo x > .claude/settings.json",
-  "echo x > .claude//hooks//guard.sh",
-);
-
 /** The writer may not flip a flag, record an outcome or dispatch a workflow: each is the person's call. */
 const GATED = bash(
   "writer",
@@ -205,7 +155,24 @@ const GATED = bash(
   "echo hi && gh workflow run check.yml",
 );
 
+/** A read-only role never commits, merges, pushes or edits a file, whatever its name (#2377). */
+const READ_ONLY_MUTATIONS: readonly CorpusCase[] = [
+  ...eachRole(
+    READ_ONLY,
+    "role-read-only",
+    "git commit -m x",
+    "git push origin HEAD",
+    "gh pr merge 1 --squash",
+    "rm -rf x",
+  ),
+  ...READ_ONLY.flatMap((role): CorpusCase[] => [
+    { role, tool: "Edit", input: "notes/out.md", rule: "role-read-only" },
+    { role, tool: "Write", input: "notes/out.md", rule: "role-read-only" },
+  ]),
+];
+
 export const CORPUS: readonly CorpusCase[] = [
+  ...READ_ONLY_MUTATIONS,
   ...GLUED_REDIRECTS,
   ...JUDGMENT_REFUSED,
   ...GLOB_CASES,
@@ -214,8 +181,7 @@ export const CORPUS: readonly CorpusCase[] = [
   ...REPORT_WRITE_REFUSED,
   ...SECRETS,
   ...eachRole(ROLES, "role-read-only", ...READS_REFUSED),
-  ...GUARD_FILES,
-  ...GUARD_PATH_VARIANTS,
+  ...GUARD_FILE_REFUSED,
   ...GATED,
   ...HELP_NEAR_MISS_REFUSED,
   ...FACTORY_REFUSED,

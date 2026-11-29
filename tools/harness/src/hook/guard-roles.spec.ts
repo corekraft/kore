@@ -35,20 +35,30 @@ describe("guard role registry", () => {
     expect(FACTORY.filter((role) => !GUARD_ROLES.includes(role))).toEqual([]);
   });
 
-  it("names neither the refiner nor the challenger, which are retired", () => {
+  it("names no refiner, which is retired", () => {
     expect(GUARD_ROLES).not.toContain("refiner");
-    expect(GUARD_ROLES).not.toContain("challenger");
+  });
+
+  it("names the researcher and the challenger, the decision-brief roles, as read-only", () => {
+    expect(READ_ONLY_ROLES).toContain("researcher");
+    expect(READ_ONLY_ROLES).toContain("challenger");
+    expect(SPAWNED_ROLES).toContain("researcher");
+    expect(SPAWNED_ROLES).toContain("challenger");
   });
 
   it("keeps no no-code group, which no role is bound by", () => {
     expect(registry).not.toHaveProperty("NO_CODE_ROLES");
   });
+});
 
-  it("lists the thirteen guard roles once, in order", () => {
+describe("guard role registry: the groups", () => {
+  it("lists the fifteen guard roles once, in order", () => {
     expect(GUARD_ROLES).toEqual([
       "reader",
       "principles-review",
       "judgment",
+      "researcher",
+      "challenger",
       "advisor",
       "answerer",
       "orchestrator",
@@ -86,6 +96,8 @@ describe("guard role registry", () => {
       "reader",
       "principles-review",
       "judgment",
+      "researcher",
+      "challenger",
       "advisor",
       "answerer",
       "orchestrator",
@@ -95,7 +107,13 @@ describe("guard role registry", () => {
       "release-gate",
       "goal-check",
     ]);
-    expect(SPAWNED_ROLES).toEqual(["reader", "principles-review", "judgment"]);
+    expect(SPAWNED_ROLES).toEqual([
+      "reader",
+      "principles-review",
+      "judgment",
+      "researcher",
+      "challenger",
+    ]);
     expect(REPORTING_ROLES).toEqual(["judge"]);
   });
 });

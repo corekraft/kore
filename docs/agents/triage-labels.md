@@ -23,3 +23,17 @@ The skills speak in terms of five canonical triage roles. This file maps those r
 When a skill mentions a role (e.g. "apply the AFK-ready triage label"), use the corresponding label string from this table.
 
 Edit the "Label in our tracker" column to match whatever vocabulary you actually use.
+
+## Shape labels
+
+Every ticket carries exactly one shape label, the step of its capability's chain that it is (ADR 0192). Its body states the same shape on its `**Shape:**` line. How the `## Files` section and the edges follow from the shape is set out in [the issue tracker guide](issue-tracker.md#shape-labels-and-the-files-section).
+
+| Label               | Meaning                                                                                     |
+| ------------------- | ------------------------------------------------------------------------------------------- |
+| `shape:decision`    | A choice the owner or the decision pipeline makes, with its brief before it is filed        |
+| `shape:contract`    | A schema, interface or ADR that other tickets build against, render-only in the cluster     |
+| `shape:impl`        | An implementation behind a flag, built against a contract or a stub                         |
+| `shape:live-proof`  | A live run that proves one flag in one environment                                          |
+| `shape:activation`  | Turns a flag on, after its live proof has recorded a green outcome                          |
+| `shape:dev-tooling` | Developer tooling: harness commands, skills, docs and tracker setup, with no cluster change |
+| `edge:hot-file`     | Marks a blocked-by link that exists only because two tickets share a file                   |

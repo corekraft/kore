@@ -1,8 +1,8 @@
 ---
-status: proposed
+status: accepted
 summary: The repository moves from a single context to one folder per domain under docs/domains, with its ADRs physically moved there, so agents read by progressive disclosure.
 date: 2026-11-28
-last-verified: 2026-11-28
+last-verified: 2026-11-29
 ---
 
 # ADR 0193: Each domain keeps its own charter, capabilities, glossary and ADRs
@@ -38,4 +38,59 @@ progressive disclosure over tagging ADRs in place.
 - Links in GitHub issues and comments cannot be rewritten;
   `docs/decisions/moved.md` maps each moved number to its new home.
 - A term defined in two domains goes to the owner rather than being merged.
+  (refined 2026-11-28, see Refinements)
 - `docs/agents/domain.md` and the `write-adr` skill change with the move.
+
+## Refinements (2026-11-28, domains grilling)
+
+Settled while turning Steps 4 and 5 of plan 18 into specs:
+
+- **Dormant domains.** Areas with accepted ADRs but no open work (telemetry,
+  identity, policy and others) are domains too, with a charter and no lane
+  until work arrives, so every ADR has a home.
+- **The folder is the domain.** ADRs carry no per-file domain field. One
+  classification list, number to domain, drives the move and becomes
+  `docs/decisions/moved.md`. Only an ADR that stays at the root carries
+  `scope: platform`; the contract check refuses a root ADR without it.
+- **Code points at ADRs by number.** Code headers change once, during expand,
+  from `// Docs: docs/decisions/NNNN-….md` to `// ADR: NNNN`, resolved by
+  number in either folder, so a move never rewrites code another domain owns.
+  This refines plan 4's path-only upward links for ADRs.
+- **Owned code is declared** as `owns:` globs in each charter's front matter.
+  Two charters claiming one file is an error; unowned files and a pull request
+  outside its product's paths are audit findings first.
+- **A term two domains share** is defined once in the context map when it means
+  one thing, and listed as a pair when it means two. Only a recommended merge
+  of two definitions goes to the owner, batched per move. This refines the
+  Consequences line above, which sent every term defined in two domains to the
+  owner. A term both domains use with the same meaning merges nothing: the root
+  glossary already has one definition per term, so defining it once in the
+  context map asks no decision. A term with two meanings cannot be merged, so
+  it stays a pair. The owner still decides every merge: a recommended merge goes
+  to the owner, batched per move, and without an answer the two definitions stay
+  apart.
+
+## Refinements (2026-11-29, capability list fields)
+
+Settled while building the domain documents' front matter (#2278). The
+2026-11-28 spec left the `none` reason and the `environments` shape to the first
+`CAPABILITIES.md` ticket, so they are fixed here:
+
+- **`flag: none` takes `flag-reason`,** a text field spelled like the other
+  kebab-case front matter keys (`last-verified`, `superseded-by`). It is required
+  with `flag: none` and says why no flag guards the capability. It is refused
+  beside a named flag, since it only explains a missing one.
+- **`environments` is a flow map** from environment name to activation evidence,
+  a non-empty string that names the evidence, such as an outcome or a
+  `flag.activated` record: `environments: { local: "outcome 12" }`. Names follow
+  the flag records' pattern, `^[a-z][a-z0-9-]*$`, so `local` and `kore-vps` both
+  fit. An empty map, `{}`, is a capability no environment has activated yet.
+- **Lists are flow lists.** `owns:`, `capabilities:`, and each capability's
+  `products:`, `items:` and `environments:` are JSON-compatible flow values. A
+  trailing comma is allowed, since Prettier writes one, so no Prettier override
+  is needed.
+- **A capability `id` is unique across domains.** A later file that repeats one
+  is a finding on that file, and both records are kept for the overlap checks.
+
+The checks and the status command that read these fields land with their own
+tickets; this entry fixes the shape only.

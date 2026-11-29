@@ -11,6 +11,8 @@ export const KINDS = [
   "pane.closed",
   "issue.opened",
   "issue.labelled",
+  "issue.unlabelled",
+  "issue.ready",
   "issue.closed",
   "pr.opened",
   "pr.merged",
@@ -53,6 +55,11 @@ export const KINDS = [
   "advisor.overturned",
   "decision.digest",
   "decision.blocking",
+  "decision.brief-posted",
+  "decision.verdict",
+  "decision.route-checked",
+  "decision.defaulted",
+  "decision.overturned",
   "retro.dropped",
   "retro.main-session",
   "owner.asked",
@@ -73,6 +80,8 @@ export type Kind = (typeof KINDS)[number];
 export const NUMBER_KINDS: readonly Kind[] = [
   "issue.opened",
   "issue.labelled",
+  "issue.unlabelled",
+  "issue.ready",
   "issue.closed",
   "pr.opened",
   "pr.merged",
@@ -89,11 +98,34 @@ export const NUMBER_KINDS: readonly Kind[] = [
   "advisor.overturned",
   "decision.made",
   "decision.routed",
+  "decision.brief-posted",
+  "decision.verdict",
+  "decision.route-checked",
+  "decision.defaulted",
+  "decision.overturned",
   "auto-approved",
   "qualifier.warned",
   "harness-change-reverted",
   "retro.dropped",
   "tick.plan",
+];
+
+/** Kinds only `ledger poll-github` writes, from GitHub's own records; `ledger record` refuses them. */
+export const POLLER_KINDS: readonly Kind[] = [
+  "issue.opened",
+  "issue.labelled",
+  "issue.unlabelled",
+  "issue.ready",
+  "issue.closed",
+  "pr.opened",
+  "pr.merged",
+  "ci.main",
+  "ci.nightly",
+  "main.revert",
+  "owner.action",
+  "owner.replied",
+  "advisor.overturned",
+  "decision.overturned",
 ];
 
 /** The kinds that link a pull request to its writer: the writer's session and agent are required on them. */
@@ -124,6 +156,7 @@ export const LINK_RULES: ReadonlyArray<{
 export const LABEL_KINDS: readonly Kind[] = [
   "tick.self-update-failed",
   "issue.labelled",
+  "issue.unlabelled",
   "session.labelled",
   "outcome",
   "flag.activated",
@@ -149,6 +182,8 @@ export const LABEL_KINDS: readonly Kind[] = [
   "idea.filed",
   "decision.made",
   "decision.routed",
+  "decision.brief-posted",
+  "decision.defaulted",
   "retro.dropped",
   "spawn.unstamped",
 ];
@@ -166,6 +201,12 @@ export {
   type TerminalOrigin,
   type TerminalStatus,
 } from "./schema-terminal.js";
+
+export {
+  DECISION_BRIEF_RULES,
+  WRITER_KINDS,
+  type DecisionBriefOrigin,
+} from "./schema-decision-brief.js";
 
 export {
   DECISION_ROUTE_RULES,

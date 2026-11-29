@@ -20,8 +20,10 @@ describe("the queue barrel", () => {
       "buildFrontier",
       "buildQueue",
       "countSendBacks",
+      "lanesReady",
       "readReadyIssues",
       "ticketQueueOn",
+      "unblockOf",
       "writerTier",
     ]);
   });

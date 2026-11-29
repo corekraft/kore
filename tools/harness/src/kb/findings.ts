@@ -4,6 +4,7 @@
 
 import { flowMetricNames } from "../flow/index.js";
 import { commandFindings, type CommandDeps } from "./command-checks.js";
+import { domainFindings } from "./domain-checks.js";
 import { checkFrontmatter } from "./document-checks.js";
 import { checkIdea, ideaNumbers } from "./idea-checks.js";
 import {
@@ -295,5 +296,6 @@ export function findings(deps: TreeDeps): Finding[] {
     ...markerProblems(tree),
     ...readmeProblems(tree),
     ...visionProblems(tree.files, (path) => tree.deps.read(path)),
+    ...domainFindings(deps),
   ];
 }

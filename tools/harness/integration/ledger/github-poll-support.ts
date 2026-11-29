@@ -32,6 +32,13 @@ export const fullPage = (first: number, day: string, count = 100) =>
     labelled(first + i, first + i, `${day}T10:00:00Z`, "bug"),
   );
 
+/** The ready-for-agent search when no open issue carries the label. */
+const NO_READY_ISSUES = JSON.stringify({
+  data: {
+    search: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [] },
+  },
+});
+
 /** Answers `gh` the way GitHub does: lists, then the events API one page per call. */
 class GhRunner implements Runner {
   readonly calls: Call[] = [];
@@ -59,6 +66,12 @@ class GhRunner implements Runner {
         stderr: this.gh.stderr,
         code: this.gh.code,
       });
+    }
+    if (text.includes("graphql")) {
+      return Promise.resolve(ok(NO_READY_ISSUES));
+    }
+    if (text.includes("/timeline")) {
+      return Promise.resolve(ok([]));
     }
     if (args[0] === "issue") {
       return Promise.resolve(ok(this.gh.issues));

@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import * as active from "./active.js";
+import * as graph from "./graph.js";
+import * as graphGh from "./graph-gh.js";
+import * as graphRules from "./graph-rules/index.js";
 import * as next from "./next.js";
 import * as parser from "./parser.js";
 import * as store from "./store.js";
@@ -8,6 +11,9 @@ import * as plan from "./index.js";
 
 // The barrel re-exports; each module it names is an automock, so this spec runs none of them.
 vi.mock("./active.js");
+vi.mock("./graph.js");
+vi.mock("./graph-gh.js");
+vi.mock("./graph-rules/index.js");
 vi.mock("./next.js");
 vi.mock("./parser.js");
 vi.mock("./store.js");
@@ -16,7 +22,11 @@ vi.mock("./tick.js");
 describe("plan barrel", () => {
   it("exposes exactly the public names, and no internal helper", () => {
     expect(Object.keys(plan).sort()).toEqual([
+      "GraphBuildError",
+      "GraphReadError",
       "activePlans",
+      "buildWorkGraph",
+      "checkGraph",
       "listItemSpans",
       "listItems",
       "nextBlocks",
@@ -28,6 +38,7 @@ describe("plan barrel", () => {
       "planStatus",
       "planTick",
       "readActivePlans",
+      "readGraphIssues",
       "readPlans",
       "upcomingSteps",
     ]);
@@ -39,6 +50,11 @@ describe("plan barrel", () => {
     expect(plan.planNext).toBe(next.planNext);
     expect(plan.planTick).toBe(tick.planTick);
     expect(plan.readPlans).toBe(store.readPlans);
+    expect(plan.buildWorkGraph).toBe(graph.buildWorkGraph);
+    expect(plan.readGraphIssues).toBe(graphGh.readGraphIssues);
+    expect(plan.GraphReadError).toBe(graphGh.GraphReadError);
+    expect(plan.GraphBuildError).toBe(graph.GraphBuildError);
+    expect(plan.checkGraph).toBe(graphRules.checkGraph);
   });
 
   it("re-exports the parser helpers unchanged", () => {

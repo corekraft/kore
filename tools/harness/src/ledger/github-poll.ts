@@ -1,4 +1,6 @@
 import type { Clock, FileSystem, Runner } from "../runtime/index.js";
+import { readyEvents } from "./github-poll-ready.js";
+import { RATE_LIMITED, rateLimited } from "./github-rate.js";
 import { acquire } from "./poll-lock.js";
 import type { Ledger } from "./ledger.js";
 import { isTimestamp, type EventInput } from "./schema.js";
@@ -18,30 +20,6 @@ const describe = (code: number, stdout: string, stderr: string) => {
 export interface Gh {
   runner: Runner;
   refresh(): Promise<void>;
-}
-
-export const RATE_LIMITED = /rate limit|HTTP 403|HTTP 429/i;
-
-/** The ISO time the core rate limit resets, or undefined when gh cannot say. */
-async function resetTime(gh: Gh): Promise<string | undefined> {
-  const found = await gh.runner.run("gh", ["api", "rate_limit"]);
-  try {
-    const parsed = JSON.parse(found.stdout) as unknown;
-    const core = asRecord(asRecord(asRecord(parsed)["resources"])["core"]);
-    const reset = core["reset"];
-    return typeof reset === "number" && Number.isFinite(reset)
-      ? new Date(reset * 1000).toISOString()
-      : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-export async function rateLimited(gh: Gh, what: string): Promise<string> {
-  const reset = await resetTime(gh);
-  const retry =
-    reset === undefined ? "Retry in a few minutes" : `Retry after ${reset}`;
-  return `gh ${what} hit the GitHub rate limit. ${retry}; poll again then (gh api rate_limit shows the reset time).`;
 }
 
 /**
@@ -148,6 +126,19 @@ function fromItems(
   return out;
 }
 
+/** GitHub's label event names, each with the kind the poll records it as. */
+const LABEL_EVENT_KINDS = new Map<
+  unknown,
+  "issue.labelled" | "issue.unlabelled"
+>([
+  ["labeled", "issue.labelled"],
+  ["unlabeled", "issue.unlabelled"],
+]);
+
+/**
+ * Labels added and removed. The id is GitHub's own event id, so a removal gets
+ * the same id on every poll and re-polling appends nothing.
+ */
 function fromLabelEvents(items: unknown[]): EventInput[] {
   const out: EventInput[] = [];
   for (const item of items) {
@@ -156,17 +147,18 @@ function fromLabelEvents(items: unknown[]): EventInput[] {
     const number = count(asRecord(raw["issue"])["number"]);
     const occurredAt = when(raw["created_at"]);
     const label = asRecord(raw["label"])["name"];
+    const kind = LABEL_EVENT_KINDS.get(raw["event"]);
     if (
-      raw["event"] === "labeled" &&
+      kind !== undefined &&
       id !== undefined &&
       number !== undefined &&
       occurredAt !== undefined &&
       typeof label === "string"
     ) {
       out.push({
-        id: `github:issue.labelled:${id}`,
+        id: `github:${kind}:${id}`,
         source: "github",
-        kind: "issue.labelled",
+        kind,
         occurredAt,
         number,
         label,
@@ -179,8 +171,9 @@ function fromLabelEvents(items: unknown[]): EventInput[] {
 /**
  * Lists issues, label events and PRs through `gh` and appends the ones at or
  * after `since` (default: the latest recorded GitHub event) that the ledger
- * does not already hold. Each id is derived from GitHub's own number or event
- * id, so re-polling appends nothing; `occurredAt` is GitHub's timestamp. Only
+ * does not already hold, then the issue.ready events of open ready-for-agent
+ * issues with no open blocker. Each id is derived from GitHub's own number or
+ * event id, so re-polling appends nothing; `occurredAt` is GitHub's timestamp. Only
  * identifiers, labels, numbers and times are stored. The poll holds a lock file
  * beside the ledger so concurrent pollers cannot append the same events.
  */
@@ -322,12 +315,17 @@ async function poll(
   if (typeof fetched === "string") {
     return { ok: false, message: fetched };
   }
+  const ready = await readyEvents(deps.runner, refresh, deps.repo);
+  if (typeof ready === "string") {
+    return { ok: false, message: ready };
+  }
   const { issues, prs, events } = fetched;
   // `since` only bounded the fetch above: the ids alone decide what is new.
   const planned = [
     ...fromItems(issues, "issue.opened", "issue.closed", "closedAt"),
     ...fromItems(prs, "pr.opened", "pr.merged"),
     ...fromLabelEvents(events),
+    ...ready,
   ]
     .filter((e) => !have.has(e.id ?? ""))
     .sort((a, b) => Date.parse(a.occurredAt) - Date.parse(b.occurredAt));

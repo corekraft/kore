@@ -30,6 +30,10 @@ export type {
   HostLevel,
   HostPressure,
 } from "./host-pressure.js";
+export {
+  ownerDecisionWaits,
+  type OwnerDecisionWait,
+} from "./owner-decision-wait.js";
 export type { LeadTime } from "./idea-metrics.js";
 export type { ReviewMisses } from "./review-misses.js";
 export type { SetupLabel, Stretch } from "./main-session-setups.js";
@@ -52,5 +56,34 @@ export type {
   TierViolations,
   ViolationsByRule,
 } from "./violation-rules.js";
+export { slotWaits, type SlotWaits } from "./slot-wait.js";
+export {
+  proofActivationWaits,
+  type ProofActivationWaits,
+  type ProofStart,
+} from "./proof-activation.js";
+export {
+  constraintOf,
+  type Constraint,
+  type ConstraintInput,
+  type WaitName,
+  type WaitRow,
+} from "./constraint.js";
+export type { Span } from "./intervals.js";
 export type { Wip } from "./wip.js";
 export type { ArmRow, ArmSide, WriterArms } from "./writer-arms.js";
+export {
+  capabilityRung,
+  type CapabilityFacts,
+  type EnvironmentRecord,
+  type LadderItem,
+} from "./ladder-rungs.js";
+export {
+  STARTING_POSITION,
+  ladderClimbs,
+  type FactsObservation,
+  type LadderClimbs,
+  type LadderWeek,
+  type RungCount,
+  type RungHistory,
+} from "./ladder-climbs.js";

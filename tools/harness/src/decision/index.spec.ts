@@ -4,6 +4,11 @@ import * as decision from "./decision.js";
 import * as classify from "./classify.js";
 import * as flag from "./flag.js";
 import * as reserved from "./reserved.js";
+import * as issueBlocks from "./issue-blocks.js";
+import * as issueBlocksWrite from "./issue-blocks-write.js";
+import * as brief from "./brief.js";
+import * as twoWayDigest from "./two-way-digest-render.js";
+import * as inboxRender from "./inbox-render.js";
 
 vi.mock("./decision.js", () => ({
   CATEGORY_NAME: /^x$/,
@@ -25,14 +30,26 @@ describe("the decision barrel", () => {
     expect(Object.keys(barrel).sort()).toEqual([
       "ASK_LABEL",
       "DECISION_FLAG",
+      "DIGEST_LINE_CAP",
       "DecisionError",
       "RESERVED_CATEGORIES",
       "askOwner",
+      "briefDigest",
       "classify",
       "decisionFlagOn",
       "makeDecision",
       "openOwnerQuestions",
+      "parseBrief",
+      "parseVerdict",
+      "parseWriterMarker",
+      "renderBrief",
+      "renderInbox",
+      "renderTwoWayDigest",
+      "renderVerdict",
+      "renderWriterMarker",
       "reservedCategory",
+      "spliceBlocks",
+      "writeIssueBlocks",
     ]);
   });
 
@@ -43,5 +60,11 @@ describe("the decision barrel", () => {
     expect(barrel.reservedCategory).toBe(reserved.reservedCategory);
     expect(barrel.RESERVED_CATEGORIES).toBe(reserved.RESERVED_CATEGORIES);
     expect(barrel.classify).toBe(classify.classify);
+    expect(barrel.spliceBlocks).toBe(issueBlocks.spliceBlocks);
+    expect(barrel.writeIssueBlocks).toBe(issueBlocksWrite.writeIssueBlocks);
+    expect(barrel.parseBrief).toBe(brief.parseBrief);
+    expect(barrel.renderTwoWayDigest).toBe(twoWayDigest.renderTwoWayDigest);
+    expect(barrel.DIGEST_LINE_CAP).toBe(twoWayDigest.DIGEST_LINE_CAP);
+    expect(barrel.renderInbox).toBe(inboxRender.renderInbox);
   });
 });
