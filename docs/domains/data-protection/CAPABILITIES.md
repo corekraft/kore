@@ -239,7 +239,9 @@ them on after the two live drills, #1671 and #1672.
   ship-an-app. Items: #1658 (split by #2304).
 - **`scratch-clone`**: a database cloned from the live primary into a
   scratch database, never stored. Flag `database-backups`. Products:
-  data-protection, database-change. Items: #1657.
+  data-protection, database-change. Items: #1657. Whether Database change
+  safety's shadow run uses it, or a restore of the latest backup, is open under
+  #2505.
 - **`openbao-snapshot`** and **`openbao-snapshot-restore`**: a daily
   encrypted Raft snapshot, and its restore into a fresh instance from the
   controller. Flag `openbao-snapshots`. Products: data-protection, secrets,

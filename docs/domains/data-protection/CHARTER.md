@@ -9,7 +9,6 @@ owns:
     "docs/operations/recovery-kit.md",
     "infra/catalog/recovery.yaml",
     "infra/catalog/schemas/recovery.schema.json",
-    "infra/charts/platform-config/templates/backup-facts.yaml",
     "images/kore-backup/**",
     "tools/kore/src/cluster/backup-*",
     "tools/kore/src/cluster/export*",
@@ -104,8 +103,10 @@ items.
 - **Gates that need a backup.** These refuse without a restorable backup: a
   destroy, a rollout that changes a database or OpenBao, and a release that
   carries a migration, which takes one first.
-- **Copies.** A scratch clone of a live database, a daily OpenBao snapshot and
-  its restore, and a daily copy of the stage ledger.
+- **Copies.** A scratch clone of a live database (#1657), a daily OpenBao
+  snapshot and its restore, and a daily copy of the stage ledger. Whether
+  Database change safety's shadow run takes its copy from the clone or from a
+  restored backup is still open under #2505 (ADR 0155 and ADR 0171 differ).
 - **Proof that restores work.** A weekly canary restore without a person, the
   restore drill and alerts when a backup fails or goes missing.
 
@@ -125,7 +126,9 @@ The rule reads only the freshness record and the drill evidence, and never
 decrypts. Drill evidence is an append-only record written by its owning
 command, from the controller's restore drills and the weekly canary restore.
 A contract release is refused at the record bump without a restorable backup,
-and so are a vps destroy and a rollout that changes a database or OpenBao. The
+by Database change safety's contract release gate (#1579), which asks this
+rule; a vps destroy (#1654) and a rollout that changes a database or OpenBao
+(#1655) are refused the same way. The
 rule is ADR 0155's draft, which #1652 decides (its brief is #2220) and #2535
 implements behind the interface #2534 sets. It enters `CAPABILITIES.md` as
 `restorable-backup` once #1652 closes. Until then no gate reads it. The local
@@ -164,9 +167,12 @@ export is not a restorable backup; it counts for no gate (ADR 0155, Commands).
 ## Next to other domains
 
 - **Database change safety** owns migrations and the contract release gate
-  (#1579). It asks this domain for the restorable rule (#1652), the scratch
-  copy its shadow run uses (#1657) and the backup taken before a migration
-  (#1658, an integration ticket that #2304 splits).
+  (#1579). It asks this domain for the restorable rule (#1652) and the backup
+  taken before a migration (#1658, an integration ticket that #2304 splits).
+  Its shadow run needs a copy of the data: the scratch clone (#1657) if #2505
+  settles on the live primary, as ADR 0155 drafts, or a restore of the latest
+  backup, as ADR 0171 drafts. This domain offers the clone either way and
+  does not decide which the shadow run uses.
 - **Data services** owns the PostgreSQL API, its composition and the retention
   labels discovery reads (`infra/apis/postgresql/**`, ADR 0020). The read-only
   `backup` role a dump logs in as is rendered in that composition, so it is a
@@ -182,8 +188,11 @@ export is not a restorable backup; it counts for no gate (ADR 0155, Commands).
   the backup alerts follow that contract from recording rules this domain owns
   (#1665).
 - **Name serving** and the Gateway decisions own the external Gateway check.
-  This domain only publishes the two facts it reads: the target kind and
-  whether a service has data (`backup-facts.yaml`, #1656).
+  This domain only computes the two facts it reads: the target kind and
+  whether a service has data (`config/backup-facts*`, #1656). The template that
+  renders them, `platform-config/templates/backup-facts.yaml`, sits in the
+  `platform-config` chart, which the context map gives to Operator portal and
+  GitOps, so this charter does not claim it.
 - **Platform releases** runs rollouts. #1655 refuses one that changes a
   database or OpenBao without a restorable backup; #2304 splits it.
 - **Images** builds, signs and locks the `kore-backup` image by digest. This
@@ -288,14 +297,15 @@ start from the context map, which gives this domain the `cluster/backup-*` and
   box's write-only credential, which `kore secrets backup` calls. Signals and
   alerts holds its own SMTP secret step in the same way.
   `tools/kore/src/testing/data-export.fixtures*`: the export fixtures.
-- `images/kore-backup/**`, `infra/catalog/recovery.yaml` with its schema, the
-  platform chart's `backup-facts.yaml`, `docs/operations/backups.md` and the
-  recovery kit list.
+- `images/kore-backup/**`, `infra/catalog/recovery.yaml` with its schema,
+  `docs/operations/backups.md` and the recovery kit list.
 - The integration specs for each of these, and
   `tools/*/integration/contracts/data-protection/**`, the contract tests this
   domain writes as a requester
   ([ADR 0192](../../decisions/0192-work-is-shaped-as-decision-contract-flagged-implementation-live-proof-and-activation.md)).
-- Not claimed: the `data export` and `data restore` entries in
+- Not claimed: the `platform-config` chart's `backup-facts.yaml` template,
+  inside Operator portal and GitOps' `platform-config/**` (context map); the
+  `data export` and `data restore` entries in
   `commands-infra.ts`, which holds other domains' commands too;
   the `secrets backup` entry in Secrets' command module, which calls this
   domain's credential step;

@@ -96,7 +96,8 @@ A database's newest **Backup** when all three hold: its **Manifest**'s digest
 and size match the object in the target, it is under 24 hours old, and the
 mechanism has a passing **Restore drill** in the **Drill evidence** from the
 last 30 days. It is one rule, read from the **Freshness record** and the
-**Drill evidence** without decrypting. A contract release, a vps destroy and a
+**Drill evidence** without decrypting. A contract release (Database change
+safety's gate, #1579), a vps destroy and a
 rollout that changes a database or OpenBao each need one. It is ADR 0155's
 draft, decided by #1652.
 _Avoid_: Fresh backup, valid backup, verified backup
@@ -136,7 +137,8 @@ _Avoid_: Backup key, escrow key
 **Scratch clone**:
 A copy of a live database, dumped from the primary straight into a scratch
 database and never stored, so nothing in the cluster decrypts a **Backup**.
-Database change safety's shadow run uses it (#1657).
+Database change safety's shadow run may use it (#1657); whether it does, or
+restores the latest backup instead, is open under #2505.
 _Avoid_: Shadow restore, backup restore
 
 **Final backup**:
