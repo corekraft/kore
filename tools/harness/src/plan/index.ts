@@ -1,5 +1,6 @@
 export { planActive, readActivePlans, type ActivePlan } from "./active.js";
 export {
+  GraphBuildError,
   buildWorkGraph,
   type EdgeKind,
   type GraphEdge,
