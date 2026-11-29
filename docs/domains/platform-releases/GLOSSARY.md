@@ -77,7 +77,8 @@ The one tool a release rolls back through, which is its desired-state owner. A
 release Argo CD owns rolls back by a git revert of its record; a kore-owned Helm
 release by a reverted lock and a `kore platform up`, with Helm's own
 `--rollback-on-failure` kept for a failed upgrade. Never `helm rollback` under
-Argo CD.
+Argo CD once `release-recovery-argocd-refusal` is on (ADR 0153, `proposed`);
+while it is off, kore's recovery still rolls a canceled upgrade back with Helm.
 _Avoid_: Helm rollback, undo
 
 **Pre-delivery window**:

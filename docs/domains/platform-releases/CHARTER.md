@@ -95,7 +95,11 @@ it (ADR 0193, Refinements of 2026-11-29). #2526 asks for that decision.
   #1541 built the refusal behind `release-recovery-argocd-refusal`, off in
   every overlay. #2122 limits it to after `kore-config-delivery` is installed,
   and #1953 covers app releases. The flag is not activated until both land
-  (ADR 0153).
+  (ADR 0153). Once #2526 decides ADR 0153 and the flag is on, this domain's
+  invariant is one rollback owner: no `helm rollback` runs against a release
+  Argo CD owns (AGENTS.md, One owner per resource). It is not one today: with
+  the flag off, kore's recovery still rolls back a canceled upgrade of such a
+  release with Helm.
 - **Every platform pod sized from the measurement** (#1597, #1600, #1602). Each
   container of the bootstrap, core, configuration and observability phases
   declares a CPU request and a memory request equal to its memory limit, taken
@@ -113,10 +117,13 @@ unless it restates a rule cited beside it.
   chart lock counts for activation
   ([ADR 0138](../../decisions/0138-publish-signed-configuration-charts-from-main-for-local-proofs.md#decision)).
 - **Rolling a release back with `helm rollback` while Argo CD owns it.** Not
-  offered: a release has one desired-state owner, and Argo CD's self-heal would
-  undo the rollback
+  offered once `release-recovery-argocd-refusal` is activated (#1541; ADR 0153,
+  `proposed`): a release has one desired-state owner, and Argo CD's self-heal
+  would undo the rollback
   ([AGENTS.md](../../../AGENTS.md#platform), One owner per resource;
   [ADR 0043](../../decisions/0043-platform-configuration-through-argo-cd.md#decision)).
+  Until then the flag is off in every overlay, and kore's recovery still rolls
+  a canceled upgrade of such a release back with Helm.
 - **Verifying chart signatures when a lock is loaded.** Platform releases does
   not offer it today. It would come as a filed capability request. ADR 0138
   keeps it as a watch item whose trigger is a managed environment reading a
@@ -216,10 +223,6 @@ unless it restates a rule cited beside it.
   ([ADR 0043](../../decisions/0043-platform-configuration-through-argo-cd.md)'s
   lock-drift amendment;
   [AGENTS.md](../../../AGENTS.md#safety), Validate before touching a cluster).
-- **One rollback owner.** Nothing rolls back a release through a tool that
-  does not own it, so no `helm rollback` runs against a release Argo CD owns
-  ([AGENTS.md](../../../AGENTS.md#platform), One owner per resource;
-  [ADR 0043](../../decisions/0043-platform-configuration-through-argo-cd.md#decision)).
 - **Dark until proven.** A change to how a release recovers or is sized ships
   behind a flag that is off in every overlay. Only `harness flag activate` turns
   it on, after a recorded live-run outcome for that flag and environment
