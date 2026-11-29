@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0075-token-source-has-one-owner-and-rotation-rolls-consumers.md
+// ADR: 0075
 import { beforeEach, expect, test, vi } from "vitest";
 import { isLocalProvider } from "../config/index.js";
 import { activeTokenConsumers } from "../security/index.js";

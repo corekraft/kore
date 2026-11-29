@@ -1,5 +1,5 @@
 // Docs: infra/plans/14-test-tiers.md#step-2-pilots
-// Docs: docs/decisions/0067-platform-readiness-manifest-and-evidence.md
+// ADR: 0067
 import { beforeEach, expect, test, vi } from "vitest";
 import { CommandError, type Runner } from "../runtime/index.js";
 import {

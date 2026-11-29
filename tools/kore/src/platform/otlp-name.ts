@@ -1,6 +1,6 @@
 import { request } from "node:https";
 
-// Docs: docs/decisions/0140-otlp-is-routed-by-name-to-the-standard-collector-receiver-behind-otlp-route.md
+// ADR: 0140
 
 /** One HTTPS request the OTLP poster makes, verified against the local CA. */
 export interface OtlpRequest {

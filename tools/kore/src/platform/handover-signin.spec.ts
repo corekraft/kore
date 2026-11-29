@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md
+// ADR: 0113
 // The golden-path sign-in waits for the portal's Keycloak (issue 1880). Split from
 // handover.spec.ts to keep both under the file-length limit.
 import { beforeEach, expect, test, vi } from "vitest";
