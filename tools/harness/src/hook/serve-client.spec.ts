@@ -1,4 +1,5 @@
-// The client's ask of the resident server: its output, or why it could not answer. The socket, the timers and the digest are fakes.
+// The client's ask of the resident server: its output, or why it could not answer. The socket, the timers,
+// the digest and the reply parser are fakes (ADR 0098).
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   askServer,
@@ -6,9 +7,14 @@ import {
   type ClientNet,
   type ClientSocket,
 } from "./serve-client.js";
-import type { HookRequest } from "./serve-protocol.js";
+import { parseReply, type HookRequest } from "./serve-protocol.js";
 
 vi.mock("node:crypto", () => ({ createHash: vi.fn() }));
+vi.mock("./serve-protocol.js", () => ({ parseReply: vi.fn() }));
+
+beforeEach(() => {
+  vi.mocked(parseReply).mockReset();
+});
 
 const REQUEST: HookRequest = {
   argv: ["hook", "guard"],
@@ -76,7 +82,7 @@ function askWith(options: { timeoutMs?: number } = {}) {
   return { socket, net, timers, pending, outcome };
 }
 
-describe("asking the hook server", () => {
+describe("asking the hook server for its reply", () => {
   it("connects to the socket and sends the request, then ends its side", () => {
     const { socket, net } = askWith();
     expect(net.connect).toHaveBeenCalledWith("/tmp/kore-hook.sock");
@@ -84,13 +90,28 @@ describe("asking the hook server", () => {
     expect(socket.sent).toEqual([JSON.stringify(REQUEST)]);
   });
 
-  it("returns the server's output when it answers in time", async () => {
+  it("reads the reply from every chunk the server wrote, once the server ends", async () => {
+    vi.mocked(parseReply).mockReturnValue({ kind: "decline" });
     const { socket, outcome } = askWith();
     socket.emit("connect");
-    socket.emit(
-      "data",
-      '{"kind":"output","code":2,"stdout":"","stderr":"no\\n"}',
-    );
+    socket.emit("data", "first half,");
+    socket.emit("data", "second half");
+    expect(parseReply).not.toHaveBeenCalled();
+    socket.emit("end");
+    await outcome;
+    expect(parseReply).toHaveBeenCalledWith("first half,second half");
+  });
+
+  it("returns the server's output when it answers in time", async () => {
+    vi.mocked(parseReply).mockReturnValue({
+      kind: "output",
+      code: 2,
+      stdout: "",
+      stderr: "no\n",
+    });
+    const { socket, outcome } = askWith();
+    socket.emit("connect");
+    socket.emit("data", "the reply");
     socket.emit("end");
     expect(await outcome).toEqual({
       kind: "output",
@@ -99,14 +120,16 @@ describe("asking the hook server", () => {
   });
 
   it("is unavailable when the server declines the request", async () => {
+    vi.mocked(parseReply).mockReturnValue({ kind: "decline" });
     const { socket, outcome } = askWith();
     socket.emit("connect");
-    socket.emit("data", '{"kind":"decline"}');
+    socket.emit("data", "the reply");
     socket.emit("end");
     expect(await outcome).toEqual({ kind: "unavailable" });
   });
 
   it("is unavailable when the reply is not one it can read", async () => {
+    vi.mocked(parseReply).mockReturnValue(undefined);
     const { socket, outcome } = askWith();
     socket.emit("connect");
     socket.emit("data", "garbage");
@@ -114,6 +137,19 @@ describe("asking the hook server", () => {
     expect(await outcome).toEqual({ kind: "unavailable" });
   });
 
+  it("clears its timer once the server has answered", async () => {
+    vi.mocked(parseReply).mockReturnValue({ kind: "decline" });
+    const { socket, outcome, pending, timers } = askWith();
+    socket.emit("connect");
+    socket.emit("data", "the reply");
+    socket.emit("end");
+    await outcome;
+    expect(timers.clear).toHaveBeenCalledWith(pending[0]);
+    expect(pending[0]?.cleared).toBe(true);
+  });
+});
+
+describe("asking the hook server when it cannot answer", () => {
   it("is absent when no socket exists, and stale when the socket refuses", async () => {
     const absent = askWith();
     absent.socket.emit("error", { code: "ENOENT" });
@@ -142,16 +178,6 @@ describe("asking the hook server", () => {
     pending[0]?.callback();
     expect(socket.destroyed).toBe(true);
     expect(await outcome).toEqual({ kind: "unavailable" });
-  });
-
-  it("clears its timer once the server has answered", async () => {
-    const { socket, outcome, pending, timers } = askWith();
-    socket.emit("connect");
-    socket.emit("data", '{"kind":"decline"}');
-    socket.emit("end");
-    await outcome;
-    expect(timers.clear).toHaveBeenCalledWith(pending[0]);
-    expect(pending[0]?.cleared).toBe(true);
   });
 });
 

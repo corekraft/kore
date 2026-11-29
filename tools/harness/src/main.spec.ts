@@ -1,5 +1,6 @@
 // The harness entry point: it hands the command line to the CLI with the real runtime adapters
-// and turns the outcome into the process exit code. Its imports are the CLI and runtime barrels, both mocked.
+// and turns the outcome into the process exit code. Every import is mocked: the CLI, hook and runtime barrels,
+// and the node:fs, node:url and node:net modules the served bundle uses (ADR 0098).
 // Docs: infra/plans/14-test-tiers.md#step-1-foundations
 
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
@@ -17,6 +18,17 @@ const runtime = vi.hoisted(() => {
   };
 });
 
+// The bundle's own file: its path and its stat, read for the served bundle's fingerprint. The socket module is
+// handed to the (mocked) listener untouched.
+const node = vi.hoisted(() => ({
+  statSync: vi.fn(),
+  fileURLToPath: vi.fn(),
+  net: { tag: "net" },
+}));
+
+vi.mock("node:fs", () => ({ statSync: node.statSync }));
+vi.mock("node:url", () => ({ fileURLToPath: node.fileURLToPath }));
+vi.mock("node:net", () => node.net);
 vi.mock("./cli/index.js", () => ({
   run: vi.fn(),
   domains: { tag: "domains" },
@@ -42,6 +54,8 @@ const savedExitCode = process.exitCode;
 let stderr: ReturnType<typeof vi.spyOn>;
 
 beforeEach(() => {
+  node.fileURLToPath.mockReturnValue("/bundle/harness.mjs");
+  node.statSync.mockReturnValue({ mtimeMs: 1000, size: 1 });
   process.exitCode = undefined;
   stderr = vi.spyOn(process.stderr, "write").mockReturnValue(true);
 });
@@ -130,7 +144,10 @@ test("the serve flag listens on the socket it names, and runs no CLI command (#2
   await import("./main.js");
 
   expect(hook.listenForHooks).toHaveBeenCalledWith(
-    expect.objectContaining({ socket: "/tmp/kore-hook-test.sock" }),
+    expect.objectContaining({
+      socket: "/tmp/kore-hook-test.sock",
+      net: expect.objectContaining({ tag: "net" }),
+    }),
   );
   expect(cli.run).not.toHaveBeenCalled();
 });
@@ -275,6 +292,31 @@ describe("a served request returns its output and is charged its CPU (#2354)", (
     await serving.execute(request({ clientMs: 500 }));
 
     expect(charged).toBeGreaterThanOrEqual(500);
+  });
+});
+
+describe("a served bundle knows when it has been rebuilt (#2354)", () => {
+  test("its fingerprint is the bundle file's own modification time and size", async () => {
+    node.statSync.mockReturnValue({
+      mtimeMs: 1700,
+      size: 42,
+    });
+    const serving = await startServer();
+
+    expect(serving.fingerprint()).toBe("1700:42");
+    expect(node.fileURLToPath).toHaveBeenCalledWith(
+      expect.stringMatching(/\/main\.ts$/),
+    );
+    expect(node.statSync).toHaveBeenCalledWith("/bundle/harness.mjs");
+  });
+
+  test("a rebuild that changes the bundle's size changes its fingerprint", async () => {
+    node.statSync.mockReturnValue({ mtimeMs: 1700, size: 42 });
+    const serving = await startServer();
+    const before = serving.fingerprint();
+    node.statSync.mockReturnValue({ mtimeMs: 1700, size: 43 });
+
+    expect(serving.fingerprint()).not.toBe(before);
   });
 });
 
