@@ -12,6 +12,9 @@ import {
   type SendBacksPerMergedChange,
 } from "./merged-send-backs.js";
 
+/** The cost settings the send-back share reads its minimum merged changes from; the defaults for any it leaves out. */
+export type ShareCost = Partial<CostOptions>;
+
 /** The send-back share and the host load over one window, as the flow report reads them. */
 export interface ConstraintShares {
   /** Send-backs per merged change over the window, with the trailing days before it (plan 18, send-back share). */
@@ -29,7 +32,7 @@ export function constraintSharesOf(
   events: LedgerEvent[],
   window: Span,
   asOf: Date,
-  cost?: Partial<CostOptions>,
+  cost?: ShareCost,
 ): ConstraintShares {
   return {
     sendBacksPerMergedChange: mergedChangeSendBacks(events, window, {
