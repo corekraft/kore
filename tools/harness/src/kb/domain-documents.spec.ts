@@ -13,6 +13,7 @@ import {
 import {
   CAPABILITIES,
   CHARTER,
+  CONTEXT_MAP,
   capabilityRecord,
   tree,
 } from "./domain-fixtures.js";
@@ -218,4 +219,25 @@ test("a document's usual-field problems are reported with its file", () => {
     frontMatter(entry("owns", 4)),
   );
   expect(result.problems).toEqual([missing]);
+});
+
+test("the context map's owns list is read as the platform charter, not as a domain", () => {
+  parsesTo({ [CONTEXT_MAP]: frontMatter(entry("owns", 8)) });
+  vi.mocked(listOf).mockReturnValue(["AGENTS.md", "docs/decisions/**"]);
+  const result = readDomainDocuments(tree({ [CONTEXT_MAP]: "" }));
+  expect(listOf).toHaveBeenCalledWith(
+    CONTEXT_MAP,
+    entry("owns", 8),
+    expect.any(String),
+    expect.any(Array),
+  );
+  expect(result.charters).toEqual([
+    {
+      file: CONTEXT_MAP,
+      domain: "platform",
+      owns: ["AGENTS.md", "docs/decisions/**"],
+    },
+  ]);
+  expect(result.problems).toEqual([]);
+  expect(readCapability).not.toHaveBeenCalled();
 });

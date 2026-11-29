@@ -277,10 +277,9 @@ test("a capability id that another domain already uses is a problem on the later
   ]);
 });
 
-test("files outside a charter and a capability list in a domain folder are not read", () => {
+test("files outside a charter, a capability list and the context map in a domain folder are not read", () => {
   const result = readDomainDocuments(
     tree({
-      "docs/domains/context-map.md": charter("owns: nope"),
       "docs/domains/knowledge/GLOSSARY.md": charter("owns: nope"),
       "docs/domains/knowledge/decisions/0001-x.md": charter("owns: nope"),
     }),

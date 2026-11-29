@@ -7,6 +7,7 @@ import * as reserved from "./reserved.js";
 import * as issueBlocks from "./issue-blocks.js";
 import * as issueBlocksWrite from "./issue-blocks-write.js";
 import * as brief from "./brief.js";
+import * as twoWayDigest from "./two-way-digest-render.js";
 
 vi.mock("./decision.js", () => ({
   CATEGORY_NAME: /^x$/,
@@ -28,6 +29,7 @@ describe("the decision barrel", () => {
     expect(Object.keys(barrel).sort()).toEqual([
       "ASK_LABEL",
       "DECISION_FLAG",
+      "DIGEST_LINE_CAP",
       "DecisionError",
       "RESERVED_CATEGORIES",
       "askOwner",
@@ -40,6 +42,7 @@ describe("the decision barrel", () => {
       "parseVerdict",
       "parseWriterMarker",
       "renderBrief",
+      "renderTwoWayDigest",
       "renderVerdict",
       "renderWriterMarker",
       "reservedCategory",
@@ -58,5 +61,7 @@ describe("the decision barrel", () => {
     expect(barrel.spliceBlocks).toBe(issueBlocks.spliceBlocks);
     expect(barrel.writeIssueBlocks).toBe(issueBlocksWrite.writeIssueBlocks);
     expect(barrel.parseBrief).toBe(brief.parseBrief);
+    expect(barrel.renderTwoWayDigest).toBe(twoWayDigest.renderTwoWayDigest);
+    expect(barrel.DIGEST_LINE_CAP).toBe(twoWayDigest.DIGEST_LINE_CAP);
   });
 });

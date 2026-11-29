@@ -4,6 +4,7 @@ import type { TreeDeps } from "./index.js";
 
 export const CHARTER = "docs/domains/knowledge/CHARTER.md";
 export const CAPABILITIES = "docs/domains/knowledge/CAPABILITIES.md";
+export const CONTEXT_MAP = "docs/domains/context-map.md";
 
 export function tree(docs: Record<string, string>): TreeDeps {
   return {
