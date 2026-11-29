@@ -13,6 +13,17 @@ describe("plan graph-check help", () => {
     expect(graphCheckHelp.operand).toContain("--all");
   });
 
+  it("says in purpose that --all checks the whole open graph, not one feature", () => {
+    expect(graphCheckHelp.purpose).toContain("With --all");
+    expect(graphCheckHelp.purpose).toContain("whole open graph");
+  });
+
+  it("says a finding fails the check only with --all once graph-check-whole enforces", () => {
+    expect(graphCheckHelp.whenNot).toContain(
+      "(with --all, only once graph-check-whole enforces)",
+    );
+  });
+
   it("documents --all as the whole open graph, report-only in audit and failing only in enforce", () => {
     expect(graphCheckHelp.flags["all"]).toContain("every open issue");
     expect(graphCheckHelp.flags["all"]).toContain("graph-check-whole");
