@@ -637,7 +637,7 @@ No step here needs a live run; every check runs locally.
       item or argues for a permanent "never" goes to the owner, in one batched
       brief. Moving owned code between two merged charters is architecture.
       One charter ticket per domain, 24 with the dormant ones (#2287 to #2302,
-      #2332 to #2339). Charters merged so far: App flags (#2497, #2289), App release pipeline (#2501, #2288), Database change safety (#2507, #2291), Mesh and network security (#2510, #2302), Kore CLI (#2523, #2338), Platform releases (#2530, #2295), Signals and alerts (#2546, #2300), Name serving (#2552, #2298), Evidence and activation (#2562, #2296), Data protection and recovery (#2574, #2297) and Secrets (#2590, #2293). The batched owner brief is #2306.
+      #2332 to #2339). Charters merged so far: App flags (#2497, #2289), App release pipeline (#2501, #2288), Database change safety (#2507, #2291), Mesh and network security (#2510, #2302), Kore CLI (#2523, #2338), Platform releases (#2530, #2295), Signals and alerts (#2546, #2300), Name serving (#2552, #2298), Evidence and activation (#2562, #2296), Data protection and recovery (#2574, #2297), Secrets (#2590, #2293), Host and node (#2598, #2294) and Suborg tenancy (#2597, #2292). The batched owner brief is #2306.
 - [x] `CAPABILITIES.md` front matter is JSON-compatible YAML: a
       `capabilities:` list of `id` (unique across domains), `title`, `status`
       (`decided`, `contract`, `built`, `proven`, `live`), `flag` (or `none`
@@ -733,7 +733,7 @@ from main by its script, never rebased by hand, and lands through
 - [x] [ADR 0190](../../docs/decisions/0190-lanes-are-products-built-from-capabilities.md)
       and [ADR 0194](../../docs/decisions/0194-live-proofs-run-on-kore-vps-top-outcomes-first.md)
       are accepted by the owner (accepted with #2130's merge).
-- [ ] The owner ranks the products and capabilities once; computed priority,
+- [x] The owner ranks the products and capabilities once; computed priority,
       expedite and standard classes follow from it (see Coordination). The
       owner ranked on #2226 (2026-11-28), by value: ship an app from push to
       flag-on 13, urgent; rebuild the box 8; names serve on vps 5; host
@@ -743,7 +743,7 @@ from main by its script, never rebased by hand, and lands through
       The ranking file contract and schema check merged (#2387, #2223);
       `plan ranking-ask` merged (#2525, #2224), named with a hyphen where the plan said `plan ranking ask`; `plan ranking record` merged (#2561, #2225).
       `lanes-ready` computes class and score from the product ranking, merged
-      (#2402, #2227).
+      (#2402, #2227). The ranking file `docs/domains/ranking.yaml` merged in #2601 (#2226): it was written by the functions `plan ranking record` uses, from the owner's decision on #2226 as relayed on 2026-11-28, so `plan ranking-ask` was not run and nothing was posted to #1923. This differs from the graph decision below that the file is written only from the owner's untagged reply.
 - [ ] Each product has a standing lead only while it has ready work. Its
       researcher, challenger and judge are spawned on demand and load the
       domain's documents; expertise lives in the documents. (#2352) `lanes sync` proposes stopping a product lead whose product has no ready work, and a researcher, challenger or judge spawned for a labelled item gets that product's charter, capabilities and glossary in its brief (#2549, #2352). The box stays open until the lanes run as product leads (#2235).
@@ -940,7 +940,7 @@ grounding, is the graph grilling record.
   item in the owner-items inbox, the owner ranks the five cross-domain products
   and capabilities, capabilities inherit their product's value unless
   overridden, and a harness command writes the file only from the owner's
-  untagged reply. It never defaults on silence.
+  untagged reply. It never defaults on silence. The first ranking file was written from the owner's decision relayed on #2226 rather than an untagged reply on #1923 (#2601); see Step 6.
 - **Computed priority** is the sum of value × time-criticality over every
   ranked cross-domain product or capability an item transitively unblocks,
   divided by its own size, which is 1 for every ticket. `lanes-ready` sorts by
