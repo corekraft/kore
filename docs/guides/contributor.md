@@ -1295,15 +1295,31 @@ A window with no `host-sample` says so rather than printing zero.
 
 It then prints the work in progress against plan 18's flow limits, each with its
 limit and whether it binds (at or above the limit). Open pull requests are counted
-per `plan18-*` label on the issue each one refs (its `Refs`, `Closes` or `Fixes` line),
-against 2. Approved but unlanded
-pull requests are open at as-of with a latest review of `APPROVED`, against 4. Dark
-unproven flags are off in every environment with no counted proof, against 1.5 times
-the weekly proof capacity: the counted proofs in the 14 days to as-of, divided by 2.
-Until a counted proof falls in those 14 days, the dark limit is the provisional 6.
-The pull requests come from `gh pr list`, so `gh` must be installed and logged in.
-`--json` carries these figures under `limits`, with `provisional` set while the dark
-limit is provisional.
+per `product-*` label on the issue each one refs (its `Refs`, `Closes` or `Fixes`
+line), one line per product with an open pull request, against 2. A pull request
+with a product label counts under those products alone, even when it also carries a
+`plan18-*` lane. A pull request none of whose issues has a product label falls back
+to its `plan18-*` lane, printed as its own line marked `(no product label)`, against
+the same 2. A pull request with neither label is in no row.
+
+The open pull requests are then counted per shape stage of ADR 0192 (decision,
+contract, implementation, live proof, activation), from the `shape:*` labels on the
+issues each one refs. A pull request counts once in each stage its issues carry. One
+in no stage, or with only `shape:dev-tooling`, is counted apart as `no shape stage`,
+and the stages carry no limit.
+
+Approved but unlanded pull requests are open at as-of with a latest review of
+`APPROVED`, against 4. Dark unproven flags are off in every environment with no
+counted proof, against 1.5 times the weekly proof capacity: the counted proofs in the
+14 days to as-of, divided by 2. Until a counted proof falls in those 14 days, the dark
+limit is the provisional 6. The pull requests come from `gh pr list`, so `gh` must be
+installed and logged in.
+
+`--json` carries the approved and dark figures under `limits`, with `provisional` set
+while the dark limit is provisional, and keeps `limits.lanes` for the per-lane gate
+that `queue lanes-ready` still enforces. The product and stage figures sit beside it
+under `wip`: `products` (each with `group`, `basis`, `open`, `limit` and `binds`),
+`stages` (each with `stage` and `open`), and `unstaged`.
 
 ## Flow hooks
 
