@@ -66,15 +66,21 @@ describe("repositoryTree", () => {
   });
 
   it("lists the tracked and untracked files that are not ignored, from the repository root", async () => {
-    const run = vi.fn(() =>
-      Promise.resolve({ code: 0, stdout: "", stderr: "" }),
+    const run = vi.fn(
+      (_command: string, _args: readonly string[], _options?: unknown) =>
+        Promise.resolve({ code: 0, stdout: "", stderr: "" }),
     );
     await repositoryTree({ run } as unknown as Runner, filesystem({}), ROOT);
-    expect(run).toHaveBeenCalledWith(
-      "git",
-      ["ls-files", "--cached", "--others", "--exclude-standard", "-z"],
-      { cwd: ROOT },
-    );
+    const [command, args, options] = run.mock.calls[0] ?? [];
+    expect(command).toBe("git");
+    expect(args).toEqual([
+      "ls-files",
+      "--cached",
+      "--others",
+      "--exclude-standard",
+      "-z",
+    ]);
+    expect(options).toEqual({ cwd: ROOT });
   });
 
   it("leaves a listed file out of reads when it cannot be read, as a deleted file is", async () => {
