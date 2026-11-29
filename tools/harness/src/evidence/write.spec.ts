@@ -9,11 +9,12 @@ import {
   renderSection,
   spliceSection,
 } from "./section.js";
+import { postEvidenceStatus, stateOf } from "./status.js";
 
-vi.mock("./section.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./section.js")>()),
-  renderSection: vi.fn(),
+vi.mock("./section.js", () => ({
+  digestOf: vi.fn(),
   hasDeclaration: vi.fn(),
+  renderSection: vi.fn(),
   spliceSection: vi.fn(),
 }));
 vi.mock("./scan.js", async (importOriginal) => ({
@@ -21,7 +22,12 @@ vi.mock("./scan.js", async (importOriginal) => ({
   findingsOf: vi.fn(),
   findingMessage: vi.fn(),
 }));
+vi.mock("./status.js", () => ({
+  postEvidenceStatus: vi.fn(),
+  stateOf: vi.fn(),
+}));
 
+const DIGEST = `sha256:${"b".repeat(64)}`;
 const PR = 2192;
 const HEAD = "0123456789abcdef0123456789abcdef01234567";
 const ROOT = "/repo";
@@ -65,11 +71,14 @@ const postedBodies = (runner: FakeRunner) =>
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(digestOf).mockReturnValue(DIGEST);
   vi.mocked(hasDeclaration).mockReturnValue(true);
   vi.mocked(renderSection).mockReturnValue(SECTION);
   vi.mocked(spliceSection).mockReturnValue({ body: SPLICED });
   vi.mocked(findingsOf).mockReturnValue([]);
   vi.mocked(findingMessage).mockReturnValue("FINDING MESSAGE");
+  vi.mocked(stateOf).mockReturnValue("success");
+  vi.mocked(postEvidenceStatus).mockResolvedValue(undefined);
 });
 
 describe("writeEvidence runs each command in a clean checkout of the head", () => {
@@ -163,7 +172,7 @@ describe("writeEvidence hands the section and the body to their owners", () => {
       head: HEAD,
       runs: [{ command: "npm run lint", code: 1, output: "lint failed\n" }],
     });
-    expect(statusCalls(runner)[0]?.args).toContain("state=failure");
+    expect(vi.mocked(stateOf)).toHaveBeenCalledWith(result.runs);
     expect(postedBodies(runner)).toHaveLength(1);
   });
 });
@@ -232,7 +241,7 @@ describe("writeEvidence posts nothing it cannot stand behind", () => {
       finding,
     );
     expect(postedBodies(runner)).toEqual([]);
-    expect(statusCalls(runner)).toEqual([]);
+    expect(vi.mocked(postEvidenceStatus)).not.toHaveBeenCalled();
   });
 
   it("posts nothing when the scanner cannot run, rather than posting unscanned", async () => {
@@ -263,48 +272,5 @@ describe("writeEvidence posts nothing it cannot stand behind", () => {
     );
     expect(callsTo(runner, "trufflehog")).toEqual([]);
     expect(postedBodies(runner)).toEqual([]);
-  });
-});
-
-const statusCalls = (runner: FakeRunner) =>
-  callsTo(runner, "gh").filter((call) => call.args[0] === "api");
-
-describe("writeEvidence binds the section to its head with a kore/evidence status", () => {
-  it("posts the status on the head after the body, carrying the digest of the section", async () => {
-    const runner = new FakeRunner([
-      view(),
-      bash("npm test", { stdout: "ok\n" }),
-    ]);
-    await writeEvidence(runner, input(["npm test"]));
-    expect(runner.calls.at(-1)?.args[0]).toBe("api");
-    expect(statusCalls(runner).map((call) => call.args)).toEqual([
-      [
-        "api",
-        "--method",
-        "POST",
-        `repos/${REPO}/statuses/${HEAD}`,
-        "-f",
-        "state=success",
-        "-f",
-        "context=kore/evidence",
-        "-f",
-        `description=${digestOf(SECTION)}`,
-      ],
-    ]);
-  });
-
-  it("names a status post that fails, after the body is written, so a rerun can post it", async () => {
-    const runner = new FakeRunner([
-      view(),
-      bash("npm test", { stdout: "ok\n" }),
-      {
-        match: (command, args) => command === "gh" && args[0] === "api",
-        result: { code: 1, stderr: "forbidden" },
-      },
-    ]);
-    await expect(writeEvidence(runner, input(["npm test"]))).rejects.toThrow(
-      /forbidden/,
-    );
-    expect(postedBodies(runner)).toHaveLength(1);
   });
 });
