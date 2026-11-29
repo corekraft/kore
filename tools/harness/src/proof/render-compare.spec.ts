@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ProofError } from "./error.js";
 import { splitObjects, type RenderObject } from "./objects.js";
 import { compareRenders } from "./render-compare.js";
 
@@ -91,4 +92,27 @@ describe("compareRenders", () => {
       object: { name: "app" },
     });
   });
+
+  it("reports a bug in the comparison, as a plain error with both renders to report, when the renders differ but no object does", () => {
+    rendersHold([APP_ONE], [APP_ONE]);
+
+    const error = thrownBy(() => compareRenders(OFF, MAIN));
+
+    expect(error).toBeInstanceOf(Error);
+    expect(error).not.toBeInstanceOf(ProofError);
+    expect((error as Error).message).toMatch(
+      /bug in compareRenders or splitObjects/,
+    );
+    expect((error as Error).message).toMatch(/Report it with both renders/);
+  });
 });
+
+/** The error a function throws, or undefined when it returns normally. */
+function thrownBy(run: () => unknown): unknown {
+  try {
+    run();
+  } catch (error) {
+    return error;
+  }
+  return undefined;
+}

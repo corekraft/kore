@@ -1,7 +1,6 @@
 // Compares a flag-off render with main's render, byte for byte, and names the first object that differs (plan 18, Step 7).
 // Pure: both renders come in as text; nothing is rendered or read here.
 import { splitObjects, type RenderObject } from "./objects.js";
-import { ProofError } from "./error.js";
 
 /** The identity of a rendered object: what a reviewer reads to find it in a manifest. */
 export interface ObjectRef {
@@ -75,8 +74,8 @@ export function compareRenders(off: string, main: string): RenderComparison {
   const moved = offKeys.findIndex((key, index) => key !== mainKeys[index]);
   const object = offObjects[moved];
   if (object === undefined) {
-    throw new ProofError(
-      "The two renders differ, but no object in them does, so the difference is not in any object. Render both again, then compare.",
+    throw new Error(
+      "compareRenders found the two renders different, yet no object in them differs. This is a bug in compareRenders or splitObjects, not in the renders. Report it with both renders: the flag-off render and main's.",
     );
   }
   return { identical: false, change: "moved", object: refOf(object) };
