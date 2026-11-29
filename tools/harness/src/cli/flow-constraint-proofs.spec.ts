@@ -1,59 +1,60 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  outcomeSection,
-  type IdeaRecord,
-  type IdeaRepository,
-} from "../idea/index.js";
+  FlagError,
+  datedProofs,
+  environments,
+  readOverlay,
+  type DatedProof,
+  type Overlay,
+  type ReleaseLock,
+} from "../flag/index.js";
+import { IdeaRepository } from "../idea/index.js";
+import type { CommandContext } from "../runtime/index.js";
+import { releaseLock, root } from "./flag-command-helpers.js";
 import { verificationProofs } from "./flow-constraint-proofs.js";
 
-// The idea domain cuts the outcome section out of an idea file; that cut is stubbed, so these specs test only how the proofs are read from the section's fields.
-vi.mock("../idea/index.js", () => ({ outcomeSection: vi.fn() }));
+// The flag domain owns which outcome is a proof (its own rule, as activation applies it); it is stubbed, so these specs test only what this reader hands it and how it maps the result.
+vi.mock("../flag/index.js", async (importOriginal) => ({
+  FlagError: (await importOriginal<typeof import("../flag/index.js")>())
+    .FlagError,
+  datedProofs: vi.fn(),
+  environments: vi.fn(),
+  readOverlay: vi.fn(),
+}));
+vi.mock("../idea/index.js");
+vi.mock("./flag-command-helpers.js");
 
-/** An outcome section built from its field lines, under its heading, as outcomeSection cuts it. */
-function sectionOf(fields: string[]): string {
-  return [
-    "## Outcome",
-    "",
-    ...fields,
-    "",
-    "The summary after the field block is free text.",
-  ].join("\n");
-}
+const BASE = "/repo";
+const RELEASE: ReleaseLock = {
+  cilium: { version: "1.0.0", digest: "sha256:aa" },
+};
+const context = { deps: { fs: {}, clock: {} } } as unknown as CommandContext;
 
-/**
- * A repository over the given ideas, keyed by idea number; an idea mapped to undefined has no outcome.
- * Each idea's text is its number, which the stubbed outcomeSection looks up.
- */
-function repoOf(
-  outcomes: Record<string, string[] | undefined>,
-): IdeaRepository {
-  const records = Object.keys(outcomes).map(
-    (number) => ({ number, path: `docs/ideas/${number}.md` }) as IdeaRecord,
+const overlay = (environment: string, production: boolean): Overlay =>
+  ({ environment, production }) as Overlay;
+
+const PROOF: DatedProof = {
+  idea: "0012",
+  path: "docs/ideas/0012-proof.md",
+  source: "live-run",
+  flag: "kore-live",
+  environment: "kore-vps",
+  at: new Date("2026-11-03T00:00:00Z"),
+};
+
+beforeEach(() => {
+  vi.mocked(root).mockResolvedValue(BASE);
+  vi.mocked(releaseLock).mockResolvedValue(RELEASE);
+  vi.mocked(environments).mockResolvedValue(["kore-vps", "local"]);
+  vi.mocked(readOverlay).mockImplementation((_fs, _root, environment) =>
+    Promise.resolve(overlay(environment, environment === "kore-vps")),
   );
-  vi.mocked(outcomeSection).mockImplementation((text: string) => {
-    const fields = outcomes[text];
-    return fields === undefined ? undefined : sectionOf(fields);
-  });
-  return {
-    list: vi.fn().mockResolvedValue(records),
-    source: vi.fn((record: IdeaRecord) => Promise.resolve(record.number)),
-  } as unknown as IdeaRepository;
-}
+  vi.mocked(datedProofs).mockResolvedValue([PROOF]);
+});
 
-const CONFIRMED = [
-  "- Result: confirmed",
-  "- Kind: verification",
-  "- Source: live-run",
-  "- Flag: kore-live",
-  "- Environment: kore-vps",
-  "- Evidence: run 42",
-  "- Recorded: 2026-11-03",
-];
-
-describe("verificationProofs: the proofs a flag can be activated on (#2166)", () => {
-  it("reads each confirmed verification outcome as the flag and environment it proves, dated at the day it was recorded", async () => {
-    const proofs = await verificationProofs(repoOf({ "0012": CONFIRMED }));
-    expect(proofs).toEqual([
+describe("verificationProofs: the proofs flag activation would count, as the flow constraint reads them (#2166)", () => {
+  it("maps each of the flag domain's dated proofs to the flag, environment and day it starts a wait at", async () => {
+    expect(await verificationProofs(context)).toEqual([
       {
         idea: "0012",
         flag: "kore-live",
@@ -63,33 +64,34 @@ describe("verificationProofs: the proofs a flag can be activated on (#2166)", ()
     ]);
   });
 
-  it("leaves out a refuted or inconclusive outcome, a kind that is not verification, and an idea with no outcome", async () => {
-    const proofs = await verificationProofs(
-      repoOf({
-        "0001": CONFIRMED.map((line) =>
-          line === "- Result: confirmed" ? "- Result: refuted" : line,
-        ),
-        "0002": CONFIRMED.map((line) =>
-          line === "- Result: confirmed" ? "- Result: inconclusive" : line,
-        ),
-        "0003": CONFIRMED.map((line) =>
-          line === "- Kind: verification" ? "- Kind: research" : line,
-        ),
-        "0004": undefined,
-      }),
+  it("hands the flag domain the release chart lock and each overlay's production mark", async () => {
+    await verificationProofs(context);
+    const [repo, release, production] =
+      vi.mocked(datedProofs).mock.calls[0] ?? [];
+    expect(repo).toBeInstanceOf(IdeaRepository);
+    expect(vi.mocked(IdeaRepository)).toHaveBeenCalledWith(
+      context.deps.fs,
+      context.deps.clock,
+      BASE,
     );
-    expect(proofs).toEqual([]);
+    expect(release).toBe(RELEASE);
+    expect(production?.("kore-vps")).toBe(true);
+    expect(production?.("local")).toBe(false);
+    expect(production?.("no-overlay")).toBe(false);
   });
 
-  it("leaves out a confirmed outcome with no flag, or whose recorded date is not a day", async () => {
-    const proofs = await verificationProofs(
-      repoOf({
-        "0005": CONFIRMED.filter((line) => !line.startsWith("- Flag")),
-        "0006": CONFIRMED.map((line) =>
-          line.startsWith("- Recorded") ? "- Recorded: last week" : line,
-        ),
-      }),
+  it("returns the flag domain's refusal as an error, such as a chart lock it cannot read", async () => {
+    vi.mocked(releaseLock).mockRejectedValue(
+      new FlagError("Cannot read the release chart lock lock.json."),
     );
-    expect(proofs).toEqual([]);
+    expect(await verificationProofs(context)).toEqual({
+      error: "Cannot read the release chart lock lock.json.",
+    });
+    expect(datedProofs).not.toHaveBeenCalled();
+  });
+
+  it("rethrows an error that is not the flag domain's", async () => {
+    vi.mocked(datedProofs).mockRejectedValue(new Error("disk on fire"));
+    await expect(verificationProofs(context)).rejects.toThrow("disk on fire");
   });
 });

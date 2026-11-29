@@ -62,6 +62,16 @@ function ledgerWith(events: LedgerEvent[]) {
   return fake;
 }
 
+/** A wait with nothing waited in it. */
+const idle = (wait: WaitRow["wait"]): WaitRow => ({
+  wait,
+  resolved: [],
+  open: [],
+  resolvedSeconds: 0,
+  openSeconds: 0,
+  totalSeconds: 0,
+});
+
 /** constraintOf returns this constraint: the owner wait resolved for three hours, the slot wait idle. */
 function ownerConstraint(): Constraint {
   const owner: WaitRow = {
@@ -72,14 +82,7 @@ function ownerConstraint(): Constraint {
     openSeconds: 0,
     totalSeconds: 10800,
   };
-  const slot: WaitRow = {
-    wait: "slot",
-    resolved: [],
-    open: [],
-    resolvedSeconds: 0,
-    openSeconds: 0,
-    totalSeconds: 0,
-  };
+  const slot = idle("slot");
   return {
     asOf: new Date(END),
     window: [T0, END],
@@ -90,22 +93,8 @@ function ownerConstraint(): Constraint {
 
 /** constraintOf returns this constraint: the proof wait open in two environments, local the larger. */
 function proofConstraint(): Constraint {
-  const slot: WaitRow = {
-    wait: "slot",
-    resolved: [],
-    open: [],
-    resolvedSeconds: 0,
-    openSeconds: 0,
-    totalSeconds: 0,
-  };
-  const owner: WaitRow = {
-    wait: "owner-decision",
-    resolved: [],
-    open: [],
-    resolvedSeconds: 0,
-    openSeconds: 0,
-    totalSeconds: 0,
-  };
+  const slot = idle("slot");
+  const owner = idle("owner-decision");
   const kore: WaitRow = {
     wait: "proof-activation",
     environment: "kore-vps",
@@ -291,6 +280,42 @@ describe("flow constraint: writes and refusals (#2166)", () => {
     expect(stderr).toHaveBeenCalledWith(
       'Invalid --as-of "yesterday". Use an ISO 8601 UTC time such as 2026-01-02T03:04:05Z.\n',
     );
+  });
+
+  it("reads the proofs through the flag domain's rule with the command's own context, so --chart-lock reaches it", async () => {
+    ledgerWith([]);
+    const proofs = [
+      {
+        idea: "0012",
+        flag: "kore-live",
+        environment: "local",
+        at: new Date(SINCE),
+      },
+    ];
+    vi.mocked(verificationProofs).mockResolvedValue(proofs);
+    vi.mocked(constraintOf).mockReturnValue(ownerConstraint());
+    const { context } = contextOf({ "chart-lock": "lock.json" });
+    expect(constraint.options).toHaveProperty("chart-lock", "string");
+    expect(await run(context)).toBe(0);
+    expect(verificationProofs).toHaveBeenCalledWith(context);
+    expect(constraintOf).toHaveBeenCalledWith(
+      expect.objectContaining({ proofs }),
+    );
+  });
+
+  it("exits 1 with the flag domain's refusal, such as an unreadable chart lock, and prints no constraint", async () => {
+    ledgerWith([]);
+    vi.mocked(constraintOf).mockClear();
+    vi.mocked(verificationProofs).mockResolvedValue({
+      error: "Cannot read the release chart lock lock.json.",
+    });
+    const { context, stdout, stderr } = contextOf({}, true);
+    expect(await run(context)).toBe(1);
+    expect(stderr).toHaveBeenCalledWith(
+      `${JSON.stringify({ error: "Cannot read the release chart lock lock.json." })}\n`,
+    );
+    expect(stdout).not.toHaveBeenCalled();
+    expect(constraintOf).not.toHaveBeenCalled();
   });
 
   it("exits 1 with the ledger's own message when the ledger cannot be opened", async () => {

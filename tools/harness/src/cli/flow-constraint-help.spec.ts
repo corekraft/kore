@@ -10,6 +10,7 @@ describe("the flow constraint help record (#2166)", () => {
       "since",
       "until",
       "ledger",
+      "chart-lock",
     ]);
     for (const [name, text] of Object.entries(constraintHelp.flags)) {
       expect(text.trim(), name).not.toBe("");

@@ -1259,9 +1259,16 @@ baseline, each with its resolved spans (ended before as-of) and its still-open s
 resolved and open together. The waits are the owner decision wait (the `needs-info`
 label on an issue, until it is removed or the issue closes), the slot wait (an issue
 ready for an agent, until the first session launched for it) and the
-proof-to-activation wait (a confirmed verification outcome for a flag in an
-environment, from the day it is recorded until `flag.activated` for that flag there).
-Proof waits print per environment, so local and kore-vps are never summed.
+proof-to-activation wait (a recorded proof for a flag in an environment, from the
+day it is recorded until `flag.activated` for that flag there). Proof waits print per
+environment, so local and kore-vps are never summed.
+
+The flag domain decides which outcome is a proof, by the rule `flag activate`
+applies, so a wait never starts at a proof activation would refuse. A main-lock
+live run counts only when `--chart-lock <platform-charts.lock.json>` names the
+release lock its charts equal; without it no main-lock live run counts. An owner
+waiver does not count in an environment whose overlay is marked production (ADR
+0147), and an outcome with an invalid lock record or an unknown source never counts.
 
 The window runs from `--since`, or from the earliest recorded time when it is absent,
 to `--until` or as-of. A proof's start is the day its outcome was recorded, read at

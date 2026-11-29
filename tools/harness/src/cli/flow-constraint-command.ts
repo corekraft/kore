@@ -6,7 +6,6 @@ import {
   type WaitName,
   type WaitRow,
 } from "../flow/index.js";
-import { IdeaRepository } from "../idea/index.js";
 import type { Command, CommandContext } from "../runtime/index.js";
 import { parseWindowFlags } from "./flow-commands-flags.js";
 import { constraintHelp } from "./flow-constraint-help.js";
@@ -169,6 +168,7 @@ export const constraint: Command = {
     since: "string",
     until: "string",
     ledger: "string",
+    "chart-lock": "string",
   },
   async run(context) {
     const flags = parseFlags(context);
@@ -186,10 +186,11 @@ export const constraint: Command = {
     if ("error" in opened) {
       return fail(opened.error, 1);
     }
+    const proofs = await verificationProofs(context);
+    if ("error" in proofs) {
+      return fail(proofs.error, 1);
+    }
     const { events, skipped } = await opened.ledger.list({});
-    const proofs = await verificationProofs(
-      new IdeaRepository(deps.fs, deps.clock, await deps.root()),
-    );
     const printed: Printed = {
       ...printedOf(constraintOf({ events, proofs, ...flags })),
       skippedLines: skipped,

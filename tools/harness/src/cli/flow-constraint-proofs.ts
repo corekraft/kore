@@ -1,55 +1,56 @@
-// The proofs a flag can be activated on, read from the idea records for the flow constraint: each confirmed verification outcome that names a flag and an environment, dated by the day it was recorded. Read-only; the flow domain takes these as plain values (proof-activation.ts).
-import { IdeaRepository, outcomeSection } from "../idea/index.js";
+// The proofs a flag can be activated on, for the flow constraint: the flag domain decides which recorded outcome counts, by the same rule activation applies (datedProofs). This reader only hands it the release chart lock and each overlay's production mark, and keeps the flag, environment and day of each. Read-only; the flow domain takes these as plain values (proof-activation.ts).
+import {
+  FlagError,
+  datedProofs,
+  environments,
+  readOverlay,
+} from "../flag/index.js";
 import type { ProofStart } from "../flow/index.js";
+import { IdeaRepository } from "../idea/index.js";
+import type { CommandContext } from "../runtime/index.js";
+import { releaseLock, root } from "./flag-command-helpers.js";
 
-const DAY = /^\d{4}-\d{2}-\d{2}$/;
-
-/** The `- Name: value` fields of an outcome section's field block: the lines after its heading up to the first blank line. */
-function fieldsOf(section: string): Map<string, string> {
-  const fields = new Map<string, string>();
-  const body = section.split("\n").slice(1);
-  const start = body.findIndex((line) => line.trim() !== "");
-  for (const line of start === -1 ? [] : body.slice(start)) {
-    if (line.trim() === "") {
-      break;
-    }
-    const match = /^- ([A-Za-z]+):\s*(.*)$/.exec(line);
-    if (match?.[1] !== undefined && !fields.has(match[1])) {
-      fields.set(match[1], (match[2] ?? "").trim());
+/** The environments whose overlay marks them production, where an owner waiver is not proof (ADR 0147). */
+async function productionEnvironments(
+  context: CommandContext,
+  base: string,
+): Promise<Set<string>> {
+  const { fs } = context.deps;
+  const production = new Set<string>();
+  for (const environment of await environments(fs, base)) {
+    if ((await readOverlay(fs, base, environment)).production === true) {
+      production.add(environment);
     }
   }
-  return fields;
+  return production;
 }
 
-/** The confirmed verification outcomes in the idea records, each as the proof for its flag and environment. */
+/**
+ * Every proof flag activation would count, each as the flag and environment it proves and the day it was recorded.
+ * A main-lock live run counts only against the release chart lock named by --chart-lock. A refusal from the flag domain, such as a chart lock it cannot read, comes back as an error.
+ */
 export async function verificationProofs(
-  repo: IdeaRepository,
-): Promise<ProofStart[]> {
-  const proofs: ProofStart[] = [];
-  for (const record of await repo.list()) {
-    const section = outcomeSection(await repo.source(record));
-    if (section === undefined) {
-      continue;
-    }
-    const fields = fieldsOf(section);
-    const flag = fields.get("Flag");
-    const environment = fields.get("Environment");
-    const recorded = fields.get("Recorded") ?? "";
-    if (
-      fields.get("Result") !== "confirmed" ||
-      fields.get("Kind") !== "verification" ||
-      flag === undefined ||
-      environment === undefined ||
-      !DAY.test(recorded)
-    ) {
-      continue;
-    }
-    proofs.push({
-      idea: record.number,
+  context: CommandContext,
+): Promise<ProofStart[] | { error: string }> {
+  try {
+    const base = await root(context);
+    const release = await releaseLock(context, base);
+    const production = await productionEnvironments(context, base);
+    const proofs = await datedProofs(
+      new IdeaRepository(context.deps.fs, context.deps.clock, base),
+      release,
+      (environment) => production.has(environment),
+    );
+    return proofs.map(({ idea, flag, environment, at }) => ({
+      idea,
       flag,
       environment,
-      at: new Date(`${recorded}T00:00:00Z`),
-    });
+      at,
+    }));
+  } catch (error) {
+    if (error instanceof FlagError) {
+      return { error: error.message };
+    }
+    throw error;
   }
-  return proofs;
 }
