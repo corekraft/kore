@@ -1,4 +1,8 @@
-import { PAYLOAD_RULES, type RolloutOrigin } from "./schema-payload.js";
+import {
+  PAYLOAD_RULES,
+  type EvidenceOrigin,
+  type RolloutOrigin,
+} from "./schema-payload.js";
 import {
   DECISION_BRIEF_RULES,
   DECISION_ROUTE_RULES,
@@ -60,7 +64,8 @@ export interface EventInput
     Partial<SplitOrigin>,
     Partial<CompactionOrigin>,
     Partial<TerminalOrigin>,
-    Partial<RolloutOrigin> {
+    Partial<RolloutOrigin>,
+    Partial<EvidenceOrigin> {
   id?: string;
   source: Source;
   kind: Kind;

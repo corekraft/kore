@@ -7,4 +7,9 @@ export {
   type EvidenceResult,
 } from "./write.js";
 export { type Run } from "./section.js";
-export { evidenceAudits, type EvidenceAuditInput } from "./audit.js";
+export {
+  evidenceAudits,
+  MISSING_ITEM,
+  type EvidenceAuditInput,
+} from "./audit.js";
+export { judgeEvidence, type JudgeEvidenceInput } from "./judge-evidence.js";
