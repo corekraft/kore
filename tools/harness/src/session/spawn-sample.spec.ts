@@ -87,7 +87,7 @@ describe("recordHostSample appends one host-sample per spawn", () => {
     expect(platformUp).toHaveBeenCalledWith(deps.fs, "/main");
   });
 
-  it("leaves out a load the host could not report, and warns that it cannot be read", async () => {
+  it("leaves out a load the host could not report, and warns that it cannot be read with a fix", async () => {
     sample.mockResolvedValue({ load: Number.POSITIVE_INFINITY });
 
     await recordHostSample(withHost(), terminals, SPAWNED);
@@ -106,7 +106,7 @@ describe("recordHostSample appends one host-sample per spawn", () => {
       ],
     ]);
     expect(deps.stderr).toHaveBeenCalledExactlyOnceWith(
-      "Warning: the host load average cannot be read, so the host-sample for image-writer records no load. The session has started.\n",
+      "Warning: the host load average cannot be read, so the host-sample for image-writer records no load. The session has started; check that the host's load reader (/proc/loadavg on Linux, sysctl vm.loadavg on macOS) is readable, then the next spawn records the load.\n",
     );
   });
 

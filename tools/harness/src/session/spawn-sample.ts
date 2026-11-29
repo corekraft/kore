@@ -26,7 +26,7 @@ export async function recordHostSample(
     const hasLoad = Number.isFinite(sample.load);
     if (!hasLoad) {
       deps.stderr(
-        `Warning: the host load average cannot be read, so the host-sample for ${spawned.name} records no load. The session has started.\n`,
+        `Warning: the host load average cannot be read, so the host-sample for ${spawned.name} records no load. The session has started; check that the host's load reader (/proc/loadavg on Linux, sysctl vm.loadavg on macOS) is readable, then the next spawn records the load.\n`,
       );
     }
     const sessions = await liveSessionCount(terminals);
