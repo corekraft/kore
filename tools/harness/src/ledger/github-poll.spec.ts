@@ -90,8 +90,8 @@ describe("pollGithub: the lock", () => {
     const held = heldLock();
     vi.mocked(acquire).mockResolvedValue(held);
     await poll();
-    // Issues, pull requests and one event page.
-    expect(held.refresh).toHaveBeenCalledTimes(3);
+    // Issues, pull requests, one event page and the ready-for-agent search.
+    expect(held.refresh).toHaveBeenCalledTimes(4);
   });
 });
 

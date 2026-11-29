@@ -11,28 +11,58 @@ export interface Gh {
   issues?: unknown;
   prs?: unknown;
   events?: unknown[][];
+  /** The readiness search's answer, or a string printed as it is. */
+  ready?: unknown;
+  /** The timeline of every candidate issue, one array per page. */
+  timeline?: unknown[][];
   failure?: { code: number; stderr: string };
   rateLimit?: string;
+}
+
+/** An issue search with no open issue labelled ready-for-agent. */
+const NO_READY_ISSUES = JSON.stringify({
+  data: {
+    search: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [] },
+  },
+});
+
+/** A string is printed as it is, anything else as JSON; a missing value prints the fallback. */
+const printed = (value: unknown, fallback: string): string => {
+  if (typeof value === "string") {
+    return value;
+  }
+  return value === undefined || value === null
+    ? fallback
+    : JSON.stringify(value);
+};
+
+/** The text `gh` prints for one call, by its arguments. */
+function answer(gh: Gh, args: readonly string[]): string {
+  const text = args.join(" ");
+  const page = Number(/&page=(\d+)/.exec(text)?.[1] ?? "1");
+  if (text.includes("rate_limit")) {
+    return gh.rateLimit ?? "{}";
+  }
+  if (text.includes("graphql")) {
+    return printed(gh.ready, NO_READY_ISSUES);
+  }
+  if (text.includes("/timeline")) {
+    return JSON.stringify(gh.timeline?.[page - 1] ?? []);
+  }
+  if (args[0] === "issue" || args[0] === "pr") {
+    return printed(args[0] === "issue" ? gh.issues : gh.prs, "[]");
+  }
+  return JSON.stringify(gh.events?.[page - 1] ?? []);
 }
 
 /** Answers each `gh` call the way GitHub does, by the arguments; a string is printed as it is. */
 export function answerGh(runner: FakeRunner, gh: Gh) {
   runner.run.mockImplementation((_command, args) => {
-    const text = args.join(" ");
-    if (text.includes("rate_limit")) {
-      return Promise.resolve(ok(gh.rateLimit ?? "{}"));
-    }
-    if (gh.failure !== undefined) {
+    const isRateLimit = args.join(" ").includes("rate_limit");
+    if (gh.failure !== undefined && !isRateLimit) {
       return Promise.resolve(failed(gh.failure.code, gh.failure.stderr));
     }
-    if (args[0] === "issue" || args[0] === "pr") {
-      const value = args[0] === "issue" ? gh.issues : gh.prs;
-      return Promise.resolve(
-        ok(typeof value === "string" ? value : JSON.stringify(value ?? [])),
-      );
-    }
-    const page = Number(/&page=(\d+)/.exec(text)?.[1] ?? "1");
-    return Promise.resolve(ok(JSON.stringify(gh.events?.[page - 1] ?? [])));
+    return Promise.resolve(ok(answer(gh, args)));
   });
 }
 
@@ -172,6 +202,35 @@ export const UNLABEL_CALLS = [
     },
   ],
 ];
+
+/** One open issue labelled ready-for-agent, as the readiness search answers it. */
+export const readyIssue = (number: number, openBlockers = 0) => ({
+  number,
+  createdAt: "2026-01-05T00:00:00Z",
+  issueDependenciesSummary: { blockedBy: openBlockers },
+});
+
+/** The readiness search's answer for the given issues, on one page. */
+export const readySearch = (...nodes: unknown[]) => ({
+  data: {
+    search: { pageInfo: { hasNextPage: false, endCursor: null }, nodes },
+  },
+});
+
+/** A timeline event that sets or removes a label. */
+export const labelled = (id: number, name: string, created: string) => ({
+  id,
+  event: "labeled",
+  created_at: created,
+  label: { name },
+});
+
+/** A timeline event that links an open blocker to the issue. */
+export const blockedBy = (id: number, created: string) => ({
+  id,
+  event: "blocked_by_added",
+  created_at: created,
+});
 
 /** The `gh issue list` arguments a poll asks for when the latest signal is on 2026-01-12. */
 export const ISSUE_LIST_ARGS = [

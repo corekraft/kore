@@ -1,0 +1,154 @@
+import type { Runner } from "../runtime/index.js";
+import { asRecord, count, json, list, when, type Raw } from "./github-gh.js";
+import type { EventInput } from "./schema.js";
+
+const READY_LABEL = "ready-for-agent";
+/** The open issues the search reads in one page; more than that refuses the poll. */
+const READY_PAGE = 100;
+const TIMELINE_PAGE = 100;
+/** A timeline is read this many pages deep, oldest first; a longer one is refused. */
+const MAX_TIMELINE_PAGES = 10;
+/** GitHub's timeline events for a blocker link. The removal is not yet seen on a live timeline. */
+const BLOCKER_EVENTS: readonly unknown[] = [
+  "blocked_by_added",
+  "blocked_by_removed",
+];
+
+/** An open issue labelled ready-for-agent with no open blocker, and when it was opened. */
+interface Unblocked {
+  number: number;
+  createdAt: string | undefined;
+}
+
+const readyQuery = (repo: string) =>
+  `query { search(query: "repo:${repo} is:issue is:open label:${READY_LABEL}", type: ISSUE, first: ${READY_PAGE}) { pageInfo { hasNextPage } nodes { ... on Issue { number createdAt issueDependenciesSummary { blockedBy } } } } }`;
+
+const UNREADABLE =
+  "gh ready-for-agent search did not print the issue search the poll reads; the gh version may have changed its output.";
+
+/** The open ready-for-agent issues with no open blocker, or the message of what failed. */
+async function unblockedIssues(
+  runner: Runner,
+  refresh: () => Promise<void>,
+  repo: string,
+): Promise<Unblocked[] | string> {
+  const answer = await json(runner, "ready-for-agent search", [
+    "api",
+    "graphql",
+    "-f",
+    `query=${readyQuery(repo)}`,
+  ]);
+  await refresh();
+  if (typeof answer === "string") {
+    return answer;
+  }
+  const search = asRecord(asRecord(asRecord(answer)["data"])["search"]);
+  const nodes = search["nodes"];
+  if (!Array.isArray(nodes)) {
+    return UNREADABLE;
+  }
+  if (asRecord(search["pageInfo"])["hasNextPage"] === true) {
+    return "The ready-for-agent search has more open issues than one page holds, so some may be missing; raise READY_PAGE in github-poll-ready.ts.";
+  }
+  const out: Unblocked[] = [];
+  for (const node of nodes) {
+    const raw = asRecord(node);
+    const number = count(raw["number"]);
+    const blocked = asRecord(raw["issueDependenciesSummary"])["blockedBy"];
+    if (typeof blocked !== "number") {
+      return UNREADABLE;
+    }
+    if (number !== undefined && blocked === 0) {
+      out.push({ number, createdAt: when(raw["createdAt"]) });
+    }
+  }
+  return out;
+}
+
+/** Every page of an issue's timeline, oldest first, or the message of what failed. */
+async function timelineOf(
+  runner: Runner,
+  refresh: () => Promise<void>,
+  repo: string,
+  number: number,
+): Promise<Raw[] | string> {
+  const events: Raw[] = [];
+  for (let page = 1; page <= MAX_TIMELINE_PAGES; page++) {
+    const got = await list(runner, `issue ${number} timeline`, [
+      "api",
+      `repos/${repo}/issues/${number}/timeline?per_page=${TIMELINE_PAGE}&page=${page}`,
+    ]);
+    await refresh();
+    if (typeof got === "string") {
+      return got;
+    }
+    events.push(...got);
+    if (got.length < TIMELINE_PAGE) {
+      return events;
+    }
+  }
+  return `gh issue ${number} timeline has more than ${MAX_TIMELINE_PAGES * TIMELINE_PAGE} events, so its readiness may be missing; raise MAX_TIMELINE_PAGES in github-poll-ready.ts.`;
+}
+
+/** A timeline event that sets the ready-for-agent label, or links a blocker. */
+const isReadinessEvent = (raw: Raw): boolean =>
+  raw["event"] === "labeled"
+    ? asRecord(raw["label"])["name"] === READY_LABEL
+    : BLOCKER_EVENTS.includes(raw["event"]);
+
+/**
+ * The issue.ready event for one ready issue. Its id names the readiness: the
+ * latest ready-for-agent label or blocker link on the timeline. A re-block and
+ * a later re-ready therefore get a new id, and a re-poll gets the same one. An
+ * issue with no such event yet is named by "created". GitHub posts no event on
+ * an issue when its last blocker closes, so that readiness is dated by the
+ * blocker link before it.
+ */
+function readyEvent(
+  number: number,
+  createdAt: string | undefined,
+  timeline: Raw[],
+): EventInput | undefined {
+  const start = timeline.filter(isReadinessEvent).at(-1);
+  const tag = start === undefined ? "created" : count(start["id"]);
+  const occurredAt =
+    start === undefined ? createdAt : when(start["created_at"]);
+  if (tag === undefined || occurredAt === undefined) {
+    return undefined;
+  }
+  return {
+    id: `github:issue.ready:${number}:${tag}`,
+    source: "github",
+    kind: "issue.ready",
+    occurredAt,
+    number,
+  };
+}
+
+/**
+ * The issue.ready events for the open ready-for-agent issues that have no open
+ * blocker, or the message of what failed. The poll filters out those the ledger
+ * already holds.
+ */
+export async function readyEvents(
+  runner: Runner,
+  refresh: () => Promise<void>,
+  repo: string,
+): Promise<EventInput[] | string> {
+  const issues = await unblockedIssues(runner, refresh, repo);
+  if (typeof issues === "string") {
+    return issues;
+  }
+  const out: EventInput[] = [];
+  for (const issue of issues) {
+    const timeline = await timelineOf(runner, refresh, repo, issue.number);
+    if (typeof timeline === "string") {
+      return timeline;
+    }
+    const event = readyEvent(issue.number, issue.createdAt, timeline);
+    if (event !== undefined) {
+      out.push(event);
+    }
+  }
+  return out;
+}
