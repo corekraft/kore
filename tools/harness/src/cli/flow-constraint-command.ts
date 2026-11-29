@@ -1,4 +1,4 @@
-// The `flow constraint` command: the owner decision, slot, PR and proof-to-activation waits, each resolved and open, the largest, the send-back share and host load, and the WIP per stage against its flow limit. Read-only. It sits beside `flow report`, which it leaves alone.
+// The `flow constraint` command: the owner decision, slot, PR and proof-to-activation waits, each resolved and open, the largest, the send-back share and host load, and the WIP per product and shape stage against its flow limits. Read-only. It sits beside `flow report`, which it leaves alone.
 // oxlint-disable import/max-dependencies -- the command reads the ledger, the proofs, the limit reads and the cost settings, and prints each figure's lines: one module each (#2169)
 import {
   constraintOf,
@@ -10,6 +10,7 @@ import {
   type Span,
   type WaitName,
   type WaitRow,
+  type WipGroups,
 } from "../flow/index.js";
 import type { Command, CommandContext } from "../runtime/index.js";
 import { loadCost } from "./flow-commands.js";
@@ -50,8 +51,10 @@ interface Printed {
     environment?: string;
     totalSeconds: number;
   } | null;
-  /** The WIP per stage against its flow limit, as of the as-of time. */
+  /** The WIP against its flow limits, as of the as-of time: the approved and dark figures, and the lane figures. */
   limits: FlowLimits;
+  /** The open pull requests per product, and per shape stage, as of the as-of time (ADR 0192; #2171). */
+  wip: WipGroups;
   /** The send-backs per merged change over the window, with the trailing days before it. */
   sendBacksPerMergedChange: ConstraintShares["sendBacksPerMergedChange"];
   /** The load by live-session count over the window, against the trailing days. */
@@ -105,6 +108,7 @@ function printedOf(constraint: Constraint): Omit<Printed, "skippedLines"> {
   const largest = constraint.largest;
   return {
     limits: constraint.limits,
+    wip: constraint.wip,
     sendBacksPerMergedChange: constraint.sendBacksPerMergedChange,
     hostPressure: constraint.hostPressure,
     prWait: constraint.prWait,
@@ -179,7 +183,7 @@ function text(printed: Printed): string {
       ? "Largest wait: none; nothing waited in this range"
       : `Largest wait: ${labelOf(largest)}, ${hours(largest.totalSeconds)}`,
     ...shareLines(printed),
-    ...limitLines(printed.limits),
+    ...limitLines(printed.limits, printed.wip),
   ];
   if (printed.skippedLines > 0) {
     lines.push(`skipped ${printed.skippedLines} malformed ledger line(s)`);

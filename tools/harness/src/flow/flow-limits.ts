@@ -3,6 +3,8 @@ import type { ProofStart } from "./proof-activation.js";
 
 /** A pull request holds at most this many open at once in each plan 18 topic lane (until product labels exist). */
 export const OPEN_PULL_REQUESTS_PER_LANE = 2;
+/** A product holds at most this many open pull requests at once (plan 18, Flow limits; #2171). */
+export const OPEN_PULL_REQUESTS_PER_PRODUCT = 2;
 /** At most this many pull requests approved but unlanded, across all lanes ("about 4", read exactly). */
 export const APPROVED_UNLANDED_LIMIT = 4;
 /** The dark unproven flag limit before any counted proof falls in the window; the provisional figure (plan 18). */
@@ -13,6 +15,7 @@ export const DARK_LIMIT_PER_CAPACITY = 1.5;
 export const CAPACITY_WINDOW_DAYS = 14;
 
 const LANE_PREFIX = "plan18-";
+const PRODUCT_PREFIX = "product-";
 const DAY_MS = 86_400_000;
 
 /** One review of a pull request: its state, and when it was submitted. */
@@ -179,4 +182,110 @@ export function flowLimitsOf({
     proofCapacity: capacity,
     provisional: capacity.perWeek === null,
   };
+}
+
+/** The shape label of each stage of ADR 0192, in the order the stages are listed. */
+const STAGES = [
+  ["shape:decision", "decision"],
+  ["shape:contract", "contract"],
+  ["shape:impl", "implementation"],
+  ["shape:live-proof", "live proof"],
+  ["shape:activation", "activation"],
+] as const;
+
+export type ShapeStage = (typeof STAGES)[number][1];
+
+/** One product's open pull requests, or one plan18-* lane's where a pull request falls back to it, against the per-product limit. */
+export interface GroupFigure {
+  group: string;
+  /** "product" for a product-* label; "lane" for a plan18-* lane a pull request with no product label falls back to. */
+  basis: "product" | "lane";
+  open: number;
+  limit: number;
+  binds: boolean;
+}
+
+/** The open pull requests in one shape stage. */
+export interface StageFigure {
+  stage: ShapeStage;
+  open: number;
+}
+
+export interface WipGroups {
+  /** The product rows in name order, then the lane rows in name order. */
+  products: GroupFigure[];
+  /** The five stages of ADR 0192, in their order, each at zero when none is open. */
+  stages: StageFigure[];
+  /** The open pull requests whose linked issues carry none of the five stage labels; shape:dev-tooling is one of these. */
+  unstaged: number;
+}
+
+/** The groups a pull request counts in: its product labels, or else its plan18-* lanes. */
+function groupsOf(pull: PullRequestFacts): string[] {
+  const products = pull.issueLabels.filter((label) =>
+    label.startsWith(PRODUCT_PREFIX),
+  );
+  return products.length > 0
+    ? products
+    : pull.issueLabels.filter((label) => label.startsWith(LANE_PREFIX));
+}
+
+/** One row per product, then per lane, each with an open pull request, against the per-product limit. */
+function productsOf(openPulls: PullRequestFacts[]): GroupFigure[] {
+  const counts = new Map<string, number>();
+  for (const pull of openPulls) {
+    for (const group of new Set(groupsOf(pull))) {
+      counts.set(group, (counts.get(group) ?? 0) + 1);
+    }
+  }
+  const rank = (group: string) => (group.startsWith(PRODUCT_PREFIX) ? 0 : 1);
+  return [...counts]
+    .sort(([a], [b]) => rank(a) - rank(b) || a.localeCompare(b))
+    .map(([group, open]) => ({
+      group,
+      basis: group.startsWith(PRODUCT_PREFIX) ? "product" : "lane",
+      open,
+      limit: OPEN_PULL_REQUESTS_PER_PRODUCT,
+      binds: bindsAt(open, OPEN_PULL_REQUESTS_PER_PRODUCT),
+    }));
+}
+
+/** The open pull requests in each stage, and those in none. */
+function stagesOf(
+  openPulls: PullRequestFacts[],
+): Pick<WipGroups, "stages" | "unstaged"> {
+  const counts = new Map<ShapeStage, number>(
+    STAGES.map(([, stage]) => [stage, 0]),
+  );
+  let unstaged = 0;
+  for (const pull of openPulls) {
+    const stages = new Set(
+      STAGES.filter(([label]) => pull.issueLabels.includes(label)).map(
+        ([, stage]) => stage,
+      ),
+    );
+    if (stages.size === 0) {
+      unstaged += 1;
+    }
+    for (const stage of stages) {
+      counts.set(stage, (counts.get(stage) ?? 0) + 1);
+    }
+  }
+  return {
+    stages: STAGES.map(([, stage]) => ({
+      stage,
+      open: counts.get(stage) ?? 0,
+    })),
+    unstaged,
+  };
+}
+
+/** The work in progress per product and per shape stage, as of one instant (plan 18, Flow limits; ADR 0192; #2171). Each open pull request counts once in each product its linked issues name, falling back to its plan18-* lanes, and once in each stage its linked issues carry. */
+export function wipGroupsOf({
+  asOf,
+  pulls,
+}: Pick<LimitsInput, "asOf" | "pulls">): WipGroups {
+  const at = asOf.getTime();
+  const open = pulls.filter((pull) => isOpenAt(pull, at));
+  return { products: productsOf(open), ...stagesOf(open) };
 }
