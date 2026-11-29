@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0042-organization-domains-by-delegation.md
+// ADR: 0042
 // The claim check in kore validate mirrors the XRD schemas in the chart. The
 // chart stays the runtime owner, so this test fails when the chart drops a rule
 // or pattern the mirror relies on. The expected values are literals here: the

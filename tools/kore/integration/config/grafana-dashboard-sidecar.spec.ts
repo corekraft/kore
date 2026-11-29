@@ -12,7 +12,7 @@ import {
 } from "../../src/platform/index.js";
 import { renderedImages, unapprovedImages } from "../../src/testing/index.js";
 
-// Docs: docs/decisions/0114-give-the-platform-organization-default-dashboards-notify-only-alerts-and-default-retention.md
+// ADR: 0114
 
 const run = promisify(execFile);
 const sidecarImage =

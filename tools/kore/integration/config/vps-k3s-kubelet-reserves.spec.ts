@@ -4,8 +4,8 @@ import { join } from "node:path";
 import { test } from "vitest";
 import { flagEntry, findRoot, loadRepository } from "../../src/config/index.js";
 
-// Docs: docs/decisions/0152-one-node-capacity-is-a-declared-budget-that-quotas-enforce-and-memory-favours-the-cluster.md
-// and docs/decisions/0151-host-and-k3s-changes-follow-the-same-safety-patterns-and-run-in-a-maintenance-window.md
+// ADR: 0152
+// ADR: 0151
 
 async function readRoot(path: string): Promise<string> {
   const root = await findRoot();
