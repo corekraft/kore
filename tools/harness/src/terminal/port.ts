@@ -97,6 +97,14 @@ export interface TerminalEvent {
   terminal: string;
 }
 
+/**
+ * A line hc printed that is no event. The stream goes on past it: the caller logs the note, which names the line
+ * (redacted and cut), and keeps following. The stream's own end or failure is what ends a follow.
+ */
+export interface TerminalNotice {
+  notice: string;
+}
+
 export interface Terminals {
   /** HC_TERMINAL_ID, or undefined when the caller is not a terminal. */
   self(): string | undefined;
@@ -118,7 +126,8 @@ export interface Terminals {
     id: string,
     labels: Record<string, string>,
   ): Promise<Done | TerminalError>;
-  events(filter?: EventFilter): AsyncIterable<TerminalEvent>;
+  /** Each event in order, and a notice for each line hc prints that is no event. */
+  events(filter?: EventFilter): AsyncIterable<TerminalEvent | TerminalNotice>;
 }
 
 /** The structured error a port method returns in place of a result. */

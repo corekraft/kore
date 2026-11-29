@@ -34,6 +34,7 @@ describe("ledger watch: following hc", () => {
       ledger: expect.any(Ledger),
       terminals: expect.any(HcTerminals),
       clock: deps.clock,
+      log: expect.any(Function),
     });
   });
 

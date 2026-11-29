@@ -2,17 +2,19 @@ import { describe, expect, it, vi } from "vitest";
 import type { Mock } from "vitest";
 import { checkHcVersion } from "./hc-version.js";
 import { parseEventLine } from "./hc-events.js";
+import { noteForLine } from "./hc-line-note.js";
 import { HcTerminals } from "./HcTerminals.js";
 import type { LineStream } from "../runtime/index.js";
 import { scripted } from "./hc-terminals-support.js";
 import type { TerminalEvent } from "./port.js";
 
-// The unit is the adapter's events method: its version check and its line parser are doubles here (ADR 0098).
-// The parser has its own spec, which reads hc's recorded lines.
+// The unit is the adapter's events method: its version check, its line parser and its note are doubles here (ADR 0098).
+// The parser has its own spec, which reads hc's recorded lines; the note has its own spec too.
 vi.mock("./hc-version.js", () => ({
   checkHcVersion: vi.fn(async () => undefined),
 }));
 vi.mock("./hc-events.js", () => ({ parseEventLine: vi.fn() }));
+vi.mock("./hc-line-note.js", () => ({ noteForLine: vi.fn() }));
 
 /** A LineStream that yields these lines, and records the command it was asked to run. */
 function streamOf(...printed: string[]): LineStream & { lines: Mock } {
@@ -96,14 +98,20 @@ describe("HcTerminals: events follows hc events --json, one event per line it re
     ).rejects.toThrow("hc is 0.1.20 (install the pin)");
     expect(lines.lines).not.toHaveBeenCalled();
   });
+});
 
-  it("throws at a line the parser refuses, naming the pin, rather than yielding a guess", async () => {
-    vi.mocked(parseEventLine).mockReturnValueOnce(undefined);
-    const lines = streamOf("garbage");
-    await expect(
-      collect(new HcTerminals({ runner: scripted(), env: {}, lines }).events()),
-    ).rejects.toThrow(
-      "hc events printed a line that is not an event (check hc --version against the pin in docs/operations/hc-pin.md)",
+describe("HcTerminals: events passes over a line that is no event", () => {
+  it("yields a notice with the line's note for a line the parser refuses, and keeps following the stream", async () => {
+    const finish: TerminalEvent[] = [{ kind: "finished", terminal: "t2" }];
+    vi.mocked(parseEventLine)
+      .mockReturnValueOnce(undefined)
+      .mockReturnValue(finish);
+    vi.mocked(noteForLine).mockReturnValueOnce('"garbage"');
+    const lines = streamOf("garbage", "finish");
+    const seen = await collect(
+      new HcTerminals({ runner: scripted(), env: {}, lines }).events(),
     );
+    expect(seen).toEqual([{ notice: '"garbage"' }, ...finish]);
+    expect(noteForLine).toHaveBeenCalledWith("garbage");
   });
 });
