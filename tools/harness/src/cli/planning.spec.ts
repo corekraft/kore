@@ -34,7 +34,7 @@ describe("the planning domains", () => {
     expect(planning.lanes).toBe(fakes.lanesCommands);
   });
 
-  it("names exactly the two planning domains", () => {
-    expect(Object.keys(planning).sort()).toEqual(["lanes", "plan"]);
+  it("names exactly the three planning domains", () => {
+    expect(Object.keys(planning).sort()).toEqual(["lanes", "plan", "products"]);
   });
 });
