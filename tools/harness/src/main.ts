@@ -1,11 +1,11 @@
 import { statSync } from "node:fs";
-import * as net from "node:net";
 import { fileURLToPath } from "node:url";
 import { domains, run } from "./cli/index.js";
 import {
   SERVE_FLAG,
   answerRequest,
-  listenForHooks,
+  serveHooks,
+  serveIo,
   type HookOutput,
   type HookRequest,
 } from "./hook/index.js";
@@ -131,26 +131,19 @@ async function execute(request: HookRequest): Promise<HookOutput> {
   return { code, stdout: stdout.join(""), stderr: errors.join("") };
 }
 
-/** Serves hook requests on the socket until the bundle is rebuilt. An address already in use means another server holds it: this one stops quietly. */
-async function serveHooks(socket: string): Promise<void> {
+/** Serves hook requests on the socket until the bundle is rebuilt, the server is idle, or its checkout is gone (#2539). */
+async function serve(socket: string): Promise<void> {
   const started = fingerprint();
-  try {
-    await listenForHooks({
-      socket,
-      net,
-      answer: (text) => answerRequest(text, started, { fingerprint, execute }),
-    });
-  } catch (error) {
-    if ((error as { code?: unknown }).code !== "EADDRINUSE") {
-      throw error;
-    }
-  }
+  await serveHooks(socket, {
+    ...serveIo(import.meta.url),
+    answer: (text) => answerRequest(text, started, { fingerprint, execute }),
+  });
 }
 
 try {
   const [first, socket] = process.argv.slice(2);
   if (first === SERVE_FLAG && socket !== undefined) {
-    await serveHooks(socket);
+    await serve(socket);
   } else {
     await coldRun(process.argv.slice(2));
   }

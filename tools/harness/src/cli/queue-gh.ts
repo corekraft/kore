@@ -58,7 +58,7 @@ export async function repoName(context: CommandContext, root: string) {
   );
 }
 
-async function listRows(
+export async function listRows(
   context: CommandContext,
   repo: string,
   root: string,
