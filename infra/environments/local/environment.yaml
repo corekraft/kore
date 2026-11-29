@@ -94,6 +94,7 @@
       "main-session-wait": true,
       "writer-token-budget": false,
       "poll-schedule": false,
+      "hook-server": false,
       "golden-path-signin": true,
       "golden-path-template-admission": false,
       "golden-path-signin-after-portal": true,
