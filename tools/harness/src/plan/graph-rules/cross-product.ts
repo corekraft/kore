@@ -102,7 +102,7 @@ function findingOf(
       rule: "cross-product",
       severity: "error",
       issue: blocked.number,
-      message: `${subject}, over an edge:hot-file link. That link exists only because the two tickets share a file, and it is legal only between two implementations of one product.`,
+      message: `${subject}, over an edge:hot-file link. That link exists only because the two tickets share a file, and it is legal only inside one product.`,
       fix: `Remove the edge:hot-file link from #${blocked.number} to #${blocker.number}: give the shared file to one product, or route the change through a shape:contract ticket that both products build against (ADR 0192).`,
     };
   }

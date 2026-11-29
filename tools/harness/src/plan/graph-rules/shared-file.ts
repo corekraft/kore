@@ -76,11 +76,31 @@ function findingOf(
 ): Finding {
   const a = first.number;
   const b = second.number;
+  const message = `#${a} touches ${mine} and #${b} touches ${theirs}, which share a file or a directory, and no blocked-by link joins them.`;
+  if (crossesProducts(first, second)) {
+    // The cross-product rule refuses a hot-file link between two products, so the advice cannot be that link.
+    return {
+      rule: "shared-file",
+      severity: "error",
+      issue: a,
+      message,
+      fix: `#${a} and #${b} are different products, so a hot-file link between them is refused: give the shared file to one of the two products, or route the change through a shape:contract ticket that the other product builds against (ADR 0192).`,
+    };
+  }
   return {
     rule: "shared-file",
     severity: "error",
     issue: a,
-    message: `#${a} touches ${mine} and #${b} touches ${theirs}, which share a file or a directory, and no blocked-by link joins them.`,
+    message,
     fix: `Add a blocked-by link between #${a} and #${b} on GitHub, so one waits for the other. If the link exists only for the shared file, label the blocked ticket edge:hot-file and name the file in its ## Edges section (ADR 0192).`,
   };
+}
+
+/** Whether both tickets are labelled, and with different products; an unlabelled ticket is not judged across products. */
+function crossesProducts(first: GraphNode, second: GraphNode): boolean {
+  return (
+    first.product !== undefined &&
+    second.product !== undefined &&
+    first.product !== second.product
+  );
 }

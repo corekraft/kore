@@ -168,3 +168,50 @@ describe("shared file rule: only unblocked open tickets are compared", () => {
     expect(found[2]?.message).toContain("#12 touches");
   });
 });
+
+describe("shared file rule: the advice never asks for a link the cross-product rule refuses", () => {
+  it("gives a cross-product pair no hot-file advice, and routes the file through one product or a contract", () => {
+    const found = sharedFileFindings(
+      graphOf(
+        [
+          ticket(10, { files: [CORE], product: "a" }),
+          ticket(11, { files: [CORE], product: "b" }),
+        ],
+        [],
+      ),
+    );
+    expect(found).toEqual([expect.objectContaining({ issue: 10 })]);
+    expect(found[0]?.fix).not.toContain("edge:hot-file");
+    expect(found[0]?.fix).not.toContain("Add a blocked-by link");
+    expect(found[0]?.fix).toContain(
+      "give the shared file to one of the two products",
+    );
+    expect(found[0]?.fix).toContain("shape:contract");
+  });
+
+  it("keeps the hot-file advice for a same-product pair, since that link is legal", () => {
+    const found = sharedFileFindings(
+      graphOf(
+        [
+          ticket(10, { files: [CORE], product: "a" }),
+          ticket(11, { files: [CORE], product: "a" }),
+        ],
+        [],
+      ),
+    );
+    expect(found[0]?.fix).toContain("edge:hot-file");
+  });
+
+  it("keeps the hot-file advice when a product is unlabelled, since the cross-product rule skips that pair", () => {
+    const found = sharedFileFindings(
+      graphOf(
+        [
+          ticket(10, { files: [CORE] }),
+          ticket(11, { files: [CORE], product: "b" }),
+        ],
+        [],
+      ),
+    );
+    expect(found[0]?.fix).toContain("edge:hot-file");
+  });
+});
