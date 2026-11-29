@@ -27,15 +27,17 @@ const LABEL_AT_7 = labelled(11, "ready-for-agent", "2026-01-07T00:00:00Z");
 
 /** The helpers, stubbed to what they promise: records, present times and whole counts. */
 beforeEach(() => {
-  vi.mocked(asRecord).mockImplementation((value) =>
-    typeof value === "object" && value !== null ? (value as Raw) : {},
+  vi.mocked(asRecord).mockImplementation((value): Raw =>
+    typeof value === "object" && value !== null
+      ? Object.fromEntries(Object.entries(value))
+      : {},
   );
   vi.mocked(when).mockImplementation((value) =>
     typeof value === "string" ? value : undefined,
   );
   vi.mocked(count).mockImplementation((value) =>
-    Number.isSafeInteger(value) && (value as number) >= 1
-      ? (value as number)
+    typeof value === "number" && Number.isSafeInteger(value) && value >= 1
+      ? value
       : undefined,
   );
 });
