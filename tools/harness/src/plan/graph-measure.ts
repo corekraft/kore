@@ -219,10 +219,13 @@ function changeOf(before: number | null, after: number | null): MeasureChange {
   };
 }
 
-const fieldsOf = (value: unknown): Record<string, unknown> | undefined =>
-  typeof value === "object" && value !== null && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : undefined;
+/** The named fields of a JSON object, as a copy; undefined for anything that is not an object. */
+function fieldsOf(value: unknown): Record<string, unknown> | undefined {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return undefined;
+  }
+  return Object.fromEntries(Object.entries(value));
+}
 
 function recordOf(text: string): Record<string, unknown> | undefined {
   try {
@@ -232,14 +235,25 @@ function recordOf(text: string): Record<string, unknown> | undefined {
   }
 }
 
-const countOf = (value: unknown): number | undefined =>
-  Number.isInteger(value) && (value as number) >= 0
-    ? (value as number)
+/** A whole, non-negative count; undefined for anything else. */
+function countOf(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0
+    ? value
     : undefined;
+}
 
+/** A list of whole, non-negative counts; undefined when it is not a list or holds anything else. */
 function listOf(value: unknown): number[] | undefined {
-  return Array.isArray(value) &&
-    value.every((item) => countOf(item) !== undefined)
-    ? (value as number[])
-    : undefined;
+  if (!Array.isArray(value)) {
+    return undefined;
+  }
+  const numbers: number[] = [];
+  for (const item of value) {
+    const count = countOf(item);
+    if (count === undefined) {
+      return undefined;
+    }
+    numbers.push(count);
+  }
+  return numbers;
 }
