@@ -100,6 +100,7 @@ describe("the ledger help flags", () => {
       "until",
     ]);
     expect(Object.keys(help.pollGithubHelp.flags).sort()).toEqual([
+      "every",
       "ledger",
       "repo",
       "since",
