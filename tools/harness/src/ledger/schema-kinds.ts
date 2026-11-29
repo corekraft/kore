@@ -74,6 +74,8 @@ export const KINDS = [
   "tick.plan",
   "tick.self-update-failed",
   "ticket.waiting",
+  "evidence.would-refuse",
+  "evidence.would-pass-missing",
 ] as const;
 export type Kind = (typeof KINDS)[number];
 
@@ -108,6 +110,8 @@ export const NUMBER_KINDS: readonly Kind[] = [
   "harness-change-reverted",
   "retro.dropped",
   "tick.plan",
+  "evidence.would-refuse",
+  "evidence.would-pass-missing",
 ];
 
 /** Kinds only `ledger poll-github` writes, from GitHub's own records; `ledger record` refuses them. */
@@ -186,6 +190,8 @@ export const LABEL_KINDS: readonly Kind[] = [
   "decision.defaulted",
   "retro.dropped",
   "spawn.unstamped",
+  "evidence.would-refuse",
+  "evidence.would-pass-missing",
 ];
 
 export {
