@@ -1,0 +1,52 @@
+import type { CommandHelp } from "../runtime/index.js";
+
+/** The help record of `lanes sync`; the command reads it from here, so the usage text and the code stay in step. */
+export const syncHelp: CommandHelp = {
+  purpose:
+    "Mirrors GitHub's open issues and pull requests into bd for the plan 18 lanes: creates the items bd lacks, adds the blocks edges that are missing, and closes the bd items whose GitHub issue or PR has closed. It only adds and closes; it never reopens, deletes, reprioritises or relabels an item.",
+  when: "Before applying a sync, run it with --dry-run to read the bd writes it would make; run it without --dry-run once they look right.",
+  whenNot:
+    "To see what is ready to work on, use the queue commands. Do not run it against a bd database you have not checked with bd where.",
+  flags: {
+    "dry-run":
+      "Prints the bd writes the sync would make, one line each, and sends nothing to bd. With --json, prints the same writes as one JSON array instead of lines.",
+  },
+  examples: [
+    {
+      command: "harness lanes sync --dry-run",
+      shows:
+        "the creates, blocks edges and closes the sync would make, one line each, or no writes when bd already matches GitHub",
+    },
+    {
+      command: "harness lanes sync --dry-run --json",
+      shows: "the same writes as one JSON array, in the same order",
+    },
+    {
+      command: "harness lanes sync",
+      shows:
+        "each write as it lands in bd, in order; a failed write stops the run and names the item and bd's error",
+    },
+  ],
+  exits: [
+    {
+      code: 0,
+      meaning:
+        "the writes were printed (dry run) or applied to bd (no --dry-run)",
+    },
+    {
+      code: 1,
+      meaning:
+        "a GitHub or bd read failed, or a bd write failed: stderr names the item and bd's error. The writes before it stay applied, and a rerun is safe because sync only adds and closes",
+    },
+    {
+      code: 2,
+      meaning: "a flag the command does not declare",
+    },
+  ],
+  effects: {
+    kind: "mutates",
+    detail:
+      "without --dry-run, creates items, adds blocks edges and closes items in the bd database through bd, in the checkout, one write at a time; with --dry-run it reads GitHub and bd and writes nothing",
+  },
+  seeAlso: [],
+};

@@ -1,0 +1,99 @@
+import { describe, expect, it, vi } from "vitest";
+import type { Runner, RunResult } from "../runtime/index.js";
+import { applyWrites, bdArgs } from "./applier.js";
+import { LanesError } from "./lanes-error.js";
+import type { BdWrite } from "./plan.js";
+
+const CREATE: BdWrite = {
+  op: "create",
+  id: "kore-42",
+  title: "#42 a title, with a comma",
+  priority: 1,
+  labels: ["lane-plan18-graph", "gh-42"],
+  externalRef: "gh-42",
+  description: "- a line that starts with a dash",
+};
+const BLOCKS: BdWrite = {
+  op: "blocks",
+  blocked: "kore-12",
+  blocker: "kore-11",
+};
+const CLOSE: BdWrite = { op: "close", id: "kore-7", reason: "why" };
+
+/** A runner that answers each call with the next result, or success once the results run out. */
+function runnerReturning(...results: Partial<RunResult>[]) {
+  const run = vi.fn<Runner["run"]>(() => {
+    const next = results.shift();
+    return Promise.resolve({ stdout: "", stderr: "", code: 0, ...next });
+  });
+  return { runner: { run } as Runner, run };
+}
+
+describe("the bd arguments of each write", () => {
+  it("creates an item with its id, title, priority, labels and external ref, each as one argument", () => {
+    expect(bdArgs(CREATE)).toEqual([
+      "create",
+      "--id=kore-42",
+      "--title=#42 a title, with a comma",
+      "--priority=1",
+      "--labels=lane-plan18-graph,gh-42",
+      "--external-ref=gh-42",
+      "--description=- a line that starts with a dash",
+      "--silent",
+    ]);
+  });
+
+  it("adds a blocks edge as `dep add <blocked> <blocker>`, the blocked item first", () => {
+    expect(bdArgs(BLOCKS)).toEqual(["dep", "add", "kore-12", "kore-11"]);
+  });
+
+  it("closes an item with its reason", () => {
+    expect(bdArgs(CLOSE)).toEqual(["close", "kore-7", "--reason=why"]);
+  });
+});
+
+describe("applying the writes through the runner", () => {
+  it("sends each write to bd once, in the order given, in the checkout's root", async () => {
+    const { runner, run } = runnerReturning();
+    const applied: BdWrite[] = [];
+    await applyWrites(runner, "/repo", [CREATE, BLOCKS, CLOSE], (write) =>
+      applied.push(write),
+    );
+    expect(run.mock.calls).toEqual([
+      ["bd", bdArgs(CREATE), { cwd: "/repo" }],
+      ["bd", bdArgs(BLOCKS), { cwd: "/repo" }],
+      ["bd", bdArgs(CLOSE), { cwd: "/repo" }],
+    ]);
+    expect(applied).toEqual([CREATE, BLOCKS, CLOSE]);
+  });
+
+  it("sends nothing when there are no writes", async () => {
+    const { runner, run } = runnerReturning();
+    await applyWrites(runner, "/repo", []);
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it("stops at the first failed write, names its item and bd's error, and sends no later write", async () => {
+    const { runner, run } = runnerReturning(
+      {},
+      { code: 1, stderr: "prefix does not match the database\n" },
+    );
+    const applied: BdWrite[] = [];
+    const attempt = applyWrites(runner, "/repo", [CREATE, BLOCKS, CLOSE], (w) =>
+      applied.push(w),
+    );
+    await expect(attempt).rejects.toBeInstanceOf(LanesError);
+    await expect(attempt).rejects.toThrow(
+      /kore-12.*prefix does not match the database/,
+    );
+    expect(run).toHaveBeenCalledTimes(2);
+    expect(applied).toEqual([CREATE]);
+  });
+
+  it("says the earlier writes stayed applied and that a rerun is safe", async () => {
+    const { runner } = runnerReturning({ code: 1, stderr: "boom" });
+    await expect(applyWrites(runner, "/repo", [CLOSE])).rejects.toThrow(
+      /applied.*rerun/,
+    );
+  });
+});

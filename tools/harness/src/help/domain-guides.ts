@@ -130,4 +130,9 @@ export const domainGuides: Record<DomainName, DomainGuide> = {
       "Applies ready-for-agent to a harness idea whose change is reversible and whose metric has history, and leaves any other for a person.",
     flow: "Run approve --idea for an idea to get its verdict; with the automatic-approval flag off it writes nothing and only reports the verdict.",
   },
+  lanes: {
+    purpose:
+      "Mirrors GitHub's open issues and pull requests into bd for the plan 18 lanes: creates the missing items, adds the missing blocks edges and closes what GitHub has closed.",
+    flow: "Run lanes sync --dry-run to read the bd writes it would make, then lanes sync to apply them; sync only adds and closes, so a rerun after a failed write is safe.",
+  },
 };
