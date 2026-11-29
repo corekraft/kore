@@ -118,12 +118,14 @@ test("a capability list reads as typed records, trailing commas and all", () => 
     {
       file: CAPABILITIES,
       domain: "knowledge",
+      line: 5,
       id: "kb-check",
       title: "Knowledge health check",
       status: "built",
       flag: { kind: "flag", name: "kb.health" },
       products: ["kore-local"],
       items: [2278],
+      decidedBy: [],
       environments: new Map([["local", "outcome 12"]]),
     },
   ]);
@@ -283,7 +285,12 @@ test("files outside a charter and a capability list in a domain folder are not r
       "docs/domains/knowledge/decisions/0001-x.md": charter("owns: nope"),
     }),
   );
-  expect(result).toEqual({ charters: [], capabilities: [], problems: [] });
+  expect(result).toEqual({
+    charters: [],
+    capabilities: [],
+    problems: [],
+    adrs: new Map([[1, "accepted"]]),
+  });
 });
 
 const BASE = {
