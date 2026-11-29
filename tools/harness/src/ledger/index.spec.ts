@@ -39,6 +39,7 @@ describe("the ledger barrel", () => {
       "hasOpenQuestion",
       "ideaStates",
       "isName",
+      "isTaggedComment",
       "isTimestamp",
       "lastReadings",
       "parseCharts",
