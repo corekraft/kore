@@ -84,7 +84,11 @@ function context(
 
 /** The ports the command handed to postBrief. */
 function portsOf(): BriefPorts {
-  return vi.mocked(postBrief).mock.calls[0]?.[0] as BriefPorts;
+  const call = vi.mocked(postBrief).mock.calls[0];
+  if (call === undefined) {
+    throw new Error("postBrief was not called, so there are no ports to read");
+  }
+  return call[0];
 }
 
 const post = () => postCommands["post"];
