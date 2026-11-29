@@ -31,9 +31,20 @@ describe("buildRehearsalRecord", () => {
       head: HEAD,
       tests: TESTS,
       offRenderIdentical: true,
+      offRenderScope: "charts",
+      offRenderNote: expect.stringMatching(/charts only/),
       onRenderOk: true,
       recordedAt: "2026-11-29T10:00:00.000Z",
     });
+  });
+
+  it("says in the record that the off-render comparison covers charts only, with the reason", () => {
+    const record = buildRehearsalRecord(input());
+
+    expect(record.offRenderScope).toBe("charts");
+    expect(record.offRenderNote).toMatch(/charts only/);
+    expect(record.offRenderNote).toMatch(/skips raw manifest/);
+    expect(record.offRenderNote).toMatch(/#2466/);
   });
 
   it("records a flag-off render that differs from main as not identical", () => {

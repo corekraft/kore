@@ -1,4 +1,4 @@
-// The proof domain: the pure parts of `proof rehearse`, which compare a flag-off render with main's and build the rehearsal's evidence record (plan 18, Step 7).
+// The proof domain: `proof rehearse` at a head commit, which compares a flag-off render with main's and builds the rehearsal's evidence record (plan 18, Step 7).
 export { ProofError } from "./error.js";
 export {
   compareRenders,
@@ -11,3 +11,9 @@ export {
   type RehearsalInput,
   type RehearsalRecord,
 } from "./rehearsal-record.js";
+export {
+  rehearseFlag,
+  type RehearseDeps,
+  type RehearseRequest,
+  type RehearseResult,
+} from "./rehearse.js";
