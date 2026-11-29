@@ -15,6 +15,8 @@ export interface Gh {
   ready?: unknown;
   /** The timeline of every candidate issue, one array per page. */
   timeline?: unknown[][];
+  /** The blockers of every candidate issue, as the blocked_by dependencies API lists them. */
+  blockers?: unknown;
   failure?: { code: number; stderr: string };
   rateLimit?: string;
 }
@@ -48,6 +50,9 @@ function answer(gh: Gh, args: readonly string[]): string {
   }
   if (text.includes("/timeline")) {
     return JSON.stringify(gh.timeline?.[page - 1] ?? []);
+  }
+  if (text.includes("/dependencies/blocked_by")) {
+    return printed(gh.blockers, "[]");
   }
   if (args[0] === "issue" || args[0] === "pr") {
     return printed(args[0] === "issue" ? gh.issues : gh.prs, "[]");
@@ -230,6 +235,13 @@ export const blockedBy = (id: number, created: string) => ({
   id,
   event: "blocked_by_added",
   created_at: created,
+});
+
+/** A closed native blocker, as the blocked_by dependencies API lists it. */
+export const closedBlocker = (number: number, closed: string) => ({
+  number,
+  state: "closed",
+  closed_at: closed,
 });
 
 /** The `gh issue list` arguments a poll asks for when the latest signal is on 2026-01-12. */

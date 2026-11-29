@@ -6,6 +6,8 @@ const READY_LABEL = "ready-for-agent";
 /** The open issues the search reads in one page; more than that refuses the poll. */
 const READY_PAGE = 100;
 const TIMELINE_PAGE = 100;
+/** The blockers an issue is read with in one page; a full page is refused, since a later one may hold the latest close. */
+const BLOCKERS_PAGE = 100;
 /** A timeline is read this many pages deep, oldest first; a longer one is refused. */
 const MAX_TIMELINE_PAGES = 10;
 /** GitHub's timeline events for a blocker link. The removal is not yet seen on a live timeline. */
@@ -90,29 +92,70 @@ async function timelineOf(
   return `gh issue ${number} timeline has more than ${MAX_TIMELINE_PAGES * TIMELINE_PAGE} events, so its readiness may be missing; raise MAX_TIMELINE_PAGES in github-poll-ready.ts.`;
 }
 
+/** The closed blockers of an issue, as the blocked_by dependencies API lists them, or the message of what failed. */
+async function blockersOf(
+  runner: Runner,
+  refresh: () => Promise<void>,
+  repo: string,
+  number: number,
+): Promise<Raw[] | string> {
+  const got = await list(runner, `issue ${number} blockers`, [
+    "api",
+    `repos/${repo}/issues/${number}/dependencies/blocked_by?per_page=${BLOCKERS_PAGE}`,
+  ]);
+  await refresh();
+  if (typeof got === "string") {
+    return got;
+  }
+  if (got.length >= BLOCKERS_PAGE) {
+    return `gh issue ${number} blockers has ${BLOCKERS_PAGE} or more entries, so the latest close may be missing; raise BLOCKERS_PAGE in github-poll-ready.ts.`;
+  }
+  return got;
+}
+
 /** A timeline event that sets the ready-for-agent label, or links a blocker. */
 const isReadinessEvent = (raw: Raw): boolean =>
   raw["event"] === "labeled"
     ? asRecord(raw["label"])["name"] === READY_LABEL
     : BLOCKER_EVENTS.includes(raw["event"]);
 
+/** The moment of each readiness event, and of each closed blocker's close. */
+const momentsOf = (timeline: Raw[], blockers: Raw[]): string[] =>
+  [
+    ...timeline.filter(isReadinessEvent).map((raw) => when(raw["created_at"])),
+    ...blockers.map((raw) =>
+      raw["state"] === "closed" ? when(raw["closed_at"]) : undefined,
+    ),
+  ].filter((moment): moment is string => moment !== undefined);
+
+/** The latest of the moments, as GitHub wrote it, or undefined when there are none. */
+const latest = (moments: string[]): string | undefined =>
+  moments.reduce<string | undefined>(
+    (best, moment) =>
+      best === undefined || Date.parse(moment) > Date.parse(best)
+        ? moment
+        : best,
+    undefined,
+  );
+
 /**
  * The issue.ready event for one ready issue. Its id names the readiness: the
  * latest ready-for-agent label or blocker link on the timeline. A re-block and
  * a later re-ready therefore get a new id, and a re-poll gets the same one. An
  * issue with no such event yet is named by "created". GitHub posts no event on
- * an issue when its last blocker closes, so that readiness is dated by the
- * blocker link before it.
+ * an issue when its last blocker closes, so the date is the latest of the
+ * readiness events and the close of each closed blocker, and falls back to
+ * when the issue opened.
  */
 function readyEvent(
   number: number,
   createdAt: string | undefined,
   timeline: Raw[],
+  blockers: Raw[],
 ): EventInput | undefined {
   const start = timeline.filter(isReadinessEvent).at(-1);
   const tag = start === undefined ? "created" : count(start["id"]);
-  const occurredAt =
-    start === undefined ? createdAt : when(start["created_at"]);
+  const occurredAt = latest(momentsOf(timeline, blockers)) ?? createdAt;
   if (tag === undefined || occurredAt === undefined) {
     return undefined;
   }
@@ -145,7 +188,11 @@ export async function readyEvents(
     if (typeof timeline === "string") {
       return timeline;
     }
-    const event = readyEvent(issue.number, issue.createdAt, timeline);
+    const blockers = await blockersOf(runner, refresh, repo, issue.number);
+    if (typeof blockers === "string") {
+      return blockers;
+    }
+    const event = readyEvent(issue.number, issue.createdAt, timeline, blockers);
     if (event !== undefined) {
       out.push(event);
     }
