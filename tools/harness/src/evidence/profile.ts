@@ -98,17 +98,25 @@ export function profileOf(
 /** The kb-check Run a docs-only profile needs: a command that names kb-check, as the docs say. */
 const KB_CHECK = /\bkb-check\b/;
 
+/** The most changed paths `gh pr view --json files` returns; a list this long may be cut short. */
+const GH_FILES_CAP = 100;
+
 /**
  * The change a pull request makes, from its changed paths: docs-only when there is at least one
- * path and every path is documentation. Only a docs-only change has its diff read, to tell whether
- * it is structural; any other change is no docs-only change, and gh is not asked for its diff.
+ * path, fewer than gh's cap of paths, and every path is documentation. A list at the cap may hide
+ * a code path past it, so it fails closed as no docs-only change. Only a docs-only change has its
+ * diff read, to tell whether it is structural; gh is not asked for any other change's diff.
  */
 export async function changeOf(
   runner: Runner,
   input: { pr: number; repo: string; root: string },
   paths: readonly string[],
 ): Promise<Change> {
-  if (paths.length === 0 || !paths.every(isDocPath)) {
+  if (
+    paths.length === 0 ||
+    paths.length >= GH_FILES_CAP ||
+    !paths.every(isDocPath)
+  ) {
     return { docsOnly: false, structural: false };
   }
   const done = await runner.run(
@@ -118,7 +126,7 @@ export async function changeOf(
   );
   if (done.code !== 0) {
     throw new JudgeError(
-      `gh pr diff failed for PR #${input.pr}: ${done.stderr.trim()}. Check \`gh auth status\`, then rerun harness pr evidence.`,
+      `gh pr diff failed for PR #${input.pr}: ${done.stderr.trim()}. Check \`gh auth status\`, then rerun harness pr evidence ${input.pr}, or harness judge precheck ${input.pr} when the judge read it.`,
     );
   }
   return { docsOnly: true, structural: structuralIn(done.stdout) };

@@ -59,6 +59,26 @@ describe("changeOf reads a change that is not docs-only, and fetches no diff for
   });
 });
 
+describe("changeOf fails closed when gh may have cut the PR's changed paths short", () => {
+  const paths = (count: number): string[] =>
+    Array.from({ length: count }, (_, index) => `docs/page-${index}.md`);
+
+  it("reads no docs-only change, and fetches no diff, when the PR lists 100 paths, gh's cap, since a code path may lie past it", async () => {
+    const runner = diffRunner(DIFF);
+    expect(await changeOf(runner, INPUT, paths(100))).toEqual(NONE);
+    expect(runner.calls).toHaveLength(0);
+    expect(isDocPath).not.toHaveBeenCalled();
+  });
+
+  it("still reads a docs-only change of 99 paths, one under the cap", async () => {
+    const runner = diffRunner(DIFF);
+    expect(await changeOf(runner, INPUT, paths(99))).toEqual({
+      docsOnly: true,
+      structural: false,
+    });
+  });
+});
+
 describe("changeOf reads a docs-only change, and reads its structure from the diff", () => {
   it("reads a docs-only change with no structure when every path is documentation and the diff is not structural", async () => {
     const runner = diffRunner(DIFF);
@@ -93,5 +113,13 @@ describe("changeOf reads a docs-only change, and reads its structure from the di
       /gh pr diff failed for PR #12/,
     );
     expect(structuralIn).not.toHaveBeenCalled();
+  });
+
+  it("advises a rerun that fits either caller, harness pr evidence or harness judge precheck", async () => {
+    const runner = diffRunner("", 1);
+    const refusal = changeOf(runner, INPUT, ["README.md"]);
+    await expect(refusal).rejects.toThrow(
+      /then rerun harness pr evidence 12, or harness judge precheck 12 when the judge read it/,
+    );
   });
 });
