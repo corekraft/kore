@@ -111,7 +111,7 @@ describe("decision post brief: the operand", () => {
   });
 
   it("refuses an operand it does not know, with exit 2, and posts nothing", async () => {
-    const { ctx, deps, run } = context({}, false, "verdict");
+    const { ctx, deps, run } = context({}, false, "approve");
 
     expect(await post()?.run(ctx)).toBe(2);
     expect(deps.stderr).toHaveBeenCalledWith(
