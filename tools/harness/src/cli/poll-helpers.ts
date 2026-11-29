@@ -6,6 +6,7 @@ import {
   pollSignals,
   type Kind,
   type Ledger,
+  type PollBudget,
 } from "../ledger/index.js";
 import type { CommandContext } from "../runtime/index.js";
 
@@ -31,11 +32,12 @@ export async function ownerLogin(
   return repo.split("/")[0] ?? repo;
 }
 
-/** Polls the outcome signals for the owner login this command resolves; the events recorded, or an error message. */
+/** Polls the outcome signals for the owner login this command resolves, under the poll's request budget when given; the events recorded, or an error message. */
 export async function pollOutcomeSignals(
   context: CommandContext,
   ledger: Ledger,
   repo: string,
+  budget?: PollBudget,
 ) {
   const owner = await ownerLogin(context, repo);
   if (typeof owner !== "string") {
@@ -51,6 +53,7 @@ export async function pollOutcomeSignals(
     repo,
     owner,
     ...(typeof since === "string" ? { since } : {}),
+    ...(budget === undefined ? {} : { budget }),
   });
   return polled.ok ? polled : { ...polled, field: "github" };
 }
