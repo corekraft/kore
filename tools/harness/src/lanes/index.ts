@@ -1,4 +1,7 @@
-// The lanes domain: the pure planner behind `lanes sync` (plan 18 Step 3).
+// The lanes domain: the planner behind `lanes sync` (plan 18 Step 3), and the database resolver, reader, applier and text form around it.
+export { applyWrites } from "./applier.js";
+export { resolveBdDatabase } from "./database.js";
+export { LanesError } from "./lanes-error.js";
 export {
   planSync,
   type BdItem,
@@ -10,3 +13,5 @@ export {
   type PlanIssue,
   type PlanPr,
 } from "./plan.js";
+export { readLanesInput } from "./reader.js";
+export { describeWrite } from "./render.js";
