@@ -1,7 +1,7 @@
 import type { Repository } from "../config/index.js";
 import { CommandError, type Runner } from "../runtime/index.js";
 
-// ADR: 0073
+// Docs: docs/decisions/0073-digest-required-admission.md
 // Live specs authenticate to the reference API with the token held in the
 // cluster Secret `reference-app`. The Secret is the owner of the value, so the
 // helper reads that one key through kubectl, decodes it in memory, and never

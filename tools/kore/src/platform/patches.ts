@@ -1,6 +1,6 @@
 import { probeNames, type ProbePatch } from "../config/index.js";
 
-// ADR: 0089
+// Docs: docs/decisions/0089-declarative-probe-patches-through-a-helm-post-renderer.md
 
 /**
  * Declarative probe patches for charts that give no value for a probe field.

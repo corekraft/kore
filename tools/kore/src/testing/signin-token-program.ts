@@ -2,7 +2,7 @@ import { chromiumProgram } from "./chromium-program.js";
 import type { SignInPaths } from "./signin-program.js";
 
 // Docs: infra/plans/15-next-horizon.md (Step 7, the browser token test)
-// ADR: 0113
+// Docs: docs/decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md
 
 export interface SignInTokenProgramOptions {
   /** The golden-path Service's HTTPS host. */

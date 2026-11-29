@@ -12,7 +12,7 @@ import {
   type Repository,
 } from "../../src/config/index.js";
 
-// ADR: 0072
+// Docs: docs/decisions/0072-constraint-promotion-procedure.md
 const now = new Date("2026-11-09T12:00:00Z");
 const temporary: string[] = [];
 

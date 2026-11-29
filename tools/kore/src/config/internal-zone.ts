@@ -3,7 +3,7 @@
 // record, as it states its public zone: the Organization XRD cannot default a suborg's
 // zone by its name, so the XRD's own rules refuse any other value. This check mirrors
 // them for kore validate, while the platform-hostname-ownership flag is on.
-// ADR: 0042
+// Docs: docs/decisions/0042-organization-domains-by-delegation.md
 
 import { featureEnabled, platformHostnameOwnershipFlag } from "./features.js";
 import { internalDomainOf, platformPlan } from "./platform-domain.js";

@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import { findRoot } from "../../src/config/index.js";
 
-// ADR: 0137
+// Docs: docs/decisions/0137-the-postgresql-composition-becomes-a-chart-that-takes-database-routes-behind-database-routes.md
 // Helpers for the PostgreSQL chart specs: render the chart with helm, and run one
 // composition step's Go template against a synthetic observed composite, as
 // function-go-templating does.

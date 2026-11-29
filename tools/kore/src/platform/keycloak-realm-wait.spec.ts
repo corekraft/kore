@@ -14,7 +14,7 @@ vi.mock("./readiness-poll.js", async (importOriginal) => ({
   pollUntil: vi.fn(),
 }));
 
-// ADR: 0113
+// Docs: docs/decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md
 
 const repository = fakeRepository();
 const discovery =

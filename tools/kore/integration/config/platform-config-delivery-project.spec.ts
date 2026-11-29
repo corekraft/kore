@@ -15,7 +15,7 @@ import {
   type Resource,
 } from "../platform-config-delivery-resources-support.js";
 
-// ADR: 0043 (the AppProject admits only what the handed-over releases render)
+// Docs: docs/decisions/0043-platform-configuration-through-argo-cd.md (the AppProject admits only what the handed-over releases render)
 
 const group = (resource: Pick<Resource, "group" | "kind">) =>
   `${resource.group}/${resource.kind}`;

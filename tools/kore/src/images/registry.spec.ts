@@ -1,4 +1,4 @@
-// ADR: 0058
+// Docs: docs/decisions/0058-registry-transport-tls.md
 import { spawn } from "node:child_process";
 import { connect } from "node:tls";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";

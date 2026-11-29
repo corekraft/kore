@@ -1,5 +1,4 @@
-// ADR: 0161
-// ADR: 0162
+// Docs: docs/decisions/0161-cert-manager-solves-dns-01-through-cloudflare-and-issues-per-suborg-wildcards-behind-acme-dns01.md, docs/decisions/0162-external-dns-publishes-route-records-for-the-external-gateway-behind-external-dns.md
 import { acmeDns01HelmArgs } from "./acme-dns01.js";
 import { externalDnsHelmArgs } from "./external-dns.js";
 import type { Environment } from "./types.js";

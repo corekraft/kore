@@ -14,7 +14,7 @@ import {
   withQos,
 } from "./data-path-qos-support.js";
 
-// ADR: 0152
+// Docs: docs/decisions/0152-one-node-capacity-is-a-declared-budget-that-quotas-enforce-and-memory-favours-the-cluster.md
 // Issue 1593: with data-path-guaranteed-qos on, the gateway proxy, platform DNS and the registry (both
 // containers) request exactly their limits, so each pod is Guaranteed. Off, each keeps the sizes it renders
 // today. The policy controller is checked by its opt-in upstream spec, which pulls the pinned chart.

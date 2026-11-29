@@ -1,4 +1,4 @@
-// ADR: 0165
+// Docs: docs/decisions/0165-a-suborg-is-the-namespace-quota-and-trust-boundary-of-its-services.md
 import { readdir, readFile } from "node:fs/promises";
 import { beforeEach, expect, test, vi } from "vitest";
 import {

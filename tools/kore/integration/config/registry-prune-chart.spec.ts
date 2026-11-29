@@ -8,7 +8,7 @@ import {
   registryPruneFlag,
 } from "../../src/config/index.js";
 
-// ADR: 0094
+// Docs: docs/decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md
 
 async function read(path: string): Promise<string> {
   return await readFile(join(await findRoot(), path), "utf8");

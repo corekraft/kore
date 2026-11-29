@@ -1,4 +1,4 @@
-// ADR: 0140
+// Docs: docs/decisions/0140-otlp-is-routed-by-name-to-the-standard-collector-receiver-behind-otlp-route.md
 import { beforeEach, expect, test, vi } from "vitest";
 import { featureEnabled } from "./features.js";
 import { fakeEnvironment } from "./config-support.js";

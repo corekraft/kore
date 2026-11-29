@@ -2,7 +2,7 @@ import { RegistryPruneError } from "./registry-prune-error.js";
 import type { RegistryAdmin } from "./registry-prune.js";
 import { registryRequest, type RegistryResponse } from "./registry-https.js";
 
-// ADR: 0094
+// Docs: docs/decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md
 
 const accept =
   "application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json";

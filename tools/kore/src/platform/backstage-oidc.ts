@@ -3,8 +3,8 @@ import type { Repository } from "../config/index.js";
 import { withSecretsRedacted } from "../images/index.js";
 import type { Runner } from "../runtime/index.js";
 
-// ADR: 0034 (stream-only Secrets)
-// ADR: 0111
+// Docs: docs/decisions/0034-registry-authentication-and-authorization.md (stream-only Secrets)
+// Docs: docs/decisions/0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md
 
 const namespace = "backstage";
 const keycloakNamespace = "keycloak";

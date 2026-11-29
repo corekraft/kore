@@ -3,7 +3,7 @@
 // reserved set is built from the namespaces the catalog installs, so a namespace added
 // to the catalog is reserved with no change here; default, internal, www and reference
 // are reserved beside them, and kube- and kore- are reserved as prefixes.
-// ADR: 0165
+// Docs: docs/decisions/0165-a-suborg-is-the-namespace-quota-and-trust-boundary-of-its-services.md
 
 import { featureEnabled, suborgSecretStoreFlag } from "./features.js";
 import type { Environment } from "./types.js";

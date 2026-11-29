@@ -1,4 +1,4 @@
-// ADR: 0063
+// Docs: docs/decisions/0063-lifecycle-resume-and-release-only-app-up.md
 import { beforeEach, expect, test, vi } from "vitest";
 import { retainedResources } from "../cluster/index.js";
 import { recoverRelease } from "../platform/index.js";

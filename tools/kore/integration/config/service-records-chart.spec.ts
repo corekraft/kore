@@ -6,8 +6,8 @@ import { test } from "vitest";
 import { findRoot, loadServiceRegistrations } from "../../src/config/index.js";
 import { dir, fixture, record, release } from "./app-records-support.js";
 
-// ADR: 0166
-// ADR: 0114
+// Docs: docs/decisions/0166-an-app-is-a-service-with-a-two-file-record-in-kore-and-its-source-in-its-own-repository.md
+// Docs: docs/decisions/0114-give-the-platform-organization-default-dashboards-notify-only-alerts-and-default-retention.md
 
 // The service list the chart is handed follows the record move (ADR 0166): the
 // legacy registrations and this environment's spec files, validated by kore validate

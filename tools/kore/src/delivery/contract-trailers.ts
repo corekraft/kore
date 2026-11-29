@@ -1,4 +1,4 @@
-// ADR: 0171
+// Docs: docs/decisions/0171-app-migrations-run-before-the-rollout-expand-first-and-contract-after-the-soak.md
 // A contract release names its kind, the release it was last used in and its soak window in git
 // trailers on the head commit, beside Safety-pattern. A trailer needs no new file and no new input,
 // and a data contract's flags manifest must stay unchanged, so the declaration cannot live there.

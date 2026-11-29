@@ -10,9 +10,9 @@ import type { Runner } from "../runtime/index.js";
 import { defaultRealm, KeycloakTestUsers } from "./keycloak-test-user.js";
 import { signInProgram, type SignInPaths } from "./signin-program.js";
 
-// ADR: 0111
-// ADR: 0113
-// ADR: 0034 (stream-only Secrets)
+// Docs: docs/decisions/0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md
+// Docs: docs/decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md
+// Docs: docs/decisions/0034-registry-authentication-and-authorization.md (stream-only Secrets)
 
 export interface SignInAssertion {
   name: string;

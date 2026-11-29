@@ -1,4 +1,4 @@
-// ADR: 0034
+// Docs: docs/decisions/0034-registry-authentication-and-authorization.md
 import { chmod, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

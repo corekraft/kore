@@ -12,7 +12,7 @@ import {
 } from "../src/testing/index.js";
 import type { CommandContext } from "../src/testing/index.js";
 
-// ADR: 0072
+// Docs: docs/decisions/0072-constraint-promotion-procedure.md
 const roots: string[] = [];
 
 beforeEach(() => {

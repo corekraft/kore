@@ -1,4 +1,4 @@
-// ADR: 0153
+// Docs: docs/decisions/0153-rollback-goes-through-the-release-owner-and-host-maintenance-never-drains.md
 //
 // The pure half of the in-place k3s restart drill (golden-path-k3s-restart.live.spec.ts):
 // which context the restart may reach, what the pods and the node look like

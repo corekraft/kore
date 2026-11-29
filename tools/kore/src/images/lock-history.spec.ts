@@ -4,7 +4,7 @@ import type { Runner } from "../runtime/index.js";
 import { asFake } from "./images-support.js";
 import { readRevertRecord } from "./lock-digests.js";
 
-// ADR: 0153
+// Docs: docs/decisions/0153-rollback-goes-through-the-release-owner-and-host-maintenance-never-drains.md
 
 const repository = asFake<Repository>({ root: "/repo" });
 const digest = (letter: string): string => `sha256:${letter.repeat(64)}`;

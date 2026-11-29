@@ -4,7 +4,7 @@ import { delimiter, join } from "node:path";
 import type { RegistryCredential } from "./registry-auth.js";
 import { registryHead, type RegistryHead } from "./registry-https.js";
 
-// ADR: 0034
+// Docs: docs/decisions/0034-registry-authentication-and-authorization.md
 
 export interface RegistryClient {
   /** The host[:port] host-side callers dial: the registry's name, or the tailnet forward (ADR 0143). */

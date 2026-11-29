@@ -6,7 +6,7 @@ import {
 } from "../config/index.js";
 import { RegistryPruneError } from "./registry-prune-error.js";
 
-// ADR: 0094
+// Docs: docs/decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md
 
 /** kore's per-run tag. The `kore-src-*` source tags and `kore-local` are never candidates. */
 const runTag = /^kore-local-[0-9a-f]{12}$/;

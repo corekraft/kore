@@ -1,4 +1,4 @@
-// ADR: 0139
+// Docs: docs/decisions/0139-each-database-gets-a-tls-route-in-its-own-namespace-for-postgres-17-and-18-behind-database-routes.md
 import { expect, test } from "vitest";
 import { fakeEnvironment } from "./config-support.js";
 import { platformHelmArgs } from "./platform-domain.js";

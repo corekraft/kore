@@ -4,8 +4,8 @@ import { join } from "node:path";
 import { test } from "vitest";
 import { findRoot } from "../../src/config/index.js";
 
-// ADR: 0151
-// ADR: 0156
+// Docs: docs/decisions/0151-host-and-k3s-changes-follow-the-same-safety-patterns-and-run-in-a-maintenance-window.md
+// and docs/decisions/0156-the-box-is-rebuilt-from-git-ghcr-and-backups-under-a-recovery-hold.md
 // The flag's own proofs (off, on, the unparseable version) are in vps-k3s-upgrade-window-flag.spec.ts.
 
 async function readRoot(path: string): Promise<string> {

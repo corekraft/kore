@@ -1,6 +1,6 @@
 import type { FlagEntry, FlagKind, FlagManifest, Repository } from "./types.js";
 
-// ADR: 0148
+// Docs: docs/decisions/0148-a-flag-manifest-declares-each-flags-kind-environments-and-prerequisites.md
 
 /** The manifest's path, read by `loadRepository` and named in every flag error. */
 export const flagManifestPath = "infra/catalog/flags.yaml";

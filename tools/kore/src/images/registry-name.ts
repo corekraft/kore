@@ -10,7 +10,7 @@ import { registryNamespace } from "./registry-auth.js";
 import { registryRequest } from "./registry-https.js";
 import { loadRegistryCa } from "./registry-tls.js";
 
-// ADR: 0132
+// Docs: docs/decisions/0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md
 
 /** The error a TLS client raises when the certificate does not carry the name it dialed. */
 const missingNameCode = "ERR_TLS_CERT_ALTNAME_INVALID";

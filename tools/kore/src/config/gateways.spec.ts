@@ -1,4 +1,4 @@
-// ADR: 0042
+// Docs: docs/decisions/0042-organization-domains-by-delegation.md
 import { expect, test, vi } from "vitest";
 import { fakeEnvironment, malformed } from "./config-support.js";
 import { featureEnabled, serviceListenerSetsFlag } from "./features.js";

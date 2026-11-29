@@ -1,4 +1,4 @@
-// ADR: 0089
+// Docs: docs/decisions/0089-declarative-probe-patches-through-a-helm-post-renderer.md
 import type { Component } from "./types.js";
 
 export const probeNames = ["livenessProbe", "readinessProbe", "startupProbe"];

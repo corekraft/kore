@@ -3,7 +3,7 @@
 // model's reserved suborg names (ADR 0165) cannot drift apart: a catalog namespace
 // added without a line here fails validation. Pure checks; readReservedHostnames reads
 // the two files and nothing else.
-// ADR: 0159
+// Docs: docs/decisions/0159-services-attach-to-the-platform-gateways-through-listener-sets-and-hostname-claims.md
 
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";

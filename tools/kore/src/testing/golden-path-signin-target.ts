@@ -2,7 +2,7 @@ import { platformPlan, type Environment } from "../config/index.js";
 import type { SignInPaths } from "./signin-program.js";
 import type { SignInTarget } from "./signin-check.js";
 
-// ADR: 0042
+// Docs: docs/decisions/0042-organization-domains-by-delegation.md
 // Docs: infra/plans/15-next-horizon.md (Step 7, the golden-path sign-in)
 
 /**

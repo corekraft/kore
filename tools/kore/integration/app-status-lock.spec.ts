@@ -1,4 +1,4 @@
-// ADR: 0015
+// Docs: docs/decisions/0015-local-signed-image-delivery.md
 // Real files, real units: app status reads the committed image lock, and the
 // local source-build lock when one exists. The unit spec (app/app.spec.ts)
 // covers the status fields with the lock mocked.

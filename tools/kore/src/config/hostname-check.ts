@@ -2,7 +2,7 @@
 // and its coverage of the app model's reserved suborg names, the domains in force and
 // the Gateway facts, the suborgs and the services' claims. Then it applies the rules
 // (hostname-claims.ts). Read-only: it reads the working tree and contacts no cluster.
-// ADR: 0159
+// Docs: docs/decisions/0159-services-attach-to-the-platform-gateways-through-listener-sets-and-hostname-claims.md
 
 import {
   hostnameClaimErrors,

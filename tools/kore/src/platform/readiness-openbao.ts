@@ -1,8 +1,8 @@
 import type { Runner } from "../runtime/index.js";
 import { pollUntil } from "./readiness-poll.js";
 
-// ADR: 0167
-// ADR: 0168
+// Docs: docs/decisions/0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md
+// Docs: docs/decisions/0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md
 
 /** The OpenBao StatefulSet the openbao component declares; its single pod is openbao-0. */
 const RESOURCE = "statefulset/openbao";

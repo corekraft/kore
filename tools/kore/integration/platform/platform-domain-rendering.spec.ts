@@ -30,7 +30,7 @@ import { escapeRegExp, localPlatform } from "../local-platform-support.js";
 
 const platform = await localPlatform();
 
-// ADR: 0042
+// Docs: docs/decisions/0042-organization-domains-by-delegation.md
 // The platform domain is written once, in the environment's platform field.
 // These specs render the real charts to prove every copy follows it, and that
 // every route host on the platform Gateway has a listener hostname that serves

@@ -11,7 +11,7 @@ import {
 } from "../../src/config/index.js";
 import { escapeRegExp, localPlatform } from "../local-platform-support.js";
 
-// ADR: 0111
+// Docs: docs/decisions/0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md
 // The Kore-built image is the chart's Backstage (issue 1708); the chart's other
 // behaviour is in platform-backstage-chart.spec.ts.
 

@@ -1,4 +1,4 @@
-// ADR: 0137
+// Docs: docs/decisions/0137-the-postgresql-composition-becomes-a-chart-that-takes-database-routes-behind-database-routes.md
 
 /**
  * The charts whose closed schemas name no feature flag and whose templates

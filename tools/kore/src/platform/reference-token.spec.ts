@@ -3,7 +3,7 @@ import { CommandError } from "../runtime/index.js";
 import { readReferenceApiToken } from "./reference-token.js";
 import { fakeRepository, fakeRunner } from "./platform-support.js";
 
-// ADR: 0073
+// Docs: docs/decisions/0073-digest-required-admission.md
 // The live smoke spec obtains the API token from the cluster Secret, never
 // from .kore/. These fast tests fake the runner; no Secret value is printed.
 

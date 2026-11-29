@@ -12,7 +12,7 @@ import { localPlatform } from "../local-platform-support.js";
 
 const platform = await localPlatform();
 
-// ADR: 0043 (environment values)
+// Docs: docs/decisions/0043-platform-configuration-through-argo-cd.md (environment values)
 
 type Gateway = {
   hostname?: string;

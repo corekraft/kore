@@ -9,7 +9,7 @@ import { localPlatform } from "../local-platform-support.js";
 
 const platform = await localPlatform();
 
-// ADR: 0058
+// Docs: docs/decisions/0058-registry-transport-tls.md
 
 const ca = "/tmp/kore-registry-x/ca.crt";
 const image = {

@@ -15,8 +15,8 @@ import {
 } from "../../src/config/index.js";
 import { withGatewayFlagsOff } from "../../src/testing/index.js";
 
-// ADR: 0114
-// ADR: 0177
+// Docs: docs/decisions/0114-give-the-platform-organization-default-dashboards-notify-only-alerts-and-default-retention.md
+// Docs: docs/decisions/0177-service-alert-rules-are-grafana-managed-rules-over-the-prometheus-datasource.md
 
 const run = promisify(execFile);
 const chartPath = "infra/charts/service-observability";

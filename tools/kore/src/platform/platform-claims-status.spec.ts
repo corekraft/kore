@@ -1,4 +1,4 @@
-// ADR: 0042
+// Docs: docs/decisions/0042-organization-domains-by-delegation.md
 import { beforeEach, expect, test, vi } from "vitest";
 import { featureEnabled, type Repository } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";

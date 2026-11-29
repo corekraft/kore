@@ -11,7 +11,7 @@ import {
   withFlagOff,
 } from "./platform-backstage-support.js";
 
-// ADR: 0111
+// Docs: docs/decisions/0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md
 
 const platform = await localPlatform();
 

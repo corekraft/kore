@@ -2,7 +2,7 @@
 // file with the release file beside it, by service name. Read-only: it reads the
 // working tree and contacts no cluster. A file that fails to parse is passed on as
 // no manifest; the record check (app-records.ts) is the one that reports it.
-// ADR: 0166
+// Docs: docs/decisions/0166-an-app-is-a-service-with-a-two-file-record-in-kore-and-its-source-in-its-own-repository.md
 
 import { readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";

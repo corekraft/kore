@@ -6,8 +6,8 @@ import { promisify } from "node:util";
 import { expect, test } from "vitest";
 import { findRoot } from "../../src/config/index.js";
 
-// ADR: 0166
-// ADR: 0172
+// Docs: docs/decisions/0166-an-app-is-a-service-with-a-two-file-record-in-kore-and-its-source-in-its-own-repository.md
+// Docs: docs/decisions/0172-the-platform-bumps-the-app-record-and-the-judge-merges-it-dark.md
 // While app-delivery is on, the golden-path ApplicationSet gives each Application its
 // release file as an optional values file, and the workload deploys the release's
 // digest for each component that has one. With no release the lock images render as

@@ -16,7 +16,7 @@ import {
   withAbsoluteChart,
 } from "../../src/platform/index.js";
 
-// ADR: 0042
+// Docs: docs/decisions/0042-organization-domains-by-delegation.md
 // The Organization API owns the zone the hostname-ownership constraint reads
 // (issue 1331). The zone is rendered into the XRD only behind the
 // platform-hostname-ownership flag, which is off, so the flag off renders what

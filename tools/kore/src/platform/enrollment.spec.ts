@@ -14,7 +14,7 @@ vi.mock("./image-inventory.js", () => ({
   enrollmentLabel: "policy.sigstore.dev/include",
 }));
 
-// ADR: 0056
+// Docs: docs/decisions/0056-platform-image-inventory.md
 // Enforce environments label catalog namespaces; audit ones never do.
 
 interface Existing {
@@ -209,7 +209,7 @@ test("a mesh label kore applied is released once its component is no longer mesh
   expect(released!.args).toContain("--field-manager=kore-mesh-enrollment");
 });
 
-// ADR: 0134
+// Docs: docs/decisions/0134-the-shared-gateway-admits-routes-only-from-platform-labelled-namespaces.md
 // A platform namespace holding a route for the shared Gateway carries the label
 // the Gateway's listeners select on, only while platform-shared-gateway is on.
 
@@ -286,7 +286,7 @@ test("a shared Gateway label kore applied is released once the flag is off again
   );
 });
 
-// ADR: 0132
+// Docs: docs/decisions/0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md
 // A component whose route renders only under its own flag (the registry's
 // passthrough route, registry-by-name) is labelled only while that flag is on
 // as well, so the flag off changes no namespace.

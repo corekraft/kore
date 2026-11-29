@@ -7,7 +7,7 @@ import {
 } from "../../src/config/index.js";
 import { render } from "./gateway-service-support.js";
 
-// ADR: 0154
+// Docs: docs/decisions/0154-workloads-run-two-replicas-roll-out-one-surge-pod-at-a-time-and-keep-a-disruption-budget.md
 // The shared gateway proxy gets the app defaults behind gateway-proxy-defaults:
 // two replicas, one surge pod with no unavailable, the readiness gate's
 // minReadySeconds and progressDeadlineSeconds, and a PodDisruptionBudget. Off,

@@ -1,4 +1,4 @@
-// ADR: 0042
+// Docs: docs/decisions/0042-organization-domains-by-delegation.md
 import { expect, test } from "vitest";
 import { platformClaimErrors } from "./platform-claims.js";
 

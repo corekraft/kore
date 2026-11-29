@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { test } from "vitest";
 import { findRoot } from "../../src/config/index.js";
 
-// ADR: 0116
+// Docs: docs/decisions/0116-application-runtime-images-are-distroless-builder-stages-can-be-anything.md
 // The kore-backup image (issue 1639): built, signed and locked by the release
 // workflow like the Backstage image, with its own lock and no deployment.
 

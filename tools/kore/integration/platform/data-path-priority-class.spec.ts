@@ -20,7 +20,7 @@ import {
   type PodSpec,
 } from "./data-path-qos-support.js";
 
-// ADR: 0152
+// Docs: docs/decisions/0152-one-node-capacity-is-a-declared-budget-that-quotas-enforce-and-memory-favours-the-cluster.md
 // Issue 1531: with data-path-priority-class on, one kore-owned PriorityClass below the built-in system classes
 // is created once, by the registry release, and the gateway proxy, platform DNS, the policy controller and the
 // registry name it. Off, nothing is rendered and no pod names a class. Apps keep the default class.

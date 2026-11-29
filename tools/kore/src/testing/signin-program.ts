@@ -1,7 +1,7 @@
 import { chromiumProgram } from "./chromium-program.js";
 
-// ADR: 0111
-// ADR: 0113
+// Docs: docs/decisions/0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md
+// Docs: docs/decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md
 
 /** Where a target's sign-in starts, is called and is refused, relative to its host. */
 export interface SignInPaths {

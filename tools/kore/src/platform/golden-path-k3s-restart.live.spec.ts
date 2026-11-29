@@ -41,7 +41,7 @@ import { rolloutDrill } from "./golden-path-rollout-support.js";
 import { HostConditions } from "./ingress-host.js";
 import { loadArgs, type LoadTarget } from "./route-load.js";
 
-// ADR: 0153
+// Docs: docs/decisions/0153-rollback-goes-through-the-release-owner-and-host-maintenance-never-drains.md
 // Docs: infra/plans/13-agentgateway-ingress.md#golden-path-route-set
 // Live: kore-vps, the golden-path example delivered through Argo CD and the shared
 // Gateway's proxy running. The coordinator runs it on kore-vps on an idle host, ONE

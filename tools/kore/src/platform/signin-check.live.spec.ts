@@ -3,7 +3,7 @@ import test from "node:test";
 import { live, setup } from "./identity-live.js";
 import { checkSignIn } from "../testing/index.js";
 
-// ADR: 0113
+// Docs: docs/decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md
 // Live and opt-in; see identity-live.ts. Run: npm run test:live:signin
 // Creates a throwaway operators-group user for the run and removes it, on success and failure.
 // Prints the assertions as one JSON line, which holds no credential or alert address.

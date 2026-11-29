@@ -7,7 +7,7 @@ import {
 } from "../../src/config/index.js";
 
 // Issue: #1516 (node disk and volume fill, notify-only, and the free-space series for the activation floor)
-// ADR: 0114
+// Docs: docs/decisions/0114-give-the-platform-organization-default-dashboards-notify-only-alerts-and-default-retention.md
 
 // The disk rules sit behind one feature flag, declared false in every overlay. The flag
 // gates four things: the vps Prometheus values layer that loads the rule file and mounts

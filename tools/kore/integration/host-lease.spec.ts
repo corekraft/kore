@@ -9,7 +9,7 @@ import {
   withHostLease,
 } from "../src/runtime/index.js";
 
-// ADR: 0094
+// Docs: docs/decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md
 
 // The barrel does not export the lock's inherited-token variable, so the name is spelled here.
 const HELD_LOCK_ENV = "KORE_HELD_ENVIRONMENT_LOCK";

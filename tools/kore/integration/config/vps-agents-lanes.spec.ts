@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { test } from "vitest";
 import { findRoot } from "../../src/config/index.js";
 
-// ADR: 0141
+// Docs: docs/decisions/0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md
 // The lane protocol these files serve: docs/agents/lanes.md (#2371).
 
 async function readRoot(path: string): Promise<string> {

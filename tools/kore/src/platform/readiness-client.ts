@@ -1,7 +1,7 @@
 import type { Runner } from "../runtime/index.js";
 import { pollUntil } from "./readiness-poll.js";
 
-// ADR: 0113
+// Docs: docs/decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md
 
 /** The Backstage client the platform-backstage chart declares (ADR 0113, issue 1730). */
 const CLIENT = "client.openidclient.keycloak.m.crossplane.io/backstage";

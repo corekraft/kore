@@ -1,7 +1,7 @@
 import type { Repository } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 
-// ADR: 0007
+// Docs: docs/decisions/0007-workload-identity-and-layered-authorization.md
 // A throwaway in-mesh client for the opt-in live reference spec. It runs the
 // application's own signed image (a catalog-approved, digest-qualified image
 // that admission already accepts) under a chosen ServiceAccount and reports

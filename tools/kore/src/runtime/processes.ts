@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 
-// ADR: 0083
+// Docs: docs/decisions/0083-k3d-publishes-through-the-node-containerd-client.md
 
 export interface ProcessEntry {
   pid: number;

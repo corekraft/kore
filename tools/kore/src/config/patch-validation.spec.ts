@@ -1,4 +1,4 @@
-// ADR: 0089
+// Docs: docs/decisions/0089-declarative-probe-patches-through-a-helm-post-renderer.md
 import { expect, test } from "vitest";
 import { fakeComponent, malformed } from "./config-support.js";
 import { componentPatchErrors } from "./patch-validation.js";

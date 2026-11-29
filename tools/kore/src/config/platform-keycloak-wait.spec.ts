@@ -1,4 +1,4 @@
-// ADR: 0111
+// Docs: docs/decisions/0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md
 import { expect, test } from "vitest";
 import { fakeEnvironment } from "./config-support.js";
 import { keycloakWaitFlag } from "./features.js";

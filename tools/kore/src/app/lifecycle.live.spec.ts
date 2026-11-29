@@ -9,7 +9,7 @@ import { recoverRelease } from "../platform/index.js";
 import { ProcessRunner, liveEnvironment } from "../runtime/index.js";
 import type { Repository } from "../config/index.js";
 
-// ADR: 0063
+// Docs: docs/decisions/0063-lifecycle-resume-and-release-only-app-up.md
 // Live: proves, on a running local profile (after `kore local up`), what the
 // offline fakes cannot: that Helm accepts the recovery steps `recoverRelease`
 // takes for a failed first install and for a canceled upgrade, and that the

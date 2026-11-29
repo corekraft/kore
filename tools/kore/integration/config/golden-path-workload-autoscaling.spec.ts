@@ -6,7 +6,7 @@ import { promisify } from "node:util";
 import { expect, test } from "vitest";
 import { findRoot } from "../../src/config/index.js";
 
-// ADR: 0047
+// Docs: docs/decisions/0047-autoscaling-metrics-server-then-keda.md
 // The golden-path workload chart renders its CPU HorizontalPodAutoscaler only
 // while autoscaling-defaults is on, through the autoscaling.enabled parameter
 // the golden-path ApplicationSet passes.

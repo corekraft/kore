@@ -2,7 +2,7 @@
 // quantity belongs to node-capacity.ts, the one grammar, so it is re-exported here and never
 // parsed twice. A quantity it cannot read is undefined, and the caller names the field: nothing
 // is guessed (ADR 0152).
-// ADR: 0165
+// Docs: docs/decisions/0165-a-suborg-is-the-namespace-quota-and-trust-boundary-of-its-services.md
 
 export { cpuMillis, memoryMiB } from "./node-capacity.js";
 

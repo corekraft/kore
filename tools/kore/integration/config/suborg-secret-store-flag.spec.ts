@@ -10,7 +10,7 @@ import {
 } from "../../src/config/index.js";
 import type { Repository } from "../../src/config/index.js";
 
-// ADR: 0167
+// Docs: docs/decisions/0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md
 // Issue 1555: each suborg gets its own External Secrets ClusterSecretStore, limited by namespace
 // condition to its own namespace. It has its own flag, which needs suborg-tenancy (the suborg
 // namespace the store serves), so the flag stays dark until a recorded live outcome (#1559).

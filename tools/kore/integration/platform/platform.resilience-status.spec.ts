@@ -13,7 +13,7 @@ import {
   healthyClusterOutput,
 } from "../../src/testing/index.js";
 
-// ADR: 0035
+// Docs: docs/decisions/0035-fail-fast-readiness-diagnosis.md
 // Offline proof that a controller outage is reported per component: the broken
 // component reads degraded, every other row stays ready, and status never
 // mutates the cluster (Step 14, "status reports degraded capabilities").

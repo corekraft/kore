@@ -1,4 +1,4 @@
-// ADR: 0159
+// Docs: docs/decisions/0159-services-attach-to-the-platform-gateways-through-listener-sets-and-hostname-claims.md
 import { beforeEach, expect, test, vi } from "vitest";
 import { fakeEnvironment } from "./config-support.js";
 import { gatewayArgs, internalGateway } from "./gateways.js";

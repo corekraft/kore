@@ -1,4 +1,4 @@
-// ADR: 0036
+// Docs: docs/decisions/0036-rollout-feasibility-and-container-smoke.md
 // The opt-in golden-path feasibility eval and its helm render; they need helm and yq. No product path imports this file.
 import { execFile } from "node:child_process";
 import { join } from "node:path";

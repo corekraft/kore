@@ -14,7 +14,7 @@ import {
 import { platformPlan, platformWildcard } from "./platform-domain.js";
 import type { Repository } from "./types.js";
 
-// ADR: 0043 (the handover values)
+// Docs: docs/decisions/0043-platform-configuration-through-argo-cd.md (the handover values)
 
 /** The kore-config-delivery chart's values (infra/charts/platform-config-delivery). */
 export interface ChartDeliveryValues {

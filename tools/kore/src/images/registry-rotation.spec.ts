@@ -1,4 +1,4 @@
-// ADR: 0055
+// Docs: docs/decisions/0055-registry-credential-rotation.md
 import { randomBytes } from "node:crypto";
 import { beforeEach, expect, test, vi } from "vitest";
 import {

@@ -1,4 +1,4 @@
-// ADR: 0147
+// Docs: docs/decisions/0147-vps-v1-is-every-applicable-flag-proven-live-one-per-run-from-release-locks.md
 
 /** One prerequisite a `platform up` preflight found missing, with the step that fixes it. */
 export interface MissingPrerequisite {

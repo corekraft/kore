@@ -6,8 +6,8 @@ import { test } from "vitest";
 import { loadRepository, type Repository } from "../../src/config/index.js";
 import { composeChartDelivery } from "../../src/platform/index.js";
 
-// ADR: 0043 (the handover values)
-// ADR: 0160
+// Docs: docs/decisions/0043-platform-configuration-through-argo-cd.md (the handover values)
+// Docs: docs/decisions/0160-vps-has-an-internal-gateway-on-the-tailnet-and-an-external-gateway-on-public-443.md
 // Issue 1633: the Argo CD-delivered kore-platform-config takes the same external Gateway flag and node port as the Helm path.
 
 /** The releases the delivery hands over, each with a lock entry at its own digest. */

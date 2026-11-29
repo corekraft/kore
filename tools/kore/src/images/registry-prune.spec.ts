@@ -6,7 +6,7 @@ import {
   type RegistryPruneDependencies,
 } from "./registry-prune.js";
 
-// ADR: 0094
+// Docs: docs/decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md
 
 vi.mock("../config/index.js");
 

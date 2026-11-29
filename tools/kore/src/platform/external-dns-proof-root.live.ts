@@ -1,4 +1,4 @@
-// ADR: 0162
+// Docs: docs/decisions/0162-external-dns-publishes-route-records-for-the-external-gateway-behind-external-dns.md
 // The throwaway copy the external-dns proof converges from (issue #1617). A detached worktree of HEAD takes
 // the place of the checkout, so the tracked local overlay is never edited: only the copy's environment is.
 import { join } from "node:path";

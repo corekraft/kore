@@ -3,7 +3,7 @@ import { holdsHostLease, type Runner } from "../runtime/index.js";
 import { shellQuote } from "./local-image-args.js";
 import { requireK3d } from "./local-publish.js";
 
-// ADR: 0094
+// Docs: docs/decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md
 
 /** The tags kore builds images under: the per-run tag, and the old shared one. */
 const runTag =

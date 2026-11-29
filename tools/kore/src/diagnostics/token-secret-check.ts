@@ -6,7 +6,7 @@ import {
 } from "../security/index.js";
 import type { Check } from "./doctor.js";
 
-// ADR: 0163
+// Docs: docs/decisions/0163-one-cloudflare-zone-holds-the-platform-domain-opentofu-owns-fixed-records-and-external-dns-owns-route-records.md
 
 function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);

@@ -11,7 +11,7 @@ import type { Runner } from "../runtime/index.js";
 import { proofManifests } from "./gateway-proof.js";
 import type { Json, ProofOptions } from "./gateway-proof.js";
 
-// ADR: 0013
+// Docs: docs/decisions/0013-local-tls-before-gateway.md
 // Live-only helpers for gateway.live.spec.ts. Nothing here reads or
 // prints a Secret value.
 

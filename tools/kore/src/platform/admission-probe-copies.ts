@@ -15,7 +15,7 @@ import {
 } from "../images/index.js";
 import type { Runner } from "../runtime/index.js";
 
-// ADR: 0028
+// Docs: docs/decisions/0028-image-trust-authority.md
 // Probe images for the opt-in live admission specs: throwaway copies pushed to
 // a repository no application uses.
 

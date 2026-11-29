@@ -2,7 +2,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Repository } from "./types.js";
 
-// ADR: 0059
+// Docs: docs/decisions/0059-identity-policy-evidence.md
 export const constraintsDir = "infra/policies/gatekeeper/constraints";
 export const promotionsDir = "infra/policies/gatekeeper/promotions";
 const actions = ["dryrun", "warn", "deny"] as const;

@@ -8,7 +8,7 @@ import {
   renderStep,
 } from "./platform.postgresql-chart-support.js";
 
-// ADR: 0139
+// Docs: docs/decisions/0139-each-database-gets-a-tls-route-in-its-own-namespace-for-postgres-17-and-18-behind-database-routes.md
 // With database-routes on, a database's TLS route is ready only once the observed
 // route has Accepted and ResolvedRefs True for the shared Gateway (issue 1472). A
 // route the Gateway refused stays unready, and the claim projects the reason.

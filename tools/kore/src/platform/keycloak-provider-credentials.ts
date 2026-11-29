@@ -3,8 +3,8 @@ import { withSecretsRedacted } from "../images/index.js";
 import type { Runner } from "../runtime/index.js";
 import { keycloakAdminUser } from "./keycloak-support.js";
 
-// ADR: 0034 (stream-only Secrets)
-// ADR: 0113
+// Docs: docs/decisions/0034-registry-authentication-and-authorization.md (stream-only Secrets)
+// Docs: docs/decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md
 
 const namespace = "crossplane-system";
 const secretName = "keycloak-provider-credentials";

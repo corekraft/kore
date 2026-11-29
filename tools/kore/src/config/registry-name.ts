@@ -3,7 +3,7 @@ import { featureEnabled, registryByNameFlag } from "./features.js";
 import { platformPlan } from "./platform-domain.js";
 import type { Environment } from "./types.js";
 
-// ADR: 0132
+// Docs: docs/decisions/0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md
 
 /**
  * The registry's name under the platform organization,

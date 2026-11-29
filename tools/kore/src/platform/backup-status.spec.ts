@@ -11,8 +11,7 @@ vi.mock("../cluster/index.js");
 vi.mock("../ops/index.js");
 vi.mock("./probe.js");
 
-// Docs: docs/operations/backups.md
-// ADR: 0074
+// Docs: docs/operations/backups.md, docs/decisions/0074-backup-freshness-row.md
 
 type Recovery = Awaited<ReturnType<typeof loadRecovery>>;
 

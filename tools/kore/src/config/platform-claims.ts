@@ -1,4 +1,4 @@
-// ADR: 0042
+// Docs: docs/decisions/0042-organization-domains-by-delegation.md
 // Offline mirror of the Organization and Service XRD schemas in
 // infra/charts/platform-apis. The chart stays the runtime owner; the
 // integration test in integration/config fails when the two drift apart. That

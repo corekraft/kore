@@ -5,8 +5,8 @@ import { promisify } from "node:util";
 import { expect, test } from "vitest";
 import { findRoot } from "../../src/config/index.js";
 
-// ADR: 0171
-// ADR: 0024
+// Docs: docs/decisions/0171-app-migrations-run-before-the-rollout-expand-first-and-contract-after-the-soak.md
+// Docs: docs/decisions/0024-reference-app-database-access.md
 // Issue #1570. With migration.enabled the golden-path workload renders a PreSync hook: a Job
 // that runs the migrate command from the BFF image the workload deploys, as the DDL credential
 // (#1584), with its own ServiceAccount, a deadline and the hardened security context. Argo CD

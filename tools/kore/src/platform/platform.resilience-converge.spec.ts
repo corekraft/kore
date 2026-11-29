@@ -5,7 +5,7 @@ import { CommandError, type Runner, type RunResult } from "../runtime/index.js";
 import { reconcileComponent } from "./reconcile.js";
 import { healthyClusterOutput } from "../testing/index.js";
 
-// ADR: 0004
+// Docs: docs/decisions/0004-fail-closed-application-admission-gate.md
 // Offline proof that a reconciliation interrupted at any component converges on
 // the next run with no manual cluster patching (Step 14, "recoverable failures
 // converge"). The fake cluster fails one Helm upgrade once; the rerun must

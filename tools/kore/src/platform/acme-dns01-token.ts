@@ -5,7 +5,7 @@ import {
   cloudflareTokenSecretName,
 } from "../security/index.js";
 
-// ADR: 0161
+// Docs: docs/decisions/0161-cert-manager-solves-dns-01-through-cloudflare-and-issues-per-suborg-wildcards-behind-acme-dns01.md
 
 /** The catalog component whose chart renders the acme-dns01 issuers (infra/catalog/components.yaml). */
 const issuerComponent = "kore-local-tls";

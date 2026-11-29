@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { flagEntry, loadRepository } from "../../src/config/index.js";
 
-// ADR: 0171
+// Docs: docs/decisions/0171-app-migrations-run-before-the-rollout-expand-first-and-contract-after-the-soak.md
 // The database-role-split flag is registered in every overlay and off in every one: it turns on only
 // through `harness flag activate`, after a recorded live outcome (AGENTS.md, It just works).
 

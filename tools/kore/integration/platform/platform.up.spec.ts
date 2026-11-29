@@ -1,4 +1,4 @@
-// ADR: 0104
+// Docs: docs/decisions/0104-integration-specs-may-stub-a-domain-s-own-cluster-facing-modules.md
 // Stubs (ADR 0104) the platform's own modules that talk to the cluster:
 // ./enrollment.js (namespace labels; covered in enrollment.spec.ts and
 // platform.enrollment-order.spec.ts), ./admission-gate.js (gate open and close;

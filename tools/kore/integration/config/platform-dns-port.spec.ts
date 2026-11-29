@@ -11,7 +11,7 @@ import {
   validateRepository,
 } from "../../src/config/index.js";
 
-// ADR: 0132
+// Docs: docs/decisions/0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md
 
 const run = promisify(execFile);
 const dnsPort = 1053;

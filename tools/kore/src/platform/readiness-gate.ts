@@ -16,7 +16,7 @@ import {
 } from "./readiness-manifest.js";
 import { imageInventoryStatusName, platformStatus } from "./status.js";
 
-// ADR: 0067
+// Docs: docs/decisions/0067-platform-readiness-manifest-and-evidence.md
 
 /**
  * Opens the gate only when the readiness manifest passes in this run (ADR

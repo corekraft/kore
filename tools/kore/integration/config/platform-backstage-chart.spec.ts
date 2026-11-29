@@ -22,7 +22,7 @@ import {
 const platform = await localPlatform();
 const domain = escapeRegExp(platform.domain);
 
-// ADR: 0111
+// Docs: docs/decisions/0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md
 
 async function render(environment: string): Promise<string> {
   return renderWith(await withFlagOff(environment));

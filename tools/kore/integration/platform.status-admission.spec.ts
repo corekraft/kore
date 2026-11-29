@@ -16,7 +16,7 @@ import { loadRepository } from "../src/config/index.js";
 import type { Runner } from "../src/runtime/index.js";
 import { platformStatus } from "../src/platform/index.js";
 
-// ADR: 0035
+// Docs: docs/decisions/0035-fail-fast-readiness-diagnosis.md
 // Registry or verifier unavailability is reported as degraded, naming the cause.
 
 const deployed = JSON.stringify({ info: { status: "deployed" } });

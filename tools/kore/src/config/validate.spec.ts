@@ -1,4 +1,4 @@
-// ADR: 0028 (validation before any cluster is touched)
+// Docs: docs/decisions/0028-image-trust-authority.md (validation before any cluster is touched)
 import { beforeEach, expect, test, vi } from "vitest";
 import { catalogErrors } from "./catalog-errors.js";
 import { k3dErrors } from "./k3d-errors.js";

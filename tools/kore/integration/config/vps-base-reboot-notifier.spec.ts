@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { test } from "vitest";
 import { findRoot } from "../../src/config/index.js";
 
-// ADR: 0153
+// Docs: docs/decisions/0153-rollback-goes-through-the-release-owner-and-host-maintenance-never-drains.md
 // (only the kernel reboot waits; unattended-upgrades never reboots).
 
 async function readRoot(path: string): Promise<string> {

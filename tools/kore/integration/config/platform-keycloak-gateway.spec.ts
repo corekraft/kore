@@ -1,5 +1,5 @@
-// ADR: 0113
-// ADR: 0133
+// Docs: docs/decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md
+// Docs: docs/decisions/0133-the-platform-owns-the-gateway-its-listeners-and-its-certificate-charts-own-routes-only.md
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { join } from "node:path";

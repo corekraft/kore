@@ -5,7 +5,7 @@ import { helmTemplateArgs } from "../../src/platform/index.js";
 import { withAbsoluteChart } from "../../src/testing/index.js";
 import { render } from "./gateway-service-support.js";
 
-// ADR: 0160
+// Docs: docs/decisions/0160-vps-has-an-internal-gateway-on-the-tailnet-and-an-external-gateway-on-public-443.md
 // Spec #1612, issue 1674: one platform-owned AgentgatewayPolicy limits the external Gateway. Its numbers come
 // from the environment's values, never from an app record, and Override keeps any route policy from loosening it.
 

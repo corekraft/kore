@@ -3,8 +3,8 @@
 // warning under 30m) and an optional soak.minRequests (off unless written). The verdict judges only
 // what it is given: the activation time and the observed request count are the platform's soak
 // evidence (#1485), passed in. Pure: the caller reads the record, the clock and the evidence.
-// ADR: 0171
-// ADR: 0166
+// Docs: docs/decisions/0171-app-migrations-run-before-the-rollout-expand-first-and-contract-after-the-soak.md
+// Docs: docs/decisions/0166-an-app-is-a-service-with-a-two-file-record-in-kore-and-its-source-in-its-own-repository.md
 
 /** The soak window a record gets when it writes none (owner decision 5 on #1480). */
 export const defaultSoakDuration = "24h";

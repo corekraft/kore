@@ -1,4 +1,4 @@
-// ADR: 0155
+// Docs: docs/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md
 // Applies the write-only backup credential the backup job holds. Only this one is
 // applied to the cluster: the read and delete credentials stay on the controller.
 // Dark-launched behind database-backups, so with the flag off nothing is read.

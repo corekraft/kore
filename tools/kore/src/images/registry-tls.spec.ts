@@ -1,4 +1,4 @@
-// ADR: 0058
+// Docs: docs/decisions/0058-registry-transport-tls.md
 import { beforeEach, expect, test, vi } from "vitest";
 import { k3dTrustDirectory, writeK3dRegistryCa } from "./k3d-registry-trust.js";
 import { fakeRepository, fakeRunner } from "./images-support.js";

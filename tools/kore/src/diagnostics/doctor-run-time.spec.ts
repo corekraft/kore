@@ -1,4 +1,4 @@
-// ADR: 0164
+// Docs: docs/decisions/0164-the-platform-domain-is-a-run-time-value-and-the-repository-holds-a-placeholder.md
 import { expect, test, vi } from "vitest";
 import { doctor } from "./doctor.js";
 import { fakeRepository, fakeRunner } from "./diagnostics-support.js";

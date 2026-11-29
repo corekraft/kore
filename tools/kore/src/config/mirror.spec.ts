@@ -1,4 +1,4 @@
-// ADR: 0044
+// Docs: docs/decisions/0044-managed-platform-images-from-the-mirror.md
 import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";

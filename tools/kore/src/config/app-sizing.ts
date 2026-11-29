@@ -5,8 +5,8 @@
 // same sums the verdict judges. The sum of the suborg quotas against the environment's committed
 // share is capacityFit's (capacity-fit.ts); this module does not repeat it. Pure: the caller reads
 // the record and its suborg and passes them in.
-// ADR: 0152
-// ADR: 0165
+// Docs: docs/decisions/0152-one-node-capacity-is-a-declared-budget-that-quotas-enforce-and-memory-favours-the-cluster.md
+// Docs: docs/decisions/0165-a-suborg-is-the-namespace-quota-and-trust-boundary-of-its-services.md
 
 import { cpuMillis, formatCpu, formatMemory, memoryMiB } from "./quantity.js";
 

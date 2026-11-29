@@ -1,4 +1,4 @@
-// ADR: 0155
+// Docs: docs/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md
 // The backup credential documents: sops Secrets that hold one S3 access key. The
 // write-only one is applied to the cluster for the job; the read and delete ones are
 // read only by the controller and never applied. Parsing refuses a document that is

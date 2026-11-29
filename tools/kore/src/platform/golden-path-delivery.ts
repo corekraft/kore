@@ -13,7 +13,7 @@ import {
 import type { Runner } from "../runtime/index.js";
 import { git, koreRepositoryURL } from "./kore-repository.js";
 
-// ADR: 0043 (the handover values)
+// Docs: docs/decisions/0043-platform-configuration-through-argo-cd.md (the handover values)
 
 export const goldenPathDeliveryRelease = "kore-golden-path-delivery";
 const images = ["static-frontend", "kotlin-bff"] as const;

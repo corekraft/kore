@@ -1,4 +1,4 @@
-// ADR: 0012
+// Docs: docs/decisions/0012-environment-overlays-hold-provider-specifics.md
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { beforeEach, expect, test, vi } from "vitest";

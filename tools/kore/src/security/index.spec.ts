@@ -1,4 +1,4 @@
-// ADR: 0009
+// Docs: docs/decisions/0009-encrypted-secrets-through-external-secrets.md
 import { expect, test, vi } from "vitest";
 import * as security from "./index.js";
 import { syncLocalSecrets } from "./secrets.js";

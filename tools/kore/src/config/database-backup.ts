@@ -3,7 +3,7 @@
 // declared disposable, and with no backup target in the overlay to hold it. Pure: the
 // caller reads the record and says whether the overlay declares a target. The public
 // surface of this domain exports backedUpDatabases, the one source later tickets read.
-// ADR: 0155
+// Docs: docs/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md
 
 /** A database entry of a service spec: the fields its PostgreSQL claim is rendered from, and the opt-in. */
 export interface DatabaseEntry {

@@ -13,7 +13,7 @@ import {
   type Repository,
 } from "../../src/config/index.js";
 
-// ADR: 0059
+// Docs: docs/decisions/0059-identity-policy-evidence.md
 const now = new Date("2026-11-08T12:00:00Z");
 const temporary: string[] = [];
 

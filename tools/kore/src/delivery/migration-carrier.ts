@@ -1,4 +1,4 @@
-// ADR: 0171
+// Docs: docs/decisions/0171-app-migrations-run-before-the-rollout-expand-first-and-contract-after-the-soak.md
 // The migration checks of one image. Only the carrier, the image that owns the migrations, reads
 // them and runs the N-1 check; every other image attests the empty plan and reads nothing here.
 import type { AppSource } from "./app-source.js";

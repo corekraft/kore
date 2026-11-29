@@ -1,4 +1,4 @@
-// ADR: 0155
+// Docs: docs/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md
 // The retention rule the controller prune applies: the newest 14 daily backups per
 // database prefix are kept, and every older one is selected. Pure; it deletes nothing.
 

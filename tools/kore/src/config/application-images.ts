@@ -4,7 +4,7 @@
 // digests, whose Rego policy admits a signature only from the record's repository.
 // This module turns the records into the chart's applicationImages value and names
 // what kore validate refuses before any cluster. Pure: the reader passes the records in.
-// ADR: 0166
+// Docs: docs/decisions/0166-an-app-is-a-service-with-a-two-file-record-in-kore-and-its-source-in-its-own-repository.md
 
 import { featureEnabled, suborgImagePolicyFlag } from "./features.js";
 import type { ApplicationImage, Repository } from "./types.js";

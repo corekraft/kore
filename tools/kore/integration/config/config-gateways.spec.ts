@@ -1,4 +1,4 @@
-// ADR: 0042
+// Docs: docs/decisions/0042-organization-domains-by-delegation.md
 // Spec #1612: the environment declares an internal Gateway and an optional external one.
 import assert from "node:assert/strict";
 import { test } from "vitest";

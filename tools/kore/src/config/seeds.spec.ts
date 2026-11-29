@@ -1,4 +1,4 @@
-// ADR: 0033 (ADR 0033, seeds and evidence)
+// Docs: docs/decisions/0033-platform-image-mirror.md (ADR 0033, seeds and evidence)
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { beforeEach, expect, test, vi } from "vitest";

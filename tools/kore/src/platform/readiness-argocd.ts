@@ -10,7 +10,7 @@ import {
 } from "../runtime/index.js";
 import { pollUntil } from "./readiness-poll.js";
 
-// ADR: 0043
+// Docs: docs/decisions/0043-platform-configuration-through-argo-cd.md
 
 /** The release that starts after the delivery and serves the Keycloak the golden-path sign-in needs. */
 export const platformKeycloakRelease = "kore-platform-keycloak";

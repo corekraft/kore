@@ -2,7 +2,7 @@ import { mkdir, rename, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
-// ADR: 0084
+// Docs: docs/decisions/0084-k3d-registry-trust-through-a-mounted-ca-directory.md
 
 /** Where the public CA is mounted inside every k3d node. */
 export const nodeCaDirectory = "/etc/kore/registry-ca";

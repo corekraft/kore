@@ -1,4 +1,4 @@
-// ADR: 0104
+// Docs: docs/decisions/0104-integration-specs-may-stub-a-domain-s-own-cluster-facing-modules.md
 // Stubs (ADR 0104) the platform's own ./enrollment.js (namespace labels; covered
 // in enrollment.spec.ts) and ./admission-gate.js (gate open and close; covered in
 // platform.admission-gate.spec.ts). It also stubs the images and security

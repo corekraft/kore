@@ -14,7 +14,7 @@ import { localPlatform } from "../local-platform-support.js";
 
 const platform = await localPlatform();
 
-// ADR: 0043
+// Docs: docs/decisions/0043-platform-configuration-through-argo-cd.md
 
 const run = promisify(execFile);
 const frontend = `ghcr.io/corekraft/kore/static-frontend-template@sha256:${"a".repeat(64)}`;

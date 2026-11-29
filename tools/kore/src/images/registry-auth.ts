@@ -2,7 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { registryPlan, type Repository } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 
-// ADR: 0034
+// Docs: docs/decisions/0034-registry-authentication-and-authorization.md
 
 export const registryNamespace = "kore-registry";
 export const registryCredentialsSecret = "oci-registry-credentials";

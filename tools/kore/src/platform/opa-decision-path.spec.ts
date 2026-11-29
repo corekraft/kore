@@ -5,7 +5,7 @@ import { test } from "vitest";
 import { findRoot } from "../config/index.js";
 import { decisionLogArguments } from "./identity-live.js";
 
-// ADR: 0066
+// Docs: docs/decisions/0066-opa-receives-peer-identity-via-xfcc.md
 const read = async (path: string): Promise<string> =>
   readFile(join(await findRoot(), path), "utf8");
 

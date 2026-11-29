@@ -1,4 +1,4 @@
-// ADR: 0058
+// Docs: docs/decisions/0058-registry-transport-tls.md
 import { expect, test, vi } from "vitest";
 import { registryPlan } from "../config/index.js";
 import { asFake, fakeRepository, fakeRunner } from "./images-support.js";

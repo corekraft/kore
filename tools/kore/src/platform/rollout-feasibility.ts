@@ -1,4 +1,4 @@
-// ADR: 0036
+// Docs: docs/decisions/0036-rollout-feasibility-and-container-smoke.md
 
 /**
  * Offline checks that a rendered workload can roll out, and a node can drain,

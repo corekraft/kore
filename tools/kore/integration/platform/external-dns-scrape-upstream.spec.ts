@@ -3,7 +3,7 @@ import { test } from "vitest";
 import { loadRepository } from "../../src/config/index.js";
 import { renderChart, yamlDocuments } from "../../src/testing/index.js";
 
-// ADR: 0162
+// Docs: docs/decisions/0162-external-dns-publishes-route-records-for-the-external-gateway-behind-external-dns.md
 // Issue: #2027
 
 function isRecord(value: unknown): value is Record<string, unknown> {

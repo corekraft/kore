@@ -11,8 +11,8 @@ import {
   type Repository,
 } from "../../src/config/index.js";
 
-// ADR: 0159
-// ADR: 0161
+// Docs: docs/decisions/0159-services-attach-to-the-platform-gateways-through-listener-sets-and-hostname-claims.md
+// Docs: docs/decisions/0161-cert-manager-solves-dns-01-through-cloudflare-and-issues-per-suborg-wildcards-behind-acme-dns01.md
 // Issue 1634: the Organization composition gates its ListenerSet step on platform-hostname-ownership
 // as well, so service-listener-sets must require it. Turned on without it, the step composes
 // nothing and nothing says why; validation refuses that combination before any mutation instead.

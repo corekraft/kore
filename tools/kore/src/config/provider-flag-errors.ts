@@ -2,7 +2,7 @@ import { acmeDns01Flag, featureEnabled, inClusterCaFlag } from "./features.js";
 import { isLocalProvider } from "./provider.js";
 import type { Environment } from "./types.js";
 
-// ADR: 0148
+// Docs: docs/decisions/0148-a-flag-manifest-declares-each-flags-kind-environments-and-prerequisites.md
 
 /**
  * Errors of a flag turned on for a provider that cannot run it, found before

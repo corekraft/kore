@@ -1,8 +1,7 @@
 // The foreign names that get a certificate of their own, proven over HTTP-01 (ADR 0157, issue 1678).
 // A name a service claims on the external Gateway under a domain the platform does not own is
 // one name, one Certificate; it never takes a wildcard, and it never takes a credential, since
-// the platform holds none for a zone it does not control.
-// ADR: 0161
+// the platform holds none for a zone it does not control. Docs: docs/decisions/0161-cert-manager-solves-dns-01-through-cloudflare-and-issues-per-suborg-wildcards-behind-acme-dns01.md
 // Only kore reads the spec files here; validation refuses a malformed name before any mutation.
 
 import { createHash } from "node:crypto";

@@ -4,8 +4,8 @@ import { join } from "node:path";
 import { test } from "vitest";
 import { componentValues, loadRepository } from "../../src/config/index.js";
 
-// ADR: 0114
-// ADR: 0128
+// Docs: docs/decisions/0114-give-the-platform-organization-default-dashboards-notify-only-alerts-and-default-retention.md
+// Docs: docs/decisions/0128-forward-fired-service-alerts-from-the-metrics-store-to-grafana-s-alert-manager.md
 // Issue: #1513 (vps observability stack: scrape, rules, Loki, Grafana datasources, retention)
 
 type Json = Record<string, any>; // oxlint-disable-line typescript/no-explicit-any

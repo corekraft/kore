@@ -10,7 +10,7 @@ import {
 } from "../../src/config/index.js";
 import type { Repository } from "../../src/config/index.js";
 
-// ADR: 0028 (exit criterion: unsigned
+// Docs: docs/decisions/0028-image-trust-authority.md (exit criterion: unsigned
 // and unauthorized-identity images are rejected)
 
 const run = promisify(execFile);

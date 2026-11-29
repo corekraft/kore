@@ -12,7 +12,7 @@ import {
   readinessFailureSummary,
 } from "../../src/platform/index.js";
 
-// ADR: 0067
+// Docs: docs/decisions/0067-platform-readiness-manifest-and-evidence.md
 
 const when = new Date("2026-11-08T12:00:00.000Z");
 

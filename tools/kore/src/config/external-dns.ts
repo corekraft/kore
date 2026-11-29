@@ -1,4 +1,4 @@
-// ADR: 0162
+// Docs: docs/decisions/0162-external-dns-publishes-route-records-for-the-external-gateway-behind-external-dns.md
 import { externalDnsFlag, featureEnabled } from "./features.js";
 import { isLocalProvider } from "./provider.js";
 import { runTimeDomain, platformDomainVariable } from "./run-time-domain.js";

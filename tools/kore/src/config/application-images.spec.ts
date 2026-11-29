@@ -1,4 +1,4 @@
-// ADR: 0166
+// Docs: docs/decisions/0166-an-app-is-a-service-with-a-two-file-record-in-kore-and-its-source-in-its-own-repository.md
 import { beforeEach, expect, test, vi } from "vitest";
 import {
   applicationImageArgs,

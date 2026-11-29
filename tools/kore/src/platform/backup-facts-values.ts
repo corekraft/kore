@@ -2,7 +2,7 @@
 // and each service's has-data fact, given to the chart on both the Helm path and the Argo
 // path. Only kore-platform-config takes them, and only while they are loaded, which is
 // only while database-backups is on; any other state hands the chart nothing new.
-// ADR: 0155
+// Docs: docs/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md
 
 import type { Component, Repository } from "../config/index.js";
 

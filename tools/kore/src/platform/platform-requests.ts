@@ -3,7 +3,7 @@
 // committed share is taken (config/capacity-fit.ts). Read-only: it renders charts and reads no
 // cluster. A release it cannot render offline, or a pod it cannot size, is named as missing, so
 // the budget is never judged on a guess.
-// ADR: 0152
+// Docs: docs/decisions/0152-one-node-capacity-is-a-declared-budget-that-quotas-enforce-and-memory-favours-the-cluster.md
 
 import {
   type Amount,

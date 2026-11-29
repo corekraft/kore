@@ -1,4 +1,4 @@
-// ADR: 0152
+// Docs: docs/decisions/0152-one-node-capacity-is-a-declared-budget-that-quotas-enforce-and-memory-favours-the-cluster.md
 // The memory eviction floor is read through node-capacity.ts, the one quantity grammar, and checked there.
 import type { Environment } from "./types.js";
 

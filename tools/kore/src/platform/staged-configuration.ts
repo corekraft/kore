@@ -7,7 +7,7 @@ import type { Runner } from "../runtime/index.js";
 import { reconcileConfiguration } from "./reconcile.js";
 import { prepareConfigurationRelease } from "./release-prerequisites.js";
 
-// ADR: 0113
+// Docs: docs/decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md
 
 /**
  * Reconciles the enabled releases that start after the Argo CD delivery, in

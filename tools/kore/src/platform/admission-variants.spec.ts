@@ -5,7 +5,7 @@ import {
   tagOnlyReference,
 } from "./admission-probe.js";
 
-// ADR: 0028
+// Docs: docs/decisions/0028-image-trust-authority.md
 // Reference variants of a signed image for the opt-in live admission specs.
 
 const hex = "c".repeat(63);

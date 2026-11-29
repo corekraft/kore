@@ -1,4 +1,4 @@
-// ADR: 0059
+// Docs: docs/decisions/0059-identity-policy-evidence.md
 import { expect, test, vi } from "vitest";
 import { fakeRepository } from "./config-support.js";
 import { imageTrustErrors } from "./image-trust.js";

@@ -17,7 +17,7 @@ import {
   verifiedRegistryAddress,
 } from "./registry-service.js";
 
-// ADR: 0034
+// Docs: docs/decisions/0034-registry-authentication-and-authorization.md
 
 const manifestAccept =
   "application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json";

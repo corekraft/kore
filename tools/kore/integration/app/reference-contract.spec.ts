@@ -9,7 +9,7 @@ import { escapeRegExp, localPlatform } from "../local-platform-support.js";
 
 const platform = await localPlatform();
 
-// ADR: 0012
+// Docs: docs/decisions/0012-environment-overlays-hold-provider-specifics.md
 // Offline contract of the reference application charts: what the Step 12
 // smoke and negative tests assume is rendered, proven without a cluster.
 

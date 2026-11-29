@@ -15,7 +15,7 @@ import {
 } from "./registry-auth.js";
 import type { RegistryCredentials } from "./registry-auth.js";
 
-// ADR: 0055
+// Docs: docs/decisions/0055-registry-credential-rotation.md
 
 // The label `kore app up` puts on every namespace it enrolls in image
 // admission (ADR 0032); each such namespace holds a `kore-registry-read` Secret.

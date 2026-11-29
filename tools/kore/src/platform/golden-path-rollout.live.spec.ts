@@ -26,7 +26,7 @@ import {
 import { HostConditions } from "./ingress-host.js";
 import { loadArgs, type LoadTarget } from "./route-load.js";
 
-// ADR: 0154
+// Docs: docs/decisions/0154-workloads-run-two-replicas-roll-out-one-surge-pod-at-a-time-and-keep-a-disruption-budget.md
 // Docs: infra/plans/13-agentgateway-ingress.md#golden-path-route-set
 // Live: the golden-path example delivered through Argo CD, the shared Gateway's
 // proxy running. The coordinator runs it on kore-vps on an idle host, ONE RUN AT A

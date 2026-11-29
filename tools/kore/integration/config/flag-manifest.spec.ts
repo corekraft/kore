@@ -11,7 +11,7 @@ import {
 } from "../../src/config/index.js";
 import type { Repository } from "../../src/config/index.js";
 
-// ADR: 0148
+// Docs: docs/decisions/0148-a-flag-manifest-declares-each-flags-kind-environments-and-prerequisites.md
 
 /** The repository of an environment with its overlay's features replaced, as `kore validate` would load it. */
 async function withFeatures(

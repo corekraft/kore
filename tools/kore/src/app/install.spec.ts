@@ -1,4 +1,4 @@
-// ADR: 0025
+// Docs: docs/decisions/0025-application-namespace-ambient-enrollment.md
 import { access } from "node:fs/promises";
 import { beforeEach, expect, test, vi } from "vitest";
 import {

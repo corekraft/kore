@@ -3,8 +3,8 @@ import { test } from "vitest";
 import { loadRepository } from "../../src/config/index.js";
 import { renderChart } from "../../src/testing/index.js";
 
-// ADR: 0167
-// ADR: 0168
+// Docs: docs/decisions/0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md
+// Docs: docs/decisions/0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md
 // Issue: #1592
 
 const digest =

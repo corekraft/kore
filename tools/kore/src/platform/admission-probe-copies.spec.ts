@@ -1,5 +1,5 @@
 // Docs: infra/plans/14-test-tiers.md#step-2-pilots
-// ADR: 0028
+// Docs: docs/decisions/0028-image-trust-authority.md
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

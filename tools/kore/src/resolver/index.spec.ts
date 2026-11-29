@@ -1,4 +1,4 @@
-// ADR: 0132
+// Docs: docs/decisions/0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md
 import { expect, test, vi } from "vitest";
 import * as resolver from "./index.js";
 import { resolverChecks } from "./checks.js";

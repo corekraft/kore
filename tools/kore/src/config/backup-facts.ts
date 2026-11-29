@@ -2,7 +2,7 @@
 // and, for each service, whether it has data. Pure: the caller reads the overlay and
 // the spec files (backup-facts-load.ts) and passes them in. Read-only; the ConfigMap
 // that carries these facts is rendered by the platform-config chart.
-// ADR: 0155
+// Docs: docs/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md
 
 import { serviceHasData } from "./service-data.js";
 import type { BackupFacts } from "./types.js";

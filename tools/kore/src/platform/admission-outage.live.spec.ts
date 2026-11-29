@@ -16,7 +16,7 @@ import {
 } from "./admission-probe.js";
 import { platformStatus } from "./status.js";
 
-// ADR: 0028
+// Docs: docs/decisions/0028-image-trust-authority.md
 // Live and opt-in: needs a running local profile with the `reference`
 // application up. It scales the registry, then the Policy Controller webhook,
 // to zero and restores each in `finally`.

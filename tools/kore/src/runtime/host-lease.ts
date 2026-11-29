@@ -3,7 +3,7 @@ import { hostRoot } from "./host-locks.js";
 import { readOwner } from "./lock-owner.js";
 import { inheritsLock, withEnvironmentLock, type LockOptions } from "./lock.js";
 
-// ADR: 0002
+// Docs: docs/decisions/0002-tool-responsibility-boundaries.md
 
 /** The lock name of the host lease, beside the per-cluster locks. */
 export const HOST_LEASE = "host-lease";

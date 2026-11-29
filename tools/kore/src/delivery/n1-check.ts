@@ -1,4 +1,4 @@
-// ADR: 0171
+// Docs: docs/decisions/0171-app-migrations-run-before-the-rollout-expand-first-and-contract-after-the-soak.md
 // The N-1 check of a release that adds migrations: the new migrations are applied to a scratch
 // database, and the previous release's suite runs against it. The eval stays offline and read-only
 // because the caller supplies the two executables and the scratch database; the eval creates and

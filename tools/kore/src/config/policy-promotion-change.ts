@@ -11,7 +11,7 @@ import {
 } from "./policy-promotion.js";
 import type { Repository } from "./types.js";
 
-// ADR: 0072
+// Docs: docs/decisions/0072-constraint-promotion-procedure.md
 
 export interface PromotionChange {
   constraint: string;

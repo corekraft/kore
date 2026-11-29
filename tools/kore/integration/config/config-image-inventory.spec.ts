@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { loadRepository, validateRepository } from "../../src/config/index.js";
 
-// ADR: 0056
+// Docs: docs/decisions/0056-platform-image-inventory.md
 
 test("an unknown image inventory mode is rejected before any cluster is touched", async () => {
   const base = await loadRepository("local");

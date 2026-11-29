@@ -8,7 +8,7 @@
 //   KORE_RUN_LIVE=1 KORE_PLATFORM_CHART_LOCK=<platform-charts.lock.json> \
 //     KORE_PLATFORM_TEMPLATE_LOCK=<template-images.lock.json> \
 //     node dist/src/platform/platform-requests.live.js
-// ADR: 0152
+// Docs: docs/decisions/0152-one-node-capacity-is-a-declared-budget-that-quotas-enforce-and-memory-favours-the-cluster.md
 
 import { pathToFileURL } from "node:url";
 import {

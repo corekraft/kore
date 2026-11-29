@@ -6,7 +6,7 @@ import { promisify } from "node:util";
 import { test } from "vitest";
 import { findRoot } from "../../src/config/index.js";
 
-// ADR: 0171
+// Docs: docs/decisions/0171-app-migrations-run-before-the-rollout-expand-first-and-contract-after-the-soak.md
 // With database-role-split on, the reference workload's migration Job connects as the DDL role and
 // its api as the DML role. The frontend never sees a database credential. Each consumer carries the
 // rotation marker of the role it uses, so rotating one role rolls only the consumers that use it.

@@ -2,8 +2,8 @@
 // and the release file (ServiceRelease, written by the platform), per ADR 0166.
 // Pure: the caller reads the files, the chart's schema and the base ref, and passes
 // them in. The record reader is app-records.ts.
-// ADR: 0166
-// ADR: 0169
+// Docs: docs/decisions/0166-an-app-is-a-service-with-a-two-file-record-in-kore-and-its-source-in-its-own-repository.md
+// Docs: docs/decisions/0169-an-app-declares-its-flags-and-the-platform-holds-their-state.md
 
 import { databaseBackupErrors } from "./database-backup.js";
 import {

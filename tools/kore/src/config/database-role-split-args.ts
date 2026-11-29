@@ -1,7 +1,7 @@
 import { databaseRoleSplitFlag, featureEnabled } from "./features.js";
 import type { Environment } from "./types.js";
 
-// ADR: 0171
+// Docs: docs/decisions/0171-app-migrations-run-before-the-rollout-expand-first-and-contract-after-the-soak.md
 
 /**
  * With database-role-split on, the value the PostgreSQL API and its RBAC take to

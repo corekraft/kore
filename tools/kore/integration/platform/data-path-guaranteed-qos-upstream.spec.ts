@@ -12,7 +12,7 @@ import {
   withQos,
 } from "./data-path-qos-support.js";
 
-// ADR: 0152
+// Docs: docs/decisions/0152-one-node-capacity-is-a-declared-budget-that-quotas-enforce-and-memory-favours-the-cluster.md
 // Opt-in: it pulls the pinned policy-controller chart, and fast tests run offline (AGENTS.md).
 // Run with `npm run test:upstream-charts` when bumping policy-controller.
 // Issue 1593: with data-path-guaranteed-qos on, the webhook and the leases-cleanup Job each request their limit.

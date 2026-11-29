@@ -14,7 +14,7 @@ import {
 } from "./signin-check.js";
 
 // Docs: infra/plans/15-next-horizon.md (Step 6, the delivered services in Backstage)
-// ADR: 0180
+// Docs: docs/decisions/0180-backstage-reads-the-argo-cd-view-as-its-own-service-account-gated-by-the-operators-policy.md
 
 const DNS_LABEL = /^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$/;
 

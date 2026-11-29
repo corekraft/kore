@@ -1,4 +1,4 @@
-// ADR: 0162
+// Docs: docs/decisions/0162-external-dns-publishes-route-records-for-the-external-gateway-behind-external-dns.md
 // The pure half of the opt-in local proof of external-dns with the inmemory provider (issue #1617): the
 // throwaway environment, the three test routes, the log check and the outcome arguments. It starts nothing.
 import type { Environment } from "../config/index.js";

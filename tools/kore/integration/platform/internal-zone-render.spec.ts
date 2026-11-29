@@ -8,7 +8,7 @@ import {
   withAbsoluteChart,
 } from "../../src/platform/index.js";
 
-// ADR: 0042
+// Docs: docs/decisions/0042-organization-domains-by-delegation.md
 // Spec #1612, issue #1629: the Organization XRD carries an internal zone beside its
 // zone. The field and its rules are rendered only while platform-hostname-ownership
 // is on, so the flag-off XRD is the one the chart rendered before.

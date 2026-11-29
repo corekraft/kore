@@ -1,4 +1,4 @@
-// ADR: 0132
+// Docs: docs/decisions/0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md
 import { ClusterUnavailableError, k3dClusterInfo } from "../cluster/index.js";
 import { isLocalProvider, platformPlan } from "../config/index.js";
 import type { Environment } from "../config/index.js";

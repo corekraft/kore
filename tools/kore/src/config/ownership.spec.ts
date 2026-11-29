@@ -1,4 +1,4 @@
-// ADR: 0043 (one owner per release)
+// Docs: docs/decisions/0043-platform-configuration-through-argo-cd.md (one owner per release)
 import { beforeEach, expect, test, vi } from "vitest";
 import { enabledComponents, featureEnabled } from "./features.js";
 import { helmInstalledComponents, releaseOwner } from "./ownership.js";

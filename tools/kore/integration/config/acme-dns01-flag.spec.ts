@@ -13,7 +13,7 @@ import {
   type Repository,
 } from "../../src/config/index.js";
 
-// ADR: 0161
+// Docs: docs/decisions/0161-cert-manager-solves-dns-01-through-cloudflare-and-issues-per-suborg-wildcards-behind-acme-dns01.md
 
 const run = promisify(execFile);
 const flag = "acme-dns01";

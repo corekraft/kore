@@ -12,7 +12,7 @@ import {
 import { assertRbac, proveAdmission } from "./gate-live-support.js";
 import { kubectl } from "./gate-live.js";
 
-// ADR: 0067
+// Docs: docs/decisions/0067-platform-readiness-manifest-and-evidence.md
 // Live and opt-in (`npm run test:live:gate`, KORE_RUN_LIVE=1):
 // needs a converged local profile (`kore local up`). It proves, with
 // impersonated non-administrator identities (`kubectl --as`):

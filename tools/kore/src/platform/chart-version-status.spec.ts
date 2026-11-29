@@ -1,4 +1,4 @@
-// ADR: 0150
+// Docs: docs/decisions/0150-platform-releases-reach-vps-by-a-recorded-rollout-and-roll-back-by-revert.md
 import { beforeEach, expect, test, vi } from "vitest";
 import {
   enabledComponents,

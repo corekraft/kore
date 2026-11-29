@@ -13,7 +13,7 @@ import {
 import { errorMessage } from "./probe.js";
 import { platformStatus, type ComponentStatus } from "./status.js";
 
-// ADR: 0057
+// Docs: docs/decisions/0057-runtime-crd-ownership.md
 
 export const crdOwnershipStatusName = "crd-ownership";
 

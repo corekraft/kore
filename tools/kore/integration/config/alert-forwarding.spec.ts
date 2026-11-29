@@ -14,7 +14,7 @@ import {
   withAbsoluteChart,
 } from "../../src/platform/index.js";
 
-// ADR: 0177
+// Docs: docs/decisions/0177-service-alert-rules-are-grafana-managed-rules-over-the-prometheus-datasource.md
 
 const run = promisify(execFile);
 const address = "ops@example.invalid";

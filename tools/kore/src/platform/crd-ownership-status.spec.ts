@@ -23,7 +23,7 @@ vi.mock("./chart-version-status.js");
 vi.mock("./probe.js");
 vi.mock("./status.js");
 
-// ADR: 0057
+// Docs: docs/decisions/0057-runtime-crd-ownership.md
 
 type Run = Runner["run"];
 

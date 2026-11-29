@@ -13,7 +13,7 @@ import { localPlatform } from "../local-platform-support.js";
 
 const platform = await localPlatform();
 
-// ADR: 0013
+// Docs: docs/decisions/0013-local-tls-before-gateway.md
 // The platform-secrets store contract: the store the environment names is the
 // store application charts reference, and the rendered ExternalSecret maps the
 // source property to the target Secret key the workload reads.

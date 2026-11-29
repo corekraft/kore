@@ -1,4 +1,4 @@
-// ADR: 0128
+// Docs: docs/decisions/0128-forward-fired-service-alerts-from-the-metrics-store-to-grafana-s-alert-manager.md
 import { expect, test, vi } from "vitest";
 import type { Runner } from "../runtime/index.js";
 import {

@@ -1,8 +1,8 @@
 import { featureEnabled, platformPortalFlag } from "./features.js";
 import type { Environment, Repository } from "./types.js";
 
-// ADR: 0114
-// ADR: 0034 (stream-only Secrets)
+// Docs: docs/decisions/0114-give-the-platform-organization-default-dashboards-notify-only-alerts-and-default-retention.md
+// Docs: docs/decisions/0034-registry-authentication-and-authorization.md (stream-only Secrets)
 
 /** The Grafana contact point, and the Secret reference its SMTP login comes from. */
 const contactPointName = "kore-platform-email";

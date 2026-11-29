@@ -2,7 +2,7 @@
 // public name and the names that need a claim. Validation reads it, and so do the
 // consumers that name a service's hosts. Pure: it reads no file and no environment,
 // so the caller passes the domains in force.
-// ADR: 0159
+// Docs: docs/decisions/0159-services-attach-to-the-platform-gateways-through-listener-sets-and-hostname-claims.md
 
 /** The placeholder platform domain the repository holds (ADR 0164). */
 export const placeholderPlatformDomain = "kore.internal";

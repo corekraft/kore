@@ -1,4 +1,4 @@
-// ADR: 0043 (immutable, content-addressed charts)
+// Docs: docs/decisions/0043-platform-configuration-through-argo-cd.md (immutable, content-addressed charts)
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { beforeEach, expect, test, vi } from "vitest";
 import { enabledComponents, helmInstalledComponents } from "../config/index.js";

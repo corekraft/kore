@@ -4,7 +4,7 @@ import { expect, test, vi } from "vitest";
 import { asFake } from "./images-support.js";
 import { registryRequest } from "./registry-https.js";
 
-// ADR: 0058
+// Docs: docs/decisions/0058-registry-transport-tls.md
 
 vi.mock("node:https");
 

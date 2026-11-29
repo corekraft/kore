@@ -1,4 +1,4 @@
-// ADR: 0113
+// Docs: docs/decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md
 import { beforeEach, expect, test, vi } from "vitest";
 import { enabledComponents, startsAfterDelivery } from "../config/index.js";
 import { reconcileConfiguration } from "./reconcile.js";

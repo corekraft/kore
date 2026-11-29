@@ -13,7 +13,7 @@ import {
 } from "../../src/testing/index.js";
 import { CommandError, type Runner } from "../../src/runtime/index.js";
 
-// ADR: 0028
+// Docs: docs/decisions/0028-image-trust-authority.md
 // Helpers for the opt-in live admission specs; fast tests fake the runner.
 
 // The name check dials the registry's name, so this spec stubs it: it never

@@ -11,7 +11,7 @@ import {
 import { proveAlertDelivery } from "./alert-delivery.live.js";
 import { renderDelivery, redact } from "./alert-delivery-report.live.js";
 
-// ADR: 0128
+// Docs: docs/decisions/0128-forward-fired-service-alerts-from-the-metrics-store-to-grafana-s-alert-manager.md
 // Docs: infra/plans/15-next-horizon.md (Step 6 item 4: the live delivery proof)
 // Live and opt-in: needs a converged local profile with platform-portal on and the alert address set at
 // run time (KORE_ALERT_EMAIL_ADDRESSES and KORE_ALERT_SMTP_*). It fires the default ServiceUnavailable rule

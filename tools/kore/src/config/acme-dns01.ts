@@ -1,4 +1,4 @@
-// ADR: 0161
+// Docs: docs/decisions/0161-cert-manager-solves-dns-01-through-cloudflare-and-issues-per-suborg-wildcards-behind-acme-dns01.md
 import { acmeDns01Flag, featureEnabled } from "./features.js";
 import { platformDomainVariable, runTimeDomain } from "./run-time-domain.js";
 import type { Environment } from "./types.js";

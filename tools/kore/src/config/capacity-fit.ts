@@ -6,7 +6,7 @@
 // The allowance is a necessary condition: a sum over it cannot fit, whatever else runs. A sum
 // under it fits this bound only, so until the platform's requests are subtracted the verdict
 // says so (platformSubtracted false) and never reads as a full fit.
-// ADR: 0152
+// Docs: docs/decisions/0152-one-node-capacity-is-a-declared-budget-that-quotas-enforce-and-memory-favours-the-cluster.md
 
 import type { NodeBudget } from "./node-capacity.js";
 

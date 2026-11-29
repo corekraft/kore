@@ -1,4 +1,4 @@
-// ADR: 0043 (the handover values)
+// Docs: docs/decisions/0043-platform-configuration-through-argo-cd.md (the handover values)
 import { expect, test } from "vitest";
 import { fakeRepository, fakeRunner } from "./platform-support.js";
 import { koreRepositoryURL } from "./kore-repository.js";

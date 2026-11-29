@@ -1,7 +1,7 @@
 import type { Runner } from "../runtime/index.js";
 import { pollUntil } from "./readiness-poll.js";
 
-// ADR: 0113
+// Docs: docs/decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md
 
 /** The platform Organization the platform-keycloak chart declares (ADR 0113, issue 1318). */
 const ORGANIZATION = "organization.platform.kore.dev/platform";

@@ -11,8 +11,8 @@ import type { RegistryCredential } from "./index.js";
 import { localRegistryReference } from "./registry.js";
 import { loadRegistryCa } from "./registry-tls.js";
 
-// ADR: 0055
-// ADR: 0058
+// Docs: docs/decisions/0055-registry-credential-rotation.md and
+// docs/decisions/0058-registry-transport-tls.md
 // Live: needs a running local profile after `kore local up` (a signed,
 // deployed reference image). Run with KORE_RUN_LIVE=1.
 

@@ -1,4 +1,4 @@
-// ADR: 0171
+// Docs: docs/decisions/0171-app-migrations-run-before-the-rollout-expand-first-and-contract-after-the-soak.md
 import { beforeEach, expect, test, vi } from "vitest";
 import { databaseRoleSplitArgs } from "./database-role-split-args.js";
 import { postgresqlFlagArgs } from "./postgresql-flag-args.js";

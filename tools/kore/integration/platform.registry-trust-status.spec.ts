@@ -4,7 +4,7 @@ import type { Runner } from "../src/runtime/index.js";
 import { registryTlsSecret } from "../src/testing/index.js";
 import { platformStatus } from "../src/platform/index.js";
 
-// ADR: 0058
+// Docs: docs/decisions/0058-registry-transport-tls.md
 
 function runner(caPresent: boolean): Runner {
   return {

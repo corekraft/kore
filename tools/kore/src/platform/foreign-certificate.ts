@@ -1,8 +1,8 @@
 // The readiness of a foreign name's Certificate (ADR 0157, issue 1678): the Certificate is
 // waited on by name, and when it does not become Ready the failure names the cause and the
 // owner's fix, never only a timeout.
-// ADR: 0157
-// ADR: 0160
+// Docs: docs/decisions/0157-a-name-under-another-domain-is-served-after-an-http-01-proof-and-certificates-come-from-acme.md
+// Docs: docs/decisions/0160-vps-has-an-internal-gateway-on-the-tailnet-and-an-external-gateway-on-public-443.md
 
 import {
   foreignCertificateName,

@@ -1,5 +1,5 @@
-// ADR: 0128
-// ADR: 0114
+// Docs: docs/decisions/0128-forward-fired-service-alerts-from-the-metrics-store-to-grafana-s-alert-manager.md
+// Docs: docs/decisions/0114-give-the-platform-organization-default-dashboards-notify-only-alerts-and-default-retention.md
 import { expect, test, vi } from "vitest";
 import {
   inboxFailing,

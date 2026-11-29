@@ -1,4 +1,4 @@
-// ADR: 0161
+// Docs: docs/decisions/0161-cert-manager-solves-dns-01-through-cloudflare-and-issues-per-suborg-wildcards-behind-acme-dns01.md
 import { beforeEach, expect, test, vi } from "vitest";
 import type { Component, Repository } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";

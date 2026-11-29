@@ -1,4 +1,4 @@
-// ADR: 0033
+// Docs: docs/decisions/0033-platform-image-mirror.md
 import { expect, test } from "vitest";
 import { manifestImages } from "./manifest-images.js";
 

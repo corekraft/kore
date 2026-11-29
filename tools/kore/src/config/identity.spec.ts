@@ -1,4 +1,4 @@
-// ADR: 0007
+// Docs: docs/decisions/0007-workload-identity-and-layered-authorization.md
 import { expect, test } from "vitest";
 import { parsePrincipal, spiffeId, spiffePrincipal } from "./identity.js";
 

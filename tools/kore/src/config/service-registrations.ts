@@ -9,9 +9,9 @@ import {
 import { platformPlan } from "./platform-domain.js";
 import type { Environment } from "./types.js";
 
-// ADR: 0115
-// ADR: 0114
-// ADR: 0166
+// Docs: docs/decisions/0115-scope-the-organization-and-service-platform-apis-to-the-cluster.md
+// Docs: docs/decisions/0114-give-the-platform-organization-default-dashboards-notify-only-alerts-and-default-retention.md
+// Docs: docs/decisions/0166-an-app-is-a-service-with-a-two-file-record-in-kore-and-its-source-in-its-own-repository.md
 
 /**
  * The legacy directory, in git, that holds one Service registration per file. It

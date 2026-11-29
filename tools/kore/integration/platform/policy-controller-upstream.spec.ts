@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { test } from "vitest";
 import { loadRepository } from "../../src/config/index.js";
 
-// ADR: 0028 ("Fail closed")
+// Docs: docs/decisions/0028-image-trust-authority.md ("Fail closed")
 // Opt-in: it pulls the pinned chart, and fast tests run offline (AGENTS.md).
 // Run with `npm run test:upstream-charts` when bumping policy-controller.
 

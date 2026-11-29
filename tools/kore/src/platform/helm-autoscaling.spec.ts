@@ -1,4 +1,4 @@
-// ADR: 0047
+// Docs: docs/decisions/0047-autoscaling-metrics-server-then-keda.md
 import { beforeEach, expect, test, vi } from "vitest";
 import { helmUpgradeArgs } from "./helm.js";
 import { configAnswers } from "./helm-support.js";

@@ -13,7 +13,7 @@ import {
 } from "../../src/testing/index.js";
 
 // Docs: infra/plans/2-implementation.md#step-7-bootstrap-registry-image-trust-controllers-and-crd-ownership
-// ADR: 0056
+// Docs: docs/decisions/0056-platform-image-inventory.md
 
 interface PodSpec {
   namespace: string;

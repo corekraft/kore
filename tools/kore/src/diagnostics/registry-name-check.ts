@@ -4,7 +4,7 @@ import { registryNameProblem } from "../images/index.js";
 import type { Runner } from "../runtime/index.js";
 import type { Check } from "./doctor.js";
 
-// ADR: 0132
+// Docs: docs/decisions/0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md
 
 /**
  * Read-only doctor check of the registry's name, only while registry-by-name is

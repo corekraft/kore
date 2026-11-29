@@ -2,7 +2,7 @@
 // it reads the services directory and contacts no cluster. Loaded only while
 // database-backups is on and the overlay declares a backup target, so a flag-off
 // load reads no file.
-// ADR: 0155
+// Docs: docs/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md
 
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";

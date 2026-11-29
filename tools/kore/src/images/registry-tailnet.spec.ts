@@ -1,4 +1,4 @@
-// ADR: 0143
+// Docs: docs/decisions/0143-the-controller-reaches-a-managed-registry-through-a-forward-over-the-tailnet.md
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { featureEnabled, registryPlan } from "../config/index.js";
 import { fakeRepository, fakeRunner } from "./images-support.js";

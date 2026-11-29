@@ -10,7 +10,7 @@ import {
 } from "../../src/config/index.js";
 import { helmTemplateArgs } from "../../src/platform/index.js";
 
-// ADR: 0113
+// Docs: docs/decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md
 
 const run = promisify(execFile);
 

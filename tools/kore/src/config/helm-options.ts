@@ -1,6 +1,6 @@
 import type { Component } from "./types.js";
 
-// ADR: 0137
+// Docs: docs/decisions/0137-the-postgresql-composition-becomes-a-chart-that-takes-database-routes-behind-database-routes.md
 
 /**
  * Whether a release sets helm.takeOwnership without a reason that says what it

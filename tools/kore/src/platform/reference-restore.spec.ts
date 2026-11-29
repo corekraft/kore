@@ -1,4 +1,4 @@
-// ADR: 0028
+// Docs: docs/decisions/0028-image-trust-authority.md
 import { beforeEach, expect, test, vi } from "vitest";
 import type { Repository } from "../config/index.js";
 import {

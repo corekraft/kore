@@ -1,4 +1,4 @@
-// ADR: 0056
+// Docs: docs/decisions/0056-platform-image-inventory.md
 import { beforeEach, expect, test, vi } from "vitest";
 import { approvedImageList } from "../config/index.js";
 import { managedNamespaces } from "./gated-release.js";

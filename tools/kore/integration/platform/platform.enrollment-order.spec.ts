@@ -1,4 +1,4 @@
-// ADR: 0104
+// Docs: docs/decisions/0104-integration-specs-may-stub-a-domain-s-own-cluster-facing-modules.md
 // Stubs (ADR 0104) the platform's own ./reconcile.js, which applies releases to
 // the cluster and records each call in `reconciled`, and ./admission-gate.js
 // (gate open and close; covered in platform.admission-gate.spec.ts). It also
@@ -37,7 +37,7 @@ import { loadRepository } from "../../src/config/index.js";
 import type { Runner } from "../../src/runtime/index.js";
 import { platformUp } from "../../src/platform/index.js";
 
-// ADR: 0056
+// Docs: docs/decisions/0056-platform-image-inventory.md
 // Namespaces are labelled after policy-controller and the image policy are
 // ready, and before the inventory and the gate decision.
 

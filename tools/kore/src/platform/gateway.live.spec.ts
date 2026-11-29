@@ -29,7 +29,7 @@ import {
 import type { ProofOptions } from "./gateway-proof.js";
 import { platformStatus, platformUp } from "./index.js";
 
-// ADR: 0013
+// Docs: docs/decisions/0013-local-tls-before-gateway.md
 // Live: needs a running k3d cluster after `kore local up`; the k3d load balancer
 // answers on the Gateway port with no tunnel process. Creates only a throwaway
 // namespace, removed in `finally`;

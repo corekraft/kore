@@ -5,7 +5,7 @@ import { environmentStatePath } from "../runtime/index.js";
 import { loadImageLock, type ImageLock } from "./image-lock.js";
 import { lockedDigests } from "./lock-digests.js";
 
-// ADR: 0094
+// Docs: docs/decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md
 
 vi.mock("node:fs/promises");
 vi.mock("../runtime/index.js");

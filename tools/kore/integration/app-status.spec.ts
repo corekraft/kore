@@ -1,4 +1,4 @@
-// ADR: 0035
+// Docs: docs/decisions/0035-fail-fast-readiness-diagnosis.md
 // Real units together, no cluster: app status reads the real platform status
 // for the admission components. Only the runner is faked. A new managed
 // workload is denied while the registry or signature verifier is unavailable,

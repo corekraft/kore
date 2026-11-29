@@ -8,8 +8,8 @@ import {
 } from "../../src/config/index.js";
 import { render } from "./gateway-service-support.js";
 
-// ADR: 0160
-// ADR: 0159
+// Docs: docs/decisions/0160-vps-has-an-internal-gateway-on-the-tailnet-and-an-external-gateway-on-public-443.md
+// Docs: docs/decisions/0159-services-attach-to-the-platform-gateways-through-listener-sets-and-hostname-claims.md
 // Spec #1612, issue 1633: the external Gateway and the ListenerSet admission render behind two dark flags.
 
 const externalFlags = [

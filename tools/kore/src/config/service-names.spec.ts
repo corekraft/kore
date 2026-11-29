@@ -1,4 +1,4 @@
-// ADR: 0159
+// Docs: docs/decisions/0159-services-attach-to-the-platform-gateways-through-listener-sets-and-hostname-claims.md
 import { expect, test } from "vitest";
 import { isClaim, serviceNames, suborgZone } from "./service-names.js";
 

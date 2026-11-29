@@ -1,4 +1,4 @@
-// ADR: 0066 (exemption by name)
+// Docs: docs/decisions/0066-opa-receives-peer-identity-via-xfcc.md (exemption by name)
 import type { Component } from "./types.js";
 
 /** The marker for a namespace Kubernetes ships; no catalog component owns it. */

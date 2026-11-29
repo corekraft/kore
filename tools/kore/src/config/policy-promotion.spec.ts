@@ -1,4 +1,4 @@
-// ADR: 0059
+// Docs: docs/decisions/0059-identity-policy-evidence.md
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { beforeEach, expect, test, vi } from "vitest";

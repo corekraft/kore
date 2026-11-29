@@ -9,7 +9,7 @@ import {
 } from "./preflight-message.js";
 import { sopsProblems } from "./preflight-sops.js";
 
-// ADR: 0147
+// Docs: docs/decisions/0147-vps-v1-is-every-applicable-flag-proven-live-one-per-run-from-release-locks.md
 
 /** The one environment whose `platform up` is preflighted (ADR 0147). */
 const preflightedEnvironment = "vps";

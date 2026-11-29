@@ -1,7 +1,7 @@
 import { localCaConfigMap, type Repository } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 
-// ADR: 0132
+// Docs: docs/decisions/0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md
 
 /** `kore trust install` keeps the mkcert root and its key here; only the public certificate is read. */
 const caNamespace = "cert-manager";

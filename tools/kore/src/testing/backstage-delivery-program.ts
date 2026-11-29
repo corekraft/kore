@@ -1,7 +1,7 @@
 import { chromiumProgram } from "./chromium-program.js";
 
-// ADR: 0180
-// ADR: 0113
+// Docs: docs/decisions/0180-backstage-reads-the-argo-cd-view-as-its-own-service-account-gated-by-the-operators-policy.md
+// Docs: docs/decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md
 
 export interface BackstageDeliveryProgramOptions {
   /** Backstage's HTTPS host. */

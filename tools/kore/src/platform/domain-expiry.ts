@@ -1,4 +1,4 @@
-// ADR: 0163
+// Docs: docs/decisions/0163-one-cloudflare-zone-holds-the-platform-domain-opentofu-owns-fixed-records-and-external-dns-owns-route-records.md
 
 /** The notify window: a registration expiring in under this many days is notified (#1622). */
 export const expiryWindowDays = 30;

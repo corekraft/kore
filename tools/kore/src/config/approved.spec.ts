@@ -1,4 +1,4 @@
-// ADR: 0033 (ADR 0033, the approved list)
+// Docs: docs/decisions/0033-platform-image-mirror.md (ADR 0033, the approved list)
 import { beforeEach, expect, test, vi } from "vitest";
 import { approvedImageList, imageListErrors } from "./approved.js";
 import { managedMirrorErrors } from "./mirror.js";

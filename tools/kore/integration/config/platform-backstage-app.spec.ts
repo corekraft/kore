@@ -14,7 +14,7 @@ import { escapeRegExp, localPlatform } from "../local-platform-support.js";
 const platform = await localPlatform();
 const domain = escapeRegExp(platform.domain);
 
-// ADR: 0111
+// Docs: docs/decisions/0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md
 
 const run = promisify(execFile);
 
@@ -58,7 +58,7 @@ test("the app signs in through Keycloak only: no guest provider is configured or
   assert.equal((await source("package.json")).includes("guest"), false);
 });
 
-// ADR: 0180
+// Docs: docs/decisions/0180-backstage-reads-the-argo-cd-view-as-its-own-service-account-gated-by-the-operators-policy.md
 test("the Kubernetes plugin reads as Backstage's service account, with the token from the environment and no OIDC token provider", async () => {
   const config = JSON.parse(await source("app-config.yaml"));
   const [cluster] = config.kubernetes.clusterLocatorMethods[0].clusters;
@@ -137,7 +137,7 @@ test("the Backstage client is a Crossplane-managed Keycloak client in the platfo
   assert.equal(document(rendered, "KeycloakOIDCClient"), "");
 });
 
-// ADR: 0180
+// Docs: docs/decisions/0180-backstage-reads-the-argo-cd-view-as-its-own-service-account-gated-by-the-operators-policy.md
 // In-app sign-in (found live, #1883): the auth backend mints the Backstage
 // identity every API call needs, so the client accepts its callback too.
 test("the Backstage client accepts the sign-in proxy's callback and the auth backend's frame callback, and no other redirect", async () => {

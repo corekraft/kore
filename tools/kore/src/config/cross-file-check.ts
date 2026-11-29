@@ -2,8 +2,8 @@
 // over them (cross-file-rules.ts). Read-only: it reads the working tree and contacts no cluster.
 // A record that is not valid JSON is named by an error here and judged no further; a read failure
 // other than an absent file stops the check. This check judges only what it can read.
-// ADR: 0165
-// ADR: 0166
+// Docs: docs/decisions/0165-a-suborg-is-the-namespace-quota-and-trust-boundary-of-its-services.md
+// Docs: docs/decisions/0166-an-app-is-a-service-with-a-two-file-record-in-kore-and-its-source-in-its-own-repository.md
 
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";

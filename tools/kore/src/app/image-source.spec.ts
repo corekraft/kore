@@ -1,4 +1,4 @@
-// ADR: 0015
+// Docs: docs/decisions/0015-local-signed-image-delivery.md
 import { access } from "node:fs/promises";
 import { join, relative } from "node:path";
 import { beforeEach, expect, test, vi } from "vitest";

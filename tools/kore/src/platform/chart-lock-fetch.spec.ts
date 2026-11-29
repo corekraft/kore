@@ -1,4 +1,4 @@
-// ADR: 0138 (the main chart lock and its artifact)
+// Docs: docs/decisions/0138-publish-signed-configuration-charts-from-main-for-local-proofs.md (the main chart lock and its artifact)
 import { copyFile, mkdtemp, rm } from "node:fs/promises";
 import { beforeEach, expect, test, vi } from "vitest";
 import { CommandError, type Runner } from "../runtime/index.js";

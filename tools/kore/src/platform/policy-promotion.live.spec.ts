@@ -14,7 +14,7 @@ import { live, namespace, read, setup } from "./identity-live.js";
 import { platformUp } from "./index.js";
 import { workloadVerdict } from "./workload-probe.js";
 
-// ADR: 0072
+// Docs: docs/decisions/0072-constraint-promotion-procedure.md
 // Live and opt-in; run: npm run test:live:policy. Needs a converged
 // local profile with the `reference` application up (`kore local up`,
 // `kore app up reference`). It promotes kore-workload-identity through the

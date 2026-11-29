@@ -8,7 +8,7 @@ import {
   renderStep,
 } from "./platform.postgresql-chart-support.js";
 
-// ADR: 0154
+// Docs: docs/decisions/0154-workloads-run-two-replicas-roll-out-one-surge-pod-at-a-time-and-keep-a-disruption-budget.md
 // With postgresql-service-class-instances on, the composed CloudNativePG Cluster takes its
 // instance count and sizing from the claim's serviceClass: standard gets two instances with
 // the disruption budget on, development one with it off; every instance uses switchover and
