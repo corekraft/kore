@@ -176,8 +176,10 @@ Its row in the products table lists the open issues outside the map that are
 plainly its own, so the labelling script gives them its label. A label starts
 nothing: the domain stays dormant, with no lane, until the owner ranks it or
 one of its items (the product ranking, #2223 to #2226). Its first ranked item
-gives it a lane. Until then its items wait, like any unranked item. Specs get
-no label and are not listed.
+gives it a lane. Until then its items wait, like any unranked item. A
+capability request filed against a dormant domain waits the same way, unranked
+like #2037, and its requester stays blocked on it until the owner ranks the
+domain or the request. Specs get no label and are not listed.
 
 These eight were found by grouping the capabilities that the ADRs decide and
 the code implements, never by folder. An ADR named below is evidence for the
@@ -327,7 +329,8 @@ An operator runs one `kore` command that coordinates upstream tools, with
 structured output, pinned contexts, consent before destruction, validation
 before any mutation and actionable errors.
 
-- Evidence: ADRs 0001, 0002, 0012, 0036.
+- Evidence: ADRs 0001, 0002, 0012, 0021 (the portability check, which refines
+  0012), 0036.
 - Next to the 16: each domain owns its own commands; the CLI owns the command
   table, output, contexts, the injectable runner, journals and locks. What the
   commands converge is the catalog engine's.
@@ -347,8 +350,8 @@ the catalog's order and phase, waits on readiness checks that also drive
 status, diagnoses a failure fast and names its cause, and resumes from a
 partial run.
 
-- Evidence: ADRs 0011, 0016, 0021, 0023, 0027, 0035, 0057, 0063, 0065, 0067 (the
-  readiness manifest), 0086, 0088, 0089.
+- Evidence: ADRs 0011, 0016, 0021 (redacting rendered output), 0023, 0027,
+  0035, 0057, 0063, 0065, 0067 (the readiness manifest), 0086, 0088, 0089.
 - Next to the 16: Platform releases owns sizing and the one rollback owner per
   release (ADRs 0150, 0153; #1541, #2122), and the engine applies what it
   decides. Admission policy owns the gate the readiness manifest opens. The
