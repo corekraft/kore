@@ -67,6 +67,19 @@ describe("the writer definition", () => {
     expect(step).toContain("with the Write tool");
   });
 
+  it("tells a writer to pass --run for each check it ran, so pr open writes the Evidence section", () => {
+    const step =
+      writer.split("\n").find((line) => line.startsWith("3. ")) ?? "";
+    expect(step).toContain("--run <command>");
+  });
+
+  it("tells a writer to rerun pr evidence with the same --run commands after each push", () => {
+    expect(writer).toContain(
+      "node skills/bin/harness.mjs pr evidence <pr> --run <command>",
+    );
+    expect(writer).toContain("After each push, rerun");
+  });
+
   it("no longer tells a writer to copy the declaration lines into a gh pr create body by hand", () => {
     expect(writer).not.toContain("yourself");
   });

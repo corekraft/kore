@@ -5,6 +5,7 @@ import {
   digestOf,
   hasDeclaration,
   renderSection,
+  sectionIn,
   spliceSection,
 } from "./section.js";
 
@@ -192,5 +193,56 @@ describe("spliceSection places the section before the declaration", () => {
     expect(spliceSection("Summary only.\n", SECTION)).toEqual({
       error: expect.stringContaining("no Safety pattern line"),
     });
+  });
+});
+
+describe("sectionIn reads the Evidence section a body holds, as spliceSection wrote it", () => {
+  it("reads back exactly the section text, so its digest is the digest the status carries", () => {
+    const body = spliceSection(
+      "Summary.\n\nRefs #5\nSafety pattern: no-behaviour-change\n",
+      SECTION,
+    );
+    if (!("body" in body)) {
+      throw new Error("expected a body");
+    }
+    const read = sectionIn(body.body);
+    expect(read).toBe(SECTION.slice(0, -1));
+    expect(digestOf(read ?? "")).toBe(digestOf(SECTION));
+  });
+
+  it("ends the section before the declaration, so a Refs line above the Safety line is not read into it", () => {
+    const body =
+      "## Evidence\n\nHead: `abc`\n\nSkipped: none.\n\nRefs #5\nSafety pattern: no-behaviour-change\n";
+    expect(sectionIn(body)).toBe(
+      "## Evidence\n\nHead: `abc`\n\nSkipped: none.",
+    );
+  });
+
+  it("reads a body with CRLF line endings the way it reads one with LF", () => {
+    const lf =
+      "Summary.\n\n## Evidence\n\nHead: `abc`\n\nRefs #5\nSafety pattern: x\n";
+    expect(sectionIn(lf.replace(/\n/g, "\r\n"))).toBe(sectionIn(lf));
+  });
+
+  it("changes the digest once a line of the section is edited after the write", () => {
+    const body = spliceSection(
+      "Summary.\n\nSafety pattern: no-behaviour-change\n",
+      SECTION,
+    );
+    if (!("body" in body)) {
+      throw new Error("expected a body");
+    }
+    const edited = body.body.replace("ran", "ran again");
+    expect(digestOf(sectionIn(edited) ?? "")).not.toBe(digestOf(SECTION));
+  });
+
+  it("is undefined when the body holds no Evidence section", () => {
+    expect(
+      sectionIn("Summary.\n\nRefs #5\nSafety pattern: no-behaviour-change\n"),
+    ).toBeUndefined();
+  });
+
+  it("is undefined when the body has no Safety pattern line, so there is no declaration to read it before", () => {
+    expect(sectionIn("## Evidence\n\nHead: `abc`\n")).toBeUndefined();
   });
 });

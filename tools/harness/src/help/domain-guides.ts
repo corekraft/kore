@@ -92,7 +92,7 @@ export const domainGuides: Record<DomainName, DomainGuide> = {
   pr: {
     purpose:
       "Opens a pull request with its declared safety pattern, reads its checks, and says what its writer must fix for the judge's precheck.",
-    flow: "Run pr open to open a PR, pr checks --wait to follow its checks, and pr check to list the failures its writer owns to fix.",
+    flow: "Run pr open with --run to open a PR and write its Evidence section and kore/evidence status, pr checks --wait to follow its checks, and pr check to list the failures its writer owns to fix.",
   },
   ledger: {
     purpose:
@@ -108,7 +108,7 @@ export const domainGuides: Record<DomainName, DomainGuide> = {
   queue: {
     purpose:
       "The work queue: approved ideas and pending judge send-backs, and the escalation that relaunches a writer on a stronger model.",
-    flow: "Run queue next to list what to work on, oldest first (the whole ticket frontier behind tick-ticket-queue); queue escalate --check to count a PR's send-backs and name the writer model; queue escalate to record the escalation at two send-backs.",
+    flow: "Run queue next to list what to work on, oldest first (the whole ticket frontier behind tick-ticket-queue); queue escalate --check to count a PR's send-backs and name the writer model; queue escalate to record the escalation at two send-backs; queue lanes-ready <lane> to list a lane's ready items in priority order.",
   },
   retro: {
     purpose:

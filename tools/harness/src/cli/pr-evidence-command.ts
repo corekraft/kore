@@ -5,7 +5,11 @@ import {
   modeOf,
   type Inventory,
 } from "../guardrail/index.js";
-import { reachesCluster, writeEvidence } from "../evidence/index.js";
+import {
+  reachesCluster,
+  writeEvidence,
+  type EvidenceResult,
+} from "../evidence/index.js";
 import {
   evaluate,
   hostFacts,
@@ -89,38 +93,55 @@ async function refusalsOf(
 }
 
 /**
- * Runs each named command in a clean checkout of the pull request's head, and each named test at
- * its merge base with only the test files applied, then writes the Evidence section (ADR 0195).
- * A refused command or test runs nothing and posts nothing. The exit code counts only the --run
- * commands: a named test is expected to fail at the merge base, and its verdict is in the section.
+ * Runs each named command in a clean checkout of pull request `pr`'s head, and each named test at
+ * its merge base with only the test files applied, then writes the Evidence section (ADR 0195),
+ * and returns the head and each run and test. Refuses before anything runs when there is no
+ * command, or a command or test reaches a cluster or the guard would block it. Prints nothing:
+ * each caller reports the result, so `pr open` can reuse it. A refused command or test runs
+ * nothing and posts nothing. The exit code counts only the --run commands: a named test is
+ * expected to fail at the merge base, and its verdict is in the section.
  */
+export async function writeEvidenceFor(
+  context: CommandContext,
+  pr: number,
+  commands: readonly string[],
+  tests: readonly string[] = [],
+): Promise<EvidenceResult> {
+  const { deps } = context;
+  if (commands.length === 0) {
+    throw new JudgeError(`Missing --run. ${USAGE}`);
+  }
+  const root = await deps.root();
+  const reasons = [
+    ...(await refusalsOf(commands, "command", deps, root)),
+    ...(await refusalsOf(tests, "test", deps, root)),
+  ];
+  if (reasons.length > 0) {
+    throw new JudgeError(
+      `harness pr evidence refuses to run ${commands.length + tests.length} command(s) and test(s), so none ran: ${reasons.join("; ")}. Remove or change those, then rerun.`,
+    );
+  }
+  return writeEvidence(deps.runner, {
+    pr,
+    repo: await repoOf(context),
+    root,
+    commands,
+    tests,
+    sign: (body) => signedBody(deps.env, "pr evidence", withoutSender(body)),
+  });
+}
+
+/** Runs the named commands at the head of the PR and reports each run; a failing run exits 1. */
 export async function prEvidenceRun(context: CommandContext): Promise<number> {
   const { deps, json } = context;
   try {
     const pr = prNumber(context.operand, USAGE);
-    const commands = context.lists?.["run"] ?? [];
-    const tests = context.lists?.["test"] ?? [];
-    if (commands.length === 0) {
-      throw new JudgeError(`Missing --run. ${USAGE}`);
-    }
-    const root = await deps.root();
-    const reasons = [
-      ...(await refusalsOf(commands, "command", deps, root)),
-      ...(await refusalsOf(tests, "test", deps, root)),
-    ];
-    if (reasons.length > 0) {
-      throw new JudgeError(
-        `harness pr evidence refuses to run ${commands.length + tests.length} command(s) and test(s), so none ran: ${reasons.join("; ")}. Remove or change those, then rerun.`,
-      );
-    }
-    const result = await writeEvidence(deps.runner, {
+    const result = await writeEvidenceFor(
+      context,
       pr,
-      repo: await repoOf(context),
-      root,
-      commands,
-      tests,
-      sign: (body) => signedBody(deps.env, "pr evidence", withoutSender(body)),
-    });
+      context.lists?.["run"] ?? [],
+      context.lists?.["test"] ?? [],
+    );
     const failures = result.runs.filter((run) => run.code !== 0).length;
     const proven = result.proof?.runs ?? [];
     deps.stdout(
