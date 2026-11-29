@@ -1,13 +1,20 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { evaluate, type GuardContext } from "../hook/index.js";
-import { writeEvidence } from "../evidence/index.js";
+import { reachesCluster, writeEvidence } from "../evidence/index.js";
 import type { CommandContext } from "../runtime/index.js";
+import { signedBody, withoutSender } from "../sender/index.js";
 import { prEvidenceCommand, prEvidenceRun } from "./pr-evidence-command.js";
 import { repoOf } from "./judge-shared.js";
 
 vi.mock("../evidence/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../evidence/index.js")>()),
+  reachesCluster: vi.fn(),
   writeEvidence: vi.fn(),
+}));
+vi.mock("../sender/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../sender/index.js")>()),
+  signedBody: vi.fn(),
+  withoutSender: vi.fn(),
 }));
 vi.mock("../hook/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../hook/index.js")>()),
@@ -61,6 +68,12 @@ beforeEach(() => {
   vi.clearAllMocks();
   // The guard lets a plain command through unless a test says it blocks.
   vi.mocked(evaluate).mockResolvedValue({ action: "allow" });
+  // No command reaches a cluster unless a test says it does.
+  vi.mocked(reachesCluster).mockReturnValue(false);
+  vi.mocked(withoutSender).mockImplementation((body) => body);
+  vi.mocked(signedBody).mockImplementation((_env, _command, body) => ({
+    body: `sender: the main session (pr evidence)\n${body}`,
+  }));
 });
 
 describe("pr evidence refuses before it runs anything", () => {
@@ -75,8 +88,12 @@ describe("pr evidence refuses before it runs anything", () => {
   });
 
   it("refuses a command that reaches a cluster by its place in the list, not by its text", async () => {
+    vi.mocked(reachesCluster).mockImplementation(
+      (command) => command === "kubectl get pods",
+    );
     const { context, run, stderr } = fixture(["npm test", "kubectl get pods"]);
     expect(await prEvidenceRun(context)).toBe(1);
+    expect(reachesCluster).toHaveBeenCalledWith("kubectl get pods");
     expect(stderr).toHaveBeenCalledWith(
       expect.stringContaining("command 2 reaches a cluster"),
     );
@@ -122,15 +139,23 @@ describe("pr evidence hands the guard and the body the facts they read", () => {
 
   it("signs the body with a sender line for pr evidence, replacing any earlier one", async () => {
     let signed: unknown;
+    vi.mocked(withoutSender).mockReturnValue("Summary.\n");
+    vi.mocked(signedBody).mockReturnValue({ body: "SIGNED BODY" });
     vi.mocked(writeEvidence).mockImplementation((_runner, input) => {
       signed = input.sign("sender: the main session (pr open)\nSummary.\n");
       return Promise.resolve({ head: HEAD, runs: [] });
     });
     const { context } = fixture(["npm test"]);
     expect(await prEvidenceRun(context)).toBe(0);
-    expect(signed).toEqual({
-      body: "sender: the main session (pr evidence)\nSummary.\n",
-    });
+    expect(withoutSender).toHaveBeenCalledWith(
+      "sender: the main session (pr open)\nSummary.\n",
+    );
+    expect(signedBody).toHaveBeenCalledWith(
+      context.deps.env,
+      "pr evidence",
+      "Summary.\n",
+    );
+    expect(signed).toEqual({ body: "SIGNED BODY" });
   });
 });
 

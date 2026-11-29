@@ -1,7 +1,21 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeRunner, type FakeResponse } from "../testing/index.js";
 import { JudgeError } from "../judge/index.js";
 import { BODY_LIMIT, writeEvidence, type EvidenceInput } from "./write.js";
+import { findingMessage, findingsOf, type Finding } from "./scan.js";
+import { hasDeclaration, renderSection, spliceSection } from "./section.js";
+
+vi.mock("./section.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./section.js")>()),
+  renderSection: vi.fn(),
+  hasDeclaration: vi.fn(),
+  spliceSection: vi.fn(),
+}));
+vi.mock("./scan.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./scan.js")>()),
+  findingsOf: vi.fn(),
+  findingMessage: vi.fn(),
+}));
 
 const PR = 2192;
 const HEAD = "0123456789abcdef0123456789abcdef01234567";
@@ -10,6 +24,8 @@ const CHECKOUT = `${ROOT}/.kore/evidence/pr-2192-0123456789ab`;
 const REPO = "corekraft/kore";
 const BODY =
   "Summary of the change.\n\nRefs #2192\nSafety pattern: no-behaviour-change\n";
+const SECTION = "## Evidence (stubbed section)\n";
+const SPLICED = "Summary of the change.\n\n## Evidence\n\nRefs #2192\n";
 // A token-shaped fake, joined at run time so the literal never sits in the repository for the secret scan.
 const RAW = ["ghp", "a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8"].join("_");
 
@@ -37,16 +53,19 @@ const input = (commands: string[]): EvidenceInput => ({
 const callsTo = (runner: FakeRunner, command: string) =>
   runner.calls.filter((call) => call.command === command);
 
-/** The body posted by one run over a body, which is what a rerun reads back. */
-async function runOnce(body: string): Promise<string> {
-  const runner = new FakeRunner([
-    view(body),
-    bash("npm test", { stdout: "ok\n" }),
-  ]);
-  await writeEvidence(runner, input(["npm test"]));
-  const edit = callsTo(runner, "gh").find((call) => call.args[1] === "edit");
-  return edit?.options?.input ?? "";
-}
+const postedBodies = (runner: FakeRunner) =>
+  callsTo(runner, "gh")
+    .filter((call) => call.args[1] === "edit")
+    .map((call) => call.options?.input);
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.mocked(hasDeclaration).mockReturnValue(true);
+  vi.mocked(renderSection).mockReturnValue(SECTION);
+  vi.mocked(spliceSection).mockReturnValue({ body: SPLICED });
+  vi.mocked(findingsOf).mockReturnValue([]);
+  vi.mocked(findingMessage).mockReturnValue("FINDING MESSAGE");
+});
 
 describe("writeEvidence runs each command in a clean checkout of the head", () => {
   it("adds a detached checkout of the head, runs each command there and removes it after", async () => {
@@ -87,8 +106,21 @@ describe("writeEvidence runs each command in a clean checkout of the head", () =
   });
 });
 
-describe("writeEvidence writes one Evidence section into the body", () => {
-  it("posts the body with the section, signed and ending in its Safety pattern line", async () => {
+describe("writeEvidence hands the section and the body to their owners", () => {
+  it("renders the head and the runs into the section, and splices it into the body the PR has", async () => {
+    const runner = new FakeRunner([
+      view(),
+      bash("npm test", { stdout: "ok\n" }),
+    ]);
+    await writeEvidence(runner, input(["npm test"]));
+    expect(vi.mocked(renderSection)).toHaveBeenCalledWith({
+      head: HEAD,
+      runs: [{ command: "npm test", code: 0, output: "ok\n" }],
+    });
+    expect(vi.mocked(spliceSection)).toHaveBeenCalledWith(BODY, SECTION);
+  });
+
+  it("posts the spliced body, signed, to the PR's body by file", async () => {
     const runner = new FakeRunner([
       view(),
       bash("npm test", { stdout: "ok\n" }),
@@ -104,27 +136,16 @@ describe("writeEvidence writes one Evidence section into the body", () => {
       "--body-file",
       "-",
     ]);
-    const posted = edit?.options?.input ?? "";
-    expect(posted.startsWith("sender: the main session (pr evidence)\n")).toBe(
-      true,
-    );
-    expect(posted).toContain(`## Evidence\n\nHead: \`${HEAD}\``);
-    expect(
-      posted.endsWith("Refs #2192\nSafety pattern: no-behaviour-change\n"),
-    ).toBe(true);
+    expect(postedBodies(runner)).toEqual([
+      `sender: the main session (pr evidence)\n${SPLICED}`,
+    ]);
     expect(result).toEqual({
       head: HEAD,
       runs: [{ command: "npm test", code: 0, output: "ok\n" }],
     });
   });
 
-  it("replaces the section on a rerun, never duplicating it", async () => {
-    const first = await runOnce(BODY);
-    const second = await runOnce(first);
-    expect(second.match(/^## Evidence$/gm)).toHaveLength(1);
-  });
-
-  it("keeps a failing command's evidence and reports its exit code", async () => {
+  it("keeps a failing command's evidence, reports its exit code, and still posts", async () => {
     const runner = new FakeRunner([
       view(),
       bash("npm run lint", { stdout: "lint failed\n", code: 1 }),
@@ -133,22 +154,24 @@ describe("writeEvidence writes one Evidence section into the body", () => {
     expect(result.runs).toEqual([
       { command: "npm run lint", code: 1, output: "lint failed\n" },
     ]);
-    expect(callsTo(runner, "gh").some((call) => call.args[1] === "edit")).toBe(
-      true,
-    );
+    expect(vi.mocked(renderSection)).toHaveBeenCalledWith({
+      head: HEAD,
+      runs: [{ command: "npm run lint", code: 1, output: "lint failed\n" }],
+    });
+    expect(postedBodies(runner)).toHaveLength(1);
   });
 });
 
 describe("writeEvidence refuses before running or posting", () => {
   it("refuses a body with no Safety pattern line before any command runs", async () => {
+    vi.mocked(hasDeclaration).mockReturnValue(false);
     const runner = new FakeRunner([view("Summary only.\n")]);
     await expect(writeEvidence(runner, input(["npm test"]))).rejects.toThrow(
       /no Safety pattern line/,
     );
+    expect(vi.mocked(hasDeclaration)).toHaveBeenCalledWith("Summary only.\n");
     expect(callsTo(runner, "bash")).toEqual([]);
-    expect(callsTo(runner, "gh").some((call) => call.args[1] === "edit")).toBe(
-      false,
-    );
+    expect(postedBodies(runner)).toEqual([]);
   });
 
   it("names the gh failure when the PR cannot be read, and runs nothing", async () => {
@@ -181,27 +204,28 @@ describe("writeEvidence refuses before running or posting", () => {
 });
 
 describe("writeEvidence posts nothing it cannot stand behind", () => {
-  it("posts nothing when the secret scan finds a secret, and names the line not the secret", async () => {
+  it("posts nothing when the secret scan finds a secret, and passes the finding's message on", async () => {
+    const finding: Finding = { detector: "Github", raw: RAW };
+    vi.mocked(findingsOf).mockReturnValue([finding]);
     const runner = new FakeRunner([
       view(),
       bash("npm test", { stdout: `token ${RAW}\n` }),
       {
         match: (command) => command === "trufflehog",
-        result: {
-          code: 183,
-          stdout: `${JSON.stringify({ DetectorName: "Github", Raw: RAW })}\n`,
-        },
+        result: { code: 183, stdout: "SCAN OUTPUT\n" },
       },
     ]);
     const failure = await writeEvidence(runner, input(["npm test"])).catch(
       (error: unknown) => error,
     );
     expect(failure).toBeInstanceOf(JudgeError);
-    expect((failure as Error).message).toContain("(Github) at line");
-    expect((failure as Error).message).not.toContain(RAW);
-    expect(callsTo(runner, "gh").some((call) => call.args[1] === "edit")).toBe(
-      false,
+    expect((failure as Error).message).toBe("FINDING MESSAGE");
+    expect(vi.mocked(findingsOf)).toHaveBeenCalledWith("SCAN OUTPUT\n");
+    expect(vi.mocked(findingMessage)).toHaveBeenCalledWith(
+      `sender: the main session (pr evidence)\n${SPLICED}`,
+      finding,
     );
+    expect(postedBodies(runner)).toEqual([]);
   });
 
   it("posts nothing when the scanner cannot run, rather than posting unscanned", async () => {
@@ -216,24 +240,21 @@ describe("writeEvidence posts nothing it cannot stand behind", () => {
     await expect(writeEvidence(runner, input(["npm test"]))).rejects.toThrow(
       /could not scan the body \(exit 127\)/,
     );
-    expect(callsTo(runner, "gh").some((call) => call.args[1] === "edit")).toBe(
-      false,
-    );
+    expect(postedBodies(runner)).toEqual([]);
   });
 
-  it("posts nothing when the body would pass GitHub's limit", async () => {
-    const wide = `${"x".repeat(300)}`;
-    const long = Array.from({ length: 61 }, () => wide).join("\n");
+  it("posts nothing when the body would pass GitHub's limit, and never reaches the scan", async () => {
+    vi.mocked(spliceSection).mockReturnValue({
+      body: "x".repeat(BODY_LIMIT),
+    });
     const runner = new FakeRunner([
       view(),
-      bash("npm test", { stdout: long }),
-      bash("npm run lint", { stdout: long }),
+      bash("npm test", { stdout: "ok\n" }),
     ]);
-    await expect(
-      writeEvidence(runner, input(["npm test", "npm run lint"])),
-    ).rejects.toThrow(`over GitHub's ${BODY_LIMIT}-character limit`);
-    expect(callsTo(runner, "gh").some((call) => call.args[1] === "edit")).toBe(
-      false,
+    await expect(writeEvidence(runner, input(["npm test"]))).rejects.toThrow(
+      `over GitHub's ${BODY_LIMIT}-character limit`,
     );
+    expect(callsTo(runner, "trufflehog")).toEqual([]);
+    expect(postedBodies(runner)).toEqual([]);
   });
 });
