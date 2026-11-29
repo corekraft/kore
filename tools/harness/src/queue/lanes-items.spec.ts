@@ -1,14 +1,24 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { GraphEdge, IssueInput, Ranking } from "../plan/index.js";
 import { itemsOf } from "./lanes-ready.js";
+import { unblockOf } from "./unblock.js";
 
 // The class and score come from the ranking's own rules, which priority.ts specs (ADR 0098): this
-// spec gives them fixed answers, so it tests only what itemsOf does with them.
+// spec gives them fixed answers, so it tests only what itemsOf does with them. The unblock counter
+// is another unit's too, so its dependents are fixed here as well.
 vi.mock("./priority.js", () => ({
   classOf: vi.fn(() => "standard"),
   criticalChainOf: vi.fn(() => new Set<number>()),
   scoreOf: vi.fn(() => 0),
 }));
+vi.mock("./unblock.js", () => ({ unblockOf: vi.fn() }));
+
+beforeEach(() => {
+  vi.mocked(unblockOf).mockReturnValue({
+    dependents: new Set<number>(),
+    ready: new Set<number>(),
+  });
+});
 
 const issue = (
   number: number,
@@ -56,12 +66,21 @@ describe("itemsOf", () => {
   });
 
   it("takes the default priority for an issue bd does not list, and counts the open items it unblocks", () => {
+    const edges: GraphEdge[] = [
+      { blocker: 1, blocked: 2, kind: "needed-to-build", hotFile: false },
+    ];
+    vi.mocked(unblockOf).mockImplementation((number) => ({
+      dependents: new Set(number === 1 ? [2] : []),
+      ready: new Set<number>(),
+    }));
     const items = itemsOf({
       issues: [issue(1), issue(2, { blockedBy: [1] })],
-      edges: [
-        { blocker: 1, blocked: 2, kind: "needed-to-build", hotFile: false },
-      ],
+      edges,
       priorities: new Map(),
+    });
+    expect(unblockOf).toHaveBeenCalledWith(1, {
+      edges,
+      open: new Set([1, 2]),
     });
     expect(items.get(1)).toMatchObject({ priority: 2, unblocks: 1 });
     expect(items.get(2)).toMatchObject({ priority: 2, unblocks: 0 });
