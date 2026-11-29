@@ -3,8 +3,8 @@
 // by roleCoverage in guard-corpus.spec.ts: that check fails in CI when a registry role has no corpus
 // case or a corpus case names a role the registry lacks.
 
-// The researcher and the challenger (#2368) write a decision brief and test one. Neither posts through
-// `harness decision post` yet (#2251, #2252): when it exists, the guard allows that one posting command.
+// The researcher and the challenger (#2368) write a decision brief and test one. Each posts through
+// `harness decision post` (#2251, #2252), the one posting command the guard allows them (guard-role.ts).
 /** Roles that read and report and never write a file. */
 export const READ_ONLY_ROLES = [
   "reader",

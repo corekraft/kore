@@ -47,6 +47,7 @@ const JUDGMENT_MUTATIONS = bash(
   "node skills/bin/harness.mjs flag activate x",
   "node skills/bin/harness.mjs outcome record --idea 1",
   "node skills/bin/harness.mjs decision make --idea 1 --category c --question q --decision d",
+  "node skills/bin/harness.mjs decision post brief",
   "node skills/bin/harness.mjs pr open --title t --pattern p --issue 1 --body b",
   "herdr pane send-text w3:p1 hi",
   "rm -rf docs",

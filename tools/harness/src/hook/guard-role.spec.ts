@@ -4,15 +4,21 @@ import { checkDelivery } from "./guard-role-delivery.js";
 import { checkProtected } from "./guard-role-protected.js";
 import {
   notifiesFinish,
+  notRead,
   readOnly,
+  replNotRead,
   sendsToPane,
   setsEnvironment,
   useNotify,
   writes,
 } from "./guard-role-writes.js";
+import { shellOutsideBodies } from "./guard-heredoc.js";
 import { splitSegments } from "./guard-shell.js";
 import { checkRole } from "./guard-role.js";
 
+// checkRole is the unit: every helper it calls is mocked, so each test asserts what checkRole does
+// with their results (ADR 0098). Each helper's own wording is tested in its own spec.
+vi.mock("./guard-heredoc.js");
 vi.mock("./guard-role-allow.js");
 vi.mock("./guard-role-delivery.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./guard-role-delivery.js")>()),
@@ -22,7 +28,9 @@ vi.mock("./guard-role-protected.js");
 vi.mock("./guard-role-writes.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./guard-role-writes.js")>()),
   notifiesFinish: vi.fn(),
+  notRead: vi.fn(),
   readOnly: vi.fn(),
+  replNotRead: vi.fn(),
   sendsToPane: vi.fn(),
   setsEnvironment: vi.fn(),
   useNotify: vi.fn(),
@@ -53,7 +61,14 @@ const call = (
 const bash = (role: string, command: string) => call(role, "Bash", { command });
 
 beforeEach(() => {
+  vi.mocked(shellOutsideBodies).mockImplementation((command) => command);
   vi.mocked(splitSegments).mockImplementation(splitWords);
+  vi.mocked(notRead).mockImplementation((what) =>
+    hit("role-read-only", `${what} is refused`),
+  );
+  vi.mocked(replNotRead).mockImplementation(() =>
+    hit("role-read-only", "the REPL is refused"),
+  );
   vi.mocked(checkProtected).mockReturnValue(null);
   vi.mocked(checkDelivery).mockReturnValue(null);
   vi.mocked(readMayRun).mockReturnValue(true);
@@ -142,6 +157,29 @@ describe("checkRole: a read-only role's shell", () => {
   });
 });
 
+describe("checkRole: the decision-brief roles may post through decision post", () => {
+  const lastHarnessList = () =>
+    vi.mocked(readMayRun).mock.calls.at(-1)?.[1] ?? [];
+
+  it.each(["researcher", "challenger"])(
+    "lets %s read the decision post command in its harness list",
+    (role) => {
+      bash(role, "node skills/bin/harness.mjs decision post brief");
+
+      expect(lastHarnessList()).toContain("decision post");
+    },
+  );
+
+  it.each(["reader", "principles-review", "judgment"])(
+    "keeps decision post out of %s's harness list",
+    (role) => {
+      bash(role, "node skills/bin/harness.mjs decision post brief");
+
+      expect(lastHarnessList()).not.toContain("decision post");
+    },
+  );
+});
+
 describe("checkRole: a read-only role's allowlist", () => {
   it("refuses a command the read allowlist does not name, for a reader", () => {
     vi.mocked(readMayRun).mockReturnValue(false);
@@ -149,18 +187,17 @@ describe("checkRole: a read-only role's allowlist", () => {
     expect(bash("reader", "curl x")).toMatchObject({ rule: "role-read-only" });
   });
 
-  it("refuses an unlisted read without saying it changes files", () => {
+  it("refuses an unlisted read, handing notRead the command and that it is not known to be read-only", () => {
     vi.mocked(readMayRun).mockReturnValue(false);
 
     expect(bash("reader", "git merge-base a b")).toMatchObject({
       rule: "role-read-only",
-      message: expect.stringContaining(
+      message:
         "`git merge-base a b`, which is not a known read-only command, is refused",
-      ),
     });
-    expect(bash("reader", "git merge-base a b")).toMatchObject({
-      message: expect.not.stringContaining("changes files"),
-    });
+    expect(notRead).toHaveBeenCalledWith(
+      "`git merge-base a b`, which is not a known read-only command,",
+    );
   });
 
   it("gives the reader the read-only harness commands, with none that files or records", () => {

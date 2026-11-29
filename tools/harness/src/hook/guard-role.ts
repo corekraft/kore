@@ -44,6 +44,13 @@ const HARNESS_READS = [
   "session send",
 ];
 
+/**
+ * The decision-brief roles post a brief or a verdict through `harness decision post` (ADR 0191, #2251),
+ * the one posting command they are given; the other read-only roles are not.
+ */
+const DECISION_POSTS = ["decision post"];
+const DECISION_ROLE_SET = new Set<string>(["researcher", "challenger"]);
+
 const finishes = (role: string, segment: readonly string[]): boolean =>
   SPAWNED_ROLE_SET.has(role) && notifiesFinish(segment);
 
@@ -71,9 +78,12 @@ function checkBash(role: string, command: string): Finding {
   if (writer !== undefined) {
     return readOnly(`\`${writer.join(" ")}\``);
   }
+  const harness = DECISION_ROLE_SET.has(role)
+    ? [...HARNESS_READS, ...DECISION_POSTS]
+    : HARNESS_READS;
   const unknown = segments.find(
     (segment) =>
-      !finishes(role, segment) && !readMayRun(segment, HARNESS_READS, HC_READS),
+      !finishes(role, segment) && !readMayRun(segment, harness, HC_READS),
   );
   return unknown === undefined
     ? null
