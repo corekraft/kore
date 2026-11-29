@@ -36,7 +36,8 @@ _Avoid_: Image tag, lock digest
 
 **Delivery pass**:
 One run of the platform's delivery step for one app: poll its repository for a
-candidate, verify it, copy it into the vps registry, open a **Bump**, run the
+candidate, verify it, have Images copy it into the vps registry, open a
+**Bump**, run the
 **Bump checklist**, then watch the deploy.
 _Avoid_: Pipeline run, CD job
 
@@ -65,7 +66,7 @@ _Avoid_: Timeout, soak window
 **Delivery revert**:
 The `git revert` pull request of a **Bump** whose deploy missed its **Revert
 window**. It returns the record to a digest that already ran and was verified,
-and never rolls a migration back.
+and leaves the schema as it is.
 _Avoid_: Rollback, Helm rollback
 
 **Rejected list**:

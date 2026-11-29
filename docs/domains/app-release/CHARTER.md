@@ -54,9 +54,9 @@ blocks #1575.
   behind `app-delivery` as the expand step; #2499 is the contract step that drops
   the fallback after the soak.
 - **Candidate to bump pull request with no human** (#1575). The platform polls
-  each app's repository for a signed candidate, verifies it, copies it by
-  digest into the vps registry, and only then opens a bump pull request from its
-  own identity.
+  each app's repository for a signed candidate and verifies it. It has Images
+  copy it by digest into the vps registry and verify the copy (#2502), and only
+  then opens a bump pull request from its own identity.
 - **The bump checklist merge** (#1576). A bump merges only when every item of
   a fixed checklist passes, with no agent pane and no person. A failure leaves
   the pull request open with the failed item named.
@@ -73,8 +73,9 @@ Each line below is "not today". Each would come as a filed capability
 request, unless it restates a rule cited beside it.
 
 - **Building, evaluating, signing or attesting an image.** App release
-  pipeline does not offer it. Images does, through the platform workflow
-  (#1565), and admission verifies what runs.
+  pipeline does not offer it today; it would come as a filed capability
+  request. Images offers it through the platform workflow (#1565), and this
+  domain consumes its signed candidates.
 - **Deploying by tag.** Never offered: images deploy by signed digest
   ([AGENTS.md](../../../AGENTS.md#platform), Deploy what was verified).
 - **Rolling an app back through Helm.** Not offered: Argo CD is the one owner
@@ -82,13 +83,14 @@ request, unless it restates a rule cited beside it.
   ([AGENTS.md](../../../AGENTS.md#platform), One owner per resource). Platform
   releases owns the refusal of a Helm rollback of an Argo CD-owned release
   (#1541, #2122).
-- **Rolling a migration back.** App release pipeline does not offer it today.
-  A revert returns the digest and leaves the schema; Database change safety
-  owns migrations (#1579).
-- **Deciding or holding an app flag's state.** Not offered here. App flags
-  holds the state (#1571), and Evidence and activation decides when a flag
-  turns on (#1524). This domain only orders their pull requests in the queue
-  (#1578).
+- **Rolling a migration back.** App release pipeline does not offer it today;
+  it would come as a filed capability request, against Database change safety,
+  which owns migrations (#1579). Today a revert returns the digest and leaves
+  the schema as it is.
+- **Deciding or holding an app flag's state.** App release pipeline does not
+  offer it today; it would come as a filed capability request. App flags holds
+  the state (#1571), and Evidence and activation decides when a flag turns on
+  (#1524). This domain orders their pull requests in its queue (#1578).
 - **A delivery an app repository triggers by calling in.** Not offered today;
   it would come as a filed capability request. Delivery is planned as a pull
   (#1575).
@@ -107,14 +109,15 @@ request, unless it restates a rule cited beside it.
   workflow by exact SHA subject (#1568, which blocks #1575) and owns the vps
   registry and its tailnet forward
   ([ADR 0143](../../decisions/0143-the-controller-reaches-a-managed-registry-through-a-forward-over-the-tailnet.md)).
-  Images also refills the registry on a rebuild (#1661). App release pipeline
-  copies only the candidate it bumps.
+  Images also refills the registry on a rebuild (#1661), and copies and verifies
+  each candidate this domain bumps (#2502, a request from this domain).
 - **App flags** holds each app's flag state (#1571), and has asked this domain
   to hand that state to each service's Application (#2495).
 - **Evidence and activation** opens the flag-on pull requests that this domain's
   queue orders (#1524, #1578).
 - **Database change safety** runs each release's migrations before the rollout
-  and gates a contract release (#1579). A revert never rolls a migration back.
+  and gates a contract release (#1579). Today a revert leaves the schema as it
+  is.
 - **Golden-path app kit** owns the workload chart each delivered Application
   renders (`infra/charts/golden-path-workload`), and mounts the flag state
   (#2494).
@@ -201,17 +204,20 @@ The `owns:` globs above are the claim; the ownership check reads them.
 
 App release pipeline files requests against:
 
-- **Images:** the signed, attested candidate (#1565) and the trust list by
-  exact SHA subject (#1568).
+- **Images:** the signed, attested candidate (#1565), the trust list by exact
+  SHA subject (#1568), and the copy of a candidate into the vps registry with its
+  signatures checked there, through the ADR 0143 forward (#2502). #1568 and
+  #2502 block #1575.
 - **App flags:** the per-app flag state its queue orders (#1571).
-- **Database change safety:** migrations that run before the rollout and are
-  never rolled back (ADR 0171, `proposed`).
+- **Database change safety:** migrations that run before the rollout (ADR
+  0171, `proposed`).
 - **Operator portal and GitOps:** the Argo CD Applications #1577 watches.
 - **Factory delivery loop:** the merge tool and judge identity a bump merges
   through (ADR 0187). #1588 revises ADR 0109 for it.
 
-This adds Factory delivery loop to the context map's row for this domain.
-Requests filed against App release pipeline: #2495 (App flags).
+The context map's row for this domain does not yet name Factory delivery loop
+or #2502; that follow-up is the context map's owner's. Requests filed against
+App release pipeline: #2495 (App flags).
 
 ## Open questions
 
