@@ -1251,6 +1251,25 @@ Each rate is `null`, never zero, when nothing was measured, and each counts only
 events inside the since and until bounds. Only counts, conclusions and times are
 stored, never a title, body or login.
 
+## Flow constraint
+
+`node skills/bin/harness.mjs flow constraint` prints the three waits of plan 18's
+baseline, each with its resolved spans (ended before as-of) and its still-open spans
+(which run to as-of, or to `--until`), and names the largest by waited seconds,
+resolved and open together. The waits are the owner decision wait (the `needs-info`
+label on an issue, until it is removed or the issue closes), the slot wait (an issue
+ready for an agent, until the first session launched for it) and the
+proof-to-activation wait (a confirmed verification outcome for a flag in an
+environment, from the day it is recorded until `flag.activated` for that flag there).
+Proof waits print per environment, so local and kore-vps are never summed.
+
+The window runs from `--since`, or from the earliest recorded time when it is absent,
+to `--until` or as-of. A proof's start is the day its outcome was recorded, read at
+UTC midnight, so a proof wait is accurate to a day. `--json` prints the same figures
+as one object, with each span's start, end and seconds. The command writes nothing.
+Its options and exits are in `harness flow constraint --help`. The PR wait and the
+WIP, send-back and host-load figures plan 18 also names are not in this command yet.
+
 ## Retro due and record
 
 `harness retro due` says whether a retro is due, from
