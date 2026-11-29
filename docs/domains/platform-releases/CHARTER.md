@@ -84,7 +84,11 @@ it (ADR 0193, Refinements of 2026-11-29). #2526 asks for that decision.
   name, version and digest. It refuses unless every authorized signer of both
   locks is release automation at that tag. `harness platform rollout-drift`
   compares the last event with `kore platform status`. Built by #1497
-  (ADR 0150).
+  (ADR 0150). Only that command writes the event: the ledger refuses
+  `platform.rolled-out` from `ledger record`, as it does for every
+  command-owned kind (AGENTS.md, Destruction requires consent: the stage
+  ledger is append-only, written through its owning script). This becomes an
+  invariant of this domain once #2526 decides ADR 0150.
 - **One rollback owner per release** (#1541, #2122, #1953). A release Argo CD
   owns rolls back by a git revert of its record, never by `helm rollback`, and
   a kore-owned release rolls back by a reverted lock and a `kore platform up`.
@@ -124,8 +128,9 @@ unless it restates a rule cited beside it.
   today. It would come as a filed capability request. ADR 0150 (`proposed`)
   plans each rollout as an explicit run.
 - **A notice when vps lags the latest release.** Platform releases does not
-  offer it today. ADR 0150 leaves the figure and the trigger to the owner, and
-  #2526 asks for them.
+  offer it today; it would come as a filed capability request. ADR 0150
+  (`proposed`) leaves the figure and the trigger to the owner, and #2526 asks
+  for them.
 - **An emergency revert that skips the judge.** Platform releases does not
   offer it today; it would come as a filed capability request. A platform
   revert is a pull request, judged like any other.
@@ -133,7 +138,8 @@ unless it restates a rule cited beside it.
   today; it would come as a filed capability request. ADR 0150 (`proposed`)
   makes such an upgrade forward-only once rolled out.
 - **Sizing an app's pods, the node's budget or its quotas.** Platform releases
-  does not offer it today. Host and node owns the capacity budget, the kubelet
+  does not offer it today; it would come as a filed capability request. Under
+  ADR 0152 (`proposed`), Host and node owns the capacity budget, the kubelet
   reserves and the suborg quotas, and the app record carries each app's sizing
   ([ADR 0152](../../decisions/0152-one-node-capacity-is-a-declared-budget-that-quotas-enforce-and-memory-favours-the-cluster.md),
   `proposed`).
@@ -161,7 +167,7 @@ unless it restates a rule cited beside it.
   locks it compares.
 - **Host and node** owns the capacity budget, its verdict over the platform's
   requests (`platform-requests.ts`), the maintenance window and the cold-boot
-  drill (ADRs 0141, 0152). This domain sizes the platform pods the budget
+  drill (ADR 0141, and ADR 0152, `proposed`). This domain sizes the platform pods the budget
   subtracts.
 - **Local environment** runs `kore local up` and `kore local lock-check`; the
   module that fetches and checks the chart lock for it
@@ -220,11 +226,6 @@ unless it restates a rule cited beside it.
   it on, after a recorded live-run outcome for that flag and environment
   ([AGENTS.md](../../../AGENTS.md#platform), It just works;
   [ADR 0077](../../decisions/0077-live-proof-gates-activation-not-merge.md#decision)).
-- **A rollout record is written by its command.** The `platform.rolled-out`
-  event is written only by `harness platform rollout-record`, and the ledger
-  refuses it from `ledger record`
-  ([AGENTS.md](../../../AGENTS.md#safety), Destruction requires consent: the
-  stage ledger is append-only, written through its owning script).
 - **Status and drift never mutate.** `kore platform status`, the chart version
   rows and `harness platform rollout-drift` only read
   ([AGENTS.md](../../../AGENTS.md#safety), Read-only by default).
