@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { FakeRunner, type FakeResponse } from "../testing/index.js";
 import { JudgeError } from "../judge/index.js";
+import type { RunOptions, RunResult, Runner } from "../runtime/index.js";
 import { BODY_LIMIT, writeEvidence, type EvidenceInput } from "./write.js";
 import {
   addCheckout,
@@ -18,6 +18,10 @@ import {
 } from "./section.js";
 import { postEvidenceStatus, stateOf } from "./status.js";
 
+// The judge barrel loads every judge module; the unit takes only its error class (#2381).
+vi.mock("../judge/index.js", () => ({
+  JudgeError: class JudgeFault extends Error {},
+}));
 vi.mock("./checkout.js", () => ({
   addCheckout: vi.fn(),
   checkoutDir: vi.fn(),
@@ -51,6 +55,32 @@ vi.mock("./profile.js", () => ({
     from: "safety pattern no-behaviour-change",
   })),
 }));
+
+interface FakeResponse {
+  match: (command: string, args: readonly string[]) => boolean;
+  result: Partial<RunResult>;
+}
+
+// The testing barrel's FakeRunner, kept here: that barrel loads every fixture in the package, over this spec's budget (#2381).
+class FakeRunner implements Runner {
+  readonly calls: {
+    command: string;
+    args: readonly string[];
+    options: RunOptions | undefined;
+  }[] = [];
+
+  constructor(private readonly responses: readonly FakeResponse[]) {}
+
+  run(
+    command: string,
+    args: readonly string[],
+    options?: RunOptions,
+  ): Promise<RunResult> {
+    this.calls.push({ command, args, options });
+    const hit = this.responses.find((r) => r.match(command, args));
+    return Promise.resolve({ stdout: "", stderr: "", code: 0, ...hit?.result });
+  }
+}
 
 const DIGEST = `sha256:${"b".repeat(64)}`;
 const PR = 2192;
