@@ -184,7 +184,7 @@ describe("reading in the checkout, and failing closed", () => {
   });
 
   it("names the gh read that failed, with the fix, and reads nothing after it", async () => {
-    const { runner } = runnerAnswering({
+    const { runner, run } = runnerAnswering({
       ...FULL,
       "gh issue list": { code: 1, stderr: "HTTP 401" },
     });
@@ -192,6 +192,25 @@ describe("reading in the checkout, and failing closed", () => {
     await expect(attempt).rejects.toBeInstanceOf(LanesError);
     await expect(attempt).rejects.toThrow(
       /gh issue list failed: HTTP 401.*gh auth status/,
+    );
+    // Nothing runs after the failed issue list: no pr list, no blocked_by read.
+    const lines = run.mock.calls.map(([, args]) => args.join(" "));
+    const failed = lines.findIndex((line) => line.startsWith("issue list"));
+    expect(failed).toBeGreaterThanOrEqual(0);
+    expect(lines.slice(failed + 1)).toEqual([]);
+  });
+
+  it("names the allowed states and says the reader must be updated when gh reports a state it does not handle", async () => {
+    const { runner } = runnerAnswering({
+      ...FULL,
+      "gh issue list": {
+        stdout: JSON.stringify([
+          { number: 3, title: "new", state: "MERGED", labels: [] },
+        ]),
+      },
+    });
+    await expect(readLanesInput(runner, "/repo")).rejects.toThrow(
+      /issue #3 has state "MERGED".*allowed states are OPEN, CLOSED.*The reader must be updated to handle "MERGED"/,
     );
   });
 

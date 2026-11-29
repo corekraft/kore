@@ -69,7 +69,7 @@ function enumOf<T extends string>(
   const found = allowed.find((state) => state === value);
   if (found === undefined) {
     throw new LanesError(
-      `${what} has state ${JSON.stringify(value)}; rerun the command.`,
+      `${what} has state ${JSON.stringify(value)}; the allowed states are ${allowed.join(", ")}. The reader must be updated to handle ${JSON.stringify(value)} before sync can read it.`,
     );
   }
   return found;

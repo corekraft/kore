@@ -1,8 +1,19 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Runner, RunResult } from "../runtime/index.js";
 import { applyWrites, bdArgs } from "./applier.js";
 import { LanesError } from "./lanes-error.js";
 import type { BdWrite } from "./plan.js";
+import { describeWrite } from "./render.js";
+
+// render.ts is a same-domain helper with behaviour, so the applier's unit test
+// stubs it and asserts only what the applier does with its text.
+vi.mock("./render.js", () => ({
+  describeWrite: vi.fn(() => "the stubbed write"),
+}));
+
+beforeEach(() => {
+  vi.mocked(describeWrite).mockClear();
+});
 
 const CREATE: BdWrite = {
   op: "create",
@@ -85,10 +96,11 @@ describe("applying the writes through the runner", () => {
     );
     await expect(attempt).rejects.toBeInstanceOf(LanesError);
     await expect(attempt).rejects.toThrow(
-      /kore-12.*prefix does not match the database/,
+      /the stubbed write.*prefix does not match the database/,
     );
     expect(run).toHaveBeenCalledTimes(2);
     expect(applied).toEqual([CREATE]);
+    expect(describeWrite).toHaveBeenCalledWith(BLOCKS);
   });
 
   it("says the earlier writes stayed applied and that a rerun is safe", async () => {
