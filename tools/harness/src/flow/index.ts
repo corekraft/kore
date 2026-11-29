@@ -57,5 +57,10 @@ export type {
   ViolationsByRule,
 } from "./violation-rules.js";
 export { slotWaits, type SlotWaits } from "./slot-wait.js";
+export {
+  proofActivationWaits,
+  type ProofActivationWaits,
+  type ProofStart,
+} from "./proof-activation.js";
 export type { Wip } from "./wip.js";
 export type { ArmRow, ArmSide, WriterArms } from "./writer-arms.js";
