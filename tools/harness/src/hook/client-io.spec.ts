@@ -66,7 +66,9 @@ describe("the client's processes and files", () => {
       (onError as () => void)();
     }).not.toThrow();
   });
+});
 
+describe("the client's bundle run", () => {
   it("runs the bundle with the stdin given, and returns its output and code", () => {
     vi.mocked(spawnSync).mockReturnValue({
       status: 2,
@@ -83,7 +85,10 @@ describe("the client's processes and files", () => {
       ["/repo/harness.mjs", "hook", "guard"],
       expect.objectContaining({ input: "{}", encoding: "utf8" }),
     );
-    expect(ran).toEqual({ code: 2, stdout: "out", stderr: "blocked" });
+    expect(ran).toEqual({
+      kind: "ran",
+      output: { code: 2, stdout: "out", stderr: "blocked" },
+    });
   });
 
   it("reads a bundle killed by a signal, with no status, as exit 1", () => {
@@ -93,17 +98,34 @@ describe("the client's processes and files", () => {
       stderr: "",
     } as never);
     expect(clientIo().runBundle("/repo/harness.mjs", [], "")).toEqual({
-      code: 1,
-      stdout: "",
-      stderr: "",
+      kind: "ran",
+      output: { code: 1, stdout: "", stderr: "" },
     });
   });
 
-  it("reports no run when the bundle cannot be started", () => {
+  it.each(["ENOENT", "EAGAIN", "ENOMEM", "ENOBUFS"])(
+    "reports the %s error and its message when the bundle cannot be run",
+    (code) => {
+      vi.mocked(spawnSync).mockReturnValue({
+        error: Object.assign(new Error(`spawnSync node ${code}`), { code }),
+      } as never);
+      expect(clientIo().runBundle("/repo/harness.mjs", [], "")).toEqual({
+        kind: "failed",
+        code,
+        message: `spawnSync node ${code}`,
+      });
+    },
+  );
+
+  it("reports an error with no code by its message alone", () => {
     vi.mocked(spawnSync).mockReturnValue({
       error: new Error("spawn failed"),
     } as never);
-    expect(clientIo().runBundle("/repo/harness.mjs", [], "")).toBeUndefined();
+    expect(clientIo().runBundle("/repo/harness.mjs", [], "")).toEqual({
+      kind: "failed",
+      code: undefined,
+      message: "spawn failed",
+    });
   });
 });
 

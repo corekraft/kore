@@ -7,6 +7,9 @@
 export interface TrustEntry {
   uid: number;
   mode: number;
+  /** The device and inode: together they name one file, so a socket replaced at the same path differs. */
+  dev: number;
+  ino: number;
   isDirectory: () => boolean;
   isSocket: () => boolean;
 }
@@ -20,9 +23,12 @@ export interface TrustFs {
   mkdir: (path: string, mode: number) => void;
 }
 
-/** Trusted: ask the server. Absent: the directory is trusted and holds no socket, so a server may start. */
+/**
+ * Trusted: ask the server; the entry is the socket as probed, so a later removal can check it is the same file.
+ * Absent: the directory is trusted and holds no socket, so a server may start.
+ */
 export type Trust =
-  | { kind: "trusted" }
+  | { kind: "trusted"; entry: TrustEntry }
   | { kind: "absent" }
   | { kind: "refused"; reason: string };
 
@@ -87,7 +93,7 @@ function check(dir: string, socket: string, fs: TrustFs): Trust {
       reason: `${socket} is not a socket user ${fs.uid} owns`,
     };
   }
-  return { kind: "trusted" };
+  return { kind: "trusted", entry };
 }
 
 /** Whether the client may connect to the socket; a path it cannot read is refused. */

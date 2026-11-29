@@ -86,9 +86,21 @@ export function clientIo(): ClientIo {
         maxBuffer: OUTPUT_LIMIT,
       });
       if (ran.error !== undefined) {
-        return undefined;
+        const code = (ran.error as { code?: unknown }).code;
+        return {
+          kind: "failed",
+          code: typeof code === "string" ? code : undefined,
+          message: ran.error.message,
+        };
       }
-      return { code: ran.status ?? 1, stdout: ran.stdout, stderr: ran.stderr };
+      return {
+        kind: "ran",
+        output: {
+          code: ran.status ?? 1,
+          stdout: ran.stdout,
+          stderr: ran.stderr,
+        },
+      };
     },
   };
 }

@@ -14,11 +14,13 @@ const SOCKET = `${DIR}/kore-hook-abc.sock`;
 
 function entry(
   kind: "directory" | "socket" | "file" | "symlink",
-  overrides: Partial<{ uid: number; mode: number }> = {},
+  overrides: Partial<{ uid: number; mode: number; ino: number }> = {},
 ): TrustEntry {
   return {
     uid: overrides.uid ?? UID,
     mode: overrides.mode ?? (kind === "directory" ? 0o40700 : 0o140755),
+    dev: 7,
+    ino: overrides.ino ?? 42,
     isDirectory: () => kind === "directory",
     isSocket: () => kind === "socket",
   };
@@ -55,9 +57,13 @@ describe("the directory the hook socket lives in", () => {
 });
 
 describe("a socket the client may trust", () => {
-  it("is a socket this user owns, in a directory only this user can open", () => {
-    const fs = fsWith({ [DIR]: entry("directory"), [SOCKET]: entry("socket") });
-    expect(trustSocket(DIR, SOCKET, fs)).toEqual({ kind: "trusted" });
+  it("is a socket this user owns, in a directory only this user can open, returned with the entry it probed", () => {
+    const socket = entry("socket", { ino: 99 });
+    const fs = fsWith({ [DIR]: entry("directory"), [SOCKET]: socket });
+    expect(trustSocket(DIR, SOCKET, fs)).toEqual({
+      kind: "trusted",
+      entry: socket,
+    });
     expect(fs.mkdir).not.toHaveBeenCalled();
   });
 
