@@ -1,88 +1,77 @@
-import { describe, expect, it, vi } from "vitest";
-import type { RunResult } from "../runtime/index.js";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { parseBrief } from "../decision/index.js";
+import {
+  GraphBuildError,
+  GraphReadError,
+  buildWorkGraph,
+  checkGraph,
+  criticalPathOf,
+  readGraphIssues,
+  type CriticalPath,
+  type Finding,
+  type IssueInput,
+  type WorkGraph,
+} from "../plan/index.js";
 import { CommandError } from "../runtime/index.js";
 import { contextWith } from "./command-support.js";
+import { draftIssues } from "./plan-graph-check-draft.js";
 import { graphCheckCommand } from "./plan-graph-check.js";
+import { QueueError } from "./queue-error.js";
+import { repoName } from "./queue-gh.js";
 
-// The command runs through the runner seam: a fake runner answers each gh call, and the real graph
-// reader and rules run on top of it. Only gh's GET answers and the repository name are faked.
-const ok = (stdout: string): RunResult => ({ code: 0, stdout, stderr: "" });
-const notFound: RunResult = {
-  code: 1,
-  stdout: "",
-  stderr: "gh: HTTP 404: Not Found",
+// The graph reader, graph builder, rules, decision parser, draft reader and repository lookup are
+// each another unit's (ADR 0098): this spec fixes what each returns and checks what the command
+// passes to it. The real rules run in integration/cli/plan-graph-check.spec.ts.
+vi.mock("../plan/index.js", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  buildWorkGraph: vi.fn(),
+  checkGraph: vi.fn(),
+  criticalPathOf: vi.fn(),
+  readGraphIssues: vi.fn(),
+}));
+vi.mock("../decision/index.js", () => ({ parseBrief: vi.fn() }));
+vi.mock("./plan-graph-check-draft.js", () => ({ draftIssues: vi.fn() }));
+vi.mock("./queue-gh.js", () => ({ repoName: vi.fn() }));
+
+const ISSUES: IssueInput[] = [
+  { number: 11, state: "open", labels: [], body: "", blockedBy: [] },
+];
+const GRAPH: WorkGraph = { nodes: new Map(), edges: [] };
+const PATH: CriticalPath = { tickets: [11, 12], proofTail: 0 };
+const CRITICAL: Finding = {
+  rule: "critical-path",
+  severity: "info",
+  issue: 11,
+  message:
+    "The critical path is 2 tickets deep: #11 blocks #12; its proof tail is 0 links.",
+  fix: "Nothing to fix; this is the chain the rest of the work waits on.",
+};
+const CYCLE: Finding = {
+  rule: "cycle",
+  severity: "error",
+  issue: 11,
+  message:
+    "Issues #11 blocks #12 blocks #11 form a loop, so none of them can start first.",
+  fix: "Remove one of these blocked-by links on GitHub.",
+};
+const SHAPE: Finding = {
+  rule: "shape",
+  severity: "error",
+  issue: 13,
+  message: "#13 has no shape, so the graph cannot place it in a chain.",
+  fix: "Add one shape label to #13: shape:impl.",
 };
 
-interface GhCall {
-  command: string;
-  args: string[];
+interface RunOptions {
+  operand?: string;
+  json?: boolean;
+  flags?: Record<string, string | boolean>;
+  files?: Record<string, string>;
 }
 
-function fakeGh(endpoints: Record<string, unknown>) {
-  const calls: GhCall[] = [];
-  const answer = (command: string, args: readonly string[]) => {
-    calls.push({ command, args: [...args] });
-    if (command === "gh" && args[0] === "repo") {
-      return Promise.resolve(ok('{"nameWithOwner":"corekraft/kore"}'));
-    }
-    const path = (args.at(-1) ?? "").split("?")[0] ?? "";
-    if (path in endpoints) {
-      return Promise.resolve(ok(JSON.stringify(endpoints[path])));
-    }
-    if (path.endsWith("/sub_issues") || path.endsWith("/blocked_by")) {
-      return Promise.resolve(ok("[]"));
-    }
-    return Promise.resolve(notFound);
-  };
-  return { calls, runner: { run: answer } };
-}
-
-const REPO = "repos/corekraft/kore";
-
-/** A GitHub issue object as gh's REST answer carries it. */
-const issue = (
-  number: number,
-  options: { state?: string; labels?: string[]; body?: string } = {},
-) => ({
-  number,
-  state: options.state ?? "open",
-  labels: (options.labels ?? ["shape:impl"]).map((name) => ({ name })),
-  body: options.body ?? "",
-  assignees: [],
-  created_at: "2026-11-01T00:00:00Z",
-});
-
-const blockers = (number: number, ...by: number[]) => [
-  [
-    `${REPO}/issues/${number}/dependencies/blocked_by`,
-    by.map((n) => ({ number: n })),
-  ],
-];
-
-/** Feature 10 with two sub-issues, 11 then 12, where 12 is blocked by 11: a clean chain of depth 2. */
-function cleanEndpoints(): Record<string, unknown> {
-  return {
-    [`${REPO}/issues/10`]: issue(10, { labels: ["shape:contract"] }),
-    [`${REPO}/issues/10/sub_issues`]: [
-      issue(11, { labels: ["shape:contract"] }),
-      issue(12),
-    ],
-    ...Object.fromEntries(blockers(12, 11)),
-  };
-}
-
-function run(
-  options: {
-    operand?: string;
-    json?: boolean;
-    from?: string;
-    endpoints?: Record<string, unknown>;
-    files?: Record<string, string>;
-  } = {},
-) {
+function run(options: RunOptions = {}) {
   const out: string[] = [];
-  const err: string[] = [];
-  const gh = fakeGh(options.endpoints ?? {});
+  const runner = { run: vi.fn() };
   const readFile = vi.fn((path: string) => {
     const text = options.files?.[path];
     return text === undefined
@@ -91,58 +80,156 @@ function run(
   });
   const context = contextWith(
     {
-      runner: gh.runner,
+      runner,
       root: () => Promise.resolve("/repo"),
       cwd: "/work",
       fs: { readFile },
       stdout: (text: string) => out.push(text),
-      stderr: (text: string) => err.push(text),
+      stderr: () => undefined,
     },
-    options.from === undefined ? {} : { from: options.from },
+    options.flags ?? {},
     options.json ?? false,
     options.operand,
   );
   return {
     exit: () => graphCheckCommand.run(context),
-    calls: gh.calls,
+    runner,
     readFile,
     out: () => out.join(""),
-    err: () => err.join(""),
   };
 }
 
-const draft = (nodes: unknown[]) => JSON.stringify({ nodes });
+beforeEach(() => {
+  vi.mocked(repoName).mockResolvedValue("corekraft/kore");
+  vi.mocked(readGraphIssues).mockResolvedValue(ISSUES);
+  vi.mocked(buildWorkGraph).mockReturnValue(GRAPH);
+  vi.mocked(criticalPathOf).mockReturnValue(PATH);
+  vi.mocked(checkGraph).mockReturnValue([]);
+  vi.mocked(draftIssues).mockReturnValue(ISSUES);
+});
 
-describe("plan graph-check on one feature", () => {
-  it("exits 0 and prints the critical path on a clean feature", async () => {
-    const check = run({ operand: "10", endpoints: cleanEndpoints() });
+describe("plan graph-check: the feature it reads", () => {
+  it("reads the feature's parent and sub-issues through the reader, on the runner, in the repository", async () => {
+    const check = run({ operand: "10" });
+    await check.exit();
+    expect(repoName).toHaveBeenCalledWith(expect.anything(), "/repo");
+    expect(readGraphIssues).toHaveBeenCalledWith(
+      check.runner,
+      "corekraft/kore",
+      { kind: "feature", parent: 10 },
+    );
+  });
+
+  it("builds the graph from the issues it read, and checks it with decide's brief parser", async () => {
+    await run({ operand: "10" }).exit();
+    expect(buildWorkGraph).toHaveBeenCalledWith(ISSUES);
+    expect(checkGraph).toHaveBeenCalledWith(GRAPH, ISSUES, parseBrief);
+  });
+
+  it("refuses a feature the reader cannot read, with the reader's message", async () => {
+    vi.mocked(readGraphIssues).mockRejectedValue(
+      new GraphReadError("Issue #10 was not found in corekraft/kore."),
+    );
+    await expect(run({ operand: "10" }).exit()).rejects.toThrow(
+      new CommandError("Issue #10 was not found in corekraft/kore."),
+    );
+  });
+
+  it("refuses when the repository lookup fails, with its message", async () => {
+    vi.mocked(repoName).mockRejectedValue(
+      new QueueError("gh repo view failed: no output."),
+    );
+    await expect(run({ operand: "10" }).exit()).rejects.toThrow(
+      /gh repo view failed/,
+    );
+  });
+
+  it("refuses a feature whose issues cannot form a graph, with the builder's message", async () => {
+    vi.mocked(buildWorkGraph).mockImplementation(() => {
+      throw new GraphBuildError("Issue #12 is listed twice.");
+    });
+    await expect(run({ operand: "10" }).exit()).rejects.toThrow(
+      /Issue #12 is listed twice/,
+    );
+  });
+
+  it("lets an error it does not name propagate, since it is a bug", async () => {
+    vi.mocked(readGraphIssues).mockRejectedValue(new Error("unexpected"));
+    await expect(run({ operand: "10" }).exit()).rejects.toThrow("unexpected");
+  });
+
+  it("refuses a missing or non-numeric feature, and a feature given with --from", async () => {
+    await expect(run().exit()).rejects.toThrow(/Missing or invalid feature/);
+    await expect(run({ operand: "abc" }).exit()).rejects.toThrow(
+      /Missing or invalid feature/,
+    );
+    await expect(
+      run({ operand: "10", flags: { from: "draft.json" } }).exit(),
+    ).rejects.toThrow(/not both/);
+  });
+
+  it("refuses --from given without a file path", async () => {
+    await expect(run({ flags: { from: true } }).exit()).rejects.toThrow(
+      /--from needs the path/,
+    );
+  });
+});
+
+describe("plan graph-check: the report it prints", () => {
+  it("prints the critical path and no findings on a clean feature, with exit 0", async () => {
+    const check = run({ operand: "10" });
     expect(await check.exit()).toBe(0);
     expect(check.out()).toBe(
       "Critical path: 2 tickets deep: #11 blocks #12; proof tail 0 links.\nNo findings.\n",
     );
   });
 
-  it("exits 1 and names each finding with its fix on a bad feature", async () => {
-    const endpoints = cleanEndpoints();
-    endpoints[`${REPO}/issues/10/sub_issues`] = [
-      issue(11, { labels: ["shape:contract"] }),
-      issue(12),
-      issue(13, { labels: [] }),
-    ];
-    const check = run({ operand: "10", endpoints });
+  it("prints each cycle and finding with its fix, leaves out the critical-path line, and exits 1", async () => {
+    vi.mocked(checkGraph).mockReturnValue([CRITICAL, CYCLE, SHAPE]);
+    const check = run({ operand: "10" });
     expect(await check.exit()).toBe(1);
-    expect(check.out()).toContain("shape #13: #13 has no shape");
-    expect(check.out()).toContain("\n  Add one shape label to #13: shape:");
+    expect(check.out()).toBe(
+      "Critical path: 2 tickets deep: #11 blocks #12; proof tail 0 links.\n" +
+        "cycle #11: Issues #11 blocks #12 blocks #11 form a loop, so none of them can start first.\n" +
+        "  Remove one of these blocked-by links on GitHub.\n" +
+        "shape #13: #13 has no shape, so the graph cannot place it in a chain.\n" +
+        "  Add one shape label to #13: shape:impl.\n",
+    );
   });
-});
 
-describe("plan graph-check on one feature: its reports", () => {
-  it("prints the structured report under --json, with the critical path and no info line", async () => {
-    const check = run({
-      operand: "10",
-      json: true,
-      endpoints: cleanEndpoints(),
+  it("says there is no critical path while the open tickets hold a loop, and exits 1", async () => {
+    vi.mocked(criticalPathOf).mockReturnValue(undefined);
+    vi.mocked(checkGraph).mockReturnValue([CYCLE]);
+    const check = run({ operand: "10" });
+    expect(await check.exit()).toBe(1);
+    expect(check.out()).toMatch(
+      /^Critical path: none, because no ticket is open or the open tickets hold a loop/,
+    );
+  });
+
+  it("uses the singular for one ticket and one link", async () => {
+    vi.mocked(criticalPathOf).mockReturnValue({ tickets: [11], proofTail: 1 });
+    const check = run({ operand: "10" });
+    await check.exit();
+    expect(check.out()).toContain(
+      "Critical path: 1 ticket deep: #11; proof tail 1 link.",
+    );
+  });
+
+  it("prints the structured report under --json: the path, the cycles and the findings", async () => {
+    vi.mocked(checkGraph).mockReturnValue([CRITICAL, CYCLE, SHAPE]);
+    const check = run({ operand: "10", json: true });
+    expect(await check.exit()).toBe(1);
+    expect(JSON.parse(check.out())).toEqual({
+      feature: 10,
+      criticalPath: { depth: 2, tickets: [11, 12], proofTail: 0 },
+      cycles: [CYCLE],
+      findings: [SHAPE],
     });
+  });
+
+  it("prints a JSON report with empty lists and exit 0 on a clean feature", async () => {
+    const check = run({ operand: "10", json: true });
     expect(await check.exit()).toBe(0);
     expect(JSON.parse(check.out())).toEqual({
       feature: 10,
@@ -151,117 +238,49 @@ describe("plan graph-check on one feature: its reports", () => {
       findings: [],
     });
   });
-
-  it("reports each loop as a cycle, with no critical path, and exits 1", async () => {
-    const endpoints = cleanEndpoints();
-    endpoints[`${REPO}/issues/11/dependencies/blocked_by`] = [{ number: 12 }];
-    const check = run({ operand: "10", json: true, endpoints });
-    expect(await check.exit()).toBe(1);
-    const report: {
-      criticalPath: unknown;
-      cycles: { rule: string; issue: number }[];
-    } = JSON.parse(check.out());
-    expect(report.criticalPath).toBeNull();
-    expect(report.cycles).toEqual([
-      expect.objectContaining({ rule: "cycle", issue: 11 }),
-    ]);
-  });
-
-  it("checks a decision's brief through decide's parser, failing on a body with no brief", async () => {
-    const endpoints = cleanEndpoints();
-    endpoints[`${REPO}/issues/10/sub_issues`] = [
-      issue(11, { labels: ["shape:decision"], body: "no brief here" }),
-    ];
-    const check = run({ operand: "10", endpoints });
-    expect(await check.exit()).toBe(1);
-    expect(check.out()).toContain("decision #11");
-    expect(check.out()).toContain("without a usable brief");
-  });
-
-  it("reads only GitHub's GET calls and the repository name, never a write", async () => {
-    const check = run({ operand: "10", endpoints: cleanEndpoints() });
-    await check.exit();
-    expect(check.calls.every((call) => call.command === "gh")).toBe(true);
-    const methods = check.calls
-      .filter((call) => call.args.includes("--method"))
-      .map((call) => call.args[call.args.indexOf("--method") + 1]);
-    expect(methods.length).toBeGreaterThan(0);
-    expect(methods.every((method) => method === "GET")).toBe(true);
-  });
-
-  it("refuses a feature GitHub cannot find, naming the issue and the fix", async () => {
-    const check = run({ operand: "10" });
-    await expect(check.exit()).rejects.toThrow(
-      /Issue #10 was not found in corekraft\/kore/,
-    );
-    await expect(check.exit()).rejects.toBeInstanceOf(CommandError);
-  });
-
-  it("refuses a missing or non-numeric feature, naming the usage", async () => {
-    await expect(run().exit()).rejects.toThrow(/Missing or invalid feature/);
-    await expect(run({ operand: "abc" }).exit()).rejects.toThrow(
-      /Missing or invalid feature/,
-    );
-  });
-
-  it("refuses a feature given together with --from, since a draft is checked on its own", async () => {
-    await expect(
-      run({ operand: "10", from: "draft.json" }).exit(),
-    ).rejects.toThrow(/not both/);
-  });
 });
 
-describe("plan graph-check --from a draft graph", () => {
-  it("checks the draft with no GitHub call, reading the file from the working directory", async () => {
+describe("plan graph-check: a draft graph", () => {
+  it("reads the draft from the working directory, and checks it with no GitHub read", async () => {
     const check = run({
-      from: "draft.json",
-      files: {
-        "/work/draft.json": draft([
-          { number: 1, state: "open", labels: ["shape:contract"] },
-          { number: 2, state: "open", labels: ["shape:impl"], blockedBy: [1] },
-        ]),
-      },
+      flags: { from: "draft.json" },
+      files: { "/work/draft.json": '{"nodes": []}' },
     });
     expect(await check.exit()).toBe(0);
     expect(check.readFile).toHaveBeenCalledWith("/work/draft.json");
-    expect(check.calls).toEqual([]);
-    expect(check.out()).toContain("#1 blocks #2");
+    expect(draftIssues).toHaveBeenCalledWith('{"nodes": []}');
+    expect(repoName).not.toHaveBeenCalled();
+    expect(readGraphIssues).not.toHaveBeenCalled();
+    expect(check.runner.run).not.toHaveBeenCalled();
   });
 
-  it("reports the draft's findings with exit 1, and its feature as null under --json", async () => {
+  it("reports a draft as a null feature under --json", async () => {
     const check = run({
-      from: "draft.json",
+      flags: { from: "draft.json" },
       json: true,
-      files: { "/work/draft.json": draft([{ number: 5, state: "open" }]) },
+      files: { "/work/draft.json": "{}" },
     });
-    expect(await check.exit()).toBe(1);
-    const report: {
-      feature: unknown;
-      findings: { rule: string; issue: number }[];
-    } = JSON.parse(check.out());
-    expect(report.feature).toBeNull();
-    expect(report.findings).toEqual([
-      expect.objectContaining({ rule: "shape", issue: 5 }),
-    ]);
+    await check.exit();
+    expect(JSON.parse(check.out())).toMatchObject({ feature: null });
   });
 
   it("refuses a draft file it cannot read, naming the path", async () => {
-    await expect(run({ from: "missing.json" }).exit()).rejects.toThrow(
-      /Cannot read the draft graph \/work\/missing\.json/,
-    );
+    await expect(
+      run({ flags: { from: "missing.json" } }).exit(),
+    ).rejects.toThrow(/Cannot read the draft graph \/work\/missing\.json/);
   });
 
-  it("refuses a draft that names a blocker it does not list, naming the issue to add", async () => {
-    const check = run({
-      from: "draft.json",
-      files: {
-        "/work/draft.json": draft([
-          { number: 2, state: "open", labels: ["shape:impl"], blockedBy: [9] },
-        ]),
-      },
+  it("refuses a draft the draft reader rejects, with the reader's message", async () => {
+    vi.mocked(draftIssues).mockImplementation(() => {
+      throw new CommandError(
+        'The draft graph needs a top-level "nodes" array.',
+      );
     });
-    await expect(check.exit()).rejects.toThrow(
-      /#2 is blocked by #9, which is not in the issue list/,
-    );
+    await expect(
+      run({
+        flags: { from: "draft.json" },
+        files: { "/work/draft.json": "[]" },
+      }).exit(),
+    ).rejects.toThrow(/needs a top-level "nodes" array/);
   });
 });
