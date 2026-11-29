@@ -16,13 +16,16 @@ import {
   recordLaunch,
 } from "./spawn-record.js";
 
-/** The exec wrapper's argv: the main checkout's bundle, the role, its model and effort, and what follows: the brief, or --hold. */
+/** The exec wrapper's argv: the main checkout's bundle, the role, the session name, its model and effort, and what follows: the brief, or --hold. */
 function execArgv(
   bundle: string,
   launch: readonly string[],
-  role: string,
-  model: string,
-  effort: string,
+  values: {
+    readonly role: string;
+    readonly name: string;
+    readonly model: string;
+    readonly effort: string;
+  },
 ): string[] {
   return [
     "node",
@@ -30,11 +33,13 @@ function execArgv(
     "session",
     "exec",
     "--role",
-    role,
+    values.role,
     "--model",
-    model,
+    values.model,
     "--effort",
-    effort,
+    values.effort,
+    "--name",
+    values.name,
     ...launch,
   ];
 }
@@ -89,13 +94,7 @@ function runWrapper(
   const { requested, parent, terminals, reserved, group } = admitted;
   const { values } = requested;
   return terminals.run({
-    argv: execArgv(
-      join(main, "skills", "bin", "harness.mjs"),
-      launch,
-      values.role,
-      values.model,
-      values.effort,
-    ),
+    argv: execArgv(join(main, "skills", "bin", "harness.mjs"), launch, values),
     name: values.name,
     cwd: reserved.cwd,
     labels: {
