@@ -250,7 +250,7 @@ describe("readyEvents: a search it reads in pages", () => {
       ),
     );
     expect(await read()).toBe(
-      "The ready-for-agent search has more than 1000 open issues, so some may be missing; raise MAX_READY_PAGES in github-poll-ready.ts.",
+      "The ready-for-agent search lists a page past 1000 open issues, so some may be missing. GitHub search returns at most 1000 results; split the search in github-poll-ready.ts to read the rest.",
     );
     expect(searches()).toHaveLength(10);
     expect(list).not.toHaveBeenCalled();

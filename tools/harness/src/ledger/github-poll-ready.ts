@@ -107,7 +107,7 @@ async function readyNodes(
     }
     after = got.next;
   }
-  return `The ready-for-agent search has more than ${MAX_READY_PAGES * READY_PAGE} open issues, so some may be missing; raise MAX_READY_PAGES in github-poll-ready.ts.`;
+  return `The ready-for-agent search lists a page past ${MAX_READY_PAGES * READY_PAGE} open issues, so some may be missing. GitHub search returns at most ${SEARCH_CAP} results; split the search in github-poll-ready.ts to read the rest.`;
 }
 
 /** The open ready-for-agent issues with no open blocker, or the message of what failed. */
