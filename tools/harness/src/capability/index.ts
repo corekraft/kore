@@ -1,5 +1,7 @@
-// The capability domain's public surface: the status run, the production evidence source and the repository tree it reads (ADR 0193, #2281).
+// The capability domain's public surface: the status run, the production evidence source, the repository tree it reads, and the decided-by ADR resolver the flow ladder reads too (ADR 0193, #2281, #2414).
 export { capabilityStatus } from "./command.js";
+export { decidedByStatuses } from "./adr-statuses.js";
+export type { AdrDeps, AdrStatuses } from "./adr-statuses.js";
 export type {
   StatusDeps,
   StatusMode,

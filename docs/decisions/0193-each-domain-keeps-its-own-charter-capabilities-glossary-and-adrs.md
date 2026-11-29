@@ -142,6 +142,33 @@ decisions on the issue and from the repository:
   `CAPABILITIES.md`, a `decided-by` number that names no single ADR, or a
   capability with no decided evidence, refuses every mode with nothing written.
 
+## Refinements (2026-11-29, the ADR path to decided, #2414)
+
+Settled while the ladder was built from the status command's decided-by link.
+This refines the rule for `decided` in #2281 and adds no field, since
+`decided-by` already names the ADRs that decide a capability; ADR 0193 is not
+superseded.
+
+- **The ladder reads the path to decided.** A capability's `decided` rung holds
+  from the calendar day in its `decided-by` ADR's `date:` front matter, the day
+  the ADR is taken as accepted. Before that day the ADR counts for nothing. An
+  ADR proposed earlier and accepted later keeps its `date:` unless it is
+  updated when accepted, so the ladder then dates `decided` from the earlier
+  day. The write-adr reference gives no rule for that case, and the ladder does
+  not print this gap.
+- **Only the ADRs a capability lists count.** An ADR that another capability
+  lists, or that no capability lists, never decides this one. A listed number
+  that names no single ADR counts nothing, and the ladder keeps the capability:
+  as with a tree that holds no ADRs, kb-check's decided-by check reports the
+  number, not the reader. A listed ADR that is not `accepted`, or whose `date:`
+  names no calendar day, counts nothing.
+- **Older capability files keep their rungs.** `decided-by` is optional, so a
+  capability without it reaches `decided` only through its closed decision
+  items, as before. A ladder read with no ADR dates reads no ADR as accepted.
+- **The status command still reads an accepted `decided-by` ADR as accepted as
+  of its run.** It writes a rung for today, so it and the ladder agree for any
+  accepted ADR whose calendar-day date has passed.
+
 ## Refinements (2026-11-29, the move command, #2315)
 
 Settled while building the script that moves one domain's ADRs:

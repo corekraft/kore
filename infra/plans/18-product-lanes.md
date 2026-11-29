@@ -235,7 +235,7 @@ baseline table needs only the wait functions; `flow constraint` needs both.
       Follow-ups merged: the ready-for-agent search pages past 100 issues
       (#2412, #2407), and only the scheduled poll writes the freshness stamp,
       so session starts elsewhere keep their poll (#2469, #2459); paging the
-      workflow run listing past 200 runs is merged (#2463, #2458). A stale poll window now catches up through `since=` with a 10-page bound (#2489, #2481). The owner-action pull request search pages past 200 (#2520, #2518). #2408
+      workflow run listing past 200 runs is merged (#2463, #2458). A stale poll window now catches up through `since=` with a 10-page bound (#2489, #2481). The owner-action pull request search pages past 200 (#2520, #2518). The poll keeps a request budget and a rate reserve and catches up in steps (#2537, #2517). #2408
       carries `live-proof` for the kore-agents rehearsal.
 - [x] Pure functions `flow/owner-decision-wait.ts`, `flow/slot-wait.ts` and
       `flow/proof-activation.ts`, each reporting resolved and still-open
@@ -269,7 +269,7 @@ baseline table needs only the wait functions; `flow constraint` needs both.
       history there (host load after 2026-11-22, the shares below) baselines
       from its first recorded week. Steps 2 and 6 never wait for it. Frozen
       below on 2026-11-29 (#2165).
-- [ ] Measure the hooks' CPU cost on kore-agents, then serve hooks from one resident process if it is worth it. Added by the owner on 2026-11-29 (#2354).
+- [ ] Measure the hooks' CPU cost on kore-agents, then serve hooks from one resident process if it is worth it. Added by the owner on 2026-11-29 (#2354). The measurement and a resident hook process behind the off flag `hook-server` merged (#2464), and the server stops when idle or when its checkout is gone (#2556, #2539); #2354 stays open.
 
 **The flow baseline (frozen 2026-11-29, #2165)**
 
@@ -388,8 +388,9 @@ report --json --since 2026-11-20T00:00:00Z --until 2026-11-28T00:00:00Z
       merged in #2398 (#2179), and by the advisor decision on #2179 its falls
       are rungs lost between two observations plus reverts on main tied to a
       listed item. Falls from a reopened issue or a flag turned off moved to
-      #2413, which adds those ledger events; the owner's digest embedding the
-      falls is #2351.
+      #2413; its reopen half was split to #2512 and merged (#2528), and the
+      flag-off half stays on #2413, which ADR 0149 leaves to the owner; the
+      owner's digest embedding the falls is #2351.
 - [x] **Time to first live capability** of the first cross-domain product, "ship an app from
       push to flag-on", counted in days from 2026-11-28 (#2130 merged), with
       no target. `flow ladder` prints it, and `firstLive` in `--json` (#2418,
@@ -634,7 +635,7 @@ No step here needs a live run; every check runs locally.
       item or argues for a permanent "never" goes to the owner, in one batched
       brief. Moving owned code between two merged charters is architecture.
       One charter ticket per domain, 24 with the dormant ones (#2287 to #2302,
-      #2332 to #2339). Charters merged so far: App flags (#2497, #2289), App release pipeline (#2501, #2288), Database change safety (#2507, #2291), Mesh and network security (#2510, #2302), Kore CLI (#2523, #2338) and Platform releases (#2530, #2295). The batched owner brief is #2306.
+      #2332 to #2339). Charters merged so far: App flags (#2497, #2289), App release pipeline (#2501, #2288), Database change safety (#2507, #2291), Mesh and network security (#2510, #2302), Kore CLI (#2523, #2338), Platform releases (#2530, #2295), Signals and alerts (#2546, #2300) and Name serving (#2552, #2298). The batched owner brief is #2306.
 - [x] `CAPABILITIES.md` front matter is JSON-compatible YAML: a
       `capabilities:` list of `id` (unique across domains), `title`, `status`
       (`decided`, `contract`, `built`, `proven`, `live`), `flag` (or `none`
@@ -695,8 +696,7 @@ from main by its script, never rebased by hand, and lands through
       definitions find ADR `NNNN` by number in `docs/decisions/` or
       `docs/domains/*/decisions/`, and a command prints an ADR's path from its
       number. Nothing moves. Finding an ADR by number in either folder merged
-      (#2347, #2307); the `adr show` command merged (#2476, #2308). Harness callers finding ADRs by number is
-      #2311, and the agent definitions, PR template and skills #2312.
+      (#2347, #2307); the `adr show` command merged (#2476, #2308). Harness callers finding and numbering ADRs in every decisions folder merged (#2541, #2311); the agent definitions, PR template and skills are #2312.
 - [ ] `write-adr` takes a domain and writes into its folder once that domain's
       charter has merged, else at the root. Numbers stay global. (#2313)
 - [ ] **Classify:** one list maps every ADR number to a domain or to
@@ -744,10 +744,10 @@ from main by its script, never rebased by hand, and lands through
       (#2402, #2227).
 - [ ] Each product has a standing lead only while it has ready work. Its
       researcher, challenger and judge are spawned on demand and load the
-      domain's documents; expertise lives in the documents. (#2352)
+      domain's documents; expertise lives in the documents. (#2352) `lanes sync` proposes stopping a product lead whose product has no ready work, and a researcher, challenger or judge spawned for a labelled item gets that product's charter, capabilities and glossary in its brief (#2549, #2352). The box stays open until the lanes run as product leads (#2235).
 - [ ] The flow limits are enforced, and landing goes through a merge queue. Flow
       limits reported by `lanes-ready` in audit merged (#2492, #2228); the merge queue
-      planner merged (#2540, #2229); `queue merge` is #2230.
+      planner merged (#2540, #2229); `queue merge` lands approved pull requests one at a time through `judge merge` (#2550, #2230). The limits are still reported in audit; enforcing them is a guardrail mode change that needs the owner (see Graph and running decisions), so the box stays open.
 - [ ] The CI `check` runs fast on each pull request (typecheck, lint, related tests) and the full suites and coverage once per landing, dispatched by `queue merge` for the head commit (owner, 2026-11-28, PR #2237; #2238).
 - [ ] Live proofs move to kore-vps, rehearsed locally first, top cross-domain products first,
       two or three flags per bring-up. The off-render comparison and rehearsal
