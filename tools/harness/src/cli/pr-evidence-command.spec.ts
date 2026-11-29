@@ -3,7 +3,11 @@ import { evaluate, type GuardContext } from "../hook/index.js";
 import { reachesCluster, writeEvidence } from "../evidence/index.js";
 import type { CommandContext } from "../runtime/index.js";
 import { signedBody, withoutSender } from "../sender/index.js";
-import { prEvidenceCommand, prEvidenceRun } from "./pr-evidence-command.js";
+import {
+  prEvidenceCommand,
+  prEvidenceRun,
+  writeEvidenceFor,
+} from "./pr-evidence-command.js";
 import { JudgeError } from "../judge/index.js";
 import { failed, prNumber, repoOf } from "./judge-shared.js";
 
@@ -202,6 +206,45 @@ describe("pr evidence writes the section and reports its runs", () => {
     expect(await prEvidenceRun(context)).toBe(1);
     expect(stdout).toHaveBeenCalledWith(expect.stringContaining("1 failed."));
     expect(vi.mocked(repoOf)).toHaveBeenCalled();
+  });
+});
+
+describe("pr open reuses pr evidence's refusals and write without its printing", () => {
+  it("writes the section for a PR number and its commands, and prints nothing itself", async () => {
+    vi.mocked(writeEvidence).mockResolvedValue({
+      head: HEAD,
+      runs: [{ command: "npm test", code: 0, output: "ok\n" }],
+    });
+    const { context, stdout } = fixture(["npm test"]);
+    const result = await writeEvidenceFor(context, 2203, ["npm test"]);
+    expect(result.runs).toHaveLength(1);
+    expect(writeEvidence).toHaveBeenCalledWith(
+      context.deps.runner,
+      expect.objectContaining({ pr: 2203, commands: ["npm test"] }),
+    );
+    expect(stdout).not.toHaveBeenCalled();
+  });
+
+  it("refuses no commands with the missing --run, and runs nothing", async () => {
+    const { context, run } = fixture(undefined);
+    await expect(writeEvidenceFor(context, 2203, [])).rejects.toThrow(
+      "Missing --run.",
+    );
+    expect(run).not.toHaveBeenCalled();
+    expect(writeEvidence).not.toHaveBeenCalled();
+  });
+
+  it("refuses a command the guard would block before it writes anything", async () => {
+    vi.mocked(evaluate).mockResolvedValue({
+      action: "block",
+      rule: "bare-glob",
+      message: "no",
+    });
+    const { context } = fixture(["rm -rf x"]);
+    await expect(writeEvidenceFor(context, 2203, ["rm -rf x"])).rejects.toThrow(
+      "refuses to run 1 command(s)",
+    );
+    expect(writeEvidence).not.toHaveBeenCalled();
   });
 });
 

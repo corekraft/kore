@@ -7,6 +7,10 @@ import { linkPullRequest } from "./pr-link.js";
 import { prCommands, prOpenRun } from "./pr-commands.js";
 import { fixture, REQUIRED, refusedWith, URL } from "./pr-open-support.js";
 
+vi.mock("./pr-open-evidence.js", () => ({
+  evidenceAfterOpen: vi.fn(() => Promise.resolve([])),
+}));
+
 vi.mock("../judge/index.js", () => ({
   JudgeError: class JudgeError extends Error {},
   renderPrBody: vi.fn<(input: unknown) => PrBody>(),
@@ -303,6 +307,7 @@ describe("harness pr open is declared as a mutating command", () => {
       "idea",
       "issue",
       "pattern",
+      "run",
       "title",
     ]);
   });
