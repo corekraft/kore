@@ -1,18 +1,22 @@
-// The `flow constraint` command: the owner decision, slot and proof-to-activation waits, each resolved and open, the largest, and the WIP per stage against its flow limit. Read-only. It sits beside `flow report`, which it leaves alone.
+// The `flow constraint` command: the owner decision, slot and proof-to-activation waits, each resolved and open, the largest, the send-back share and host load, and the WIP per stage against its flow limit. Read-only. It sits beside `flow report`, which it leaves alone.
+// oxlint-disable import/max-dependencies -- the command reads the ledger, the proofs, the limit reads and the cost settings, and prints each figure's lines: one module each (#2169)
 import {
   constraintOf,
   type Constraint,
+  type ConstraintShares,
   type FlowLimits,
   type Span,
   type WaitName,
   type WaitRow,
 } from "../flow/index.js";
 import type { Command, CommandContext } from "../runtime/index.js";
+import { loadCost } from "./flow-commands.js";
 import { parseWindowFlags } from "./flow-commands-flags.js";
 import { constraintHelp } from "./flow-constraint-help.js";
 import { limitReadsOf } from "./flow-constraint-limit-reads.js";
 import { limitLines } from "./flow-constraint-limits-text.js";
 import { verificationProofs } from "./flow-constraint-proofs.js";
+import { shareLines } from "./flow-constraint-shares-text.js";
 import { openLedger } from "./ledger-commands.js";
 
 interface PrintedSpan {
@@ -44,6 +48,10 @@ interface Printed {
   } | null;
   /** The WIP per stage against its flow limit, as of the as-of time. */
   limits: FlowLimits;
+  /** The send-backs per merged change over the window, with the trailing days before it. */
+  sendBacksPerMergedChange: ConstraintShares["sendBacksPerMergedChange"];
+  /** The load by live-session count over the window, against the trailing days. */
+  hostPressure: ConstraintShares["hostPressure"];
   /** Ledger lines that were not valid events and were left out. */
   skippedLines: number;
 }
@@ -91,6 +99,8 @@ function printedOf(constraint: Constraint): Omit<Printed, "skippedLines"> {
   const largest = constraint.largest;
   return {
     limits: constraint.limits,
+    sendBacksPerMergedChange: constraint.sendBacksPerMergedChange,
+    hostPressure: constraint.hostPressure,
     asOf: iso(constraint.asOf.getTime()),
     window: {
       from: iso(constraint.window[0]),
@@ -157,6 +167,7 @@ function text(printed: Printed): string {
     largest === null
       ? "Largest wait: none; nothing waited in this range"
       : `Largest wait: ${labelOf(largest)}, ${hours(largest.totalSeconds)}`,
+    ...shareLines(printed),
     ...limitLines(printed.limits),
   ];
   if (printed.skippedLines > 0) {
@@ -201,6 +212,10 @@ export const constraint: Command = {
     if ("error" in reads) {
       return fail(reads.error, 1);
     }
+    const cost = await loadCost(context);
+    if ("error" in cost) {
+      return fail(cost.error, 1);
+    }
     const { events, skipped } = await opened.ledger.list({});
     const printed: Printed = {
       ...printedOf(
@@ -209,6 +224,7 @@ export const constraint: Command = {
           proofs,
           pulls: reads.pulls,
           flags: reads.flags,
+          cost: cost.cost,
           ...flags,
         }),
       ),
