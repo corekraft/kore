@@ -10,6 +10,32 @@ k3s_data_lv: k3s
 k3s_data_size: 300g
 k3s_data_path: /var/lib/rancher
 
+# The datastore is SQLite (ADR 0156). Before an upgrade the role copies it here, the
+# rollback aid ADR 0151 names; the directory is root-only.
+k3s_datastore_path: "{{ k3s_data_path }}/k3s/server/db/state.db"
+k3s_snapshot_path: "{{ k3s_data_path }}/k3s/pre-upgrade-snapshots"
+
+# The k3s maintenance window is repository data in the vps inventory (ADR 0151),
+# read as k3s_maintenance_window: a day of the month, a weekday and an hour in UTC.
+# The role holds none of its figures. These map the weekday names to date's ISO
+# day numbers (date +%u).
+k3s_weekday_numbers:
+  monday: 1
+  tuesday: 2
+  wednesday: 3
+  thursday: 4
+  friday: 5
+  saturday: 6
+  sunday: 7
+
+# Where the k3s installer puts the binary. The window checks look for it here: a binary
+# that prints a version the pattern cannot read stops the run, rather than hiding it.
+k3s_binary_path: /usr/local/bin/k3s
+
+# One run may upgrade or roll back k3s outside the window by naming this. The playbook
+# prints that it is used. It never covers a jump of more than one minor version.
+k3s_outside_window_override: false
+
 # The persistent cluster outranks the agents VM for CPU and disk time on the
 # shared cores and HDDs (systemd's default weight is 100).
 k3s_cpu_weight: 400
@@ -72,6 +98,11 @@ k3s_kubelet_default_memory_floor_mib: 100
 # live run and harness flag activate), the config carries no kubelet reserve and
 # a run changes nothing for it.
 k3s_kubelet_reserves: "{{ k3s_vps_environment.features['k3s-kubelet-reserves'] | default(false) }}"
+
+# Dark launch: with the overlay's k3s-upgrade-window flag off (it is, until the owner
+# confirms the window and a check-mode run on kore-vps is recorded), the role runs none
+# of the window's checks and a run changes nothing for them.
+k3s_upgrade_window: "{{ k3s_vps_environment.features['k3s-upgrade-window'] | default(false) }}"
 
 # The in-cluster registry's address. It is a ClusterIP, so the node's
 # containerd reaches it and the CA below is the only trust it needs.
