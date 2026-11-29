@@ -24,7 +24,13 @@ import {
   type CommandContext,
 } from "../runtime/index.js";
 import { graphCheckHelp } from "./plan-graph-check-help.js";
-import { issuesOf, sourceOf } from "./plan-graph-check-source.js";
+import {
+  measureLines,
+  measureReportOf,
+  measureRequestOf,
+  type MeasureReport,
+} from "./plan-graph-check-measure.js";
+import { issuesOf, sourceOf, type Source } from "./plan-graph-check-source.js";
 
 const FAILED = 1;
 
@@ -38,8 +44,9 @@ interface PathReport {
   readonly proofTail: number;
 }
 
-interface Report {
-  /** The parent issue, or null for a draft. */
+/** The report; under --measure it also holds the trial measure, flat, as the record --baseline reads back. */
+interface Report extends Partial<MeasureReport> {
+  /** The parent issue, or null for a draft or a label. */
   readonly feature: number | null;
   readonly criticalPath: PathReport | null;
   /** Each loop of blocked-by links; a cycle fails the check. */
@@ -143,6 +150,17 @@ function render(report: Report): string {
   if (report.cycles.length + report.findings.length === 0) {
     lines.push("No findings.");
   }
+  const { measure } = report;
+  if (measure !== undefined) {
+    lines.push(
+      ...measureLines({
+        feature: report.feature,
+        label: report.label ?? null,
+        measure,
+        ...(report.baseline === undefined ? {} : { baseline: report.baseline }),
+      }),
+    );
+  }
   return `${lines.join("\n")}\n`;
 }
 
@@ -213,8 +231,20 @@ async function wholeRun(context: CommandContext): Promise<number> {
   return mode === "audit" || failuresOf(report) === 0 ? 0 : FAILED;
 }
 
+/** The feature or label --measure is of; --measure refuses --all and --from, so a source here is one of the two. */
+function scopeOf(source: Source): {
+  feature: number | null;
+  label: string | null;
+} {
+  return {
+    feature: source.kind === "feature" ? source.parent : null,
+    label: source.kind === "label" ? source.label : null,
+  };
+}
+
 async function graphCheckRun(context: CommandContext): Promise<number> {
   const source = sourceOf(context);
+  const request = measureRequestOf(context, source);
   if (source.kind === "open") {
     return wholeRun(context);
   }
@@ -223,17 +253,36 @@ async function graphCheckRun(context: CommandContext): Promise<number> {
     source.kind === "feature" ? source.parent : null,
     issues,
   );
+  const measured: Report =
+    request === undefined
+      ? report
+      : {
+          ...report,
+          ...(await measureReportOf(
+            context,
+            scopeOf(source),
+            graphOf(issues),
+            issues,
+            request.baseline,
+          )),
+        };
   context.deps.stdout(
-    context.json ? `${JSON.stringify(report)}\n` : render(report),
+    context.json ? `${JSON.stringify(measured)}\n` : render(measured),
   );
-  return report.cycles.length + report.findings.length === 0 ? 0 : FAILED;
+  return measured.cycles.length + measured.findings.length === 0 ? 0 : FAILED;
 }
 
 export const graphCheckCommand: Command = {
   summary:
-    "Checks one feature's work graph, a draft, or the whole open graph (--all): its critical path, each cycle and each finding",
+    "Checks one feature's work graph, a label's, a draft, or the whole open graph (--all): its critical path, each cycle and each finding",
   operand: "feature",
-  options: { from: "string", all: "boolean" },
+  options: {
+    from: "string",
+    all: "boolean",
+    label: "string",
+    measure: "boolean",
+    baseline: "string",
+  },
   help: graphCheckHelp,
   run: graphCheckRun,
 };
