@@ -23,7 +23,8 @@ import {
 import { compareRenders, type RenderComparison } from "./render-compare.js";
 
 /** The built kore CLI the renders run, relative to the repository root. */
-const KORE_CLI = "tools/kore/dist/src/cli/cli.js";
+const KORE_DIST = "tools/kore/dist";
+const KORE_CLI = `${KORE_DIST}/src/cli/cli.js`;
 /** Where a rehearsal's checkouts, render outputs and evidence records live: under .kore, which git ignores. */
 const EVIDENCE_DIRECTORY = ".kore/rehearsal";
 
@@ -179,6 +180,17 @@ async function checkout(
   if (done.code !== 0) {
     throw new ProofError(
       `Cannot check out the ${what} ${commit.slice(0, 12)} for the rehearsal: ${done.stderr.trim() || "no output"}. Remove a stale checkout at ${dir} with git worktree remove --force ${dir}, then rerun the rehearsal.`,
+    );
+  }
+  // A chart's post-renderer (kore-patch) runs kore from the checkout's own build, which a fresh checkout lacks. The checkout gets this checkout's build, the one the renders run.
+  const link = await runner.run(
+    "ln",
+    ["-s", join(root, KORE_DIST), join(dir, KORE_DIST)],
+    { cwd: root },
+  );
+  if (link.code !== 0) {
+    throw new ProofError(
+      `Cannot link kore's build into the ${what} checkout at ${dir}: ${link.stderr.trim() || "no output"}. Remove that checkout with git worktree remove --force ${dir}, then rerun the rehearsal.`,
     );
   }
 }

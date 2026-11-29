@@ -67,6 +67,22 @@ describe("rehearseFlag: a passing rehearsal", () => {
     );
   });
 
+  it("links this checkout's built kore into the head and main checkouts, since a chart's post-renderer runs kore from its checkout", async () => {
+    const { runner, fs, run } = arrange();
+    await rehearseFlag({ runner, fs }, REQUEST);
+
+    expect(run).toHaveBeenCalledWith(
+      "ln",
+      ["-s", `${ROOT}/tools/kore/dist`, `${HEAD_DIR}/tools/kore/dist`],
+      { cwd: ROOT },
+    );
+    expect(run).toHaveBeenCalledWith(
+      "ln",
+      ["-s", `${ROOT}/tools/kore/dist`, `${MAIN_DIR}/tools/kore/dist`],
+      { cwd: ROOT },
+    );
+  });
+
   it("turns the flag on only in the head's checkout, never in the tracked overlay", async () => {
     const { runner, fs, writeFile } = arrange();
     await rehearseFlag({ runner, fs }, REQUEST);
