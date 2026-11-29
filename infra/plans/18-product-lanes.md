@@ -714,13 +714,13 @@ from main by its script, never rebased by hand, and lands through
       domain's charter merges: `git mv` the ADRs, rewrite every Markdown link,
       regenerate `docs/index.md`. The tracer is the domain with the fewest
       ADRs and links; the largest goes last. The script fails on an ADR missing
-      from the list, and a check fails on any link that no longer resolves. The move script is #2315;
+      from the list, and a check fails on any link that no longer resolves. The move script merged (#2565, #2315);
       the per-domain moves are #2421 to #2445.
 - [ ] The root `GLOSSARY.md` becomes the context map's term index; domain
       terms move to their domain glossary. A term with one meaning used by
       several domains is defined once as a shared term; one with different
       meanings is listed as a pair. Only a recommended merge of two
-      definitions goes to the owner, batched per move. (#2318) Each domain glossary is the authority for its own terms, and the root `GLOSSARY.md` is aligned to them, never the other way round (owner, 2026-11-29). The root glossary as an index and the split of the merged Soak window entry are on #2318; the missing two-meaning words (soak window, release, rollout, manifest) are #2573. This refines ADR 0193's glossary rules without changing its decision.
+      definitions goes to the owner, batched per move. (#2318) Each domain glossary is the authority for its own terms, and the root `GLOSSARY.md` is aligned to them, never the other way round (owner, 2026-11-29, quoted on [#2318](https://github.com/corekraft/kore/issues/2318#issuecomment-7263250043)). The root glossary as an index and the split of the merged Soak window entry are on #2318; the missing two-meaning words (soak window, release, rollout, manifest) are on [#2573](https://github.com/corekraft/kore/issues/2573#issuecomment-7263250346). This refines ADR 0193's glossary rules without changing its decision.
 - [ ] **Contract:** the link rewrite runs on main, no open pull request still
       links an old path, then the fallback is removed. Every ADR left at the
       root carries `scope: platform`, and a check refuses one without it.
