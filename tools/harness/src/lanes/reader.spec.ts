@@ -38,17 +38,18 @@ const PRS = JSON.stringify([
     mergeStateStatus: "CLEAN",
   },
 ]);
+// bd lists each item's edges on the item itself, as `dependencies`, in the same read.
 const BD_ITEMS = JSON.stringify([
   {
     id: "kore-1",
     status: "open",
     priority: 2,
     labels: ["lane-plan18-graph"],
+    dependencies: [
+      { issue_id: "kore-1", depends_on_id: "kore-9", type: "blocks" },
+      { issue_id: "kore-1", depends_on_id: "kore-8", type: "parent-child" },
+    ],
   },
-]);
-const BD_EDGES = JSON.stringify([
-  { issue_id: "kore-1", depends_on_id: "kore-9", type: "blocks" },
-  { issue_id: "kore-1", depends_on_id: "kore-8", type: "parent-child" },
 ]);
 
 const FULL = {
@@ -61,7 +62,6 @@ const FULL = {
     stdout: JSON.stringify([{ number: 2, state: "closed" }]),
   },
   "bd list": { stdout: BD_ITEMS },
-  "bd dep list": { stdout: BD_EDGES },
 };
 
 describe("reading GitHub and bd into the planner's input", () => {

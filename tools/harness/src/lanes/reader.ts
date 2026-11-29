@@ -53,6 +53,13 @@ function rowsOf(output: string, what: string): Row[] {
   );
 }
 
+/** The object rows of a nested list; an absent or non-list field holds none. */
+function rowsIn(value: unknown): Row[] {
+  return Array.isArray(value)
+    ? value.filter((row): row is Row => typeof row === "object" && row !== null)
+    : [];
+}
+
 /** The value, when it is one of the allowed states; anything else stops the sync rather than guessing. */
 function enumOf<T extends string>(
   value: unknown,
@@ -278,15 +285,10 @@ async function readBd(runner: Runner, root: string): Promise<BdItem[]> {
     ]),
     "bd list",
   );
-  const ids = rows.map(idOf);
-  const edges =
-    ids.length === 0
-      ? []
-      : rowsOf(
-          await read(runner, root, "bd", ["dep", "list", ...ids, "--json"]),
-          "bd dep list",
-        );
-  const dependsOn = blocksEdgesOf(edges);
+  // Each item carries its own edges as `dependencies`. `bd dep list` is not used: with one id it returns items, not edges.
+  const dependsOn = blocksEdgesOf(
+    rows.flatMap((row) => rowsIn(row["dependencies"])),
+  );
   return rows.map((row) => {
     const id = idOf(row);
     return {
