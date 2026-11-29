@@ -324,8 +324,8 @@ the rest once the form and the role definitions merge.
 
 ### Step 3: Dependency-Shaped Work
 
-- [ ] [ADR 0192](../../docs/decisions/0192-work-is-shaped-as-decision-contract-flagged-implementation-live-proof-and-activation.md)
-      is accepted by the owner.
+- [x] [ADR 0192](../../docs/decisions/0192-work-is-shaped-as-decision-contract-flagged-implementation-live-proof-and-activation.md)
+      is accepted by the owner (accepted with #2130's merge).
 - [ ] `bd-sync.py` and the lane protocol are versioned in the repository and
       installed by the `agents` role, instead of living only on kore-agents.
 - [ ] Shape labels (`shape:decision`, `shape:contract`, `shape:impl`,
@@ -393,9 +393,9 @@ verdict code, `write-adr` and four agent definitions hard-code
 
 ### Step 6: Product Lanes Run
 
-- [ ] [ADR 0190](../../docs/decisions/0190-lanes-are-products-built-from-capabilities.md)
+- [x] [ADR 0190](../../docs/decisions/0190-lanes-are-products-built-from-capabilities.md)
       and [ADR 0194](../../docs/decisions/0194-live-proofs-run-on-kore-vps-top-outcomes-first.md)
-      are accepted by the owner.
+      are accepted by the owner (accepted with #2130's merge).
 - [ ] The owner ranks the outcomes and capabilities once; computed priority,
       expedite and standard classes follow from it (see Coordination).
 - [ ] Each product has a standing lead only while it has ready work. Its
@@ -470,6 +470,91 @@ makes evidence the reason a two-way door can merge without the owner.
   rotation; the golden-path kit is its own domain; #1556 lands before #1568;
   bd's events journal stays off; activation is reported for local and kore-vps
   separately.
+
+### Graph and running decisions (2026-11-28, grilling)
+
+Answered for the owner by the graph answerer from this plan, its ADRs and the
+owner's notes; none needed the owner. The full record, with each answer's
+grounding, is the graph grilling record.
+
+- **Order.** Step 3 is phase A and needs no other step's output; Step 6 is
+  phase B and needs the context map and `product-*` labels (Step 4) and the
+  baseline (Step 1). The kore-vps proof path (rehearsal first) needs no other
+  step and starts in phase A. `lanes-ready` builds against a stub of Step 2's
+  unblock counter; whichever lands first builds the real one.
+- **The backup trial gates the relaunch** on its graph and build stage, not
+  on its live proofs: lanes relaunch as products only if the trial meets at
+  least two of chain depth 5 → 3, about 10 parallel items, and live gates
+  3 → 2.
+- **Edge kind follows the blocked ticket's shape:** an edge into a live-proof
+  or activation ticket is needed-to-prove, any other is needed-to-build.
+  `graph-check` fails an implementation blocked by another product's
+  implementation, live proof or owner action; an `edge:hot-file` edge between
+  two implementations of one product is legal.
+- **Contract tests** are owned by the requester, in the integration tier under
+  `contracts/<requester>/` (or render-only for charts and manifests), run by
+  the provider locally as evidence, never a CI gate.
+- **`bd-sync.py` becomes a harness command,** `lanes sync`, placing items by
+  label, with `PROTOCOL.md` moved to `docs/agents/lanes.md`. It runs as a
+  dry-run shadow beside the live script, diffing bd writes, before the
+  cutover, which applies the `agents` role on kore-agents.
+- **The merge queue is the harness's,** serialized through `judge merge`, in
+  computed-priority order; merging main in makes a new head whose evidence is
+  regenerated. GitHub's merge queue would re-run paid CI.
+- **A kore-vps proof clears non-local environments only;** `local` keeps its
+  own recorded local run (owner's machine, never the agents' host).
+- **Proofs leave the live platform** at the first of: a real app's flag on
+  kore-vps, data there that git, GHCR or a backup cannot recreate, or a public
+  name or certificate served from it. The rehearsal k3s is built ahead,
+  behind a flag.
+- **Provisional limits:** at most 6 dark, unproven flags (until Step 1 measures
+  weekly proof capacity, then 1.5 times it) and 4 approved but unlanded pull
+  requests, in audit mode first. Enforcing them is a guardrail mode change,
+  so it goes through `guardrail request` and `guardrail activate` with the
+  owner's approval and the audit data.
+- **The ranking** is a repository file in JSON-compatible YAML: each outcome
+  and capability with a value of 1, 2, 3, 5, 8 or 13 and a time-criticality of
+  normal (×1) or urgent (×2). It is asked once as a decision item in the
+  owner-items inbox, the owner ranks the five outcomes and capabilities
+  inherit their outcome's value unless overridden, and a harness command
+  writes the file only from the owner's untagged reply. It never defaults on
+  silence.
+- **Computed priority** is the sum of value × time-criticality over every
+  ranked outcome or capability an item transitively unblocks, divided by its
+  own size, which is 1 for every ticket. `lanes-ready` sorts by class
+  (expedite, standard), then that score, then unblock count, then age,
+  computed on read and never written to bd; before a ranking exists it falls
+  back to bd priority.
+- **The backup trial** reshapes the backup tickets in place (shapes, `## Files`,
+  splits, #2115's dependents rewired to a stub) after its "before" depth,
+  parallel items and live gates are recorded. They stay in the backup lane;
+  the `plan18-graph` lane owns the tooling and one measurement ticket. The
+  trial's decision goes through Step 2's pipeline.
+- **`graph-check`** fails per feature, and `plan-feature` runs it before any
+  issue is created or edited. Over the whole open graph it runs each sync in
+  report-only mode; unshaped legacy items are reported until Step 4's
+  labelling pass backfills their shapes. Switching that pass to fail is a
+  guardrail mode change.
+- **`proof rehearse <flag>`** runs the flag's unit and integration tests at the
+  head commit and renders it off (byte-identical to main) and on, writing
+  Step 7 evidence. No kore-vps slot without a passing rehearsal at the same
+  head. Flags share a bring-up only if their chains share no file and no edge
+  and their rendered objects (kind, namespace, name) are disjoint.
+- **Resume state** is one `## Resume` comment per issue, written by a harness
+  command, holding the main commit it was checked against. A brief prepared
+  ahead is re-checked against main when it enters the inbox. Work prepared
+  ahead opens no pull request, so it counts toward no limit.
+- **The relaunch** starts leads for products with ready work in
+  computed-priority order, the top outcome's chain and factory first, one per
+  sync pass, each with its own saved Herdr space. A load of 8 only pauses
+  between starts; load that stays high is a capacity item (writers move off
+  kore-agents), never a standing governor. A topic lane stops once every
+  item it held is labelled and picked up by its product.
+- **Live runs:** only the first proof through the kore-vps path, the top
+  outcome's first flag, which carries the AGENTS.md wording change. Everything
+  else in Steps 3 and 6 is developer tooling and merges on local unit proof
+  and evidence; the `agents` role cutover is a kore-agents host change after
+  the shadow diff.
 
 ## Next
 
