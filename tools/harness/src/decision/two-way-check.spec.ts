@@ -140,12 +140,14 @@ describe("a question that declares no reserved category", () => {
   });
 });
 
+/** The two categories a two-way door may be reserved as (ADR 0191); a matcher naming either one does not make a question one-way by that alone. */
+const TWO_WAY_CATEGORIES: readonly string[] = ["product-scope", "architecture"];
+
 describe("a brief the matcher reserves", () => {
   it.each(
-    RESERVED_CATEGORIES.map((entry) => entry.category).concat(
-      ADVISOR_FILES,
-      SECRET_PATH_RULE,
-    ),
+    RESERVED_CATEGORIES.map((entry) => entry.category)
+      .filter((category) => !TWO_WAY_CATEGORIES.includes(category))
+      .concat(ADVISOR_FILES, SECRET_PATH_RULE),
   )(
     "routes one-way when the matcher names %s, which is reserved in anything but product scope or architecture",
     (matched) => {
