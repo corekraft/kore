@@ -132,6 +132,7 @@ jobs:
           docker buildx create --name app-images --driver docker-container \
             --driver-opt image=moby/buildkit:v0.35.1@sha256:baf6138eb8c37644800c7c913fba051e840ebb9ba13eaf92d92ef9a1712d0b4c \
             --use
+          tag="$(jq -r .version "$OUT/plan.json")_${SHA:0:12}"
           : > "$OUT/candidates.ndjson"
           while read -r -u 3 image; do
             name="$(jq -r .name <<< "$image")"
@@ -139,6 +140,18 @@ jobs:
             dockerfile="$(jq -r .dockerfile <<< "$image")"
             carries="$(jq -r .carriesPlan <<< "$image")"
             ref="$REGISTRY/${REPO,,}/$name"
+            # An earlier run applies the version tag only after it has signed every image of this commit, so a
+            # tag that already resolves names a signed digest. Skip the image: a rebuild gets a new digest, which
+            # kore eval refuses as a version already published, so a rerun could never finish.
+            signed_err="$OUT/$name.signed.err"
+            if signed="$(docker buildx imagetools inspect "$ref:$tag" --format '{{.Manifest.Digest}}' 2> "$signed_err")"; then
+              echo "$name: $ref:$tag is already signed at $signed by an earlier run, so it is not rebuilt or signed again"
+              continue
+            elif ! grep -qi 'not found\|manifest unknown' "$signed_err"; then
+              cat "$signed_err" >&2
+              echo "$name: could not read $ref:$tag from the registry, so nothing is signed. Check the registry login for $REGISTRY and that this job holds packages: write, then rerun the workflow." >&2
+              exit 1
+            fi
             meta="$OUT/$name.build.json"
             docker buildx build \
               --file "$dockerfile" \

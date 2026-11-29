@@ -89,10 +89,12 @@ describe("the app-images workflow names the fix when a build reports no digest, 
           OUT: join(root, "out"),
           REGISTRY: "ghcr.io",
           REPO: "corekraft/kore",
+          SHA,
         }),
         stubs: {
-          // buildx create succeeds; buildx build writes metadata with no digest.
-          docker: `if [[ "$2" == "build" ]]; then
+          // buildx create succeeds; the version tag is not yet published; buildx build writes metadata with no digest.
+          docker: `if [[ "$2" == "imagetools" ]]; then echo "manifest unknown" >&2; exit 1; fi
+if [[ "$2" == "build" ]]; then
   while [[ $# -gt 0 ]]; do
     if [[ "$1" == "--metadata-file" ]]; then echo '{}' > "$2"; fi
     shift
@@ -101,6 +103,10 @@ fi`,
         },
         setup: (root) => {
           mkdirSync(join(root, "out"));
+          writeFileSync(
+            join(root, "out", "plan.json"),
+            JSON.stringify({ version: "1.2.3" }),
+          );
           writeFileSync(
             join(root, "out", "images.ndjson"),
             `${JSON.stringify({ name: "api", context: "api", dockerfile: "api/Dockerfile", carriesPlan: true })}\n`,
