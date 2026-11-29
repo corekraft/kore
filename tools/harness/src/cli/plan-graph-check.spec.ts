@@ -157,10 +157,10 @@ describe("plan graph-check on one feature: its reports", () => {
     endpoints[`${REPO}/issues/11/dependencies/blocked_by`] = [{ number: 12 }];
     const check = run({ operand: "10", json: true, endpoints });
     expect(await check.exit()).toBe(1);
-    const report = JSON.parse(check.out()) as {
+    const report: {
       criticalPath: unknown;
       cycles: { rule: string; issue: number }[];
-    };
+    } = JSON.parse(check.out());
     expect(report.criticalPath).toBeNull();
     expect(report.cycles).toEqual([
       expect.objectContaining({ rule: "cycle", issue: 11 }),
@@ -235,10 +235,10 @@ describe("plan graph-check --from a draft graph", () => {
       files: { "/work/draft.json": draft([{ number: 5, state: "open" }]) },
     });
     expect(await check.exit()).toBe(1);
-    const report = JSON.parse(check.out()) as {
+    const report: {
       feature: unknown;
       findings: { rule: string; issue: number }[];
-    };
+    } = JSON.parse(check.out());
     expect(report.feature).toBeNull();
     expect(report.findings).toEqual([
       expect.objectContaining({ rule: "shape", issue: 5 }),

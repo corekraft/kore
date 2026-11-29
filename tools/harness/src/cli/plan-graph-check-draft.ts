@@ -22,7 +22,7 @@ const isNumberList = (value: unknown): value is number[] =>
 export function draftIssues(text: string): IssueInput[] {
   let document: unknown;
   try {
-    document = JSON.parse(text) as unknown;
+    document = JSON.parse(text);
   } catch (error) {
     throw new CommandError(
       `The draft graph is not JSON (${error instanceof Error ? error.message : "unreadable"}). ${SHAPE_HINT}`,
