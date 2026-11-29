@@ -19,6 +19,18 @@ describe("shape rule: every open ticket carries a shape", () => {
     );
   });
 
+  it("passes an open spec issue with no shape, since a spec parent is not a ticket to place in a chain", () => {
+    expect(shapeFindings(graphOf([ticket(7, { spec: true })], []))).toEqual([]);
+  });
+
+  it("still names an open issue with no shape when it is not labelled spec", () => {
+    expect(
+      shapeFindings(
+        graphOf([ticket(7, { spec: false }), ticket(8, { spec: true })], []),
+      ),
+    ).toEqual([expect.objectContaining({ rule: "shape", issue: 7 })]);
+  });
+
   it("leaves a closed ticket with no shape alone, since it is not planned", () => {
     expect(
       shapeFindings(graphOf([ticket(7, { state: "closed" })], [])),

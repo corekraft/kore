@@ -66,6 +66,7 @@ const NODE: GraphNode = {
   product: undefined,
   files: [],
   ownerAction: false,
+  spec: false,
 };
 const PRIORITIES = new Map([[4, 0]]);
 const READY: ReadyItem[] = [

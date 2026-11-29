@@ -16,6 +16,7 @@ export function ticket(
   options: {
     readonly shape?: Shape;
     readonly ownerAction?: boolean;
+    readonly spec?: boolean;
     readonly state?: IssueState;
     readonly product?: string;
     readonly files?: readonly string[];
@@ -28,6 +29,7 @@ export function ticket(
     product: options.product,
     files: options.files ?? [],
     ownerAction: options.ownerAction ?? false,
+    spec: options.spec ?? false,
   };
 }
 
