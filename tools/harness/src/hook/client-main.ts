@@ -67,7 +67,7 @@ export async function clientMain(
     io.runBundle(bundle, argv, stdin) ?? {
       code: 1,
       stdout: "",
-      stderr: `[hook] could not run the harness bundle at ${bundle}\n`,
+      stderr: `[hook] could not run the harness bundle at ${bundle}. Fix: run \`npm ci --prefix tools/harness && mise run harness-build\`.\n`,
     }
   );
 }

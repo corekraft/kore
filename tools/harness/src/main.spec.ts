@@ -2,7 +2,8 @@
 // and turns the outcome into the process exit code. Its imports are the CLI and runtime barrels, both mocked.
 // Docs: infra/plans/14-test-tiers.md#step-1-foundations
 
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import type { HookRequest, Serving } from "./hook/index.js";
 
 const runtime = vi.hoisted(() => {
   class ProcessRunnerDouble {}
@@ -132,4 +133,181 @@ test("the serve flag listens on the socket it names, and runs no CLI command (#2
     expect.objectContaining({ socket: "/tmp/kore-hook-test.sock" }),
   );
   expect(cli.run).not.toHaveBeenCalled();
+});
+
+/** Starts the entry point with the serve flag and returns the callbacks its answers are given. */
+async function startServer(): Promise<Serving> {
+  process.argv = [
+    "node",
+    "/bundle/harness.mjs",
+    "--serve-hooks",
+    "/tmp/kore-hook-test.sock",
+  ];
+  vi.resetModules();
+  const hook = await import("./hook/index.js");
+  await import("./main.js");
+  const options = vi.mocked(hook.listenForHooks).mock.calls[0]?.[0];
+  await options?.answer("");
+  const serving = vi.mocked(hook.answerRequest).mock.calls[0]?.[2];
+  if (serving === undefined) {
+    throw new Error("the entry point did not hand its answers the callbacks");
+  }
+  return serving;
+}
+
+/** One served request: the call's own directory, environment, stdin and CPU so far. */
+function request(overrides: Partial<HookRequest> = {}): HookRequest {
+  return {
+    argv: ["hook", "guard"],
+    cwd: "/work/a",
+    env: { ONLY: "a" },
+    stdin: '{"tool_name":"Bash"}',
+    clientMs: 0,
+    ...overrides,
+  };
+}
+
+describe("a served request runs in its own environment (#2354)", () => {
+  beforeEach(() => {
+    process.env.KORE_SERVER_KEEP = "kept";
+  });
+
+  afterEach(() => {
+    delete process.env.KORE_SERVER_KEEP;
+    delete process.env.ONLY;
+  });
+
+  test("each request runs with its own environment and directory, not the server's", async () => {
+    const serving = await startServer();
+    const cli = await import("./cli/index.js");
+    const seen: unknown[] = [];
+    vi.mocked(cli.run).mockImplementation(async (argv, deps) => {
+      seen.push({ argv, env: { ...process.env }, cwd: deps.cwd });
+      return 0;
+    });
+
+    await serving.execute(
+      request({ argv: ["hook", "guard"], cwd: "/work/a", env: { ONLY: "a" } }),
+    );
+    await serving.execute(
+      request({
+        argv: ["hook", "feedback", "post-edit"],
+        cwd: "/work/b",
+        env: { ONLY: "b" },
+      }),
+    );
+
+    expect(seen).toEqual([
+      { argv: ["hook", "guard"], env: { ONLY: "a" }, cwd: "/work/a" },
+      {
+        argv: ["hook", "feedback", "post-edit"],
+        env: { ONLY: "b" },
+        cwd: "/work/b",
+      },
+    ]);
+  });
+
+  test("the server's environment is restored after a request that succeeds", async () => {
+    const serving = await startServer();
+    const cli = await import("./cli/index.js");
+    vi.mocked(cli.run).mockResolvedValue(0);
+
+    await serving.execute(request({ env: { ONLY: "a" } }));
+
+    expect(process.env.ONLY).toBeUndefined();
+    expect(process.env.KORE_SERVER_KEEP).toBe("kept");
+  });
+
+  test("the server's environment is restored when a request throws, and the error reaches the caller", async () => {
+    const serving = await startServer();
+    const cli = await import("./cli/index.js");
+    vi.mocked(cli.run).mockRejectedValue(new Error("boom"));
+
+    await expect(
+      serving.execute(request({ env: { ONLY: "a" } })),
+    ).rejects.toThrow("boom");
+
+    expect(process.env.ONLY).toBeUndefined();
+    expect(process.env.KORE_SERVER_KEEP).toBe("kept");
+  });
+});
+
+describe("a served request returns its output and is charged its CPU (#2354)", () => {
+  test("the result carries what the run printed and the exit code it gave", async () => {
+    const serving = await startServer();
+    const cli = await import("./cli/index.js");
+    vi.mocked(cli.run).mockImplementation(async (_argv, deps) => {
+      deps.stdout("out\n");
+      deps.stderr("warn\n");
+      return 2;
+    });
+
+    expect(await serving.execute(request())).toEqual({
+      code: 2,
+      stdout: "out\n",
+      stderr: "warn\n",
+    });
+  });
+
+  test("the run reads the stdin the request carries", async () => {
+    const serving = await startServer();
+    const cli = await import("./cli/index.js");
+    let read = "";
+    vi.mocked(cli.run).mockImplementation(async (_argv, deps) => {
+      read = await deps.stdin();
+      return 0;
+    });
+
+    await serving.execute(request({ stdin: '{"tool_name":"Edit"}' }));
+
+    expect(read).toBe('{"tool_name":"Edit"}');
+  });
+
+  test("the run is charged the client's CPU so far, as a cold run starts with the process", async () => {
+    const serving = await startServer();
+    const cli = await import("./cli/index.js");
+    let charged = 0;
+    vi.mocked(cli.run).mockImplementation(async (_argv, deps) => {
+      charged = deps.cpuMs?.() ?? 0;
+      return 0;
+    });
+
+    await serving.execute(request({ clientMs: 500 }));
+
+    expect(charged).toBeGreaterThanOrEqual(500);
+  });
+});
+
+/** Starts the entry point with the serve flag, its socket listen rejecting with `error`. */
+async function startListening(error: unknown): Promise<void> {
+  process.argv = [
+    "node",
+    "/bundle/harness.mjs",
+    "--serve-hooks",
+    "/tmp/kore-hook-test.sock",
+  ];
+  vi.resetModules();
+  const hook = await import("./hook/index.js");
+  vi.mocked(hook.listenForHooks).mockRejectedValueOnce(error);
+  await import("./main.js");
+}
+
+describe("the serve flag when the socket cannot be listened on (#2354)", () => {
+  test("stops quietly when another server already holds the socket", async () => {
+    await startListening(
+      Object.assign(new Error("listen EADDRINUSE: address already in use"), {
+        code: "EADDRINUSE",
+      }),
+    );
+
+    expect(stderr).not.toHaveBeenCalled();
+    expect(process.exitCode).toBeUndefined();
+  });
+
+  test("prints any other listen error and exits 1", async () => {
+    await startListening(new Error("listen EACCES: permission denied"));
+
+    expect(stderr).toHaveBeenCalledWith("listen EACCES: permission denied\n");
+    expect(process.exitCode).toBe(1);
+  });
 });

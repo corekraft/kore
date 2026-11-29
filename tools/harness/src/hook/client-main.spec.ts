@@ -104,7 +104,7 @@ describe("the client when no server answers", () => {
     expect(await clientMain([BUNDLE, "hook", "guard"], io)).toEqual({
       code: 1,
       stdout: "",
-      stderr: `[hook] could not run the harness bundle at ${BUNDLE}\n`,
+      stderr: `[hook] could not run the harness bundle at ${BUNDLE}. Fix: run \`npm ci --prefix tools/harness && mise run harness-build\`.\n`,
     });
   });
 });
