@@ -1,6 +1,7 @@
 // The Evidence section of a pull request body, and where it sits in the body (ADR 0195).
 import { createHash } from "node:crypto";
 import { inlineCode, renderOutput } from "./output.js";
+import type { ProofVerdict } from "./proof.js";
 
 /** One named command the section records: its exit code and its output. */
 export interface Run {
@@ -9,18 +10,55 @@ export interface Run {
   output: string;
 }
 
+/** One named test run at the merge base, with what its result proves (see proof.ts). */
+export type ProofRun = Run & { verdict: ProofVerdict };
+
+/** The named tests run at the merge base: the base, the test files applied to it, and each test's run. */
+export interface Proof {
+  base: string;
+  applied: readonly string[];
+  runs: readonly ProofRun[];
+}
+
 export const DIAGRAM_SKIP =
   "Skipped: harness pr evidence does not draw the diagram yet (ADR 0195).";
 export const PROOF_SKIP =
-  "Skipped: harness pr evidence does not write the proof yet (ADR 0195).";
+  "Skipped: no `--test` was given, so harness pr evidence ran no test at the merge base (ADR 0195).";
 
-/** The Evidence section for one head commit: the Run part, then the Diagram and Proof skip lines. */
+const VERDICT_PHRASE: Record<ProofVerdict, string> = {
+  "no-match": " and matched no test, so it does not prove the change.",
+  proves: ", so it proves the change.",
+  passes: ", so it does not prove the change.",
+  "not-enough":
+    " only on a missing import or module, which is not enough to prove the change.",
+};
+
+function renderProof({ base, applied, runs }: Proof): string[] {
+  const files =
+    applied.length === 0
+      ? `No test file changed, so each named test runs unchanged at the merge base ${inlineCode(base)}.`
+      : `Test files applied at the merge base ${inlineCode(base)}: ${applied.map((file) => inlineCode(file)).join(", ")}.`;
+  return [
+    files,
+    ...runs.map(
+      (run) =>
+        `${inlineCode(run.command)} exits ${run.code} at the merge base ${inlineCode(base)}${VERDICT_PHRASE[run.verdict]}\n\n${renderOutput(run.output)}`,
+    ),
+  ];
+}
+
+/**
+ * The Evidence section for one head commit: the Run part, the Diagram skip line, and the Proof
+ * part. The Proof part is the named tests at the merge base when one is given, else its skip line.
+ */
 export function renderSection({
   head,
   runs,
+  proof,
 }: {
   head: string;
   runs: readonly Run[];
+  proof?: Proof;
 }): string {
   const blocks = [
     "## Evidence",
@@ -33,7 +71,7 @@ export function renderSection({
     "### Diagram",
     DIAGRAM_SKIP,
     "### Proof",
-    PROOF_SKIP,
+    ...(proof === undefined ? [PROOF_SKIP] : renderProof(proof)),
   ];
   return `${blocks.join("\n\n")}\n`;
 }
