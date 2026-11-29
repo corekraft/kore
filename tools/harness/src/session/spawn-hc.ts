@@ -23,10 +23,11 @@ export async function spawnHc(context: CommandContext): Promise<number> {
     main,
     parent: admitted.parent.parent,
   });
+  const verified = started.verified;
   deps.stdout(
     json
-      ? `${JSON.stringify({ name: values.name, terminal: started.terminal, model: values.model, role: values.role, effort: values.effort })}\n`
-      : `Spawned ${values.name} (${values.model}) on hc terminal ${started.terminal}; collect its result with \`session wait ${values.name}\`.\n`,
+      ? `${JSON.stringify({ name: values.name, terminal: started.terminal, model: values.model, role: values.role, effort: values.effort, ...(verified === undefined ? {} : { modelVerified: verified }) })}\n`
+      : `Spawned ${values.name} (${values.model}) on hc terminal ${started.terminal}; collect its result with \`session wait ${values.name}\`.\n${verified === undefined ? "" : `model verified: ${verified}\n`}`,
   );
   return 0;
 }
