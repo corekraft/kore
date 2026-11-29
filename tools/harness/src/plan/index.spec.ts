@@ -32,6 +32,7 @@ describe("plan barrel", () => {
       "buildWorkGraph",
       "capabilityRank",
       "checkGraph",
+      "criticalPathOf",
       "listItemSpans",
       "listItems",
       "nextBlocks",
@@ -72,6 +73,7 @@ describe("plan barrel", () => {
     expect(plan.GraphReadError).toBe(graphGh.GraphReadError);
     expect(plan.GraphBuildError).toBe(graph.GraphBuildError);
     expect(plan.checkGraph).toBe(graphRules.checkGraph);
+    expect(plan.criticalPathOf).toBe(graphRules.criticalPathOf);
   });
 
   it("re-exports the parser helpers unchanged", () => {
