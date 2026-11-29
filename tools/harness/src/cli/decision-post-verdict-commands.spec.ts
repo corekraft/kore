@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   DecisionError,
   postVerdict,
+  recordVerdictRoute,
   type VerdictPorts,
 } from "../decision/index.js";
 import { numberedIssue } from "../idea/index.js";
@@ -16,6 +17,7 @@ import { openLedger } from "./ledger-commands.js";
 vi.mock("../decision/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../decision/index.js")>()),
   postVerdict: vi.fn(),
+  recordVerdictRoute: vi.fn(),
 }));
 vi.mock("../idea/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../idea/index.js")>()),
@@ -107,6 +109,7 @@ beforeEach(() => {
     escalates: false,
     outsideProduct: false,
   });
+  vi.mocked(recordVerdictRoute).mockResolvedValue(undefined);
 });
 
 describe("decision post verdict: the operand and --issue", () => {
@@ -147,6 +150,8 @@ describe("decision post verdict: what it hands postVerdict", () => {
         brief: expect.any(Function),
         comment: expect.any(Function),
         record: expect.any(Function),
+        verdicts: expect.any(Function),
+        recordRoute: expect.any(Function),
       },
       TEXT,
       { issue: 2241, outsideProduct: true },

@@ -8,6 +8,7 @@ export {
   type Made,
 } from "./decision.js";
 export { decisionFlagOn } from "./flag.js";
+export { decisionTwoWayCheckOn } from "./two-way-flag.js";
 export { classify } from "./classify.js";
 export {
   DEFAULT_PERIOD_HOURS,
@@ -18,10 +19,17 @@ export {
 } from "./default-rule.js";
 export {
   checkRoute,
+  decisionRoute,
+  type GatedRoute,
   type Route,
   type RouteDecision,
   type RouteInput,
 } from "./two-way-check.js";
+export {
+  recordVerdictRoute,
+  type PostedRoute,
+  type RoutePorts,
+} from "./verdict-route.js";
 export { RESERVED_CATEGORIES, reservedCategory } from "./reserved.js";
 export {
   ASK_LABEL,

@@ -5,13 +5,16 @@ import {
   DecisionError,
   postBrief,
   postVerdict,
+  recordVerdictRoute,
   type BriefPorts,
+  type RoutePorts,
   type VerdictPorts,
 } from "../decision/index.js";
 import { IdeaError, numberedIssue } from "../idea/index.js";
 import type { Ledger } from "../ledger/index.js";
 import type { Command, CommandContext } from "../runtime/index.js";
 import * as help from "./decision-post-help.js";
+import { routePorts } from "./decision-post-route.js";
 import { openLedger } from "./ledger-commands.js";
 
 const FAILED = 1;
@@ -86,7 +89,7 @@ function verdictPorts(
   context: CommandContext,
   root: string,
   ledger: Ledger,
-): VerdictPorts {
+): VerdictPorts & RoutePorts {
   const { deps } = context;
   return {
     env: deps.env,
@@ -103,13 +106,13 @@ function verdictPorts(
       );
       if (done.code !== 0) {
         throw new DecisionError(
-          `gh issue view failed for issue #${issue}: ${done.stderr.trim()}. Check \`gh auth status\` and that the issue exists, then rerun the same command.`,
+          `gh issue view failed for issue #${issue}: ${done.stderr.trim()}. Check \`gh auth status\` and that the issue exists.`,
         );
       }
       const body = briefBodyOf(done.stdout);
       if (body === undefined) {
         throw new DecisionError(
-          `gh issue view printed no body for issue #${issue}, so its brief cannot be read. Check the issue on GitHub, then rerun the same command.`,
+          `gh issue view printed no body for issue #${issue}, so its brief cannot be read. Check the issue on GitHub.`,
         );
       }
       return body;
@@ -150,6 +153,7 @@ function verdictPorts(
         ? { ok: true }
         : { ok: false, message: written.message };
     },
+    ...routePorts(context, root, ledger),
   };
 }
 
@@ -195,14 +199,17 @@ async function postOneVerdict(context: CommandContext) {
     if ("error" in opened) {
       return fail(context, opened.error, FAILED);
     }
-    const posted = await postVerdict(
-      verdictPorts(context, await deps.root(), opened.ledger),
-      await deps.stdin(),
-      {
-        issue: Number(issue),
-        outsideProduct: options["outside-product"] === true,
-      },
-    );
+    const links = verdictPorts(context, await deps.root(), opened.ledger);
+    const posted = await postVerdict(links, await deps.stdin(), {
+      issue: Number(issue),
+      outsideProduct: options["outside-product"] === true,
+    });
+    // The route is checked once the verdict is on record, so the check reads it back from the issue.
+    await recordVerdictRoute(links, {
+      issue: posted.number,
+      url: posted.url,
+      door: posted.door,
+    });
     deps.stdout(
       json
         ? `${JSON.stringify({ number: posted.number, url: posted.url })}\n`
