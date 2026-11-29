@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { activationFindings } from "./activation.js";
+import { crossProductFindings } from "./cross-product.js";
 import { criticalPathFindings } from "./critical-path.js";
 import { cycleFindings } from "./cycles.js";
 import { decisionFindings, type BriefParser } from "./decision.js";
@@ -7,16 +8,19 @@ import type { Finding, RuleName } from "./finding.js";
 import { checkGraph } from "./index.js";
 import { ownerActionFindings } from "./owner-action.js";
 import { graphOf, ticket } from "./rule-fixtures.js";
+import { sharedFileFindings } from "./shared-file.js";
 import { shapeFindings } from "./shape.js";
 import { issue } from "../graph-support.js";
 
 // Each rule is an automock: this spec runs none of them, only the rules index.
 vi.mock("./activation.js");
 vi.mock("./critical-path.js");
+vi.mock("./cross-product.js");
 vi.mock("./cycles.js");
 vi.mock("./decision.js");
 vi.mock("./owner-action.js");
 vi.mock("./shape.js");
+vi.mock("./shared-file.js");
 
 const found = (rule: RuleName, number: number, message = "m"): Finding => ({
   rule,
@@ -37,6 +41,8 @@ beforeEach(() => {
   vi.mocked(activationFindings).mockReturnValue([]);
   vi.mocked(decisionFindings).mockReturnValue([]);
   vi.mocked(ownerActionFindings).mockReturnValue([]);
+  vi.mocked(sharedFileFindings).mockReturnValue([]);
+  vi.mocked(crossProductFindings).mockReturnValue([]);
 });
 
 describe("graph-check rules index", () => {
@@ -48,6 +54,8 @@ describe("graph-check rules index", () => {
     expect(activationFindings).toHaveBeenCalledWith(graph);
     expect(decisionFindings).toHaveBeenCalledWith(graph, issues, parse);
     expect(ownerActionFindings).toHaveBeenCalledWith(graph);
+    expect(sharedFileFindings).toHaveBeenCalledWith(graph);
+    expect(crossProductFindings).toHaveBeenCalledWith(graph);
   });
 
   it("returns no findings for a graph every rule passes", () => {
@@ -56,6 +64,10 @@ describe("graph-check rules index", () => {
 
   it("lists the findings sorted by rule, then issue, then message, whatever order a rule returns them", () => {
     vi.mocked(ownerActionFindings).mockReturnValue([found("owner-action", 5)]);
+    vi.mocked(crossProductFindings).mockReturnValue([
+      found("cross-product", 6),
+    ]);
+    vi.mocked(sharedFileFindings).mockReturnValue([found("shared-file", 7)]);
     vi.mocked(decisionFindings).mockReturnValue([
       found("decision", 2, "b"),
       found("decision", 2, "a"),
@@ -76,6 +88,8 @@ describe("graph-check rules index", () => {
       "decision #2 a",
       "decision #2 b",
       "owner-action #5 m",
+      "shared-file #7 m",
+      "cross-product #6 m",
     ]);
   });
 
