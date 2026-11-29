@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0148-a-flag-manifest-declares-each-flags-kind-environments-and-prerequisites.md
+// ADR: 0148
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FlagError } from "./overlay.js";
 import { removeMember } from "./retire-remove.js";

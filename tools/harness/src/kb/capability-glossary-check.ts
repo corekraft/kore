@@ -1,5 +1,5 @@
 // The capability and glossary check (ADR 0193). Every problem the parser found in a domain document is a finding, since the parser already names each file, capability and fix. A term one domain glossary defines twice is a finding at its second definition; a term two glossaries define is a pair the context map lists, not a finding. Pure over its input, so it reads no file.
-// Docs: docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md
+// ADR: 0193
 
 import type { DomainCheck } from "./domain-checks.js";
 import type { Glossary } from "./domain-glossaries.js";

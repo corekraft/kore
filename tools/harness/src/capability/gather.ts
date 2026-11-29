@@ -1,5 +1,5 @@
 // Gathers the facts the capability ladder reads, once each, through an injected source: the forge for items, the tree for declared flags, the ledger for activations, and the idea records for a live run (ADR 0193, ADR 0188, #2281). Only vps evidence can reach proven or live.
-// Docs: docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md
+// ADR: 0193
 
 import { VPS_ENVIRONMENT } from "../flag/index.js";
 import type { Capability } from "../kb/index.js";

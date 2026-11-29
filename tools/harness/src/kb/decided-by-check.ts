@@ -1,5 +1,5 @@
 // kb-check's decided-by check: each ADR number a capability lists in decided-by must resolve through the ADR lookup to one ADR in either decision folder. The parser reads the numbers only, so a reader whose tree holds no ADRs, such as measure's ladder, keeps the capability (ADR 0193).
-// Docs: docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md
+// ADR: 0193
 
 import { AdrDuplicateError, AdrNotFoundError } from "../adr/index.js";
 import type { AdrPathOf } from "./adr-markers.js";

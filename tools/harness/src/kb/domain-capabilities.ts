@@ -1,5 +1,5 @@
 // One capability in a domain's CAPABILITIES.md: its flow map read into a typed record, with a problem for each field that is missing or malformed.
-// Docs: docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md
+// ADR: 0193
 
 import {
   CAPABILITY_STATUSES,

@@ -1,5 +1,5 @@
 // The ownership check: a tracked file two charters own is an error; the files no charter owns are one summary warning per run, with a line each for --list-unowned; a code domain whose files two charters own is a warning of its own (ADR 0193). It compares charters only with each other, so it never blocks a code change.
-// Docs: docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md
+// ADR: 0193
 
 import { matchesGlob } from "node:path";
 import type { DomainCheck, DomainReport } from "./domain-checks.js";

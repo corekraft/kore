@@ -1,5 +1,5 @@
 // The production evidence source: each fact read from its owner, `gh` for issues and pull requests, the flag manifest, the ledger's activations and the idea records' live runs in vps. Every dependency is faked (ADR 0098).
-// Docs: docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md
+// ADR: 0193
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { findProof, parseManifest, FlagError } from "../flag/index.js";

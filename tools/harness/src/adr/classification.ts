@@ -1,5 +1,5 @@
 // The classification list: every ADR number mapped to its home, a domain slug or platform. The move script reads it (#2315), and a new ADR's pull request adds its entry (write-adr, #2313).
-// Docs: docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md
+// ADR: 0193
 
 import { FlowError, parseFlow, type Flow } from "../kb/index.js";
 import { AdrError } from "./adr.js";
