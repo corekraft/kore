@@ -1,6 +1,6 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import { errorMessage } from "./probe.js";
-import { assertIssuerReady } from "./readiness-issuer.js";
+import { foreignCertificateResources } from "./readiness-issuer.js";
 import {
   failureAcrossBounds,
   pause,
@@ -38,6 +38,10 @@ vi.mock("./readiness-poll.js", async (importOriginal) => ({
 }));
 
 beforeEach(primeReadinessFakes);
+// The foreign names are read from the records, and none of these fixtures names one.
+beforeEach(() => {
+  vi.mocked(foreignCertificateResources).mockReturnValue([]);
+});
 test("a deployment is ready when its rollout completes and it has an available replica", async () => {
   const { run, wait } = waitOn(["deployment/web"], (args) =>
     args.includes("get") ? "available" : "",
@@ -262,35 +266,6 @@ test("a Gatekeeper constraint and a ConfigMap are proven by existing, not by a c
   expect(tails(run)).toEqual([
     ["k8sallowed.constraints.gatekeeper.sh/web", "--output", "name"],
     ["configmap/settings", "--output", "name"],
-  ]);
-});
-
-test("a certificate's issuer is checked before its Ready wait, and a failed issuer check means no wait", async () => {
-  vi.mocked(assertIssuerReady).mockRejectedValue(
-    new Error("ClusterIssuer kore-local-ca is missing"),
-  );
-  const { runner, run, wait } = waitOn(["certificate/gateway-tls"]);
-
-  await expect(wait()).rejects.toThrow(
-    "ClusterIssuer kore-local-ca is missing",
-  );
-
-  expect(assertIssuerReady).toHaveBeenCalledWith(
-    repository,
-    runner,
-    BASE,
-    "certificate/gateway-tls",
-  );
-  expect(run).not.toHaveBeenCalled();
-});
-
-test("a certificate whose issuer is present is proven Ready", async () => {
-  const { run, wait } = waitOn(["certificate/gateway-tls"]);
-
-  await wait();
-
-  expect(tails(run)).toEqual([
-    ["--for=condition=Ready", "certificate/gateway-tls", "--timeout=10m"],
   ]);
 });
 

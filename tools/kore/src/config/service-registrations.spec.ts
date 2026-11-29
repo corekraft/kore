@@ -1,7 +1,15 @@
 import { readdir, readFile } from "node:fs/promises";
 import { beforeEach, expect, test, vi } from "vitest";
-import { featureEnabled } from "./features.js";
+import { loadForeignCertificateNames } from "./foreign-certificates.js";
 import {
+  acmeDns01Flag,
+  externalGatewayFlag,
+  featureEnabled,
+} from "./features.js";
+import { platformPlan } from "./platform-domain.js";
+import { fakeEnvironment } from "./config-support.js";
+import {
+  loadForeignNames,
   loadServiceRegistrations,
   registeredServiceHelmArgs,
 } from "./service-registrations.js";
@@ -12,6 +20,11 @@ vi.mock("./features.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./features.js")>()),
   featureEnabled: vi.fn(),
 }));
+// The foreign-name loader and the platform plan are other domains' units, so they are mocked.
+vi.mock("./foreign-certificates.js", () => ({
+  loadForeignCertificateNames: vi.fn(),
+}));
+vi.mock("./platform-domain.js", () => ({ platformPlan: vi.fn() }));
 
 /** The text of each registration file, keyed by its path under the repository root. */
 let files: Record<string, string> = {};
@@ -37,6 +50,8 @@ function entriesOf(directory: string): string[] {
 beforeEach(() => {
   files = {};
   vi.mocked(featureEnabled).mockClear();
+  vi.mocked(loadForeignCertificateNames).mockClear();
+  vi.mocked(platformPlan).mockClear();
   vi.mocked(readdir).mockImplementation(async (path) => {
     const entries = entriesOf(String(path));
     if (entries.length === 0) {
@@ -243,6 +258,47 @@ test("with platform-portal off, the observability chart is handed no names", () 
   expect(vi.mocked(featureEnabled).mock.calls).toEqual([
     [environment, "platform-portal"],
   ]);
+});
+
+const vps = fakeEnvironment({ name: "vps", kubeContext: "k3d-kore-vps" });
+
+test("with acme-dns01 off, no spec is read and there are no foreign names, so the render is what it was", async () => {
+  vi.mocked(featureEnabled).mockReturnValue(false);
+  files = {
+    "/repo/infra/environments/vps/services/pay.json": record("pay"),
+  };
+  expect(await loadForeignNames("/repo", vps)).toEqual([]);
+  expect(vi.mocked(featureEnabled)).toHaveBeenCalledWith(vps, acmeDns01Flag);
+  expect(vi.mocked(loadForeignCertificateNames)).not.toHaveBeenCalled();
+});
+
+test("with acme-dns01 on but external-gateway and acme-issuers off, no spec is read and there are no foreign names, so no Certificate waits on a Gateway that does not render", async () => {
+  vi.mocked(featureEnabled).mockImplementation(
+    (_environment, flag) => flag === acmeDns01Flag,
+  );
+  files = {
+    "/repo/infra/environments/vps/services/pay.json": record("pay"),
+  };
+  expect(await loadForeignNames("/repo", vps)).toEqual([]);
+  expect(vi.mocked(featureEnabled)).toHaveBeenCalledWith(
+    vps,
+    externalGatewayFlag,
+  );
+  expect(vi.mocked(loadForeignCertificateNames)).not.toHaveBeenCalled();
+});
+
+test("with acme-dns01 on, the foreign names are those of this environment's services, against the platform domain in force", async () => {
+  vi.mocked(featureEnabled).mockReturnValue(true);
+  vi.mocked(platformPlan).mockReturnValue({
+    domain: "example.com",
+    organizationId: "platform",
+  });
+  vi.mocked(loadForeignCertificateNames).mockResolvedValue(["pay.example.net"]);
+  expect(await loadForeignNames("/repo", vps)).toEqual(["pay.example.net"]);
+  expect(vi.mocked(loadForeignCertificateNames).mock.calls).toEqual([
+    ["/repo", "infra/environments/vps/services", "example.com"],
+  ]);
+  expect(vi.mocked(platformPlan)).toHaveBeenCalledWith(vps, process.env);
 });
 
 test("any other component gets no names, and the flag is never consulted for it", () => {
