@@ -12,11 +12,19 @@ export interface RehearsalSummary {
   passed: boolean;
 }
 
+/** An open pull request that refs one of a flag's items: its number and the head it is at. */
+export interface OpenHead {
+  number: number;
+  head: string;
+}
+
 /** One rehearsed flag with what it needs to take a slot, read by the caller. */
 export interface SlotCandidate {
   flag: string;
   /** The flag's current head: the head of its single open pull request, or undefined when it has none or more than one. */
   head: string | undefined;
+  /** Every open pull request that refs one of the flag's items, in the order the caller read them; more than one head leaves the flag with no current head. */
+  openPulls: readonly OpenHead[];
   /** Every rehearsal recorded for the flag, at any head. */
   rehearsals: readonly RehearsalSummary[];
   /** The flag's place in the lanes-ready order; a lower number goes first. */
@@ -47,11 +55,22 @@ export interface SlotPlan {
 
 const short = (head: string): string => head.slice(0, 12);
 
+/** Why a flag with no single head has none: no open pull request, or open ones at different heads, which are named. */
+function headlessReason(pulls: readonly OpenHead[]): string {
+  if (pulls.length === 0) {
+    return "no open pull request is at a single head, so it has no current head to take a slot at; open its pull request, then rehearse that head";
+  }
+  const competing = pulls
+    .map((pull) => `#${pull.number} at ${short(pull.head)}`)
+    .join(", ");
+  return `its open pull requests reference its items at different heads (${competing}), so it has no single current head; close all but one of them, then rehearse the head that stays`;
+}
+
 /** Why a candidate takes no slot, or undefined when it qualifies: a passing rehearsal at its current head. */
 function reasonOf(candidate: SlotCandidate): string | undefined {
   const { head } = candidate;
   if (head === undefined) {
-    return "no open pull request is at a single head, so it has no current head to take a slot at; open its pull request, then rehearse that head";
+    return headlessReason(candidate.openPulls);
   }
   const atHead = candidate.rehearsals.filter((record) => record.head === head);
   if (atHead.length === 0) {

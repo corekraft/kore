@@ -13,6 +13,7 @@ function candidate(
     flag,
     head: HEAD,
     rehearsals: [{ flag, head: HEAD, passed: true }],
+    openPulls: [{ number: 1, head: HEAD }],
     order: 0,
     files: [`src/${flag}.ts`],
     edges: [],
@@ -72,10 +73,12 @@ describe("planSlots: which flags take a slot", () => {
       }),
     ]);
   });
+});
 
-  it("excludes a flag with no single open pull request head, since it has no current head", () => {
+describe("planSlots: the current head", () => {
+  it("excludes a flag with no open pull request, since it has no current head", () => {
     const plan = planSlots([
-      candidate("gateway-rollback-order", { head: undefined }),
+      candidate("gateway-rollback-order", { head: undefined, openPulls: [] }),
     ]);
     expect(plan.bringUps).toEqual([]);
     expect(plan.excluded).toEqual([
@@ -84,6 +87,27 @@ describe("planSlots: which flags take a slot", () => {
         reason: expect.stringMatching(/no open pull request/),
       }),
     ]);
+  });
+
+  it("names the competing open pull requests and says to close all but one when they reference the items at different heads", () => {
+    const plan = planSlots([
+      candidate("gateway-rollback-order", {
+        head: undefined,
+        openPulls: [
+          { number: 4, head: HEAD },
+          { number: 5, head: OLD },
+        ],
+      }),
+    ]);
+    expect(plan.excluded).toEqual([
+      expect.objectContaining({
+        flag: "gateway-rollback-order",
+        reason: expect.stringMatching(
+          /#4 at 0123456789ab, #5 at ffffffffffff.*close all but one/,
+        ),
+      }),
+    ]);
+    expect(plan.excluded[0]?.reason).not.toMatch(/no open pull request/);
   });
 });
 

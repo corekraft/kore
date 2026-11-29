@@ -1,9 +1,10 @@
 // Turns what the caller read (each flag's items, the open pull requests, the rehearsal records and the lanes-ready positions) into the candidates the slot order plans (plan 18, Step 3; ADR 0194). Pure: nothing is read or written here.
 import { chainOf, type ChainGraph } from "./slots-chain.js";
-import type { RehearsalSummary, SlotCandidate } from "./slots.js";
+import type { OpenHead, RehearsalSummary, SlotCandidate } from "./slots.js";
 
-/** An open pull request: its head commit, and the issues its body refs. */
+/** An open pull request: its number, its head commit, and the issues its body refs. */
 export interface OpenPull {
+  number: number;
   head: string;
   issues: readonly number[];
 }
@@ -24,18 +25,20 @@ export interface SlotInputs {
 /** The order a flag with no lanes-ready position takes: after every flag that has one. */
 const NO_POSITION = Number.MAX_SAFE_INTEGER;
 
-/** The one head of the open pull requests that ref any of the items; undefined when they are at none or at more than one. */
-function headOf(
+/** The open pull requests that ref any of the items, each with its number and head, in the order read. */
+function openPullsOf(
   items: readonly number[],
   pulls: readonly OpenPull[],
-): string | undefined {
-  const heads = new Set(
-    pulls
-      .filter((pull) => pull.issues.some((issue) => items.includes(issue)))
-      .map((pull) => pull.head),
-  );
-  const [only] = [...heads];
-  return heads.size === 1 ? only : undefined;
+): OpenHead[] {
+  return pulls
+    .filter((pull) => pull.issues.some((issue) => items.includes(issue)))
+    .map((pull) => ({ number: pull.number, head: pull.head }));
+}
+
+/** The one head of the open pull requests that ref any of the items; undefined when they are at none or at more than one. */
+function headOf(openPulls: readonly OpenHead[]): string | undefined {
+  const heads = [...new Set(openPulls.map((pull) => pull.head))];
+  return heads.length === 1 ? heads[0] : undefined;
 }
 
 /** The lowest lanes-ready position among the items, or the last position when none has one. */
@@ -58,20 +61,18 @@ export function slotCandidates(inputs: SlotInputs): SlotCandidate[] {
   const candidates: SlotCandidate[] = [];
   for (const flag of [...inputs.flags.keys()].sort()) {
     const items = inputs.flags.get(flag) ?? [];
-    const head = headOf(items, inputs.pulls);
+    const openPulls = openPullsOf(items, inputs.pulls);
     const rehearsals = inputs.rehearsals.filter(
       (record) => record.flag === flag,
     );
-    const hasPull = inputs.pulls.some((pull) =>
-      pull.issues.some((issue) => items.includes(issue)),
-    );
-    if (!hasPull && rehearsals.length === 0) {
+    if (openPulls.length === 0 && rehearsals.length === 0) {
       continue;
     }
     const chain = chainOf(items, inputs.graph);
     candidates.push({
       flag,
-      head,
+      head: headOf(openPulls),
+      openPulls,
       rehearsals,
       order: orderOfItems(items, inputs.orderOf),
       files: chain.files,

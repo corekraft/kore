@@ -163,8 +163,8 @@ describe("gatherSlots: what it hands the planner", () => {
     ]);
     await gatherSlots(contextOf(), ROOT);
     expect(vi.mocked(slotCandidates).mock.calls[0]?.[0].pulls).toEqual([
-      { head: HEAD, issues: [11] },
-      { head: HEAD, issues: [] },
+      { number: 4, head: HEAD, issues: [11] },
+      { number: 5, head: HEAD, issues: [] },
     ]);
   });
 

@@ -39,7 +39,7 @@ function inputs(overrides: Partial<SlotInputs> = {}): SlotInputs {
 
 describe("slotCandidates: the current head", () => {
   it("takes the head of the one open pull request that refs one of the flag's items", () => {
-    const pulls: OpenPull[] = [{ head: HEAD_A, issues: [11] }];
+    const pulls: OpenPull[] = [{ number: 1, head: HEAD_A, issues: [11] }];
     expect(slotCandidates(inputs({ pulls }))).toEqual([
       expect.objectContaining({ flag: "ingress-agentgateway", head: HEAD_A }),
     ]);
@@ -47,14 +47,26 @@ describe("slotCandidates: the current head", () => {
 
   it("has no head when two open pull requests ref the flag's items at different heads", () => {
     const pulls: OpenPull[] = [
-      { head: HEAD_A, issues: [11] },
-      { head: HEAD_B, issues: [11] },
+      { number: 4, head: HEAD_A, issues: [11] },
+      { number: 5, head: HEAD_B, issues: [11] },
     ];
     expect(slotCandidates(inputs({ pulls }))[0]?.head).toBeUndefined();
   });
 
+  it("lists every open pull request that refs the flag's items, with its number and head, so a competing pair can be named", () => {
+    const pulls: OpenPull[] = [
+      { number: 4, head: HEAD_A, issues: [11] },
+      { number: 5, head: HEAD_B, issues: [11] },
+      { number: 6, head: HEAD_B, issues: [99] },
+    ];
+    expect(slotCandidates(inputs({ pulls }))[0]?.openPulls).toEqual([
+      { number: 4, head: HEAD_A },
+      { number: 5, head: HEAD_B },
+    ]);
+  });
+
   it("ignores an open pull request that refs none of the flag's items", () => {
-    const pulls: OpenPull[] = [{ head: HEAD_A, issues: [99] }];
+    const pulls: OpenPull[] = [{ number: 2, head: HEAD_A, issues: [99] }];
     expect(slotCandidates(inputs({ pulls }))).toEqual([]);
   });
 });
@@ -68,6 +80,7 @@ describe("slotCandidates: which flags are considered", () => {
       expect.objectContaining({
         flag: "ingress-agentgateway",
         head: undefined,
+        openPulls: [],
       }),
     ]);
   });
@@ -78,7 +91,7 @@ describe("slotCandidates: which flags are considered", () => {
 
   it("matches a rehearsal to its flag by name only", () => {
     const rehearsals = [{ flag: "other-flag", head: HEAD_A, passed: true }];
-    const pulls: OpenPull[] = [{ head: HEAD_A, issues: [11] }];
+    const pulls: OpenPull[] = [{ number: 1, head: HEAD_A, issues: [11] }];
     expect(
       slotCandidates(inputs({ pulls, rehearsals }))[0]?.rehearsals,
     ).toEqual([]);
@@ -88,13 +101,13 @@ describe("slotCandidates: which flags are considered", () => {
 describe("slotCandidates: order, chain and objects", () => {
   it("takes the lowest lane position among the flag's items as its order", () => {
     const flags = new Map([["ingress-agentgateway", [10, 11]]]);
-    const pulls: OpenPull[] = [{ head: HEAD_A, issues: [10] }];
+    const pulls: OpenPull[] = [{ number: 1, head: HEAD_A, issues: [10] }];
     const orderOf = (issue: number) => (issue === 10 ? 4 : 1);
     expect(slotCandidates(inputs({ flags, pulls, orderOf }))[0]?.order).toBe(1);
   });
 
   it("gives a flag with no lane position the last order", () => {
-    const pulls: OpenPull[] = [{ head: HEAD_A, issues: [11] }];
+    const pulls: OpenPull[] = [{ number: 1, head: HEAD_A, issues: [11] }];
     expect(slotCandidates(inputs({ pulls }))[0]?.order).toBe(NONE);
   });
 
@@ -103,7 +116,7 @@ describe("slotCandidates: order, chain and objects", () => {
       files: ["src/stub.ts"],
       edges: ["#7>#8"],
     });
-    const pulls: OpenPull[] = [{ head: HEAD_A, issues: [11] }];
+    const pulls: OpenPull[] = [{ number: 1, head: HEAD_A, issues: [11] }];
     const candidate = slotCandidates(
       inputs({ flags: new Map([["ingress-agentgateway", [11, 12]]]), pulls }),
     )[0];
@@ -113,7 +126,7 @@ describe("slotCandidates: order, chain and objects", () => {
   });
 
   it("records no rendered objects, since the rehearsal record holds none", () => {
-    const pulls: OpenPull[] = [{ head: HEAD_A, issues: [11] }];
+    const pulls: OpenPull[] = [{ number: 1, head: HEAD_A, issues: [11] }];
     expect(slotCandidates(inputs({ pulls }))[0]?.objects).toBeUndefined();
   });
 });

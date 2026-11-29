@@ -62,15 +62,16 @@ function rowsOf(text: string): Record<string, unknown>[] {
 /** Each open pull request with a head, and the issues its body refs. */
 function pullsOf(rows: readonly Record<string, unknown>[]): OpenPull[] {
   return rows.flatMap((row) => {
+    const number = row["number"];
     const head = row["headRefOid"];
-    if (typeof head !== "string") {
+    if (typeof number !== "number" || typeof head !== "string") {
       return [];
     }
     const body = typeof row["body"] === "string" ? row["body"] : "";
     const issues = [...body.matchAll(REFERENCE)].map((match) =>
       Number(match[1]),
     );
-    return [{ head, issues }];
+    return [{ number, head, issues }];
   });
 }
 
