@@ -35,7 +35,7 @@ export function defaultSignals() {
   vi.mocked(acquire).mockResolvedValue(heldLock());
   vi.mocked(pages).mockResolvedValue([]);
   runs();
-  vi.mocked(fromActions).mockResolvedValue([]);
+  vi.mocked(fromActions).mockResolvedValue({ events: [], warnings: [] });
   vi.mocked(fromOverturns).mockResolvedValue([]);
   vi.mocked(decisionIssues).mockReturnValue([]);
 }

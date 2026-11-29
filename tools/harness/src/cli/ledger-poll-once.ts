@@ -37,5 +37,6 @@ export async function pollOnce(
   return {
     ok: true as const,
     events: [...records.events, ...signals.events],
+    ...(signals.warnings === undefined ? {} : { warnings: signals.warnings }),
   };
 }
