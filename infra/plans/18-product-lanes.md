@@ -387,7 +387,7 @@ report --json --since 2026-11-20T00:00:00Z --until 2026-11-28T00:00:00Z
       push to flag-on", counted in days from 2026-11-28 (#2130 merged), with
       no target. `flow ladder` prints it, and `firstLive` in `--json` (#2418,
       #2181). It counts whole days from #2130's merge at 2026-11-29T00:17:34Z
-      (UTC; the same instant as 2026-11-28 in US Pacific time) to the first
+      (UTC) to the first
       kore-vps activation, or the days so far while none is live.
 - [ ] The share of changes merged as two-way doors, the share of decisions
       closed by default, and how many of each were later reverted, by week of
