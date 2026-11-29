@@ -84,19 +84,41 @@ describe("ownerDecisionWaits: resolved and open spans (plan 18)", () => {
     expect(waits.resolved).toEqual([[100_000, 200_000]]);
     expect(waits.open).toEqual([[500_000, 900_000]]);
   });
+});
 
-  it("sorts the resolved and open spans by start", () => {
+describe("ownerDecisionWaits: the order of the spans", () => {
+  it("sorts the resolved spans by start when they come from issues in reverse order", () => {
     const waits = ownerDecisionWaits(
       [
-        issue(500_000, "issue.labelled", OWNER, 2),
-        issue(100_000, "issue.labelled", OWNER, 1),
-        issue(200_000, "issue.unlabelled", OWNER, 1),
+        issue(300_000, "issue.labelled", OWNER, 5),
+        issue(400_000, "issue.unlabelled", OWNER, 5),
+        issue(100_000, "issue.labelled", OWNER, 4),
+        issue(200_000, "issue.unlabelled", OWNER, 4),
       ],
       WINDOW,
       ASOF,
     );
-    expect(waits.resolved).toEqual([[100_000, 200_000]]);
-    expect(waits.open).toEqual([[500_000, 900_000]]);
+    expect(waits.resolved).toEqual([
+      [100_000, 200_000],
+      [300_000, 400_000],
+    ]);
+    expect(waits.open).toEqual([]);
+  });
+
+  it("sorts the open spans by start when they come from issues in reverse order", () => {
+    const waits = ownerDecisionWaits(
+      [
+        issue(600_000, "issue.labelled", OWNER, 3),
+        issue(500_000, "issue.labelled", OWNER, 2),
+      ],
+      WINDOW,
+      ASOF,
+    );
+    expect(waits.resolved).toEqual([]);
+    expect(waits.open).toEqual([
+      [500_000, 900_000],
+      [600_000, 900_000],
+    ]);
   });
 });
 
