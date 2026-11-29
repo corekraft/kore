@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { longestChain } from "../plan/index.js";
-import type { GraphEdge, Ranking } from "../plan/index.js";
+import type { GraphEdge, Rank, Ranking } from "../plan/index.js";
 import {
   EXPEDITE_GATE,
   classOf,
@@ -14,20 +14,22 @@ import {
 // returns and checks what the priority step passes to it.
 vi.mock("../plan/index.js", () => ({ longestChain: vi.fn() }));
 
+/** A ranking of the given products; a product with no time-criticality is normal. */
 const ranking = (
   products: Record<
     string,
-    { value: number; timeCriticality?: "normal" | "urgent" }
+    { value: Rank["value"]; timeCriticality?: Rank["timeCriticality"] }
   >,
-): Ranking => ({
-  products: new Map(
-    Object.entries(products).map(([slug, rank]) => [
-      slug,
-      { value: rank.value, timeCriticality: rank.timeCriticality ?? "normal" },
-    ]),
-  ) as Ranking["products"],
-  capabilities: new Map(),
-});
+): Ranking => {
+  const ranks = new Map<string, Rank>();
+  for (const [slug, rank] of Object.entries(products)) {
+    ranks.set(slug, {
+      value: rank.value,
+      timeCriticality: rank.timeCriticality ?? "normal",
+    });
+  }
+  return { products: ranks, capabilities: new Map() };
+};
 
 const edge = (
   blocker: number,
