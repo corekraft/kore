@@ -4,6 +4,7 @@ import { fail, FAILED } from "./output.js";
 import { admit } from "./spawn-hc-admit.js";
 import { startSession } from "./spawn-hc-start.js";
 import { startLedgerWatch } from "./spawn-hc-watch.js";
+import { recordHostSample } from "./spawn-sample.js";
 
 /** `session spawn` on hc: records the session, starts it as one hc run of the exec wrapper, then starts the ledger watch. It never waits: collect the result with session wait. */
 export async function spawnHc(context: CommandContext): Promise<number> {
@@ -18,6 +19,10 @@ export async function spawnHc(context: CommandContext): Promise<number> {
   }
   const { values } = admitted.requested;
   const { main } = admitted.reserved;
+  await recordHostSample(deps, admitted.terminals, {
+    name: values.name,
+    terminal: started.terminal,
+  });
   await startLedgerWatch(deps, admitted.terminals, {
     bundle: join(main, "skills", "bin", "harness.mjs"),
     main,

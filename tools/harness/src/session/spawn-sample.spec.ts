@@ -1,0 +1,163 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { mainRoot, type HostLoad } from "../runtime/index.js";
+import type { Terminals } from "../terminal/index.js";
+import { fakeDeps, type FakeDeps } from "./deps-support.js";
+import { liveSessionCount } from "./live-sessions.js";
+import { platformUp } from "./platform-up.js";
+import { recordHostSample } from "./spawn-sample.js";
+
+// The ledger, the repository root, the live count and the platform are spies
+// the spec holds, so no file is read or written and no hc process starts.
+const ledger = vi.hoisted(() => ({
+  construct: vi.fn<(...args: unknown[]) => void>(),
+  record: vi.fn<(event: object) => Promise<unknown>>(),
+}));
+
+vi.mock("../ledger/index.js", () => ({
+  DEFAULT_LEDGER: ".kore/state/ledger.jsonl",
+  Ledger: class {
+    constructor(...args: unknown[]) {
+      ledger.construct(...args);
+    }
+    record(event: object) {
+      return ledger.record(event);
+    }
+  },
+}));
+vi.mock("../runtime/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../runtime/index.js")>()),
+  mainRoot: vi.fn(),
+}));
+vi.mock("./live-sessions.js");
+vi.mock("./platform-up.js");
+
+const SPAWNED = { name: "image-writer", terminal: "t7" };
+const LEDGER = "/main/.kore/state/ledger.jsonl";
+const sample = vi.fn<HostLoad["sample"]>();
+const hostLoad: HostLoad = { oneMinute: () => 0, sample };
+const terminals = { list: vi.fn<Terminals["list"]>() };
+
+let deps: FakeDeps;
+
+/** The fake deps with a host reader injected, as the real command has one. */
+function withHost(): FakeDeps & { hostLoad: HostLoad } {
+  return { ...deps, hostLoad };
+}
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  deps = fakeDeps();
+  vi.mocked(mainRoot).mockResolvedValue("/main");
+  vi.mocked(liveSessionCount).mockResolvedValue(3);
+  vi.mocked(platformUp).mockResolvedValue(true);
+  sample.mockResolvedValue({ load: 3.25, memory: 0.4, swap: 2048 });
+  ledger.record.mockResolvedValue({ ok: true });
+});
+
+describe("recordHostSample appends one host-sample per spawn", () => {
+  it("appends exactly one host-sample with the reading, the live count and the platform flag", async () => {
+    await recordHostSample(withHost(), terminals, SPAWNED);
+
+    expect(ledger.construct.mock.calls).toEqual([
+      [deps.fs, deps.clock, deps.ids, LEDGER],
+    ]);
+    expect(ledger.record.mock.calls).toEqual([
+      [
+        {
+          source: "terminal",
+          kind: "host-sample",
+          occurredAt: "2026-01-02T03:04:05.000Z",
+          pane: "t7",
+          agent: "image-writer",
+          load: 3.25,
+          memory: 0.4,
+          swap: 2048,
+          sessions: 3,
+          platform: true,
+        },
+      ],
+    ]);
+  });
+
+  it("reads the host through the runner, and counts the live sessions on hc", async () => {
+    await recordHostSample(withHost(), terminals, SPAWNED);
+
+    expect(sample).toHaveBeenCalledExactlyOnceWith(deps.runner);
+    expect(liveSessionCount).toHaveBeenCalledExactlyOnceWith(terminals);
+    expect(platformUp).toHaveBeenCalledWith(deps.fs, "/main");
+  });
+
+  it("leaves out a load the host could not report, and warns that it cannot be read", async () => {
+    sample.mockResolvedValue({ load: Number.POSITIVE_INFINITY });
+
+    await recordHostSample(withHost(), terminals, SPAWNED);
+
+    expect(ledger.record.mock.calls).toEqual([
+      [
+        {
+          source: "terminal",
+          kind: "host-sample",
+          occurredAt: "2026-01-02T03:04:05.000Z",
+          pane: "t7",
+          agent: "image-writer",
+          sessions: 3,
+          platform: true,
+        },
+      ],
+    ]);
+    expect(deps.stderr).toHaveBeenCalledExactlyOnceWith(
+      "Warning: the host load average cannot be read, so the host-sample for image-writer records no load. The session has started.\n",
+    );
+  });
+
+  it("records no event and warns when hc cannot count the sessions, never a guessed zero", async () => {
+    vi.mocked(liveSessionCount).mockResolvedValue(undefined);
+
+    await recordHostSample(withHost(), terminals, SPAWNED);
+
+    expect(ledger.record).not.toHaveBeenCalled();
+    expect(deps.stderr).toHaveBeenCalledExactlyOnceWith(
+      "Warning: hc cannot count the live sessions, so no host-sample is recorded for image-writer. The session has started.\n",
+    );
+  });
+
+  it("stays silent and records nothing when no host reader is injected", async () => {
+    await recordHostSample(deps, terminals, SPAWNED);
+
+    expect(ledger.record).not.toHaveBeenCalled();
+    expect(deps.stderr).not.toHaveBeenCalled();
+  });
+
+  it("records nothing outside a repository", async () => {
+    vi.mocked(mainRoot).mockResolvedValue(undefined);
+
+    await recordHostSample(withHost(), terminals, SPAWNED);
+
+    expect(ledger.record).not.toHaveBeenCalled();
+  });
+});
+
+describe("recordHostSample never fails the spawn", () => {
+  it("resolves and warns when the reading throws", async () => {
+    sample.mockRejectedValue(new Error("boom"));
+
+    await expect(
+      recordHostSample(withHost(), terminals, SPAWNED),
+    ).resolves.toBeUndefined();
+    expect(ledger.record).not.toHaveBeenCalled();
+    expect(deps.stderr).toHaveBeenCalledExactlyOnceWith(
+      "Warning: the host-sample for image-writer could not be recorded. The session has started.\n",
+    );
+  });
+
+  it("resolves and warns when the append fails", async () => {
+    ledger.record.mockRejectedValue(new Error("disk full"));
+
+    await expect(
+      recordHostSample(withHost(), terminals, SPAWNED),
+    ).resolves.toBeUndefined();
+    expect(deps.stderr).toHaveBeenCalledExactlyOnceWith(
+      "Warning: the host-sample for image-writer could not be recorded. The session has started.\n",
+    );
+  });
+});

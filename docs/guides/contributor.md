@@ -497,11 +497,12 @@ read or stored.
 
 Host pressure is recorded by `session spawn` as one `host-sample` event per
 spawn, after the `session.launch` event: the 1-minute `load`, free `memory` as a
-share of total, `swap` in bytes, the `sessions` live in herdr, and whether the
-local `platform` was up (the local journal's last operation is not a stop, down
-or destroy and did not fail). A reading the host cannot give (no load, a failing
-`memory_pressure`, `sysctl` or `free`) is left out of the event, never stored as
-zero. A failed reading or append never blocks the spawn. `harness ledger list` shows them, filtered as its help (`harness ledger list --help`) describes.
+share of total, `swap` in bytes, the `sessions` (live hc agent terminals), and
+whether the local `platform` was up (the local journal's last operation is not a
+stop, down or destroy and did not fail). A reading the host cannot give (no load,
+a failing `memory_pressure`, `sysctl` or `free`) is left out of the event, never
+stored as zero, and a warning names it on stderr. A session count hc cannot give
+writes no event, with a warning. A failed reading or append never blocks the spawn. `harness ledger list` shows them, filtered as its help (`harness ledger list --help`) describes.
 
 Each of `tokensPerIdea` and `sessionsPerIdea` gives `currentIdea` and `current`
 (the most recently closed idea), `trailingAverage` over the N closed ideas
