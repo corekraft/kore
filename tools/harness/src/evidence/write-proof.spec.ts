@@ -41,6 +41,7 @@ vi.mock("./status.js", () => ({
 }));
 vi.mock("./profile.js", () => ({
   briefOf: vi.fn(),
+  changeOf: vi.fn(async () => ({ docsOnly: false, structural: false })),
   missingPartsOf: vi.fn(),
   profileOf: vi.fn(),
 }));
@@ -230,7 +231,7 @@ describe("writeEvidence hands each named test's verdict to the section", () => {
     vi.mocked(briefOf).mockReturnValue(2192);
     const runner = new FakeRunner([view(["shape:decision"])]);
     const result = await writeEvidence(runner, input(["npm test"], []));
-    expect(vi.mocked(profileOf)).toHaveBeenCalledWith(["shape:decision"], BODY);
+    expect(vi.mocked(profileOf).mock.calls[0]?.[0]).toEqual(["shape:decision"]);
     expect(vi.mocked(briefOf)).toHaveBeenCalledWith(BODY);
     expect(vi.mocked(mergeBaseOf)).not.toHaveBeenCalled();
     expect(vi.mocked(runAtMergeBase)).not.toHaveBeenCalled();
@@ -256,6 +257,7 @@ describe("writeEvidence writes the Proof part its profile gives", () => {
     expect(vi.mocked(missingPartsOf)).toHaveBeenCalledWith(CODE, {
       diagram: true,
       tests: [],
+      commands: ["npm test"],
       body: BODY,
     });
     expect(vi.mocked(runCommands)).not.toHaveBeenCalled();

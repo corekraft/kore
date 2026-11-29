@@ -32,7 +32,8 @@ vi.mock("./merge-base.js", () => ({
   mergeBaseOf: vi.fn(),
   runAtMergeBase: vi.fn(),
 }));
-vi.mock("./section.js", () => ({
+vi.mock("./section.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./section.js")>()),
   digestOf: vi.fn(),
   hasDeclaration: vi.fn(),
   renderSection: vi.fn(),
@@ -49,6 +50,7 @@ vi.mock("./status.js", () => ({
 }));
 vi.mock("./profile.js", () => ({
   briefOf: vi.fn(),
+  changeOf: vi.fn(async () => ({ docsOnly: false, structural: false })),
   missingPartsOf: vi.fn(() => []),
   profileOf: vi.fn(() => ({
     name: "code",

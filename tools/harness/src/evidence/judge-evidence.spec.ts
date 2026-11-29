@@ -7,7 +7,7 @@ import { FakeRunner } from "../testing/index.js";
 import { evidenceAudits } from "./audit.js";
 import { judgeEvidence } from "./judge-evidence.js";
 import { PROFILE_ITEM, profileFindings } from "./profile-match.js";
-import { profileOf, type Profile } from "./profile.js";
+import { changeOf, profileOf, type Profile } from "./profile.js";
 import { sectionIn } from "./section.js";
 
 vi.mock("./audit.js");
@@ -27,6 +27,7 @@ const CODE: Profile = {
   diagram: true,
   proof: "tests",
 };
+const NONE = { docsOnly: false, structural: false };
 const STALE: AuditFinding = {
   item: "evidence-stale",
   file: "kore/evidence status",
@@ -57,6 +58,7 @@ const VIEW = { body: BODY, labels: [{ name: "shape:impl" }, { name: "x" }] };
 beforeEach(() => {
   vi.mocked(evidenceAudits).mockResolvedValue([]);
   vi.mocked(sectionIn).mockReturnValue("## Evidence");
+  vi.mocked(changeOf).mockResolvedValue(NONE);
   vi.mocked(profileOf).mockReturnValue(CODE);
   vi.mocked(profileFindings).mockReturnValue([]);
 });
@@ -72,13 +74,13 @@ describe("judgeEvidence", () => {
       "--repo",
       "corekraft/kore",
       "--json",
-      "body,labels",
+      "body,labels,files",
     ]);
     expect(evidenceAudits).toHaveBeenCalledWith(runner, {
       ...INPUT,
       body: BODY,
     });
-    expect(profileOf).toHaveBeenCalledWith(["shape:impl", "x"], BODY);
+    expect(profileOf).toHaveBeenCalledWith(["shape:impl", "x"], BODY, NONE);
     expect(profileFindings).toHaveBeenCalledWith(12, CODE, "## Evidence");
   });
 
@@ -132,6 +134,14 @@ describe("judgeEvidence", () => {
       ),
     );
     await judgeEvidence(github({ body: BODY, labels: [{}, "x"] }), INPUT);
-    expect(profileOf).toHaveBeenLastCalledWith([], BODY);
+    expect(profileOf).toHaveBeenLastCalledWith([], BODY, NONE);
+  });
+});
+
+describe("judgeEvidence reads the change its changed paths make", () => {
+  it("reads the change from the PR's changed paths, so a docs-only change reaches its profile", async () => {
+    const runner = github({ ...VIEW, files: [{ path: "README.md" }] });
+    await judgeEvidence(runner, INPUT);
+    expect(changeOf).toHaveBeenCalledWith(runner, INPUT, ["README.md"]);
   });
 });
