@@ -34,7 +34,8 @@ function fakeGh(open: unknown[]) {
     }
     throw new Error(`the reader asked for an unanswered endpoint: ${endpoint}`);
   });
-  return { run, runner: { run } as Runner };
+  const runner: Runner = { run };
+  return { run, runner };
 }
 
 describe("readGraphIssues assignees and creation time", () => {

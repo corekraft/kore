@@ -4,6 +4,7 @@ import {
   buildWorkGraph,
   readGraphIssues,
   type GraphEdge,
+  type GraphNode,
   type IssueInput,
   type WorkGraph,
 } from "../plan/index.js";
@@ -40,7 +41,7 @@ const ISSUES: IssueInput[] = [
 const EDGES: GraphEdge[] = [
   { blocker: 1, blocked: 4, kind: "needed-to-build", hotFile: false },
 ];
-const GRAPH = { nodes: new Map(), edges: EDGES } as WorkGraph;
+const GRAPH: WorkGraph = { nodes: new Map<number, GraphNode>(), edges: EDGES };
 const PRIORITIES = new Map([[4, 0]]);
 const READY: ReadyItem[] = [
   { number: 4, priority: 0, unblocks: 2, createdAt: "2026-11-02T00:00:00Z" },

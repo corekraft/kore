@@ -76,7 +76,8 @@ function fakeBd(list: RunResult) {
       `bdPriorities asked for an unexpected call: ${command} ${args.join(" ")}`,
     );
   });
-  return { run, runner: { run } as Runner };
+  const runner: Runner = { run };
+  return { run, runner };
 }
 
 const ok = (stdout: string): RunResult => ({ stdout, stderr: "", code: 0 });
@@ -105,9 +106,9 @@ describe("bdPriorities", () => {
     vi.mocked(resolveBdDatabase).mockRejectedValue(
       new LanesError("bd where found no database"),
     );
-    const failure = await bdPriorities(runner, ROOT).catch((e: unknown) => e);
-    expect(failure).toBeInstanceOf(QueueError);
-    expect((failure as Error).message).toBe("bd where found no database");
+    const failure = bdPriorities(runner, ROOT);
+    await expect(failure).rejects.toBeInstanceOf(QueueError);
+    await expect(failure).rejects.toThrow("bd where found no database");
   });
 
   it("names the database and the fix when bd list fails", async () => {
