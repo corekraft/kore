@@ -14,7 +14,7 @@ import {
   renderStep,
 } from "./platform.postgresql-chart-support.js";
 
-// Docs: docs/decisions/0171-app-migrations-run-before-the-rollout-expand-first-and-contract-after-the-soak.md
+// ADR: 0171
 // With database-role-split on, the composed CloudNativePG Cluster declares a DDL role and a DML
 // role beside the existing app role. The DDL role is a member of the database owner, so it runs the
 // migration; the DML role carries no schema privilege and runs the workload. Each role's password

@@ -60,7 +60,7 @@ describe("profileOf takes the evidence profile from the shape label, else the sa
     ["shape:contract", "contract", true, "tests"],
     ["shape:dev-tooling", "code", true, "tests"],
     ["shape:decision", "decision", false, "brief"],
-    ["shape:live-proof", "live-proof", false, "outcome"],
+    ["shape:live-proof", "live-proof", false, "live-outcome"],
     ["shape:activation", "activation", false, "outcome"],
   ] as const)("maps %s to the %s profile", (label, name, diagram, proof) => {
     expect(profileOf([label], IMPL)).toEqual({
@@ -173,12 +173,12 @@ describe("missingPartsOf refuses a decision with no brief, and requires nothing 
     ).toEqual([]);
   });
 
-  it("requires nothing of a live-proof, whose outcome is recorded on kore-vps", () => {
+  it("requires nothing of a live-proof here, since its recorded kore-vps outcome is read by the writer", () => {
     const live = {
       name: "live-proof",
       from: "shape:live-proof",
       diagram: false,
-      proof: "outcome",
+      proof: "live-outcome",
     } as const;
     expect(
       missingPartsOf(live, { diagram: false, tests: [], body: IMPL }),

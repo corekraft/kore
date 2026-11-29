@@ -15,7 +15,7 @@ import { ensureRegistryForward } from "./registry-service.js";
 import { readRevertRecord } from "./lock-digests.js";
 import { asFake } from "./images-support.js";
 
-// Docs: docs/decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md
+// ADR: 0094
 
 vi.mock("../config/index.js");
 vi.mock("../runtime/index.js");

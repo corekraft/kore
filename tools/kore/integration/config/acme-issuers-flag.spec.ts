@@ -14,8 +14,8 @@ import {
   type Repository,
 } from "../../src/config/index.js";
 
-// Docs: docs/decisions/0157-a-name-under-another-domain-is-served-after-an-http-01-proof-and-certificates-come-from-acme.md
-// Docs: docs/decisions/0161-cert-manager-solves-dns-01-through-cloudflare-and-issues-per-suborg-wildcards-behind-acme-dns01.md
+// ADR: 0157
+// ADR: 0161
 // Issue 1637: the acme-issuers flag adds an HTTP-01 solver to the two issuers acme-dns01 renders, dark until a live outcome.
 
 const run = promisify(execFile);

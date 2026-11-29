@@ -2,7 +2,7 @@
 // secret name. The one rule both gate facts read: the record-bump eval and the
 // ConfigMap. It fails closed: a field the schema would refuse still counts as data,
 // and a record whose spec cannot be read has data. Pure: the caller parses the file.
-// Docs: docs/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md
+// ADR: 0155
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);

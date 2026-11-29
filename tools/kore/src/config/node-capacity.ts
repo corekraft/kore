@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0152-one-node-capacity-is-a-declared-budget-that-quotas-enforce-and-memory-favours-the-cluster.md
+// ADR: 0152
 import { kubeletSettingErrors } from "./kubelet-settings.js";
 import type { Environment } from "./types.js";
 

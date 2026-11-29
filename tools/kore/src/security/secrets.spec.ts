@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0009-encrypted-secrets-through-external-secrets.md
+// ADR: 0009
 import { chmod, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { randomBytes } from "node:crypto";
 import { dirname, join } from "node:path";

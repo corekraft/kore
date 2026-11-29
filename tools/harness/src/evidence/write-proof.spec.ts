@@ -257,14 +257,14 @@ describe("writeEvidence writes the Proof part its profile gives", () => {
     expect(postedEdits(runner)).toEqual([]);
   });
 
-  it("states that a live proof's outcome is recorded on kore-vps, in place of a Proof part", async () => {
+  it("states that an activation's gating outcome is recorded on kore-vps, in place of a Proof part", async () => {
     vi.mocked(profileOf).mockReturnValue({
-      name: "live-proof",
-      from: "shape:live-proof",
+      name: "activation",
+      from: "shape:activation",
       diagram: false,
       proof: "outcome",
     });
-    const runner = new FakeRunner([view(["shape:live-proof"])]);
+    const runner = new FakeRunner([view(["shape:activation"])]);
     await writeEvidence(runner, input(["npm test"], []));
     expect(vi.mocked(renderSection)).toHaveBeenCalledWith({
       head: HEAD,

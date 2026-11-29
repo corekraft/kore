@@ -15,7 +15,7 @@ import { localPlatform } from "../local-platform-support.js";
 
 const platform = await localPlatform();
 
-// Docs: docs/decisions/0042-organization-domains-by-delegation.md
+// ADR: 0042
 
 const component = "kore-platform-apis";
 

@@ -7,7 +7,7 @@ import { workloadVerdict } from "./workload-probe.js";
 
 vi.mock("./admission-probe.js");
 
-// Docs: docs/decisions/0072-constraint-promotion-procedure.md
+// ADR: 0072
 
 const SOURCE = `10.96.0.50:5000/reference@sha256:${"c".repeat(64)}`;
 const SCOPE = ["--context", "k3d-kore-local", "--namespace", "reference"];

@@ -19,8 +19,8 @@ import {
   subjects,
 } from "./image-policy-render-support.js";
 
-// Docs: docs/decisions/0165-a-suborg-is-the-namespace-quota-and-trust-boundary-of-its-services.md (image admission),
-// docs/decisions/0166-an-app-is-a-service-with-a-two-file-record-in-kore-and-its-source-in-its-own-repository.md (admission binds an image to its record).
+// ADR: 0165 (image admission)
+// ADR: 0166 (admission binds an image to its record).
 // Issue 1556: behind suborg-image-policy, each app record with a release gets its own
 // ClusterImagePolicy over its release digests, in enforce, with one keyless authority
 // (the platform workflow identity of trust) and a Rego policy that binds the signing

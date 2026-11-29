@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0143-the-controller-reaches-a-managed-registry-through-a-forward-over-the-tailnet.md
+// ADR: 0143
 // (the registry forward pattern); issue #1520 under spec #1510.
 import { expect, test, vi } from "vitest";
 import {

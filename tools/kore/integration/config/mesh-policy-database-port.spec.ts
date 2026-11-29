@@ -15,8 +15,8 @@ import {
 } from "../../src/testing/index.js";
 import { localPlatform } from "../local-platform-support.js";
 
-// Docs: docs/decisions/0081-agentgateway-replaces-istio-ingress.md
-// Docs: docs/decisions/0136-the-shared-gateway-serves-database-routes-on-a-loopback-5432-passthrough-listener-behind-database-routes.md
+// ADR: 0081
+// ADR: 0136
 
 // The gateway pod is enrolled in the ambient mesh, so its STRICT PeerAuthentication
 // rejects plaintext on every port but the ones it names. With database-routes on,

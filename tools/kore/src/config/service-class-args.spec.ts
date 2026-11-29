@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0154-workloads-run-two-replicas-roll-out-one-surge-pod-at-a-time-and-keep-a-disruption-budget.md
+// ADR: 0154
 import { expect, test } from "vitest";
 import { fakeEnvironment } from "./config-support.js";
 import { serviceClassArgs } from "./service-class-args.js";

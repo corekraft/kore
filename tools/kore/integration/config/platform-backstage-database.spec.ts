@@ -9,7 +9,7 @@ import {
   platformHelmArgs,
 } from "../../src/config/index.js";
 
-// Docs: docs/decisions/0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md
+// ADR: 0111
 
 const run = promisify(execFile);
 

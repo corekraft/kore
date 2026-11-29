@@ -2,7 +2,7 @@ import { test } from "vitest";
 import { loadRepository, type Repository } from "../../src/config/index.js";
 import { documents, renderComponent } from "./data-path-qos-support.js";
 
-// Docs: docs/decisions/0152-one-node-capacity-is-a-declared-budget-that-quotas-enforce-and-memory-favours-the-cluster.md
+// ADR: 0152
 // Opt-in: it pulls the pinned policy-controller chart, and fast tests run offline (AGENTS.md).
 // Run with `npm run test:upstream-charts` when bumping policy-controller.
 // Issue 1531: with data-path-priority-class on, the webhook and the leases-cleanup Job name the kore-owned class;

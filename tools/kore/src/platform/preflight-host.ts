@@ -3,7 +3,8 @@ import type { Repository } from "../config/index.js";
 import { CommandError, type Runner } from "../runtime/index.js";
 import { reasonOf, type MissingPrerequisite } from "./preflight-message.js";
 
-// Docs: docs/decisions/0147-vps-v1-is-every-applicable-flag-proven-live-one-per-run-from-release-locks.md, docs/decisions/0151-host-and-k3s-changes-follow-the-same-safety-patterns-and-run-in-a-maintenance-window.md
+// ADR: 0147
+// ADR: 0151
 
 const HOST = "kore-vps";
 const HOST_DIRECTORY = "infra/hosts/vps";

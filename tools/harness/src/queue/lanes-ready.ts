@@ -113,6 +113,16 @@ function compareComputed(a: ReadyItem, b: ReadyItem): number {
   );
 }
 
+/**
+ * The order a lane's ready items sort by, and the order lanes sort by their first item: bd priority
+ * with no ranking, computed class, score, unblock count and age once a ranking exists.
+ */
+export function readyOrder(
+  ranked: boolean,
+): (a: ReadyItem, b: ReadyItem) => number {
+  return ranked ? compareComputed : compareItems;
+}
+
 /** The ready items of the lane, in queue order. */
 export function lanesReady(lane: string, input: LanesReadyInput): ReadyItem[] {
   const open = new Set(
@@ -157,5 +167,5 @@ export function lanesReady(lane: string, input: LanesReadyInput): ReadyItem[] {
           : { createdAt: issue.createdAt }),
       };
     });
-  return ready.sort(ranking === null ? compareItems : compareComputed);
+  return ready.sort(readyOrder(ranking !== null));
 }

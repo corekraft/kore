@@ -1,13 +1,17 @@
 // The evidence profile of a pull request: which parts its Evidence section must carry, chosen from its shape label, else its changed paths when every one is documentation (the docs-only profile), else its safety pattern (ADR 0195).
 import { JudgeError, parseDeclaration } from "../judge/index.js";
+import type { RecordedOutcome } from "../outcome/index.js";
 import type { Runner } from "../runtime/index.js";
 import { isDocPath, structuralIn } from "./doc-change.js";
 
 export type ProfileName =
   "code" | "contract" | "decision" | "live-proof" | "activation" | "docs";
 
-/** What a profile's Proof part must carry: named tests, the decision's brief, a recorded outcome, or nothing (a docs-only change). */
-export type ProofKind = "tests" | "brief" | "outcome" | "none";
+/**
+ * What a profile's Proof part must carry: named tests, the decision's brief, a recorded outcome (an activation's, stated as a
+ * skip), a live proof's recorded kore-vps outcome read from its idea, or nothing (a docs-only change).
+ */
+export type ProofKind = "tests" | "brief" | "outcome" | "live-outcome" | "none";
 
 export interface Profile {
   name: ProfileName;
@@ -38,9 +42,10 @@ const SHAPE_PROFILES: Readonly<Record<string, ShapeProfileName>> = {
 };
 
 /**
- * What each profile requires. A live proof's outcome is recorded on kore-vps, not in this
- * section, so its Proof part is a stated skip here. A contract needs what a code change needs,
- * and its Run part also carries the byte-identical render of each overlay it touches (overlays.ts).
+ * What each profile requires. A live proof's Proof part shows the outcome its idea records on kore-vps,
+ * read by the writer (liveProofOf below); an activation's is still a stated skip here. A contract needs what
+ * a code change needs, and its Run part also carries the byte-identical render of each overlay it touches
+ * (overlays.ts).
  */
 const REQUIREMENTS: Record<
   Exclude<ProfileName, "docs">,
@@ -49,7 +54,7 @@ const REQUIREMENTS: Record<
   code: { diagram: true, proof: "tests" },
   contract: { diagram: true, proof: "tests" },
   decision: { diagram: false, proof: "brief" },
-  "live-proof": { diagram: false, proof: "outcome" },
+  "live-proof": { diagram: false, proof: "live-outcome" },
   activation: { diagram: false, proof: "outcome" },
 };
 
@@ -179,4 +184,73 @@ export function missingPartsOf(profile: Profile, supplied: Supplied): string[] {
     );
   }
   return reasons;
+}
+
+/** The environment a live proof runs in (ADR 0194). */
+const LIVE_ENVIRONMENT = "kore-vps";
+
+/** Reads the outcome an idea records, by its number or slug; undefined when it records none. */
+export type OutcomeReader = (
+  idea: string,
+) => Promise<RecordedOutcome | undefined>;
+
+/** The recorded outcome a live proof's Proof part shows, or the reason it does not prove the live proof. */
+export type LiveProof =
+  { ok: true; outcome: RecordedOutcome } | { ok: false; reason: string };
+
+/** The reason an outcome does not prove the live proof, or undefined when it does. */
+function refusalOf(outcome: RecordedOutcome): string | undefined {
+  if (outcome.environment !== LIVE_ENVIRONMENT) {
+    return `it is recorded in ${outcome.environment ?? "no environment"}, not ${LIVE_ENVIRONMENT}, and a local outcome does not prove a live proof`;
+  }
+  if (outcome.kind !== "verification") {
+    return `its kind is ${outcome.kind}, not verification`;
+  }
+  if (outcome.source !== "live-run") {
+    return `its source is ${outcome.source}, not a live run`;
+  }
+  if (outcome.result !== "confirmed") {
+    return `its result is ${outcome.result}, not confirmed`;
+  }
+  return undefined;
+}
+
+const NO_IDEA =
+  "The live-proof profile needs its recorded kore-vps outcome in the Proof part, and the PR names no idea: open the PR with --idea <number or slug>, the idea whose outcome the live proof records, or add an Idea: <number or slug> line to its body, then rerun harness pr evidence.";
+
+function noOutcome(idea: string): string {
+  return `The live-proof profile needs a recorded kore-vps outcome in the Proof part, and idea ${idea} has none: record the live run's result with harness outcome record --idea ${idea} --kind verification --source live-run --result confirmed --flag <name> --environment kore-vps --evidence <the run's log or ledger reference> --summary <one line>, then rerun harness pr evidence.`;
+}
+
+function refused(idea: string, why: string): string {
+  return `The live-proof profile needs a kore-vps live run that confirmed its flag in the Proof part, and idea ${idea}'s outcome does not prove it: ${why}. An idea records one outcome, so name in the Idea line the idea whose outcome is the kore-vps live run, then rerun harness pr evidence.`;
+}
+
+/**
+ * The outcome the PR's Idea line names, read through `recordedOutcome`, when it proves the live proof
+ * (ADR 0195). Refuses, with the reason and how to record one, when the declaration cannot be read, the
+ * PR names no idea, the idea has no recorded outcome, or the outcome is not a confirmed kore-vps live
+ * run. Reads nothing when the declaration cannot be read or names no idea.
+ */
+export async function liveProofOf(
+  body: string,
+  recordedOutcome: OutcomeReader | undefined,
+): Promise<LiveProof> {
+  const declared = parseDeclaration(body);
+  if (!declared.ok) {
+    return { ok: false, reason: declared.reason };
+  }
+  const idea = declared.idea;
+  if (idea === undefined) {
+    return { ok: false, reason: NO_IDEA };
+  }
+  const outcome =
+    recordedOutcome === undefined ? undefined : await recordedOutcome(idea);
+  if (outcome === undefined) {
+    return { ok: false, reason: noOutcome(idea) };
+  }
+  const why = refusalOf(outcome);
+  return why === undefined
+    ? { ok: true, outcome }
+    : { ok: false, reason: refused(idea, why) };
 }

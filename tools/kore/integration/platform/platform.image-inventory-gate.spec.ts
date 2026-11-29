@@ -9,7 +9,7 @@ import {
   platformStatus,
 } from "../../src/testing/index.js";
 
-// Docs: docs/decisions/0056-platform-image-inventory.md
+// ADR: 0056
 // The inventory is a status row; enforce findings keep the gate closed.
 
 function runnerWith(applied: string[], badImage: boolean): Runner {

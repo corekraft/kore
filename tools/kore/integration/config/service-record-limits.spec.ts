@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { expect, test } from "vitest";
 import { loadServiceRegistrations } from "../../src/config/index.js";
 
-// Docs: docs/decisions/0160-vps-has-an-internal-gateway-on-the-tailnet-and-an-external-gateway-on-public-443.md
+// ADR: 0160
 // Issue 1674: the external Gateway's limits are platform-owned. A Service record on disk that carries a limits
 // field is refused before anything renders, so an app can neither tune nor raise a limit.
 

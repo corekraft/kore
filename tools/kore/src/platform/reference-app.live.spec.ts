@@ -8,7 +8,7 @@ import { deployedImage } from "./admission-probe.js";
 import { runMeshProbe } from "./reference-probe.js";
 import { assertReferenceSmoke } from "./platform.reference-smoke.live.spec.js";
 
-// Docs: docs/decisions/0007-workload-identity-and-layered-authorization.md
+// ADR: 0007
 // Live and opt-in (`npm run test:live:reference`): needs a running
 // local profile with the `reference` application up (`kore local up`, then
 // `kore app up reference --environment local`). It reads cluster state and

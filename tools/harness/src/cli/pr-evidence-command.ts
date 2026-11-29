@@ -17,6 +17,7 @@ import {
   type GuardContext,
 } from "../hook/index.js";
 import { JudgeError } from "../judge/index.js";
+import { recordedOutcomeReader } from "../outcome/index.js";
 import type {
   CliDeps,
   Command,
@@ -129,6 +130,7 @@ export async function writeEvidenceFor(
     commands,
     tests,
     env: deps.env,
+    recordedOutcome: recordedOutcomeReader(deps.fs, deps.clock, root),
     ...(diagram === undefined
       ? {}
       : {

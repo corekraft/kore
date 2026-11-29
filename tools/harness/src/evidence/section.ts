@@ -1,5 +1,6 @@
 // The Evidence section of a pull request body, and where it sits in the body (ADR 0195).
 import { createHash } from "node:crypto";
+import type { RecordedOutcome } from "../outcome/index.js";
 import { inlineCode, mermaid, renderOutput } from "./output.js";
 import type { ProofVerdict } from "./proof.js";
 
@@ -50,14 +51,41 @@ function renderProof({ base, applied, runs }: Proof): string[] {
   ];
 }
 
-/** The Proof part's blocks: the named tests, else the decision's brief, else the stated skip. */
+/** A live proof's recorded kore-vps outcome: the idea it is on, each field it was recorded with, and its summary. */
+function renderOutcome(outcome: RecordedOutcome): string {
+  const fields: [string, string | undefined][] = [
+    ["Flag", outcome.flag],
+    ["Environment", outcome.environment],
+    ["Result", outcome.result],
+    ["Kind", outcome.kind],
+    ["Source", outcome.source],
+    ["Evidence", outcome.evidence],
+    ["Recorded", outcome.recorded],
+  ];
+  return [
+    `Recorded on idea ${outcome.idea} (${inlineCode(outcome.path)}), a live proof on kore-vps:`,
+    "",
+    ...fields.flatMap(([name, value]) =>
+      value === undefined || value === ""
+        ? []
+        : [`- ${name}: ${inlineCode(value)}`],
+    ),
+    ...(outcome.summary === "" ? [] : ["", outcome.summary]),
+  ].join("\n");
+}
+
+/** The Proof part's blocks: the named tests, else a live proof's recorded outcome, else the decision's brief, else the stated skip. */
 function proofBlocksOf(
   proof: Proof | undefined,
   brief: number | undefined,
   proofSkip: string,
+  outcome: RecordedOutcome | undefined,
 ): string[] {
   if (proof !== undefined) {
     return renderProof(proof);
+  }
+  if (outcome !== undefined) {
+    return [renderOutcome(outcome)];
   }
   if (brief !== undefined) {
     return [`Brief: #${brief}, the decision this change is made under.`];
@@ -77,6 +105,8 @@ export interface Parts {
   proof?: Proof;
   /** The issue a decision profile names as its brief, written in the Proof part. */
   brief?: number;
+  /** The recorded kore-vps outcome a live proof names, written in the Proof part (liveProofOf, profile.ts). */
+  outcome?: RecordedOutcome;
   /** The stated line for an absent Proof part. */
   proofSkip?: string;
 }
@@ -93,6 +123,7 @@ export function renderSection({
   diagramSkip = DIAGRAM_SKIP,
   proof,
   brief,
+  outcome,
   proofSkip = PROOF_SKIP,
 }: Parts): string {
   const blocks = [
@@ -106,7 +137,7 @@ export function renderSection({
     "### Diagram",
     diagram === undefined ? diagramSkip : mermaid(diagram),
     "### Proof",
-    ...proofBlocksOf(proof, brief, proofSkip),
+    ...proofBlocksOf(proof, brief, proofSkip, outcome),
   ];
   return `${blocks.join("\n\n")}\n`;
 }

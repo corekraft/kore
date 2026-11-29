@@ -12,7 +12,7 @@ import { describeSigners, isReleaseLock } from "./release-lock.js";
 import { featureFreeCharts } from "./feature-free-charts.js";
 import { backupFactsValueText } from "./backup-facts-values.js";
 
-// Docs: docs/decisions/0043-platform-configuration-through-argo-cd.md (the handover values)
+// ADR: 0043 (the handover values)
 
 /**
  * The text of the values a delivered release takes on the Helm path, in that

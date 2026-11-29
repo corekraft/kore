@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md
+// ADR: 0155
 import { expect, test } from "vitest";
 import type { BackupFacts, Component, Repository } from "../config/index.js";
 import {
