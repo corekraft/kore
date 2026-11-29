@@ -21,7 +21,21 @@ export function runsPage(runs: unknown[], text: string) {
   };
 }
 
-/** Answers each `gh` call by a fragment of its arguments; anything else is an empty list. A workflow's run list is paged by the call's page. */
+/** The GraphQL pull request search's answer: one page holding these pull requests. */
+export const prSearch = (nodes: unknown[]) => ({
+  data: {
+    search: {
+      issueCount: nodes.length,
+      pageInfo: { hasNextPage: false, endCursor: null },
+      nodes,
+    },
+  },
+});
+
+/**
+ * Answers each `gh` call by a fragment of its arguments; anything else is an empty list, or an empty
+ * pull request search. A workflow's run list is paged by the call's page.
+ */
 export function setup(answers: Record<string, Answer>, code = 0) {
   const fs = new MemoryFileSystem();
   const clock = {
@@ -36,7 +50,8 @@ export function setup(answers: Record<string, Answer>, code = 0) {
       const text = args.join(" ");
       calls.push(text);
       const key = Object.keys(answers).find((k) => text.includes(k));
-      const answer = key === undefined ? [] : answers[key];
+      const fallback = text.includes("is:pr") ? prSearch([]) : [];
+      const answer = key === undefined ? fallback : answers[key];
       if (typeof answer === "function") {
         const got = (answer as (t: string) => object)(text) as {
           stdout?: string;

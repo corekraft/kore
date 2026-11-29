@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0035-fail-fast-readiness-diagnosis.md
+// ADR: 0035
 import { beforeEach, expect, test, vi } from "vitest";
 import { assertExpectedCluster, retainedResources } from "../cluster/index.js";
 import { platformStatus } from "../platform/index.js";

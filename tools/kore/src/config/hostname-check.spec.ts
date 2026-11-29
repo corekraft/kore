@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0159-services-attach-to-the-platform-gateways-through-listener-sets-and-hostname-claims.md
+// ADR: 0159
 import { beforeEach, expect, test, vi } from "vitest";
 import { hostnameClaimErrors } from "./hostname-claims.js";
 import { externalGateway } from "./gateways.js";
