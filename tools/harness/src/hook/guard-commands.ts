@@ -1,12 +1,13 @@
 // Command rules: what a single command may do. Blocks: kubectl-context,
 // helm-context, destructive, no-verify. Audit mode (warn): idea-issue-body,
-// idea-issue-close.
+// idea-issue-close, and evidence-status from its own module.
 import { firstPositional, hasFlag, isKore } from "./guard-shell.js";
 import { block, warn, type Finding } from "./guard-verdict.js";
 
 // The agent-start rule is a command rule too; guard-bash-segment reads every command rule from here.
 export { checkAgentStart } from "./guard-agent-start.js";
 export { checkHcWrite } from "./guard-role-hc.js";
+export { checkEvidenceStatus } from "./guard-evidence-status.js";
 
 const KUBECTL_OFFLINE = new Set([
   "config",

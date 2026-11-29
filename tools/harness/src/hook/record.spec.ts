@@ -1,15 +1,17 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CliDeps } from "../runtime/index.js";
 import { hookCommand } from "./io.js";
 import { recordCompaction } from "./compaction.js";
 import { recordEvent } from "./ledger-event.js";
 import { asksOwner } from "./owner-question.js";
+import { skipFreshPoll } from "./poll-schedule.js";
 import "./record.js";
 
 vi.mock("./io.js");
 vi.mock("./compaction.js");
 vi.mock("./ledger-event.js");
 vi.mock("./owner-question.js");
+vi.mock("./poll-schedule.js");
 
 /** The one assertion: a fake whose members the spec never reads, passed through to the mocked ledger. */
 const asCliDeps = (parts: object) => parts as CliDeps;
@@ -200,6 +202,41 @@ describe("record hook: the background ledger polls", () => {
 
     const commands = runnerRun.mock.calls.map(([command]) => command);
     expect(commands).not.toContain("herdr");
+  });
+});
+
+describe("record hook: a start whose poll is already fresh (#2408)", () => {
+  const START = { source: "startup", session_id: "abc" };
+
+  beforeEach(() => {
+    runnerRun.mockReset();
+    runnerRun.mockResolvedValue({ stdout: "", stderr: "", code: 0 });
+    vi.mocked(skipFreshPoll).mockReset();
+    vi.mocked(skipFreshPoll).mockResolvedValue(false);
+  });
+
+  it("starts no background poll when the scheduled poll is fresh, and still records the start", async () => {
+    vi.mocked(skipFreshPoll).mockResolvedValue(true);
+
+    await run(START);
+
+    expect(runnerRun).not.toHaveBeenCalled();
+    expect(recordEvent).toHaveBeenCalledWith(DEPS, "session.start", START);
+  });
+
+  it("asks skipFreshPoll with the hook's deps, once per start", async () => {
+    await run(START);
+
+    expect(skipFreshPoll).toHaveBeenCalledTimes(1);
+    expect(skipFreshPoll).toHaveBeenCalledWith(DEPS);
+  });
+
+  it("starts the poll when skipFreshPoll grants no skip", async () => {
+    vi.mocked(skipFreshPoll).mockResolvedValue(false);
+
+    await run(START);
+
+    expect(runnerRun.mock.calls).toEqual([GITHUB_POLL]);
   });
 });
 
