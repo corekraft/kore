@@ -1,7 +1,7 @@
 {
   "overrides": [
     {
-      "files": ["infra/**/*.yaml", "apps/**/*.yaml"],
+      "files": ["infra/**/*.yaml", "apps/**/*.yaml", "docs/domains/**/*.md"],
       "options": { "trailingComma": "none" }
     }
   ]
