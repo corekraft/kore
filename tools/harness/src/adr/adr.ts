@@ -1,6 +1,8 @@
 import { localDate, type Clock, type FileSystem } from "../runtime/index.js";
+import { AdrError, DECISIONS } from "./layout.js";
+import { adrFiles } from "./lookup.js";
 
-export const DECISIONS = "docs/decisions";
+export { AdrError, DECISIONS } from "./layout.js";
 export const INDEX = "docs/index.md";
 export const STATUSES = ["proposed", "accepted"] as const;
 
@@ -23,9 +25,6 @@ export interface AdrReport {
   number: string;
   files: WrittenFile[];
 }
-
-/** An expected, user-correctable problem; the message names the fix. */
-export class AdrError extends Error {}
 
 function kebab(title: string): string {
   const slug = title
@@ -80,11 +79,6 @@ function headings(markdown: string): { text: string; anchor: string }[] {
   return found;
 }
 
-function adrNumber(file: string): number | null {
-  const match = /^(\d{4})-.+\.md$/.exec(file);
-  return match?.[1] === undefined ? null : Number(match[1]);
-}
-
 /** Creates ADRs and their index entries through the injected filesystem and clock. */
 export class Adrs {
   constructor(
@@ -100,9 +94,7 @@ export class Adrs {
     const next =
       Math.max(
         0,
-        ...(await this.fs.readdir(this.abs(DECISIONS))).map(
-          (f) => adrNumber(f) ?? 0,
-        ),
+        ...(await adrFiles(this.fs, this.root)).map((f) => Number(f.number)),
       ) + 1;
     const number = String(next).padStart(4, "0");
     const file = `${number}-${slug}.md`;
@@ -183,7 +175,7 @@ export class Adrs {
   ): number {
     let last = -1;
     for (let i = start + 1; i < end; i++) {
-      const n = /\]\(decisions\/(\d{4})-/.exec(lines[i] ?? "")?.[1];
+      const n = /\]\([^)]*\/(\d{4})-[^/)]*\)/.exec(lines[i] ?? "")?.[1];
       if (n === undefined) {
         continue;
       }

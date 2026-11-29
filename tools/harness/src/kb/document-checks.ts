@@ -1,9 +1,8 @@
 // Frontmatter checks for plans and ADRs.
 // Docs: infra/plans/4-knowledge.md#step-3-knowledge-health-check
 
+import { ADR } from "./adr-pattern.js";
 import { DATE, finding, frontmatter, type Finding } from "./markdown.js";
-
-const ADR = /^docs\/decisions\/[^/]+\.md$/;
 
 type Keys = Map<string, { value: string; line: number }>;
 

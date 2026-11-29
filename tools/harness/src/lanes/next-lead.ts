@@ -29,6 +29,8 @@ export interface LeadInput {
   readonly load: number;
   /** Each running topic lane (plan18-*) with the count of its open items no product has picked up. */
   readonly topics: ReadonlyMap<string, number>;
+  /** The product lanes with a live lead terminal, with or without ready work: a led product with none ready is named to stop. */
+  readonly productLeads: ReadonlySet<string>;
 }
 
 /** What the next start is: one product lane, or why none is proposed this pass. */
@@ -42,6 +44,8 @@ export interface LeadProposal {
   readonly start: LeadStart;
   /** The running topic lanes to stop: every item they held is labelled for a product and picked up. */
   readonly stop: readonly string[];
+  /** The running product leads to stop: their product has no ready work left (plan 18 Step 6, #2352). */
+  readonly stopLeads: readonly string[];
 }
 
 /** The top product's lane and the factory first, then the rest in the order given. */
@@ -78,11 +82,15 @@ function startOf(input: LeadInput): LeadStart {
     : { next: "space", lane, space };
 }
 
-/** The proposal for one pass: at most one product lead to start, and the topic lanes to stop, sorted. */
+/** The proposal for one pass: at most one product lead to start, the topic lanes to stop, and the product leads to stop, sorted. */
 export function proposeLead(input: LeadInput): LeadProposal {
   const stop = [...input.topics]
     .filter(([, unpicked]) => unpicked === 0)
     .map(([topic]) => topic)
     .sort((a, b) => a.localeCompare(b));
-  return { start: startOf(input), stop };
+  const ready = new Set(input.lanes);
+  const stopLeads = [...input.productLeads]
+    .filter((lane) => !ready.has(lane))
+    .sort((a, b) => a.localeCompare(b));
+  return { start: startOf(input), stop, stopLeads };
 }
