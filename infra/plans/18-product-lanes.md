@@ -509,7 +509,7 @@ from main by its script, never rebased by hand, and lands through
       definitions find ADR `NNNN` by number in `docs/decisions/` or
       `docs/domains/*/decisions/`, and a command prints an ADR's path from its
       number. Nothing moves. Finding an ADR by number in either folder merged
-      (#2347, #2307); `harness adr show` is #2308.
+      (#2347, #2307); the `adr show` command is #2308.
 - [ ] `write-adr` takes a domain and writes into its folder once that domain's
       charter has merged, else at the root. Numbers stay global.
 - [ ] **Classify:** one list maps every ADR number to a domain or to
