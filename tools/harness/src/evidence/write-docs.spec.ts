@@ -73,6 +73,7 @@ const input = (commands: string[]): EvidenceInput => ({
   repo: "corekraft/kore",
   root: "/repo",
   commands,
+  env: {},
   sign: (body) => ({ body }),
 });
 

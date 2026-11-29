@@ -234,7 +234,11 @@ describe("pr open reuses pr evidence's refusals and write without its printing",
     expect(result.runs).toHaveLength(1);
     expect(writeEvidence).toHaveBeenCalledWith(
       context.deps.runner,
-      expect.objectContaining({ pr: 2203, commands: ["npm test"] }),
+      expect.objectContaining({
+        pr: 2203,
+        commands: ["npm test"],
+        env: context.deps.env,
+      }),
     );
     expect(stdout).not.toHaveBeenCalled();
   });

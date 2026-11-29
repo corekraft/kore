@@ -66,6 +66,7 @@ const input = (commands: string[]): EvidenceInput => ({
   commands,
   tests: ["npx vitest run a"],
   diagram: { path: "diagram.mmd", read: () => Promise.resolve("graph TD\n") },
+  env: {},
   sign: (body) => ({ body }),
 });
 

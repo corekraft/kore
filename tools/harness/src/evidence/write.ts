@@ -1,12 +1,6 @@
 // Runs the named commands at a pull request's head commit and writes the Run part of its Evidence section (ADR 0195).
 import { JudgeError } from "../judge/index.js";
 import type { Runner } from "../runtime/index.js";
-import {
-  addCheckout,
-  checkoutDir,
-  removeCheckout,
-  runCommands,
-} from "./checkout.js";
 import { mergeBaseOf, runAtMergeBase } from "./merge-base.js";
 import {
   briefOf,
@@ -31,6 +25,7 @@ import {
   findingMessage,
   findingsOf,
 } from "./scan.js";
+import { runsOf } from "./write-runs.js";
 
 /** GitHub's limit on a pull request body, in characters. */
 export const BODY_LIMIT = 65_536;
@@ -47,6 +42,8 @@ export interface EvidenceInput {
   tests?: readonly string[];
   /** The Mermaid file the writer gave for the Diagram part, read as it is. */
   diagram?: { path: string; read: (path: string) => Promise<string> };
+  /** The environment a contract's renders run in; KORE_ROOT is set to each checkout in turn. */
+  env: Readonly<Record<string, string | undefined>>;
   /** Signs the body with its sender line, or refuses it. */
   sign(body: string): { body: string } | { error: string };
 }
@@ -141,22 +138,6 @@ async function readView(runner: Runner, input: EvidenceInput): Promise<View> {
   return view;
 }
 
-/** Runs each command in a detached checkout of the head, removed again whatever happens. */
-async function runAtHead(
-  runner: Runner,
-  input: EvidenceInput,
-  head: string,
-): Promise<Run[]> {
-  const site = { pr: input.pr, root: input.root };
-  const dir = checkoutDir(site, "", head);
-  await addCheckout(runner, site, dir, head, "head");
-  try {
-    return await runCommands(runner, dir, input.commands);
-  } finally {
-    await removeCheckout(runner, site, dir);
-  }
-}
-
 /** Scans the body the way `mise run scan-secrets` does; a hit, or a scanner that cannot run, is a refusal. */
 async function scanBody(
   runner: Runner,
@@ -226,6 +207,26 @@ function proofPartOf(
   return profile.proof === "outcome" ? { proofSkip: OUTCOME_SKIP } : {};
 }
 
+/** The named tests run at the merge base, when a merge base was read and a test was named. */
+async function proofOf(
+  runner: Runner,
+  input: EvidenceInput,
+  head: string,
+  mergeBase: string | undefined,
+): Promise<Proof | undefined> {
+  const tests = input.tests ?? [];
+  if (mergeBase === undefined || tests.length === 0) {
+    return undefined;
+  }
+  return runAtMergeBase(
+    runner,
+    { pr: input.pr, root: input.root },
+    head,
+    mergeBase,
+    tests,
+  );
+}
+
 /**
  * The profile the PR is written under and the Diagram the writer gave it. Refuses, before anything
  * runs, a part the profile requires that the writer did not supply, naming the flag that supplies it.
@@ -269,15 +270,20 @@ export async function writeEvidence(
   const { profile, diagram } = await partsFor(runner, input, view);
   const tests = input.tests ?? [];
   const site = { pr: input.pr, root: input.root };
+  const contract = profile.name === "contract";
   const mergeBase =
-    tests.length > 0
+    tests.length > 0 || contract
       ? await mergeBaseOf(runner, site, view.headRefOid, view.baseRefOid)
       : undefined;
-  const runs = await runAtHead(runner, input, view.headRefOid);
-  const proof =
-    mergeBase === undefined
-      ? undefined
-      : await runAtMergeBase(runner, site, view.headRefOid, mergeBase, tests);
+  const runs = await runsOf(runner, {
+    pr: input.pr,
+    root: input.root,
+    head: view.headRefOid,
+    commands: input.commands,
+    env: input.env,
+    ...(contract && mergeBase !== undefined ? { contract: { mergeBase } } : {}),
+  });
+  const proof = await proofOf(runner, input, view.headRefOid, mergeBase);
   const section = renderSection({
     head: view.headRefOid,
     runs,

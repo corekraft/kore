@@ -116,6 +116,7 @@ const input = (
   commands,
   tests,
   diagram: { path: "diagram.mmd", read: () => Promise.resolve(MERMAID) },
+  env: {},
   sign: (body) => ({ body: `sender: the main session (pr evidence)\n${body}` }),
 });
 

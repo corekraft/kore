@@ -57,7 +57,7 @@ describe("profileOf takes the evidence profile from the shape label, else the sa
   });
 
   it.each([
-    ["shape:contract", "code", true, "tests"],
+    ["shape:contract", "contract", true, "tests"],
     ["shape:dev-tooling", "code", true, "tests"],
     ["shape:decision", "decision", false, "brief"],
     ["shape:live-proof", "live-proof", false, "outcome"],
