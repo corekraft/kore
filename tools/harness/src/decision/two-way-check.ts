@@ -1,4 +1,4 @@
-import type { BriefResult } from "./brief.js";
+import type { BriefDefault, BriefResult } from "./brief.js";
 import {
   parseVerdict,
   type DoorTests,
@@ -79,6 +79,26 @@ function categoryReasons(
   return reasons;
 }
 
+/** A default date as the brief writes it, YYYY-MM-DD; anything else names no date. */
+const DATE_FORMAT = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * The reasons the recommended default is missing: a none default, which a two-way door never takes,
+ * or a dated default with no date it takes effect on. A two-way door needs both (ADR 0191).
+ */
+function defaultReasons(onSilence: BriefDefault): string[] {
+  if (onSilence.kind === "none") {
+    return [
+      "the recommended default is none, so it routes one-way: a two-way door needs a default and its date",
+    ];
+  }
+  return DATE_FORMAT.test(onSilence.date)
+    ? []
+    : [
+        "the recommended default has no date, so it routes one-way: write the date it takes effect as YYYY-MM-DD",
+      ];
+}
+
 /** The reasons the four two-way-door tests do not all pass: each unticked test named. */
 function testReasons(tests: DoorTests): string[] {
   return TESTS.filter((test) => !tests[test]).map(
@@ -133,7 +153,7 @@ function verdictReasons(input: RouteInput): string[] {
  * The route a question takes. A question with no reserved category and no match is the advisor's.
  * A brief is two-way only when its declared category is product scope, architecture or an ADR
  * refinement, the matcher names nothing but product scope or architecture, the reserved list names
- * each of those it relies on, all four tests are ticked, and two challengers, one in the product and
+ * each of those it relies on, its default is a dated one (not none) with a date, all four tests are ticked, and two challengers, one in the product and
  * one outside it, both say two-way with no escalation and no one-way verdict. Any failed check is
  * one-way, with each failure as a reason.
  */
@@ -165,6 +185,7 @@ export function checkRoute(input: RouteInput): RouteDecision {
   const { brief } = input.brief;
   const reasons = [
     ...categoryReasons(brief.category, input.matched, input.reserved),
+    ...defaultReasons(brief.default),
     ...testReasons(brief.tests),
     ...verdictReasons(input),
   ];
