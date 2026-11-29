@@ -33,7 +33,7 @@ export const twoWayDigestHelp: CommandHelp = {
     {
       code: 1,
       meaning:
-        "refused with nothing read past the failure: the ledger cannot be opened, a gh call fails, or the window holds 1000 merged pull requests, the most one listing reads, so some would be missing; pass a later --since",
+        "refused with nothing read past the failure: the ledger cannot be opened, a gh call fails, or the merged pull requests or the commits on main from the window on reach what one listing reads (1000 each), so some would be missing; pass a later --since",
     },
     {
       code: 2,

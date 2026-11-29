@@ -38,4 +38,10 @@ describe("the decision two-way-digest help record", () => {
       expect(exit.meaning.trim()).not.toBe("");
     }
   });
+
+  it("says exit 1 also refuses a commit listing that reaches its bound, and names --since", () => {
+    const refused = twoWayDigestHelp.exits.find((exit) => exit.code === 1);
+    expect(refused?.meaning).toMatch(/commits on main/);
+    expect(refused?.meaning).toMatch(/pass a later --since/);
+  });
 });
