@@ -17,10 +17,19 @@ domain reads _Gateway_ as a Gateway API ingress Gateway, defined below, not as
 Telemetry's OpenTelemetry Collector gateway, and _domain_ as Names and
 certificates' platform domain when it names a host.
 
-Names and certificates defines the platform domain, the foreign name and the
-internal zone, which this domain's hosts sit under. The terms below that the
-root [glossary](../../../GLOSSARY.md#ingress) already holds keep its meaning;
-#2429 moves them here.
+Names and certificates defines the terms this domain's hosts sit under, and
+this domain uses each in that sense, never its own:
+
+- the _platform domain_, listed under _Domain_ in the context map's
+  [Terms with two meanings](../context-map.md#terms-with-two-meanings) and
+  defined in the root [glossary](../../../GLOSSARY.md#dns-and-the-domain);
+- the _internal zone_ and the _foreign name_, defined in the root
+  [glossary](../../../GLOSSARY.md#ingress) until the glossary split.
+
+Both domains use the internal zone with one meaning, so it belongs in the
+context map's [Shared terms](../context-map.md#shared-terms). That move is a
+follow-up for the context map's owner. The terms below that the root glossary
+already holds keep its meaning; #2429 moves them here.
 
 **Platform Gateway**:
 `kore-gateway` in `kore-system`: the Gateway API Gateway the platform chart
@@ -66,7 +75,8 @@ _Avoid_: Ingress rule, virtual service
 
 **Default host**:
 `<service>.<organization>.<platform domain>`: the host every delivered service
-is served at before it claims any other (ADR 0042).
+is served at before it claims any other, inside its organization's default
+zone. The _platform domain_ is Names and certificates' term (ADR 0042).
 _Avoid_: Service URL, default domain
 
 **Shared Gateway**:
@@ -107,9 +117,9 @@ never rides the **External Gateway**.
 _Avoid_: System hostname, infrastructure name
 
 **Internal name**:
-The name every service has under the internal zone of its suborg,
-`<service>.<suborg>.<internal domain>`. It never reaches public DNS
-(ADR 0159, `proposed`).
+The name every service has under the _internal zone_ of its suborg, which
+is Names and certificates' term: `<service>.<suborg>.<internal domain>`. It
+never reaches public DNS (ADR 0159, `proposed`).
 _Avoid_: Private name, tailnet name
 
 **Hostname claim**:

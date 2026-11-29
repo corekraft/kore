@@ -51,7 +51,14 @@ capabilities:
       status: decided,
       flag: none,
       flag-reason: "Rides App release pipeline's delivery path, which platform-argocd-delivery gates: the workload chart renders nothing for a host unless the delivery ApplicationSet sets ingress.host, so no second flag guards it",
-      products: [name-serving, golden-path, app-release, ship-an-app],
+      products:
+        [
+          name-serving,
+          names-certificates,
+          golden-path,
+          app-release,
+          ship-an-app,
+        ],
       items: [1242],
       decided-by: [42],
       environments: {},
@@ -61,7 +68,8 @@ capabilities:
       title: An audit that every route's host sits in its organization's zones and has one owner,
       status: decided,
       flag: platform-hostname-ownership,
-      products: [name-serving, suborgs, suborg-sandbox, policy],
+      products:
+        [name-serving, names-certificates, suborgs, suborg-sandbox, policy],
       items: [1642],
       decided-by: [42],
       environments: {},
@@ -163,18 +171,22 @@ The delivery ApplicationSet hands the golden-path workload chart its
 `ingress.host`, and the chart's `templates/ingress.yaml` renders a Gateway with
 one listener for that host, a certificate request and a route, all in the
 service namespace. With `platform-shared-gateway` on and the host inside the
-platform domain, the chart renders only a route on the shared Gateway.
+platform domain, the chart renders only a route on the shared Gateway. This
+capability is the Gateway and the route. The certificate request is Names and
+certificates', and #2553 moves it into a template that domain owns.
 
 - **Decided by**
   [ADR 0042](../../decisions/0042-organization-domains-by-delegation.md#decision)
   (accepted): "Every organization gets one default zone", "so a service is
   reachable at `<service>.<organization>.<platform domain>`".
+  ADR 0042 is Names and certificates' ADR (`classification.yaml`).
 - **Flag:** none. It rides `platform-argocd-delivery`, App release pipeline's
   flag: nothing renders without `ingress.host`, which only the ApplicationSet
   sets.
-- **Products:** Name serving itself; Golden-path app kit, whose chart holds the
-  template; App release pipeline, whose ApplicationSet sets the host; Ship an
-  app from push to flag-on.
+- **Products:** Name serving itself; Names and certificates, whose ADR and
+  zones decide the host and whose issuer signs its certificate (#2554);
+  Golden-path app kit, whose chart holds the template; App release pipeline,
+  whose ApplicationSet sets the host; Ship an app from push to flag-on.
 - **Items:** #1242 (one derivation of the Service host, paused).
 - **Environments:** none activated; it has no flag.
 
@@ -190,8 +202,9 @@ in `dryrun`, so it reports and never refuses.
   [ADR 0042](../../decisions/0042-organization-domains-by-delegation.md#decision)
   (accepted): "One owner per hostname", "starting in audit mode".
 - **Flag:** `platform-hostname-ownership`, off in every overlay.
-- **Products:** Name serving itself; Suborg tenancy, whose suborgs hold the
-  names; A suborg is a safe sandbox; Admission policy, whose engine and
+- **Products:** Name serving itself; Names and certificates, whose ADR
+  decides the rule and whose organization zones it checks against (#2554);
+  Suborg tenancy, whose suborgs hold the names; A suborg is a safe sandbox; Admission policy, whose engine and
   promotion procedure it runs under.
 - **Items:** #1642 (read claims from the Service object and cover every
   hostname-carrying kind, ADR 0159).

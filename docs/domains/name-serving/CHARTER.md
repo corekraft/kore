@@ -30,9 +30,6 @@ owns:
     "tools/kore/src/config/reserved-hostnames*",
     "tools/kore/src/config/platform-domain-listener-set.spec.ts",
     "tools/kore/src/platform/gateway-class-change*",
-    "tools/kore/src/platform/gateway-cluster*",
-    "tools/kore/src/platform/gateway-proof*",
-    "tools/kore/src/platform/gateway.live.spec.ts",
     "tools/kore/src/platform/helm-shared-gateway.spec.ts",
     "tools/kore/src/platform/enrollment-shared-gateway-route.spec.ts",
     "tools/kore/src/platform/ingress-*",
@@ -120,9 +117,12 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   `<service>.<organization>.<platform domain>`. The golden-path workload chart
   renders, for that host, a Gateway, a certificate request and a route in the
   service namespace, or, with `platform-shared-gateway` on and the host inside
-  the platform domain, only a route on the shared Gateway. Decided by
+  the platform domain, only a route on the shared Gateway. The certificate
+  request is Names and certificates' rule, rendered in the same file until
+  #2553 splits it out; this domain owns the Gateway and the route. Decided by
   [ADR 0042](../../decisions/0042-organization-domains-by-delegation.md#decision),
-  "Every organization gets one default zone".
+  "Every organization gets one default zone", Names and certificates' ADR,
+  whose zones this domain reads (#2554).
 - **One owner per hostname, audited** (capability `hostname-ownership-audit`).
   With `platform-hostname-ownership` on, the `KoreHostnameOwnership` Gatekeeper
   constraint reports a route whose host is outside its organization's zones or
@@ -206,17 +206,27 @@ unless it restates a rule cited beside it.
   (`proposed`) the limits live in the overlay and raising one is a platform
   change.
 - **Issuing a certificate, answering DNS or writing a public record.** Name
-  serving does not offer it; Names and certificates owns the local CA, the
-  issuers, the platform DNS and ExternalDNS
+  serving does not offer it today; it would come as a filed capability request
+  against Names and certificates, which owns the local CA, the issuers, every
+  certificate request, the platform DNS and ExternalDNS
   ([AGENTS.md](../../../AGENTS.md#platform), One owner per resource). A
-  listener names the certificate it serves; it never issues one.
+  listener names the Secret it serves. The workload chart's `ingress.yaml`
+  still renders a service's certificate request beside its Gateway and route;
+  that object is Names and certificates', and #2553 moves it into a template
+  that domain owns.
 - **Publishing a Gateway on a host port, or the port table.** Name serving
-  does not offer it; Host and node owns the host's network role (#1628, #1632).
-  On k3d, Local environment owns the node-port mapping
+  does not offer it today; it would come as a filed capability request against
+  Host and node, which owns the host's network role (#1628, #1632)
+  ([AGENTS.md](../../../AGENTS.md#platform), One owner per resource). On k3d,
+  Local environment owns the node-port mapping
   ([ADR 0085](../../decisions/0085-k3d-gateway-answers-through-a-node-port.md)).
 - **Enrolling the gateway data plane in the mesh, or its scrape bypass.** Name
-  serving does not offer it; Mesh and network security owns
-  `agentgateway-mesh-enrollment` and the bypass (#2509).
+  serving does not offer it today; it would come as a filed capability request
+  against Mesh and network security, which owns `agentgateway-mesh-enrollment`
+  and the bypass (#2509)
+  ([AGENTS.md](../../../AGENTS.md#platform), One owner per resource;
+  [ADR 0081](../../decisions/0081-agentgateway-replaces-istio-ingress.md#consequences)'s
+  addendum).
 
 ## Next to other domains
 
@@ -226,8 +236,11 @@ unless it restates a rule cited beside it.
   that resolves a name to the Gateway, ExternalDNS and the domain
   ([ADRs 0013, 0042, 0132, 0157, 0158](../../decisions/classification.yaml)).
   This domain owns the listener that presents a certificate; that domain owns
-  the certificate. ADR 0042 is that domain's ADR, and it decides this domain's
-  default host and hostname-ownership rule.
+  the certificate and its request, including the one `ingress.yaml` renders
+  today (#2553). ADR 0042 is that domain's ADR. It decides this domain's
+  default host and hostname-ownership rule from the organizations' zones, which
+  that domain offers and this one reads (#2554), so both capabilities list
+  `names-certificates` among their products.
 - **Host and node** publishes each Gateway's node port on the vps host and
   keeps the port table `kore validate` checks the overlay against (#1628,
   #1632; ADR 0160).
@@ -239,8 +252,8 @@ unless it restates a rule cited beside it.
   composition renders each suborg's internal wildcard ListenerSet (#1634) from
   this domain's template and RBAC (`suborg-listener-set-rbac.yaml`).
 - **Golden-path app kit** owns the workload chart; this domain owns its
-  `ingress.yaml`, which renders a service's Gateway, certificate request and
-  route.
+  `ingress.yaml`, which renders a service's Gateway and route, and today also
+  its certificate request (#2553).
 - **App release pipeline** owns the delivery ApplicationSet that hands the
   workload chart its `ingress.host` and `ingress.sharedGateway`.
 - **Data services** owns each database's TLS route (ADR 0139); this domain owns
@@ -287,9 +300,11 @@ unless it restates a rule cited beside it.
   every hostname claim are checked by `kore validate` and the preflight before
   any mutation
   ([AGENTS.md](../../../AGENTS.md#safety), Validate before touching a cluster).
-- **Dark until proven.** A change to what a Gateway serves ships behind a flag
-  that is off in every overlay. Only `harness flag activate` turns it on, after
-  a recorded live-run outcome for that flag and environment
+- **Live proof before it counts.** A change to what a Gateway serves declares a
+  safety pattern. A flagged change ships with its flag off in every overlay,
+  and only `harness flag activate` turns it on, after a recorded live-run
+  outcome for that flag and environment. A cluster-facing
+  `no-behaviour-change` has no flag, so it needs a live run before merge
   ([AGENTS.md](../../../AGENTS.md#platform), It just works;
   [ADR 0077](../../decisions/0077-live-proof-gates-activation-not-merge.md#decision)).
 - **Pinned versions.** The Gateway API and agentgateway run at exact versions
@@ -316,7 +331,8 @@ The `owns:` globs above are the claim; the ownership check reads them.
   the secret store, backup facts, the mesh policy, the wildcard certificate)
   stays with its own domains.
 - `infra/charts/golden-path-workload/templates/ingress.yaml` and its golden
-  fixture: a service's Gateway, certificate request and route.
+  fixture: a service's Gateway and route. The certificate request it also
+  renders is Names and certificates' until #2553 splits it out.
 - `infra/charts/platform-apis/templates/suborg-listener-set-rbac.yaml`: what a
   suborg may do with ListenerSets.
 - `infra/charts/kore-hostname-ownership*/**`, `hostnameownership.yaml` and the
@@ -330,8 +346,7 @@ The `owns:` globs above are the claim; the ownership check reads them.
   `reserved-hostnames*` (the claim rules), and the listener-set spec of
   `platform-domain`.
 - `tools/kore/src/platform/`: `gateway-class-change*`, `readiness-gateway*`,
-  `gateway-proof*`, `gateway-cluster*` and `gateway.live.spec.ts` (the opt-in
-  Gateway proof), `ingress-*` (the ingress measurement of ADR 0081), the
+  `ingress-*` (the ingress measurement of ADR 0081), the
   agentgateway fixtures and install spec, and the shared-Gateway specs of
   `helm` and `enrollment`.
 - The listener probe and live-proof scripts in `tools/kore/scripts/`, their
@@ -357,12 +372,26 @@ The `owns:` globs above are the claim; the ownership check reads them.
     hand every chart its domain values, which Names and certificates decides.
   - `infra/environments/*/values/platform-config.yaml`: it holds the values of
     every template in `kore-platform-config`.
-- Straddling, reported by the ownership check for the lanes to settle:
-  - `gateway-proof.ts` judges a route and a certificate in one proof; the
-    certificate check is Names and certificates' rule.
-  - `readiness-gateway*` sits in the catalog engine's `readiness*` family.
-  - The hostname test objects sit under `infra/policies/gatekeeper/`, which the
-    context map starts Admission policy from.
+  - `gateway-proof*`, `gateway-cluster*` and `gateway.live.spec.ts`, the opt-in
+    Gateway, TLS and Secret proof of
+    [ADR 0013](../../decisions/0013-local-tls-before-gateway.md), Names and
+    certificates' ADR. It judges a route and a certificate in one proof, so it
+    stays unclaimed here until its route check is split out.
+    `readiness-gateway*` imports that route check.
+- Straddling: the context map's code lines start another domain from a wider
+  path that holds these files. Each is a carve-out for that path's owner,
+  listed as a follow-up on this charter's pull request; until then the
+  ownership check reports the overlap once both charters claim it:
+  - `infra/charts/platform-config/templates/gateway*.yaml` sit in
+    `infra/charts/platform-config/**`, which the context map starts Operator
+    portal and GitOps from. Mesh and network security already claims
+    `mesh-policy.yaml` from the same chart.
+  - The hostname test files sit under `infra/policies/gatekeeper/**`, which
+    the context map starts Admission policy from. The context map also says
+    the `kore-hostname-ownership*` charts stay with the domain whose rules they
+    hold, which is this one.
+  - `readiness-gateway*` sits in the catalog engine's `readiness*` family in
+    `tools/kore/src/platform/`.
   - `gateway-proxy-budget.yaml` implements ADR 0154 (`proposed`,
     platform-wide).
 
@@ -372,7 +401,9 @@ Name serving files requests against:
 
 - **Names and certificates:** the internal wildcard certificate each suborg
   ListenerSet serves (#1634), the certificate of each claimed external name
-  (#1636) and the issuer a sandbox suborg uses (#1673).
+  (#1636), the issuer a sandbox suborg uses (#1673), the default-host
+  certificate split out of `ingress.yaml` (#2553), and each organization's
+  zones, which the default host and the ownership audit read (#2554).
 - **Host and node:** each Gateway published on the vps host and the port table
   (#1628, #1632).
 - **Suborg tenancy:** the Organization composition that renders a suborg's
