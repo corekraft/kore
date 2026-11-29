@@ -4,18 +4,34 @@ import {
   outcomeSection,
   type IdeaRecord,
 } from "../idea/index.js";
+import type { Clock } from "../runtime/index.js";
+import { MemoryFileSystem } from "../testing/index.js";
 import { recordedOutcomeOf, recordedOutcomeReader } from "./recorded.js";
 
 // The idea domain's outcomeSection cuts the section out of an idea's text, and its repository reads the ideas: this unit takes what they give.
-vi.mock("../idea/index.js", () => ({
-  IdeaRepository: vi.fn(),
+const { repo } = vi.hoisted(() => ({
+  repo: { get: vi.fn(), source: vi.fn() },
+}));
+vi.mock("../idea/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../idea/index.js")>()),
+  IdeaRepository: vi.fn(function fakeRepository() {
+    return repo;
+  }),
   outcomeSection: vi.fn(),
 }));
 
-const RECORD = {
+const RECORD: IdeaRecord = {
   number: "0004",
+  slug: "roll-back-in-order",
   path: "docs/ideas/0004-roll-back-in-order.md",
-} as IdeaRecord;
+  title: "Roll back in order",
+  summary: "Roll the gateway back in order",
+  hypothesis: "Rolling back converges",
+  expectedOutcome: "Ingress served again",
+  measurement: "Phase 4 of the live run",
+  safetyPattern: "feature-flagged",
+  date: "2026-11-15",
+};
 
 const SECTION = [
   "## Outcome",
@@ -31,25 +47,15 @@ const SECTION = [
   "Live phase 4 rollback converged on kore-vps.",
 ].join("\n");
 
-/** An idea repository that holds the record and the text given for it. */
-function repoHolding(text: string) {
-  const get = vi.fn(() => Promise.resolve(RECORD));
-  const source = vi.fn(() => Promise.resolve(text));
-  return {
-    repo: { get, source } as unknown as IdeaRepository,
-    get,
-    source,
-  };
-}
-
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(repo.get).mockResolvedValue(RECORD);
+  vi.mocked(repo.source).mockResolvedValue("idea text");
   vi.mocked(outcomeSection).mockReturnValue(SECTION);
 });
 
 describe("recordedOutcomeOf reads back the outcome an idea records", () => {
   it("returns the fields, the summary and the idea's number and path as the tool wrote them", async () => {
-    const { repo } = repoHolding("idea text");
     expect(await recordedOutcomeOf(repo, "4")).toEqual({
       idea: "0004",
       path: "docs/ideas/0004-roll-back-in-order.md",
@@ -65,10 +71,9 @@ describe("recordedOutcomeOf reads back the outcome an idea records", () => {
   });
 
   it("reads the idea through the repository by the reference given, then its own section", async () => {
-    const { repo, get, source } = repoHolding("idea text");
     await recordedOutcomeOf(repo, "4");
-    expect(get).toHaveBeenCalledWith("4");
-    expect(source).toHaveBeenCalledWith(RECORD);
+    expect(repo.get).toHaveBeenCalledWith("4");
+    expect(repo.source).toHaveBeenCalledWith(RECORD);
     expect(outcomeSection).toHaveBeenCalledWith("idea text");
   });
 
@@ -86,7 +91,6 @@ describe("recordedOutcomeOf reads back the outcome an idea records", () => {
         "Usage was lower than expected.",
       ].join("\n"),
     );
-    const { repo } = repoHolding("idea text");
     const found = await recordedOutcomeOf(repo, "4");
     expect(found).toMatchObject({ result: "refuted", kind: "usage" });
     expect(found).not.toHaveProperty("flag");
@@ -95,7 +99,6 @@ describe("recordedOutcomeOf reads back the outcome an idea records", () => {
 
   it("returns undefined when the idea has no Outcome section", async () => {
     vi.mocked(outcomeSection).mockReturnValue(undefined);
-    const { repo } = repoHolding("idea text");
     expect(await recordedOutcomeOf(repo, "4")).toBeUndefined();
   });
 
@@ -103,30 +106,23 @@ describe("recordedOutcomeOf reads back the outcome an idea records", () => {
     vi.mocked(outcomeSection).mockReturnValue(
       SECTION.replace("- Source: live-run", "- Source: a-hand-typed-source"),
     );
-    const { repo } = repoHolding("idea text");
     expect(await recordedOutcomeOf(repo, "4")).toBeUndefined();
   });
 });
 
 describe("recordedOutcomeReader reads ideas' outcomes through a repository under the root", () => {
   it("opens the idea repository over the file system, clock and root, and reads the reference through it", async () => {
-    const { repo, get } = repoHolding("idea text");
-    // A constructor that hands back the holding repository, so `new` yields it.
-    vi.mocked(IdeaRepository).mockImplementation(
-      class {
-        constructor() {
-          return repo;
-        }
-      } as unknown as typeof IdeaRepository,
-    );
-    const fs = { readFile: vi.fn() };
-    const clock = { now: vi.fn() };
-    const reader = recordedOutcomeReader(fs as never, clock as never, "/repo");
+    const fs = new MemoryFileSystem();
+    const clock: Clock = {
+      now: () => new Date(0),
+      sleep: () => Promise.resolve(),
+    };
+    const reader = recordedOutcomeReader(fs, clock, "/repo");
     expect(IdeaRepository).toHaveBeenCalledWith(fs, clock, "/repo");
     expect(await reader("4")).toMatchObject({
       idea: "0004",
       result: "confirmed",
     });
-    expect(get).toHaveBeenCalledWith("4");
+    expect(repo.get).toHaveBeenCalledWith("4");
   });
 });

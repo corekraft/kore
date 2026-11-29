@@ -61,7 +61,7 @@ function oneOf<T extends string>(
  * by its number or slug through the repository.
  */
 export async function recordedOutcomeOf(
-  repo: IdeaRepository,
+  repo: Pick<IdeaRepository, "get" | "source">,
   ref: string,
 ): Promise<RecordedOutcome | undefined> {
   const record = await repo.get(ref);

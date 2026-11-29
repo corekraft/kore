@@ -10,9 +10,10 @@ vi.mock("../judge/index.js", async (importOriginal) => ({
 }));
 
 type Declaration = ReturnType<typeof parseDeclaration>;
+const PATTERN: Pattern = "no-behaviour-change";
 const declared = (idea: string | undefined): Declaration => ({
   ok: true,
-  pattern: "no-behaviour-change" as Pattern,
+  pattern: PATTERN,
   idea,
   expandStep: undefined,
 });
