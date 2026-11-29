@@ -36,13 +36,25 @@ vi.mock("./proof-slots-lanes.js", () => ({ positionsOf: vi.fn() }));
 const HEAD = "0123456789abcdef0123456789abcdef01234567";
 const ROOT = "/repo";
 
-/** A capability as readDomainDocuments returns it, with only the fields the gather reads. */
+/** A capability as readDomainDocuments returns it: every field present, the flag guarded by name or by none. */
 function capability(name: string | undefined, items: number[]): Capability {
-  const flag =
+  const flag: Capability["flag"] =
     name === undefined
       ? { kind: "none", reason: "no guard yet" }
       : { kind: "flag", name };
-  return { flag, items } as unknown as Capability;
+  return {
+    file: "docs/domains/x/CAPABILITIES.md",
+    domain: "x",
+    line: 1,
+    id: name ?? "unguarded",
+    title: "a capability",
+    status: "decided",
+    flag,
+    products: [],
+    items,
+    decidedBy: [],
+    environments: new Map(),
+  };
 }
 
 function contextOf(json = false): CommandContext {

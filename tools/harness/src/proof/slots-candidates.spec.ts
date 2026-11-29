@@ -1,10 +1,17 @@
-import { describe, expect, it } from "vitest";
-import type { ChainGraph } from "./slots-chain.js";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { chainOf, type ChainGraph } from "./slots-chain.js";
 import {
   slotCandidates,
   type OpenPull,
   type SlotInputs,
 } from "./slots-candidates.js";
+
+// Factory mock: the chain walk is a unit of its own (slots-chain.spec.ts), so this spec stubs it and checks only the hand-off.
+vi.mock("./slots-chain.js", () => ({ chainOf: vi.fn() }));
+
+beforeEach(() => {
+  vi.mocked(chainOf).mockReturnValue({ files: [], edges: [] });
+});
 
 const HEAD_A = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 const HEAD_B = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
@@ -91,11 +98,18 @@ describe("slotCandidates: order, chain and objects", () => {
     expect(slotCandidates(inputs({ pulls }))[0]?.order).toBe(NONE);
   });
 
-  it("takes the chain's files and edges from the flag's items and their blockers", () => {
+  it("hands the flag's items and the graph to chainOf, and copies its files and edges onto the candidate", () => {
+    vi.mocked(chainOf).mockReturnValue({
+      files: ["src/stub.ts"],
+      edges: ["#7>#8"],
+    });
     const pulls: OpenPull[] = [{ head: HEAD_A, issues: [11] }];
-    const candidate = slotCandidates(inputs({ pulls }))[0];
-    expect(candidate?.files).toEqual(["src/eleven.ts", "src/ten.ts"]);
-    expect(candidate?.edges).toEqual(["#10>#11"]);
+    const candidate = slotCandidates(
+      inputs({ flags: new Map([["ingress-agentgateway", [11, 12]]]), pulls }),
+    )[0];
+    expect(chainOf).toHaveBeenCalledWith([11, 12], GRAPH);
+    expect(candidate?.files).toEqual(["src/stub.ts"]);
+    expect(candidate?.edges).toEqual(["#7>#8"]);
   });
 
   it("records no rendered objects, since the rehearsal record holds none", () => {

@@ -29,9 +29,9 @@ const ISSUES: IssueInput[] = [
   { number: 20, state: "open", labels: [], body: "", blockedBy: [] },
 ];
 
-/** A ready item as lanesReady returns it, with only the number the mapping reads. */
+/** A ready item as lanesReady returns it: every field present, the mapping reads only the number. */
 function ready(number: number): ReadyItem {
-  return { number } as ReadyItem;
+  return { number, priority: 2, unblocks: 0, class: "standard", score: 0 };
 }
 
 beforeEach(() => {
