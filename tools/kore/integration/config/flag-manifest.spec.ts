@@ -138,6 +138,7 @@ test("the flags that apply to vps are the ones the manifest declares, pending fl
     "in-cluster-ca",
     "k3s-registry-trust",
     "k3s-kubelet-reserves",
+    "k3s-upgrade-window",
     "registry-tailnet-forward",
   ]);
 });

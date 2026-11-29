@@ -16,6 +16,10 @@ describe("the ledger event kinds", () => {
     );
   });
 
+  it("lists issue.unlabelled, the poll's record of a label removal from an issue", () => {
+    expect(KINDS).toContain("issue.unlabelled");
+  });
+
   it("lists flag.retired, the event flag retire writes when it removes a soaked feature flag (ADR 0149)", () => {
     expect(KINDS).toContain("flag.retired");
   });

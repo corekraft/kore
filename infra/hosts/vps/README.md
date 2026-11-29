@@ -36,7 +36,7 @@ rescue mode is the way back in.
 
 The `incus` role creates `kore-agents` (an Incus VM on the private bridge
 `incusbr0`), and the second play converges it through the host. The VM runs
-herdr-core (`hc`), bd (beads, with its usage metrics kept off), Claude Code, gh, mise, mosh and tmux as the `agent` account,
+herdr-core (`hc`), bd (beads, with its usage metrics kept off), Claude Code, gh, mise and tmux as the `agent` account,
 which has Docker and no sudo. The `agents` role gives it a local mkcert CA in its
 home and trusts that CA in the system store, as root, so `kore local up` never
 asks for a password; the key stays on the VM. It also adds a `kore-dns` link that
@@ -107,6 +107,31 @@ controller's kubeconfig, and only that key: the Secret's private key never leave
 the cluster. It writes the CA to `/etc/rancher/k3s/registry-ca.crt` and
 `/etc/rancher/k3s/registries.yaml`, and restarts k3s only when one of them
 changed. A run with the flag off changes nothing here.
+
+### Upgrading k3s
+
+The window is checked only while the overlay's `k3s-upgrade-window` flag is on, and
+the flag is off until the owner confirms the window and a check-mode run on kore-vps
+is recorded. With the flag off a run is today's run: it neither reads the window nor
+refuses a pin change.
+
+With the flag on, a run that changes the `k3s_version` pin upgrades k3s only inside
+the maintenance window, which is repository data: `k3s_maintenance_window` in
+`infra/hosts/vps/inventory.yaml`, a day of the month, a weekday and an hour in UTC.
+The window proposed in ADR 0151 (the first Sunday of the month at 03:00 UTC) is not
+confirmed by the owner yet, and the refusal says so. A k3s that is installed but
+prints a version the role cannot read (`vX.Y.Z+k3sN`) stops the run before any host
+change, and says what to check, rather than skipping the window. Outside the window the run
+stops before it changes the host, and names the window and the override. A run
+that names `-e k3s_outside_window_override=true` proceeds, and prints that it is an
+override. A pin that skips a minor version is refused whatever the window, and a
+rollback to the previous minor is the same path in reverse.
+
+Before the version changes, the role copies the SQLite datastore to
+`/var/lib/rancher/k3s/pre-upgrade-snapshots/` (root only). That copy is the
+rollback aid: a rollback restores it and reinstalls the previous pin in the same
+window. k3s restarts in place, and no task drains the node (ADR 0151). A first
+install and a run that leaves the pin unchanged are not upgrades.
 
 Until `kore platform up --environment vps` has deployed the registry, the Secret
 is absent: the task skips and says the registry is not deployed yet, and the run
