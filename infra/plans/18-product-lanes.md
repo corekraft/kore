@@ -429,7 +429,7 @@ the rest once the form and the role definitions merge.
 - [ ] `reserved.ts` and `matcher.ts` gain `product-scope` and
       `architecture`; `decision make` refuses both. Its pull request opens
       right after the form, because the owner reviews it (ADR 0120 reserves
-      the list) and until it is active such briefs route as one-way doors. This is #2240. Its pull request #2357 merged on 2026-11-29 with a kore-judge approval, and #2240 closed, but no owner approval is on record on GitHub, so this item stays open until the owner confirms it there.
+      the list) and until it is active such briefs route as one-way doors. This is #2240. Its pull request #2357 merged on 2026-11-29 with a kore-judge approval, and #2240 closed, but no owner approval is on record on GitHub, so this item stays open until the owner confirms it there. Its merge left a stale two-way-check spec that turned main red until #2485 (#2482) fixed the spec; the check itself was unchanged.
 - [ ] Two read-only role definitions: a researcher (Haiku, effort high) and a
       challenger (Sonnet, effort high). The rule is a different model: a
       researcher escalated to Sonnet gets Haiku challengers. Both post only
