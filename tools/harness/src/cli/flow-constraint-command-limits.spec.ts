@@ -125,7 +125,7 @@ describe("flow constraint: the flow limits (#2167)", () => {
     vi.mocked(constraintOf).mockReturnValue(ownerConstraint());
     const flags = [{ flag: "alpha", on: false }];
     const pulls = [
-      { number: 3, createdAt: new Date(SINCE), labels: [], reviews: [] },
+      { number: 3, createdAt: new Date(SINCE), issueLabels: [], reviews: [] },
     ];
     vi.mocked(limitReadsOf).mockResolvedValueOnce({ flags, pulls });
     const { context } = contextOf({});

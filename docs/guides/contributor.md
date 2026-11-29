@@ -1279,7 +1279,8 @@ send-back and host-load figures plan 18 also names are not in this command yet.
 
 It then prints the work in progress against plan 18's flow limits, each with its
 limit and whether it binds (at or above the limit). Open pull requests are counted
-per `plan18-*` label on the pull request itself, against 2. Approved but unlanded
+per `plan18-*` label on the issue each one refs (its `Refs`, `Closes` or `Fixes` line),
+against 2. Approved but unlanded
 pull requests are open at as-of with a latest review of `APPROVED`, against 4. Dark
 unproven flags are off in every environment with no counted proof, against 1.5 times
 the weekly proof capacity: the counted proofs in the 14 days to as-of, divided by 2.

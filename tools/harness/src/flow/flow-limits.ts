@@ -21,13 +21,14 @@ export interface ReviewFact {
   submittedAt: Date;
 }
 
-/** One pull request as the limits read it: its open and close times, its labels and its submitted reviews. */
+/** One pull request as the limits read it: its open and close times, the labels of the issues it refs, and its submitted reviews. */
 export interface PullRequestFacts {
   number: number;
   createdAt: Date;
   /** The close or merge time, when it has closed. */
   closedAt?: Date;
-  labels: string[];
+  /** The labels of each issue the pull request refs: a lane is read from these, never from the pull request's own labels. */
+  issueLabels: string[];
   reviews: ReviewFact[];
 }
 
@@ -96,12 +97,12 @@ function isApprovedAt(pull: PullRequestFacts, asOf: number): boolean {
 /** A limit binds at or above it: "at most N" allows N, and reaching N stops new work. */
 const bindsAt = (count: number, limit: number): boolean => count >= limit;
 
-/** One row per lane that has an open pull request, counting each pull request once per plan18-* label it carries. */
+/** One row per lane that has an open pull request, counting each pull request once per plan18-* label its linked issues carry. */
 function lanesOf(openPulls: PullRequestFacts[]): LaneFigure[] {
   const counts = new Map<string, number>();
   for (const pull of openPulls) {
     const lanes = new Set(
-      pull.labels.filter((label) => label.startsWith(LANE_PREFIX)),
+      pull.issueLabels.filter((label) => label.startsWith(LANE_PREFIX)),
     );
     for (const lane of lanes) {
       counts.set(lane, (counts.get(lane) ?? 0) + 1);

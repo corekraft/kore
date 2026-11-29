@@ -15,7 +15,7 @@ describe("flow constraint limit lines: each figure against its limit (#2167)", (
   it("prints the heading, the empty lane line, and the approved and dark figures with their limits", () => {
     expect(limitLines(EMPTY)).toEqual([
       "WIP against the flow limits:",
-      "Open pull requests per lane: none open with a plan18-* label",
+      "Open pull requests per lane: none open against a plan18-* issue",
       "Approved but unlanded pull requests: 0 of 4, below the limit",
       "Dark unproven flags: 0 of 6, below the limit; the limit is the provisional limit: no counted proof in the 14 days to as-of",
     ]);

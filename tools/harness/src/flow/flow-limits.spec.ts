@@ -16,7 +16,7 @@ function pull(overrides: Partial<PullRequestFacts> = {}): PullRequestFacts {
   return {
     number: 1,
     createdAt: at(-3),
-    labels: ["plan18-measure"],
+    issueLabels: ["plan18-measure"],
     reviews: [],
     ...overrides,
   };
@@ -39,13 +39,16 @@ function inputOf(overrides: Partial<LimitsInput> = {}): LimitsInput {
 }
 
 describe("flow limits: open pull requests per lane (plan 18, Flow limits)", () => {
-  it("counts an open pull request once in each plan18-* lane it carries, against 2", () => {
+  it("counts an open pull request once in each plan18-* lane its linked issues carry, against 2", () => {
     const limits = flowLimitsOf(
       inputOf({
         pulls: [
-          pull({ number: 1, labels: ["plan18-measure", "ready-for-agent"] }),
-          pull({ number: 2, labels: ["plan18-measure"] }),
-          pull({ number: 3, labels: ["plan18-write"] }),
+          pull({
+            number: 1,
+            issueLabels: ["plan18-measure", "ready-for-agent"],
+          }),
+          pull({ number: 2, issueLabels: ["plan18-measure"] }),
+          pull({ number: 3, issueLabels: ["plan18-write"] }),
         ],
       }),
     );
@@ -55,9 +58,18 @@ describe("flow limits: open pull requests per lane (plan 18, Flow limits)", () =
     ]);
   });
 
-  it("leaves out a pull request with no plan18-* label, and a lane with no open pull request", () => {
+  it("counts a pull request in the lane its linked issue carries, through the plan18-measure label on that issue (#2167)", () => {
     const limits = flowLimitsOf(
-      inputOf({ pulls: [pull({ labels: ["ready-for-agent"] })] }),
+      inputOf({ pulls: [pull({ issueLabels: ["plan18-measure"] })] }),
+    );
+    expect(limits.lanes).toEqual([
+      { lane: "plan18-measure", open: 1, limit: 2, binds: false },
+    ]);
+  });
+
+  it("leaves out a pull request whose linked issues carry no plan18-* label, and a lane with no open pull request", () => {
+    const limits = flowLimitsOf(
+      inputOf({ pulls: [pull({ issueLabels: ["ready-for-agent"] })] }),
     );
     expect(limits.lanes).toEqual([]);
   });

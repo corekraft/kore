@@ -12,7 +12,7 @@ const ASOF = new Date("2026-11-29T00:00:00Z");
 const context = contextWith({});
 const FLAGS = [{ flag: "alpha", on: false }];
 const PULLS = [
-  { number: 3, createdAt: ASOF, labels: ["plan18-measure"], reviews: [] },
+  { number: 3, createdAt: ASOF, issueLabels: ["plan18-measure"], reviews: [] },
 ];
 
 describe("flow constraint limit reads: the flags and the pull requests together (#2167)", () => {

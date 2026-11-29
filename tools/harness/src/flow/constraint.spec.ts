@@ -272,7 +272,7 @@ describe("constraintOf: the flow limits beside the waits (#2167)", () => {
       {
         number: 9,
         createdAt: new Date(T0),
-        labels: ["plan18-measure"],
+        issueLabels: ["plan18-measure"],
         reviews: [],
       },
     ];

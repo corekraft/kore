@@ -20,7 +20,7 @@ function basisOf({ proofCapacity }: FlowLimits): string {
 export function limitLines(limits: FlowLimits): string[] {
   const lanes =
     limits.lanes.length === 0
-      ? ["Open pull requests per lane: none open with a plan18-* label"]
+      ? ["Open pull requests per lane: none open against a plan18-* issue"]
       : limits.lanes.map(
           (lane) =>
             `Open pull requests, ${lane.lane}: ${lane.open} of ${lane.limit}, ${verdict(lane.binds)}`,
