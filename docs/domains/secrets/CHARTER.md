@@ -1,0 +1,336 @@
+---
+status: active
+summary: Secrets delivers secret values to workloads without plaintext on disk, in git or in output. It runs the External Secrets contract behind the platform-secrets store, the local SOPS-with-age source, the plaintext audit, the one-owner token source and rotation that rolls its consumers; the vps OpenBao capabilities wait on #2588's decision on ADRs 0167, 0168 and 0183.
+last-verified: 2026-11-29
+owns:
+  [
+    "docs/domains/secrets/**",
+    "infra/environments/*/values/external-secrets.yaml",
+    "infra/environments/*/values/openbao.yaml",
+    "infra/environments/*/values/mirror/external-secrets.yaml",
+    "infra/environments/*/values/mirror/openbao.yaml",
+    "infra/environments/vps/secrets/README.md",
+    "infra/policies/gatekeeper/templates/koresecrets.yaml",
+    "infra/policies/gatekeeper/constraints/koresecrets.yaml",
+    "infra/policies/gatekeeper/tests/secrets.yaml",
+    "infra/policies/gatekeeper/tests/objects/sec-*.yaml",
+    "tools/kore/src/security/index*",
+    "tools/kore/src/security/secrets*",
+    "tools/kore/src/security/security-support.ts",
+    "tools/kore/src/cli/commands-secrets*",
+    "tools/kore/src/config/organization-records-secret-store.spec.ts",
+    "tools/kore/src/platform/readiness-openbao*",
+    "tools/kore/src/platform/preflight-sops*",
+    "tools/kore/src/platform/external-dns-token*",
+    "tools/kore/src/platform/reconcile-token-version.spec.ts",
+    "tools/kore/integration/app-secret-version.spec.ts",
+    "tools/kore/integration/app/app-secret-version.spec.ts",
+    "tools/kore/integration/sops-config.spec.ts",
+    "tools/kore/integration/config/openbao-flag.spec.ts",
+    "tools/kore/integration/config/suborg-secret-store-flag.spec.ts",
+    "tools/kore/integration/config/vps-openbao-seal.spec.ts",
+    "tools/kore/integration/platform/openbao-render-upstream.spec.ts",
+    "tools/kore/integration/platform/secret-materialization.spec.ts",
+    "tools/kore/integration/platform/suborg-secret-store-render.spec.ts",
+    "tools/*/integration/contracts/secrets/**",
+  ]
+---
+
+# Secrets
+
+Applications need secret values in every environment, and plaintext in the
+repository, in Helm values or in logs would leak them
+([ADR 0009](../../decisions/0009-encrypted-secrets-through-external-secrets.md#context)).
+Secrets is the domain that delivers those values to workloads. It keeps them
+encrypted at rest and streams plaintext through stdin only. A workload sees
+only a Secret reference, whatever store holds the value. Every other domain
+that holds a secret of its own follows this domain's rules.
+
+Read [`AGENTS.md`](../../../AGENTS.md), then the
+[context map](../context-map.md), then this charter, then this domain's
+[glossary](GLOSSARY.md) and [capabilities](CAPABILITIES.md)
+([ADR 0193](../../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md)).
+
+## What it offers
+
+Decided by accepted ADRs and working in local, each with its capability id:
+
+- **Delivery through External Secrets** (`external-secrets-delivery`). An
+  application's chart creates an `ExternalSecret` that names the platform
+  store, `platform-secrets`, and External Secrets Operator materialises the
+  Secret the workload reads. The application never learns the backend
+  ([ADR 0009](../../decisions/0009-encrypted-secrets-through-external-secrets.md#decision)).
+- **The local SOPS source** (`local-sops-source`). Local secrets are committed
+  SOPS-encrypted to age recipients. `kore secrets sync`, run by
+  `kore local up`, decrypts each document with `sops` and streams it into the
+  protected source namespace `kore-secret-source` on `kubectl`'s stdin (ADR
+  0009).
+- **The plaintext audit** (`plaintext-secret-audit`). `KoreSecrets` flags a
+  literal value in a credential-named environment variable and an Opaque
+  Secret no `ExternalSecret` owns, in `dryrun`
+  ([ADR 0017](../../decisions/0017-gatekeeper-policy-families-audit-first.md#decision)).
+- **One owner for the token source** (`token-source-one-owner`). The reference
+  API token source is created once and never overwritten by another checkout;
+  only `kore secrets sync --rotate --yes` replaces it
+  ([ADR 0075](../../decisions/0075-token-source-has-one-owner-and-rotation-rolls-consumers.md#decision)).
+- **Rotation that rolls its consumers** (`rotation-rolls-consumers`). A
+  rotation records a marker that `kore app up` turns into a pod-template
+  annotation, and the pods roll only after their Secret holds the new value
+  (ADR 0075).
+- **The DNS token's rotation reaches external-dns**
+  (`dns-token-rotation-rolls-external-dns`). A changed Cloudflare token
+  document rolls the external-dns pod through the same kind of marker, behind
+  `external-dns` (ADR 0075, #1998).
+
+Decided in ADRs that are still `proposed`, so none of these is a capability
+yet: a capability enters `CAPABILITIES.md` only once it is decided (ADR 0193,
+Refinements of 2026-11-29). #2588 asks for the decision on
+[ADR 0167](../../decisions/0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md),
+[ADR 0168](../../decisions/0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md)
+and
+[ADR 0183](../../decisions/0183-a-suborg-s-secret-store-reads-its-own-kore-suborg-source-namespace-and-suborg-names-are-capped-at-51-characters-while-it-is-on.md).
+Much of it is built behind `openbao` and `suborg-secret-store`, which are off
+everywhere, and
+[CAPABILITIES.md](CAPABILITIES.md#not-yet-a-capability) lists each with its
+items.
+
+- **OpenBao on vps.** OpenBao pinned, standalone with Raft storage, its
+  injector and CSI sub-charts off so External Secrets stays the only path
+  from a secret to a pod, and an audit device on (ADR 0167, #1592).
+- **The static seal.** OpenBao unseals itself after the weekly reboot from a
+  static seal key, a root-only file on the root filesystem (ADR 0168, #1591).
+  The recovery shares and the key's off-box copy are the owner's.
+- **A store per suborg.** Each suborg's store reads only its own source,
+  today the namespace `kore-suborg-<name>`, later its OpenBao path (ADR 0183,
+  #1555; #1594 and #1595 for the switch).
+- **Secrets per service, entry and rotation.** Secret names in a service's
+  spec, one path per service with an audit guard (#1599), a value entered
+  through stdin only (#1601), and a dynamic migration credential (#1605).
+- **Roles for neighbours.** An OpenBao role that only reads the Raft snapshot,
+  for Data protection and recovery's snapshot job (#2569).
+- **The application repository scan.** A plaintext scan of an application
+  repository as a deterministic eval (#2589).
+
+## What it does not offer
+
+- **Reading a secret value back.** Not offered: no command prints, logs or
+  returns a plaintext value
+  ([ADR 0009](../../decisions/0009-encrypted-secrets-through-external-secrets.md#decision),
+  plaintext values are never printed;
+  [AGENTS.md](../../../AGENTS.md#platform), Secrets never touch disk or git in
+  plaintext).
+- **A cloud provider's secret manager.** Not offered today; it would come as a
+  filed capability request. ADR 0009 says managed environments replace the
+  store's implementation with a provider secret manager, and none is wired:
+  `managed-example` renders the same `kubernetes`-provider store as local,
+  reading its own source namespace.
+- **Scheduled rotation.** Not offered today; it would come as a filed
+  capability request. Rotation is explicit, `kore secrets sync --rotate --yes`
+  ([ADR 0075](../../decisions/0075-token-source-has-one-owner-and-rotation-rolls-consumers.md#decision)).
+- **Dynamic runtime credentials.** Not offered today; they would come as a
+  filed capability request. ADR 0167 keeps the runtime (DML) role static until
+  a workload mounts credentials as files or restarts on rotation, and plans
+  dynamic credentials for the migration role only (#1605).
+- **Isolation between sibling services in one suborg.** Not offered today; it
+  would come as a filed capability request. Siblings share a namespace, so the
+  per-service path rule is an audit guard, not a boundary (ADR 0167, ADR
+  0183).
+- **A hardware-backed seal.** Not offered today; it would come as a filed
+  capability request once the host is known to have a TPM. ADR 0168 names it
+  as a later expand-contract change to the seal.
+
+## Next to other domains
+
+- **Suborg tenancy** owns the Organization and Service compositions in
+  `infra/charts/platform-apis/`, which compose each suborg's store and source
+  namespace (`compose-suborg-secret-store`), and the RBAC that lets Crossplane
+  manage them (`secret-store-rbac.yaml`). Secrets owns what those objects
+  decide (ADR 0183) and their render and flag specs. It files requests against
+  Suborg tenancy for changes to the composition.
+- **Operator portal and GitOps** owns the `platform-config` chart, which
+  renders `platform-secrets` (`templates/secret-store.yaml`), and the
+  `portal-secrets*` modules (context map). Secrets owns the store's contract,
+  not the template.
+- **Host and node** owns the vps host and its Ansible roles (ADR 0141),
+  including the `openbao` role that places the static seal key. Secrets owns
+  the key's rule (ADR 0168) and files requests against Host and node for the
+  role (context map, Who asks whom).
+- **Database change safety** owns the DDL and DML role split
+  (`database-role-split`) and the migration that connects as the DDL role. The
+  dynamic DDL credential (#1605) is this domain's, and it changes nothing in
+  the role split while its flag is off.
+- **Data protection and recovery** owns the OpenBao snapshot job, its
+  encryption and its target (#1659, #1660), and its own write-only backup
+  credential step (`security/backup-credentials*`). It asks this domain for a
+  snapshot-only role (#2569). The seal key and the recovery shares are custody
+  items, never backup data.
+- **Signals and alerts** owns its SMTP secret step (`security/smtp-secret*`,
+  `kore secrets smtp`), which follows this domain's stdin rule.
+- **Names and certificates** owns the Cloudflare token consumers, external-dns
+  and acme-dns01, and their token step (`security/cloudflare-token*`,
+  `platform/acme-dns01-token*`, `kore secrets tokens`, ADRs 0161 to 0163).
+  This domain owns the rotation marker that rolls external-dns
+  (`platform/external-dns-token*`, #1998).
+- **The app products** (Golden-path app kit and App release pipeline) hold the
+  workload chart that carries the rotation marker and the `app` code domain
+  that passes `secretVersion`; neither is claimed by a merged charter yet. This
+  domain owns the marker's source and its specs.
+- **Images** owns the registry credentials and their rotation (ADR 0055) and
+  the signing keys. `KoreSecrets` allows their Secrets by parameter.
+- **Admission policy** owns the Gatekeeper engine and the promotion of a
+  constraint from audit to deny (ADR 0017). This domain owns the
+  `KoreSecrets` template, its constraint and its suite.
+- **Local environment** owns `kore local up` and the `secrets` command's
+  module (`cli/commands-local.ts`), and `infra/environments/local/**`, which
+  holds the local SOPS documents. This domain owns what `kore secrets sync`
+  does.
+- **Factory delivery loop** owns the repository's secret scan in CI (ADR 0197) and the harness guards that block a secret path or a plaintext SOPS
+  file (`hook/guard-secrets*`), which enforce this domain's rule for agents.
+- **The platform owner** holds `.sops.yaml`, which names every environment's
+  age recipients. This domain reads it (`preflight-sops*`) and needs it to add
+  an environment's recipients.
+- **A suborg is a safe sandbox** proves the per-suborg store, the seal and the
+  role split live (#1559, #1603) and asks this domain for the store.
+- **Rebuild the box** restores OpenBao from a snapshot with the seal key from
+  the recovery kit (ADR 0156).
+
+## Invariants
+
+- **No plaintext on disk or in git.** Secrets are encrypted at rest, and
+  plaintext moves only through stdin, from `sops` into `kubectl`. The one
+  recorded exception is the vps OpenBao static seal key
+  ([AGENTS.md](../../../AGENTS.md#platform), Secrets never touch disk or git
+  in plaintext;
+  [ADR 0009](../../decisions/0009-encrypted-secrets-through-external-secrets.md#decision)).
+- **No value in Helm values, output or errors.** A plaintext value is never
+  passed as a Helm value or printed, and rendered output, dry runs and errors
+  are redacted
+  ([ADR 0009](../../decisions/0009-encrypted-secrets-through-external-secrets.md#consequences)).
+- **Applications know only the store's name.** A workload sees a Secret
+  reference, so a change of backend changes no application
+  ([AGENTS.md](../../../AGENTS.md#platform), Applications stay
+  provider-neutral;
+  [ADR 0009](../../decisions/0009-encrypted-secrets-through-external-secrets.md#consequences)).
+- **One owner for the token source.** The cluster's source is the truth; a
+  checkout never overwrites it
+  ([AGENTS.md](../../../AGENTS.md#platform), One owner per resource;
+  [ADR 0075](../../decisions/0075-token-source-has-one-owner-and-rotation-rolls-consumers.md#decision)).
+- **Rotation is explicit.** `--rotate` without `--yes` fails before running
+  anything ([AGENTS.md](../../../AGENTS.md#safety), Read-only by default,
+  explicit to mutate; ADR 0075).
+- **Rotation reads metadata, never values.** The rotation marker and the
+  refresh wait read annotations and status only
+  ([ADR 0075](../../decisions/0075-token-source-has-one-owner-and-rotation-rolls-consumers.md#decision)).
+- **Pods roll onto a current Secret, or the run fails and names why.** A
+  Secret that does not refresh within the bound fails the run with its
+  `ExternalSecret`'s condition, never a bare timeout
+  ([AGENTS.md](../../../AGENTS.md#platform), It just works; ADR 0075).
+- **Every mutation names its environment.** `kore secrets` runs against the
+  environment's configured context, never the current one
+  ([AGENTS.md](../../../AGENTS.md#safety), Read-only by default, explicit to
+  mutate).
+- **The guard starts in audit.** `KoreSecrets` ships `dryrun` and reaches
+  `deny` only through the promotion procedure
+  ([AGENTS.md](../../../AGENTS.md#platform), Audit before enforce;
+  [ADR 0017](../../decisions/0017-gatekeeper-policy-families-audit-first.md#decision)).
+- **Upstream tools do the work.** `sops`, `kubectl` and External Secrets
+  Operator decrypt, apply and materialise, through the one injectable runner;
+  kore streams between them
+  ([AGENTS.md](../../../AGENTS.md#platform), Desired state lives in the
+  repository; [AGENTS.md](../../../AGENTS.md#code), Side effects behind an
+  interface).
+- **Pinned.** External Secrets and OpenBao run at exact chart versions and
+  images by digest ([AGENTS.md](../../../AGENTS.md#platform), Pin everything;
+  Deploy what was verified).
+- **Dark until proven.** OpenBao, its seal and the per-suborg store ship behind
+  `openbao` and `suborg-secret-store`, off in every overlay; each turns on only
+  through `harness flag activate` after a recorded live-run outcome
+  ([AGENTS.md](../../../AGENTS.md#platform), It just works;
+  [ADR 0077](../../decisions/0077-live-proof-gates-activation-not-merge.md#decision)).
+
+## Owned code
+
+The `owns:` globs above are the claim; the ownership check reads them. The
+context map gives this domain no code line, so they start from the files whose
+headers cite this domain's ADRs.
+
+- `tools/kore/src/security/`: `kore secrets sync` and its token source
+  (`secrets*`), the code domain's public surface (`index*`) and its shared
+  fakes (`security-support.ts`). The other modules in the same code domain
+  belong to Signals and alerts (`smtp-secret*`), Data protection and recovery
+  (`backup-credentials*`) and Names and certificates (`cloudflare-token*`,
+  `trust*`, `local-ca-trust*`), so the ownership check reports `security` as a
+  straddle.
+- `tools/kore/src/platform/`: the OpenBao readiness check
+  (`readiness-openbao*`), the vps SOPS recipient preflight (`preflight-sops*`),
+  the external-dns rotation marker (`external-dns-token*`) and the token
+  version spec (`reconcile-token-version.spec.ts`).
+- `tools/kore/src/cli/commands-secrets*`: the `secrets` command's spec. The
+  command itself sits in `commands-local.ts`, Local environment's module.
+- `tools/kore/src/config/organization-records-secret-store.spec.ts`: the
+  51-character cap's spec (ADR 0183).
+- The External Secrets and OpenBao values in every overlay and mirror, and
+  the vps secrets README.
+- The `KoreSecrets` template, constraint, suite and its `sec-*` test objects.
+- The integration specs for each of these, and
+  `tools/*/integration/contracts/secrets/**`, the contract tests this domain
+  writes as a requester
+  ([ADR 0192](../../decisions/0192-work-is-shaped-as-decision-contract-flagged-implementation-live-proof-and-activation.md)).
+- Not claimed: `.sops.yaml` (the platform owner's);
+  `infra/environments/local/secrets/**` (inside Local environment's
+  `infra/environments/local/**`); `platform-config/templates/secret-store.yaml`
+  (inside Operator portal and GitOps' `platform-config/**`);
+  `platform-apis/templates/secret-store-rbac.yaml` (Suborg tenancy's
+  compositions); `infra/hosts/vps/roles/openbao/**` (Host and node's host
+  roles); `config/sops-recipients*`, whose header cites Data protection and
+  recovery's ADR 0155; `platform/fingerprint-runtime.spec.ts`, which tests the
+  catalog engine's fingerprint; `docs/operations/trust-and-rotation.md`,
+  which several domains share; and the test objects named for secrets in other
+  suites (`rbac-*secret*` in the `KoreRBAC` suite,
+  `cs-exempt-external-secrets.yaml` in the container security suite).
+
+## Capability requests
+
+Secrets asks:
+
+- **Host and node:** the `openbao` role's seal key placement and its checks
+  (ADR 0168), built in #1591.
+- **Suborg tenancy:** the composition step that composes each suborg's store
+  (ADR 0183), built in #1555.
+
+Filed while drafting this charter:
+
+- #2588 (`shape:decision`): accept ADRs 0167, 0168 and 0183, so the vps
+  secrets capabilities are decided.
+- #2589: a plaintext scan of the application repository as a deterministic
+  eval (ADR 0167), blocked by #2588.
+
+Requests filed against this domain come from Data protection and recovery
+(#2569), Database change safety (#1605), Names and certificates (#1998) and A
+suborg is a safe sandbox.
+
+## Open questions
+
+- **Who claims the local SOPS documents?** `infra/environments/local/secrets/`
+  holds this domain's documents inside Local environment's folder. This
+  charter leaves them unclaimed. The Local environment lane may carve them
+  out, or keep them; the two lanes settle it, and it asks no owner decision.
+- **Does Secrets take `.sops.yaml`?** The context map names it as the example
+  of a platform file a charter may ask for. The pull request that adds this
+  charter asks for it, for the context map follow-ups (#2573). Once both have
+  merged it is a change of resource owner, so from then on it goes to the
+  owner.
+
+## Decisions
+
+This domain's ADRs, from
+[`docs/decisions/classification.yaml`](../../decisions/classification.yaml):
+[ADR 0009](../../decisions/0009-encrypted-secrets-through-external-secrets.md)
+and
+[ADR 0075](../../decisions/0075-token-source-has-one-owner-and-rotation-rolls-consumers.md)
+(`accepted`), and
+[ADR 0167](../../decisions/0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md),
+[ADR 0168](../../decisions/0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md)
+and
+[ADR 0183](../../decisions/0183-a-suborg-s-secret-store-reads-its-own-kore-suborg-source-namespace-and-suborg-names-are-capped-at-51-characters-while-it-is-on.md)
+(`proposed`). They move into `decisions/` here with #2432.
