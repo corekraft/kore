@@ -148,6 +148,19 @@ function fromItems(
   return out;
 }
 
+/** GitHub's label event names, each with the kind the poll records it as. */
+const LABEL_EVENT_KINDS = new Map<
+  unknown,
+  "issue.labelled" | "issue.unlabelled"
+>([
+  ["labeled", "issue.labelled"],
+  ["unlabeled", "issue.unlabelled"],
+]);
+
+/**
+ * Labels added and removed. The id is GitHub's own event id, so a removal gets
+ * the same id on every poll and re-polling appends nothing.
+ */
 function fromLabelEvents(items: unknown[]): EventInput[] {
   const out: EventInput[] = [];
   for (const item of items) {
@@ -156,17 +169,18 @@ function fromLabelEvents(items: unknown[]): EventInput[] {
     const number = count(asRecord(raw["issue"])["number"]);
     const occurredAt = when(raw["created_at"]);
     const label = asRecord(raw["label"])["name"];
+    const kind = LABEL_EVENT_KINDS.get(raw["event"]);
     if (
-      raw["event"] === "labeled" &&
+      kind !== undefined &&
       id !== undefined &&
       number !== undefined &&
       occurredAt !== undefined &&
       typeof label === "string"
     ) {
       out.push({
-        id: `github:issue.labelled:${id}`,
+        id: `github:${kind}:${id}`,
         source: "github",
-        kind: "issue.labelled",
+        kind,
         occurredAt,
         number,
         label,
