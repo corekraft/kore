@@ -120,8 +120,10 @@ function shapeOf(issue: IssueInput): Shape | undefined {
   return value;
 }
 
+const SHAPE_NAMES: ReadonlySet<string> = new Set<string>(SHAPES);
+
 function isShape(value: string): value is Shape {
-  return (SHAPES as readonly string[]).includes(value);
+  return SHAPE_NAMES.has(value);
 }
 
 function productOf(issue: IssueInput): string | undefined {
