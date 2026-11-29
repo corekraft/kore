@@ -15,6 +15,16 @@ export {
   readGraphIssues,
   type GraphSelection,
 } from "./graph-gh.js";
+export {
+  RANKING_PATH,
+  RankingError,
+  capabilityRank,
+  parseRanking,
+  productRank,
+  readRanking,
+  type Rank,
+  type Ranking,
+} from "./ranking.js";
 export { planNext } from "./next.js";
 export { planTick } from "./tick.js";
 export { readPlans } from "./store.js";
