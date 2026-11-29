@@ -12,6 +12,7 @@ export { hasOpenQuestion } from "./open-question.js";
 export {
   OWNER_ITEMS_ISSUE,
   classifyDecisionReply,
+  isTaggedComment,
   type DecisionReply,
 } from "./decision-reply.js";
 export {

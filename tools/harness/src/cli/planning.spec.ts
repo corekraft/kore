@@ -6,6 +6,7 @@ const fakes = vi.hoisted(() => ({
   planNext: { name: "next" },
   graphCheck: { name: "graph-check" },
   rankingAsk: { name: "ranking-ask" },
+  rankingRecord: { name: "ranking-record" },
   lanesCommands: { sync: { name: "sync" } },
   capabilityCommands: { status: { name: "status" } },
   proofRehearse: { name: "rehearse" },
@@ -21,8 +22,11 @@ vi.mock("./lanes-commands.js", () => ({ lanesCommands: fakes.lanesCommands }));
 vi.mock("./plan-graph-check.js", () => ({
   graphCheckCommand: fakes.graphCheck,
 }));
-vi.mock("./plan-ranking-ask.js", () => ({
-  rankingAskCommand: fakes.rankingAsk,
+vi.mock("./plan-ranking-commands.js", () => ({
+  rankingCommands: {
+    "ranking-ask": fakes.rankingAsk,
+    "ranking-record": fakes.rankingRecord,
+  },
 }));
 vi.mock("./capability-commands.js", () => ({
   capabilityCommands: fakes.capabilityCommands,
@@ -37,13 +41,14 @@ vi.mock("./proof-slots-command.js", () => ({
 import { planning } from "./planning.js";
 
 describe("the planning domains", () => {
-  it("routes plan to its active, tick, next, graph-check and ranking-ask commands", () => {
+  it("routes plan to its active, tick, next, graph-check and ranking commands", () => {
     expect(planning.plan).toEqual({
       active: fakes.planActive,
       tick: fakes.planTick,
       next: fakes.planNext,
       "graph-check": fakes.graphCheck,
       "ranking-ask": fakes.rankingAsk,
+      "ranking-record": fakes.rankingRecord,
     });
   });
 

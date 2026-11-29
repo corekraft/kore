@@ -29,7 +29,7 @@ function ghFailure(what: string, stderr: string): string {
 }
 
 /** A gh call's stdout when it exited zero; otherwise the named failure with gh's cause and the fix. */
-function succeeded(
+export function succeeded(
   done: { code: number; stdout: string; stderr: string },
   what: string,
 ): string {
@@ -115,7 +115,7 @@ function portsOf(
 }
 
 /** The ranking file read and parsed; a missing or invalid one is refused with its fix. */
-async function rankingOf(deps: CliDeps, file: string) {
+export async function rankingOf(deps: CliDeps, file: string) {
   const path = resolve(deps.cwd, file);
   let text: string;
   try {
@@ -139,7 +139,7 @@ async function rankingOf(deps: CliDeps, file: string) {
 }
 
 /** The owner-items issue's number and repository, as gh reports them from the checkout. */
-async function ownerIssueOf(deps: CliDeps, root: string) {
+export async function ownerIssueOf(deps: CliDeps, root: string) {
   try {
     return await numberedIssue(deps.runner, root, String(OWNER_ITEMS_ISSUE));
   } catch (error) {

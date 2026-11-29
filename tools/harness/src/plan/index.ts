@@ -46,6 +46,18 @@ export {
   type RankingAskPorts,
 } from "./ranking-ask.js";
 export {
+  RANKING_RECORD_COMMAND,
+  RankingRecordError,
+  applyReply,
+  findRankingItem,
+  isRefusalComment,
+  ownerReplyTo,
+  rankingText,
+  refusalBodyOf,
+  refusalMarkerOf,
+  type RecordedComment,
+} from "./ranking-record.js";
+export {
   checkGraph,
   criticalPathOf,
   type CriticalPath,
