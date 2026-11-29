@@ -3,6 +3,11 @@ import { LanesError } from "./lanes-error.js";
 import type { BdWrite } from "./plan.js";
 import { describeWrite } from "./render.js";
 
+/** Lets a write of an op the planner never makes reach the renderer, as a bug would, without a cast. */
+function passesAsWrite(value: unknown): value is BdWrite {
+  return typeof value === "object" && value !== null && "op" in value;
+}
+
 describe("the text form of a planned write", () => {
   it("names a create by its id, priority, quoted title and labels, in the order the planner gave", () => {
     const write: BdWrite = {
@@ -49,7 +54,10 @@ describe("the text form of a planned write", () => {
   });
 
   it("throws a plain Error, not a LanesError, for a write it does not know, since that is a bug to propagate", () => {
-    const unknown = { op: "reopen", id: "kore-1" } as unknown as BdWrite;
+    const unknown: unknown = { op: "reopen", id: "kore-1" };
+    if (!passesAsWrite(unknown)) {
+      throw new Error("the fixture must pass as a write");
+    }
     expect(() => describeWrite(unknown)).toThrow(
       /unknown planned write.*reopen/,
     );

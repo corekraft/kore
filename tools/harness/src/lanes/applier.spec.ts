@@ -32,6 +32,11 @@ const BLOCKS: BdWrite = {
 const CLOSE: BdWrite = { op: "close", id: "kore-7", reason: "why" };
 const DB = "/repo/.beads/embeddeddolt";
 
+/** Lets a write of an op the planner never makes reach the applier, as a bug would, without a cast. */
+function passesAsWrite(value: unknown): value is BdWrite {
+  return typeof value === "object" && value !== null && "op" in value;
+}
+
 /** A runner that answers each call with the next result, or success once the results run out. */
 function runnerReturning(...results: Partial<RunResult>[]) {
   const run = vi.fn<Runner["run"]>(() => {
@@ -65,7 +70,10 @@ describe("the bd arguments of each write", () => {
   });
 
   it("throws a plain Error, not a LanesError, for a write it does not know, since that is a bug to propagate", () => {
-    const unknown = { op: "reopen", id: "kore-1" } as unknown as BdWrite;
+    const unknown: unknown = { op: "reopen", id: "kore-1" };
+    if (!passesAsWrite(unknown)) {
+      throw new Error("the fixture must pass as a write");
+    }
     expect(() => bdArgs(unknown)).toThrow(/unknown planned write.*reopen/);
     expect(() => bdArgs(unknown)).not.toThrow(LanesError);
   });
