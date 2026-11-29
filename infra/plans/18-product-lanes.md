@@ -311,7 +311,9 @@ the rest once the form and the role definitions merge.
       model; a verdict whose model equals the researcher's is refused. The
       outside-product challenger is the same definition given the context map
       and the brief, none of the domain's documents. Before Step 4 lands, both
-      read the root glossary and the ADRs the question touches.
+      read the root glossary and the ADRs the question touches. The brief and
+      verdict markers and the decision ledger events are fixed by the contract
+      in #2345 (#2241).
 - [ ] One unblock counter, `queue/unblock.ts`, returns the set of transitive
       dependents of an item (each once, open items only, cycle-safe), with the
       directly-ready ones apart. It stops at `edge:hot-file` edges and counts
@@ -364,8 +366,10 @@ the rest once the form and the role definitions merge.
       main, and records `decision.defaulted`. A default only closes the
       decision: it never turns a flag on, merges or runs anything live. An
       owner reopen counts as a revert. It ships behind an off flag in audit
-      mode, posting "would default"; the period (72 hours) is one constant the
-      owner confirms on activation.
+      mode, posting "would default"; the period is one constant, 24 hours,
+      which the owner set on 2026-11-29 in place of the 72-hour placeholder,
+      because #2275's audit window cannot close until a full period has passed
+      (#2276, #2263).
 - [ ] Activation, the owner's act, one flag at a time: the check flag after an
       audit outcome comparing its verdicts with the challengers', then the
       default flag after an audit window with at least a few "would default"
@@ -373,7 +377,8 @@ the rest once the form and the role definitions merge.
       The owner pre-approved both activations on 2026-11-28, in local only:
       `decision-two-way-check` once #2273's audit outcome passes and #2240
       merges (#2274), then `decision-default-on-silence` once #2274 is on and
-      #2275 passes, with the default period confirmed at 72 hours (#2276).
+      #2275 passes, with the default period set at 24 hours by the owner on
+      2026-11-29, in place of 72 (#2276, #2263).
       Only `harness flag activate` turns them on; a failed or missing outcome
       means no activation.
 - [ ] Seed batch, briefs only, never named with the unbought domain: #2115
