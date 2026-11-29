@@ -1,0 +1,112 @@
+import type { Kind } from "./schema-kinds.js";
+
+/** The kinds a brief or a verdict writes: each names the session and model that wrote it (ADR 0191). */
+export const WRITER_KINDS: readonly Kind[] = [
+  "decision.brief-posted",
+  "decision.verdict",
+];
+
+/** The kinds a verdict writes: the door the challenger gave the brief. */
+const VERDICT_KINDS: readonly Kind[] = ["decision.verdict"];
+
+/** The kinds the check writes: its door beside the challenger's. */
+const ROUTE_CHECK_KINDS: readonly Kind[] = ["decision.route-checked"];
+
+/** The kinds a default writes: the audit flag says whether it only would have closed the decision. */
+const DEFAULT_KINDS: readonly Kind[] = ["decision.defaulted"];
+
+/** A two-way door takes its default on silence; a one-way door never does (ADR 0191). */
+export const DECISION_DOORS = ["two-way", "one-way"] as const;
+export type DecisionDoor = (typeof DECISION_DOORS)[number];
+
+const MODEL = /^[a-z0-9][a-z0-9._-]{0,99}$/;
+const DOOR_HINT = `must be one of ${DECISION_DOORS.join(", ")}`;
+const BOOLEAN_HINT = "must be true or false";
+
+const isDoor = (value: unknown): value is DecisionDoor =>
+  DECISION_DOORS.some((door) => door === value);
+const isFlag = (value: unknown) => typeof value === "boolean";
+
+/**
+ * The fields the decision brief events carry. A brief and a verdict name the model that wrote
+ * them, so a verdict from the author's model is detectable; no text of a brief or verdict is kept.
+ */
+const FIELD_RULES = [
+  {
+    field: "writerModel",
+    check: (v: unknown) => typeof v === "string" && MODEL.test(v),
+    hint: "must be a model name such as claude-haiku-5-5",
+    kinds: WRITER_KINDS,
+  },
+  {
+    field: "door",
+    check: isDoor,
+    hint: DOOR_HINT,
+    kinds: VERDICT_KINDS,
+  },
+  {
+    field: "escalates",
+    check: isFlag,
+    hint: BOOLEAN_HINT,
+    kinds: VERDICT_KINDS,
+  },
+  {
+    field: "outsideProduct",
+    check: isFlag,
+    hint: BOOLEAN_HINT,
+    kinds: VERDICT_KINDS,
+  },
+  {
+    field: "checkDoor",
+    check: isDoor,
+    hint: DOOR_HINT,
+    kinds: ROUTE_CHECK_KINDS,
+  },
+  {
+    field: "challengerDoor",
+    check: isDoor,
+    hint: DOOR_HINT,
+    kinds: ROUTE_CHECK_KINDS,
+  },
+  {
+    field: "wouldDefault",
+    check: isFlag,
+    hint: BOOLEAN_HINT,
+    kinds: DEFAULT_KINDS,
+  },
+] as const;
+
+/**
+ * The session that wrote a brief or verdict is required on those kinds, as its marker names it.
+ * The check is `() => true` because the generic name rule already checks a session that is present.
+ */
+export const DECISION_BRIEF_SESSION_RULE = {
+  field: "session",
+  check: () => true,
+  hint: "must name the writer's session",
+  requiredOn: WRITER_KINDS,
+} as const;
+
+/** Every field the decision brief events carry, with the writer's session required on the writer kinds. */
+export const DECISION_BRIEF_RULES = [
+  ...FIELD_RULES,
+  DECISION_BRIEF_SESSION_RULE,
+] as const;
+
+/** The fields a decision brief event carries, as EventInput extends them. */
+export interface DecisionBriefOrigin {
+  /** decision.brief-posted and decision.verdict: the model that wrote it (not token.split's model). */
+  writerModel: string;
+  /** decision.verdict: the door the challenger gave the brief. */
+  door: DecisionDoor;
+  /** decision.verdict: whether the challenger escalated the decision. */
+  escalates: boolean;
+  /** decision.verdict: whether the challenger was outside the product. */
+  outsideProduct: boolean;
+  /** decision.route-checked: the door the deterministic check gave. */
+  checkDoor: DecisionDoor;
+  /** decision.route-checked: the door the challenger gave. */
+  challengerDoor: DecisionDoor;
+  /** decision.defaulted: true when the default only would have closed the decision (audit mode). */
+  wouldDefault: boolean;
+}
