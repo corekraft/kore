@@ -5,11 +5,13 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import { CommandError } from "../runtime/index.js";
 import { domainWarnings } from "./domain-checks.js";
+import { adrMarkerFindings } from "./adr-markers.js";
 import { findings } from "./findings.js";
 import { format, run, type KbDeps } from "./report.js";
 import { staleDocuments } from "./stale.js";
 
 vi.mock("./domain-checks.js", () => ({ domainWarnings: vi.fn() }));
+vi.mock("./adr-markers.js", () => ({ adrMarkerFindings: vi.fn() }));
 vi.mock("./findings.js", () => ({ findings: vi.fn() }));
 vi.mock("./stale.js", () => ({ staleDocuments: vi.fn() }));
 
@@ -30,7 +32,12 @@ const AUDIT =
 
 /** run() with its log lines collected, so a test asserts the whole output. */
 async function runWith(argv: string[], overrides: Partial<KbDeps> = {}) {
-  const deps: KbDeps = { files: () => [], read: () => null, ...overrides };
+  const deps: KbDeps = {
+    files: () => [],
+    read: () => null,
+    adrPath: () => Promise.resolve("docs/decisions/0001-a.md"),
+    ...overrides,
+  };
   const log = vi.fn<(line: string) => void>();
   const status = await run(argv, deps, log);
   return { status, lines: log.mock.calls.map(([line]) => line) };
@@ -38,6 +45,7 @@ async function runWith(argv: string[], overrides: Partial<KbDeps> = {}) {
 
 beforeEach(() => {
   vi.mocked(findings).mockReturnValue([]);
+  vi.mocked(adrMarkerFindings).mockResolvedValue([]);
   vi.mocked(domainWarnings).mockReturnValue({ warnings: [], details: [] });
   vi.mocked(staleDocuments).mockResolvedValue([]);
 });
@@ -74,6 +82,30 @@ test("--strict exits 1 on findings, and the count is plural for more than one", 
     status: 1,
     lines: [format(broken), format(broken), "kb-check: 2 findings"],
   });
+});
+
+test("an ADR number finding prints with the others and fails --strict", async () => {
+  const unknown = {
+    file: "tools/kore/src/a.ts",
+    line: 4,
+    message:
+      "ADR: 9999 names no ADR in docs/decisions or docs/domains/*/decisions",
+    fix: "use the number of an ADR listed in docs/index.md, or remove the marker",
+  };
+  vi.mocked(findings).mockReturnValue([broken]);
+  vi.mocked(adrMarkerFindings).mockResolvedValue([unknown]);
+  expect(await runWith(["--strict"])).toEqual({
+    status: 1,
+    lines: [format(broken), format(unknown), "kb-check: 2 findings"],
+  });
+});
+
+test("an ADR number is looked up through the run's adrPath", async () => {
+  const adrPath = vi.fn(() => Promise.resolve("docs/decisions/0155-a.md"));
+  await runWith([], { adrPath });
+  const lookup = vi.mocked(adrMarkerFindings).mock.calls.at(0)?.[1];
+  expect(await lookup?.("0155")).toBe("docs/decisions/0155-a.md");
+  expect(adrPath).toHaveBeenCalledWith("0155");
 });
 
 test("repository problems are printed and counted with the findings", async () => {

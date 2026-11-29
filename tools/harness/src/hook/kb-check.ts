@@ -5,6 +5,7 @@
 // change the exit code.
 // Docs: infra/plans/4-knowledge.md#step-3-knowledge-health-check
 
+import { adrPathByNumber } from "../adr/index.js";
 import { FlagError, unprovenFlags, unprovenLine } from "../flag/index.js";
 import { run } from "../kb/index.js";
 import type { KbDeps } from "../kb/index.js";
@@ -115,6 +116,7 @@ export async function kbCheck(
   const kbDeps: KbDeps = {
     files: () => [...tree.keys()],
     read: (path) => tree.get(path) ?? null,
+    adrPath: (number) => adrPathByNumber(deps.fs, root, number),
     commitDate: async (path) =>
       (
         await git(deps, root, ["log", "-1", "--format=%cs", "--", path])
