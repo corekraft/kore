@@ -1,77 +1,81 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { LedgerEvent } from "../ledger/index.js";
 import { constraintOf } from "./constraint.js";
-import type { ProofStart } from "./proof-activation.js";
+import type { OwnerDecisionWait } from "./owner-decision-wait.js";
+import { ownerDecisionWaits } from "./owner-decision-wait.js";
+import {
+  proofActivationWaits,
+  type ProofActivationWaits,
+  type ProofStart,
+} from "./proof-activation.js";
+import type { SlotWaits } from "./slot-wait.js";
+import { slotWaits } from "./slot-wait.js";
+
+// The three waits are units of their own (ADR 0098): each is stubbed here, so these specs test only how constraintOf combines them.
+vi.mock("./owner-decision-wait.js", () => ({ ownerDecisionWaits: vi.fn() }));
+vi.mock("./slot-wait.js", () => ({ slotWaits: vi.fn() }));
+vi.mock("./proof-activation.js", () => ({ proofActivationWaits: vi.fn() }));
 
 const HOUR = 3_600_000;
 const T0 = Date.parse("2026-11-01T00:00:00Z");
 const ASOF = new Date(T0 + 10 * HOUR);
 
-/** An issue event at a time in milliseconds, optionally carrying a label. */
-function issue(
-  ms: number,
-  kind: LedgerEvent["kind"],
-  label?: string,
-  number = 7,
-): LedgerEvent {
+/** An issue event at a time in milliseconds: the window reads its time and nothing else. */
+function eventAt(ms: number): LedgerEvent {
   const occurredAt = new Date(ms).toISOString();
   return {
     schema: 1,
-    id: `${kind}:${number}:${label ?? ""}:${ms}`,
+    id: `issue.ready:8:${ms}`,
     source: "github",
-    kind,
+    kind: "issue.ready",
     occurredAt,
     recordedAt: occurredAt,
-    number,
-    ...(label === undefined ? {} : { label }),
+    number: 8,
   } as LedgerEvent;
 }
 
-/** A session launch for an idea, at a time in milliseconds. */
-function launch(ms: number, idea: string): LedgerEvent {
-  const occurredAt = new Date(ms).toISOString();
-  return {
-    schema: 1,
-    id: `launch:${idea}:${ms}`,
-    source: "claude",
-    kind: "session.launch",
-    occurredAt,
-    recordedAt: occurredAt,
-    idea,
-  } as LedgerEvent;
+/** A proof recorded at a time in milliseconds: the window reads its time and nothing else. */
+function proofAt(ms: number): ProofStart {
+  return { idea: "12", flag: "flag", environment: "local", at: new Date(ms) };
 }
 
-/** A flag activation for a label `<flag>@<environment>`, at a time in milliseconds. */
-function activated(ms: number, label: string): LedgerEvent {
-  const occurredAt = new Date(ms).toISOString();
-  return {
-    schema: 1,
-    id: `activated:${label}:${ms}`,
-    source: "claude",
-    kind: "flag.activated",
-    occurredAt,
-    recordedAt: occurredAt,
-    idea: "12",
-    label,
-  } as LedgerEvent;
+/** Stubs the three waits; each one returns the spans the test gives it, and none by default. */
+function stubWaits({
+  owner = { resolved: [], open: [] },
+  slot = { resolved: [], open: [] },
+  proof = { environments: [] },
+}: {
+  owner?: OwnerDecisionWait;
+  slot?: SlotWaits;
+  proof?: ProofActivationWaits;
+} = {}) {
+  vi.mocked(ownerDecisionWaits).mockReturnValue(owner);
+  vi.mocked(slotWaits).mockReturnValue(slot);
+  vi.mocked(proofActivationWaits).mockReturnValue(proof);
 }
 
-/** A proof recorded for a flag in an environment, at a time in milliseconds. */
-function proof(ms: number, flag: string, environment: string): ProofStart {
-  return { idea: "12", flag, environment, at: new Date(ms) };
-}
+beforeEach(() => {
+  vi.clearAllMocks();
+});
 
-describe("constraintOf: the three waits (#2166)", () => {
+describe("constraintOf: combines the three waits and names the largest (#2166)", () => {
   it("names the owner decision wait when it is the largest of the three", () => {
+    stubWaits({
+      owner: { resolved: [[T0, T0 + 5 * HOUR]], open: [] },
+      slot: { resolved: [[T0 + HOUR, T0 + 2 * HOUR]], open: [] },
+      proof: {
+        environments: [
+          {
+            environment: "local",
+            resolved: [],
+            open: [[T0 + HOUR, T0 + 2 * HOUR]],
+          },
+        ],
+      },
+    });
     const constraint = constraintOf({
-      events: [
-        issue(T0, "issue.labelled", "needs-info"),
-        issue(T0 + 5 * HOUR, "issue.unlabelled", "needs-info"),
-        issue(T0 + HOUR, "issue.ready", undefined, 8),
-        launch(T0 + 2 * HOUR, "8"),
-        activated(T0 + 2 * HOUR, "flag@local"),
-      ],
-      proofs: [proof(T0 + HOUR, "flag", "local")],
+      events: [eventAt(T0)],
+      proofs: [],
       asOf: ASOF,
       since: new Date(T0),
     });
@@ -85,12 +89,14 @@ describe("constraintOf: the three waits (#2166)", () => {
   });
 
   it("keeps each wait's resolved spans apart from its open spans", () => {
+    stubWaits({
+      owner: {
+        resolved: [[T0 + HOUR, T0 + 2 * HOUR]],
+        open: [[T0, T0 + 3 * HOUR]],
+      },
+    });
     const constraint = constraintOf({
-      events: [
-        issue(T0, "issue.labelled", "needs-info"),
-        issue(T0 + HOUR, "issue.labelled", "needs-info", 9),
-        issue(T0 + 2 * HOUR, "issue.unlabelled", "needs-info", 9),
-      ],
+      events: [eventAt(T0)],
       proofs: [],
       asOf: new Date(T0 + 3 * HOUR),
       since: new Date(T0),
@@ -105,27 +111,61 @@ describe("constraintOf: the three waits (#2166)", () => {
   });
 });
 
-describe("constraintOf: open spans and the window (#2166)", () => {
-  it("runs an open slot wait to as-of, and no further", () => {
+describe("constraintOf: the largest wait (#2166)", () => {
+  it("keeps the earlier row when two waits tie", () => {
+    stubWaits({
+      owner: { resolved: [[T0, T0 + HOUR]], open: [] },
+      slot: { resolved: [], open: [[T0, T0 + HOUR]] },
+    });
     const constraint = constraintOf({
-      events: [issue(T0, "issue.ready", undefined, 8)],
+      events: [eventAt(T0)],
       proofs: [],
-      asOf: new Date(T0 + 4 * HOUR),
+      asOf: ASOF,
       since: new Date(T0),
     });
-    const slot = constraint.rows.find((row) => row.wait === "slot");
-    expect(slot?.resolved).toEqual([]);
-    expect(slot?.open).toEqual([[T0, T0 + 4 * HOUR]]);
+    expect(constraint.largest?.wait).toBe("owner-decision");
   });
 
-  it("clips every wait to the --since and --until window and ignores what falls after --until", () => {
+  it("names no largest wait when nothing waited in the range", () => {
+    stubWaits();
+    const constraint = constraintOf({ events: [], proofs: [], asOf: ASOF });
+    expect(constraint.largest).toBeNull();
+    expect(constraint.rows.map((row) => row.totalSeconds)).toEqual([0, 0]);
+    expect(constraint.window).toEqual([ASOF.getTime(), ASOF.getTime()]);
+  });
+});
+
+describe("constraintOf: the window, and what each wait is asked for (#2166)", () => {
+  it("hands each wait the window and reads its open spans up to the window's end", () => {
+    stubWaits();
+    const events = [eventAt(T0)];
+    const asOf = new Date(T0 + 4 * HOUR);
+    constraintOf({ events, proofs: [], asOf, since: new Date(T0) });
+    const window = [T0, T0 + 4 * HOUR];
+    expect(ownerDecisionWaits).toHaveBeenCalledWith(
+      events,
+      window,
+      new Date(T0 + 4 * HOUR),
+    );
+    expect(slotWaits).toHaveBeenCalledWith(events, new Date(T0 + 4 * HOUR));
+    expect(proofActivationWaits).toHaveBeenCalledWith(
+      [],
+      events,
+      window,
+      new Date(T0 + 4 * HOUR),
+    );
+  });
+
+  it("takes the window from --since to --until, and clips every wait's spans to its start", () => {
+    stubWaits({
+      owner: {
+        resolved: [[T0, T0 + HOUR / 2]],
+        open: [[T0, T0 + 2 * HOUR]],
+      },
+      slot: { resolved: [[T0, T0 + 2 * HOUR]], open: [] },
+    });
     const constraint = constraintOf({
-      events: [
-        issue(T0, "issue.labelled", "needs-info"),
-        issue(T0 + 3 * HOUR, "issue.unlabelled", "needs-info"),
-        issue(T0, "issue.ready", undefined, 8),
-        launch(T0 + 3 * HOUR, "8"),
-      ],
+      events: [eventAt(T0)],
       proofs: [],
       asOf: ASOF,
       since: new Date(T0 + HOUR),
@@ -135,19 +175,42 @@ describe("constraintOf: open spans and the window (#2166)", () => {
     const [owner, slot] = constraint.rows;
     expect(owner?.resolved).toEqual([]);
     expect(owner?.open).toEqual([[T0 + HOUR, T0 + 2 * HOUR]]);
-    expect(slot?.resolved).toEqual([]);
-    expect(slot?.open).toEqual([[T0 + HOUR, T0 + 2 * HOUR]]);
+    expect(slot?.resolved).toEqual([[T0 + HOUR, T0 + 2 * HOUR]]);
+    expect(slot?.open).toEqual([]);
+  });
+
+  it("starts the window at the earliest recorded time when --since is absent", () => {
+    stubWaits();
+    const constraint = constraintOf({
+      events: [eventAt(T0 + HOUR)],
+      proofs: [proofAt(T0)],
+      asOf: ASOF,
+    });
+    expect(constraint.window).toEqual([T0, ASOF.getTime()]);
   });
 });
 
-describe("constraintOf: proof waits, the largest and the window (#2166)", () => {
-  it("reports each environment's proof wait apart, so local and kore-vps are never summed", () => {
+describe("constraintOf: proof waits per environment (#2166)", () => {
+  it("keeps each environment's proof wait apart, so local and kore-vps are never summed", () => {
+    stubWaits({
+      proof: {
+        environments: [
+          {
+            environment: "kore-vps",
+            resolved: [],
+            open: [[T0 + HOUR, T0 + 10 * HOUR]],
+          },
+          {
+            environment: "local",
+            resolved: [],
+            open: [[T0, T0 + 2 * HOUR]],
+          },
+        ],
+      },
+    });
     const constraint = constraintOf({
-      events: [activated(T0 + 2 * HOUR, "flag@local")],
-      proofs: [
-        proof(T0, "flag", "local"),
-        proof(T0 + HOUR, "flag", "kore-vps"),
-      ],
+      events: [eventAt(T0)],
+      proofs: [proofAt(T0)],
       asOf: ASOF,
       since: new Date(T0),
     });
@@ -163,40 +226,5 @@ describe("constraintOf: proof waits, the largest and the window (#2166)", () => 
       2 * 3600,
     ]);
     expect(constraint.largest?.environment).toBe("kore-vps");
-  });
-
-  it("names no largest wait when nothing waited in the range", () => {
-    const constraint = constraintOf({
-      events: [],
-      proofs: [],
-      asOf: ASOF,
-    });
-    expect(constraint.largest).toBeNull();
-    expect(constraint.rows.map((row) => row.totalSeconds)).toEqual([0, 0]);
-    expect(constraint.window).toEqual([ASOF.getTime(), ASOF.getTime()]);
-  });
-
-  it("starts the window at the earliest recorded time when --since is absent", () => {
-    const constraint = constraintOf({
-      events: [issue(T0 + HOUR, "issue.ready", undefined, 8)],
-      proofs: [proof(T0, "flag", "local")],
-      asOf: ASOF,
-    });
-    expect(constraint.window).toEqual([T0, ASOF.getTime()]);
-  });
-
-  it("keeps the earlier row when two waits tie", () => {
-    const constraint = constraintOf({
-      events: [
-        issue(T0, "issue.labelled", "needs-info"),
-        issue(T0 + HOUR, "issue.unlabelled", "needs-info"),
-        issue(T0, "issue.ready", undefined, 8),
-        launch(T0 + HOUR, "8"),
-      ],
-      proofs: [],
-      asOf: ASOF,
-      since: new Date(T0),
-    });
-    expect(constraint.largest?.wait).toBe("owner-decision");
   });
 });

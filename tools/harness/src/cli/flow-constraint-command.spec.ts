@@ -1,54 +1,36 @@
 import { describe, expect, it, vi } from "vitest";
+import { constraintOf, type Constraint, type WaitRow } from "../flow/index.js";
 import type { LedgerEvent } from "../ledger/index.js";
-import type { ProofStart } from "../flow/index.js";
 import { contextWith, fakeLedger } from "./command-support.js";
 import { constraint } from "./flow-constraint-command.js";
 import { verificationProofs } from "./flow-constraint-proofs.js";
 import { openLedger } from "./ledger-commands.js";
 
+// The command reads the ledger and the idea records, and prints what constraintOf returns: those are stubbed, so these specs test only the printing and the flags.
 vi.mock("./ledger-commands.js");
 vi.mock("./flow-constraint-proofs.js");
+vi.mock("../flow/index.js", () => ({ constraintOf: vi.fn() }));
 
 const ROOT = "/repo";
 const ASOF = "2026-11-01T04:00:00Z";
 const SINCE = "2026-11-01T00:00:00Z";
+const HOUR = 3_600_000;
+const T0 = Date.parse(SINCE);
+const END = Date.parse(ASOF);
 
-/** A ledger event at a time, with the fields the three waits read. */
-function event(
-  kind: LedgerEvent["kind"],
-  occurredAt: string,
-  extra: Partial<LedgerEvent> = {},
-): LedgerEvent {
-  return {
-    schema: 1,
-    id: `${kind}:${occurredAt}`,
-    source: "github",
-    kind,
-    occurredAt,
-    recordedAt: occurredAt,
-    ...extra,
-  } as LedgerEvent;
-}
-
-/** The owner-wait label added at 00:00 and removed at 03:00: one resolved span of three hours. */
+/** A ledger event that the command hands on to constraintOf, unread. */
 const OWNER_EVENTS = [
-  event("issue.labelled", "2026-11-01T00:00:00.000Z", {
+  {
+    schema: 1,
+    id: "issue.labelled:7",
+    source: "github",
+    kind: "issue.labelled",
+    occurredAt: SINCE,
+    recordedAt: SINCE,
     number: 7,
     label: "needs-info",
-  }),
-  event("issue.unlabelled", "2026-11-01T03:00:00.000Z", {
-    number: 7,
-    label: "needs-info",
-  }),
-];
-
-/** A proof for a flag in an environment, recorded at a time. */
-const proof = (environment: string, at: string): ProofStart => ({
-  idea: "0012",
-  flag: "kore-live",
-  environment,
-  at: new Date(at),
-});
+  },
+] as LedgerEvent[];
 
 /** The command's context with the fakes it reads, every write spied on. */
 function contextOf(
@@ -80,6 +62,76 @@ function ledgerWith(events: LedgerEvent[]) {
   return fake;
 }
 
+/** constraintOf returns this constraint: the owner wait resolved for three hours, the slot wait idle. */
+function ownerConstraint(): Constraint {
+  const owner: WaitRow = {
+    wait: "owner-decision",
+    resolved: [[T0, T0 + 3 * HOUR]],
+    open: [],
+    resolvedSeconds: 10800,
+    openSeconds: 0,
+    totalSeconds: 10800,
+  };
+  const slot: WaitRow = {
+    wait: "slot",
+    resolved: [],
+    open: [],
+    resolvedSeconds: 0,
+    openSeconds: 0,
+    totalSeconds: 0,
+  };
+  return {
+    asOf: new Date(END),
+    window: [T0, END],
+    rows: [owner, slot],
+    largest: owner,
+  };
+}
+
+/** constraintOf returns this constraint: the proof wait open in two environments, local the larger. */
+function proofConstraint(): Constraint {
+  const slot: WaitRow = {
+    wait: "slot",
+    resolved: [],
+    open: [],
+    resolvedSeconds: 0,
+    openSeconds: 0,
+    totalSeconds: 0,
+  };
+  const owner: WaitRow = {
+    wait: "owner-decision",
+    resolved: [],
+    open: [],
+    resolvedSeconds: 0,
+    openSeconds: 0,
+    totalSeconds: 0,
+  };
+  const kore: WaitRow = {
+    wait: "proof-activation",
+    environment: "kore-vps",
+    resolved: [],
+    open: [[T0 + 2 * HOUR, END]],
+    resolvedSeconds: 0,
+    openSeconds: 2 * 3600,
+    totalSeconds: 2 * 3600,
+  };
+  const local: WaitRow = {
+    wait: "proof-activation",
+    environment: "local",
+    resolved: [],
+    open: [[T0, END]],
+    resolvedSeconds: 0,
+    openSeconds: 4 * 3600,
+    totalSeconds: 4 * 3600,
+  };
+  return {
+    asOf: new Date(END),
+    window: [T0, END],
+    rows: [owner, slot, kore, local],
+    largest: local,
+  };
+}
+
 const run = (context: ReturnType<typeof contextOf>["context"]) =>
   constraint.run(context);
 
@@ -87,6 +139,7 @@ describe("flow constraint: the text report (#2166)", () => {
   it("prints the three waits with their resolved and open spans, and names the largest", async () => {
     ledgerWith(OWNER_EVENTS);
     vi.mocked(verificationProofs).mockResolvedValue([]);
+    vi.mocked(constraintOf).mockReturnValue(ownerConstraint());
     const { context, stdout } = contextOf({ since: SINCE });
     expect(await run(context)).toBe(0);
     expect(stdout).toHaveBeenCalledWith(
@@ -103,10 +156,8 @@ describe("flow constraint: the text report (#2166)", () => {
 
   it("prints each environment's proof wait on its own line, local and kore-vps apart", async () => {
     ledgerWith([]);
-    vi.mocked(verificationProofs).mockResolvedValue([
-      proof("local", "2026-11-01T00:00:00Z"),
-      proof("kore-vps", "2026-11-01T02:00:00Z"),
-    ]);
+    vi.mocked(verificationProofs).mockResolvedValue([]);
+    vi.mocked(constraintOf).mockReturnValue(proofConstraint());
     const { context, stdout } = contextOf({ since: SINCE });
     await run(context);
     expect(stdout).toHaveBeenCalledWith(
@@ -123,9 +174,21 @@ describe("flow constraint: the text report (#2166)", () => {
     );
   });
 
-  it("names no largest wait when nothing waited in the range", async () => {
+  it("names no largest wait when constraintOf finds nothing waited", async () => {
     ledgerWith([]);
     vi.mocked(verificationProofs).mockResolvedValue([]);
+    const empty = ownerConstraint();
+    vi.mocked(constraintOf).mockReturnValue({
+      ...empty,
+      window: [END, END],
+      rows: empty.rows.map((row) => ({
+        ...row,
+        resolved: [],
+        resolvedSeconds: 0,
+        totalSeconds: 0,
+      })),
+      largest: null,
+    });
     const { context, stdout } = contextOf({});
     await run(context);
     expect(stdout).toHaveBeenCalledWith(
@@ -144,6 +207,7 @@ describe("flow constraint: --json, writes and refusals (#2166)", () => {
   it("gives the same figures as structured output, as one object on stdout", async () => {
     ledgerWith(OWNER_EVENTS);
     vi.mocked(verificationProofs).mockResolvedValue([]);
+    vi.mocked(constraintOf).mockReturnValue(ownerConstraint());
     const { context, stdout } = contextOf({ since: SINCE }, true);
     expect(await run(context)).toBe(0);
     expect(stdout).toHaveBeenCalledTimes(1);
@@ -181,12 +245,27 @@ describe("flow constraint: --json, writes and refusals (#2166)", () => {
       skippedLines: 0,
     });
   });
+
+  it("hands constraintOf the ledger's events, the idea proofs and the flags", async () => {
+    ledgerWith(OWNER_EVENTS);
+    vi.mocked(verificationProofs).mockResolvedValue([]);
+    vi.mocked(constraintOf).mockReturnValue(ownerConstraint());
+    const { context } = contextOf({ since: SINCE });
+    await run(context);
+    expect(constraintOf).toHaveBeenCalledWith({
+      events: OWNER_EVENTS,
+      proofs: [],
+      asOf: new Date(ASOF),
+      since: new Date(SINCE),
+    });
+  });
 });
 
 describe("flow constraint: writes and refusals (#2166)", () => {
   it("writes nothing: no ledger record, no file written or appended", async () => {
     const ledger = ledgerWith(OWNER_EVENTS);
     vi.mocked(verificationProofs).mockResolvedValue([]);
+    vi.mocked(constraintOf).mockReturnValue(ownerConstraint());
     const { context, writeFile, appendFile } = contextOf({ since: SINCE });
     expect(await run(context)).toBe(0);
     expect(ledger.write).not.toHaveBeenCalled();
