@@ -1,74 +1,161 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  auditProductLabels,
+  parseExemptTable,
+  parseProductTable,
+  readOpenIssues,
+  ProductsError,
+  type AuditReport,
+  type ExemptRow,
+  type ProductRow,
+} from "../products/index.js";
 import { testHarness } from "../testing/index.js";
-import { run } from "./cli.js";
+import { checkCommand } from "./products-check-command.js";
+import { guardRefusals, repoOf } from "./products-support.js";
+
+vi.mock("../products/index.js", () => ({
+  auditProductLabels: vi.fn(),
+  parseExemptTable: vi.fn(),
+  parseProductTable: vi.fn(),
+  readOpenIssues: vi.fn(),
+  ProductsError: class extends Error {},
+}));
+vi.mock("./products-support.js", () => ({
+  guardRefusals: vi.fn(),
+  repoOf: vi.fn(),
+}));
 
 const REPO = "corekraft/kore";
 const MAP = "/repo/docs/domains/context-map.md";
-const ISSUE_LIST = [
-  "issue",
-  "list",
-  "--repo",
-  REPO,
-  "--state",
-  "open",
-  "--limit",
-  "1000",
-  "--json",
-  "number,labels",
+const MAP_TEXT = "the context map text";
+const ROWS: ProductRow[] = [
+  { slug: "images", kind: "domain", name: "Images", items: [1565] },
 ];
+const EXEMPT: ExemptRow[] = [
+  { number: 1122, kind: "grilling-source", reason: "Grilling" },
+];
+const ISSUES = [{ number: 1600, labels: ["bug"] }];
 
-/** The context map as the fake file system holds it: the product table and the exempt list. */
-const MAP_TEXT = [
-  "Prose above the tables.",
-  "<!-- products:begin -->",
-  "",
-  "| Slug | Kind | Name | Items |",
-  "| ---- | ---- | ---- | ----- |",
-  "| images | domain | Images: supply and trust | #1565 |",
-  "| none | none | No product yet | #1566 |",
-  "",
-  "<!-- products:end -->",
-  "",
-  "<!-- exempt:begin -->",
-  "",
-  "| Issue | Kind | Reason |",
-  "| ----- | ---- | ------ |",
-  "| #1122 | grilling-source | Filed for a grilling session |",
-  "",
-  "<!-- exempt:end -->",
-].join("\n");
-
-/** Open issues as gh lists them: a finding on #1600, a clean issue, a spec and an exempt one. */
-const ISSUES = JSON.stringify([
-  { number: 1565, labels: [{ name: "product-images" }] },
-  { number: 1600, labels: [{ name: "bug" }] },
-  { number: 1110, labels: [{ name: "spec" }] },
-  { number: 1122, labels: [{ name: "paused" }] },
-]);
-
-/** A command harness over the context map, whose one gh read answers with the given stdout. */
-function harnessWith(text: string, stdout: string = ISSUES) {
-  return testHarness({
-    files: { [MAP]: text },
-    responses: [
-      {
-        match: (_command, args) => args[0] === "issue" && args[1] === "list",
-        result: { stdout },
-      },
-    ],
-  });
+/** A command context over a fake harness whose context map holds the given text. */
+function contextWith(
+  options: Record<string, string | boolean> = { repo: REPO },
+  json = false,
+) {
+  const h = testHarness({ files: { [MAP]: MAP_TEXT } });
+  return { h, context: { deps: h.deps, json, options } };
 }
 
-describe("products check, audit output", () => {
-  it("prints each finding with its issue number, then the summary, and exits 0", async () => {
-    const h = harnessWith(MAP_TEXT);
+/** An audit report with one finding, as the audit returns it. */
+function reportWith(
+  findings: AuditReport["findings"],
+  checked = 4,
+  exempt = 2,
+): AuditReport {
+  return { checked, exempt, findings };
+}
 
-    const code = await run(["products", "check", "--repo", REPO], h.deps);
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.mocked(repoOf).mockReturnValue(REPO);
+  // The command's refusals are guardRefusals' work, so this double only passes the run through.
+  vi.mocked(guardRefusals).mockImplementation((context, run) => run(context));
+  vi.mocked(parseProductTable).mockReturnValue(ROWS);
+  vi.mocked(parseExemptTable).mockReturnValue(EXEMPT);
+  vi.mocked(readOpenIssues).mockResolvedValue(ISSUES);
+  vi.mocked(auditProductLabels).mockReturnValue(reportWith([]));
+});
+
+describe("products check wiring", () => {
+  it("wraps its run in guardRefusals, so a refusal is reported there", async () => {
+    const { context } = contextWith();
+
+    await checkCommand.run(context);
+
+    expect(guardRefusals).toHaveBeenCalledWith(context, expect.any(Function));
+  });
+
+  it("names the repository through repoOf, with the reason the check gives", async () => {
+    const { context } = contextWith({ repo: REPO });
+
+    await checkCommand.run(context);
+
+    expect(repoOf).toHaveBeenCalledWith(
+      { repo: REPO },
+      expect.stringContaining("never by default"),
+    );
+  });
+
+  it("parses the product table and the exempt list from the context map's text", async () => {
+    const { context } = contextWith();
+
+    await checkCommand.run(context);
+
+    expect(parseProductTable).toHaveBeenCalledWith(MAP_TEXT);
+    expect(parseExemptTable).toHaveBeenCalledWith(MAP_TEXT);
+  });
+
+  it("reads the open issues once, through the runner and the check's own command name", async () => {
+    const { h, context } = contextWith();
+
+    await checkCommand.run(context);
+
+    expect(readOpenIssues).toHaveBeenCalledTimes(1);
+    expect(readOpenIssues).toHaveBeenCalledWith(
+      h.deps.runner,
+      "/repo",
+      REPO,
+      "products check",
+    );
+  });
+
+  it("audits the table, the exempt list and the open issues it read", async () => {
+    const { context } = contextWith();
+
+    await checkCommand.run(context);
+
+    expect(auditProductLabels).toHaveBeenCalledWith({
+      rows: ROWS,
+      exempt: EXEMPT,
+      openIssues: ISSUES,
+    });
+  });
+
+  it("parses the table before it reads the issues, so a refused table makes no read", async () => {
+    vi.mocked(parseProductTable).mockImplementation(() => {
+      throw new ProductsError("The product table has no rows.");
+    });
+    const { context } = contextWith();
+
+    await expect(checkCommand.run(context)).rejects.toThrow(
+      "The product table has no rows.",
+    );
+    expect(readOpenIssues).not.toHaveBeenCalled();
+  });
+
+  it("propagates a refusal from repoOf, so guardRefusals can report it", async () => {
+    vi.mocked(repoOf).mockImplementation(() => {
+      throw new ProductsError("Missing --repo.");
+    });
+    const { context } = contextWith({});
+
+    await expect(checkCommand.run(context)).rejects.toThrow("Missing --repo.");
+    expect(readOpenIssues).not.toHaveBeenCalled();
+  });
+});
+
+describe("products check output", () => {
+  it("prints each finding as #<number>: message, then the audit summary, and returns 0", async () => {
+    vi.mocked(auditProductLabels).mockReturnValue(
+      reportWith([{ number: 1600, message: "no product label" }]),
+    );
+    const { h, context } = contextWith();
+
+    const code = await checkCommand.run(context);
 
     expect(code).toBe(0);
     expect(h.out()).toBe(
       [
-        "#1600: no product label; give it exactly one product-<slug> label from the products table",
+        "#1600: no product label",
         "audit: 4 open issues checked, 2 exempt, 1 finding. Audit mode reports findings and does not fail.",
         "",
       ].join("\n"),
@@ -76,30 +163,24 @@ describe("products check, audit output", () => {
     expect(h.err()).toBe("");
   });
 
-  it("says a clean repository has no findings, and still exits 0", async () => {
-    const h = harnessWith(
-      MAP_TEXT,
-      JSON.stringify([
-        { number: 1565, labels: [{ name: "product-images" }] },
-        { number: 1122, labels: [{ name: "paused" }] },
-      ]),
-    );
+  it("uses the singular where a count is one, and the plural elsewhere", async () => {
+    vi.mocked(auditProductLabels).mockReturnValue(reportWith([], 1, 0));
+    const { h, context } = contextWith();
 
-    const code = await run(["products", "check", "--repo", REPO], h.deps);
+    await checkCommand.run(context);
 
-    expect(code).toBe(0);
     expect(h.out()).toBe(
-      "audit: 2 open issues checked, 1 exempt, 0 findings. Audit mode reports findings and does not fail.\n",
+      "audit: 1 open issue checked, 0 exempt, 0 findings. Audit mode reports findings and does not fail.\n",
     );
   });
 
   it("--json prints one object with the repository, the mode, the counts and the findings", async () => {
-    const h = harnessWith(MAP_TEXT);
-
-    const code = await run(
-      ["products", "check", "--repo", REPO, "--json"],
-      h.deps,
+    vi.mocked(auditProductLabels).mockReturnValue(
+      reportWith([{ number: 1600, message: "no product label" }]),
     );
+    const { h, context } = contextWith({ repo: REPO }, true);
+
+    const code = await checkCommand.run(context);
 
     expect(code).toBe(0);
     expect(h.out()).toBe(
@@ -108,73 +189,8 @@ describe("products check, audit output", () => {
         mode: "audit",
         checked: 4,
         exempt: 2,
-        findings: [
-          {
-            number: 1600,
-            message:
-              "no product label; give it exactly one product-<slug> label from the products table",
-          },
-        ],
+        findings: [{ number: 1600, message: "no product label" }],
       })}\n`,
-    );
-  });
-});
-
-describe("products check, read-only", () => {
-  it("makes only the one read of open issues, and no write, through the runner", async () => {
-    const h = harnessWith(MAP_TEXT);
-
-    await run(["products", "check", "--repo", REPO], h.deps);
-
-    expect(h.runner.calls.map((call) => call.args)).toEqual([ISSUE_LIST]);
-  });
-});
-
-describe("products check refusals", () => {
-  it("refuses without --repo, names the flag, and reads nothing", async () => {
-    const h = harnessWith(MAP_TEXT);
-
-    const code = await run(["products", "check"], h.deps);
-
-    expect(code).toBe(1);
-    expect(h.runner.calls).toEqual([]);
-    expect(h.out()).toBe("");
-    expect(h.err()).toBe(
-      "Missing --repo: the check reads a repository's open issues, and a repository is named explicitly, never by default. Rerun with --repo <owner/name>.\n",
-    );
-  });
-
-  it("refuses a malformed exempt list before any gh call, and names the line", async () => {
-    const h = harnessWith(
-      MAP_TEXT.replace(
-        "| #1122 | grilling-source |",
-        "| 1122 | grilling-source |",
-      ),
-    );
-
-    const code = await run(["products", "check", "--repo", REPO], h.deps);
-
-    expect(code).toBe(1);
-    expect(h.runner.calls).toEqual([]);
-    expect(h.err()).toMatch(/Issue "1122" on line \d+ must be #<number>/);
-  });
-
-  it("refuses an unreadable gh list and names the command, exiting 1", async () => {
-    const h = testHarness({
-      files: { [MAP]: MAP_TEXT },
-      responses: [
-        {
-          match: (_command, args) => args[0] === "issue" && args[1] === "list",
-          result: { stdout: "", code: 1, stderr: "HTTP 401" },
-        },
-      ],
-    });
-
-    const code = await run(["products", "check", "--repo", REPO], h.deps);
-
-    expect(code).toBe(1);
-    expect(h.err()).toBe(
-      "gh issue list failed: HTTP 401. Check gh auth status, then rerun products check with the same flags.\n",
     );
   });
 });

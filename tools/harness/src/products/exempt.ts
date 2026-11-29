@@ -50,18 +50,18 @@ function fieldsOf(entry: MarkedLine): ExemptRow {
       `Line ${entry.line} of the exempt list is not a table row; every row starts and ends with |.`,
     );
   }
-  if (cells.length !== HEADER.length) {
+  if (!isThreeCells(cells)) {
     throw new ProductsError(
       `Row on line ${entry.line} of the exempt list has ${cells.length} cells; the layout has three: Issue, Kind, Reason.`,
     );
   }
-  const [issue, kind, reason] = cells as [string, string, string];
+  const [issue, kind, reason] = cells;
   if (!ISSUE.test(issue)) {
     throw new ProductsError(
       `Issue "${issue}" on line ${entry.line} must be #<number>, such as #1122.`,
     );
   }
-  if (!(EXEMPT_KINDS as readonly string[]).includes(kind)) {
+  if (!isExemptKind(kind)) {
     throw new ProductsError(
       `Kind "${kind}" on line ${entry.line} is not one of grilling-source, delivery-rollup, concept.`,
     );
@@ -73,9 +73,19 @@ function fieldsOf(entry: MarkedLine): ExemptRow {
   }
   return {
     number: Number(issue.slice(1)),
-    kind: kind as ExemptKind,
+    kind,
     reason,
   };
+}
+
+/** A row of exactly the three cells the layout has, so its fields can be read by position. */
+function isThreeCells(cells: string[]): cells is [string, string, string] {
+  return cells.length === HEADER.length;
+}
+
+/** Whether a kind cell is one the exempt list names. */
+function isExemptKind(value: string): value is ExemptKind {
+  return EXEMPT_KINDS.some((kind) => kind === value);
 }
 
 /**

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Runner, RunResult } from "../runtime/index.js";
 import { ProductsError } from "./error.js";
-import { applyLabelPlan, readProductState } from "./labels.js";
+import { applyLabelPlan, readOpenIssues, readProductState } from "./labels.js";
 import type { LabelPlan } from "./plan.js";
 
 const REPO = "corekraft/kore";
@@ -136,6 +136,49 @@ describe("readProductState", () => {
     await expect(readProductState(runner, ROOT, REPO)).rejects.toThrow(
       new ProductsError(
         "gh returned unreadable output for the repository labels; rerun products apply.",
+      ),
+    );
+  });
+});
+
+describe("readOpenIssues", () => {
+  it("makes exactly one read, the open issue list, and returns each issue with its label names", async () => {
+    const { runner, run } = runnerAnswering((args) =>
+      args.join(" ") === ISSUE_LIST.join(" ")
+        ? OK(JSON.stringify([{ number: 1600, labels: [{ name: "bug" }] }]))
+        : undefined,
+    );
+
+    const issues = await readOpenIssues(runner, ROOT, REPO, "products check");
+
+    expect(run.mock.calls).toEqual([["gh", ISSUE_LIST, { cwd: ROOT }]]);
+    expect(issues).toEqual([{ number: 1600, labels: ["bug"] }]);
+  });
+
+  it("names the command that asked, and says to rerun it, when gh fails", async () => {
+    const { runner } = runnerAnswering(() => ({
+      stdout: "",
+      stderr: "HTTP 401",
+      code: 1,
+    }));
+
+    await expect(
+      readOpenIssues(runner, ROOT, REPO, "products check"),
+    ).rejects.toThrow(
+      new ProductsError(
+        "gh issue list failed: HTTP 401. Check gh auth status, then rerun products check with the same flags.",
+      ),
+    );
+  });
+
+  it("refuses an answer that is not JSON, naming the command to rerun", async () => {
+    const { runner } = runnerAnswering(() => OK("not json"));
+
+    await expect(
+      readOpenIssues(runner, ROOT, REPO, "products check"),
+    ).rejects.toThrow(
+      new ProductsError(
+        "gh returned unreadable output for the open issues; rerun products check.",
       ),
     );
   });
