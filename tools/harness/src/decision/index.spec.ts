@@ -10,6 +10,7 @@ import * as brief from "./brief.js";
 import * as twoWayDigest from "./two-way-digest-render.js";
 import * as inboxRender from "./inbox-render.js";
 import * as twoWayCheck from "./two-way-check.js";
+import * as defaultRule from "./default-rule.js";
 
 vi.mock("./decision.js", () => ({
   CATEGORY_NAME: /^x$/,
@@ -31,6 +32,7 @@ describe("the decision barrel", () => {
     expect(Object.keys(barrel).sort()).toEqual([
       "ASK_LABEL",
       "DECISION_FLAG",
+      "DEFAULT_PERIOD_HOURS",
       "DIGEST_LINE_CAP",
       "DecisionError",
       "RESERVED_CATEGORIES",
@@ -38,6 +40,7 @@ describe("the decision barrel", () => {
       "briefDigest",
       "checkRoute",
       "classify",
+      "decideDefault",
       "decisionFlagOn",
       "makeDecision",
       "openOwnerQuestions",
@@ -69,5 +72,7 @@ describe("the decision barrel", () => {
     expect(barrel.DIGEST_LINE_CAP).toBe(twoWayDigest.DIGEST_LINE_CAP);
     expect(barrel.renderInbox).toBe(inboxRender.renderInbox);
     expect(barrel.checkRoute).toBe(twoWayCheck.checkRoute);
+    expect(barrel.decideDefault).toBe(defaultRule.decideDefault);
+    expect(barrel.DEFAULT_PERIOD_HOURS).toBe(defaultRule.DEFAULT_PERIOD_HOURS);
   });
 });
