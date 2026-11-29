@@ -1,10 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  pollEvery,
-  pollGithub,
-  writePollStamp,
-  type GithubPollResult,
-} from "../ledger/index.js";
+import { isTimestamp } from "../ledger/index.js";
 import { mainRoot } from "../runtime/index.js";
 import { ledgerCommands } from "./ledger-commands.js";
 import {
@@ -13,86 +8,122 @@ import {
   MAIN,
   ctx,
 } from "./ledger-command-support.js";
-import { pollOutcomeSignals, repoOf } from "./poll-helpers.js";
+import { pollEveryPeriod } from "./ledger-poll-every.js";
+import { pollOnce } from "./ledger-poll-once.js";
+import { repoOf } from "./poll-helpers.js";
 
-// The poll, the loop, the stamp and the main root are doubles: their own specs cover them (ADR 0098).
+// The ledger, the root, the poll and its loop are doubles: their own specs cover them (ADR 0098).
 vi.mock("../ledger/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../ledger/index.js")>()),
   Ledger: vi.fn(function fakeLedger() {
     return { path: LEDGER_PATH };
   }),
-  pollGithub: vi.fn(),
-  pollEvery: vi.fn(),
-  writePollStamp: vi.fn(),
+  isTimestamp: vi.fn(),
 }));
 vi.mock("../runtime/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../runtime/index.js")>()),
   mainRoot: vi.fn(),
 }));
 vi.mock("./poll-helpers.js");
+vi.mock("./ledger-poll-once.js");
+vi.mock("./ledger-poll-every.js");
 
+const REPO = "corekraft/kore";
+const SINCE = "2026-01-05T00:00:00Z";
 const poll = (context: ReturnType<typeof ctx>["context"]) =>
   ledgerCommands["poll-github"]?.run(context);
 
-const GOOD_RECORDS: GithubPollResult = {
-  ok: true,
-  recorded: 1,
-  events: [GITHUB_EVENT],
-};
-const GOOD_SIGNALS = {
-  ok: true as const,
-  recorded: 1,
-  events: [GITHUB_EVENT],
-};
-
 beforeEach(() => {
-  for (const double of [
-    pollGithub,
-    pollOutcomeSignals,
-    pollEvery,
-    writePollStamp,
-  ]) {
-    vi.mocked(double).mockReset();
-  }
+  vi.mocked(pollEveryPeriod).mockReset();
+  vi.mocked(pollOnce).mockReset();
   vi.mocked(mainRoot).mockResolvedValue(MAIN);
-  vi.mocked(repoOf).mockReturnValue("corekraft/kore");
-  vi.mocked(pollGithub).mockResolvedValue(GOOD_RECORDS);
-  vi.mocked(pollOutcomeSignals).mockResolvedValue(GOOD_SIGNALS);
+  vi.mocked(isTimestamp).mockReturnValue(true);
+  vi.mocked(repoOf).mockReturnValue(REPO);
+  vi.mocked(pollOnce).mockResolvedValue({
+    ok: true,
+    events: [GITHUB_EVENT, GITHUB_EVENT],
+  });
 });
 
-describe("ledger poll-github: the freshness stamp (#2408)", () => {
-  it("stamps the ledger with the time the poll finished, once it succeeds", async () => {
+describe("ledger poll-github: one poll maps its result to the command's output (#2408)", () => {
+  it("polls once and prints the count of events it recorded", async () => {
     const { context, deps } = ctx();
 
     expect(await poll(context)).toBe(0);
-    expect(writePollStamp).toHaveBeenCalledTimes(1);
-    expect(writePollStamp).toHaveBeenCalledWith(
-      deps.fs,
-      deps.clock,
-      LEDGER_PATH,
+    expect(pollOnce).toHaveBeenCalledTimes(1);
+    expect(pollOnce).toHaveBeenCalledWith(
+      context,
+      { path: LEDGER_PATH },
+      REPO,
+      undefined,
+    );
+    expect(pollEveryPeriod).not.toHaveBeenCalled();
+    expect(deps.stdout).toHaveBeenCalledWith("recorded 2 github event(s)\n");
+  });
+
+  it("passes --since to the poll when one is given", async () => {
+    const { context } = ctx({ since: SINCE });
+
+    expect(await poll(context)).toBe(0);
+    expect(pollOnce).toHaveBeenCalledWith(
+      context,
+      { path: LEDGER_PATH },
+      REPO,
+      SINCE,
     );
   });
 
-  it("stamps nothing when GitHub's poll fails", async () => {
-    vi.mocked(pollGithub).mockResolvedValue({ ok: false, message: "down" });
+  it("prints the events as JSON under --json", async () => {
+    const { context, deps } = ctx({}, { json: true });
 
-    expect(await poll(ctx().context)).toBe(1);
-    expect(writePollStamp).not.toHaveBeenCalled();
+    expect(await poll(context)).toBe(0);
+    expect(deps.stdout).toHaveBeenCalledWith(
+      `${JSON.stringify({ recorded: 2, events: [GITHUB_EVENT, GITHUB_EVENT] })}\n`,
+    );
   });
 
-  it("stamps nothing when the outcome signals fail, so a half poll never reads as fresh", async () => {
-    vi.mocked(pollOutcomeSignals).mockResolvedValue({
+  it("refuses a malformed --repo before polling", async () => {
+    vi.mocked(repoOf).mockReturnValue({ error: 'Invalid --repo "nope".' });
+    const { context, deps } = ctx({ repo: "nope" });
+
+    expect(await poll(context)).toBe(2);
+    expect(deps.stderr).toHaveBeenCalledWith('Invalid --repo "nope".\n');
+    expect(pollOnce).not.toHaveBeenCalled();
+  });
+
+  it("reports the poll's failure message, as JSON with the field under --json", async () => {
+    vi.mocked(pollOnce).mockResolvedValue({
+      ok: false,
+      message: "rate limited",
+      field: "github",
+    });
+    const plain = ctx();
+    expect(await poll(plain.context)).toBe(1);
+    expect(plain.deps.stderr).toHaveBeenCalledWith("rate limited\n");
+
+    const json = ctx({}, { json: true });
+    expect(await poll(json.context)).toBe(1);
+    expect(json.deps.stderr).toHaveBeenCalledWith(
+      `${JSON.stringify({ error: "rate limited", field: "github" })}\n`,
+    );
+  });
+
+  it("names the field the poll reports, not a fixed one", async () => {
+    vi.mocked(pollOnce).mockResolvedValue({
       ok: false,
       message: "bad owner",
       field: "config",
     });
+    const { context, deps } = ctx({}, { json: true });
 
-    expect(await poll(ctx().context)).toBe(1);
-    expect(writePollStamp).not.toHaveBeenCalled();
+    expect(await poll(context)).toBe(1);
+    expect(deps.stderr).toHaveBeenCalledWith(
+      `${JSON.stringify({ error: "bad owner", field: "config" })}\n`,
+    );
   });
 });
 
-describe("ledger poll-github: --every runs the poll on a period (#2408)", () => {
+describe("ledger poll-github: --every hands the period to the loop (#2408)", () => {
   it.each(["0", "-5", "1.5", "five", ""])(
     "refuses --every %j before polling, with exit 2",
     async (every) => {
@@ -102,55 +133,37 @@ describe("ledger poll-github: --every runs the poll on a period (#2408)", () => 
       expect(deps.stderr).toHaveBeenCalledWith(
         `Invalid --every "${every}". Use a whole number of seconds, such as 300.\n`,
       );
-      expect(pollGithub).not.toHaveBeenCalled();
-      expect(pollEvery).not.toHaveBeenCalled();
+      expect(pollOnce).not.toHaveBeenCalled();
+      expect(pollEveryPeriod).not.toHaveBeenCalled();
     },
   );
 
-  it("runs each poll through the loop every --every seconds, and prints the loop's lines", async () => {
-    vi.mocked(pollEvery).mockImplementation(async (loop) => {
-      loop.log("recorded 2 github event(s)");
-    });
-    const { context, deps } = ctx({ every: "300" });
+  it("refuses --every with --json before polling, as a JSON error that names every", async () => {
+    const { context, deps } = ctx({ every: "300" }, { json: true });
+
+    expect(await poll(context)).toBe(2);
+    expect(deps.stderr).toHaveBeenCalledWith(
+      `${JSON.stringify({
+        error:
+          "--every prints one plain line per poll and cannot take --json. Drop --json to poll on a period, or drop --every to poll once and print JSON.",
+        field: "every",
+      })}\n`,
+    );
+    expect(pollOnce).not.toHaveBeenCalled();
+    expect(pollEveryPeriod).not.toHaveBeenCalled();
+  });
+
+  it("gives the loop the context, the ledger, the repo, --since and the period in milliseconds", async () => {
+    const { context } = ctx({ every: "300", since: SINCE });
 
     expect(await poll(context)).toBe(0);
-    expect(pollEvery).toHaveBeenCalledWith(
-      expect.objectContaining({ everyMs: 300_000, clock: deps.clock }),
+    expect(pollEveryPeriod).toHaveBeenCalledWith(
+      context,
+      { path: LEDGER_PATH },
+      REPO,
+      SINCE,
+      300_000,
     );
-    expect(deps.stdout).toHaveBeenCalledWith("recorded 2 github event(s)\n");
-  });
-
-  it("reports each loop poll as its summary, or as its failure message", async () => {
-    const steps: unknown[] = [];
-    vi.mocked(pollEvery).mockImplementation(async (loop) => {
-      steps.push(await loop.poll());
-      vi.mocked(pollGithub).mockResolvedValue({ ok: false, message: "rate" });
-      steps.push(await loop.poll());
-    });
-
-    await poll(ctx({ every: "300" }).context);
-
-    expect(steps).toEqual([
-      { ok: true, summary: "recorded 2 github event(s)" },
-      { ok: false, message: "rate" },
-    ]);
-  });
-
-  it("stamps only the loop's polls that succeed", async () => {
-    vi.mocked(pollEvery).mockImplementation(async (loop) => {
-      await loop.poll();
-      vi.mocked(pollGithub).mockResolvedValue({ ok: false, message: "down" });
-      await loop.poll();
-    });
-
-    await poll(ctx({ every: "300" }).context);
-
-    expect(writePollStamp).toHaveBeenCalledTimes(1);
-  });
-
-  it("runs no loop without --every, and polls once", async () => {
-    expect(await poll(ctx().context)).toBe(0);
-    expect(pollEvery).not.toHaveBeenCalled();
-    expect(pollGithub).toHaveBeenCalledTimes(1);
+    expect(pollOnce).not.toHaveBeenCalled();
   });
 });

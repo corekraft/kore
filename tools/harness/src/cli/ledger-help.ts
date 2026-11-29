@@ -140,7 +140,7 @@ export const pollGithubHelp: CommandHelp = {
       "The earliest time gh is asked for, as an ISO 8601 UTC time. It bounds only what gh is asked for, since recorded ids decide what is new. Default: the latest recorded GitHub event, and for the outcome signals a day before the latest recorded signal. A listing that reaches the limit fails the poll; pass a later --since.",
     repo: "The repository to poll, as owner/name. Default: corekraft/kore. A value that is not owner/name is refused with exit 2.",
     every:
-      "Polls again every this many seconds, a whole number, until the process is stopped (#2408): each poll prints one line, and a failed poll prints `poll failed:` with its reason without stopping the loop. Default: one poll, then exit. One scheduled poller on a shared checkout lets session starts skip their own poll under the poll-schedule flag.",
+      "Polls again every this many seconds, a whole number, until the process is stopped (#2408): each poll prints one line, and a failed poll prints `poll failed:` with its reason without stopping the loop. Refused with --json, since the loop prints plain lines. Default: one poll, then exit. One scheduled poller on a shared checkout lets session starts skip their own poll under the poll-schedule flag.",
     ledger:
       "The ledger file to append to, resolved from the working directory. Default: the shared ledger under the main checkout root (.kore/state/ledger.jsonl), where KORE_ROOT overrides the root.",
   },
@@ -170,7 +170,7 @@ export const pollGithubHelp: CommandHelp = {
     {
       code: 2,
       meaning:
-        "--since is not an ISO 8601 UTC time, --repo is not owner/name, or --every is not a whole number of seconds",
+        "--since is not an ISO 8601 UTC time, --repo is not owner/name, --every is not a whole number of seconds, or --every is given with --json",
     },
   ],
   effects: {

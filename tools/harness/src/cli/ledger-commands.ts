@@ -6,7 +6,6 @@ import {
   Ledger,
   SOURCES,
   isTimestamp,
-  pollEvery,
   type Kind,
   type LedgerEvent,
   type ListFilter,
@@ -18,6 +17,7 @@ import {
   type CommandContext,
 } from "../runtime/index.js";
 import * as help from "./ledger-help.js";
+import { pollEveryPeriod } from "./ledger-poll-every.js";
 import { pollOnce } from "./ledger-poll-once.js";
 import { watchCommand } from "./ledger-watch-command.js";
 
@@ -266,6 +266,14 @@ const pollGithubCommand: Command = {
         2,
       );
     }
+    if (every !== undefined && context.json) {
+      return reject(
+        context,
+        "--every prints one plain line per poll and cannot take --json. Drop --json to poll on a period, or drop --every to poll once and print JSON.",
+        "every",
+        2,
+      );
+    }
     const repoName = repoOf(context.options);
     if (typeof repoName !== "string") {
       return reject(context, repoName.error, "repo", 2);
@@ -276,25 +284,13 @@ const pollGithubCommand: Command = {
     }
     const sinceText = typeof since === "string" ? since : undefined;
     if (typeof every === "string") {
-      await pollEvery({
-        everyMs: Number(every) * 1000,
-        clock: context.deps.clock,
-        poll: async () => {
-          const polled = await pollOnce(
-            context,
-            opened.ledger,
-            repoName,
-            sinceText,
-          );
-          return polled.ok
-            ? {
-                ok: true,
-                summary: `recorded ${polled.events.length} github event(s)`,
-              }
-            : { ok: false, message: polled.message };
-        },
-        log: (text) => context.deps.stdout(`${text}\n`),
-      });
+      await pollEveryPeriod(
+        context,
+        opened.ledger,
+        repoName,
+        sinceText,
+        Number(every) * 1000,
+      );
       return 0;
     }
     const result = await pollOnce(context, opened.ledger, repoName, sinceText);
