@@ -42,8 +42,10 @@ function refusal(): string | null {
     parseClassification(TEXT);
     return null;
   } catch (error) {
-    expect(error).toBeInstanceOf(ClassificationError);
-    return (error as Error).message;
+    if (!(error instanceof ClassificationError)) {
+      throw error;
+    }
+    return error.message;
   }
 }
 
