@@ -3,6 +3,7 @@ import {
   FULL_OUTPUT_LIMIT,
   RUN_LINES,
   inlineCode,
+  mermaid,
   renderOutput,
 } from "./output.js";
 
@@ -57,5 +58,25 @@ describe("inlineCode quotes a command in Markdown", () => {
 
   it("uses a longer delimiter when the text holds a backtick", () => {
     expect(inlineCode("echo `x`")).toBe("`` echo `x` ``");
+  });
+});
+
+describe("mermaid writes a diagram as given, in a mermaid block", () => {
+  it("fences the diagram with its text unchanged", () => {
+    expect(mermaid("graph TD\n  A --> B\n")).toBe(
+      "```mermaid\ngraph TD\n  A --> B\n```",
+    );
+  });
+
+  it("passes text it does not understand through, unparsed", () => {
+    expect(mermaid("not mermaid at all\n")).toBe(
+      "```mermaid\nnot mermaid at all\n```",
+    );
+  });
+
+  it("fences with more backticks than the diagram holds", () => {
+    expect(mermaid('A["```"] --> B\n')).toBe(
+      '````mermaid\nA["```"] --> B\n````',
+    );
   });
 });
