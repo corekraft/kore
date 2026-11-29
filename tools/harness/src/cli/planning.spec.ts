@@ -7,6 +7,7 @@ const fakes = vi.hoisted(() => ({
   graphCheck: { name: "graph-check" },
   lanesCommands: { sync: { name: "sync" } },
   capabilityCommands: { status: { name: "status" } },
+  proofRehearse: { name: "rehearse" },
 }));
 
 vi.mock("../plan/index.js", () => ({
@@ -20,6 +21,9 @@ vi.mock("./plan-graph-check.js", () => ({
 }));
 vi.mock("./capability-commands.js", () => ({
   capabilityCommands: fakes.capabilityCommands,
+}));
+vi.mock("./proof-rehearse-command.js", () => ({
+  proofRehearseCommand: fakes.proofRehearse,
 }));
 
 import { planning } from "./planning.js";
@@ -42,12 +46,14 @@ describe("the planning domains", () => {
     expect(planning.capability).toBe(fakes.capabilityCommands);
   });
 
-  it("names exactly the four planning domains", () => {
+  it("names exactly the five planning domains, the proof rehearsal among them", () => {
     expect(Object.keys(planning).sort()).toEqual([
       "capability",
       "lanes",
       "plan",
       "products",
+      "proof",
     ]);
+    expect(planning.proof).toEqual({ rehearse: fakes.proofRehearse });
   });
 });

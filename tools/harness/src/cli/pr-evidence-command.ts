@@ -64,7 +64,7 @@ async function guardContext(
  * the guard would block it as a Bash call. The guard is consulted only for one that reaches no
  * cluster, and its text is never echoed in a refusal.
  */
-async function refusalsOf(
+export async function refusalsOf(
   commands: readonly string[],
   noun: string,
   deps: CliDeps,
