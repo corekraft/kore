@@ -429,7 +429,7 @@ the rest once the form and the role definitions merge.
 - [ ] `reserved.ts` and `matcher.ts` gain `product-scope` and
       `architecture`; `decision make` refuses both. Its pull request opens
       right after the form, because the owner reviews it (ADR 0120 reserves
-      the list) and until it is active such briefs route as one-way doors. This is #2240. Its pull request #2357 merged on 2026-11-29 with a kore-judge approval, and #2240 closed, but no owner approval is on record on GitHub, so this item stays open until the owner confirms it there. Its merge left a stale two-way-check spec that turned main red until #2485 (#2482) fixed the spec; the check itself was unchanged.
+      the list) and until it is active such briefs route as one-way doors. This is #2240. Its pull request #2357 merged on 2026-11-29 at its pinned head 92733291 with a kore-judge approval, and #2240 closed. The owner's approval is on GitHub only as a comment signed by the main session that relays the owner's reply "approve" (#2357, 2026-11-29T08:36Z), not as an owner review or an untagged owner comment, so this item stays open until the owner confirms on GitHub. Its merge left a stale two-way-check spec that turned main red until #2485 (#2482) fixed the spec; the check itself was unchanged.
 - [ ] Two read-only role definitions: a researcher (Haiku, effort high) and a
       challenger (Sonnet, effort high). The rule is a different model: a
       researcher escalated to Sonnet gets Haiku challengers. Both post only
@@ -784,7 +784,7 @@ that needs no kore-vps run. The owner's only touch is the last item.
       the flag on as rendered output or an integration test, never a cluster; a
       live proof shows its recorded outcome; a decision links its brief; a
       docs-only change shows `kb-check` and states its diagram skip unless it
-      changes a structure or a flow. Profile selection merged in #2380. The docs-only profile is #2405.
+      changes a structure or a flow. Profile selection merged in #2380. The docs-only profile, a `kb-check` Run and a stated Diagram skip, merged (#2477, #2405).
 - [ ] A new `pr evidence` harness command makes the section locally for the head commit. It
       runs the commands the writer names (`--run`, repeatable) itself in a
       clean checkout of the head, refusing any that reaches a cluster or that
