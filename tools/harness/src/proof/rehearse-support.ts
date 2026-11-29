@@ -3,9 +3,10 @@ import { vi } from "vitest";
 import { runCommands } from "../evidence/index.js";
 import { readManifest, readOverlay, withFlagOn } from "../flag/index.js";
 import type { FileSystem, Runner, RunResult } from "../runtime/index.js";
+import { checkout, git, gitOut, uncheckout } from "./git-checkout.js";
 import { offlineRender } from "./offline-render.js";
 import type { RehearseRequest } from "./rehearse.js";
-import { compareRenders } from "./render-compare.js";
+import { recordVerdict, type Verdict } from "./rehearsal-outcome.js";
 
 export const ROOT = "/repo";
 export const HEAD = "0123456789abcdef0123456789abcdef01234567";
@@ -21,50 +22,34 @@ export const REQUEST: RehearseRequest = {
   root: ROOT,
   at: new Date("2026-11-29T10:00:00.000Z"),
 };
+/** The process environment a rehearsal is given; git's own module strips its GIT_* variables. */
+export const ENV = { PATH: "/usr/bin", GIT_DIR: "/real/repo/.git" };
 const OK: RunResult = { stdout: "", stderr: "", code: 0 };
 
 export interface Options {
   applies?: string[];
   status?: string;
   mainCode?: number;
-  /** The exit code of the link of kore's build; a non-zero one fails it. */
-  linkCode?: number;
 }
 
-/** The process environment a rehearsal is given; a git hook's GIT_* variables are in it, to be stripped. */
-export const ENV = { PATH: "/usr/bin", GIT_DIR: "/real/repo/.git" };
-
-/** A runner that answers git from the options, and every other command with success. Its mock is returned beside it. */
-export function runnerFor(options: Options = {}) {
-  const run = vi.fn<Runner["run"]>((command, args) => {
-    if (command === "ln") {
-      return Promise.resolve(
-        options.linkCode === undefined || options.linkCode === 0
-          ? OK
-          : { stdout: "", stderr: "ln: File exists", code: options.linkCode },
-      );
-    }
-    if (command !== "git") {
-      return Promise.resolve(OK);
-    }
-    const key = args.join(" ");
-    if (key === "rev-parse HEAD") {
-      return Promise.resolve({ ...OK, stdout: `${HEAD}\n` });
-    }
-    if (key === "rev-parse origin/main") {
-      return Promise.resolve(
-        options.mainCode === undefined || options.mainCode === 0
-          ? { ...OK, stdout: `${MAIN}\n` }
-          : { stdout: "", stderr: "unknown revision", code: options.mainCode },
-      );
-    }
-    if (key === "status --porcelain") {
-      return Promise.resolve({ ...OK, stdout: options.status ?? "" });
-    }
-    return Promise.resolve(OK);
-  });
-  const runner: Runner = { run };
-  return { run, runner };
+/** The verdict a passing rehearsal gets from the record writer. */
+export function passingVerdict(): Verdict {
+  return {
+    passed: true,
+    failures: [],
+    path: RECORD,
+    comparison: { identical: true },
+    record: {
+      flag: "flag-x",
+      head: HEAD,
+      tests: [],
+      offRenderIdentical: true,
+      offRenderScope: "charts",
+      offRenderNote: "The flag-off render comparison covers charts only.",
+      onRenderOk: true,
+      recordedAt: REQUEST.at.toISOString(),
+    },
+  };
 }
 
 /** A file system whose every method is a typed mock; the ones a spec asserts on are returned beside it. */
@@ -90,10 +75,26 @@ export function fsFor() {
   return { fs, exists, writeFile };
 }
 
-/** Each collaborator answers for a rehearsal that passes, unless a spec changes its answer. */
+/**
+ * Each collaborator answers for a rehearsal that passes, unless a spec changes its answer. The
+ * git and checkout helpers and the record writer are mocked modules: each has its own spec.
+ */
 export function arrange(options: Options = {}) {
-  const { run, runner } = runnerFor(options);
+  const runner: Runner = { run: vi.fn<Runner["run"]>() };
   const { fs, exists, writeFile } = fsFor();
+  vi.mocked(gitOut).mockImplementation((_deps, _root, args) =>
+    Promise.resolve(args[0] === "status" ? (options.status ?? "") : HEAD),
+  );
+  vi.mocked(git).mockImplementation(() =>
+    Promise.resolve(
+      options.mainCode === undefined || options.mainCode === 0
+        ? { ...OK, stdout: `${MAIN}\n` }
+        : { stdout: "", stderr: "unknown revision", code: options.mainCode },
+    ),
+  );
+  vi.mocked(checkout).mockResolvedValue(undefined);
+  vi.mocked(uncheckout).mockResolvedValue(undefined);
+  vi.mocked(recordVerdict).mockResolvedValue(passingVerdict());
   vi.mocked(readManifest).mockResolvedValue([
     {
       name: "flag-x",
@@ -119,6 +120,5 @@ export function arrange(options: Options = {}) {
     .mockResolvedValueOnce({ ok: true, text: "OFF\n" })
     .mockResolvedValueOnce({ ok: true, text: "ON\n" })
     .mockResolvedValueOnce({ ok: true, text: "MAIN\n" });
-  vi.mocked(compareRenders).mockReturnValue({ identical: true });
-  return { runner, fs, run, exists, writeFile, env: ENV };
+  return { runner, fs, exists, writeFile, env: ENV };
 }

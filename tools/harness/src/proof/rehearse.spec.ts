@@ -1,18 +1,19 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { runCommands } from "../evidence/index.js";
 import { withFlagOn } from "../flag/index.js";
+import { checkout, git, uncheckout } from "./git-checkout.js";
 import { offlineRender } from "./offline-render.js";
 import { rehearseFlag } from "./rehearse.js";
-import { buildRehearsalRecord } from "./rehearsal-record.js";
-import { compareRenders } from "./render-compare.js";
+import { recordVerdict } from "./rehearsal-outcome.js";
 import {
   arrange,
+  ENV,
   HEAD,
   HEAD_DIR,
-  KORE,
+  MAIN,
   MAIN_DIR,
   OVERLAY,
-  RECORD,
+  passingVerdict,
   REQUEST,
   ROOT,
 } from "./rehearse-support.js";
@@ -29,13 +30,16 @@ vi.mock("./offline-render.js", () => ({
   offlineRender: vi.fn(),
   RENDER_ENVIRONMENT: "local",
 }));
-vi.mock("./render-compare.js", () => ({ compareRenders: vi.fn() }));
-vi.mock("./rehearsal-record.js", () => ({
-  buildRehearsalRecord: vi.fn((input: Record<string, unknown>) => ({
-    flag: input["flag"],
-    head: input["head"],
-    onRenderOk: input["onRenderOk"],
-  })),
+vi.mock("./git-checkout.js", () => ({
+  checkout: vi.fn(),
+  uncheckout: vi.fn(),
+  git: vi.fn(),
+  gitOut: vi.fn(),
+  KORE_DIST: "tools/kore/dist",
+}));
+vi.mock("./rehearsal-outcome.js", () => ({
+  recordVerdict: vi.fn(),
+  EVIDENCE_DIRECTORY: ".kore/rehearsal",
 }));
 
 describe("rehearseFlag: a passing rehearsal", () => {
@@ -43,48 +47,61 @@ describe("rehearseFlag: a passing rehearsal", () => {
     vi.clearAllMocks();
   });
 
-  it("runs the tests in a checkout of the head, renders off and on, compares off with main, and passes", async () => {
+  it("checks out the head, runs the tests there, renders the head off and on, then renders main", async () => {
+    const { runner, fs, env } = arrange();
+    await rehearseFlag({ runner, fs, env }, REQUEST);
+
+    expect(checkout).toHaveBeenNthCalledWith(
+      1,
+      { runner, fs, env },
+      ROOT,
+      HEAD_DIR,
+      HEAD,
+      "head",
+    );
+    expect(runCommands).toHaveBeenCalledWith(runner, HEAD_DIR, REQUEST.tests);
+    expect(
+      vi.mocked(offlineRender).mock.calls.map(([, input]) => input.checkout),
+    ).toEqual([HEAD_DIR, HEAD_DIR, MAIN_DIR]);
+    expect(checkout).toHaveBeenNthCalledWith(
+      2,
+      { runner, fs, env },
+      ROOT,
+      MAIN_DIR,
+      MAIN,
+      "main",
+    );
+  });
+
+  it("hands the verdict the head, the tests, both renders and the time, and returns its result", async () => {
     const { runner, fs, env } = arrange();
     const result = await rehearseFlag({ runner, fs, env }, REQUEST);
 
+    expect(recordVerdict).toHaveBeenCalledWith(
+      fs,
+      ROOT,
+      expect.objectContaining({
+        flag: "flag-x",
+        head: HEAD,
+        runs: [expect.objectContaining({ code: 0 })],
+        off: "OFF\n",
+        main: "MAIN\n",
+        on: { ok: true, text: "ON\n" },
+        at: REQUEST.at,
+      }),
+    );
     expect(result.passed).toBe(true);
-    expect(result.failures).toEqual([]);
-    expect(runCommands).toHaveBeenCalledWith(runner, HEAD_DIR, REQUEST.tests);
-    expect(compareRenders).toHaveBeenCalledWith("OFF\n", "MAIN\n");
+    expect(result.path).toBe(passingVerdict().path);
   });
+});
 
-  it("writes the record at the end, tied to the head SHA, and names its path", async () => {
-    const { runner, fs, writeFile, env } = arrange();
-    const result = await rehearseFlag({ runner, fs, env }, REQUEST);
-
-    expect(result.path).toBe(RECORD);
-    expect(writeFile).toHaveBeenLastCalledWith(
-      RECORD,
-      expect.stringContaining(`"head": "${HEAD}"`),
-    );
-    expect(buildRehearsalRecord).toHaveBeenCalledWith(
-      expect.objectContaining({ head: HEAD, flag: "flag-x", onRenderOk: true }),
-    );
-  });
-
-  it("links this checkout's built kore into the head and main checkouts, since a chart's post-renderer runs kore from its checkout", async () => {
-    const { runner, fs, run, env } = arrange();
-    await rehearseFlag({ runner, fs, env }, REQUEST);
-
-    expect(run).toHaveBeenCalledWith(
-      "ln",
-      ["-s", `${ROOT}/tools/kore/dist`, `${HEAD_DIR}/tools/kore/dist`],
-      { cwd: ROOT },
-    );
-    expect(run).toHaveBeenCalledWith(
-      "ln",
-      ["-s", `${ROOT}/tools/kore/dist`, `${MAIN_DIR}/tools/kore/dist`],
-      { cwd: ROOT },
-    );
+describe("rehearseFlag: the flag, the checkouts and git", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
   });
 
   it("turns the flag on only in the head's checkout, never in the tracked overlay", async () => {
-    const { runner, fs, writeFile, env } = arrange();
+    const { runner, fs, env, writeFile } = arrange();
     await rehearseFlag({ runner, fs, env }, REQUEST);
 
     expect(withFlagOn).toHaveBeenCalledWith(expect.anything(), "flag-x");
@@ -98,46 +115,47 @@ describe("rehearseFlag: a passing rehearsal", () => {
     );
   });
 
-  it("removes the main checkout it made, and renders main from that checkout", async () => {
-    const { runner, fs, run, env } = arrange();
+  it("removes the head and main checkouts it made, through the checkout module", async () => {
+    const { runner, fs, env } = arrange();
     await rehearseFlag({ runner, fs, env }, REQUEST);
 
-    expect(offlineRender).toHaveBeenLastCalledWith(
-      { runner, fs },
-      expect.objectContaining({ checkout: MAIN_DIR, kore: KORE }),
+    expect(uncheckout).toHaveBeenCalledWith(
+      { runner, fs, env },
+      ROOT,
+      HEAD_DIR,
     );
-    expect(vi.mocked(run).mock.calls).toContainEqual([
-      "git",
-      ["worktree", "remove", "--force", MAIN_DIR],
-      expect.objectContaining({ cwd: ROOT }),
-    ]);
+    expect(uncheckout).toHaveBeenCalledWith(
+      { runner, fs, env },
+      ROOT,
+      MAIN_DIR,
+    );
+  });
+
+  it("gives git the process environment, and reads origin/main through it", async () => {
+    const { runner, fs, env } = arrange();
+    await rehearseFlag({ runner, fs, env }, REQUEST);
+
+    expect(git).toHaveBeenCalledWith(
+      expect.objectContaining({ env: ENV }),
+      ROOT,
+      ["rev-parse", "origin/main"],
+    );
   });
 });
 
-describe("rehearseFlag: parts that fail are named", () => {
+describe("rehearseFlag: the verdict's failures are its own", () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
-  it("names a test that exits non-zero, and fails the rehearsal", async () => {
+  it("reports the failures the verdict names, and passes only when the verdict does", async () => {
     const { runner, fs, env } = arrange();
-    vi.mocked(runCommands).mockResolvedValue([
-      { command: REQUEST.tests[0] ?? "", code: 1, output: "fail\n" },
-    ]);
-    const result = await rehearseFlag({ runner, fs, env }, REQUEST);
-
-    expect(result.passed).toBe(false);
-    expect(result.failures).toEqual([
-      "test 1 failed: npx vitest run src/x.spec.ts exited 1",
-    ]);
-  });
-
-  it("names a flag-off render that differs from main, with the object that differs", async () => {
-    const { runner, fs, env } = arrange();
-    vi.mocked(compareRenders).mockReturnValue({
-      identical: false,
-      change: "changed",
-      object: { kind: "ConfigMap", namespace: "kore", name: "app" },
+    vi.mocked(recordVerdict).mockResolvedValue({
+      ...passingVerdict(),
+      passed: false,
+      failures: [
+        "flag-off render differs from main: ConfigMap kore/app is changed",
+      ],
     });
     const result = await rehearseFlag({ runner, fs, env }, REQUEST);
 
@@ -146,8 +164,30 @@ describe("rehearseFlag: parts that fail are named", () => {
       "flag-off render differs from main: ConfigMap kore/app is changed",
     ]);
   });
+});
 
-  it("names a flag-on render that fails, and records it as not ok", async () => {
+describe("rehearseFlag: the failures and the cleanup after them", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("hands the verdict a test that exits non-zero, so the verdict names it", async () => {
+    const { runner, fs, env } = arrange();
+    vi.mocked(runCommands).mockResolvedValue([
+      { command: REQUEST.tests[0] ?? "", code: 1, output: "fail\n" },
+    ]);
+    await rehearseFlag({ runner, fs, env }, REQUEST);
+
+    expect(recordVerdict).toHaveBeenCalledWith(
+      fs,
+      ROOT,
+      expect.objectContaining({
+        runs: [expect.objectContaining({ code: 1 })],
+      }),
+    );
+  });
+
+  it("hands the verdict a flag-on render that failed, and returns it beside the verdict", async () => {
     const { runner, fs, env } = arrange();
     vi.mocked(offlineRender)
       .mockReset()
@@ -156,24 +196,48 @@ describe("rehearseFlag: parts that fail are named", () => {
       .mockResolvedValueOnce({ ok: true, text: "MAIN\n" });
     const result = await rehearseFlag({ runner, fs, env }, REQUEST);
 
-    expect(result.passed).toBe(false);
-    expect(result.failures).toEqual([
-      "flag-on render failed: kore exited 1: boom",
-    ]);
-    expect(buildRehearsalRecord).toHaveBeenCalledWith(
-      expect.objectContaining({ onRenderOk: false }),
+    expect(recordVerdict).toHaveBeenCalledWith(
+      fs,
+      ROOT,
+      expect.objectContaining({
+        on: { ok: false, reason: "kore exited 1: boom" },
+      }),
     );
+    expect(result.onRender).toEqual({
+      ok: false,
+      reason: "kore exited 1: boom",
+    });
   });
 
-  it("writes no record when the flag-off render at head fails, since nothing was compared", async () => {
-    const { runner, fs, writeFile, env } = arrange();
+  it("removes the head checkout and records nothing when the flag-off render at head fails", async () => {
+    const { runner, fs, env } = arrange();
     vi.mocked(offlineRender)
       .mockReset()
-      .mockResolvedValueOnce({ ok: false, reason: "kore exited 1: helm" });
+      .mockResolvedValueOnce({ ok: false, reason: "kore exited 1: helm" })
+      .mockResolvedValueOnce({ ok: true, text: "ON\n" });
 
     await expect(rehearseFlag({ runner, fs, env }, REQUEST)).rejects.toThrow(
       /flag-off render at head .* Nothing was recorded/,
     );
-    expect(writeFile).not.toHaveBeenCalledWith(RECORD, expect.anything());
+    expect(recordVerdict).not.toHaveBeenCalled();
+    expect(uncheckout).toHaveBeenCalledWith(
+      { runner, fs, env },
+      ROOT,
+      HEAD_DIR,
+    );
+  });
+
+  it("records nothing when main's render fails, since there is nothing to compare with", async () => {
+    const { runner, fs, env } = arrange();
+    vi.mocked(offlineRender)
+      .mockReset()
+      .mockResolvedValueOnce({ ok: true, text: "OFF\n" })
+      .mockResolvedValueOnce({ ok: true, text: "ON\n" })
+      .mockResolvedValueOnce({ ok: false, reason: "kore exited 1: helm" });
+
+    await expect(rehearseFlag({ runner, fs, env }, REQUEST)).rejects.toThrow(
+      /render of main .* Nothing was recorded/,
+    );
+    expect(recordVerdict).not.toHaveBeenCalled();
   });
 });
