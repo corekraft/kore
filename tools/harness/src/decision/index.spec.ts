@@ -28,10 +28,16 @@ describe("the decision barrel", () => {
       "DecisionError",
       "RESERVED_CATEGORIES",
       "askOwner",
+      "briefDigest",
       "classify",
       "decisionFlagOn",
       "makeDecision",
       "openOwnerQuestions",
+      "parseVerdict",
+      "parseWriterMarker",
+      "renderBrief",
+      "renderVerdict",
+      "renderWriterMarker",
       "reservedCategory",
     ]);
   });
