@@ -18,6 +18,8 @@ const issue = (number: number, extra: Partial<PlanIssue> = {}): PlanIssue => ({
   state: "OPEN",
   labels: ["placed"],
   blockedBy: [],
+  body: "",
+  subIssues: 0,
   ...extra,
 });
 

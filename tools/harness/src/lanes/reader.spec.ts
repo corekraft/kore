@@ -29,8 +29,17 @@ const ISSUES = JSON.stringify([
     title: "open one",
     state: "OPEN",
     labels: [{ name: "plan18-graph" }],
+    body: "The ticket.",
+    subIssuesSummary: { total: 0 },
   },
-  { number: 2, title: "done", state: "CLOSED", labels: [] },
+  {
+    number: 2,
+    title: "done",
+    state: "CLOSED",
+    labels: [],
+    body: null,
+    subIssuesSummary: { total: 3 },
+  },
 ]);
 const PRS = JSON.stringify([
   {
@@ -79,6 +88,8 @@ describe("reading GitHub and bd into the planner's input", () => {
           title: "open one",
           state: "OPEN",
           labels: ["plan18-graph"],
+          body: "The ticket.",
+          subIssues: 0,
           blockedBy: [{ number: 2, state: "CLOSED" }],
         },
         {
@@ -86,6 +97,8 @@ describe("reading GitHub and bd into the planner's input", () => {
           title: "done",
           state: "CLOSED",
           labels: [],
+          body: "",
+          subIssues: 3,
           blockedBy: [],
         },
       ],
@@ -116,7 +129,7 @@ describe("reading GitHub and bd into the planner's input", () => {
     await readLanesInput(runner, "/repo", DB);
     const calls = run.mock.calls.map(([, args]) => args.join(" "));
     expect(calls).toContain(
-      "issue list --state all --limit 5000 --json number,title,state,labels",
+      "issue list --state all --limit 5000 --json number,title,state,labels,body,subIssuesSummary",
     );
     expect(calls).toContain(
       "pr list --state all --limit 5000 --json number,title,state,body,labels,mergeStateStatus",
@@ -147,6 +160,8 @@ describe("reading many open issues", () => {
             title: "open",
             state: "OPEN",
             labels: [],
+            body: "",
+            subIssuesSummary: { total: 0 },
           })),
         ),
       },
@@ -231,6 +246,22 @@ describe("reading in the checkout, and failing closed", () => {
       /gh returned an issue with no number.*the reader must be updated/,
     );
     await expect(attempt).rejects.not.toThrow(/rerun/);
+  });
+});
+
+describe("reading the fields the selection reads", () => {
+  it("stops the sync when gh returns an issue with no sub-issue total, since guessing none would place a parent", async () => {
+    const { runner } = runnerAnswering({
+      ...FULL,
+      "gh issue list": {
+        stdout: JSON.stringify([
+          { number: 4, title: "x", state: "OPEN", labels: [], body: "" },
+        ]),
+      },
+    });
+    await expect(readLanesInput(runner, "/repo", DB)).rejects.toThrow(
+      /issue #4 with no sub-issue total.*the reader must be updated/,
+    );
   });
 });
 
