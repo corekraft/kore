@@ -42,11 +42,12 @@ describe("the planning domains", () => {
     expect(planning.capability).toBe(fakes.capabilityCommands);
   });
 
-  it("names exactly the three planning domains", () => {
+  it("names exactly the four planning domains", () => {
     expect(Object.keys(planning).sort()).toEqual([
       "capability",
       "lanes",
       "plan",
+      "products",
     ]);
   });
 });

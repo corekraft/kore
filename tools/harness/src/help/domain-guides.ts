@@ -141,4 +141,10 @@ export const domainGuides: Record<DomainName, DomainGuide> = {
     flow: "Run capability status to read each capability's status against its evidence, capability status --check in a check that fails on any difference, and capability status --write to rewrite the status tokens that differ.",
     seeAlso: ["flag audit"],
   },
+  products: {
+    purpose:
+      "Gives each open issue named in the product table of docs/domains/context-map.md exactly one product-<slug> label (plan 18 Step 4, ADR 0193), so each product lane sees its whole backlog.",
+    flow: "Run products apply --repo <owner/name> --dry-run to read the labels it would create and the issue edits it would make, then products apply to make them; a rerun changes nothing once the labels are in place, and --override <issue>=<slug> re-applies a researcher's correction.",
+    seeAlso: ["lanes sync"],
+  },
 };

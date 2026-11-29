@@ -149,6 +149,10 @@
             "message": "import from the plan barrel (plan/index.js), not one of its files"
           },
           {
+            "group": ["**/products/**", "!**/products/index.js"],
+            "message": "import from the products barrel (products/index.js), not one of its files"
+          },
+          {
             "group": ["**/proof/**", "!**/proof/index.js"],
             "message": "import from the proof barrel (proof/index.js), not one of its files"
           },
@@ -306,6 +310,10 @@
               {
                 "group": ["**/plan/**", "!**/plan/index.js"],
                 "message": "import from the plan barrel (plan/index.js), not one of its files"
+              },
+              {
+                "group": ["**/products/**", "!**/products/index.js"],
+                "message": "import from the products barrel (products/index.js), not one of its files"
               },
               {
                 "group": ["**/proof/**", "!**/proof/index.js"],

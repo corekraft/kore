@@ -8,6 +8,7 @@ import {
   type BdWrite,
 } from "../lanes/index.js";
 import type { Command, CommandContext } from "../runtime/index.js";
+import { graphReportOf, renderGraph } from "./lanes-graph.js";
 import { syncHelp } from "./lanes-help.js";
 
 const FAILED = 1;
@@ -36,6 +37,29 @@ function printDatabase({ deps, json }: CommandContext, database: string): void {
   deps.stdout(`bd database: ${database}\n`);
 }
 
+/** The writes an applied run made, once they all land: one JSON array under --json, else "no writes" when there were none. */
+function printApplied({ deps, json }: CommandContext, writes: BdWrite[]): void {
+  if (json) {
+    deps.stdout(`${JSON.stringify(writes)}\n`);
+  } else if (writes.length === 0) {
+    deps.stdout("no writes\n");
+  }
+}
+
+/**
+ * The whole-graph report every pass ends with (#2202): its text on stdout, or under --json one JSON
+ * object on stderr, so stdout stays the one JSON array of writes. It never changes the exit code.
+ */
+async function printGraph(context: CommandContext): Promise<void> {
+  const { deps, json } = context;
+  const report = await graphReportOf(context);
+  if (json) {
+    deps.stderr(`${JSON.stringify({ graph: report })}\n`);
+    return;
+  }
+  deps.stdout(renderGraph(report));
+}
+
 async function runSync(context: CommandContext): Promise<number> {
   const { deps, json } = context;
   const root = await deps.root();
@@ -45,18 +69,15 @@ async function runSync(context: CommandContext): Promise<number> {
   const writes = planSync(await readLanesInput(deps.runner, root, database));
   if (context.options["dry-run"] === true) {
     printWrites(context, writes);
-    return 0;
+  } else {
+    await applyWrites(deps.runner, root, database, writes, (write) => {
+      if (!json) {
+        deps.stdout(`${describeWrite(write)}\n`);
+      }
+    });
+    printApplied(context, writes);
   }
-  await applyWrites(deps.runner, root, database, writes, (write) => {
-    if (!json) {
-      deps.stdout(`${describeWrite(write)}\n`);
-    }
-  });
-  if (json) {
-    deps.stdout(`${JSON.stringify(writes)}\n`);
-  } else if (writes.length === 0) {
-    deps.stdout("no writes\n");
-  }
+  await printGraph(context);
   return 0;
 }
 
