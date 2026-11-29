@@ -176,7 +176,7 @@ export const pollGithubHelp: CommandHelp = {
   effects: {
     kind: "mutates",
     detail:
-      "reads issues, pull requests, workflow runs, commits and the owner's events through gh, and appends the new events to the ledger, which is append-only and written only here. It holds a lock file beside the ledger while it runs. After each poll that succeeds it writes the time it finished to a freshness stamp beside the ledger (ledger.jsonl.polled), which a session start reads under the poll-schedule flag. It writes nothing on GitHub.",
+      "reads issues, pull requests, workflow runs, commits and the owner's events through gh, and appends the new events to the ledger, which is append-only and written only here. It holds a lock file beside the ledger while it runs. After each poll under --every that succeeds it writes the time it finished to a freshness stamp beside the ledger (ledger.jsonl.polled), which a session start reads under the poll-schedule flag; a one-shot poll writes no stamp (#2459). It writes nothing on GitHub.",
   },
   seeAlso: ["ledger list", "harness wait"],
 };

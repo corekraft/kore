@@ -1243,11 +1243,11 @@ reviewer login with a line `Expand proof: #<number>` for that PR. The expand
 PR must merge before the contract's head commit. Without all three, the
 precheck refuses and says what to add.
 
-A listing too long to page through (200 runs or PRs, or 300 comments, events or
-commits) fails the poll instead of recording part of it: pass a since time to bound
-a first poll. Later polls start a day before the latest recorded signal, and
-the since time can only reach back past that, never later, so it cannot step over a
-failed run.
+A listing too long to page through (200 PRs, 300 comments, events or commits, or
+1000 workflow runs per workflow, the most GitHub lists for one filtered listing) fails
+the poll instead of recording part of it: pass a since time to bound a first poll.
+Later polls start a day before the latest recorded signal, and the since time can only
+reach back past that, never later, so it cannot step over a failed run.
 Each rate is `null`, never zero, when nothing was measured, and each counts only
 events inside the since and until bounds. Only counts, conclusions and times are
 stored, never a title, body or login.
