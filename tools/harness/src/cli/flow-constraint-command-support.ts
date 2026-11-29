@@ -1,6 +1,11 @@
 // Fixtures shared by the flow constraint command's specs: a command context with its output captured, a ledger, and the constraints constraintOf returns. A support file is not a unit, so it has no spec of its own (ADR 0098).
 import { vi } from "vitest";
-import type { Constraint, FlowLimits, WaitRow } from "../flow/index.js";
+import type {
+  Constraint,
+  ConstraintShares,
+  FlowLimits,
+  WaitRow,
+} from "../flow/index.js";
 import type { LedgerEvent } from "../ledger/index.js";
 import { contextWith, fakeLedger } from "./command-support.js";
 import { openLedger } from "./ledger-commands.js";
@@ -19,6 +24,21 @@ export const LIMITS: FlowLimits = {
   darkUnprovenFlags: { count: 0, limit: 6, binds: false, flags: [] },
   proofCapacity: { proofsInWindow: 0, perWeek: null },
   provisional: true,
+};
+
+/** The send-back share and host load every constraint carries in these specs: nothing merged and no host sample in range. */
+export const SHARES: ConstraintShares = {
+  sendBacksPerMergedChange: {
+    trailingDays: 7,
+    minMergedChanges: 5,
+    current: { status: "insufficient merged changes", merged: 0, needed: 5 },
+    trailingAverage: {
+      status: "insufficient merged changes",
+      merged: 0,
+      needed: 5,
+    },
+  },
+  hostPressure: { trailingDays: 7, samples: 0, levels: [] },
 };
 
 /** A ledger event that the command hands on to constraintOf, unread. */
@@ -92,6 +112,7 @@ export function ownerConstraint(): Constraint {
     rows: [owner, slot],
     largest: owner,
     limits: LIMITS,
+    ...SHARES,
   };
 }
 
@@ -123,5 +144,6 @@ export function proofConstraint(): Constraint {
     rows: [owner, slot, kore, local],
     largest: local,
     limits: LIMITS,
+    ...SHARES,
   };
 }

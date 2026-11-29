@@ -5,6 +5,7 @@ import {
   ASOF,
   LIMITS,
   OWNER_EVENTS,
+  SHARES,
   SINCE,
   contextOf,
   ledgerWith,
@@ -22,6 +23,12 @@ vi.mock("./flow-constraint-limit-reads.js", () => ({
 }));
 vi.mock("./flow-constraint-limits-text.js", () => ({
   limitLines: vi.fn(() => []),
+}));
+vi.mock("./flow-constraint-shares-text.js", () => ({
+  shareLines: vi.fn(() => []),
+}));
+vi.mock("./flow-commands.js", () => ({
+  loadCost: vi.fn(() => Promise.resolve({ cost: {} })),
 }));
 vi.mock("../flow/index.js", () => ({ constraintOf: vi.fn() }));
 
@@ -72,6 +79,8 @@ describe("flow constraint: --json gives the same figures (#2166)", () => {
       ],
       largest: { wait: "owner-decision", totalSeconds: 10800 },
       limits: LIMITS,
+      sendBacksPerMergedChange: SHARES.sendBacksPerMergedChange,
+      hostPressure: SHARES.hostPressure,
       skippedLines: 0,
     });
   });
@@ -87,6 +96,7 @@ describe("flow constraint: --json gives the same figures (#2166)", () => {
       proofs: [],
       pulls: [],
       flags: [],
+      cost: {},
       asOf: new Date(ASOF),
       since: new Date(SINCE),
     });

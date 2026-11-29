@@ -22,6 +22,12 @@ vi.mock("./flow-constraint-limit-reads.js", () => ({
 vi.mock("./flow-constraint-limits-text.js", () => ({
   limitLines: vi.fn(() => []),
 }));
+vi.mock("./flow-constraint-shares-text.js", () => ({
+  shareLines: vi.fn(() => []),
+}));
+vi.mock("./flow-commands.js", () => ({
+  loadCost: vi.fn(() => Promise.resolve({ cost: {} })),
+}));
 vi.mock("../flow/index.js", () => ({ constraintOf: vi.fn() }));
 
 const run = (context: ReturnType<typeof contextOf>["context"]) =>
