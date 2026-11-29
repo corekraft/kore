@@ -5,6 +5,7 @@ export { followTerminals, type FollowEnd } from "./terminal-follow.js";
 export { lastReadings, planTerminals } from "./terminal-watch.js";
 export { hasOpenBackground } from "./background.js";
 export { hasOpenQuestion } from "./open-question.js";
+export { classifyDecisionReply, type DecisionReply } from "./decision-reply.js";
 export {
   firstIdeaStateChange,
   ideaStates,
