@@ -16,6 +16,7 @@ describe("the ledger barrel", () => {
   it("exposes the domain's public names, and no file's internals", () => {
     expect(Object.keys(barrel).sort()).toEqual([
       "APPROVED_MARKER",
+      "BudgetSpent",
       "COMMAND_OWNED_KINDS",
       "DECISION_ROUTE_SIGNALS",
       "DEFAULT_LEDGER",
@@ -42,10 +43,12 @@ describe("the ledger barrel", () => {
       "parseCharts",
       "parseEvent",
       "planTerminals",
+      "pollBudget",
       "pollEvery",
       "pollGithub",
       "pollSignals",
       "readSharedPollStamp",
+      "underReserve",
       "writePollStamp",
     ]);
   });
