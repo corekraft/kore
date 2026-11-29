@@ -4,6 +4,9 @@
  * network. `graph-check`, `lanes-ready` and the trial measurement all read it.
  */
 
+/** The issues cannot form a graph: the message names the issue and what to fix. Only buildWorkGraph's expected refusals are this class. */
+export class GraphBuildError extends Error {}
+
 export const SHAPES = [
   "decision",
   "contract",
@@ -25,6 +28,10 @@ export interface IssueInput {
   readonly body: string;
   /** The numbers of the issues this one is blocked by (GitHub blocked-by links). */
   readonly blockedBy: readonly number[];
+  /** The logins assigned to the issue, when the caller read them from GitHub. */
+  readonly assignees?: readonly string[];
+  /** When the issue was created, as GitHub reports it (ISO 8601), when the caller read it. */
+  readonly createdAt?: string;
 }
 
 export interface GraphNode {
@@ -62,7 +69,7 @@ export function buildWorkGraph(issues: readonly IssueInput[]): WorkGraph {
   const nodes = new Map<number, GraphNode>();
   for (const issue of issues) {
     if (nodes.has(issue.number)) {
-      throw new Error(
+      throw new GraphBuildError(
         `Issue #${issue.number} is listed twice, so the graph cannot tell the two apart. List each issue once.`,
       );
     }
@@ -74,7 +81,7 @@ export function buildWorkGraph(issues: readonly IssueInput[]): WorkGraph {
     const hotFile = issue.labels.includes(HOT_FILE_LABEL);
     for (const blocker of new Set(issue.blockedBy)) {
       if (!nodes.has(blocker)) {
-        throw new Error(
+        throw new GraphBuildError(
           `Issue #${issue.number} is blocked by #${blocker}, which is not in the issue list. Read #${blocker} too, open or closed, and build the graph again.`,
         );
       }
@@ -103,7 +110,7 @@ function nodeOf(issue: IssueInput): GraphNode {
 function shapeOf(issue: IssueInput): Shape | undefined {
   const labels = issue.labels.filter((label) => label.startsWith(SHAPE_PREFIX));
   if (labels.length > 1) {
-    throw new Error(
+    throw new GraphBuildError(
       `Issue #${issue.number} carries ${labels.length} shape labels (${labels.join(", ")}). Keep exactly one.`,
     );
   }
@@ -113,7 +120,7 @@ function shapeOf(issue: IssueInput): Shape | undefined {
   }
   const value = label.slice(SHAPE_PREFIX.length);
   if (!isShape(value)) {
-    throw new Error(
+    throw new GraphBuildError(
       `Issue #${issue.number} carries the label ${label}, which is not a shape. Use one of: ${SHAPES.map((s) => SHAPE_PREFIX + s).join(", ")}.`,
     );
   }
@@ -131,7 +138,7 @@ function productOf(issue: IssueInput): string | undefined {
     label.startsWith(PRODUCT_PREFIX),
   );
   if (labels.length > 1) {
-    throw new Error(
+    throw new GraphBuildError(
       `Issue #${issue.number} carries ${labels.length} product labels (${labels.join(", ")}). Keep exactly one.`,
     );
   }

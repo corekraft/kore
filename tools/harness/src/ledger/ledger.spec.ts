@@ -179,6 +179,22 @@ describe("Ledger.list across a kind added later", () => {
   });
 });
 
+describe("Ledger.list across a readiness kind added later", () => {
+  it("skips an issue.ready line that a reader predating the kind refuses, and keeps the rest", async () => {
+    const { fs, ledger } = setup();
+    fileOf(fs, '{"id":"r1","kind":"issue.ready"}\n{"id":"e1"}\n');
+    vi.mocked(parseEvent).mockImplementation((value) =>
+      (value as { kind?: string }).kind === "issue.ready"
+        ? { ok: false, field: "kind", message: "unknown kind" }
+        : { ok: true, event: value as never },
+    );
+    expect(await ledger.list({})).toEqual({
+      events: [{ id: "e1" }],
+      skipped: 1,
+    });
+  });
+});
+
 describe("Ledger.list filters", () => {
   const events = [
     stored("e1", { session: "s1" }),

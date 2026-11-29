@@ -26,10 +26,13 @@ describe("flow barrel", () => {
         "REPORT_VERSION",
         "STAGES",
         "buildReport",
+        "capabilityRung",
         "flowMetricNames",
         "ownerDecisionWaits",
         "parseHarnessConfig",
         "promptStepOf",
+        "proofActivationWaits",
+        "slotWaits",
       ].sort(),
     );
   });

@@ -1,5 +1,6 @@
 export { planActive, readActivePlans, type ActivePlan } from "./active.js";
 export {
+  GraphBuildError,
   buildWorkGraph,
   type EdgeKind,
   type GraphEdge,
@@ -9,6 +10,11 @@ export {
   type Shape,
   type WorkGraph,
 } from "./graph.js";
+export {
+  GraphReadError,
+  readGraphIssues,
+  type GraphSelection,
+} from "./graph-gh.js";
 export { planNext } from "./next.js";
 export { planTick } from "./tick.js";
 export { readPlans } from "./store.js";

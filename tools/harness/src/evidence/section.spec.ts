@@ -1,6 +1,13 @@
+import { createHash } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { inlineCode, renderOutput } from "./output.js";
-import { hasDeclaration, renderSection, spliceSection } from "./section.js";
+import {
+  digestOf,
+  hasDeclaration,
+  renderSection,
+  sectionIn,
+  spliceSection,
+} from "./section.js";
 
 vi.mock("./output.js", () => ({
   inlineCode: vi.fn(),
@@ -9,7 +16,7 @@ vi.mock("./output.js", () => ({
 
 const HEAD = "0123456789abcdef0123456789abcdef01234567";
 const SKIPS =
-  "### Diagram\n\nSkipped: harness pr evidence does not draw the diagram yet (ADR 0195).\n\n### Proof\n\nSkipped: harness pr evidence does not write the proof yet (ADR 0195).\n";
+  "### Diagram\n\nSkipped: harness pr evidence does not draw the diagram yet (ADR 0195).\n\n### Proof\n\nSkipped: no `--test` was given, so harness pr evidence ran no test at the merge base (ADR 0195).\n";
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -49,6 +56,85 @@ describe("renderSection writes the Evidence section of a pull request", () => {
   });
 });
 
+describe("renderSection writes the Proof part from the named tests at the merge base", () => {
+  const BASE = "fedcba9876543210fedcba9876543210fedcba98";
+  const RUN = { command: "npm test", code: 0, output: "ok\n" };
+  const DIAGRAM =
+    "### Diagram\n\nSkipped: harness pr evidence does not draw the diagram yet (ADR 0195).\n\n";
+
+  it("shows the test files applied, and each named test's verdict and output in place of the skip", () => {
+    expect(
+      renderSection({
+        head: HEAD,
+        runs: [RUN],
+        proof: {
+          base: BASE,
+          applied: ["src/a.spec.ts"],
+          runs: [
+            {
+              command: "npx vitest run a",
+              code: 1,
+              output: "AssertionError\n",
+              verdict: "proves",
+            },
+            {
+              command: "npx vitest run b",
+              code: 0,
+              output: "passes\n",
+              verdict: "passes",
+            },
+            {
+              command: "npx vitest run c",
+              code: 1,
+              output: "Cannot find module\n",
+              verdict: "not-enough",
+            },
+          ],
+        },
+      }),
+    ).toBe(
+      `## Evidence\n\nHead: <code ${HEAD}>\n\n### Run\n\n<code npm test> exits 0\n\n<output ok\n>\n\n${DIAGRAM}### Proof\n\nTest files applied at the merge base <code ${BASE}>: <code src/a.spec.ts>.\n\n<code npx vitest run a> exits 1 at the merge base <code ${BASE}>, so it proves the change.\n\n<output AssertionError\n>\n\n<code npx vitest run b> exits 0 at the merge base <code ${BASE}>, so it does not prove the change.\n\n<output passes\n>\n\n<code npx vitest run c> exits 1 at the merge base <code ${BASE}> only on a missing import or module, which is not enough to prove the change.\n\n<output Cannot find module\n>\n`,
+    );
+  });
+
+  it("says no test file changed when none is applied, so each test ran unchanged", () => {
+    expect(
+      renderSection({
+        head: HEAD,
+        runs: [RUN],
+        proof: { base: BASE, applied: [], runs: [] },
+      }),
+    ).toBe(
+      `## Evidence\n\nHead: <code ${HEAD}>\n\n### Run\n\n<code npm test> exits 0\n\n<output ok\n>\n\n${DIAGRAM}### Proof\n\nNo test file changed, so each named test runs unchanged at the merge base <code ${BASE}>.\n`,
+    );
+  });
+});
+
+describe("renderSection says a named test that matched no test does not prove the change", () => {
+  it("says the test matched no test, and shows its output, in place of a proof", () => {
+    expect(
+      renderSection({
+        head: HEAD,
+        runs: [{ command: "npm test", code: 0, output: "ok\n" }],
+        proof: {
+          base: "fedcba9876543210fedcba9876543210fedcba98",
+          applied: [],
+          runs: [
+            {
+              command: "npx vitest run typo",
+              code: 1,
+              output: "No test files found, exiting with code 1\n",
+              verdict: "no-match",
+            },
+          ],
+        },
+      }),
+    ).toBe(
+      `## Evidence\n\nHead: <code ${HEAD}>\n\n### Run\n\n<code npm test> exits 0\n\n<output ok\n>\n\n### Diagram\n\nSkipped: harness pr evidence does not draw the diagram yet (ADR 0195).\n\n### Proof\n\nNo test file changed, so each named test runs unchanged at the merge base <code fedcba9876543210fedcba9876543210fedcba98>.\n\n<code npx vitest run typo> exits 1 at the merge base <code fedcba9876543210fedcba9876543210fedcba98> and matched no test, so it does not prove the change.\n\n<output No test files found, exiting with code 1\n>\n`,
+    );
+  });
+});
+
 describe("hasDeclaration reads whether a body carries a Safety pattern line", () => {
   it("finds a Safety pattern line anywhere in the body", () => {
     expect(
@@ -62,6 +148,25 @@ describe("hasDeclaration reads whether a body carries a Safety pattern line", ()
 });
 
 const SECTION = "## Evidence\n\nHead: `abc`\n\n### Run\n\nran\n";
+
+describe("digestOf names a section by exactly the text the body holds", () => {
+  it("is the same for the same section text, every time", () => {
+    expect(digestOf(SECTION)).toBe(digestOf(SECTION));
+  });
+
+  it("changes when one character of the section changes", () => {
+    expect(digestOf(SECTION)).not.toBe(
+      digestOf(SECTION.replace("ran", "ran!")),
+    );
+  });
+
+  it("is a sha256 of the section's lines without the final newline the splice drops", () => {
+    const text = SECTION.slice(0, -1);
+    expect(digestOf(SECTION)).toBe(
+      `sha256:${createHash("sha256").update(text, "utf8").digest("hex")}`,
+    );
+  });
+});
 
 describe("spliceSection places the section before the declaration", () => {
   it("keeps the Safety pattern line last, after the section", () => {
@@ -88,5 +193,56 @@ describe("spliceSection places the section before the declaration", () => {
     expect(spliceSection("Summary only.\n", SECTION)).toEqual({
       error: expect.stringContaining("no Safety pattern line"),
     });
+  });
+});
+
+describe("sectionIn reads the Evidence section a body holds, as spliceSection wrote it", () => {
+  it("reads back exactly the section text, so its digest is the digest the status carries", () => {
+    const body = spliceSection(
+      "Summary.\n\nRefs #5\nSafety pattern: no-behaviour-change\n",
+      SECTION,
+    );
+    if (!("body" in body)) {
+      throw new Error("expected a body");
+    }
+    const read = sectionIn(body.body);
+    expect(read).toBe(SECTION.slice(0, -1));
+    expect(digestOf(read ?? "")).toBe(digestOf(SECTION));
+  });
+
+  it("ends the section before the declaration, so a Refs line above the Safety line is not read into it", () => {
+    const body =
+      "## Evidence\n\nHead: `abc`\n\nSkipped: none.\n\nRefs #5\nSafety pattern: no-behaviour-change\n";
+    expect(sectionIn(body)).toBe(
+      "## Evidence\n\nHead: `abc`\n\nSkipped: none.",
+    );
+  });
+
+  it("reads a body with CRLF line endings the way it reads one with LF", () => {
+    const lf =
+      "Summary.\n\n## Evidence\n\nHead: `abc`\n\nRefs #5\nSafety pattern: x\n";
+    expect(sectionIn(lf.replace(/\n/g, "\r\n"))).toBe(sectionIn(lf));
+  });
+
+  it("changes the digest once a line of the section is edited after the write", () => {
+    const body = spliceSection(
+      "Summary.\n\nSafety pattern: no-behaviour-change\n",
+      SECTION,
+    );
+    if (!("body" in body)) {
+      throw new Error("expected a body");
+    }
+    const edited = body.body.replace("ran", "ran again");
+    expect(digestOf(sectionIn(edited) ?? "")).not.toBe(digestOf(SECTION));
+  });
+
+  it("is undefined when the body holds no Evidence section", () => {
+    expect(
+      sectionIn("Summary.\n\nRefs #5\nSafety pattern: no-behaviour-change\n"),
+    ).toBeUndefined();
+  });
+
+  it("is undefined when the body has no Safety pattern line, so there is no declaration to read it before", () => {
+    expect(sectionIn("## Evidence\n\nHead: `abc`\n")).toBeUndefined();
   });
 });

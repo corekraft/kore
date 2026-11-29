@@ -92,7 +92,7 @@ export const domainGuides: Record<DomainName, DomainGuide> = {
   pr: {
     purpose:
       "Opens a pull request with its declared safety pattern, reads its checks, and says what its writer must fix for the judge's precheck.",
-    flow: "Run pr open to open a PR, pr checks --wait to follow its checks, and pr check to list the failures its writer owns to fix.",
+    flow: "Run pr open with --run to open a PR and write its Evidence section and kore/evidence status, pr checks --wait to follow its checks, and pr check to list the failures its writer owns to fix.",
   },
   ledger: {
     purpose:
@@ -108,7 +108,7 @@ export const domainGuides: Record<DomainName, DomainGuide> = {
   queue: {
     purpose:
       "The work queue: approved ideas and pending judge send-backs, and the escalation that relaunches a writer on a stronger model.",
-    flow: "Run queue next to list what to work on, oldest first (the whole ticket frontier behind tick-ticket-queue); queue escalate --check to count a PR's send-backs and name the writer model; queue escalate to record the escalation at two send-backs.",
+    flow: "Run queue next to list what to work on, oldest first (the whole ticket frontier behind tick-ticket-queue); queue escalate --check to count a PR's send-backs and name the writer model; queue escalate to record the escalation at two send-backs; queue lanes-ready <lane> to list a lane's ready items in priority order.",
   },
   retro: {
     purpose:
@@ -129,5 +129,10 @@ export const domainGuides: Record<DomainName, DomainGuide> = {
     purpose:
       "Applies ready-for-agent to a harness idea whose change is reversible and whose metric has history, and leaves any other for a person.",
     flow: "Run approve --idea for an idea to get its verdict; with the automatic-approval flag off it writes nothing and only reports the verdict.",
+  },
+  lanes: {
+    purpose:
+      "Mirrors GitHub's open issues and pull requests into bd for the plan 18 lanes: creates the missing items, adds the missing blocks edges and closes what GitHub has closed.",
+    flow: "Run lanes sync --dry-run to read the bd writes it would make, then lanes sync to apply them; sync only adds and closes, so a rerun after a failed write is safe.",
   },
 };

@@ -1,0 +1,53 @@
+import type { CommandHelp } from "../runtime/index.js";
+
+/** The help record of `lanes sync`; the command reads it from here, so the usage text and the code stay in step. */
+export const syncHelp: CommandHelp = {
+  purpose:
+    "Mirrors GitHub's open issues and pull requests into bd for the plan 18 lanes: creates the items bd lacks, adds the blocks edges that are missing, and closes the bd items whose GitHub issue or PR has closed. It only adds and closes; it never reopens, deletes, reprioritises or relabels an item.",
+  when: "Before applying a sync, run it with --dry-run to read the bd writes it would make; run it without --dry-run once they look right.",
+  whenNot:
+    "To see what is ready to work on, use the queue commands. It syncs the database bd where names for this checkout; to sync another, point BEADS_DIR at it first.",
+  flags: {
+    "dry-run":
+      "Prints the bd writes the sync would make, one line each, and sends nothing to bd. With --json, prints the same writes as one JSON array instead of lines.",
+  },
+  examples: [
+    {
+      command: "harness lanes sync --dry-run",
+      shows:
+        "a bd database line naming the database read, then the creates, blocks edges and closes the sync would make, one line each, or no writes when bd already matches GitHub",
+    },
+    {
+      command: "harness lanes sync --dry-run --json",
+      shows:
+        "the bd database as one JSON object on stderr, and the same writes as one JSON array on stdout, in the same order",
+    },
+    {
+      command: "harness lanes sync",
+      shows:
+        "a bd database line naming the database written, then each write as it lands in bd, in order; a failed write stops the run and names the item, the database and bd's error",
+    },
+  ],
+  exits: [
+    {
+      code: 0,
+      meaning:
+        "the writes were printed (dry run) or applied to bd (no --dry-run)",
+    },
+    {
+      code: 1,
+      meaning:
+        "bd where named no database, a GitHub or bd read failed, or a bd write failed: stderr names the read or write that failed and gh's or bd's error, and a failed bd read or write also names the database. Once bd where names it, the database is printed before any read (on stdout, or on stderr under --json). The writes before a failed one stay applied, and a rerun is safe because sync only adds and closes",
+    },
+    {
+      code: 2,
+      meaning: "a flag the command does not declare",
+    },
+  ],
+  effects: {
+    kind: "mutates",
+    detail:
+      "resolves the bd database once with bd where in the checkout, names it before any read or write (as a JSON object on stderr under --json), and passes it to every bd call with --db. Without --dry-run, creates items, adds blocks edges and closes items in that database, one write at a time; with --dry-run it reads GitHub and bd and writes nothing",
+  },
+  seeAlso: [],
+};

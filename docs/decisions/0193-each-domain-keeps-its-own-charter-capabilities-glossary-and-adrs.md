@@ -2,7 +2,7 @@
 status: accepted
 summary: The repository moves from a single context to one folder per domain under docs/domains, with its ADRs physically moved there, so agents read by progressive disclosure.
 date: 2026-11-28
-last-verified: 2026-11-28
+last-verified: 2026-11-29
 ---
 
 # ADR 0193: Each domain keeps its own charter, capabilities, glossary and ADRs
@@ -69,3 +69,28 @@ Settled while turning Steps 4 and 5 of plan 18 into specs:
   it stays a pair. The owner still decides every merge: a recommended merge goes
   to the owner, batched per move, and without an answer the two definitions stay
   apart.
+
+## Refinements (2026-11-29, capability list fields)
+
+Settled while building the domain documents' front matter (#2278). The
+2026-11-28 spec left the `none` reason and the `environments` shape to the first
+`CAPABILITIES.md` ticket, so they are fixed here:
+
+- **`flag: none` takes `flag-reason`,** a text field spelled like the other
+  kebab-case front matter keys (`last-verified`, `superseded-by`). It is required
+  with `flag: none` and says why no flag guards the capability. It is refused
+  beside a named flag, since it only explains a missing one.
+- **`environments` is a flow map** from environment name to activation evidence,
+  a non-empty string that names the evidence, such as an outcome or a
+  `flag.activated` record: `environments: { local: "outcome 12" }`. Names follow
+  the flag records' pattern, `^[a-z][a-z0-9-]*$`, so `local` and `kore-vps` both
+  fit. An empty map, `{}`, is a capability no environment has activated yet.
+- **Lists are flow lists.** `owns:`, `capabilities:`, and each capability's
+  `products:`, `items:` and `environments:` are JSON-compatible flow values. A
+  trailing comma is allowed, since Prettier writes one, so no Prettier override
+  is needed.
+- **A capability `id` is unique across domains.** A later file that repeats one
+  is a finding on that file, and both records are kept for the overlap checks.
+
+The checks and the status command that read these fields land with their own
+tickets; this entry fixes the shape only.

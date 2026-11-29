@@ -8,6 +8,10 @@ import {
   setup,
 } from "./github-poll-support.js";
 
+/** The issue and pull request listings among the gh calls, in order. */
+const listings = (calls: string[]) =>
+  calls.filter((c) => /^(issue|pr) list /.test(c));
+
 describe("pollGithub events", () => {
   it("records an opened issue at GitHub's creation time", async () => {
     const t = setup();
@@ -100,7 +104,7 @@ describe("pollGithub idempotence and --since", () => {
     t.gh.issues = [issue(1, "2026-01-05T10:00:00Z")];
     await t.poll();
     await t.poll();
-    const [issues, prs] = t.calls().slice(-3);
+    const [issues, prs] = listings(t.calls()).slice(-2);
     expect(issues).toContain("--search updated:>=2026-01-05");
     expect(prs).toContain("--search updated:>=2026-01-05");
   });
@@ -116,7 +120,7 @@ describe("pollGithub idempotence and --since", () => {
     t.gh.issues = [issue(1, "2026-01-05T10:00:00Z")];
     await t.poll();
     await t.poll("2026-01-06T00:00:00Z");
-    expect(t.calls().slice(-3)[0]).toContain("updated:>=2026-01-06");
+    expect(listings(t.calls()).at(-2)).toContain("updated:>=2026-01-06");
   });
 
   it("uses since only to bound the fetch: whatever gh returns is recorded once, by id", async () => {
@@ -137,7 +141,10 @@ describe("pollGithub idempotence and --since", () => {
     for (const call of t.runner.calls) {
       expect(call.command).toBe("gh");
       expect(call.args.join(" ")).toMatch(
-        new RegExp("--repo corekraft/kore|repos/corekraft/kore/"),
+        // The ready-for-agent search is GraphQL: it names the repo in its query.
+        new RegExp(
+          "--repo corekraft/kore|repos/corekraft/kore/|repo:corekraft/kore",
+        ),
       );
     }
   });

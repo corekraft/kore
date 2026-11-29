@@ -1,0 +1,33 @@
+{{- $features := .Values.features | default dict }}
+{{- if and (index $features "suborg-tenancy") (index $features "service-listener-sets") (index $features "platform-hostname-ownership") }}
+# Cluster-wide: the Organization composition creates each suborg's ListenerSet and wildcard
+# Certificate in the suborg's namespace (ADR 0159, issue 1634), so Crossplane needs write access to
+# both kinds in every namespace, and the read verbs its watch needs. The Certificate grant follows
+# the postgres composition's (ADR 0137). Nothing else is granted on these kinds.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: crossplane-suborg-listener-sets
+  labels: { app.kubernetes.io/managed-by: Helm }
+rules:
+  - apiGroups: [gateway.networking.k8s.io]
+    resources: [listenersets]
+    verbs: [get, list, watch, create, update, patch, delete]
+  - apiGroups: [cert-manager.io]
+    resources: [certificates]
+    verbs: [get, list, watch, create, update, patch, delete]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: crossplane-suborg-listener-sets
+  labels: { app.kubernetes.io/managed-by: Helm }
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: crossplane-suborg-listener-sets
+subjects:
+  - kind: ServiceAccount
+    name: crossplane
+    namespace: crossplane-system
+{{- end }}

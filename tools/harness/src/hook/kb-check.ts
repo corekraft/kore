@@ -1,7 +1,8 @@
 // Knowledge health check as a hook: `harness hook kb-check [--strict]`.
 // Warn mode prints findings and exits 0; --strict exits 1 when there are any,
-// or when a skill is over its budget (ADR 0080). Staleness and the flag audit
-// are warnings only, so they never change the exit code.
+// or when a skill is over its budget (ADR 0080). Staleness, the flag audit and
+// the domain warnings (unowned files, ADR 0193) are warnings only, so they never
+// change the exit code.
 // Docs: infra/plans/4-knowledge.md#step-3-knowledge-health-check
 
 import { FlagError, unprovenFlags, unprovenLine } from "../flag/index.js";
@@ -102,10 +103,11 @@ async function readTree(
   return tree;
 }
 
-/** Runs the knowledge health check against the repository. */
+/** Runs the knowledge health check against the repository. `listUnowned` prints each unowned file, not only the summary (ADR 0193). */
 export async function kbCheck(
   strict: boolean,
   deps: CliDeps,
+  { listUnowned = false }: { listUnowned?: boolean } = {},
 ): Promise<HookResult> {
   const root = await deps.root();
   const tree = await readTree(deps, root);
@@ -122,8 +124,10 @@ export async function kbCheck(
     repositoryProblems: () => repositoryProblems(deps, root),
     commands: () => deps.commands,
   };
-  const code = await run(strict ? ["--strict"] : [], kbDeps, (line) =>
-    lines.push(line),
-  );
+  const flags = [
+    ...(strict ? ["--strict"] : []),
+    ...(listUnowned ? ["--list-unowned"] : []),
+  ];
+  const code = await run(flags, kbDeps, (line) => lines.push(line));
   return { code, stdout: lines.map((line) => `${line}\n`).join("") };
 }

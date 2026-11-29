@@ -19,3 +19,14 @@ export {
 export type { ExclusionReason, FrontierIssue } from "./exclusion.js";
 export { FrontierError, readReadyIssues } from "./ready-search.js";
 export { TICKET_QUEUE_FLAG, ticketQueueOn } from "./flag.js";
+export {
+  lanesReady,
+  type LanesReadyInput,
+  type ReadyItem,
+} from "./lanes-ready.js";
+export {
+  unblockOf,
+  type Unblock,
+  type UnblockEdge,
+  type UnblockInput,
+} from "./unblock.js";
