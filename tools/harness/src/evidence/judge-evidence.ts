@@ -5,7 +5,7 @@ import { JudgeError, type AuditFinding } from "../judge/index.js";
 import type { Runner } from "../runtime/index.js";
 import { evidenceAudits } from "./audit.js";
 import { PROFILE_ITEM, profileFindings } from "./profile-match.js";
-import { profileOf, type Profile } from "./profile.js";
+import { changeOf, profileOf, type Change, type Profile } from "./profile.js";
 import { sectionIn } from "./section.js";
 
 export interface JudgeEvidenceInput {
@@ -26,11 +26,11 @@ const fieldOf = (value: unknown, key: string): unknown =>
     ? Reflect.get(value, key)
     : undefined;
 
-/** The PR's body and label names, as gh reports them. */
+/** The PR's body, label names and changed paths, as gh reports them. */
 async function readView(
   runner: Runner,
   input: JudgeEvidenceInput,
-): Promise<{ body: string; labels: string[] }> {
+): Promise<{ body: string; labels: string[]; paths: string[] }> {
   const done = await runner.run(
     "gh",
     [
@@ -40,7 +40,7 @@ async function readView(
       "--repo",
       input.repo,
       "--json",
-      "body,labels",
+      "body,labels,files",
     ],
     { cwd: input.root },
   );
@@ -62,11 +62,16 @@ async function readView(
     );
   }
   const labels = fieldOf(view, "labels");
+  const files = fieldOf(view, "files");
   return {
     body,
     labels: (Array.isArray(labels) ? labels : []).flatMap((label: unknown) => {
       const name = fieldOf(label, "name");
       return typeof name === "string" ? [name] : [];
+    }),
+    paths: (Array.isArray(files) ? files : []).flatMap((file: unknown) => {
+      const path = fieldOf(file, "path");
+      return typeof path === "string" ? [path] : [];
     }),
   };
 }
@@ -76,9 +81,10 @@ function profileFor(
   pr: number,
   labels: readonly string[],
   body: string,
+  change: Change,
 ): Profile | AuditFinding {
   try {
-    return profileOf(labels, body);
+    return profileOf(labels, body, change);
   } catch (error) {
     if (!(error instanceof JudgeError)) {
       throw error;
@@ -101,13 +107,14 @@ export async function judgeEvidence(
   runner: Runner,
   input: JudgeEvidenceInput,
 ): Promise<AuditFinding[]> {
-  const { body, labels } = await readView(runner, input);
+  const { body, labels, paths } = await readView(runner, input);
   const audits = await evidenceAudits(runner, { ...input, body });
   const section = sectionIn(body);
   if (section === undefined) {
     return audits;
   }
-  const profile = profileFor(input.pr, labels, body);
+  const change = await changeOf(runner, input, paths);
+  const profile = profileFor(input.pr, labels, body, change);
   return "item" in profile
     ? [...audits, profile]
     : [...audits, ...profileFindings(input.pr, profile, section)];

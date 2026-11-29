@@ -8,9 +8,16 @@ import {
   runCommands,
 } from "./checkout.js";
 import { mergeBaseOf, runAtMergeBase } from "./merge-base.js";
-import { briefOf, missingPartsOf, profileOf, type Profile } from "./profile.js";
+import {
+  briefOf,
+  changeOf,
+  missingPartsOf,
+  profileOf,
+  type Profile,
+} from "./profile.js";
 import {
   digestOf,
+  NO_PROOF_SKIP,
   renderSection,
   hasDeclaration,
   spliceSection,
@@ -60,19 +67,21 @@ interface View {
   baseRefOid?: string;
   /** The names of the PR's labels, which a shape label chooses the profile by. */
   labels: string[];
+  /** The PR's changed paths, which decide whether its change is docs-only (ADR 0195). */
+  paths: string[];
 }
 
-/** The names of a gh JSON label list; an entry with no readable name is no label. */
-function namesOf(value: unknown): string[] {
+/** The string under `key` of each entry of a gh JSON list; an entry with no such string is skipped. */
+function fieldsOf(value: unknown, key: string): string[] {
   if (!Array.isArray(value)) {
     return [];
   }
-  return value.flatMap((label: unknown) => {
-    const name: unknown =
-      typeof label === "object" && label !== null
-        ? Reflect.get(label, "name")
+  return value.flatMap((entry: unknown) => {
+    const field: unknown =
+      typeof entry === "object" && entry !== null
+        ? Reflect.get(entry, key)
         : undefined;
-    return typeof name === "string" ? [name] : [];
+    return typeof field === "string" ? [field] : [];
   });
 }
 
@@ -98,7 +107,8 @@ function viewOf(stdout: string, pr: number): View {
   return {
     headRefOid: record["headRefOid"],
     body: record["body"],
-    labels: namesOf(record["labels"]),
+    labels: fieldsOf(record["labels"], "name"),
+    paths: fieldsOf(record["files"], "path"),
     ...(typeof base === "string" ? { baseRefOid: base } : {}),
   };
 }
@@ -113,7 +123,7 @@ async function readView(runner: Runner, input: EvidenceInput): Promise<View> {
       "--repo",
       input.repo,
       "--json",
-      "headRefOid,body,baseRefOid,labels",
+      "headRefOid,body,baseRefOid,labels,files",
     ],
     { cwd: input.root },
   );
@@ -210,6 +220,9 @@ function proofPartOf(
     const brief = briefOf(body);
     return brief === undefined ? {} : { brief };
   }
+  if (profile.proof === "none") {
+    return { proofSkip: NO_PROOF_SKIP };
+  }
   return profile.proof === "outcome" ? { proofSkip: OUTCOME_SKIP } : {};
 }
 
@@ -218,14 +231,17 @@ function proofPartOf(
  * runs, a part the profile requires that the writer did not supply, naming the flag that supplies it.
  */
 async function partsFor(
+  runner: Runner,
   input: EvidenceInput,
   view: View,
 ): Promise<{ profile: Profile; diagram?: string }> {
-  const profile = profileOf(view.labels, view.body);
+  const change = await changeOf(runner, input, view.paths);
+  const profile = profileOf(view.labels, view.body, change);
   const diagram = await diagramOf(input);
   const missing = missingPartsOf(profile, {
     diagram: diagram !== undefined,
     tests: input.tests ?? [],
+    commands: input.commands,
     body: view.body,
   });
   if (missing.length > 0) {
@@ -250,7 +266,7 @@ export async function writeEvidence(
   input: EvidenceInput,
 ): Promise<EvidenceResult> {
   const view = await readView(runner, input);
-  const { profile, diagram } = await partsFor(input, view);
+  const { profile, diagram } = await partsFor(runner, input, view);
   const tests = input.tests ?? [];
   const site = { pr: input.pr, root: input.root };
   const mergeBase =

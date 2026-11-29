@@ -3,13 +3,25 @@
 import { describe, expect, it } from "vitest";
 import { PROFILE_ITEM, profileFindings } from "./profile-match.js";
 import type { Profile } from "./profile.js";
-import { DIAGRAM_SKIP, PROOF_SKIP } from "./section.js";
+import { DIAGRAM_SKIP, NO_PROOF_SKIP, PROOF_SKIP } from "./section.js";
 
 const CODE: Profile = {
   name: "code",
   from: "safety pattern no-behaviour-change",
   diagram: true,
   proof: "tests",
+};
+const DOCS: Profile = {
+  name: "docs",
+  from: "docs-only paths",
+  diagram: false,
+  proof: "none",
+};
+const STRUCTURAL_DOCS: Profile = {
+  name: "docs",
+  from: "docs-only paths with a structure or flow change",
+  diagram: true,
+  proof: "none",
 };
 const DECISION: Profile = {
   name: "decision",
@@ -36,6 +48,11 @@ const section = (diagram: string | undefined, proof: string | undefined) =>
     ...(diagram === undefined ? [] : ["### Diagram", diagram]),
     ...(proof === undefined ? [] : ["### Proof", proof]),
   ].join("\n\n");
+const kbSection = (diagram: string, proof: string) =>
+  section(diagram, proof).replace(
+    "`npm test` exits 0",
+    "`node skills/bin/harness.mjs hook kb-check --strict` exits 0",
+  );
 
 describe("profileFindings", () => {
   it("finds nothing when a code section carries its Mermaid diagram and its named tests", () => {
@@ -100,5 +117,43 @@ describe("profileFindings", () => {
     expect(
       profileFindings(42, LIVE, section(DIAGRAM_SKIP, PROOF_SKIP)),
     ).toEqual([]);
+  });
+});
+
+describe("profileFindings for the docs-only profile", () => {
+  it("accepts a docs-only section whose Run has kb-check and whose Diagram and Proof parts are stated skips", () => {
+    expect(
+      profileFindings(42, DOCS, kbSection(DIAGRAM_SKIP, NO_PROOF_SKIP)),
+    ).toEqual([]);
+  });
+
+  it("finds a docs-only section whose Run names no kb-check, naming the flag that supplies it", () => {
+    expect(
+      profileFindings(42, DOCS, section(DIAGRAM_SKIP, NO_PROOF_SKIP)),
+    ).toEqual([
+      {
+        item: PROFILE_ITEM,
+        file: "PR body",
+        detail:
+          "the docs profile (from docs-only paths) needs a kb-check Run, and the Evidence section names none",
+        fix: "run harness pr evidence 42 with --run '<kb-check command>'",
+      },
+    ]);
+  });
+
+  it("finds a structural docs-only section whose Diagram part is its stated skip", () => {
+    expect(
+      profileFindings(
+        42,
+        STRUCTURAL_DOCS,
+        kbSection(DIAGRAM_SKIP, NO_PROOF_SKIP),
+      ),
+    ).toEqual([
+      expect.objectContaining({
+        item: PROFILE_ITEM,
+        detail:
+          "the docs profile (from docs-only paths with a structure or flow change) needs a Diagram part, and the Evidence section has none",
+      }),
+    ]);
   });
 });
