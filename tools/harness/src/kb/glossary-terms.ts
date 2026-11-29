@@ -1,5 +1,5 @@
 // The terms a domain glossary defines: each line that starts with a bold term and a colon, as the root GLOSSARY.md writes one (`**Term**:`), is one definition, with the line it starts on. Pure: the glossary text comes in, the terms go out.
-// Docs: docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md
+// ADR: 0193
 
 /** One term a glossary defines, with the line of its definition (1-based). */
 export interface GlossaryTerm {

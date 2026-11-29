@@ -1,7 +1,7 @@
 import type { ManifestEntry } from "./manifest.js";
 import type { Proof } from "./proof.js";
 
-// Docs: docs/decisions/0148-a-flag-manifest-declares-each-flags-kind-environments-and-prerequisites.md
+// ADR: 0148
 
 /** What proves a flag in an environment: its live run, its owner waiver, or nothing. */
 export type ProofState = Proof["source"] | "none";

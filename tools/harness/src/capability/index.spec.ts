@@ -1,5 +1,5 @@
 // The capability domain's public surface: the status run, the evidence source and the repository tree, and nothing else (ADR 0098). The three modules are mocked, so the barrel is the only thing under test.
-// Docs: docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md
+// ADR: 0193
 
 import { describe, expect, it, vi } from "vitest";
 import { capabilityStatus } from "./command.js";

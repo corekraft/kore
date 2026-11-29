@@ -4,7 +4,7 @@ import type { Runner } from "../runtime/index.js";
 import { isDocPath, structuralIn } from "./doc-change.js";
 
 export type ProfileName =
-  "code" | "decision" | "live-proof" | "activation" | "docs";
+  "code" | "contract" | "decision" | "live-proof" | "activation" | "docs";
 
 /** What a profile's Proof part must carry: named tests, the decision's brief, a recorded outcome, or nothing (a docs-only change). */
 export type ProofKind = "tests" | "brief" | "outcome" | "none";
@@ -30,7 +30,7 @@ type ShapeProfileName = Exclude<ProfileName, "docs">;
 /** The shape label each profile is chosen by (ADR 0192). */
 const SHAPE_PROFILES: Readonly<Record<string, ShapeProfileName>> = {
   "shape:impl": "code",
-  "shape:contract": "code",
+  "shape:contract": "contract",
   "shape:dev-tooling": "code",
   "shape:decision": "decision",
   "shape:live-proof": "live-proof",
@@ -39,13 +39,15 @@ const SHAPE_PROFILES: Readonly<Record<string, ShapeProfileName>> = {
 
 /**
  * What each profile requires. A live proof's outcome is recorded on kore-vps, not in this
- * section, so its Proof part is a stated skip here.
+ * section, so its Proof part is a stated skip here. A contract needs what a code change needs,
+ * and its Run part also carries the byte-identical render of each overlay it touches (overlays.ts).
  */
 const REQUIREMENTS: Record<
   Exclude<ProfileName, "docs">,
   Pick<Profile, "diagram" | "proof">
 > = {
   code: { diagram: true, proof: "tests" },
+  contract: { diagram: true, proof: "tests" },
   decision: { diagram: false, proof: "brief" },
   "live-proof": { diagram: false, proof: "outcome" },
   activation: { diagram: false, proof: "outcome" },

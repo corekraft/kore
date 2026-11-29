@@ -1,5 +1,5 @@
 // The capability and glossary check: every problem the parser found in a domain document is a finding, and a term one glossary defines twice is a finding at its second definition. A term two glossaries define is not one (ADR 0193). The check is pure over its input, so it needs no mocks (ADR 0098).
-// Docs: docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md
+// ADR: 0193
 
 import { expect, test } from "vitest";
 import { capabilityGlossaryCheck } from "./capability-glossary-check.js";
