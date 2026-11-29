@@ -1,6 +1,8 @@
-import { describe, expect, it } from "vitest";
-import { buildWorkGraph, type IssueInput } from "./graph.js";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { IssueInput } from "./graph.js";
 import { issue } from "./graph-support.js";
+import { criticalPathOf } from "./graph-rules/index.js";
+import { graphOf, link, ticket } from "./graph-rules/rule-fixtures.js";
 import {
   GraphMeasureError,
   compareMeasures,
@@ -10,12 +12,11 @@ import {
   type GraphMeasure,
 } from "./graph-measure.js";
 
-// The trial measurement (ADR 0192, plan 18 Step 3): chain depth, parallel ready items and live gates
-// of a work graph, the 2-of-3 gate, and the record --json writes and --baseline reads back. Each
-// fixture is a real graph built from its issues, so the rules the numbers read are the real ones.
-
-const measured = (issues: IssueInput[]): GraphMeasure =>
-  measureOf(buildWorkGraph(issues), issues);
+// The trial measurement (ADR 0192, plan 18 Step 3): chain depth, parallel items and live gates of a
+// work graph, the 2-of-3 gate, and the record --json writes and --baseline reads back. The graph is
+// plain data and the critical path is mocked, so each number is read from what this module does with
+// its inputs. The real graph builder and the real critical path are checked in integration.
+vi.mock("./graph-rules/index.js", () => ({ criticalPathOf: vi.fn() }));
 
 const at = (
   depth: number | null,
@@ -30,93 +31,100 @@ const at = (
   liveGateItems: [],
 });
 
-const impl = (number: number, options: Partial<IssueInput> = {}) =>
-  issue({ number, labels: ["shape:impl"], ...options });
+beforeEach(() => {
+  vi.mocked(criticalPathOf).mockReturnValue(undefined);
+});
 
 describe("measureOf: chain depth is the critical path's ticket count", () => {
-  it("counts the tickets of the longest open chain, and names them in order", () => {
-    const measure = measured([
-      impl(1),
-      impl(2, { blockedBy: [1] }),
-      impl(3, { blockedBy: [2] }),
-      impl(4, { blockedBy: [3] }),
-      impl(5),
-    ]);
+  it("counts the critical path's tickets, and names them in order", () => {
+    const graph = graphOf([ticket(1), ticket(2), ticket(3), ticket(4)], []);
+    vi.mocked(criticalPathOf).mockReturnValue({
+      tickets: [1, 2, 3, 4],
+      proofTail: 0,
+    });
+    const measure = measureOf(graph, []);
+    expect(criticalPathOf).toHaveBeenCalledWith(graph);
     expect(measure.depth).toBe(4);
     expect(measure.criticalPath).toEqual([1, 2, 3, 4]);
   });
 
-  it("ignores a closed ticket in the chain, since it is not open", () => {
-    const measure = measured([
-      impl(1, { state: "closed" }),
-      impl(2, { blockedBy: [1] }),
-      impl(3, { blockedBy: [2] }),
-    ]);
-    expect(measure.depth).toBe(2);
-    expect(measure.criticalPath).toEqual([2, 3]);
-  });
-
-  it("has no depth, not zero, while the open tickets hold a loop", () => {
-    const measure = measured([
-      impl(1, { blockedBy: [2] }),
-      impl(2, { blockedBy: [1] }),
-    ]);
+  it("has no depth, not zero, when the graph has no critical path", () => {
+    const measure = measureOf(graphOf([ticket(1)], []), []);
     expect(measure.depth).toBeNull();
     expect(measure.criticalPath).toEqual([]);
   });
 });
 
 describe("measureOf: parallel items are open, unblocked, unassigned contracts and implementations", () => {
+  const issues: IssueInput[] = [issue({ number: 14, assignees: ["junners"] })];
+  const graph = graphOf(
+    [
+      ticket(10, { shape: "impl" }),
+      ticket(11, { shape: "contract" }),
+      ticket(12, { shape: "decision" }),
+      ticket(13, { shape: "live-proof" }),
+      ticket(14, { shape: "impl" }),
+      ticket(15, { shape: "impl" }),
+      ticket(16, { shape: "impl" }),
+      ticket(17, { shape: "impl" }),
+      ticket(18, { shape: "impl", state: "closed" }),
+      ticket(19),
+      ticket(20, { shape: "impl", state: "closed" }),
+    ],
+    [link(10, 15), link(20, 16), link(10, 17, "needed-to-build", true)],
+  );
+
   it("counts each open unblocked unassigned contract and implementation, and no other", () => {
-    const measure = measured([
-      impl(10),
-      issue({ number: 11, labels: ["shape:contract"] }),
-      issue({ number: 12, labels: ["shape:decision"] }),
-      issue({ number: 13, labels: ["shape:live-proof"] }),
-      impl(14, { assignees: ["junners"] }),
-      impl(15, { blockedBy: [10] }),
-      impl(16, { blockedBy: [20] }),
-      impl(17, { blockedBy: [10], labels: ["shape:impl", "edge:hot-file"] }),
-      impl(18, { state: "closed" }),
-      issue({ number: 19 }),
-      impl(20, { state: "closed" }),
-    ]);
+    const measure = measureOf(graph, issues);
     expect(measure.parallelItems).toEqual([10, 11, 16, 17]);
     expect(measure.parallel).toBe(4);
   });
 
   it("holds back an implementation with an open decision as a blocker, and a decision is never a parallel item", () => {
-    const measure = measured([
-      issue({ number: 21, labels: ["shape:decision"] }),
-      impl(22, { blockedBy: [21] }),
-    ]);
+    const measure = measureOf(
+      graphOf(
+        [ticket(21, { shape: "decision" }), ticket(22, { shape: "impl" })],
+        [link(21, 22)],
+      ),
+      [],
+    );
     expect(measure.parallelItems).toEqual([]);
     expect(measure.parallel).toBe(0);
   });
 });
 
 describe("measureOf: live gates are the live-proof and owner-action tickets on the critical path", () => {
-  it("counts the live proofs and owner actions the chain passes through, and no other ticket", () => {
-    const measure = measured([
-      impl(1),
-      issue({
-        number: 2,
-        labels: ["shape:decision", "ready-for-human"],
-        blockedBy: [1],
-      }),
-      issue({ number: 3, labels: ["shape:live-proof"], blockedBy: [2] }),
-      impl(4, { blockedBy: [3] }),
-      issue({ number: 5, labels: ["shape:impl", "ready-for-human"] }),
-    ]);
+  it("counts the live proofs and owner actions the path passes through, and no other ticket", () => {
+    vi.mocked(criticalPathOf).mockReturnValue({
+      tickets: [1, 2, 3, 4],
+      proofTail: 0,
+    });
+    const measure = measureOf(
+      graphOf(
+        [
+          ticket(1, { shape: "impl" }),
+          ticket(2, { shape: "decision", ownerAction: true }),
+          ticket(3, { shape: "live-proof" }),
+          ticket(4, { shape: "impl" }),
+          ticket(5, { shape: "impl", ownerAction: true }),
+        ],
+        [],
+      ),
+      [],
+    );
     expect(measure.liveGateItems).toEqual([2, 3]);
     expect(measure.liveGates).toBe(2);
   });
 
-  it("does not count a live gate that no chain of open tickets passes through", () => {
-    const measure = measured([
-      impl(1),
-      issue({ number: 2, labels: ["shape:live-proof"] }),
-    ]);
+  it("does not count a live gate that the critical path does not pass through", () => {
+    vi.mocked(criticalPathOf).mockReturnValue({ tickets: [1], proofTail: 0 });
+    const measure = measureOf(
+      graphOf(
+        [ticket(1, { shape: "impl" }), ticket(2, { shape: "live-proof" })],
+        [],
+      ),
+      [],
+    );
     expect(measure.liveGateItems).toEqual([]);
     expect(measure.liveGates).toBe(0);
   });

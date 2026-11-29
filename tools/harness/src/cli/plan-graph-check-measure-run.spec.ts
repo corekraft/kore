@@ -14,15 +14,19 @@ import { contextWith } from "./command-support.js";
 import { graphCheckCommand } from "./plan-graph-check.js";
 import { repoName } from "./queue-gh.js";
 
-// `plan graph-check` with --label, --measure and --baseline: the label source, the measure lines after the
-// report, and the --json record that --baseline reads back. The graph, rules and measure are each another
-// unit's (ADR 0098), so they are mocked; the parser and gate of the record are real.
+// `plan graph-check` with --label and --measure: the label source, and the measure lines after the report.
+// The graph, the rules, the measure, the comparison, the gate and the record parser are each another unit's
+// (ADR 0098), so they are mocked. The --json record read back by --baseline, with the real parser and gate,
+// is checked in integration/cli/plan-graph-check-measure.spec.ts.
 vi.mock("../plan/index.js", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   buildWorkGraph: vi.fn(),
   checkGraph: vi.fn(),
+  compareMeasures: vi.fn(),
   criticalPathOf: vi.fn(),
+  gateOf: vi.fn(),
   measureOf: vi.fn(),
+  parseMeasureRecord: vi.fn(),
   readGraphIssues: vi.fn(),
 }));
 vi.mock("../decision/index.js", () => ({ parseBrief: vi.fn() }));
@@ -150,21 +154,6 @@ describe("plan graph-check: --measure and its baseline", () => {
     const plain = run({ operand: "10", json: true });
     await plain.exit();
     expect(JSON.parse(plain.out())).not.toHaveProperty("measure");
-  });
-
-  it("reads back the --json record it wrote as a --baseline, and compares and gates with it", async () => {
-    const first = run({ operand: "10", json: true, flags: { measure: true } });
-    await first.exit();
-    const second = run({
-      operand: "10",
-      flags: { measure: true, baseline: "before.json" },
-      files: { "/work/before.json": first.out() },
-    });
-    expect(await second.exit()).toBe(0);
-    expect(second.out()).toContain("Against baseline before.json:\n");
-    expect(second.out()).toContain(
-      "Gate (two of three targets needed): passed, 3 of 3 met.",
-    );
   });
 
   it("refuses --baseline without --measure, before any GitHub read", async () => {
