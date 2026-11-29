@@ -1,5 +1,5 @@
 import type { Runner } from "../runtime/index.js";
-import { RATE_LIMITED, rateLimited } from "./github-poll.js";
+import { RATE_LIMITED, rateLimited } from "./github-rate.js";
 import { isTimestamp } from "./schema.js";
 
 export type Raw = Record<string, unknown>;

@@ -16,6 +16,7 @@ const POLLER_KINDS = [
   "issue.closed",
   "issue.labelled",
   "issue.unlabelled",
+  "issue.ready",
 ];
 
 const event = (source: string, kind: string) =>
