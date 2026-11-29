@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0077-live-proof-gates-activation-not-merge.md
+// ADR: 0077
 import { describe, expect, it } from "vitest";
 import {
   environments,

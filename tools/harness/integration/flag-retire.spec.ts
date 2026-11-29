@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0149-a-feature-flag-retires-after-it-soaks-on-in-every-environment-it-applies-to.md
+// ADR: 0149
 import { describe, expect, it } from "vitest";
 import { run } from "../src/cli/index.js";
 import { Ledger } from "../src/ledger/index.js";

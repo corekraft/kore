@@ -6,8 +6,8 @@ import {
   renderGoldenPathWorkload,
 } from "../../src/testing/index.js";
 
-// Docs: docs/decisions/0036-rollout-feasibility-and-container-smoke.md
-// Docs: docs/decisions/0154-workloads-run-two-replicas-roll-out-one-surge-pod-at-a-time-and-keep-a-disruption-budget.md
+// ADR: 0036
+// ADR: 0154
 // Opt-in: it renders the golden-path-workload chart with helm and parses it
 // with yq, and fast tests run offline (AGENTS.md). Run with
 // `npm run test:upstream-charts` when bumping the chart or changing its defaults.

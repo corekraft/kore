@@ -3,7 +3,7 @@ import { RegistryPruneError } from "./registry-prune-error.js";
 import { createRegistryAdmin } from "./registry-admin.js";
 import type { RegistryResponse } from "./registry-https.js";
 
-// Docs: docs/decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md
+// ADR: 0094
 
 const base = "https://registry.platform.kore.internal/v2";
 const digest = `sha256:${"a".repeat(64)}`;

@@ -14,7 +14,7 @@ import {
   tagOnlyReference,
 } from "./admission-probe.js";
 
-// Docs: docs/decisions/0028-image-trust-authority.md
+// ADR: 0028
 // Live and opt-in: needs a running local profile with the `reference`
 // application up (`kore local up`). It pushes two throwaway images into the
 // local registry and only server-dry-runs requests; nothing is deployed.

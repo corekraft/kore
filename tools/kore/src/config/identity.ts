@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0007-workload-identity-and-layered-authorization.md
+// ADR: 0007
 // Istio derives a workload's identity from where it runs and which
 // ServiceAccount it uses: spiffe://<trust-domain>/ns/<namespace>/sa/<account>.
 // AuthorizationPolicy principals write the same identity without the scheme.

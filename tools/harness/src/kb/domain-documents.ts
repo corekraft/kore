@@ -1,5 +1,5 @@
 // A domain's CHARTER.md and CAPABILITIES.md front matter, and the context map's owns list (the platform charter), read into typed records. Each malformed field is a finding that names its file and its fix.
-// Docs: docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md
+// ADR: 0193
 
 import type { TreeDeps } from "./findings.js";
 import { readCapability, type Capability } from "./domain-capabilities.js";

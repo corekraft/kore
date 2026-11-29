@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0042-organization-domains-by-delegation.md
+// ADR: 0042
 // Spec #1612: the environment declares an internal Gateway and an optional external one.
 import { featureEnabled, serviceListenerSetsFlag } from "./features.js";
 import type { Environment, GatewayEntry, GatewayRef } from "./types.js";

@@ -5,7 +5,7 @@
 // (a file the PR changes is the merge's version; a file it does not change is main's). Each
 // environment is validated at main and at the merge, and a message is a refusal only when
 // main does not raise it too.
-// Docs: docs/decisions/0159-services-attach-to-the-platform-gateways-through-listener-sets-and-hostname-claims.md
+// ADR: 0159
 
 import type { Dirent } from "node:fs";
 import { access, mkdtemp, readdir, rm } from "node:fs/promises";

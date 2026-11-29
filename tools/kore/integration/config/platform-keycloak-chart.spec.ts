@@ -18,7 +18,7 @@ import { escapeRegExp, localPlatform } from "../local-platform-support.js";
 
 const platform = await localPlatform();
 
-// Docs: docs/decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md
+// ADR: 0113
 
 const run = promisify(execFile);
 

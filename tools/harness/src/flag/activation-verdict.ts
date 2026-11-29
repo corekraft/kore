@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0174-the-platform-turns-an-app-flag-on-from-evidence-it-collected-itself.md
+// ADR: 0174
 // Decides one activation window's verdict from canned series. Pure: no I/O, no cluster, no series read here.
 import {
   ACTIVATION_DEFAULTS,

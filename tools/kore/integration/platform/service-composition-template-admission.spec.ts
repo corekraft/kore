@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { test } from "vitest";
 import { findRoot } from "../../src/config/index.js";
 
-// Docs: docs/decisions/0032-application-namespace-image-admission.md (refined by the enrolment decision for the golden-path creators)
+// ADR: 0032 (refined by the enrolment decision for the golden-path creators)
 
 const root = await findRoot();
 const chart = join(root, "infra/charts/platform-apis");

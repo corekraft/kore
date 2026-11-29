@@ -2,7 +2,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 import { loadRepository } from "../../src/config/index.js";
 import type { Runner } from "../../src/runtime/index.js";
 
-// Docs: docs/decisions/0067-platform-readiness-manifest-and-evidence.md
+// ADR: 0067
 
 const rowsBox = vi.hoisted(() => ({
   rows: [] as unknown[],

@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { CommandError, type Runner } from "../runtime/index.js";
 
-// Docs: docs/decisions/0138-publish-signed-configuration-charts-from-main-for-local-proofs.md (the main chart lock and its artifact)
+// ADR: 0138 (the main chart lock and its artifact)
 
 const prefix = "main chart lock:";
 const lockFile = "platform-charts.lock.json";

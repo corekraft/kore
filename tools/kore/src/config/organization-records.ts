@@ -3,7 +3,7 @@
 // rules are the Organization XRD's (platform-claims.ts, which the chart's drift test
 // pins), plus the reserved names and the depth that need the other suborgs of the
 // environment. Read-only: it reads the working tree and contacts no cluster.
-// Docs: docs/decisions/0165-a-suborg-is-the-namespace-quota-and-trust-boundary-of-its-services.md
+// ADR: 0165
 
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";

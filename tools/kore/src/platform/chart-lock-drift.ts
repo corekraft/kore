@@ -9,7 +9,7 @@ import {
 } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 
-// Docs: docs/decisions/0043-platform-configuration-through-argo-cd.md (immutable, content-addressed charts)
+// ADR: 0043 (immutable, content-addressed charts)
 
 const prefix = "platform chart lock:";
 const script = ".github/scripts/package-platform-charts.sh";

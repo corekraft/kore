@@ -1,5 +1,5 @@
 // The facts each capability's evidence reads, gathered once through an injected source: each item's closing and its merged pull requests, and each flag's declaration, live run and vps activation (ADR 0193, ADR 0188, #2281). The source is faked, so this spec tests only the gathering (ADR 0098).
-// Docs: docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md
+// ADR: 0193
 
 import { describe, expect, it, vi, type Mock } from "vitest";
 import type { Capability } from "../kb/index.js";

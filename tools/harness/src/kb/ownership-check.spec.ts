@@ -1,5 +1,5 @@
 // The ownership check over the charters' owns: globs. Two charters claiming one tracked file is an error; the unowned files are one summary warning per run, and a code domain whose files two charters own is a warning of its own (ADR 0193). The glob matcher is mocked, so each case states the matches it assumes (ADR 0098).
-// Docs: docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md
+// ADR: 0193
 
 import { beforeEach, expect, test, vi } from "vitest";
 import { matchesGlob } from "node:path";

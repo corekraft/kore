@@ -5,7 +5,7 @@ import { promisify } from "node:util";
 import { test } from "vitest";
 import { findRoot } from "../../src/config/index.js";
 
-// Docs: docs/decisions/0181-namespaces-delivered-from-git-are-enrolled-in-image-admission-by-their-creator.md
+// ADR: 0181
 
 // The ApplicationSet's enrolment label, rendered with templateAdmission off and
 // on (ADR 0181). No cluster: helm template only.

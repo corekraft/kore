@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { test } from "vitest";
 import { findRoot, loadRepository } from "../../src/config/index.js";
 
-// Docs: docs/decisions/0043-platform-configuration-through-argo-cd.md
+// ADR: 0043
 // The golden-path ApplicationSet reads infra/services/*.yaml; each file is a
 // Service the platform-apis XRD accepts (JSON-compatible YAML, AGENTS.md).
 

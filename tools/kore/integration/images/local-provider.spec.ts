@@ -13,7 +13,7 @@ import { localPlatform } from "../local-platform-support.js";
 
 const platform = await localPlatform();
 
-// Docs: docs/decisions/0083-k3d-publishes-through-the-node-containerd-client.md
+// ADR: 0083
 
 const notLocal =
   /provider managed is not a local provider; local images need environment\.provider k3d and environment\.k3d \(ADR 0076\)/;

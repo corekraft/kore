@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0174-the-platform-turns-an-app-flag-on-from-evidence-it-collected-itself.md
+// ADR: 0174
 import type { Result } from "../outcome/index.js";
 import { FlagError } from "./overlay.js";
 

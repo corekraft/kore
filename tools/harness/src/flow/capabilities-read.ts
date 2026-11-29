@@ -1,5 +1,6 @@
 // Each domain's CAPABILITIES.md item lists, read through the kb domain's public surface: one row per listed item and product, with the capability's hand-written status for the mismatch check. The kb reader does the parsing and reports each malformed entry with its file and line; this reader only flattens what it returns.
-// Docs: docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md; infra/plans/18-product-lanes.md (Step 1b, the capability ladder)
+// ADR: 0193
+// Docs: infra/plans/18-product-lanes.md (Step 1b, the capability ladder)
 
 import {
   readDomainDocuments,

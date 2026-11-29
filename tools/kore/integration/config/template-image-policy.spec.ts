@@ -5,8 +5,8 @@ import { promisify } from "node:util";
 import { test } from "vitest";
 import { findRoot } from "../../src/config/index.js";
 
-// Docs: docs/decisions/0045-static-frontends-as-signed-images.md (the template images),
-// docs/decisions/0181-namespaces-delivered-from-git-are-enrolled-in-image-admission-by-their-creator.md,
+// ADR: 0045 (the template images)
+// ADR: 0181
 // infra/plans/15-next-horizon.md Step 4 (issue 1884).
 
 const run = promisify(execFile);

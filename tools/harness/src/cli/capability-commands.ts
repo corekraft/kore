@@ -1,5 +1,5 @@
 // The `capability status` command: reads each CAPABILITIES.md's evidence and writes, or checks, each status (ADR 0193, #2281). Read-only unless --write is given; --check exits 1 on any difference.
-// Docs: docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md
+// ADR: 0193
 
 import {
   capabilityStatus,

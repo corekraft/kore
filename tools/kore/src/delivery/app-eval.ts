@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0169-an-app-declares-its-flags-and-the-platform-holds-their-state.md
+// ADR: 0169
 import { PREDICATE_TYPES, statement, type Statement } from "./attestation.js";
 import type { AppSource } from "./app-source.js";
 import { checkCandidate } from "./candidate.js";

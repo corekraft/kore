@@ -1,5 +1,5 @@
 // Each capability's computed rung: its adapted facts through flow's shared rung function. A capability with no decided evidence has no rung, so it is a problem rather than a status (ADR 0193, #2281).
-// Docs: docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md
+// ADR: 0193
 
 import { capabilityRung } from "../flow/index.js";
 import type { Capability, CapabilityStatus, Finding } from "../kb/index.js";

@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0149-a-feature-flag-retires-after-it-soaks-on-in-every-environment-it-applies-to.md
+// ADR: 0149
 import { describe, expect, it, vi } from "vitest";
 import { FlagError } from "../flag/index.js";
 import { parseEvent } from "../ledger/index.js";

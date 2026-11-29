@@ -1,5 +1,5 @@
 // The capability status run: it reads each CAPABILITIES.md, resolves each decided-by ADR and its status, gathers the evidence, and computes each status. Read-only by default; --write rewrites only the status tokens that differ; --check fails on any difference. Any problem refuses every mode and writes nothing (ADR 0193, AGENTS.md read-only by default, #2281).
-// Docs: docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md
+// ADR: 0193
 
 import {
   readDomainDocuments,

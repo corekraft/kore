@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md
+// ADR: 0132
 import { Resolver } from "node:dns/promises";
 import { readFile } from "node:fs/promises";
 import { createInterface } from "node:readline/promises";

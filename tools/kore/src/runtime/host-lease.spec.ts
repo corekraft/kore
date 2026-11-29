@@ -5,7 +5,7 @@ import { hostRoot } from "./host-locks.js";
 import { readOwner, type LockOwner } from "./lock-owner.js";
 import { inheritsLock, withEnvironmentLock } from "./lock.js";
 
-// Docs: docs/decisions/0002-tool-responsibility-boundaries.md
+// ADR: 0002
 
 vi.mock("node:path");
 vi.mock("./host-locks.js");

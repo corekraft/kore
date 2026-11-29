@@ -5,7 +5,7 @@ import {
   withFlags,
 } from "../platform-config-delivery-project-support.js";
 
-// Docs: docs/decisions/0171-app-migrations-run-before-the-rollout-expand-first-and-contract-after-the-soak.md
+// ADR: 0171
 // Argo CD renders the PostgreSQL API's Application from the delivery chart. With database-role-split
 // on, that Application takes the databaseRoleSplit parameter, so the Argo render matches the Helm
 // render; off, the Application carries no such parameter and renders as it did before the flag.

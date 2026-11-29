@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0149-a-feature-flag-retires-after-it-soaks-on-in-every-environment-it-applies-to.md
+// ADR: 0149
 
 /** The last character before `index` that is not whitespace, as its index; -1 when there is none. */
 function previousNonSpace(text: string, index: number): number {

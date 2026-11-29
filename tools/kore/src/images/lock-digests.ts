@@ -5,8 +5,8 @@ import { loadImageLock } from "./image-lock.js";
 import { RegistryPruneError } from "./registry-prune-error.js";
 import type { RevertRecord } from "./registry-prune.js";
 
-// Docs: docs/decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md
-// Docs: docs/decisions/0153-rollback-goes-through-the-release-owner-and-host-maintenance-never-drains.md
+// ADR: 0094
+// ADR: 0153
 
 /** The release lock a revert reverts: a rollback is a reverted lock (ADR 0153). */
 const releaseLockPath = "infra/catalog/images.lock.json";

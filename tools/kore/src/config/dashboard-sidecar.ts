@@ -1,7 +1,7 @@
 import { featureEnabled, platformPortalFlag } from "./features.js";
 import type { Environment } from "./types.js";
 
-// Docs: docs/decisions/0114-give-the-platform-organization-default-dashboards-notify-only-alerts-and-default-retention.md
+// ADR: 0114
 
 /** The label the service-observability chart puts on each Service's dashboard ConfigMap. */
 const dashboardLabel = "grafana_dashboard";

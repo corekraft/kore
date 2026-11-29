@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0077-live-proof-gates-activation-not-merge.md
+// ADR: 0077
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { outcomeSection } from "../idea/index.js";
 import { fakeRepository, type FakeIdea } from "./flag-support.js";

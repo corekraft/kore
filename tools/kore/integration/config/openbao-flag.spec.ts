@@ -14,8 +14,8 @@ import {
 import { helmTemplateArgs } from "../../src/platform/index.js";
 import { withAbsoluteChart } from "../../src/testing/index.js";
 
-// Docs: docs/decisions/0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md
-// Docs: docs/decisions/0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md
+// ADR: 0167
+// ADR: 0168
 // Issue: #1592 (OpenBao on vps as a pinned platform component behind a dark flag)
 
 const run = promisify(execFile);

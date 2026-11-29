@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md
+// ADR: 0132
 import type { Environment } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 import {

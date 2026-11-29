@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { test } from "vitest";
 import { findRoot, flagEntry, loadRepository } from "../../src/config/index.js";
 
-// Docs: docs/decisions/0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md
+// ADR: 0168
 
 async function readRoot(path: string): Promise<string> {
   const root = await findRoot();

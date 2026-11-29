@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0089-declarative-probe-patches-through-a-helm-post-renderer.md
+// ADR: 0089
 // Real process: starts the built post-renderer through a symlink. The unit spec
 // (src/cli/post-render.spec.ts) covers postRender() alone.
 import assert from "node:assert/strict";

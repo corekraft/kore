@@ -5,7 +5,7 @@ import { ensureKeycloakAdmin } from "./keycloak-admin.js";
 
 export { ensureKeycloakProviderCredentials } from "./keycloak-admin.js";
 
-// Docs: docs/decisions/0034-registry-authentication-and-authorization.md (stream-only Secrets)
+// ADR: 0034 (stream-only Secrets)
 
 /**
  * Streams every Secret the platform portal needs before its components start

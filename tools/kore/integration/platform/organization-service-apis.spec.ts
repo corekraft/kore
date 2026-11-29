@@ -10,7 +10,7 @@ import {
   validateRepository,
 } from "../../src/config/index.js";
 
-// Docs: docs/decisions/0008-crossplane-postgresql-platform-api.md
+// ADR: 0008
 
 const component = "kore-platform-apis";
 

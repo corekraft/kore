@@ -1,5 +1,5 @@
 // The status of each ADR the capabilities list in decided-by. The kb parser reads only the numbers, so the status run resolves each one itself through the ADR lookup, in either decision folder, and reads its status from the ADR's front matter (ADR 0193, #2281).
-// Docs: docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md
+// ADR: 0193
 
 import {
   AdrDuplicateError,

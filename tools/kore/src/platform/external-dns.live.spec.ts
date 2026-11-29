@@ -16,7 +16,7 @@ import {
   proofRoutesManifest,
 } from "./external-dns-proof.live.js";
 
-// Docs: docs/decisions/0162-external-dns-publishes-route-records-for-the-external-gateway-behind-external-dns.md
+// ADR: 0162
 // Live and opt-in: local only, on the throwaway copy from `npm run external-dns:proof-root -- <new directory>`,
 // converged with `KORE_ROOT=<that copy> kore local up`. Run it with KORE_RUN_LIVE=1, KORE_ROOT=<that copy> and
 // KORE_EXTERNAL_DNS_IDEA=<the idea that records the proof>, through `npm run test:live:external-dns` in tools/kore.

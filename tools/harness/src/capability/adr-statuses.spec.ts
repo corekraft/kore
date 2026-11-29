@@ -1,5 +1,5 @@
 // The status of each ADR a capability lists in decided-by, which the status run resolves itself through the ADR lookup now that the kb parser reads only the numbers. The lookup is mocked; only the ADR error classes are real (ADR 0098, ADR 0193, #2281).
-// Docs: docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md
+// ADR: 0193
 
 import { beforeEach, expect, test, vi } from "vitest";
 import {

@@ -1,5 +1,5 @@
 // The bare `ADR: NNNN` code marker: its number resolves through the ADR lookup in either decision folder (ADR 0193 Refinements).
-// Docs: docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md
+// ADR: 0193
 // Docs: infra/plans/4-knowledge.md#step-3-knowledge-health-check
 
 import { AdrDuplicateError, AdrNotFoundError } from "../adr/index.js";

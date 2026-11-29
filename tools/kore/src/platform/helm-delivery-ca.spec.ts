@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md
+// ADR: 0142
 import { beforeEach, expect, test, vi } from "vitest";
 import type { ChartDeliveryValues } from "../config/index.js";
 import { helmUpgradeArgs } from "./helm.js";

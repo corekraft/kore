@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0031-registry-address-platform-variable.md
+// ADR: 0031
 import { join } from "node:path";
 import { beforeEach, expect, test, vi } from "vitest";
 import {

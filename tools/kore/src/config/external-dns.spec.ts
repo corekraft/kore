@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0162-external-dns-publishes-route-records-for-the-external-gateway-behind-external-dns.md
+// ADR: 0162
 import { beforeEach, expect, test, vi } from "vitest";
 import {
   externalDnsErrors,

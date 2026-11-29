@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { test } from "vitest";
 import { findRoot, loadRepository } from "./config.js";
 
-// Docs: docs/decisions/0058-registry-transport-tls.md
+// ADR: 0058
 
 async function read(path: string): Promise<string> {
   return await readFile(join(await findRoot(), path), "utf8");

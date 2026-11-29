@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0171-app-migrations-run-before-the-rollout-expand-first-and-contract-after-the-soak.md
+// ADR: 0171
 // A small lexer that splits a migration file into statements. It fails closed: anything it cannot
 // read exactly (an unterminated literal, a dollar-quoted body, an E-string) is an error, and the
 // file then classifies as a contract.

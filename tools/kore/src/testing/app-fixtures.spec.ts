@@ -21,7 +21,7 @@ import {
 } from "./app-fixtures.js";
 import { gatedOffReleaseAbsent } from "./webhook-fixtures.js";
 
-// Docs: docs/decisions/0028-image-trust-authority.md
+// ADR: 0028
 // The fixtures the platform and app specs share. Their repository, file and
 // path calls are faked here, so this spec never reads the real checkout.
 

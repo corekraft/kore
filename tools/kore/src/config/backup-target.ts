@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md
+// ADR: 0155
 // The overlay's backup declaration: its typed target, retention and daily schedule,
 // and the refusals kore validate makes before any cluster is touched. Reads files
 // only; the recipients come from .sops.yaml, read once by loadRepository.

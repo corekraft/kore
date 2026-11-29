@@ -1,6 +1,6 @@
 import type { CommandHelp } from "../runtime/index.js";
 
-// Docs: docs/decisions/0150-platform-releases-reach-vps-by-a-recorded-rollout-and-roll-back-by-revert.md
+// ADR: 0150
 
 /** The help record for `platform rollout-record`. */
 export const recordHelp: CommandHelp = {

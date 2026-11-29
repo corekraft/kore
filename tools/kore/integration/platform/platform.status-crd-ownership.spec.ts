@@ -11,7 +11,7 @@ import {
   healthyClusterOutput,
 } from "../../src/testing/index.js";
 
-// Docs: docs/decisions/0057-runtime-crd-ownership.md
+// ADR: 0057
 // Cluster CRDs with no catalog owner, or more than one, are reported as
 // degraded. The check is read-only and never fails `platform up` (audit first).
 

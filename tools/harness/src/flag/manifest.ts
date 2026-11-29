@@ -2,7 +2,7 @@ import type { FileSystem } from "../runtime/index.js";
 import { FlagError } from "./overlay.js";
 import { FLAG_MANIFEST } from "./requirements.js";
 
-// Docs: docs/decisions/0148-a-flag-manifest-declares-each-flags-kind-environments-and-prerequisites.md
+// ADR: 0148
 
 /** The kinds a manifest entry declares (ADR 0148). */
 export type FlagKind = "feature" | "environment" | "harness";

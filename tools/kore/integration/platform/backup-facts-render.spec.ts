@@ -6,7 +6,7 @@ import {
 } from "../../src/config/index.js";
 import { render } from "./gateway-service-support.js";
 
-// Docs: docs/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md
+// ADR: 0155
 // The ConfigMap the external Gateway check reads (ADR 0155): the backup target's kind and each service's
 // has-data fact. It renders only while database-backups is on, and its content follows the facts kore hands in.
 

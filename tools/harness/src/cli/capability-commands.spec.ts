@@ -1,5 +1,5 @@
 // The `capability status` command's own steps: its flags pick the mode, a ledger it cannot open refuses, and its output and exit code follow the run's report (ADR 0098, #2281). The status run, the evidence source and the ledger are mocked.
-// Docs: docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md
+// ADR: 0193
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {

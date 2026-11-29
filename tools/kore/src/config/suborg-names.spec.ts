@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0165-a-suborg-is-the-namespace-quota-and-trust-boundary-of-its-services.md
+// ADR: 0165
 import { expect, test, vi } from "vitest";
 import { featureEnabled } from "./features.js";
 import {

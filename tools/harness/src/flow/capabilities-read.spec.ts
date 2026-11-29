@@ -1,5 +1,5 @@
 // The capability item reader: each listed item comes back with its capability and product, the hand-written status comes back for the mismatch check, and the kb reader's problems come back unchanged. The kb reader is mocked, so this spec tests only the reader's own steps (ADR 0098).
-// Docs: docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md
+// ADR: 0193
 
 import { beforeEach, expect, test, vi } from "vitest";
 import {

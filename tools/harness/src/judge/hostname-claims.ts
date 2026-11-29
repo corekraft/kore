@@ -4,7 +4,7 @@
 // with main, because main's merge order is the claim order. A PR that changes no claim, or whose
 // claims hold, is unaffected. The claim rules are kore's (validate reads them); this module only
 // decides when a PR is checked and how its result reads.
-// Docs: docs/decisions/0159-services-attach-to-the-platform-gateways-through-listener-sets-and-hostname-claims.md
+// ADR: 0159
 
 import type { Runner } from "../runtime/index.js";
 import type { ChangedFile } from "./diff.js";

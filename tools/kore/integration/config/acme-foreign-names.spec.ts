@@ -11,8 +11,8 @@ import {
   type Repository,
 } from "../../src/config/index.js";
 
-// Docs: docs/decisions/0157-a-name-under-another-domain-is-served-after-an-http-01-proof-and-certificates-come-from-acme.md
-// Docs: docs/decisions/0161-cert-manager-solves-dns-01-through-cloudflare-and-issues-per-suborg-wildcards-behind-acme-dns01.md
+// ADR: 0157
+// ADR: 0161
 // Issue 1678: a foreign name gets one HTTP-01 Certificate of its own, behind acme-dns01, and no DNS-01 solver for a foreign zone.
 
 const run = promisify(execFile);

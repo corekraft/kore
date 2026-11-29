@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Docs: docs/decisions/0089-declarative-probe-patches-through-a-helm-post-renderer.md
+// ADR: 0089
 import { readFileSync, realpathSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import type { ProbePatch } from "../config/index.js";

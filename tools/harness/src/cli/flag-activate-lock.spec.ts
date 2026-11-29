@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0138-publish-signed-configuration-charts-from-main-for-local-proofs.md
+// ADR: 0138
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   activationProof,

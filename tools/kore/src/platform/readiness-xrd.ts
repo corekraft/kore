@@ -1,7 +1,7 @@
 import type { Runner } from "../runtime/index.js";
 import { pollUntil } from "./readiness-poll.js";
 
-// Docs: docs/decisions/0166-an-app-is-a-service-with-a-two-file-record-in-kore-and-its-source-in-its-own-repository.md
+// ADR: 0166
 
 /** The kubectl resource kind of a Crossplane XRD; a readiness entry is `<kind>/<name>`. */
 const XRD_KIND = "compositeresourcedefinition.apiextensions.crossplane.io/";

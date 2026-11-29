@@ -1,5 +1,5 @@
 // The adapter from a capability's evidence to the facts flow's shared rung function reads: its items by role, its accepted ADRs, and its vps proofs and activations, all as of the time given. The rung itself is flow's capabilityRung (ADR 0193, spec #2157, grilling Q7); this file only shapes the facts (ADR 0188 keeps local evidence out).
-// Docs: docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md
+// ADR: 0193
 
 import type {
   CapabilityFacts,

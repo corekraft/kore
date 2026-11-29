@@ -5,7 +5,7 @@ import { loadRepository, type Repository } from "../../src/config/index.js";
 import { helmTemplateArgs } from "../../src/platform/index.js";
 import { withAbsoluteChart } from "../../src/testing/index.js";
 
-// Docs: docs/decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md
+// ADR: 0142
 
 function certificateRender(repository: Repository): string {
   const component = repository.catalog.components.find(

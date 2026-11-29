@@ -20,7 +20,7 @@ import {
 import { ReadinessTimeout, pollUntil } from "./readiness-poll.js";
 import { readinessFailure } from "./readiness.js";
 
-// Docs: docs/decisions/0043-platform-configuration-through-argo-cd.md (the safe order, step 4)
+// ADR: 0043 (the safe order, step 4)
 
 export { reconcileStagedConfigurations } from "./staged-configuration.js";
 

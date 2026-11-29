@@ -1,5 +1,5 @@
 // Each capability's computed rung, through the shared rung function, from the facts the adapter shapes; a capability with no decided evidence is a problem and no status (ADR 0193, #2281). The adapter and the rung function are mocked, so this spec tests only the planner's own steps (ADR 0098).
-// Docs: docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md
+// ADR: 0193
 
 import { beforeEach, expect, it, vi } from "vitest";
 import { capabilityRung } from "../flow/index.js";

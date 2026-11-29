@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0137-the-postgresql-composition-becomes-a-chart-that-takes-database-routes-behind-database-routes.md
+// ADR: 0137
 import { expect, test } from "vitest";
 import { takeOwnershipWithoutReason } from "./helm-options.js";
 import { fakeComponent } from "./config-support.js";

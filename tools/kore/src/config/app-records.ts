@@ -3,7 +3,7 @@
 // infra/catalog/schemas, the cross-file rules, name uniqueness across the cluster
 // and the immutable organization against a base ref (app-record-base.ts).
 // Read-only: it reads the working tree, the chart and git, and contacts no cluster.
-// Docs: docs/decisions/0166-an-app-is-a-service-with-a-two-file-record-in-kore-and-its-source-in-its-own-repository.md
+// ADR: 0166
 
 import { readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";

@@ -1,7 +1,7 @@
 import { isAgeRecipient, type Repository } from "../config/index.js";
 import type { MissingPrerequisite } from "./preflight-message.js";
 
-// Docs: docs/decisions/0147-vps-v1-is-every-applicable-flag-proven-live-one-per-run-from-release-locks.md
+// ADR: 0147
 
 /**
  * The vps sops recipient and its creation rule, read from `.sops.yaml` by

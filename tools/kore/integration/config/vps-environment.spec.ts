@@ -11,7 +11,7 @@ import {
   validateRepository,
 } from "../../src/config/index.js";
 
-// Docs: docs/decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md
+// ADR: 0142
 
 test("the vps overlay validates as a managed environment on the persistent k3s node, with no validation error", async () => {
   const repository = await loadRepository("vps");

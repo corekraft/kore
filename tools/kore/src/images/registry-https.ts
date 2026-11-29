@@ -1,6 +1,6 @@
 import { request } from "node:https";
 
-// Docs: docs/decisions/0058-registry-transport-tls.md
+// ADR: 0058
 
 export interface RegistryHead {
   status: number;

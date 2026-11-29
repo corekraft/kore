@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0159-services-attach-to-the-platform-gateways-through-listener-sets-and-hostname-claims.md
+// ADR: 0159
 import { readFile } from "node:fs/promises";
 import { beforeEach, expect, test, vi } from "vitest";
 import { readReservedHostnames } from "./reserved-hostnames.js";

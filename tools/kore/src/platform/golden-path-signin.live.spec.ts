@@ -5,7 +5,7 @@ import { checkSignIn, goldenPathSignInTarget } from "../testing/index.js";
 import { goldenPathReach } from "./golden-path-reach.live.js";
 import { live, setup } from "./identity-live.js";
 
-// Docs: docs/decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md
+// ADR: 0113
 // Docs: infra/plans/13-agentgateway-ingress.md#golden-path-route-set
 // Live and opt-in; see identity-live.ts. Run: npm run test:live:golden-path-signin
 // (in tools/kore), with KORE_RUN_LIVE=1 and KORE_SIGNIN_SERVICE=<service>, the

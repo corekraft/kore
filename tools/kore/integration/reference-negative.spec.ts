@@ -10,7 +10,7 @@ import { localPlatform } from "./local-platform-support.js";
 
 const platform = await localPlatform();
 
-// Docs: docs/decisions/0017-gatekeeper-policy-families-audit-first.md
+// ADR: 0017
 // Offline negative tests for the reference application: the rendered
 // workloads satisfy every Gatekeeper constraint, and an invalid variant of
 // them is rejected by the constraint that owns the rule. `gator test` runs the

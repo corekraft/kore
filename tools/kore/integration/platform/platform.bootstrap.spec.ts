@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0104-integration-specs-may-stub-a-domain-s-own-cluster-facing-modules.md
+// ADR: 0104
 // Stubs the platform's own ./admission-gate.js (ADR 0104): opening and closing
 // the gate talks to the cluster, which this spec does not have, so both are
 // no-ops here. The gate itself is covered in platform.admission-gate.spec.ts.

@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0153-rollback-goes-through-the-release-owner-and-host-maintenance-never-drains.md (the sync window)
+// ADR: 0153 (the sync window)
 import { beforeEach, expect, test, vi } from "vitest";
 import type { ChartDeliveryValues } from "../config/index.js";
 import { helmUpgradeArgs } from "./helm.js";

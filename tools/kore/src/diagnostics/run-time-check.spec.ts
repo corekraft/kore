@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0164-the-platform-domain-is-a-run-time-value-and-the-repository-holds-a-placeholder.md
+// ADR: 0164
 import { beforeEach, expect, test, vi } from "vitest";
 import {
   missingRunTimeValues,

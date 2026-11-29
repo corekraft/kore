@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0148-a-flag-manifest-declares-each-flags-kind-environments-and-prerequisites.md
+// ADR: 0148
 import { describe, expect, it } from "vitest";
 import type { ProgressReport } from "./progress.js";
 import { renderProgress } from "./progress-text.js";

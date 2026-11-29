@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0043-platform-configuration-through-argo-cd.md
+// ADR: 0043
 import { beforeEach, expect, test, vi } from "vitest";
 import {
   enabledComponents,

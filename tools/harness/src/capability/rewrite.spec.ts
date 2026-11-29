@@ -1,5 +1,5 @@
 // Rewrites only the status token of each named capability in a CAPABILITIES.md, every other byte kept (ADR 0193, #2281).
-// Docs: docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md
+// ADR: 0193
 
 import { describe, expect, it } from "vitest";
 import { rewriteStatuses } from "./rewrite.js";

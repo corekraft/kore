@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0163-one-cloudflare-zone-holds-the-platform-domain-opentofu-owns-fixed-records-and-external-dns-owns-route-records.md
+// ADR: 0163
 import { beforeEach, expect, test, vi } from "vitest";
 import type { Environment } from "../config/index.js";
 import { runTimeDomain } from "../config/index.js";

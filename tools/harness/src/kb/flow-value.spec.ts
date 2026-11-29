@@ -1,5 +1,5 @@
 // The flow parser's own guarantees: lists and maps, quoting, trailing commas, and what it refuses.
-// Docs: docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md
+// ADR: 0193
 
 import { expect, test } from "vitest";
 import { FlowError, parseFlow } from "./flow-value.js";

@@ -5,7 +5,7 @@ import { loadRepository, validateRepository } from "../../src/config/index.js";
 import { desiredFingerprint } from "../../src/testing/index.js";
 import { helmUpgradeArgs } from "../../src/testing/index.js";
 
-// Docs: docs/decisions/0086-resources-only-releases-do-not-wait-on-claims-that-bind-later.md
+// ADR: 0086
 
 async function component(name: string) {
   const repository = await loadRepository("local");

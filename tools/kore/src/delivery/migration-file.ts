@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0171-app-migrations-run-before-the-rollout-expand-first-and-contract-after-the-soak.md
+// ADR: 0171
 import { splitStatements } from "./sql-lexer.js";
 import { classifyStatement } from "./statement-class.js";
 

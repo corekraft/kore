@@ -1,5 +1,5 @@
 // readDomainDocuments' wiring: each charter's owns list and each capability map go through their parsers, and the records and problems come back. Every parser is mocked, so this spec tests only the reader's own steps (ADR 0098).
-// Docs: docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md
+// ADR: 0193
 
 import { beforeEach, expect, test, vi } from "vitest";
 import { readCapability } from "./domain-capabilities.js";

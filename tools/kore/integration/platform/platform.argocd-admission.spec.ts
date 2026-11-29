@@ -7,7 +7,7 @@ import {
 import { platformStatus } from "../../src/platform/index.js";
 import { CommandError, type Runner } from "../../src/runtime/index.js";
 
-// Docs: docs/decisions/0043-platform-configuration-through-argo-cd.md
+// ADR: 0043
 
 const APPLICATIONS = JSON.stringify({
   items: [

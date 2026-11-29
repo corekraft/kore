@@ -8,7 +8,7 @@ import {
 import { goldenPathReach } from "./golden-path-reach.live.js";
 import { live, setup } from "./identity-live.js";
 
-// Docs: docs/decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md
+// ADR: 0113
 // Docs: infra/plans/15-next-horizon.md (Step 7, the browser token test)
 // Live and opt-in; see identity-live.ts. Run: npm run test:live:golden-path-token
 // (in tools/kore), with KORE_RUN_LIVE=1 and KORE_SIGNIN_SERVICE=<service>, the

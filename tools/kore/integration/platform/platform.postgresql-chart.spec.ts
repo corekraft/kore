@@ -13,7 +13,7 @@ import {
   secretKeys,
 } from "./platform.postgresql-chart-support.js";
 
-// Docs: docs/decisions/0137-the-postgresql-composition-becomes-a-chart-that-takes-database-routes-behind-database-routes.md
+// ADR: 0137
 // The PostgreSQL composition is a chart (ADR 0137). With database-routes off it
 // renders the manifests it replaced, byte for byte; on, it adds the derived name,
 // the local CA's certificate and the verifying connection keys. Rendered offline

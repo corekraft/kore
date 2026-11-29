@@ -1,5 +1,5 @@
 // The production evidence source: gh for each issue and pull request, the flag manifest for declared flags, the ledger for activations, and the idea records for a live run in vps. Each call reads and none writes (ADR 0193, ADR 0188, #2281).
-// Docs: docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md
+// ADR: 0193
 
 import {
   FLAG_MANIFEST,

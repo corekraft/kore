@@ -4,7 +4,7 @@ import type { Runner } from "../runtime/index.js";
 import { errorMessage } from "./probe.js";
 import { ReadinessTimeout, pollUntil } from "./readiness-poll.js";
 
-// Docs: docs/decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md
+// ADR: 0113
 
 const NAMESPACE = "keycloak";
 const BOUND = "5m";

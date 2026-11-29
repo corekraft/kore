@@ -15,7 +15,7 @@ import {
 import { scaleDeployment } from "./admission-probe.js";
 import { platformStatus } from "./status.js";
 
-// Docs: docs/decisions/0035-fail-fast-readiness-diagnosis.md
+// ADR: 0035
 // Live and opt-in: needs a running local profile (`kore local up`). It
 // restarts controllers and scales the OPA authorizer to zero, restoring it in
 // `finally`. Registry, verifier, and key-swap outages are proven by the

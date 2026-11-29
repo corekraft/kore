@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0072-constraint-promotion-procedure.md
+// ADR: 0072
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { beforeEach, expect, test, vi } from "vitest";

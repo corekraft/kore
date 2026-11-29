@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0128-forward-fired-service-alerts-from-the-metrics-store-to-grafana-s-alert-manager.md
+// ADR: 0128
 import type { Runner } from "../runtime/index.js";
 
 // The reads and the scale-down behind the live alert proof. Grafana is read from inside the grafana pod,

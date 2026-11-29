@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0154-workloads-run-two-replicas-roll-out-one-surge-pod-at-a-time-and-keep-a-disruption-budget.md
+// ADR: 0154
 //
 // The pure half of the golden-path rollout drill (golden-path-rollout.live.spec.ts):
 // what a Deployment's status says about its rollout, whether its ready replicas

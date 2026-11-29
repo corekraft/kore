@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0042-organization-domains-by-delegation.md
+// ADR: 0042
 import { beforeEach, expect, test, vi } from "vitest";
 import {
   internalZoneDefault,

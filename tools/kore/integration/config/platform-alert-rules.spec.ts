@@ -15,8 +15,8 @@ import {
   ruleTitles,
 } from "./platform-alert-rules-support.js";
 
-// Docs: docs/decisions/0114-give-the-platform-organization-default-dashboards-notify-only-alerts-and-default-retention.md
-// Docs: docs/decisions/0177-service-alert-rules-are-grafana-managed-rules-over-the-prometheus-datasource.md
+// ADR: 0114
+// ADR: 0177
 
 test("with both flags off the chart renders byte-identical to main, which has no platform alert template", async () => {
   const chart = await chartDir();

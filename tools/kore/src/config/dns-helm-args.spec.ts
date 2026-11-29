@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0161-cert-manager-solves-dns-01-through-cloudflare-and-issues-per-suborg-wildcards-behind-acme-dns01.md
+// ADR: 0161
 import { beforeEach, expect, test, vi } from "vitest";
 import { acmeDns01HelmArgs } from "./acme-dns01.js";
 import { dnsHelmArgs } from "./dns-helm-args.js";

@@ -1,5 +1,5 @@
 // Rewrites the status token of each named capability in a CAPABILITIES.md's front matter, and nothing else. The flow list is walked token by token, so a key named status inside another map, the rest of the front matter and the body are never touched (ADR 0193, #2281).
-// Docs: docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md
+// ADR: 0193
 
 import type { CapabilityStatus } from "../kb/index.js";
 

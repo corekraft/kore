@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0028-image-trust-authority.md
+// ADR: 0028
 import { beforeEach, expect, test, vi } from "vitest";
 import { applicationImageErrors } from "./application-images.js";
 import { enrollmentExemptionErrors } from "./enrollment.js";

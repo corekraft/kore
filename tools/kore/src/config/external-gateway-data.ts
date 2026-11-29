@@ -2,7 +2,7 @@
 // a spec file that sets gateway external while it has data is refused while the
 // overlay's backup target kind is interim. Deterministic and read-only; the admission
 // constraint on the external route is the ingress spec's, not this file's.
-// Docs: docs/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md
+// ADR: 0155
 
 import { serviceHasData } from "./service-data.js";
 import type { BackupTargetDeclaration } from "./types.js";

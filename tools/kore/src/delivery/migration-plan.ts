@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0171-app-migrations-run-before-the-rollout-expand-first-and-contract-after-the-soak.md
+// ADR: 0171
 // The migration-plan predicate. Its key order is part of the signed payload, so it is built here in
 // one place and never assembled by callers.
 import { MIGRATIONS_PATH } from "./migration-paths.js";

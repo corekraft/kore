@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md
+// ADR: 0155
 // The controller's retention enforcement for a target that cannot enforce it itself.
 // It lists the environment's backups with the read credential, selects the ones past
 // the newest 14 per database, asks for consent on a terminal, and only then removes

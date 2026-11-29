@@ -9,7 +9,7 @@ import {
   renderStep,
 } from "./platform.postgresql-chart-support.js";
 
-// Docs: docs/decisions/0171-app-migrations-run-before-the-rollout-expand-first-and-contract-after-the-soak.md
+// ADR: 0171
 // What the runtime role (app_dml) may do, read from the composed resources at the PostgreSQL privilege
 // level. CREATE, ALTER and DROP follow from ownership and from grants. The composition makes app the
 // owner of the database, which owns the public schema (pg_database_owner, PostgreSQL 15 and later),

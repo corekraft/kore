@@ -4,7 +4,7 @@ import type { CommandContext } from "./context.js";
 import { boolFlag, stringFlag, type ParsedArgs } from "./flags.js";
 import { print } from "./output.js";
 
-// Docs: docs/decisions/0169-an-app-declares-its-flags-and-the-platform-holds-their-state.md
+// ADR: 0169
 const SHAPE = 'such as {"1.2.2+def5678": "sha256:<hex>"}';
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 

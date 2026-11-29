@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0002-tool-responsibility-boundaries.md
+// ADR: 0002
 import { expect, test, vi } from "vitest";
 import * as runtime from "./index.js";
 import * as environmentState from "./environment-state.js";

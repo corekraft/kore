@@ -1,5 +1,5 @@
 // The classification list: its one documented shape, read entry by entry, and the ADR numbers it leaves out.
-// Docs: docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md
+// ADR: 0193
 
 import { beforeEach, expect, test, vi } from "vitest";
 import { FlowError, parseFlow, type Flow } from "../kb/index.js";

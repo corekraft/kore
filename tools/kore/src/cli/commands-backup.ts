@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md
+// ADR: 0155
 // The controller's backup commands. prune deletes past-retention backups behind a
 // terminal consent; policy prints the job's write-only policy, read only.
 import {

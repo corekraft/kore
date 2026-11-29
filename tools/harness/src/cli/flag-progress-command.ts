@@ -10,7 +10,7 @@ import {
 } from "../flag/index.js";
 import { guarded, releaseLock, root, text } from "./flag-command-helpers.js";
 
-// Docs: docs/decisions/0148-a-flag-manifest-declares-each-flags-kind-environments-and-prerequisites.md
+// ADR: 0148
 
 /** The help record for `flag progress`: the read-only report of an environment's flags and the next one to prove. */
 const progressHelp: CommandHelp = {

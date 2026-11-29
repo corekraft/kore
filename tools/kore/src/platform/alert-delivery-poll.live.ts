@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0114-give-the-platform-organization-default-dashboards-notify-only-alerts-and-default-retention.md
+// ADR: 0114
 
 export interface Clock {
   now(): number;

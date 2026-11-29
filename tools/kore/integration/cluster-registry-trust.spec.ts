@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0084-k3d-registry-trust-through-a-mounted-ca-directory.md
+// ADR: 0084
 // The k3d registry trust over a real host directory: the registries file, the
 // trust write, and the cluster up that writes first. Real units together with a
 // fake runner; no cluster or network is touched (ADR 0098).

@@ -1,5 +1,5 @@
 // Ownership read end to end: the real charter and context-map parsers, the ownership check and kb-check's report run together over fake trees, and the repository's own platform charter. Overlaps are errors; unowned files are one summary warning per run (per-file lines only with --list-unowned), and a straddling code domain is a warning of its own. None of them changes the exit status (ADR 0193). The unit specs test each part alone; this one proves they run together (ADR 0098).
-// Docs: docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md
+// ADR: 0193
 
 import { spawnSync } from "node:child_process";
 import { readFileSync, statSync } from "node:fs";

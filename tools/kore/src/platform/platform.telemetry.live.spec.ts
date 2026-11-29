@@ -11,7 +11,7 @@ import {
 import { sendSyntheticSignals } from "./otlp-send.js";
 import { platformStatus } from "./status.js";
 
-// Docs: docs/decisions/0019-telemetry-pipeline-wiring.md
+// ADR: 0019
 // Live and opt-in: needs a converged local profile. It posts one synthetic
 // OTLP/HTTP trace, log record, and counter to the Collector's documented
 // endpoint, then reads each signal back from its backend. Everything goes

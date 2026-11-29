@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0169-an-app-declares-its-flags-and-the-platform-holds-their-state.md
+// ADR: 0169
 // The predicate shapes are documented in the eval command's usage text (cli/usage.ts).
 
 export const PREDICATE_TYPES = {

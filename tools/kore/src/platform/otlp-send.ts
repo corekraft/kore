@@ -3,7 +3,7 @@ import type { Runner } from "../runtime/index.js";
 import { loadLocalCa } from "../security/index.js";
 import { postOtlpToName } from "./otlp-name.js";
 
-// Docs: docs/decisions/0140-otlp-is-routed-by-name-to-the-standard-collector-receiver-behind-otlp-route.md
+// ADR: 0140
 
 /** One synthetic OTLP/HTTP JSON payload per signal. */
 export type SyntheticPayloads = Record<"traces" | "logs" | "metrics", object>;
