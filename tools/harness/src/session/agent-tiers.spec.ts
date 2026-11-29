@@ -254,7 +254,7 @@ describe("the decision-brief definitions (ADR 0191, plan 18)", () => {
   it.each(["researcher", "challenger"])(
     "%s posts only through decision post, never a bare gh comment",
     (role) => {
-      expect(body(role)).toContain("node skills/bin/harness.mjs decision post");
+      expect(body(role)).toContain("The `decision post` command");
       expect(body(role)).toMatch(/never a bare `gh`/);
     },
   );
