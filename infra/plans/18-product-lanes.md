@@ -691,7 +691,7 @@ from main by its script, never rebased by hand, and lands through
       into `// ADR: NNNN`, and the kb upward-link finding resolves the number
       in either folder and fails on an unknown one. `Docs:` and `Plan:` keep
       paths. kb-check resolves a bare `ADR: NNNN` code marker in either folder
-      (#2394, #2309); converting the code headers to `// ADR: NNNN` runs in five batches under #2310: `tools/harness` (#2479) and `tools/kore/integration` (#2513) merged; the three `tools/kore/src` batches (#2503, #2504, #2516) wait on a safety-pattern decision recorded on #2310.
+      (#2394, #2309); converting the code headers to `// ADR: NNNN` runs in five batches under #2310, declared expand-contract by the decision on #2310: `tools/harness` (#2479), `tools/kore/integration` (#2513) and `tools/kore/src/platform` (#2503) merged; #2504 and #2516 remain.
 - [ ] **Expand:** the harness, `write-adr`, the flag verdict code and the agent
       definitions find ADR `NNNN` by number in `docs/decisions/` or
       `docs/domains/*/decisions/`, and a command prints an ADR's path from its
