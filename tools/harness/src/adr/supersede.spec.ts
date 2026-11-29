@@ -163,11 +163,11 @@ describe("Supersession.supersede flag refusals", () => {
 });
 
 describe("Supersession.supersede missing and chained ADRs", () => {
-  it("refuses a missing old ADR, pointing at the decisions directory", async () => {
+  it("refuses a missing old ADR, naming both decisions folders", async () => {
     const { sup } = supersession();
     await expect(sup.supersede("7", "3", false)).rejects.toThrow(
       new AdrError(
-        "ADR 0007 does not exist; check the number against docs/decisions/.",
+        "ADR 0007 does not exist; check the number against docs/decisions/ and docs/domains/<domain>/decisions/.",
       ),
     );
   });

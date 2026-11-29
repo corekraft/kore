@@ -137,7 +137,7 @@ export class Supersession {
           `ADR ${number} does not exist; ${
             replacement
               ? "create it first with `harness adr new`"
-              : "check the number against docs/decisions/"
+              : "check the number against docs/decisions/ and docs/domains/<domain>/decisions/"
           }.`,
         );
       }
