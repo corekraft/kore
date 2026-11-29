@@ -18,8 +18,8 @@ import { mergeCommands } from "./judge-merge-commands.js";
 /** `harness review post`: the principles-review verdict, in the format the judge's precheck reads. */
 export { reviewCommands } from "./review-commands.js";
 
-/** `harness pr open`: opens a PR whose body carries the declaration the precheck parses. */
-export { prCommands } from "./pr-commands.js";
+/** `harness pr open`, `pr check`, `pr checks` and `pr evidence`: the pull request commands. */
+export { prTable as prCommands } from "./pr-table.js";
 
 const USAGE =
   "Run `harness judge precheck <pr> [--json] [--reviewer <login>[,<login>]]`.";
