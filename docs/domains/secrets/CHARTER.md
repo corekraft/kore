@@ -18,7 +18,6 @@ owns:
     "tools/kore/src/security/secrets*",
     "tools/kore/src/security/security-support.ts",
     "tools/kore/src/cli/commands-secrets*",
-    "tools/kore/src/config/organization-records-secret-store.spec.ts",
     "tools/kore/src/platform/readiness-openbao*",
     "tools/kore/src/platform/preflight-sops*",
     "tools/kore/src/platform/external-dns-token*",
@@ -144,9 +143,11 @@ items.
 - **Suborg tenancy** owns the Organization and Service compositions in
   `infra/charts/platform-apis/`, which compose each suborg's store and source
   namespace (`compose-suborg-secret-store`), and the RBAC that lets Crossplane
-  manage them (`secret-store-rbac.yaml`). Secrets owns what those objects
-  decide (ADR 0183) and their render and flag specs. It files requests against
-  Suborg tenancy for changes to the composition.
+  manage them (`secret-store-rbac.yaml`). It also owns the suborg name rules,
+  the 51-character cap among them. Secrets owns only the store's contract:
+  the store's name, the namespace it serves and the source it reads (ADR
+  0183). Suborg tenancy asks this domain for the per-suborg store (context
+  map, Who asks whom, ADR 0167).
 - **Operator portal and GitOps** owns the `platform-config` chart, which
   renders `platform-secrets` (`templates/secret-store.yaml`), and the
   `portal-secrets*` modules (context map). Secrets owns the store's contract,
@@ -236,9 +237,7 @@ items.
 - **Upstream tools do the work.** `sops`, `kubectl` and External Secrets
   Operator decrypt, apply and materialise, through the one injectable runner;
   kore streams between them
-  ([AGENTS.md](../../../AGENTS.md#platform), Desired state lives in the
-  repository; [AGENTS.md](../../../AGENTS.md#code), Side effects behind an
-  interface).
+  ([AGENTS.md](../../../AGENTS.md#code), Side effects behind an interface).
 - **Pinned.** External Secrets and OpenBao run at exact chart versions and
   images by digest ([AGENTS.md](../../../AGENTS.md#platform), Pin everything;
   Deploy what was verified).
@@ -267,8 +266,6 @@ headers cite this domain's ADRs.
   version spec (`reconcile-token-version.spec.ts`).
 - `tools/kore/src/cli/commands-secrets*`: the `secrets` command's spec. The
   command itself sits in `commands-local.ts`, Local environment's module.
-- `tools/kore/src/config/organization-records-secret-store.spec.ts`: the
-  51-character cap's spec (ADR 0183).
 - The External Secrets and OpenBao values in every overlay and mirror, and
   the vps secrets README.
 - The `KoreSecrets` template, constraint, suite and its `sec-*` test objects.
@@ -281,7 +278,9 @@ headers cite this domain's ADRs.
   `infra/environments/local/**`); `platform-config/templates/secret-store.yaml`
   (inside Operator portal and GitOps' `platform-config/**`);
   `platform-apis/templates/secret-store-rbac.yaml` (Suborg tenancy's
-  compositions); `infra/hosts/vps/roles/openbao/**` (Host and node's host
+  compositions); `config/organization-records-secret-store.spec.ts`, the
+  suborg name cap's spec, which sits with Suborg tenancy's organization
+  records; `infra/hosts/vps/roles/openbao/**` (Host and node's host
   roles); `config/sops-recipients*`, whose header cites Data protection and
   recovery's ADR 0155; `platform/fingerprint-runtime.spec.ts`, which tests the
   catalog engine's fingerprint; `docs/operations/trust-and-rotation.md`,
@@ -295,8 +294,6 @@ Secrets asks:
 
 - **Host and node:** the `openbao` role's seal key placement and its checks
   (ADR 0168), built in #1591.
-- **Suborg tenancy:** the composition step that composes each suborg's store
-  (ADR 0183), built in #1555.
 
 Filed while drafting this charter:
 
@@ -305,11 +302,21 @@ Filed while drafting this charter:
 - #2589: a plaintext scan of the application repository as a deterministic
   eval (ADR 0167), blocked by #2588.
 
-Requests filed against this domain come from Data protection and recovery
-(#2569), Database change safety (#1605), Names and certificates (#1998) and A
-suborg is a safe sandbox.
+Requests filed against this domain come from Suborg tenancy (the per-suborg
+store, ADR 0167; built behind `suborg-secret-store` in #1555, switched to
+OpenBao by #1595), Data protection and recovery (#2569), Database change
+safety (#1605), Names and certificates (#1998) and A suborg is a safe
+sandbox.
 
 ## Open questions
+
+- **Who owns the suborg store's specs?**
+  `integration/platform/suborg-secret-store-render.spec.ts` and
+  `integration/config/suborg-secret-store-flag.spec.ts` test the store this
+  domain answers for (ADR 0183), rendered by Suborg tenancy's Organization
+  composition. This charter claims them, since the store's contract is what
+  they assert. The Suborg tenancy lane may claim them with its composition
+  instead; the two lanes settle it, and it asks no owner decision.
 
 - **Who claims the local SOPS documents?** `infra/environments/local/secrets/`
   holds this domain's documents inside Local environment's folder. This
