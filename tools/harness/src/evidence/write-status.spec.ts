@@ -9,6 +9,8 @@ import {
   spliceSection,
 } from "./section.js";
 import { postEvidenceStatus, stateOf } from "./status.js";
+import { mergeBaseOf, runAtMergeBase } from "./merge-base.js";
+import { missingPartsOf, profileOf } from "./profile.js";
 
 // The status binding of writeEvidence, split from write.spec.ts to keep both under the line budget.
 vi.mock("./section.js", () => ({
@@ -20,6 +22,15 @@ vi.mock("./section.js", () => ({
 vi.mock("./status.js", () => ({
   postEvidenceStatus: vi.fn(),
   stateOf: vi.fn(),
+}));
+vi.mock("./merge-base.js", () => ({
+  mergeBaseOf: vi.fn(),
+  runAtMergeBase: vi.fn(),
+}));
+vi.mock("./profile.js", () => ({
+  briefOf: vi.fn(),
+  missingPartsOf: vi.fn(),
+  profileOf: vi.fn(),
 }));
 
 const PR = 2192;
@@ -33,7 +44,10 @@ const DIGEST = `sha256:${"b".repeat(64)}`;
 const view = (): FakeResponse => ({
   match: (command, args) => command === "gh" && args[1] === "view",
   result: {
-    stdout: JSON.stringify({ headRefOid: HEAD, body: "Summary.\n" }),
+    stdout: JSON.stringify({
+      headRefOid: HEAD,
+      body: "Summary.\nSafety pattern: no-behaviour-change\n",
+    }),
   },
 });
 
@@ -42,11 +56,14 @@ const bash = (command: string, stdout: string, code = 0): FakeResponse => ({
   result: { stdout, code },
 });
 
+// A diagram and a named test, the parts the stubbed code profile needs.
 const input = (commands: string[]): EvidenceInput => ({
   pr: PR,
   repo: REPO,
   root: ROOT,
   commands,
+  tests: ["npx vitest run a"],
+  diagram: { path: "diagram.mmd", read: () => Promise.resolve("graph TD\n") },
   sign: (body) => ({ body }),
 });
 
@@ -58,11 +75,26 @@ const postedBodies = (runner: FakeRunner) =>
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(hasDeclaration).mockReturnValue(true);
+  vi.mocked(profileOf).mockReturnValue({
+    name: "code",
+    from: "safety pattern no-behaviour-change",
+    diagram: true,
+    proof: "tests",
+  });
+  vi.mocked(missingPartsOf).mockReturnValue([]);
   vi.mocked(renderSection).mockReturnValue(SECTION);
   vi.mocked(spliceSection).mockReturnValue({ body: SPLICED });
   vi.mocked(digestOf).mockReturnValue(DIGEST);
   vi.mocked(stateOf).mockReturnValue("success");
   vi.mocked(postEvidenceStatus).mockResolvedValue(undefined);
+  vi.mocked(mergeBaseOf).mockResolvedValue(
+    "1111222233334444555566667777888899990000",
+  );
+  vi.mocked(runAtMergeBase).mockResolvedValue({
+    base: "1111222233334444555566667777888899990000",
+    applied: [],
+    runs: [],
+  });
 });
 
 describe("writeEvidence binds the section to its head with a kore/evidence status", () => {

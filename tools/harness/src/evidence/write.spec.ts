@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { JudgeError } from "../judge/index.js";
-import type { RunOptions, RunResult, Runner } from "../runtime/index.js";
 import { BODY_LIMIT, writeEvidence, type EvidenceInput } from "./write.js";
+import { FakeRunner, type FakeResponse } from "./write-support.js";
 import {
   addCheckout,
   checkoutDir,
@@ -47,32 +47,14 @@ vi.mock("./status.js", () => ({
   postEvidenceStatus: vi.fn(),
   stateOf: vi.fn(),
 }));
-
-interface FakeResponse {
-  match: (command: string, args: readonly string[]) => boolean;
-  result: Partial<RunResult>;
-}
-
-// The testing barrel's FakeRunner, kept here: that barrel loads every fixture in the package, over this spec's budget (#2381).
-class FakeRunner implements Runner {
-  readonly calls: {
-    command: string;
-    args: readonly string[];
-    options: RunOptions | undefined;
-  }[] = [];
-
-  constructor(private readonly responses: readonly FakeResponse[]) {}
-
-  run(
-    command: string,
-    args: readonly string[],
-    options?: RunOptions,
-  ): Promise<RunResult> {
-    this.calls.push({ command, args, options });
-    const hit = this.responses.find((r) => r.match(command, args));
-    return Promise.resolve({ stdout: "", stderr: "", code: 0, ...hit?.result });
-  }
-}
+vi.mock("./profile.js", () => ({
+  briefOf: vi.fn(),
+  missingPartsOf: vi.fn(() => []),
+  profileOf: vi.fn(() => ({
+    name: "code",
+    from: "safety pattern no-behaviour-change",
+  })),
+}));
 
 const DIGEST = `sha256:${"b".repeat(64)}`;
 const PR = 2192;
@@ -93,11 +75,18 @@ const view = (body = BODY): FakeResponse => ({
   result: { stdout: JSON.stringify({ headRefOid: HEAD, body }) },
 });
 
-const input = (commands: string[]): EvidenceInput => ({
+// The code profile, which BODY's no-behaviour-change pattern gives, needs a diagram and a named test.
+const MERMAID = "graph TD\n  A --> B\n";
+const input = (
+  commands: string[],
+  tests: string[] = ["npx vitest run a"],
+): EvidenceInput => ({
   pr: PR,
   repo: REPO,
   root: ROOT,
   commands,
+  tests,
+  diagram: { path: "diagram.mmd", read: () => Promise.resolve(MERMAID) },
   sign: (body) => ({ body: `sender: the main session (pr evidence)\n${body}` }),
 });
 
@@ -173,10 +162,13 @@ describe("writeEvidence hands the section and the body to their owners", () => {
   it("renders the head and the runs into the section, and splices it into the body the PR has", async () => {
     const runner = new FakeRunner([view()]);
     await writeEvidence(runner, input(["npm test"]));
-    expect(vi.mocked(renderSection)).toHaveBeenCalledWith({
-      head: HEAD,
-      runs: [{ command: "npm test", code: 0, output: "ok\n" }],
-    });
+    expect(vi.mocked(renderSection)).toHaveBeenCalledWith(
+      expect.objectContaining({
+        head: HEAD,
+        runs: [{ command: "npm test", code: 0, output: "ok\n" }],
+        diagram: MERMAID,
+      }),
+    );
     expect(vi.mocked(spliceSection)).toHaveBeenCalledWith(BODY, SECTION);
   });
 
@@ -196,9 +188,10 @@ describe("writeEvidence hands the section and the body to their owners", () => {
     expect(postedBodies(runner)).toEqual([
       `sender: the main session (pr evidence)\n${SPLICED}`,
     ]);
-    expect(result).toEqual({
+    expect(result).toMatchObject({
       head: HEAD,
       runs: [{ command: "npm test", code: 0, output: "ok\n" }],
+      profile: { name: "code", from: "safety pattern no-behaviour-change" },
     });
   });
 
@@ -211,10 +204,12 @@ describe("writeEvidence hands the section and the body to their owners", () => {
     expect(result.runs).toEqual([
       { command: "npm run lint", code: 1, output: "lint failed\n" },
     ]);
-    expect(vi.mocked(renderSection)).toHaveBeenCalledWith({
-      head: HEAD,
-      runs: [{ command: "npm run lint", code: 1, output: "lint failed\n" }],
-    });
+    expect(vi.mocked(renderSection)).toHaveBeenCalledWith(
+      expect.objectContaining({
+        head: HEAD,
+        runs: [{ command: "npm run lint", code: 1, output: "lint failed\n" }],
+      }),
+    );
     expect(vi.mocked(stateOf)).toHaveBeenCalledWith(result.runs);
     expect(postedBodies(runner)).toHaveLength(1);
   });
