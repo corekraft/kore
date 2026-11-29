@@ -218,7 +218,7 @@ describe("modesFrom", () => {
     vi.mocked(modeOf).mockImplementation((_i, rule) =>
       rule === "judge-scan" ? "audit" : "enforce",
     );
-    expect(modesFrom(inventory)).toEqual(SCAN_AUDIT);
+    expect(modesFrom(inventory)).toEqual({ ...SCAN_AUDIT, evidence: "audit" });
     expect(modeOf).toHaveBeenCalledWith(inventory, "judge-ci");
   });
 

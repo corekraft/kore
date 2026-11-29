@@ -136,8 +136,8 @@ describe("recordEvidence writes the would-refuse and would-pass-missing events",
       fake.ledger,
       reportOf({ head: HEAD, evidence: [PROFILE] }),
     );
-    expect(written(fake).map((e) => (e as { kind: string }).kind)).toEqual([
-      "evidence.would-refuse",
+    expect(written(fake)).toEqual([
+      expect.objectContaining({ kind: "evidence.would-refuse" }),
     ]);
   });
 

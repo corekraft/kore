@@ -20,6 +20,12 @@ export interface JudgeEvidenceInput {
 
 const FIX = "Check `gh auth status`, then rerun.";
 
+/** One field of a parsed gh JSON value; undefined when the value is not an object. */
+const fieldOf = (value: unknown, key: string): unknown =>
+  typeof value === "object" && value !== null
+    ? Reflect.get(value, key)
+    : undefined;
+
 /** The PR's body and label names, as gh reports them. */
 async function readView(
   runner: Runner,
@@ -49,23 +55,17 @@ async function readView(
   } catch {
     view = undefined;
   }
-  const body: unknown =
-    typeof view === "object" && view !== null
-      ? Reflect.get(view, "body")
-      : undefined;
+  const body = fieldOf(view, "body");
   if (typeof body !== "string") {
     throw new JudgeError(
       `gh returned unreadable output for PR #${input.pr}. ${FIX}`,
     );
   }
-  const labels: unknown = Reflect.get(view as object, "labels");
+  const labels = fieldOf(view, "labels");
   return {
     body,
     labels: (Array.isArray(labels) ? labels : []).flatMap((label: unknown) => {
-      const name: unknown =
-        typeof label === "object" && label !== null
-          ? Reflect.get(label, "name")
-          : undefined;
+      const name = fieldOf(label, "name");
       return typeof name === "string" ? [name] : [];
     }),
   };

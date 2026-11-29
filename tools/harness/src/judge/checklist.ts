@@ -70,11 +70,23 @@ export function evaluateChecklist(
   };
 }
 
+/**
+ * Items that land in audit: an inventory that does not list their rule yet, such as a main checkout
+ * not pulled since the item landed, reads them in audit, never enforce (AGENTS.md, Audit before enforce).
+ */
+const AUDIT_WHEN_UNLISTED: readonly Item[] = ["evidence"];
+
+const listed = (inventory: Inventory, item: Item): boolean =>
+  inventory.guardrails.some((g) => g.rule === ruleOf(item));
+
 /** Each item's mode from the inventory; a mode that is not audit or enforce is refused, never read as enforce. */
 export function modesFrom(inventory: Inventory): ItemModes {
   return Object.fromEntries(
     ITEMS.map((item) => {
-      const mode = modeOf(inventory, ruleOf(item));
+      const mode =
+        AUDIT_WHEN_UNLISTED.includes(item) && !listed(inventory, item)
+          ? "audit"
+          : modeOf(inventory, ruleOf(item));
       if (mode !== "audit" && mode !== "enforce") {
         throw new JudgeError(
           `${ruleOf(item)} has the mode "${String(mode)}" in .claude/guardrails.yaml. Set it to audit or enforce, then rerun.`,
