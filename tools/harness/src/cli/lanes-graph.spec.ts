@@ -2,7 +2,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Finding, RuleName } from "../plan/index.js";
 import { CommandError } from "../runtime/index.js";
 import { contextWith } from "./command-support.js";
-import { graphReportOf, renderGraph, TOP_FINDINGS } from "./lanes-graph.js";
+import {
+  graphReportOf,
+  openGraphOf,
+  renderGraph,
+  TOP_FINDINGS,
+} from "./lanes-graph.js";
 import { wholeGraphOf, type WholeGraph } from "./plan-graph-check.js";
 import { issuesOf } from "./plan-graph-check-source.js";
 
@@ -56,6 +61,19 @@ describe("the graph report of lanes sync: what it reads and checks", () => {
     const ctx = context();
     await graphReportOf(ctx);
     expect(issuesOf).toHaveBeenCalledWith(ctx, { kind: "open" });
+  });
+
+  it("checks the open graph a pass already read, and reads none itself (#2234)", async () => {
+    await graphReportOf(context(), { issues: ISSUES });
+    expect(issuesOf).not.toHaveBeenCalled();
+    expect(wholeGraphOf).toHaveBeenCalledWith(ISSUES);
+  });
+
+  it("reports the reason a pass's failed read carries, and checks nothing", async () => {
+    expect(await graphReportOf(context(), { error: "gh failed." })).toEqual({
+      error: "gh failed.",
+    });
+    expect(wholeGraphOf).not.toHaveBeenCalled();
   });
 
   it("checks the issues it read with the whole-graph check, once", async () => {
@@ -128,6 +146,24 @@ describe("the graph report of lanes sync: a check that cannot run", () => {
   it("lets an error that is not a CommandError propagate, since it is a bug", async () => {
     vi.mocked(issuesOf).mockRejectedValue(new Error("unexpected"));
     await expect(graphReportOf(context())).rejects.toThrow("unexpected");
+  });
+});
+
+describe("the open graph a pass reads once (#2234)", () => {
+  it("returns the open issues, read through the same source graph-check --all reads", async () => {
+    const ctx = context();
+    expect(await openGraphOf(ctx)).toEqual({ issues: ISSUES });
+    expect(issuesOf).toHaveBeenCalledWith(ctx, { kind: "open" });
+  });
+
+  it("returns a refused read as its reason, so the pass can report it", async () => {
+    vi.mocked(issuesOf).mockRejectedValue(new CommandError("gh refused."));
+    expect(await openGraphOf(context())).toEqual({ error: "gh refused." });
+  });
+
+  it("lets an error that is not a CommandError propagate, since it is a bug", async () => {
+    vi.mocked(issuesOf).mockRejectedValue(new Error("unexpected"));
+    await expect(openGraphOf(context())).rejects.toThrow("unexpected");
   });
 });
 

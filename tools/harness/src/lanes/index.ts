@@ -14,5 +14,15 @@ export {
   type PlanIssue,
   type PlanPr,
 } from "./plan.js";
+export {
+  FACTORY_LANE,
+  LEAD_LOAD_LIMIT,
+  leadTerminalOf,
+  proposeLead,
+  spaceOf,
+  type LeadInput,
+  type LeadProposal,
+  type LeadStart,
+} from "./next-lead.js";
 export { readLanesInput } from "./reader.js";
 export { describeWrite } from "./render.js";
