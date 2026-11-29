@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { Command, CommandHelp } from "../runtime/index.js";
 import { flowDomain } from "./flow-domain.js";
 
-const { report, constraint } = vi.hoisted(() => {
+const { report, constraint, ladder } = vi.hoisted(() => {
   const HELP: CommandHelp = {
     purpose: "A stub command.",
     when: "In a test.",
@@ -18,19 +18,21 @@ const { report, constraint } = vi.hoisted(() => {
     summary: "x",
     run: () => Promise.resolve(0),
   });
-  return { report: stub(), constraint: stub() };
+  return { report: stub(), constraint: stub(), ladder: stub() };
 });
 
 vi.mock("./flow-commands.js", () => ({ flowCommands: { report } }));
 vi.mock("./flow-constraint-command.js", () => ({ constraint }));
+vi.mock("./flow-ladder-command.js", () => ({ ladder }));
 
 describe("flow domain command map (#2166)", () => {
-  it("offers the flow report and the flow constraint under the flow domain", () => {
-    expect(flowDomain).toEqual({ report, constraint });
+  it("offers the flow report, the flow constraint and the flow ladder under the flow domain", () => {
+    expect(flowDomain).toEqual({ report, constraint, ladder });
   });
 
   it("keeps each command the same object as the module that defines it", () => {
     expect(flowDomain.report).toBe(report);
     expect(flowDomain.constraint).toBe(constraint);
+    expect(flowDomain.ladder).toBe(ladder);
   });
 });

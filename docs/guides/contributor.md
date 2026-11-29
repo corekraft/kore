@@ -1289,6 +1289,34 @@ The pull requests come from `gh pr list`, so `gh` must be installed and logged i
 `--json` carries these figures under `limits`, with `provisional` set while the dark
 limit is provisional.
 
+## Flow ladder
+
+`node skills/bin/harness.mjs flow ladder` prints each capability's rung on the
+capability ladder (decided, contract, built, proven, live) for the items its
+`CAPABILITIES.md` lists, computed from GitHub, the ledger and the flag proofs. It
+then prints the rungs climbed and lost per week, overall and per product. Climbs and
+falls are printed apart and never netted; a rung held at the end of 2026-11-28 is the
+starting position, not a climb. It also lists each capability whose hand-written
+status differs from its computed rung (a mismatch), and each listed item that carries
+no role (a problem). The command writes nothing.
+
+`--json` prints the same figures as one object, with a null rung for a capability
+that reaches none. `--ledger <file>` reads a ledger other than the shared one in the
+main checkout. `--chart-lock <platform-charts.lock.json>` names the release lock, so a
+main-lock live run counts as a proof only when its charts equal that lock, as
+activation requires; without it no main-lock live run counts.
+
+Two limits are printed every time, so a bare zero is never shown:
+
+- A fall is booked only for a revert on main of a listed item's pull request. Falls
+  from a reopened issue or from a flag turned off are not measured, because the ledger
+  has no `issue.reopened` or flag-off event.
+- The accepted-ADR path to decided is not read yet: `CAPABILITIES.md` links no ADR, so
+  no accepted ADR counts toward decided.
+
+Its options and exits are in `harness flow ladder --help`. The flow waits and the
+bottleneck are in `flow constraint` and `flow report`.
+
 ## Retro due and record
 
 `harness retro due` says whether a retro is due, from
