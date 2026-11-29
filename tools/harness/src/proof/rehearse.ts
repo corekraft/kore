@@ -9,7 +9,15 @@ import {
   type ManifestEntry,
   type Overlay,
 } from "../flag/index.js";
-import type { FileSystem, Runner } from "../runtime/index.js";
+import type { FileSystem } from "../runtime/index.js";
+import {
+  checkout,
+  git,
+  gitOut,
+  KORE_DIST,
+  uncheckout,
+  type GitDeps,
+} from "./git-checkout.js";
 import { ProofError } from "./error.js";
 import {
   offlineRender,
@@ -17,19 +25,16 @@ import {
   type OfflineRender,
 } from "./offline-render.js";
 import {
-  buildRehearsalRecord,
-  type RehearsalRecord,
-} from "./rehearsal-record.js";
-import { compareRenders, type RenderComparison } from "./render-compare.js";
+  EVIDENCE_DIRECTORY,
+  recordVerdict,
+  type Verdict,
+} from "./rehearsal-outcome.js";
 
 /** The built kore CLI the renders run, relative to the repository root. */
-const KORE_DIST = "tools/kore/dist";
 const KORE_CLI = `${KORE_DIST}/src/cli/cli.js`;
 /** Where a rehearsal's checkouts, render outputs and evidence records live: under .kore, which git ignores. */
-const EVIDENCE_DIRECTORY = ".kore/rehearsal";
 
-export interface RehearseDeps {
-  runner: Runner;
+export interface RehearseDeps extends GitDeps {
   fs: FileSystem;
 }
 
@@ -44,14 +49,8 @@ export interface RehearseRequest {
   at: Date;
 }
 
-export interface RehearseResult {
-  passed: boolean;
-  /** Each part that failed, named: the test, the flag-off render, or the flag-on render. */
-  failures: string[];
-  record: RehearsalRecord;
-  /** Where the evidence record was written. */
-  path: string;
-  comparison: RenderComparison;
+/** The verdict of a rehearsal, with the flag-on render's result beside it. */
+export interface RehearseResult extends Verdict {
   onRender: OfflineRender;
 }
 
@@ -101,30 +100,16 @@ function flagOn(overlay: Overlay, flag: string): string {
   }
 }
 
-async function gitOut(
-  runner: Runner,
-  root: string,
-  args: readonly string[],
-  what: string,
-): Promise<string> {
-  const done = await runner.run("git", args, { cwd: root });
-  if (done.code !== 0) {
-    throw new ProofError(
-      `Cannot read ${what} (git ${args.join(" ")}): ${done.stderr.trim() || "no output"}. Fix it, then rerun the rehearsal.`,
-    );
-  }
-  return done.stdout.trim();
-}
-
 /**
  * Every refusal the rehearsal makes before anything runs: no test, an undeclared flag or one that
  * leaves out local, a flag not written false in local's overlay, a kore that is not built,
  * uncommitted changes, or no origin/main. Returns the head, main, and kore's CLI path.
  */
 async function preflight(
-  { fs, runner }: RehearseDeps,
+  deps: RehearseDeps,
   { flag, tests, root }: RehearseRequest,
 ): Promise<{ head: string; main: string; kore: string }> {
+  const { fs } = deps;
   if (tests.length === 0) {
     throw new ProofError(NO_TEST);
   }
@@ -139,9 +124,9 @@ async function preflight(
       `kore is not built at ${KORE_CLI}, and the rehearsal renders with it. Build it with npm run build in tools/kore, then rerun the rehearsal.`,
     );
   }
-  const head = await gitOut(runner, root, ["rev-parse", "HEAD"], "the head");
+  const head = await gitOut(deps, root, ["rev-parse", "HEAD"], "the head");
   const status = await gitOut(
-    runner,
+    deps,
     root,
     ["status", "--porcelain"],
     "the working tree",
@@ -151,72 +136,32 @@ async function preflight(
       "The working tree has uncommitted changes, so a rehearsal at the head commit would not test them. Commit or stash them, then rerun the rehearsal.",
     );
   }
-  const main = await runner
-    .run("git", ["rev-parse", "origin/main"], { cwd: root })
-    .then((done) => {
+  const main = await git(deps, root, ["rev-parse", "origin/main"]).then(
+    (done) => {
       if (done.code !== 0) {
         throw new ProofError(
           `origin/main cannot be read, so there is no main to compare with (${done.stderr.trim() || "no output"}). Run git fetch origin main, then rerun the rehearsal.`,
         );
       }
       return done.stdout.trim();
-    });
+    },
+  );
   return { head, main, kore };
-}
-
-/** Adds a detached checkout of a commit, or names the stale checkout that blocks it. */
-async function checkout(
-  runner: Runner,
-  root: string,
-  dir: string,
-  commit: string,
-  what: string,
-): Promise<void> {
-  const done = await runner.run(
-    "git",
-    ["worktree", "add", "--detach", dir, commit],
-    { cwd: root },
-  );
-  if (done.code !== 0) {
-    throw new ProofError(
-      `Cannot check out the ${what} ${commit.slice(0, 12)} for the rehearsal: ${done.stderr.trim() || "no output"}. Remove a stale checkout at ${dir} with git worktree remove --force ${dir}, then rerun the rehearsal.`,
-    );
-  }
-  // A chart's post-renderer (kore-patch) runs kore from the checkout's own build, which a fresh checkout lacks. The checkout gets this checkout's build, the one the renders run.
-  const link = await runner.run(
-    "ln",
-    ["-s", join(root, KORE_DIST), join(dir, KORE_DIST)],
-    { cwd: root },
-  );
-  if (link.code !== 0) {
-    throw new ProofError(
-      `Cannot link kore's build into the ${what} checkout at ${dir}: ${link.stderr.trim() || "no output"}. Remove that checkout with git worktree remove --force ${dir}, then rerun the rehearsal.`,
-    );
-  }
-}
-
-async function uncheckout(
-  runner: Runner,
-  root: string,
-  dir: string,
-): Promise<void> {
-  await runner.run("git", ["worktree", "remove", "--force", dir], {
-    cwd: root,
-  });
 }
 
 /** Runs the tests in the head's checkout, then renders it off and on. The flag is on only in that checkout. */
 async function atHead(
-  { runner, fs }: RehearseDeps,
+  deps: RehearseDeps,
   request: RehearseRequest,
   head: string,
   kore: string,
 ): Promise<{ runs: Run[]; off: OfflineRender; on: OfflineRender }> {
+  const { runner, fs } = deps;
   const { root, flag, tests } = request;
   const stem = join(root, EVIDENCE_DIRECTORY);
   const short = head.slice(0, 12);
   const dir = join(stem, `${flag}-head-${short}`);
-  await checkout(runner, root, dir, head, "head");
+  await checkout(deps, root, dir, head, "head");
   try {
     const runs = await runCommands(runner, dir, tests);
     const off = await offlineRender(
@@ -233,53 +178,30 @@ async function atHead(
     );
     return { runs, off, on };
   } finally {
-    await uncheckout(runner, root, dir);
+    await uncheckout(deps, root, dir);
   }
 }
 
 /** Renders main's charts from a checkout of origin/main, removed again whatever happens. */
 async function atMain(
-  { runner, fs }: RehearseDeps,
+  deps: RehearseDeps,
   request: RehearseRequest,
   main: string,
   kore: string,
 ): Promise<OfflineRender> {
+  const { runner, fs } = deps;
   const { root, flag } = request;
   const stem = join(root, EVIDENCE_DIRECTORY);
   const dir = join(stem, `${flag}-main-${main.slice(0, 12)}`);
-  await checkout(runner, root, dir, main, "main");
+  await checkout(deps, root, dir, main, "main");
   try {
     return await offlineRender(
       { runner, fs },
       { checkout: dir, kore, outDir: join(stem, `${flag}-main-render`) },
     );
   } finally {
-    await uncheckout(runner, root, dir);
+    await uncheckout(deps, root, dir);
   }
-}
-
-/** The part of each failed test, flag-off render or flag-on render, named in words. */
-function failuresOf(
-  runs: readonly Run[],
-  comparison: RenderComparison,
-  on: OfflineRender,
-): string[] {
-  const failures = runs.flatMap((run, index) =>
-    run.code === 0
-      ? []
-      : [`test ${index + 1} failed: ${run.command} exited ${run.code}`],
-  );
-  if (!comparison.identical) {
-    const { kind, namespace, name } = comparison.object;
-    const where = namespace === "" ? name : `${namespace}/${name}`;
-    failures.push(
-      `flag-off render differs from main: ${kind} ${where} is ${comparison.change}`,
-    );
-  }
-  if (!on.ok) {
-    failures.push(`flag-on render failed: ${on.reason}`);
-  }
-  return failures;
 }
 
 /**
@@ -310,28 +232,14 @@ export async function rehearseFlag(
     );
   }
 
-  const comparison = compareRenders(off.text, mainRender.text);
-  const record = buildRehearsalRecord({
+  const verdict = await recordVerdict(fs, root, {
     flag,
     head,
-    tests: runs,
-    offRender: comparison,
-    onRenderOk: on.ok,
+    runs,
+    off: off.text,
+    main: mainRender.text,
+    on,
     at,
   });
-  const path = join(
-    root,
-    EVIDENCE_DIRECTORY,
-    `${flag}-${head.slice(0, 12)}.json`,
-  );
-  await fs.writeFile(path, `${JSON.stringify(record, null, 2)}\n`);
-  const failures = failuresOf(runs, comparison, on);
-  return {
-    passed: failures.length === 0,
-    failures,
-    record,
-    path,
-    comparison,
-    onRender: on,
-  };
+  return { ...verdict, onRender: on };
 }

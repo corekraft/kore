@@ -44,8 +44,8 @@ describe("rehearseFlag: a passing rehearsal", () => {
   });
 
   it("runs the tests in a checkout of the head, renders off and on, compares off with main, and passes", async () => {
-    const { runner, fs } = arrange();
-    const result = await rehearseFlag({ runner, fs }, REQUEST);
+    const { runner, fs, env } = arrange();
+    const result = await rehearseFlag({ runner, fs, env }, REQUEST);
 
     expect(result.passed).toBe(true);
     expect(result.failures).toEqual([]);
@@ -54,8 +54,8 @@ describe("rehearseFlag: a passing rehearsal", () => {
   });
 
   it("writes the record at the end, tied to the head SHA, and names its path", async () => {
-    const { runner, fs, writeFile } = arrange();
-    const result = await rehearseFlag({ runner, fs }, REQUEST);
+    const { runner, fs, writeFile, env } = arrange();
+    const result = await rehearseFlag({ runner, fs, env }, REQUEST);
 
     expect(result.path).toBe(RECORD);
     expect(writeFile).toHaveBeenLastCalledWith(
@@ -68,8 +68,8 @@ describe("rehearseFlag: a passing rehearsal", () => {
   });
 
   it("links this checkout's built kore into the head and main checkouts, since a chart's post-renderer runs kore from its checkout", async () => {
-    const { runner, fs, run } = arrange();
-    await rehearseFlag({ runner, fs }, REQUEST);
+    const { runner, fs, run, env } = arrange();
+    await rehearseFlag({ runner, fs, env }, REQUEST);
 
     expect(run).toHaveBeenCalledWith(
       "ln",
@@ -84,8 +84,8 @@ describe("rehearseFlag: a passing rehearsal", () => {
   });
 
   it("turns the flag on only in the head's checkout, never in the tracked overlay", async () => {
-    const { runner, fs, writeFile } = arrange();
-    await rehearseFlag({ runner, fs }, REQUEST);
+    const { runner, fs, writeFile, env } = arrange();
+    await rehearseFlag({ runner, fs, env }, REQUEST);
 
     expect(withFlagOn).toHaveBeenCalledWith(expect.anything(), "flag-x");
     expect(writeFile).toHaveBeenCalledWith(
@@ -99,8 +99,8 @@ describe("rehearseFlag: a passing rehearsal", () => {
   });
 
   it("removes the main checkout it made, and renders main from that checkout", async () => {
-    const { runner, fs, run } = arrange();
-    await rehearseFlag({ runner, fs }, REQUEST);
+    const { runner, fs, run, env } = arrange();
+    await rehearseFlag({ runner, fs, env }, REQUEST);
 
     expect(offlineRender).toHaveBeenLastCalledWith(
       { runner, fs },
@@ -109,7 +109,7 @@ describe("rehearseFlag: a passing rehearsal", () => {
     expect(vi.mocked(run).mock.calls).toContainEqual([
       "git",
       ["worktree", "remove", "--force", MAIN_DIR],
-      { cwd: ROOT },
+      expect.objectContaining({ cwd: ROOT }),
     ]);
   });
 });
@@ -120,11 +120,11 @@ describe("rehearseFlag: parts that fail are named", () => {
   });
 
   it("names a test that exits non-zero, and fails the rehearsal", async () => {
-    const { runner, fs } = arrange();
+    const { runner, fs, env } = arrange();
     vi.mocked(runCommands).mockResolvedValue([
       { command: REQUEST.tests[0] ?? "", code: 1, output: "fail\n" },
     ]);
-    const result = await rehearseFlag({ runner, fs }, REQUEST);
+    const result = await rehearseFlag({ runner, fs, env }, REQUEST);
 
     expect(result.passed).toBe(false);
     expect(result.failures).toEqual([
@@ -133,13 +133,13 @@ describe("rehearseFlag: parts that fail are named", () => {
   });
 
   it("names a flag-off render that differs from main, with the object that differs", async () => {
-    const { runner, fs } = arrange();
+    const { runner, fs, env } = arrange();
     vi.mocked(compareRenders).mockReturnValue({
       identical: false,
       change: "changed",
       object: { kind: "ConfigMap", namespace: "kore", name: "app" },
     });
-    const result = await rehearseFlag({ runner, fs }, REQUEST);
+    const result = await rehearseFlag({ runner, fs, env }, REQUEST);
 
     expect(result.passed).toBe(false);
     expect(result.failures).toEqual([
@@ -148,13 +148,13 @@ describe("rehearseFlag: parts that fail are named", () => {
   });
 
   it("names a flag-on render that fails, and records it as not ok", async () => {
-    const { runner, fs } = arrange();
+    const { runner, fs, env } = arrange();
     vi.mocked(offlineRender)
       .mockReset()
       .mockResolvedValueOnce({ ok: true, text: "OFF\n" })
       .mockResolvedValueOnce({ ok: false, reason: "kore exited 1: boom" })
       .mockResolvedValueOnce({ ok: true, text: "MAIN\n" });
-    const result = await rehearseFlag({ runner, fs }, REQUEST);
+    const result = await rehearseFlag({ runner, fs, env }, REQUEST);
 
     expect(result.passed).toBe(false);
     expect(result.failures).toEqual([
@@ -166,12 +166,12 @@ describe("rehearseFlag: parts that fail are named", () => {
   });
 
   it("writes no record when the flag-off render at head fails, since nothing was compared", async () => {
-    const { runner, fs, writeFile } = arrange();
+    const { runner, fs, writeFile, env } = arrange();
     vi.mocked(offlineRender)
       .mockReset()
       .mockResolvedValueOnce({ ok: false, reason: "kore exited 1: helm" });
 
-    await expect(rehearseFlag({ runner, fs }, REQUEST)).rejects.toThrow(
+    await expect(rehearseFlag({ runner, fs, env }, REQUEST)).rejects.toThrow(
       /flag-off render at head .* Nothing was recorded/,
     );
     expect(writeFile).not.toHaveBeenCalledWith(RECORD, expect.anything());

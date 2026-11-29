@@ -89,7 +89,7 @@ export async function proofRehearseRun(
       );
     }
     const result = await rehearseFlag(
-      { runner: deps.runner, fs: deps.fs },
+      { runner: deps.runner, fs: deps.fs, env: deps.env },
       { flag, tests, root, at: deps.clock.now() },
     );
     deps.stdout(json ? jsonOf(flag, result) : textOf(flag, result));

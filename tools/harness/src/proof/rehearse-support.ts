@@ -27,11 +27,23 @@ export interface Options {
   applies?: string[];
   status?: string;
   mainCode?: number;
+  /** The exit code of the link of kore's build; a non-zero one fails it. */
+  linkCode?: number;
 }
+
+/** The process environment a rehearsal is given; a git hook's GIT_* variables are in it, to be stripped. */
+export const ENV = { PATH: "/usr/bin", GIT_DIR: "/real/repo/.git" };
 
 /** A runner that answers git from the options, and every other command with success. Its mock is returned beside it. */
 export function runnerFor(options: Options = {}) {
   const run = vi.fn<Runner["run"]>((command, args) => {
+    if (command === "ln") {
+      return Promise.resolve(
+        options.linkCode === undefined || options.linkCode === 0
+          ? OK
+          : { stdout: "", stderr: "ln: File exists", code: options.linkCode },
+      );
+    }
     if (command !== "git") {
       return Promise.resolve(OK);
     }
@@ -108,5 +120,5 @@ export function arrange(options: Options = {}) {
     .mockResolvedValueOnce({ ok: true, text: "ON\n" })
     .mockResolvedValueOnce({ ok: true, text: "MAIN\n" });
   vi.mocked(compareRenders).mockReturnValue({ identical: true });
-  return { runner, fs, run, exists, writeFile };
+  return { runner, fs, run, exists, writeFile, env: ENV };
 }
