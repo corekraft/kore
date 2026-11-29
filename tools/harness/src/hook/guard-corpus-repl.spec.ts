@@ -6,7 +6,13 @@ import {
   REPORT_WRITE_REFUSED,
 } from "./guard-corpus-repl.js";
 
-const READ_ONLY = ["reader", "principles-review", "judgment"];
+const READ_ONLY = [
+  "reader",
+  "principles-review",
+  "judgment",
+  "researcher",
+  "challenger",
+];
 
 describe("REPL corpus data", () => {
   it("refuses every REPL case under role-read-only, for each read-only role, with one case per role and input", () => {
