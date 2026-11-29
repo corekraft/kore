@@ -7,7 +7,9 @@ owns:
     "docs/domains/host-node/**",
     "docs/operations/resource-budgets.md",
     "infra/hosts/**",
-    "infra/tofu/stacks/tailnet/**",
+    "infra/tofu/stacks/tailnet/main.tf",
+    "infra/tofu/stacks/tailnet/versions.tf",
+    "infra/tofu/stacks/tailnet/README.md",
     "infra/tofu/stacks/tailnet/.terraform.lock.hcl",
     "infra/environments/vps/environment.yaml",
     "tools/kore/src/config/k3s-pin*",
@@ -61,8 +63,9 @@ Decided by accepted ADRs, each with its capability id:
   DHCP replies. It never flushes the ruleset. A newly applied firewall arms a
   timer that removes it unless the playbook reconnects. The playbook refuses
   to close public SSH until the host is signed in to the tailnet. The
-  tailnet's own policy and machine tags are OpenTofu's, in
-  `infra/tofu/stacks/tailnet` (ADR 0141).
+  tailnet's access policy and machine tags are OpenTofu's, in
+  `infra/tofu/stacks/tailnet` (ADR 0141). The tailnet's DNS is not this
+  domain's: Names and certificates owns it.
 - **One k3s node** (`single-node-k3s`). The `k3s` role installs a single-node
   k3s at a pinned version, with the SQLite datastore, Traefik and servicelb
   disabled, `local-path` as the default storage class, its data on its own
@@ -185,6 +188,13 @@ items.
   platform DNS that reads the host-address ConfigMap (#1645). This domain
   publishes the DNS node port on the tailnet address and writes the
   ConfigMap.
+- **Names and certificates** also owns the tailnet's DNS: the split DNS
+  that sends the internal zone to the platform DNS
+  ([ADR 0158](../../decisions/0158-internal-names-resolve-through-the-platform-dns-on-the-tailnet-by-split-dns.md),
+  `proposed`), and any DNS resource that lands in the tailnet OpenTofu stack,
+  which ADR 0141 names as a later account-level item ("later DNS"). Such a
+  resource goes in its own file in the stack, which this charter does not
+  claim; this domain keeps only the access policy and the machine tags.
 - **Name serving** owns the Gateways, their node ports in the overlay and
   ADR 0160. This domain owns the port table, the forward-path rule and the
   host addresses that publish them (#1628), and the check that the overlay
@@ -291,8 +301,12 @@ playbook and the files whose headers cite this domain's ADRs.
   port table, and every role: `base`, `tailscale`, `sshd`, `network`,
   `neovim`, `incus`, `k3s`, `openbao` and `agents`. The `openbao` role places
   Secrets' seal key, and the Secrets charter leaves it here.
-- `infra/tofu/stacks/tailnet/**`: the tailnet policy and machine tags
-  (ADR 0141's account-level state).
+- `infra/tofu/stacks/tailnet/`: the stack's current files, `main.tf` (the
+  access policy and the machine tags), `versions.tf`, `README.md` and the
+  provider lock `.terraform.lock.hcl`, named file by file (ADR 0141's
+  account-level state). A tailnet DNS file added later is Names and
+  certificates'. The lock file is named on its own because a `**` glob does
+  not match a dotfile.
 - `infra/environments/vps/environment.yaml`: the vps overlay (ADR 0142). Its
   `values/` and `manifests/` belong to the domains whose releases they
   configure.
