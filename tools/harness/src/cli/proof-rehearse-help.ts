@@ -15,7 +15,7 @@ export const proofRehearseHelp: CommandHelp = {
   examples: [
     {
       command:
-        "harness proof rehearse ingress-agentgateway --test 'npm ci --prefix tools/harness && npx --prefix tools/harness vitest run src/proof'",
+        "harness proof rehearse ingress-agentgateway --test 'npx vitest run src/proof'",
       shows:
         "the named test's exit code at the head, the flag-off render compared with main's (charts only), the flag-on render's result, and the evidence record's path; exit 0 when every part passes",
     },
