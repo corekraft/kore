@@ -4,7 +4,7 @@
 import { posix } from "node:path";
 import type { FileSystem, Runner } from "../runtime/index.js";
 import { CLASSIFICATION, parseClassification } from "./classification.js";
-import { AdrError, DOMAINS } from "./layout.js";
+import { AdrError, DECISIONS, DOMAINS } from "./layout.js";
 import { adrFiles } from "./lookup.js";
 import { planMove, type FileMove, type MarkdownFile } from "./move-plan.js";
 
@@ -29,9 +29,15 @@ export interface MoveReport {
 }
 
 const SLUG = /^[a-z][a-z0-9-]*$/;
-/** The recovery for a partial move: discard what it did, then run it again from fresh main; a rerun over the partial tree does not finish it. */
+/**
+ * The recovery for a partial move: discard what it did, then run it again from
+ * fresh main. The plan writes tracked files outside docs too (a chart reference,
+ * an infra plan), so the restore names the whole worktree, and the clean names
+ * the domain's folder and moved.md, the two paths a move can create untracked. A
+ * rerun over the partial tree does not finish it.
+ */
 function recover(slug: string): string {
-  return `Discard the partial move with git restore --staged --worktree docs and git clean -fd ${DOMAINS}/${slug}, then rerun from fresh main.`;
+  return `Discard the partial move with git restore --staged --worktree -- . (every uncommitted change in this worktree) and git clean -fd -- ${DOMAINS}/${slug} ${DECISIONS}/moved.md, then rerun from fresh main.`;
 }
 const NOT_A_CHECKOUT =
   "Run it from a kore checkout with git on PATH, then rerun.";

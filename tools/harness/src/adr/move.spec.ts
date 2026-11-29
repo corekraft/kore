@@ -170,7 +170,7 @@ describe("moveDomain: applies the plan", () => {
       moveDomain({ runner, fs }, ROOT, "cli", OPTIONS),
     ).rejects.toThrow(
       new AdrError(
-        "git mv -- docs/decisions/0002-second.md docs/domains/cli/decisions/0002-second.md exited 128: fatal: bad source. Discard the partial move with git restore --staged --worktree docs and git clean -fd docs/domains/cli, then rerun from fresh main.",
+        "git mv -- docs/decisions/0002-second.md docs/domains/cli/decisions/0002-second.md exited 128: fatal: bad source. Discard the partial move with git restore --staged --worktree -- . (every uncommitted change in this worktree) and git clean -fd -- docs/domains/cli docs/decisions/moved.md, then rerun from fresh main.",
       ),
     );
     expect(fs.writeFile).not.toHaveBeenCalled();

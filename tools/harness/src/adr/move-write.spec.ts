@@ -73,7 +73,7 @@ describe("moveDomain: a write that fails partway", () => {
       moveDomain({ runner, fs }, ROOT, "cli", OPTIONS),
     ).rejects.toThrow(
       new AdrError(
-        "docs/decisions/moved.md could not be written: EACCES: permission denied. Discard the partial move with git restore --staged --worktree docs and git clean -fd docs/domains/cli, then rerun from fresh main.",
+        "docs/decisions/moved.md could not be written: EACCES: permission denied. Discard the partial move with git restore --staged --worktree -- . (every uncommitted change in this worktree) and git clean -fd -- docs/domains/cli docs/decisions/moved.md, then rerun from fresh main.",
       ),
     );
     expect(run.mock.calls.map(([, args]) => args[0])).not.toContain("add");
@@ -91,8 +91,32 @@ describe("moveDomain: a write that fails partway", () => {
       (error: unknown) => error,
     );
     const message = failure instanceof Error ? failure.message : "";
-    expect(message).toContain("git restore --staged --worktree docs");
-    expect(message).toContain("git clean -fd docs/domains/cli");
+    expect(message).toContain("git restore --staged --worktree -- .");
+    expect(message).toContain("git clean -fd -- docs/domains/cli");
     expect(message).toMatch(/then rerun from fresh main\.$/);
+  });
+
+  it("covers a write outside docs, so the discard restores every path the plan writes", async () => {
+    const outside = "skills/pin-upgrade/references/chart-checks.md";
+    plan.mockReturnValueOnce({
+      moves: [],
+      writes: [{ path: outside, text: "new text" }],
+    });
+    const fs = fakeFileSystem({
+      "docs/decisions/classification.yaml": "the list",
+      "docs/index.md": "old index",
+      [outside]: "old text",
+    });
+    fs.writeFile.mockRejectedValueOnce(new Error("EIO: i/o error"));
+    const { runner } = fakeRunner();
+    const failure = await moveDomain({ runner, fs }, ROOT, "cli", OPTIONS).then(
+      () => null,
+      (error: unknown) => error,
+    );
+    const message = failure instanceof Error ? failure.message : "";
+    expect(message).toContain(
+      `${outside} could not be written: EIO: i/o error.`,
+    );
+    expect(message).toContain("git restore --staged --worktree -- .");
   });
 });
