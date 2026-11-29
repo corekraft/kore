@@ -1,12 +1,19 @@
 // Runs the named commands at a pull request's head commit and writes the Run part of its Evidence section (ADR 0195).
-import { join } from "node:path";
 import { JudgeError } from "../judge/index.js";
 import type { Runner } from "../runtime/index.js";
+import {
+  addCheckout,
+  checkoutDir,
+  removeCheckout,
+  runCommands,
+} from "./checkout.js";
+import { mergeBaseOf, runAtMergeBase } from "./merge-base.js";
 import {
   digestOf,
   renderSection,
   hasDeclaration,
   spliceSection,
+  type Proof,
   type Run,
 } from "./section.js";
 import { postEvidenceStatus, stateOf } from "./status.js";
@@ -28,6 +35,8 @@ export interface EvidenceInput {
   root: string;
   /** Each command, run in order in the clean checkout of the head. */
   commands: readonly string[];
+  /** Each named test, run in order at the merge base with only the test files applied. */
+  tests?: readonly string[];
   /** Signs the body with its sender line, or refuses it. */
   sign(body: string): { body: string } | { error: string };
 }
@@ -35,11 +44,15 @@ export interface EvidenceInput {
 export interface EvidenceResult {
   head: string;
   runs: Run[];
+  /** The named tests at the merge base, when any were named. */
+  proof?: Proof;
 }
 
 interface View {
   headRefOid: string;
   body: string;
+  /** The PR's base commit, read when a named test needs the merge base. */
+  baseRefOid?: string;
 }
 
 function viewOf(stdout: string, pr: number): View {
@@ -60,7 +73,12 @@ function viewOf(stdout: string, pr: number): View {
       `gh returned unreadable output for PR #${pr}. Check \`gh auth status\`, then rerun harness pr evidence.`,
     );
   }
-  return { headRefOid: record["headRefOid"], body: record["body"] };
+  const base = record["baseRefOid"];
+  return {
+    headRefOid: record["headRefOid"],
+    body: record["body"],
+    ...(typeof base === "string" ? { baseRefOid: base } : {}),
+  };
 }
 
 async function readView(runner: Runner, input: EvidenceInput): Promise<View> {
@@ -73,7 +91,7 @@ async function readView(runner: Runner, input: EvidenceInput): Promise<View> {
       "--repo",
       input.repo,
       "--json",
-      "headRefOid,body",
+      "headRefOid,body,baseRefOid",
     ],
     { cwd: input.root },
   );
@@ -97,41 +115,14 @@ async function runAtHead(
   input: EvidenceInput,
   head: string,
 ): Promise<Run[]> {
-  const dir = join(
-    input.root,
-    ".kore",
-    "evidence",
-    `pr-${input.pr}-${head.slice(0, 12)}`,
-  );
-  const add = await runner.run(
-    "git",
-    ["worktree", "add", "--detach", dir, head],
-    { cwd: input.root },
-  );
-  if (add.code !== 0) {
-    throw new JudgeError(
-      `Cannot check out the head ${head.slice(0, 12)} of PR #${input.pr}: ${add.stderr.trim()}. Fetch the head commit into this checkout, or remove a stale checkout at ${dir} with git worktree remove --force, then rerun harness pr evidence.`,
-    );
-  }
-  const runs: Run[] = [];
+  const site = { pr: input.pr, root: input.root };
+  const dir = checkoutDir(site, "", head);
+  await addCheckout(runner, site, dir, head, "head");
   try {
-    for (const command of input.commands) {
-      // stderr joins stdout in one stream, in the order the command wrote it.
-      const done = await runner.run("bash", ["-c", `exec 2>&1\n${command}`], {
-        cwd: dir,
-      });
-      runs.push({
-        command,
-        code: done.code,
-        output: done.stdout + done.stderr,
-      });
-    }
+    return await runCommands(runner, dir, input.commands);
   } finally {
-    await runner.run("git", ["worktree", "remove", "--force", dir], {
-      cwd: input.root,
-    });
+    await removeCheckout(runner, site, dir);
   }
-  return runs;
 }
 
 /** Scans the body the way `mise run scan-secrets` does; a hit, or a scanner that cannot run, is a refusal. */
@@ -160,18 +151,33 @@ async function scanBody(
 }
 
 /**
- * Runs the commands at the head, then writes one Evidence section into the body: the Run part
- * with each command's exit code and output, and the Diagram and Proof skip lines. Refuses,
- * before posting, a body with no declaration, a head that cannot be checked out, a body over
- * GitHub's limit, and any secret the scan finds.
+ * Runs the commands at the head and the named tests at the merge base, then writes one Evidence
+ * section into the body: the Run part with each command's exit code and output, the Diagram skip
+ * line, and the Proof part with each named test's verdict and output, or its skip line when no test
+ * is named. Refuses, before posting, a body with no declaration, a head that cannot be checked out,
+ * a merge base this checkout cannot name, a body over GitHub's limit, and any secret the scan finds.
  */
 export async function writeEvidence(
   runner: Runner,
   input: EvidenceInput,
 ): Promise<EvidenceResult> {
   const view = await readView(runner, input);
+  const site = { pr: input.pr, root: input.root };
+  const tests = input.tests ?? [];
+  const mergeBase =
+    tests.length > 0
+      ? await mergeBaseOf(runner, site, view.headRefOid, view.baseRefOid)
+      : undefined;
   const runs = await runAtHead(runner, input, view.headRefOid);
-  const section = renderSection({ head: view.headRefOid, runs });
+  const proof =
+    mergeBase === undefined
+      ? undefined
+      : await runAtMergeBase(runner, site, view.headRefOid, mergeBase, tests);
+  const section = renderSection({
+    head: view.headRefOid,
+    runs,
+    ...(proof === undefined ? {} : { proof }),
+  });
   const spliced = spliceSection(view.body, section);
   if ("error" in spliced) {
     throw new JudgeError(spliced.error);
@@ -204,5 +210,5 @@ export async function writeEvidence(
     state: stateOf(runs),
     digest: digestOf(section),
   });
-  return { head: view.headRefOid, runs };
+  return { head: view.headRefOid, runs, ...(proof ? { proof } : {}) };
 }

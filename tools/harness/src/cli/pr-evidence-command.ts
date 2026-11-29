@@ -56,19 +56,20 @@ async function guardContext(
 }
 
 /**
- * Why each command is refused, by its place in the list: it reaches a cluster, or the guard
- * would block it as a Bash call. The guard is consulted only for a command that reaches no
- * cluster, and a command's text is never echoed in a refusal.
+ * Why each command or named test is refused, by its place in its list: it reaches a cluster, or
+ * the guard would block it as a Bash call. The guard is consulted only for one that reaches no
+ * cluster, and its text is never echoed in a refusal.
  */
 async function refusalsOf(
   commands: readonly string[],
+  noun: string,
   deps: CliDeps,
   root: string,
 ): Promise<string[]> {
   let context: GuardContext | undefined;
   const reasons: string[] = [];
   for (const [index, command] of commands.entries()) {
-    const at = `command ${index + 1}`;
+    const at = `${noun} ${index + 1}`;
     if (reachesCluster(command)) {
       reasons.push(`${at} reaches a cluster`);
       continue;
@@ -88,22 +89,28 @@ async function refusalsOf(
 }
 
 /**
- * Runs each named command in a clean checkout of the pull request's head, then writes the Run
- * part of its Evidence section (ADR 0195). A refused command runs nothing and posts nothing.
+ * Runs each named command in a clean checkout of the pull request's head, and each named test at
+ * its merge base with only the test files applied, then writes the Evidence section (ADR 0195).
+ * A refused command or test runs nothing and posts nothing. The exit code counts only the --run
+ * commands: a named test is expected to fail at the merge base, and its verdict is in the section.
  */
 export async function prEvidenceRun(context: CommandContext): Promise<number> {
   const { deps, json } = context;
   try {
     const pr = prNumber(context.operand, USAGE);
     const commands = context.lists?.["run"] ?? [];
+    const tests = context.lists?.["test"] ?? [];
     if (commands.length === 0) {
       throw new JudgeError(`Missing --run. ${USAGE}`);
     }
     const root = await deps.root();
-    const reasons = await refusalsOf(commands, deps, root);
+    const reasons = [
+      ...(await refusalsOf(commands, "command", deps, root)),
+      ...(await refusalsOf(tests, "test", deps, root)),
+    ];
     if (reasons.length > 0) {
       throw new JudgeError(
-        `harness pr evidence refuses to run ${commands.length} command(s), so none ran: ${reasons.join("; ")}. Remove or change those commands, then rerun.`,
+        `harness pr evidence refuses to run ${commands.length + tests.length} command(s) and test(s), so none ran: ${reasons.join("; ")}. Remove or change those, then rerun.`,
       );
     }
     const result = await writeEvidence(deps.runner, {
@@ -111,9 +118,11 @@ export async function prEvidenceRun(context: CommandContext): Promise<number> {
       repo: await repoOf(context),
       root,
       commands,
+      tests,
       sign: (body) => signedBody(deps.env, "pr evidence", withoutSender(body)),
     });
     const failures = result.runs.filter((run) => run.code !== 0).length;
+    const proven = result.proof?.runs ?? [];
     deps.stdout(
       json
         ? `${JSON.stringify({
@@ -123,8 +132,13 @@ export async function prEvidenceRun(context: CommandContext): Promise<number> {
               command: run.command,
               exit: run.code,
             })),
+            tests: proven.map((run) => ({
+              command: run.command,
+              exit: run.code,
+              verdict: run.verdict,
+            })),
           })}\n`
-        : `Evidence written to PR #${pr} for head ${result.head.slice(0, 12)}: ${result.runs.length} run(s), ${failures} failed.\n`,
+        : `Evidence written to PR #${pr} for head ${result.head.slice(0, 12)}: ${result.runs.length} run(s), ${failures} failed${result.proof ? `, ${proven.length} test(s) at the merge base` : ""}.\n`,
     );
     return failures === 0 ? 0 : 1;
   } catch (error) {
@@ -134,12 +148,13 @@ export async function prEvidenceRun(context: CommandContext): Promise<number> {
 
 const evidenceHelp: CommandHelp = {
   purpose:
-    "Runs each named command in a clean checkout of a pull request's head commit, then writes the Run part of the PR body's Evidence section: each command's exit code and its output, cut to its last 60 lines with the full output collapsed when it fits. The Diagram and Proof parts are written as skip lines for now. Then it posts the kore/evidence commit status on the head commit, carrying a digest of the section, so a later edit or push is detectable: success when every command exits 0, failure otherwise.",
-  when: "When a pull request's head is pushed and its change should show what it does, before the judge reads it.",
+    "Runs each named command in a clean checkout of a pull request's head commit, then writes the Run part of the PR body's Evidence section: each command's exit code and its output, cut to its last 60 lines with the full output collapsed when it fits. Each named test runs in a clean checkout of the merge base of the head and the PR's base, with only the test files the PR changes applied from the head; the Proof part then shows each test's output and what it proves: a test that fails at the merge base proves the change, one that passes does not, and one that fails only on a missing import or module is not enough. The Diagram part is a skip line for now. Then it posts the kore/evidence commit status on the head commit, carrying a digest of the section, so a later edit or push is detectable: success when every command exits 0, failure otherwise.",
+  when: "When a pull request's head is pushed and its change should show what it does and which tests prove it, before the judge reads it.",
   whenNot:
-    "When the PR's checks are needed: use pr checks. A command that reaches a cluster, such as kubectl, helm or kore local, is refused, because evidence runs locally and never on a cluster.",
+    "When the PR's checks are needed: use pr checks. A command or test that reaches a cluster, such as kubectl, helm or kore local, is refused, because evidence runs locally and never on a cluster.",
   flags: {
     run: "One command to run in the clean checkout of the head, as a shell line. Repeatable: the commands run in the order given. Required.",
+    test: "One named test to run at the merge base with only the test files applied, as a shell line that runs it. Repeatable, in the order given. Optional: without one, the Proof part is a skip line.",
   },
   operand: "The pull request number, such as 2192.",
   examples: [
@@ -151,35 +166,36 @@ const evidenceHelp: CommandHelp = {
     },
     {
       command:
-        "harness pr evidence 2192 --run 'npm ci' --run 'npx vitest run src/evidence'",
+        "harness pr evidence 2192 --run 'npm ci' --run 'npx vitest run src/evidence' --test 'npx vitest run src/evidence/cluster.spec.ts -t refuses'",
       shows:
-        "two runs in order, each with its exit code and output, under one Evidence section that a rerun replaces",
+        "two runs in order under one Evidence section, and the named test's output at the merge base with its verdict: whether it proves the change, passes so does not, or fails only on a missing import",
     },
   ],
   exits: [
     {
       code: 0,
-      meaning: "the section is posted and every command exited 0",
+      meaning:
+        "the section is posted and every --run command exited 0. A named test's verdict does not change the exit code: it is in the section for the judge.",
     },
     {
       code: 1,
       meaning:
-        "refused before anything ran: no --run, a command that reaches a cluster or that the guard would block, a PR that cannot be read or has no Safety pattern line, or a head that cannot be checked out. Refused before posting: a secret the scan finds, a scanner that cannot run, a body over GitHub's limit, or a gh edit that fails. A status post that fails after the body is written exits 1 and names the rerun. A command that exited non-zero is still posted, with a failure status, and the run exits 1.",
+        "refused before anything ran: no --run, a command or test that reaches a cluster or that the guard would block, a PR that cannot be read or has no Safety pattern line, a head that cannot be checked out, or a merge base this checkout cannot name. Refused before posting: a secret the scan finds, a scanner that cannot run, a body over GitHub's limit, or a gh edit that fails. A status post that fails after the body is written exits 1 and names the rerun. A command that exited non-zero is still posted, with a failure status, and the run exits 1.",
     },
   ],
   effects: {
     kind: "mutates",
     detail:
-      "checks the PR's head out as a detached checkout under .kore/evidence, runs each command there, removes the checkout, replaces the body's Evidence section through gh, and posts the kore/evidence commit status on the head through gh api; a refusal changes nothing",
+      "checks the PR's head out as a detached checkout under .kore/evidence, runs each command there, removes the checkout; for named tests, checks the merge base out the same way, applies the changed test files, runs each test there, and removes it; replaces the body's Evidence section through gh, and posts the kore/evidence commit status on the head through gh api; a refusal changes nothing",
   },
   seeAlso: ["pr open", "pr check", "pr checks"],
 };
 
 export const prEvidenceCommand: Command = {
   summary:
-    "Runs named commands at a pull request's head in a clean checkout and writes their output into the PR's Evidence section.",
+    "Runs named commands at a pull request's head, and named tests at its merge base, in clean checkouts, and writes their output into the PR's Evidence section.",
   operand: "pr",
-  options: { run: "list" },
+  options: { run: "list", test: "list" },
   help: evidenceHelp,
   run: prEvidenceRun,
 };

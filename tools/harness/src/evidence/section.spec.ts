@@ -55,6 +55,60 @@ describe("renderSection writes the Evidence section of a pull request", () => {
   });
 });
 
+describe("renderSection writes the Proof part from the named tests at the merge base", () => {
+  const BASE = "fedcba9876543210fedcba9876543210fedcba98";
+  const RUN = { command: "npm test", code: 0, output: "ok\n" };
+  const DIAGRAM =
+    "### Diagram\n\nSkipped: harness pr evidence does not draw the diagram yet (ADR 0195).\n\n";
+
+  it("shows the test files applied, and each named test's verdict and output in place of the skip", () => {
+    expect(
+      renderSection({
+        head: HEAD,
+        runs: [RUN],
+        proof: {
+          base: BASE,
+          applied: ["src/a.spec.ts"],
+          runs: [
+            {
+              command: "npx vitest run a",
+              code: 1,
+              output: "AssertionError\n",
+              verdict: "proves",
+            },
+            {
+              command: "npx vitest run b",
+              code: 0,
+              output: "passes\n",
+              verdict: "passes",
+            },
+            {
+              command: "npx vitest run c",
+              code: 1,
+              output: "Cannot find module\n",
+              verdict: "not-enough",
+            },
+          ],
+        },
+      }),
+    ).toBe(
+      `## Evidence\n\nHead: <code ${HEAD}>\n\n### Run\n\n<code npm test> exits 0\n\n<output ok\n>\n\n${DIAGRAM}### Proof\n\nTest files applied at the merge base <code ${BASE}>: <code src/a.spec.ts>.\n\n<code npx vitest run a> exits 1 at the merge base <code ${BASE}>, so it proves the change.\n\n<output AssertionError\n>\n\n<code npx vitest run b> exits 0 at the merge base <code ${BASE}>, so it does not prove the change.\n\n<output passes\n>\n\n<code npx vitest run c> exits 1 at the merge base <code ${BASE}> only on a missing import or module, which is not enough to prove the change.\n\n<output Cannot find module\n>\n`,
+    );
+  });
+
+  it("says no test file changed when none is applied, so each test ran unchanged", () => {
+    expect(
+      renderSection({
+        head: HEAD,
+        runs: [RUN],
+        proof: { base: BASE, applied: [], runs: [] },
+      }),
+    ).toBe(
+      `## Evidence\n\nHead: <code ${HEAD}>\n\n### Run\n\n<code npm test> exits 0\n\n<output ok\n>\n\n${DIAGRAM}### Proof\n\nNo test file changed, so each named test runs unchanged at the merge base <code ${BASE}>.\n`,
+    );
+  });
+});
+
 describe("hasDeclaration reads whether a body carries a Safety pattern line", () => {
   it("finds a Safety pattern line anywhere in the body", () => {
     expect(
