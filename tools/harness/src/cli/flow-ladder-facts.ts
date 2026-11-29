@@ -52,7 +52,7 @@ const unreadable = (what: string) =>
 
 const recordOf = (value: unknown): Record<string, unknown> | undefined =>
   typeof value === "object" && value !== null && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
+    ? Object.fromEntries(Object.entries(value))
     : undefined;
 
 const textOf = (value: unknown): string | undefined =>
@@ -83,7 +83,11 @@ async function treeOf(
     try {
       texts.set(path, await deps.fs.readFile(`${root}/${path}`));
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
+      if (!(
+        error instanceof Error &&
+        "code" in error &&
+        error.code === "ENOENT"
+      )) {
         throw error;
       }
     }
@@ -113,7 +117,8 @@ async function repoOf(runner: Runner, root: string): Promise<string> {
 
 function parse(text: string): unknown {
   try {
-    return JSON.parse(text) as unknown;
+    const value: unknown = JSON.parse(text);
+    return value;
   } catch {
     return undefined;
   }

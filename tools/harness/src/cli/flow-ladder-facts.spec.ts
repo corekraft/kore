@@ -171,6 +171,34 @@ it("reads the tree from git's tracked files, and the text of only the domain doc
   expect(readFile).toHaveBeenCalledWith(`${ROOT}/${DOCUMENT}`);
 });
 
+it("reads a document git lists but the disk lacks as absent, and rethrows any other read failure", async () => {
+  const missing = Object.assign(new Error("no such file"), { code: "ENOENT" });
+  const runner = runnerWith({
+    ...GITHUB,
+    "git ls-files -z": ok(`${DOCUMENT}\0`),
+  });
+  await readLadder(
+    contextOf(
+      runner,
+      vi.fn(() => Promise.reject(missing)),
+    ),
+  );
+  const tree = vi.mocked(readDomainDocuments).mock.calls[0]?.[0];
+  expect(tree?.read(DOCUMENT)).toBeNull();
+
+  const denied = Object.assign(new Error("permission denied"), {
+    code: "EACCES",
+  });
+  await expect(
+    readLadder(
+      contextOf(
+        runner,
+        vi.fn(() => Promise.reject(denied)),
+      ),
+    ),
+  ).rejects.toThrow("permission denied");
+});
+
 it("ties each revert on main to the commit it reverts, read from the commit message, and books when it landed", async () => {
   const runner = runnerWith({
     ...GITHUB,
