@@ -10,6 +10,13 @@ export {
 export { decisionFlagOn } from "./flag.js";
 export { classify } from "./classify.js";
 export {
+  DEFAULT_PERIOD_HOURS,
+  decideDefault,
+  type DefaultInput,
+  type DefaultOutcome,
+  type OwnerComment,
+} from "./default-rule.js";
+export {
   checkRoute,
   type Route,
   type RouteDecision,
