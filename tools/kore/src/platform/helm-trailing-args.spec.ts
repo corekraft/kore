@@ -5,7 +5,6 @@ import {
   applicationImageArgs,
   dashboardSidecarHelmArgs,
   keycloakOperatorProbeHelmArgs,
-  platformHelmArgs,
   prometheusPortalHelmArgs,
   registeredServiceHelmArgs,
   suborgDeliveryArgs,
@@ -15,6 +14,7 @@ import {
 import { backupFactsHelmArgs } from "./backup-facts-values.js";
 import { goldenPathArgs } from "./golden-path-args.js";
 import { trailingArgs } from "./helm-trailing-args.js";
+import { platformChartArgs } from "./platform-chart-args.js";
 
 // The arguments a component takes last. Each collaborator is mocked, so the test pins
 // the order the arguments are appended in and what each collaborator is given.
@@ -25,13 +25,13 @@ vi.mock("../config/index.js", () => ({
   applicationImageArgs: vi.fn(),
   dashboardSidecarHelmArgs: vi.fn(),
   keycloakOperatorProbeHelmArgs: vi.fn(),
-  platformHelmArgs: vi.fn(),
   prometheusPortalHelmArgs: vi.fn(),
   registeredServiceHelmArgs: vi.fn(),
   suborgDeliveryArgs: vi.fn(),
 }));
 vi.mock("./backup-facts-values.js", () => ({ backupFactsHelmArgs: vi.fn() }));
 vi.mock("./golden-path-args.js", () => ({ goldenPathArgs: vi.fn() }));
+vi.mock("./platform-chart-args.js", () => ({ platformChartArgs: vi.fn() }));
 
 const component = { name: "kore-platform-apis" } as Component;
 const repository = {
@@ -43,7 +43,7 @@ const repository = {
 /** Every collaborator returns a marker of its own, so the order shows in the result. */
 function markers(): void {
   vi.mocked(goldenPathArgs).mockReturnValue(["golden"]);
-  vi.mocked(platformHelmArgs).mockReturnValue(["platform"]);
+  vi.mocked(platformChartArgs).mockReturnValue(["platform"]);
   vi.mocked(suborgDeliveryArgs).mockReturnValue(["suborg"]);
   vi.mocked(applicationImageArgs).mockReturnValue(["images"]);
   vi.mocked(alertEmailHelmArgs).mockReturnValue(["alert-email"]);
@@ -72,11 +72,12 @@ test("a component's trailing arguments are appended in order: golden-path, platf
   ]);
 });
 
-test("the platform arguments get the process environment and the suborgs, and the registered Services default to none", () => {
+test("the platform arguments are given the repository and the component, and the registered Services default to none", () => {
   markers();
-  trailingArgs({ environment: "vps" } as unknown as Repository, component);
-  expect(vi.mocked(platformHelmArgs).mock.calls).toStrictEqual([
-    ["vps", "kore-platform-apis", process.env, []],
+  const bare = { environment: "vps" } as unknown as Repository;
+  trailingArgs(bare, component);
+  expect(vi.mocked(platformChartArgs).mock.calls).toStrictEqual([
+    [bare, component],
   ]);
   expect(vi.mocked(registeredServiceHelmArgs).mock.calls).toStrictEqual([
     ["vps", "kore-platform-apis", []],

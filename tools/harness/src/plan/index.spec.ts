@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import * as active from "./active.js";
+import * as graph from "./graph.js";
 import * as next from "./next.js";
 import * as parser from "./parser.js";
 import * as store from "./store.js";
@@ -8,6 +9,7 @@ import * as plan from "./index.js";
 
 // The barrel re-exports; each module it names is an automock, so this spec runs none of them.
 vi.mock("./active.js");
+vi.mock("./graph.js");
 vi.mock("./next.js");
 vi.mock("./parser.js");
 vi.mock("./store.js");
@@ -17,6 +19,7 @@ describe("plan barrel", () => {
   it("exposes exactly the public names, and no internal helper", () => {
     expect(Object.keys(plan).sort()).toEqual([
       "activePlans",
+      "buildWorkGraph",
       "listItemSpans",
       "listItems",
       "nextBlocks",
@@ -39,6 +42,7 @@ describe("plan barrel", () => {
     expect(plan.planNext).toBe(next.planNext);
     expect(plan.planTick).toBe(tick.planTick);
     expect(plan.readPlans).toBe(store.readPlans);
+    expect(plan.buildWorkGraph).toBe(graph.buildWorkGraph);
   });
 
   it("re-exports the parser helpers unchanged", () => {

@@ -89,6 +89,10 @@
             "message": "import from the evaluate barrel (evaluate/index.js), not one of its files"
           },
           {
+            "group": ["**/evidence/**", "!**/evidence/index.js"],
+            "message": "import from the evidence barrel (evidence/index.js), not one of its files"
+          },
+          {
             "group": ["**/flag/**", "!**/flag/index.js"],
             "message": "import from the flag barrel (flag/index.js), not one of its files"
           },
@@ -119,6 +123,10 @@
           {
             "group": ["**/kb/**", "!**/kb/index.js"],
             "message": "import from the kb barrel (kb/index.js), not one of its files"
+          },
+          {
+            "group": ["**/lanes/**", "!**/lanes/index.js"],
+            "message": "import from the lanes barrel (lanes/index.js), not one of its files"
           },
           {
             "group": ["**/ledger/**", "!**/ledger/index.js"],
@@ -232,6 +240,10 @@
                 "message": "import from the evaluate barrel (evaluate/index.js), not one of its files"
               },
               {
+                "group": ["**/evidence/**", "!**/evidence/index.js"],
+                "message": "import from the evidence barrel (evidence/index.js), not one of its files"
+              },
+              {
                 "group": ["**/flag/**", "!**/flag/index.js"],
                 "message": "import from the flag barrel (flag/index.js), not one of its files"
               },
@@ -262,6 +274,10 @@
               {
                 "group": ["**/kb/**", "!**/kb/index.js"],
                 "message": "import from the kb barrel (kb/index.js), not one of its files"
+              },
+              {
+                "group": ["**/lanes/**", "!**/lanes/index.js"],
+                "message": "import from the lanes barrel (lanes/index.js), not one of its files"
               },
               {
                 "group": ["**/ledger/**", "!**/ledger/index.js"],

@@ -168,7 +168,28 @@ test("with the flag on and the Secret absent, the registry task skips and says t
   assert.match(say, /the registry is not deployed yet/);
   assert.match(
     say,
-    /^ {2}when: k3s_registry_trust \| bool and not k3s_registry_deployed \| bool$/m,
+    /^ {2}when: k3s_registry_trust \| bool and k3s_controller_kubeconfig_stat\.stat\.exists and not k3s_registry_deployed \| bool$/m,
+  );
+  assert.doesNotMatch(say, /assert|fail/);
+});
+
+test("with the flag on and the controller's kubeconfig absent, the role names the missing kubeconfig, not an undeployed registry, and the run does not fail", async () => {
+  const tasks = await readRole("tasks/main.yaml");
+  const say = taskBlock(tasks, "Say the controller's kubeconfig is missing");
+  assert.match(say, /ansible\.builtin\.debug:/);
+  assert.match(
+    say,
+    /\{\{ k3s_controller_kubeconfig \}\} is missing on the controller/,
+  );
+  assert.match(
+    say,
+    /The\s+CA\s+is\s+installed\s+by\s+the\s+next\s+vps-apply\s+after\s+kore\s+platform\s+up\s+has\s+deployed\s+the\s+registry/,
+  );
+  assert.doesNotMatch(say, /not deployed/);
+  assert.doesNotMatch(say, /writes\s+it\s+later/);
+  assert.match(
+    say,
+    /^ {2}when: k3s_registry_trust \| bool and not k3s_controller_kubeconfig_stat\.stat\.exists$/m,
   );
   assert.doesNotMatch(say, /assert|fail/);
 });
@@ -176,7 +197,7 @@ test("with the flag on and the Secret absent, the registry task skips and says t
 test("every registry trust task is gated by the flag, and the ones that touch the CA also by the Secret being deployed, so a flag-off run changes nothing", async () => {
   const tasks = await readRole("tasks/main.yaml");
   const block = registryTasks(tasks);
-  assert.equal(block.length, 8, "the registry block has its eight tasks");
+  assert.equal(block.length, 9, "the registry block has its nine tasks");
   for (const task of block) {
     assert.match(task.text, /k3s_registry_trust \| bool/, task.name);
   }

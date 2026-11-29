@@ -67,7 +67,8 @@ describe("the committed inventory", () => {
   it("lists exactly the rules the guard source names", () => {
     const dir = join(repo, "tools/harness/src/hook");
     const source = readdirSync(dir)
-      .filter((name) => /^guard(-[a-z-]+)?\.ts$/.test(name))
+      // writer-budget.ts is the writer token budget's rule (idea 0088), read beside the guard files.
+      .filter((name) => /^(guard(-[a-z-]+)?|writer-budget)\.ts$/.test(name))
       .filter((name) => !/-(support|verdict)\.ts$/.test(name))
       .map((name) => readFileSync(join(dir, name), "utf8"))
       .join("\n");
@@ -107,6 +108,8 @@ describe("the committed inventory", () => {
       // New in #1620 (ADR 0164): audit until a person activates it.
       "platform-domain-leak",
       "role-hc-raw",
+      // New in idea 0088 (#1988): a writer past the handoff point warns until a person activates it.
+      "writer-token-budget",
     ]);
   });
 });
