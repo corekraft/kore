@@ -23,6 +23,10 @@ vi.mock("../judge/index.js", () => ({
 vi.mock("./guardrail-activate-commands.js", () => ({
   activate: { summary: "activate" },
 }));
+vi.mock("./judge-evidence.js", () => ({
+  recordEvidence: vi.fn(),
+  withEvidence: vi.fn(),
+}));
 vi.mock("./judge-shared.js");
 vi.mock("./ledger-commands.js");
 
