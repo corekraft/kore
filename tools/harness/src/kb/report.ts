@@ -4,12 +4,15 @@
 // Plan: infra/plans/8-harness-measurement.md#step-2-skill-budget-audit
 
 import { CommandError } from "../runtime/index.js";
+import { adrMarkerFindings } from "./adr-markers.js";
 import { domainWarnings } from "./domain-checks.js";
 import { findings } from "./findings.js";
 import type { Finding } from "./markdown.js";
 import { staleDocuments, type HistoryDeps } from "./stale.js";
 
 export interface KbDeps extends HistoryDeps {
+  /** The path of the ADR a bare `ADR: NNNN` marker names, in either decision folder; rejects when the number names no single ADR. */
+  adrPath(number: string): Promise<string>;
   /** The skill audit: its report text, and whether a skill is over budget or invalid. */
   audit?(): Promise<{ text: string; failing: boolean }>;
   /** The flag audit as warning lines: none when every flag that is on has live proof. */
@@ -79,7 +82,10 @@ async function printProblems(
   log: (line: string) => void,
   listDetails: boolean,
 ): Promise<{ total: number; warnings: Finding[] }> {
-  const problems = findings(deps);
+  const problems = [
+    ...findings(deps),
+    ...(await adrMarkerFindings(deps, (number) => deps.adrPath(number))),
+  ];
   for (const problem of problems) {
     log(format(problem));
   }
