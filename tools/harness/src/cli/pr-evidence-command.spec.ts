@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { evaluate } from "../hook/index.js";
+import { evaluate, type GuardContext } from "../hook/index.js";
 import { writeEvidence } from "../evidence/index.js";
 import type { CommandContext } from "../runtime/index.js";
 import { prEvidenceCommand, prEvidenceRun } from "./pr-evidence-command.js";
@@ -32,6 +32,11 @@ const HEAD = "0123456789abcdef0123456789abcdef01234567";
 
 function fixture(runs: string[] | undefined, operand = "2192") {
   const run = vi.fn<(...args: unknown[]) => Promise<unknown>>();
+  const readFile = vi.fn<(path: string) => Promise<string>>();
+  readFile.mockResolvedValue("file text");
+  const hasGlobMatch =
+    vi.fn<(cwd: string, pattern: string) => Promise<boolean>>();
+  hasGlobMatch.mockResolvedValue(true);
   const stdout = vi.fn<(text: string) => void>();
   const stderr = vi.fn<(text: string) => void>();
   const context = {
@@ -42,14 +47,14 @@ function fixture(runs: string[] | undefined, operand = "2192") {
     deps: {
       runner: { run },
       root: () => Promise.resolve("/repo"),
-      fs: {},
+      fs: { readFile, hasGlobMatch },
       cwd: "/work",
       env: {},
       stdout,
       stderr,
     },
   } as unknown as CommandContext;
-  return { context, run, stdout, stderr };
+  return { context, run, stdout, stderr, readFile, hasGlobMatch };
 }
 
 beforeEach(() => {
@@ -94,6 +99,38 @@ describe("pr evidence refuses before it runs anything", () => {
       expect.stringContaining("command 1 is blocked by the destructive rule"),
     );
     expect(writeEvidence).not.toHaveBeenCalled();
+  });
+});
+
+describe("pr evidence hands the guard and the body the facts they read", () => {
+  it("judges a command with a context that reads the repository's own files and inventory", async () => {
+    let captured: GuardContext | undefined;
+    vi.mocked(evaluate).mockImplementation((_payload, ctx) => {
+      captured = ctx;
+      return Promise.resolve({ action: "allow" });
+    });
+    vi.mocked(writeEvidence).mockResolvedValue({ head: HEAD, runs: [] });
+    const { context, readFile, hasGlobMatch } = fixture(["npm test"]);
+    await prEvidenceRun(context);
+    expect(captured?.root).toBe("/repo");
+    expect(await captured?.readFile("a.txt")).toBe("file text");
+    expect(readFile).toHaveBeenCalledWith("a.txt");
+    expect(await captured?.globMatches("*.ts")).toBe(true);
+    expect(hasGlobMatch).toHaveBeenCalledWith("/repo", "*.ts");
+    expect(captured?.modeOf("bare-glob")).toBe("enforce");
+  });
+
+  it("signs the body with a sender line for pr evidence, replacing any earlier one", async () => {
+    let signed: unknown;
+    vi.mocked(writeEvidence).mockImplementation((_runner, input) => {
+      signed = input.sign("sender: the main session (pr open)\nSummary.\n");
+      return Promise.resolve({ head: HEAD, runs: [] });
+    });
+    const { context } = fixture(["npm test"]);
+    expect(await prEvidenceRun(context)).toBe(0);
+    expect(signed).toEqual({
+      body: "sender: the main session (pr evidence)\nSummary.\n",
+    });
   });
 });
 
