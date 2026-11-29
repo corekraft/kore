@@ -25,6 +25,14 @@ export {
   type LanesReadyInput,
   type ReadyItem,
 } from "./lanes-ready.js";
+export {
+  planMergeQueue,
+  type MergeQueueInput,
+  type MergeQueuePlan,
+  type QueuedPr,
+  type QueueAction,
+  type QueueStep,
+} from "./merge-queue.js";
 export { topProductOf } from "./priority.js";
 export {
   UNBLOCKING_ADVICE,
