@@ -60,6 +60,8 @@ const ORDINARY_ROLES = [
   "reader",
   "principles-review",
   "judgment",
+  "researcher",
+  "challenger",
   "judge",
   "writer",
 ];
@@ -67,6 +69,8 @@ const READ_ONLY_HELP_ROLES = [
   "reader",
   "principles-review",
   "judgment",
+  "researcher",
+  "challenger",
   "judge",
 ];
 
