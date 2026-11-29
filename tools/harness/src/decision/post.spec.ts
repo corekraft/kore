@@ -178,13 +178,13 @@ describe("postBrief: an incomplete brief files and records nothing", () => {
       ([heading]) => heading !== "Unblocks",
     );
 
-    const refusal = await postBrief(ports, briefText(sections)).catch(
-      (error: unknown) => error,
+    // The form's order: the question's refusal comes before the unblocks' one in one message.
+    await expect(postBrief(ports, briefText(sections))).rejects.toThrow(
+      DecisionError,
     );
-
-    expect(refusal).toBeInstanceOf(DecisionError);
-    expect((refusal as Error).message).toMatch(/Question/);
-    expect((refusal as Error).message).toMatch(/Unblocks/);
+    await expect(postBrief(ports, briefText(sections))).rejects.toThrow(
+      /Question[\s\S]*Unblocks/,
+    );
     expect(file).not.toHaveBeenCalled();
   });
 });
