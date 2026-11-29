@@ -60,6 +60,8 @@ beforeEach(() => {
     problems: [],
     items: new Map(),
     reverts: [],
+    reopens: [],
+    closes: new Map(),
     proofs: new Map(),
     activations: new Map(),
     skipped: 0,

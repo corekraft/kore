@@ -134,34 +134,32 @@ function fromItems(
   return out;
 }
 
-/** GitHub's label event names, each with the kind the poll records it as. */
-const LABEL_EVENT_KINDS = new Map<
-  unknown,
-  "issue.labelled" | "issue.unlabelled"
->([
+/** GitHub's issue event names, each with the kind the poll records it as. */
+const ISSUE_EVENT_KINDS = new Map<unknown, EventInput["kind"]>([
   ["labeled", "issue.labelled"],
   ["unlabeled", "issue.unlabelled"],
+  ["reopened", "issue.reopened"],
 ]);
 
 /**
- * Labels added and removed. The id is GitHub's own event id, so a removal gets
- * the same id on every poll and re-polling appends nothing.
+ * Labels added and removed, and issues reopened. The id is GitHub's own event
+ * id, so a removal or a reopen gets the same id on every poll and re-polling
+ * appends nothing. A reopen names no label.
  */
-function fromLabelEvents(items: unknown[]): EventInput[] {
+function fromIssueEvents(items: unknown[]): EventInput[] {
   const out: EventInput[] = [];
-  for (const item of items) {
-    const raw = asRecord(item);
+  for (const raw of items.map(asRecord)) {
     const id = count(raw["id"]);
     const number = count(asRecord(raw["issue"])["number"]);
     const occurredAt = when(raw["created_at"]);
     const label = asRecord(raw["label"])["name"];
-    const kind = LABEL_EVENT_KINDS.get(raw["event"]);
+    const kind = ISSUE_EVENT_KINDS.get(raw["event"]);
     if (
       kind !== undefined &&
       id !== undefined &&
       number !== undefined &&
       occurredAt !== undefined &&
-      typeof label === "string"
+      (kind === "issue.reopened" || typeof label === "string")
     ) {
       out.push({
         id: `github:${kind}:${id}`,
@@ -169,7 +167,7 @@ function fromLabelEvents(items: unknown[]): EventInput[] {
         kind,
         occurredAt,
         number,
-        label,
+        ...(typeof label === "string" ? { label } : {}),
       });
     }
   }
@@ -342,7 +340,7 @@ async function poll(
   const planned = [
     ...fromItems(fetched.issues, "issue.opened", "issue.closed", "closedAt"),
     ...fromItems(fetched.prs, "pr.opened", "pr.merged"),
-    ...fromLabelEvents(fetched.events),
+    ...fromIssueEvents(fetched.events),
     ...ready.events,
   ]
     .filter((e) => !have.has(e.id ?? ""))

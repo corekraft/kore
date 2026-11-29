@@ -195,6 +195,30 @@ export const READY = {
   number: 7,
 };
 
+/** An issue reopened from the timeline, the event the poll records as issue.reopened; it carries no label. */
+export const REOPEN_EVENT = [
+  [
+    {
+      id: 9,
+      event: "reopened",
+      created_at: "2026-01-09T00:00:00Z",
+      issue: { number: 7 },
+    },
+  ],
+];
+
+export const REOPEN_CALLS = [
+  [
+    {
+      id: "github:issue.reopened:9",
+      source: "github",
+      kind: "issue.reopened",
+      occurredAt: "2026-01-09T00:00:00Z",
+      number: 7,
+    },
+  ],
+];
+
 /** The `gh issue list` arguments a poll asks for when the latest signal is on 2026-01-12. */
 export const ISSUE_LIST_ARGS = [
   "issue",
