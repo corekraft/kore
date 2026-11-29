@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0034-registry-authentication-and-authorization.md (stream-only Secrets)
+// ADR: 0034 (stream-only Secrets)
 import { beforeEach, expect, test, vi } from "vitest";
 import { withSecretsRedacted } from "../images/index.js";
 import { applySmtpCredentials, parseSmtpCredentials } from "./smtp-secret.js";

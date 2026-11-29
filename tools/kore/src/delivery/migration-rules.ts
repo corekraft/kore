@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0171-app-migrations-run-before-the-rollout-expand-first-and-contract-after-the-soak.md
+// ADR: 0171
 // The release rules for migrations: a normal release carries expand only, a contract ships alone as
 // a data contract or a code contract, and migrations are append-only. Pure over the diff.
 import type { ContractDeclaration } from "./contract-trailers.js";
