@@ -635,7 +635,7 @@ No step here needs a live run; every check runs locally.
       item or argues for a permanent "never" goes to the owner, in one batched
       brief. Moving owned code between two merged charters is architecture.
       One charter ticket per domain, 24 with the dormant ones (#2287 to #2302,
-      #2332 to #2339). Charters merged so far: App flags (#2497, #2289), App release pipeline (#2501, #2288) and Database change safety (#2507, #2291). The batched owner brief is #2306.
+      #2332 to #2339). Charters merged so far: App flags (#2497, #2289), App release pipeline (#2501, #2288), Database change safety (#2507, #2291) and Mesh and network security (#2510, #2302). The batched owner brief is #2306.
 - [x] `CAPABILITIES.md` front matter is JSON-compatible YAML: a
       `capabilities:` list of `id` (unique across domains), `title`, `status`
       (`decided`, `contract`, `built`, `proven`, `live`), `flag` (or `none`
@@ -691,7 +691,7 @@ from main by its script, never rebased by hand, and lands through
       into `// ADR: NNNN`, and the kb upward-link finding resolves the number
       in either folder and fails on an unknown one. `Docs:` and `Plan:` keep
       paths. kb-check resolves a bare `ADR: NNNN` code marker in either folder
-      (#2394, #2309); converting the code headers to `// ADR: NNNN` runs in five batches under #2310, declared expand-contract by the decision on #2310: `tools/harness` (#2479), `tools/kore/integration` (#2513) and `tools/kore/src/platform` (#2503) merged; #2504 and #2516 remain.
+      (#2394, #2309); converting the code headers to `// ADR: NNNN` runs in five batches under #2310, declared expand-contract by the decision on #2310: `tools/harness` (#2479), `tools/kore/integration` (#2513), `tools/kore/src/platform` (#2503) and the rest of `tools/kore/src` (#2516) merged; only #2504 remains.
 - [ ] **Expand:** the harness, `write-adr`, the flag verdict code and the agent
       definitions find ADR `NNNN` by number in `docs/decisions/` or
       `docs/domains/*/decisions/`, and a command prints an ADR's path from its
