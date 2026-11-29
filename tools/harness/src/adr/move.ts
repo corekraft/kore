@@ -35,9 +35,7 @@ const NOT_A_CHECKOUT =
   "Run it from a kore checkout with git on PATH, then rerun.";
 
 function missing(error: unknown): boolean {
-  return (
-    error instanceof Error && (error as NodeJS.ErrnoException).code === "ENOENT"
-  );
+  return error instanceof Error && "code" in error && error.code === "ENOENT";
 }
 
 /** Runs one command at the root; a non-zero exit is an AdrError naming the command, its message and the fix. */
