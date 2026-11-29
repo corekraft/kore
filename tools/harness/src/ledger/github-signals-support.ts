@@ -3,8 +3,9 @@
 // a poll should record for them. Only that spec uses them, so they stay beside
 // it (ADR 0098). No unit is imported here.
 import { vi } from "vitest";
-import { asRecord, count, list, pages, when, type Raw } from "./github-gh.js";
+import { asRecord, count, json, pages, when, type Raw } from "./github-gh.js";
 import { fromActions } from "./github-owner-actions.js";
+import { decisionIssues, fromOverturns } from "./github-overturns.js";
 import { acquire } from "./poll-lock.js";
 import { heldLock } from "./github-poll-support.js";
 import type { EventInput, LedgerEvent } from "./schema.js";
@@ -33,8 +34,10 @@ export function defaultSignals() {
   stubGhHelpers();
   vi.mocked(acquire).mockResolvedValue(heldLock());
   vi.mocked(pages).mockResolvedValue([]);
-  vi.mocked(list).mockResolvedValue([]);
+  runs();
   vi.mocked(fromActions).mockResolvedValue([]);
+  vi.mocked(fromOverturns).mockResolvedValue([]);
+  vi.mocked(decisionIssues).mockReturnValue([]);
 }
 
 /** A recorded GitHub event of `kind`, as the ledger would hold it. */
@@ -48,60 +51,63 @@ export const signal = (kind: string, id: string, occurredAt: string) =>
     recordedAt: occurredAt,
   }) as LedgerEvent;
 
-const RUN_FIELDS = "databaseId,conclusion,updatedAt,attempt";
-/** The most runs one listing returns: github-gh.ts's LIMIT. */
-export const RUN_LIMIT = 200;
+/** A check run as the runs API lists it: id, conclusion, updated_at and run_attempt. */
+export const run = (id: number, conclusion: string, attempt = 1) => ({
+  id,
+  conclusion,
+  updated_at: T,
+  run_attempt: attempt,
+});
 
-/** The `gh run list` call for the check workflow on main (pushed), and for nightly (scheduled). */
-export const CHECK_LIST = [
-  "run",
-  "list",
-  "--repo",
-  REPO,
-  "--workflow",
-  "check.yml",
-  "--branch",
-  "main",
-  "--event",
-  "push",
-  "--status",
-  "completed",
-  "--limit",
-  String(RUN_LIMIT),
-  "--created",
-  ">=2026-01-01",
-  "--json",
-  RUN_FIELDS,
-];
+/** `total` successful check runs, numbered from 1. */
+export const runsOf = (total: number) =>
+  Array.from({ length: total }, (_, i) => run(i + 1, "success"));
 
-export const NIGHTLY_LIST = [
-  "run",
-  "list",
-  "--repo",
-  REPO,
-  "--workflow",
-  "nightly.yml",
-  "--event",
-  "schedule",
-  "--status",
-  "completed",
-  "--limit",
-  String(RUN_LIMIT),
-  "--created",
-  ">=2026-01-01",
-  "--json",
-  RUN_FIELDS,
-];
+/** The runs the unit asks GitHub for in one page: the runs API's own page size. */
+export const RUN_PAGE = 100;
+/** The pages the unit reads a workflow's runs through before it refuses; the unit's MAX_RUN_PAGES, which reaches GitHub's 1000-run cap. */
+export const MAX_RUN_PAGES = 10;
 
-/** The CI listings by workflow file; any other listing is empty. */
-export function runs(check: Raw[] = [], nightly: Raw[] = []) {
-  const answers: Record<string, Raw[]> = {
-    "check.yml": check,
-    "nightly.yml": nightly,
-  };
-  vi.mocked(list).mockImplementation((_runner, _what, args) => {
-    const file = args[args.indexOf("--workflow") + 1] ?? "";
-    return Promise.resolve(answers[file] ?? []);
+/** Page `page` of the check workflow's runs on main (pushed), created since 2026-01-01T03:00:00Z. */
+export const checkPage = (page: number) =>
+  `repos/corekraft/kore/actions/workflows/check.yml/runs?per_page=100&page=${page}&status=completed&event=push&branch=main&created=%3E%3D2026-01-01T03%3A00%3A00Z`;
+/** Page one of the nightly workflow's runs (scheduled), created since the same time. */
+export const NIGHTLY_PATH =
+  "repos/corekraft/kore/actions/workflows/nightly.yml/runs?per_page=100&page=1&status=completed&event=schedule&created=%3E%3D2026-01-01T03%3A00%3A00Z";
+
+/** The paths a poll asked GitHub for through `json`, in order, that contain `part`. */
+export const pathsAsked = (part: string): string[] =>
+  vi
+    .mocked(json)
+    .mock.calls.map((call) => call[2][1] ?? "")
+    .filter((path) => path.includes(part));
+
+/** The workflow run listing paths a poll asked for, in order. */
+export const listedPaths = () => pathsAsked("/actions/workflows/");
+
+/**
+ * The CI listings by workflow file, split into the pages the runs API answers
+ * (page is the query's page, RUN_PAGE to a page), and the first attempt of a
+ * re-run as the attempts API answers it. Any other path is empty.
+ */
+export function runs(
+  check: Raw[] = [],
+  nightly: Raw[] = [],
+  attempt: unknown = {},
+) {
+  vi.mocked(json).mockImplementation((_runner, _what, args) => {
+    const path = args[1] ?? "";
+    if (path.includes("/attempts/")) {
+      return Promise.resolve(attempt);
+    }
+    const found = /workflows\/([^/]+)\/runs\?(.*)$/.exec(path);
+    const file = found?.[1] ?? "";
+    const all = file === "check.yml" ? check : nightly;
+    const page = Number(new URLSearchParams(found?.[2] ?? "").get("page"));
+    return Promise.resolve({
+      total_count: all.length,
+      workflow_runs: all.slice((page - 1) * RUN_PAGE, page * RUN_PAGE),
+    });
   });
 }
 
