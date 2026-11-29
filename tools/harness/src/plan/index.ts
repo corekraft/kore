@@ -27,6 +27,8 @@ export {
 } from "./ranking.js";
 export {
   checkGraph,
+  criticalPathOf,
+  type CriticalPath,
   type Finding,
   type RuleName,
 } from "./graph-rules/index.js";
