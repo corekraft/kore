@@ -6,6 +6,7 @@ import {
   fakeRegistry,
   type FakeDeps,
 } from "./deps-support.js";
+import { buildBrief } from "./brief.js";
 import type { Admitted } from "./spawn-hc-admit.js";
 import {
   isHeld,
@@ -16,12 +17,15 @@ import {
 import { startSession } from "./spawn-hc-start.js";
 import { recordLaunch } from "./spawn-record.js";
 
+vi.mock("./backend.js");
+vi.mock("./brief.js");
 vi.mock("./spawn-hc-held.js");
 vi.mock("./spawn-hc-brief.js");
 vi.mock("./spawn-record.js");
 
 const BUNDLE = "/main/skills/bin/harness.mjs";
 const OPERAND = "Decide the question.";
+const BRIEF = "The built brief for image-trust-challenger.";
 const NAME = "image-trust-challenger";
 const HELD_ARGV = [
   "node",
@@ -50,6 +54,7 @@ beforeEach(async () => {
   registry = fakeRegistry();
   registry.create.mockResolvedValue(undefined);
   registry.write.mockResolvedValue(undefined);
+  vi.mocked(buildBrief).mockReturnValue(BRIEF);
   vi.mocked(isHeld).mockReturnValue(true);
   vi.mocked(launchArgs).mockResolvedValue(["--hold"]);
   vi.mocked(unknownHeldModel).mockReturnValue(undefined);
@@ -78,11 +83,16 @@ describe("startSession starts a checked role held, with no brief in its argv", (
 
     await startSession(deps, admitted);
 
+    expect(buildBrief).toHaveBeenCalledExactlyOnceWith({
+      task: OPERAND,
+      name: NAME,
+      role: "challenger",
+    });
     expect(launchArgs).toHaveBeenCalledExactlyOnceWith(
       deps.fs,
       "/main",
       expect.objectContaining({ name: NAME, role: "challenger" }),
-      expect.stringContaining(OPERAND),
+      BRIEF,
     );
     expect(run).toHaveBeenCalledExactlyOnceWith({
       argv: HELD_ARGV,
@@ -110,7 +120,7 @@ describe("startSession hands a held pane to verifyThenSend, then records the lau
       admitted,
       expect.objectContaining({ name: NAME, paneId: "t2", terminal: "t2" }),
       "t2",
-      expect.stringContaining(OPERAND),
+      BRIEF,
     );
     expect(recordLaunch).toHaveBeenCalledOnce();
   });
