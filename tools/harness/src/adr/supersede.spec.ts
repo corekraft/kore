@@ -1,10 +1,21 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AdrError } from "./adr.js";
 import { ROOT, adrFile, fakeFileSystem } from "./adr-support.js";
+import {
+  AdrDuplicateError,
+  AdrNotFoundError,
+  adrPathByNumber,
+} from "./lookup.js";
 import { Supersession } from "./supersede.js";
+
+vi.mock("./lookup.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./lookup.js")>()),
+  adrPathByNumber: vi.fn(),
+}));
 
 const OLD = "docs/decisions/0001-first.md";
 const NEW_PATH = "docs/decisions/0003-third.md";
+const DOMAIN_OLD = "docs/domains/identity/decisions/0150-sessions.md";
 const ACCEPTED = adrFile("0001", "first");
 const SUPERSEDED = ACCEPTED.replace(
   "status: accepted",
@@ -16,10 +27,64 @@ const REPOSITORY = {
   [NEW_PATH]: adrFile("0003", "third"),
 };
 
+/** The lookup over these files: the one file whose name carries the number, in any decisions folder; rejects as the real lookup does (ADR 0098). */
+function lookupOver(files: Record<string, string>) {
+  return (_fs: unknown, _root: string, number: number | string) => {
+    const wanted = String(number).padStart(4, "0");
+    const found = Object.keys(files)
+      .filter(
+        (path) =>
+          /\/decisions\/[^/]+\.md$/.test(path) &&
+          path.split("/").at(-1)?.startsWith(`${wanted}-`),
+      )
+      .sort();
+    const [only, ...rest] = found;
+    if (only === undefined) {
+      return Promise.reject(new AdrNotFoundError(wanted));
+    }
+    if (rest.length > 0) {
+      return Promise.reject(new AdrDuplicateError(wanted, found));
+    }
+    return Promise.resolve(only);
+  };
+}
+
 function supersession(files: Record<string, string> = REPOSITORY) {
   const fs = fakeFileSystem(files);
+  vi.mocked(adrPathByNumber).mockImplementation(lookupOver(files));
   return { fs, sup: new Supersession(fs, ROOT) };
 }
+
+beforeEach(() => {
+  vi.mocked(adrPathByNumber).mockImplementation(lookupOver(REPOSITORY));
+});
+
+describe("Supersession.supersede finds ADRs through the lookup", () => {
+  it("asks the lookup for the old and the replacing ADR by number, in any decisions folder", async () => {
+    const { fs, sup } = supersession();
+    await sup.supersede("1", "3", true);
+    expect(adrPathByNumber).toHaveBeenCalledWith(fs, ROOT, "0001");
+    expect(adrPathByNumber).toHaveBeenCalledWith(fs, ROOT, "0003");
+  });
+
+  it("supersedes an ADR in a domain's decisions folder and writes the change there", async () => {
+    const files = {
+      [DOMAIN_OLD]: adrFile("0150", "sessions"),
+      [NEW_PATH]: adrFile("0003", "third"),
+    };
+    const { fs, sup } = supersession(files);
+    await sup.supersede("150", "3", false);
+    expect(fs.writeFile.mock.calls).toEqual([
+      [
+        `${ROOT}/${DOMAIN_OLD}`,
+        adrFile("0150", "sessions").replace(
+          "status: accepted",
+          `status: superseded\nsuperseded-by: ${NEW_PATH}`,
+        ),
+      ],
+    ]);
+  });
+});
 
 describe("Supersession.supersede writes", () => {
   it("sets the old status and adds superseded-by with the replacement's path, changing no other line", async () => {

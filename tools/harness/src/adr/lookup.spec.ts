@@ -3,8 +3,9 @@ import { ROOT, adrFile, fakeFileSystem } from "./adr-support.js";
 import {
   AdrDuplicateError,
   AdrNotFoundError,
+  adrFiles,
   adrPathByNumber,
-} from "./index.js";
+} from "./lookup.js";
 
 const ROOT_ADR = "docs/decisions/0001-first.md";
 const PLATFORM_ADR = "docs/decisions/0193-each-domain-keeps.md";
@@ -99,5 +100,42 @@ describe("adrPathByNumber", () => {
     await adrPathByNumber(fs, ROOT, 150);
 
     expect(fs.writeFile).not.toHaveBeenCalled();
+  });
+});
+
+describe("adrFiles", () => {
+  it("lists every numbered ADR in the root folder, then each domain's, each with its four-digit number", async () => {
+    const fs = fakeFileSystem(TREE);
+
+    expect(await adrFiles(fs, ROOT)).toEqual([
+      { path: ROOT_ADR, number: "0001" },
+      { path: PLATFORM_ADR, number: "0193" },
+      { path: DOMAIN_ADR, number: "0150" },
+      { path: OTHER_DOMAIN_ADR, number: "0001" },
+    ]);
+  });
+
+  it("skips a file that is not a numbered ADR, such as a README in the decisions folder", async () => {
+    const fs = fakeFileSystem(TREE);
+
+    const listed = (await adrFiles(fs, ROOT)).map((file) => file.path);
+    expect(listed).not.toContain("docs/decisions/README.md");
+  });
+
+  it("lists the root ADRs alone when the repository has no domains folder", async () => {
+    const fs = fakeFileSystem({ [ROOT_ADR]: adrFile("0001", "first") });
+
+    expect(await adrFiles(fs, ROOT)).toEqual([
+      { path: ROOT_ADR, number: "0001" },
+    ]);
+  });
+
+  it("writes nothing and reads no domain folder that does not exist", async () => {
+    const fs = fakeFileSystem({ [ROOT_ADR]: adrFile("0001", "first") });
+
+    await adrFiles(fs, ROOT);
+
+    expect(fs.writeFile).not.toHaveBeenCalled();
+    expect(fs.readdir).not.toHaveBeenCalledWith(`${ROOT}/docs/domains`);
   });
 });

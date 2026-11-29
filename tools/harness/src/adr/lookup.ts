@@ -1,11 +1,14 @@
 import type { FileSystem } from "../runtime/index.js";
-import { AdrError, DECISIONS } from "./adr.js";
-
-/** The folder that holds one folder of ADRs per domain, relative to the repository root. */
-export const DOMAINS = "docs/domains";
+import { AdrError, DECISIONS, DOMAINS } from "./layout.js";
 
 /** An ADR file name: its four-digit number, a dash, a slug and `.md`. */
 const ADR_FILE = /^(\d{4})-.+\.md$/;
+
+/** One numbered ADR file: its repository-relative path and its four-digit number. */
+export interface AdrFile {
+  path: string;
+  number: string;
+}
 
 /** No ADR in either folder carries the number. */
 export class AdrNotFoundError extends AdrError {
@@ -62,6 +65,27 @@ async function decisionFolders(
 }
 
 /**
+ * Every numbered ADR file in `docs/decisions` and in each
+ * `docs/domains/<slug>/decisions`: the root folder first, then the domains in
+ * slug order. Read-only; a new ADR's number is one past the highest listed.
+ */
+export async function adrFiles(
+  fs: Pick<FileSystem, "isDirectory" | "readdir">,
+  root: string,
+): Promise<AdrFile[]> {
+  const listed: AdrFile[] = [];
+  for (const folder of await decisionFolders(fs, root)) {
+    for (const file of (await fs.readdir(`${root}/${folder}`)).sort()) {
+      const number = ADR_FILE.exec(file)?.[1];
+      if (number !== undefined) {
+        listed.push({ path: `${folder}/${file}`, number });
+      }
+    }
+  }
+  return listed;
+}
+
+/**
  * The repository-relative path of the ADR with the given number, searched in
  * `docs/decisions` and in each `docs/domains/<slug>/decisions`. Rejects with
  * AdrNotFoundError when no file carries the number, and with AdrDuplicateError
@@ -73,14 +97,9 @@ export async function adrPathByNumber(
   number: number | string,
 ): Promise<string> {
   const wanted = fourDigits(number);
-  const found: string[] = [];
-  for (const folder of await decisionFolders(fs, root)) {
-    for (const file of (await fs.readdir(`${root}/${folder}`)).sort()) {
-      if (ADR_FILE.exec(file)?.[1] === wanted) {
-        found.push(`${folder}/${file}`);
-      }
-    }
-  }
+  const found = (await adrFiles(fs, root))
+    .filter((file) => file.number === wanted)
+    .map((file) => file.path);
   const [only, ...rest] = found;
   if (only === undefined) {
     throw new AdrNotFoundError(wanted);
