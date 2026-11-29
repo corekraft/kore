@@ -79,4 +79,28 @@ describe("mermaid writes a diagram as given, in a mermaid block", () => {
       '````mermaid\nA["```"] --> B\n````',
     );
   });
+
+  it("writes a diagram that already sits in one mermaid fence with exactly one fence", () => {
+    expect(mermaid("```mermaid\ngraph TD\n  A --> B\n```\n")).toBe(
+      "```mermaid\ngraph TD\n  A --> B\n```",
+    );
+  });
+
+  it("writes a pre-fenced diagram once, whatever width its own fence was", () => {
+    expect(mermaid("````mermaid\ngraph TD\n  A --> B\n````\n")).toBe(
+      "```mermaid\ngraph TD\n  A --> B\n```",
+    );
+  });
+
+  it("keeps a backtick inside a pre-fenced diagram by widening the one fence", () => {
+    expect(mermaid('```mermaid\nA["```"] --> B\n```\n')).toBe(
+      '````mermaid\nA["```"] --> B\n````',
+    );
+  });
+
+  it("passes a file of two fenced blocks through as given, since it is not one block", () => {
+    expect(mermaid("```mermaid\nA\n```\n```mermaid\nB\n```\n")).toBe(
+      "````mermaid\n```mermaid\nA\n```\n```mermaid\nB\n```\n````",
+    );
+  });
 });
