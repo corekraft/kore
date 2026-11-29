@@ -38,6 +38,8 @@ const HELD_ARGV = [
   "claude-sonnet-5-5",
   "--effort",
   "high",
+  "--name",
+  NAME,
   "--hold",
 ];
 
