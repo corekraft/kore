@@ -25,6 +25,15 @@ export {
   type ReadyItem,
 } from "./lanes-ready.js";
 export {
+  UNBLOCKING_ADVICE,
+  flowLimitLines,
+  flowLimitRows,
+  type FlowLimitReport,
+  type LimitMode,
+  type LimitRow,
+  type Position,
+} from "./flow-limits.js";
+export {
   unblockOf,
   type Unblock,
   type UnblockEdge,

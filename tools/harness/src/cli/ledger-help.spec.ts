@@ -107,3 +107,19 @@ describe("the ledger help flags", () => {
     ]);
   });
 });
+
+describe("the poll-github --every help (#2481)", () => {
+  const warningLine =
+    "a `warning:` line follows a poll for each listing it read only in part";
+
+  it("says the flag prints a warning line after a poll that read a listing only in part", () => {
+    expect(help.pollGithubHelp.flags.every).toContain(warningLine);
+  });
+
+  it("says the --every example prints a warning line after a partial read", () => {
+    const example = help.pollGithubHelp.examples.find((e) =>
+      e.command.includes("--every"),
+    );
+    expect(example?.shows).toContain(warningLine);
+  });
+});

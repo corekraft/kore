@@ -70,11 +70,20 @@ export {
 } from "./proof-activation.js";
 export {
   constraintOf,
+  constraintWindowOf,
   type Constraint,
   type ConstraintInput,
   type WaitName,
   type WaitRow,
 } from "./constraint.js";
+export {
+  prWaitOf,
+  type HoursPercentiles,
+  type OpenFigures,
+  type OpenPull,
+  type PrWait,
+  type PrWaitPull,
+} from "./pr-wait.js";
 export type { ConstraintShares } from "./constraint-shares.js";
 export {
   flowLimitsOf,

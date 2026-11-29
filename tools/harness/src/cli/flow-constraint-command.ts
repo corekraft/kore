@@ -1,10 +1,12 @@
-// The `flow constraint` command: the owner decision, slot and proof-to-activation waits, each resolved and open, the largest, the send-back share and host load, and the WIP per stage against its flow limit. Read-only. It sits beside `flow report`, which it leaves alone.
+// The `flow constraint` command: the owner decision, slot, PR and proof-to-activation waits, each resolved and open, the largest, the send-back share and host load, and the WIP per stage against its flow limit. Read-only. It sits beside `flow report`, which it leaves alone.
 // oxlint-disable import/max-dependencies -- the command reads the ledger, the proofs, the limit reads and the cost settings, and prints each figure's lines: one module each (#2169)
 import {
   constraintOf,
+  constraintWindowOf,
   type Constraint,
   type ConstraintShares,
   type FlowLimits,
+  type PrWait,
   type Span,
   type WaitName,
   type WaitRow,
@@ -15,6 +17,8 @@ import { parseWindowFlags } from "./flow-commands-flags.js";
 import { constraintHelp } from "./flow-constraint-help.js";
 import { limitReadsOf } from "./flow-constraint-limit-reads.js";
 import { limitLines } from "./flow-constraint-limits-text.js";
+import { prWaitPullsOf } from "./flow-constraint-pr-wait-reads.js";
+import { prWaitLines } from "./flow-constraint-pr-wait-text.js";
 import { verificationProofs } from "./flow-constraint-proofs.js";
 import { shareLines } from "./flow-constraint-shares-text.js";
 import { openLedger } from "./ledger-commands.js";
@@ -52,6 +56,8 @@ interface Printed {
   sendBacksPerMergedChange: ConstraintShares["sendBacksPerMergedChange"];
   /** The load by live-session count over the window, against the trailing days. */
   hostPressure: ConstraintShares["hostPressure"];
+  /** The hours from opening to merge, and the open pull requests by age, as of the window's end. */
+  prWait: PrWait;
   /** Ledger lines that were not valid events and were left out. */
   skippedLines: number;
 }
@@ -101,6 +107,7 @@ function printedOf(constraint: Constraint): Omit<Printed, "skippedLines"> {
     limits: constraint.limits,
     sendBacksPerMergedChange: constraint.sendBacksPerMergedChange,
     hostPressure: constraint.hostPressure,
+    prWait: constraint.prWait,
     asOf: iso(constraint.asOf.getTime()),
     window: {
       from: iso(constraint.window[0]),
@@ -123,6 +130,7 @@ function printedOf(constraint: Constraint): Omit<Printed, "skippedLines"> {
 const LABEL: Record<WaitName, string> = {
   "owner-decision": "Owner decision wait",
   slot: "Slot wait",
+  "pr-wait": "PR wait",
   "proof-activation": "Proof to activation",
 };
 
@@ -153,14 +161,17 @@ function rowLines(row: PrintedRow): string[] {
   ];
 }
 
-/** The human report: the owner decision and slot waits, the proof waits per environment, then the largest. */
+/** The human report: the owner decision and slot waits, the PR wait, the proof waits per environment, then the largest. */
 function text(printed: Printed): string {
-  const fixed = printed.rows.filter((row) => row.wait !== "proof-activation");
+  const fixed = printed.rows.filter(
+    (row) => row.wait !== "proof-activation" && row.wait !== "pr-wait",
+  );
   const proofs = printed.rows.filter((row) => row.wait === "proof-activation");
   const largest = printed.largest;
   const lines = [
     `Flow constraint as of ${printed.asOf}, covering ${printed.window.from} to ${printed.window.to}`,
     ...fixed.flatMap(rowLines),
+    ...prWaitLines(printed.prWait),
     ...(proofs.length === 0
       ? ["Proof to activation: no proof recorded in this range"]
       : proofs.flatMap(rowLines)),
@@ -180,7 +191,7 @@ function text(printed: Printed): string {
 export const constraint: Command = {
   help: constraintHelp,
   summary:
-    "print the owner decision, slot and proof-to-activation waits, resolved and open, and name the largest; writes nothing",
+    "print the owner decision, slot, PR and proof-to-activation waits, resolved and open, and name the largest; writes nothing",
   options: {
     "as-of": "string",
     since: "string",
@@ -217,6 +228,13 @@ export const constraint: Command = {
       return fail(cost.error, 1);
     }
     const { events, skipped } = await opened.ledger.list({});
+    const prs = await prWaitPullsOf(
+      context,
+      constraintWindowOf({ events, proofs, ...flags }),
+    );
+    if ("error" in prs) {
+      return fail(prs.error, 1);
+    }
     const printed: Printed = {
       ...printedOf(
         constraintOf({
@@ -225,6 +243,7 @@ export const constraint: Command = {
           pulls: reads.pulls,
           flags: reads.flags,
           cost: cost.cost,
+          prs,
           ...flags,
         }),
       ),

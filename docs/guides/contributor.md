@@ -1254,15 +1254,23 @@ stored, never a title, body or login.
 
 ## Flow constraint
 
-`node skills/bin/harness.mjs flow constraint` prints the three waits of plan 18's
+`node skills/bin/harness.mjs flow constraint` prints the four waits of plan 18's
 baseline, each with its resolved spans (ended before as-of) and its still-open spans
 (which run to as-of, or to `--until`), and names the largest by waited seconds,
 resolved and open together. The waits are the owner decision wait (the `needs-info`
 label on an issue, until it is removed or the issue closes), the slot wait (an issue
-ready for an agent, until the first session launched for it) and the
-proof-to-activation wait (a recorded proof for a flag in an environment, from the
-day it is recorded until `flag.activated` for that flag there). Proof waits print per
-environment, so local and kore-vps are never summed.
+ready for an agent, until the first session launched for it), the PR wait (a pull
+request, from its opening until its merge, or to the window's end while it is open)
+and the proof-to-activation wait (a recorded proof for a flag in an environment, from
+the day it is recorded until `flag.activated` for that flag there). Proof waits print
+per environment, so local and kore-vps are never summed.
+
+The PR wait's line also gives the p50, p75 and p90 of the hours from opening to merge
+over the merged pull requests in the window, and the open pull requests with the
+oldest named. Each safety pattern in a pull request's body splits them into two-way
+doors (`no-behaviour-change`, `feature-flagged`, `dark-launched`, `expand-contract`)
+and the rest; a body with no pattern counts as the rest. The merged pull requests are
+read from GitHub a week at a time, so each `gh` listing stays under its limit.
 
 The flag domain decides which outcome is a proof, by the rule `flag activate`
 applies, so a wait never starts at a proof activation would refuse. A main-lock
@@ -1275,8 +1283,7 @@ The window runs from `--since`, or from the earliest recorded time when it is ab
 to `--until` or as-of. A proof's start is the day its outcome was recorded, read at
 UTC midnight, so a proof wait is accurate to a day. `--json` prints the same figures
 as one object, with each span's start, end and seconds. The command writes nothing.
-Its options and exits are in `harness flow constraint --help`. The PR wait plan 18
-also names is not in this command yet.
+Its options and exits are in `harness flow constraint --help`.
 
 It then prints the send-back share and the host load, so a review bottleneck can be
 told from a host ceiling. The send-back share is the flow report's own figure:

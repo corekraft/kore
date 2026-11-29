@@ -297,15 +297,25 @@ const pollGithubCommand: Command = {
     if (!result.ok) {
       return reject(context, result.message, result.field);
     }
-    const events = result.events;
-    context.deps.stdout(
-      context.json
-        ? `${JSON.stringify({ recorded: events.length, events })}\n`
-        : `recorded ${events.length} github event(s)\n`,
-    );
+    printPolled(context, result);
     return 0;
   },
 };
+
+/** A poll's count, each partial-listing warning on stderr; or one --json payload with both (#2481). */
+function printPolled(
+  context: CommandContext,
+  { events, warnings = [] }: { events: unknown[]; warnings?: string[] },
+): void {
+  for (const warning of context.json ? [] : warnings) {
+    context.deps.stderr(`warning: ${warning}\n`);
+  }
+  context.deps.stdout(
+    context.json
+      ? `${JSON.stringify({ recorded: events.length, events, warnings })}\n`
+      : `recorded ${events.length} github event(s)\n`,
+  );
+}
 
 export const ledgerCommands: Record<string, Command> = {
   record,

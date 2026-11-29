@@ -4,6 +4,8 @@ import type {
   Constraint,
   ConstraintShares,
   FlowLimits,
+  HoursPercentiles,
+  PrWait,
   WaitRow,
 } from "../flow/index.js";
 import type { LedgerEvent } from "../ledger/index.js";
@@ -24,6 +26,13 @@ export const LIMITS: FlowLimits = {
   darkUnprovenFlags: { count: 0, limit: 6, binds: false, flags: [] },
   proofCapacity: { proofsInWindow: 0, perWeek: null },
   provisional: true,
+};
+
+const NONE: HoursPercentiles = {
+  count: 0,
+  p50Hours: null,
+  p75Hours: null,
+  p90Hours: null,
 };
 
 /** The send-back share and host load every constraint carries in these specs: nothing merged and no host sample in range. */
@@ -95,6 +104,14 @@ export const idle = (wait: WaitRow["wait"]): WaitRow => ({
   totalSeconds: 0,
 });
 
+/** A PR wait with no pull request in it: nothing merged or open. */
+export const IDLE_PR: PrWait = {
+  resolved: [],
+  open: [],
+  merged: { all: NONE, twoWay: NONE, notTwoWay: NONE },
+  openPulls: { count: 0, twoWay: 0, notTwoWay: 0, oldest: null, byAge: [] },
+};
+
 /** constraintOf returns this constraint: the owner wait resolved for three hours, the slot wait idle. */
 export function ownerConstraint(): Constraint {
   const owner: WaitRow = {
@@ -113,6 +130,7 @@ export function ownerConstraint(): Constraint {
     largest: owner,
     limits: LIMITS,
     ...SHARES,
+    prWait: IDLE_PR,
   };
 }
 
@@ -145,5 +163,6 @@ export function proofConstraint(): Constraint {
     largest: local,
     limits: LIMITS,
     ...SHARES,
+    prWait: IDLE_PR,
   };
 }
