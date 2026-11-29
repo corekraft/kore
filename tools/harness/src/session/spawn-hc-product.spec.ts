@@ -52,7 +52,7 @@ beforeEach(async () => {
       cwd: "/repo",
       main: "/main",
     },
-  } as unknown as Admitted;
+  };
 });
 
 /** The brief startSession handed the exec wrapper: the operand that briefOperand was given. */

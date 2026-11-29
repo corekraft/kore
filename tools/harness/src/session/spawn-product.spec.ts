@@ -1,7 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { repositoryTree } from "../capability/index.js";
-import { readDomainDocuments, type DomainDocuments } from "../kb/index.js";
-import type { CliDeps } from "../runtime/index.js";
+import {
+  readDomainDocuments,
+  type Capability,
+  type Charter,
+  type DomainDocuments,
+} from "../kb/index.js";
+import { fakeDeps } from "./deps-support.js";
 import { issueLabels } from "./spawn-labels.js";
 import {
   ON_DEMAND_ROLES,
@@ -15,10 +20,7 @@ vi.mock("./spawn-labels.js");
 vi.mock("../capability/index.js");
 vi.mock("../kb/index.js");
 
-const deps = {
-  runner: { run: vi.fn() },
-  fs: { readFile: vi.fn() },
-} as unknown as Pick<CliDeps, "runner" | "fs">;
+const deps = fakeDeps();
 
 const MAIN = "/main";
 const IDEA = "#338";
@@ -28,16 +30,34 @@ function tree(files: string[]) {
   return { files: () => files, read: () => null };
 }
 
+/** A charter record of a domain, with the owns list the kb reader gives it. */
+function charter(file: string, domain: string): Charter {
+  return { file, domain, owns: [`docs/domains/${domain}/**`] };
+}
+
+/** A capability record of a domain, with every field the kb reader fills; only its file and domain reach the brief. */
+function capability(file: string, domain: string): Capability {
+  return {
+    file,
+    domain,
+    line: 1,
+    id: `${domain}-capability`,
+    title: "A capability",
+    status: "decided",
+    flag: { kind: "none", reason: "no flag yet" },
+    products: [],
+    items: [],
+    decidedBy: [],
+    environments: new Map(),
+  };
+}
+
 /** The domain documents the kb reader returns, as far as the product section reads them. */
 function documents(
-  charters: { file: string; domain: string }[],
-  capabilities: { file: string; domain: string }[],
+  charters: Charter[],
+  capabilities: Capability[],
 ): DomainDocuments {
-  return {
-    charters: charters.map((charter) => ({ ...charter, owns: [] })),
-    capabilities: capabilities as unknown as DomainDocuments["capabilities"],
-    problems: [],
-  };
+  return { charters, capabilities, problems: [] };
 }
 
 beforeEach(() => {
@@ -54,10 +74,10 @@ beforeEach(() => {
   vi.mocked(readDomainDocuments).mockReturnValue(
     documents(
       [
-        { file: "docs/domains/backup/CHARTER.md", domain: "backup" },
-        { file: "docs/domains/cli/CHARTER.md", domain: "cli" },
+        charter("docs/domains/backup/CHARTER.md", "backup"),
+        charter("docs/domains/cli/CHARTER.md", "cli"),
       ],
-      [{ file: "docs/domains/backup/CAPABILITIES.md", domain: "backup" }],
+      [capability("docs/domains/backup/CAPABILITIES.md", "backup")],
     ),
   );
 });
