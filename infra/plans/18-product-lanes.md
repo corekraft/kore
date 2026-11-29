@@ -1,6 +1,6 @@
 ---
 status: active
-summary: Accepted 2026-11-28. Reorganise the factory into one lane per product built on capabilities, competing by computed priority; two-way-door changes merge without the owner and gather outcomes, and only one-way doors reach the owner as researched, challenged briefs; live proofs run on kore-vps, top outcomes first; every pull request carries evidence; each domain carries its own charter, glossary and ADRs.
+summary: Accepted 2026-11-28. Reorganise the factory into one lane per product built on capabilities, competing by computed priority; two-way-door changes merge without the owner and gather outcomes, and only one-way doors reach the owner as researched, challenged briefs; live proofs run on kore-vps, top cross-domain products first; every pull request carries evidence; each domain carries its own charter, glossary and ADRs.
 last-verified: 2026-11-28
 ---
 
@@ -521,17 +521,17 @@ grounding, is the graph grilling record.
   requests, in audit mode first. Enforcing them is a guardrail mode change,
   so it goes through `guardrail request` and `guardrail activate` with the
   owner's approval and the audit data.
-- **The ranking** is a repository file in JSON-compatible YAML: each outcome
-  and capability with a value of 1, 2, 3, 5, 8 or 13 and a time-criticality of
-  normal (×1) or urgent (×2). It is asked once as a decision item in the
-  owner-items inbox, the owner ranks the five outcomes and capabilities
-  inherit their outcome's value unless overridden, and a harness command
-  writes the file only from the owner's untagged reply. It never defaults on
-  silence.
+- **The ranking** is a repository file in JSON-compatible YAML: each
+  cross-domain product and capability with a value of 1, 2, 3, 5, 8 or 13 and a
+  time-criticality of normal (×1) or urgent (×2). It is asked once as a decision
+  item in the owner-items inbox, the owner ranks the five cross-domain products
+  and capabilities, capabilities inherit their product's value unless
+  overridden, and a harness command writes the file only from the owner's
+  untagged reply. It never defaults on silence.
 - **Computed priority** is the sum of value × time-criticality over every
-  ranked outcome or capability an item transitively unblocks, divided by its
-  own size, which is 1 for every ticket. `lanes-ready` sorts by class
-  (expedite, standard), then that score, then unblock count, then age,
+  ranked cross-domain product or capability an item transitively unblocks,
+  divided by its own size, which is 1 for every ticket. `lanes-ready` sorts by
+  class (expedite, standard), then that score, then unblock count, then age,
   computed on read and never written to bd; before a ranking exists it falls
   back to bd priority.
 - **The backup trial** reshapes the backup tickets in place (shapes, `## Files`,
@@ -554,16 +554,16 @@ grounding, is the graph grilling record.
   ahead is re-checked against main when it enters the inbox. Work prepared
   ahead opens no pull request, so it counts toward no limit.
 - **The relaunch** starts leads for products with ready work in
-  computed-priority order, the top outcome's chain and factory first, one per
-  sync pass, each with its own saved Herdr space. A load of 8 only pauses
-  between starts; load that stays high is a capacity item (writers move off
-  kore-agents), never a standing governor. A topic lane stops once every
+  computed-priority order, the top cross-domain product's chain and factory
+  first, one per sync pass, each with its own saved Herdr space. A load of 8
+  only pauses between starts; load that stays high is a capacity item (writers
+  move off kore-agents), never a standing governor. A topic lane stops once every
   item it held is labelled and picked up by its product.
 - **Live runs:** only the first proof through the kore-vps path, the top
-  outcome's first flag, which carries the AGENTS.md wording change. Everything
-  else in Steps 3 and 6 is developer tooling and merges on local unit proof
-  and evidence; the `agents` role cutover is a kore-agents host change after
-  the shadow diff.
+  cross-domain product's first flag, which carries the AGENTS.md wording
+  change. Everything else in Steps 3 and 6 is developer tooling and merges on
+  local unit proof and evidence; the `agents` role cutover is a kore-agents
+  host change after the shadow diff.
 
 ## Next
 
