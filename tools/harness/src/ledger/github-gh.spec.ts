@@ -298,7 +298,7 @@ describe("pagesUpTo: a listing read up to the page bound, then warned about", ()
     expect(runner.run).toHaveBeenCalledTimes(2);
   });
 
-  it("past the bound, keeps the 1000 entries it read and warns, naming the bound and the stretch it did not reach", async () => {
+  it("past the bound, keeps the 1000 entries it read and warns, naming the bound, the stretch it did not reach and how to record it", async () => {
     const runner = fakeRunner();
     answerPages(runner, ...tenFullPages(), full("2026-11-19T00:00:00Z"));
     expect(
@@ -306,17 +306,17 @@ describe("pagesUpTo: a listing read up to the page bound, then warned about", ()
     ).toEqual({
       entries: tenFullPages().flat(),
       warning:
-        "gh api issues/events reached back only to 2026-11-22T00:00:00Z after 1000 entries, the most one poll reads (MAX_PAGES in github-gh.ts). What it read is recorded; its entries from 2026-11-21T07:40:08Z to 2026-11-22T00:00:00Z are not.",
+        "gh api issues/events reached back only to 2026-11-22T00:00:00Z after 1000 entries, the most one poll reads (MAX_PAGES in github-gh.ts). What it read is recorded. Its entries from 2026-11-21T07:40:08Z to 2026-11-22T00:00:00Z stay unrecorded under this bound, by design. To record them, raise MAX_PAGES in github-gh.ts and poll once more with --since 2026-11-21T07:40:08Z.",
     });
     expect(runner.run).toHaveBeenCalledTimes(10);
   });
 
-  it("past the bound with no window start, warns that the entries before the oldest it read are not recorded", async () => {
+  it("past the bound with no window start, warns that the entries before the oldest it read stay unrecorded, and says how to reach back past them", async () => {
     const runner = fakeRunner();
     answerPages(runner, ...tenFullPages());
     const got = await pagesUpTo(runner, "api x", "repos/a/b");
     expect(typeof got !== "string" && got.warning).toBe(
-      "gh api x reached back only to 2026-11-22T00:00:00Z after 1000 entries, the most one poll reads (MAX_PAGES in github-gh.ts). What it read is recorded; its entries before 2026-11-22T00:00:00Z are not.",
+      "gh api x reached back only to 2026-11-22T00:00:00Z after 1000 entries, the most one poll reads (MAX_PAGES in github-gh.ts). What it read is recorded. Its entries before 2026-11-22T00:00:00Z stay unrecorded under this bound, by design. To record them, raise MAX_PAGES in github-gh.ts and poll once more with a --since that reaches back past them.",
     );
   });
 

@@ -134,7 +134,8 @@ export async function pages(
 
 /**
  * The entries of a listing since `since`, read up to MAX_PAGES. A listing that runs past the bound
- * keeps what it read and warns, naming the stretch it did not reach, so a poll can still advance.
+ * keeps what it read and warns, naming the stretch it did not reach and how to record it, so a poll
+ * can still advance.
  */
 export async function pagesUpTo(
   runner: Runner,
@@ -149,8 +150,12 @@ export async function pagesUpTo(
   const oldest = got.oldest ?? "the oldest entry it read";
   const unread =
     since === undefined ? `before ${oldest}` : `from ${since} to ${oldest}`;
+  const again =
+    since === undefined
+      ? "a --since that reaches back past them"
+      : `--since ${since}`;
   return {
     entries: got.entries,
-    warning: `gh ${what} reached back only to ${oldest} after ${BOUND}. What it read is recorded; its entries ${unread} are not.`,
+    warning: `gh ${what} reached back only to ${oldest} after ${BOUND}. What it read is recorded. Its entries ${unread} stay unrecorded under this bound, by design. To record them, raise MAX_PAGES in github-gh.ts and poll once more with ${again}.`,
   };
 }
