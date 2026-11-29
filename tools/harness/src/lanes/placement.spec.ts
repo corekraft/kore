@@ -3,7 +3,6 @@ import {
   FACTORY_DEPS,
   FACTORY_ISSUES,
   FACTORY_PRS,
-  expediteSet,
   isOwnerGated,
   issueDescription,
   laneOf,
@@ -53,19 +52,15 @@ describe("the factory set", () => {
 
 describe("priority mapping", () => {
   it("gives a PR P0", () => {
-    expect(priorityOf({ pr: true, owner: false, expedite: false })).toBe(0);
+    expect(priorityOf({ pr: true, owner: false })).toBe(0);
   });
 
   it("gives an owner-gated ticket P1", () => {
-    expect(priorityOf({ pr: false, owner: true, expedite: false })).toBe(1);
+    expect(priorityOf({ pr: false, owner: true })).toBe(1);
   });
 
-  it("gives an expedite ticket P1", () => {
-    expect(priorityOf({ pr: false, owner: false, expedite: true })).toBe(1);
-  });
-
-  it("gives a plain ticket P2", () => {
-    expect(priorityOf({ pr: false, owner: false, expedite: false })).toBe(2);
+  it("gives a plain ticket P2, whatever else it gates", () => {
+    expect(priorityOf({ pr: false, owner: false })).toBe(2);
   });
 });
 
@@ -77,60 +72,6 @@ describe("owner-gated tickets", () => {
 
   it("does not count a ready-for-agent ticket as owner-gated", () => {
     expect(isOwnerGated(["ready-for-agent"])).toBe(false);
-  });
-});
-
-describe("expedite", () => {
-  const plan18 = (number: number, blockedBy: number[] = []) => ({
-    number,
-    labels: ["plan-18"],
-    blockedBy: blockedBy.map((b) => ({ number: b, state: "OPEN" as const })),
-  });
-
-  it("expedites a plan-18 ticket that gates three open tickets, transitively", () => {
-    const nodes = [plan18(1), plan18(2, [1]), plan18(3, [2]), plan18(4, [3])];
-    expect([...expediteSet(nodes)]).toEqual([1]);
-  });
-
-  it("does not expedite a ticket that gates only two", () => {
-    expect([
-      ...expediteSet([plan18(1), plan18(2, [1]), plan18(3, [1])]),
-    ]).toEqual([]);
-  });
-
-  it("counts only open blockers and only plan-18 tickets", () => {
-    const closed = {
-      number: 5,
-      labels: ["plan-18"],
-      blockedBy: [{ number: 6, state: "CLOSED" as const }],
-    };
-    const other = { number: 7, labels: ["ready-for-agent"], blockedBy: [] };
-    const gate = {
-      number: 6,
-      labels: ["plan-18"],
-      blockedBy: [],
-    };
-    const nodes = [
-      closed,
-      other,
-      gate,
-      {
-        number: 8,
-        labels: ["plan-18"],
-        blockedBy: [{ number: 6, state: "OPEN" as const }],
-      },
-      {
-        number: 9,
-        labels: ["plan-18"],
-        blockedBy: [{ number: 6, state: "OPEN" as const }],
-      },
-    ];
-    expect([...expediteSet(nodes)]).toEqual([]);
-  });
-
-  it("terminates on a cycle", () => {
-    const nodes = [plan18(1, [2]), plan18(2, [1])];
-    expect(() => expediteSet(nodes)).not.toThrow();
   });
 });
 

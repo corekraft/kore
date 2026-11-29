@@ -1,6 +1,5 @@
 import { vi } from "vitest";
 import {
-  expediteSet,
   isOwnerGated,
   issueDescription,
   laneOf,
@@ -18,7 +17,6 @@ export function stubPlacement(): void {
     (labels) =>
       labels.includes("ready-for-human") || labels.includes("needs-info"),
   );
-  vi.mocked(expediteSet).mockReturnValue(new Set());
   stubPriority();
   stubText();
 }
@@ -28,7 +26,7 @@ function stubPriority(): void {
     if (item.pr) {
       return 0;
     }
-    if (item.owner || item.expedite) {
+    if (item.owner) {
       return 1;
     }
     return 2;

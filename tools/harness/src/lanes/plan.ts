@@ -8,7 +8,6 @@ import {
   FACTORY_DEPS,
   FACTORY_PRS,
   SKIP_PR_LABEL,
-  expediteSet,
   isOwnerGated,
   issueDescription,
   laneOf,
@@ -121,10 +120,7 @@ function prLaneOf(graph: Graph, number: number): string | undefined {
   return ticket === undefined ? undefined : graph.laneOf.get(ticket);
 }
 
-function issueCreates(
-  graph: Graph,
-  expedite: ReadonlySet<number>,
-): CreateWrite[] {
+function issueCreates(graph: Graph): CreateWrite[] {
   return graph.issues.flatMap((item) => {
     const lane = graph.laneOf.get(item.number);
     if (lane === undefined) {
@@ -143,11 +139,7 @@ function issueCreates(
         op: "create",
         id: issueId(item.number),
         title: `#${item.number} ${item.title}`,
-        priority: priorityOf({
-          pr: false,
-          owner,
-          expedite: expedite.has(item.number),
-        }),
+        priority: priorityOf({ pr: false, owner }),
         labels: [`lane-${lane}`, ...labels.sort()],
         externalRef: `gh-${item.number}`,
         description: issueDescription(item.number, owner),
@@ -167,7 +159,7 @@ function prCreates(graph: Graph): CreateWrite[] {
         op: "create",
         id: prId(item.number),
         title: `PR #${item.number} ${item.title}`,
-        priority: priorityOf({ pr: true, owner: false, expedite: false }),
+        priority: priorityOf({ pr: true, owner: false }),
         labels: [`lane-${lane}`, `pr-${item.number}`, "pull-request"],
         externalRef: `gh-pr-${item.number}`,
         description: prDescription(item.number, item.mergeState),
@@ -268,8 +260,7 @@ function closeWrites(input: LanesSyncInput): CloseWrite[] {
 export function planSync(input: LanesSyncInput): BdWrite[] {
   const existing = new Map(input.bd.map((item) => [item.id, item]));
   const graph = graphOf(input);
-  const expedite = expediteSet(graph.issues);
-  const creates = [...issueCreates(graph, expedite), ...prCreates(graph)]
+  const creates = [...issueCreates(graph), ...prCreates(graph)]
     .filter((c) => !existing.has(c.id))
     .sort((a, b) => byText(a.id, b.id));
   const present = new Set([...existing.keys(), ...creates.map((c) => c.id)]);

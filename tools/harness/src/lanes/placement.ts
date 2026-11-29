@@ -1,5 +1,5 @@
 // Placement helpers for `lanes sync`: which lane an item joins, its priority,
-// which items are expedited, and the text bd carries. Pure: no process, gh or
+// and the text bd carries. Pure: no process, gh or
 // bd call. Plan 18 Step 3 (infra/plans/18-product-lanes.md), ported from the
 // reference script ~/lanes/bd-sync.py, with its spec-to-lane map removed: an
 // item is placed by its labels only.
@@ -26,13 +26,6 @@ export const FACTORY_DEPS: Readonly<Record<number, readonly string[]>> = {
 };
 
 const OWNER_LABELS = ["ready-for-human", "needs-info"];
-
-/** A GitHub issue as the graph sees it: its labels and its native blocked-by links. */
-export interface GraphNode {
-  number: number;
-  labels: readonly string[];
-  blockedBy: readonly { number: number; state: "OPEN" | "CLOSED" }[];
-}
 
 /** The first label, in sorted order, with the prefix; the sort keeps the choice stable. */
 const firstWithPrefix = (labels: readonly string[], prefix: string) =>
@@ -61,56 +54,15 @@ export function laneOf(
 export const isOwnerGated = (labels: readonly string[]): boolean =>
   labels.some((label) => OWNER_LABELS.includes(label));
 
-/** P0 for a PR, P1 for an owner-gated or expedited ticket, P2 for any other ticket. */
-export function priorityOf(item: {
-  pr: boolean;
-  owner: boolean;
-  expedite: boolean;
-}): 0 | 1 | 2 {
+/**
+ * P0 for a PR, P1 for an owner-gated ticket, P2 for any other ticket. Plan 18
+ * computes expedite on read, so bd never carries a graph-derived class.
+ */
+export function priorityOf(item: { pr: boolean; owner: boolean }): 0 | 1 | 2 {
   if (item.pr) {
     return 0;
   }
-  return item.owner || item.expedite ? 1 : 2;
-}
-
-/**
- * The plan-18 tickets that gate three or more open tickets, transitively. A
- * blocker counts only when it is open and in the input.
- */
-export function expediteSet(nodes: readonly GraphNode[]): ReadonlySet<number> {
-  const open = new Set(nodes.map((node) => node.number));
-  const dependents = new Map<number, number[]>();
-  for (const node of nodes) {
-    for (const blocker of node.blockedBy) {
-      if (blocker.state === "OPEN" && open.has(blocker.number)) {
-        dependents.set(blocker.number, [
-          ...(dependents.get(blocker.number) ?? []),
-          node.number,
-        ]);
-      }
-    }
-  }
-  const gatesThree = (start: number): boolean => {
-    const seen = new Set<number>();
-    const stack = [start];
-    while (stack.length > 0) {
-      const current = stack.pop() ?? start;
-      for (const next of dependents.get(current) ?? []) {
-        if (next !== start && !seen.has(next)) {
-          seen.add(next);
-          stack.push(next);
-        }
-      }
-    }
-    return seen.size >= 3;
-  };
-  return new Set(
-    nodes
-      .filter(
-        (node) => node.labels.includes("plan-18") && gatesThree(node.number),
-      )
-      .map((node) => node.number),
-  );
+  return item.owner ? 1 : 2;
 }
 
 /** The issue number of every `Refs`, `Closes` or `Fixes` reference in a PR body, in order. */

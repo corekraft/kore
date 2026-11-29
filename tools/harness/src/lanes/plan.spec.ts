@@ -1,13 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { planSync, type BdItem, type PlanIssue, type PlanPr } from "./plan.js";
 import { stubPlacement } from "./plan-support.js";
-import { expediteSet } from "./placement.js";
 
 vi.mock("./placement.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./placement.js")>()),
   laneOf: vi.fn(),
   isOwnerGated: vi.fn(),
-  expediteSet: vi.fn(),
   priorityOf: vi.fn(),
   issueDescription: vi.fn(),
   prDescription: vi.fn(),
@@ -73,13 +71,6 @@ describe("planSync: adds", () => {
         labels: ["lane-x", "gh-13", "owner-action"],
         description: "desc 13 true",
       }),
-    ]);
-  });
-
-  it("gives an expedite ticket P1", () => {
-    vi.mocked(expediteSet).mockReturnValue(new Set([12]));
-    expect(planSync({ issues: [issue(12)], prs: [], bd: [] })).toEqual([
-      expect.objectContaining({ id: "kore-12", priority: 1 }),
     ]);
   });
 
