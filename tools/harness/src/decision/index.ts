@@ -18,6 +18,15 @@ export {
   type AskPorts,
 } from "./ask.js";
 export { openOwnerQuestions, type OwnerQuestion } from "./owner-queue.js";
+export {
+  parseBrief,
+  type BriefCategory,
+  type BriefDefault,
+  type BriefFieldKey,
+  type BriefResult,
+  type DecisionBrief,
+  type MissingField,
+} from "./brief.js";
 export { spliceBlocks, type IssueBlock } from "./issue-blocks.js";
 export {
   writeIssueBlocks,

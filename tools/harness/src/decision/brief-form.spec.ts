@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { BRIEF_FIELDS } from "./brief.js";
 
 const ROOT = join(import.meta.dirname, "../../../..");
 const read = (path: string) => readFileSync(join(ROOT, path), "utf8");
@@ -69,6 +70,13 @@ describe("the decision brief issue form", () => {
 
   it("asks for every brief field, in the order the owner reads them", () => {
     expect(fields(items).map((item) => item.id)).toEqual(FIELD_IDS);
+  });
+
+  it("labels each field with the heading the brief parser reads it under", () => {
+    const labels = [...yaml.matchAll(/^      label: (.+)$/gm)].map(
+      (match) => match[1],
+    );
+    expect(labels).toEqual(BRIEF_FIELDS.map((field) => field.heading));
   });
 
   it("requires every field except the four two-way-door tests", () => {
