@@ -74,9 +74,8 @@ export async function underReserve(
   const found = await runner.run("gh", ["api", "rate_limit"]);
   let resources: Record<string, unknown>;
   try {
-    resources = record(
-      record(JSON.parse(found.stdout) as unknown)["resources"],
-    );
+    const parsed: unknown = JSON.parse(found.stdout);
+    resources = record(record(parsed)["resources"]);
   } catch {
     return undefined;
   }

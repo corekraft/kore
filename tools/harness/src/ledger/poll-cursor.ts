@@ -19,8 +19,8 @@ export const pollCursorPath = (ledgerFile: string): string =>
   `${ledgerFile}.cursor`;
 
 const issue = (value: unknown): number | undefined =>
-  Number.isSafeInteger(value) && (value as number) >= 1
-    ? (value as number)
+  typeof value === "number" && Number.isSafeInteger(value) && value >= 1
+    ? value
     : undefined;
 
 /** Each pass's resume point; a point that is missing or not to be trusted reads as unset, which only restarts that pass. */
@@ -32,19 +32,20 @@ export async function readPollCursor(
   if (!(await fs.exists(path))) {
     return {};
   }
-  let raw: Record<string, unknown>;
+  let raw: Map<string, unknown>;
   try {
-    const parsed = JSON.parse(await fs.readFile(path)) as unknown;
-    raw =
+    const parsed: unknown = JSON.parse(await fs.readFile(path));
+    raw = new Map(
       typeof parsed === "object" && parsed !== null
-        ? (parsed as Record<string, unknown>)
-        : {};
+        ? Object.entries(parsed)
+        : [],
+    );
   } catch {
     return {};
   }
-  const signals = raw["signals"];
-  const ready = issue(raw["ready"]);
-  const overturns = issue(raw["overturns"]);
+  const signals = raw.get("signals");
+  const ready = issue(raw.get("ready"));
+  const overturns = issue(raw.get("overturns"));
   return {
     ...(typeof signals === "string" && isTimestamp(signals) ? { signals } : {}),
     ...(ready === undefined ? {} : { ready }),
