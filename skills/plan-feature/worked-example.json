@@ -1,0 +1,46 @@
+{
+  "nodes": [
+    {
+      "number": 9001,
+      "state": "open",
+      "labels": ["shape:decision", "product-backup"],
+      "body": "**Shape:** `shape:decision`\n\n## Files\n\n- none\n\n## Edges\n\n- This decision blocks #9002.\n\n### Question\n\nWhat makes a backup restorable?\n\n### Declared category\n\nArchitecture\n\n### Options\n\n- Restore-verified: a backup counts only after a restore into a scratch environment has passed.\n- Checksum-only: a backup counts once its checksum matches.\n\n### Evidence links\n\n- infra/plans/18-product-lanes.md\n\n### Recommendation\n\nRestore-verified. A checksum proves the bytes, not that they restore.\n\n### Two-way-door tests\n\n- [x] Changes no behaviour until a flag turns it on\n- [x] A later decision can revert it\n- [x] Has no effect outside the repository\n- [x] Destroys no data\n\n### What was tried to make it reversible\n\nKept behind the restore flag, so turning the flag off gives back today's behaviour.\n\n### Unblocks\n\n#9002\n\n### Recommended default and its date, or none\n\nnone",
+      "blockedBy": []
+    },
+    {
+      "number": 9002,
+      "state": "open",
+      "labels": ["shape:contract", "product-backup"],
+      "body": "**Shape:** `shape:contract`\n\n## Files\n\n- `tools/backup/src/restore-contract.ts`\n\n## Edges\n\n- #9001 blocks this ticket: needed-to-build, the decision of what makes a backup restorable.",
+      "blockedBy": [9001]
+    },
+    {
+      "number": 9003,
+      "state": "open",
+      "labels": ["shape:impl", "product-backup"],
+      "body": "**Shape:** `shape:impl`\n\n## Files\n\n- `tools/backup/src/restore/`\n\n## Edges\n\n- #9002 blocks this ticket: needed-to-build, the restore contract.",
+      "blockedBy": [9002]
+    },
+    {
+      "number": 9004,
+      "state": "open",
+      "labels": ["shape:impl", "product-backup"],
+      "body": "**Shape:** `shape:impl`\n\n## Files\n\n- `tools/backup/src/verify/`\n\n## Edges\n\n- #9002 blocks this ticket: needed-to-build, the restore contract.",
+      "blockedBy": [9002]
+    },
+    {
+      "number": 9005,
+      "state": "open",
+      "labels": ["shape:live-proof", "product-backup"],
+      "body": "**Shape:** `shape:live-proof`\n\n## Files\n\n- none\n\n## Edges\n\n- #9003 and #9004 block this ticket: needed-to-prove, the restore flag's implementations.",
+      "blockedBy": [9003, 9004]
+    },
+    {
+      "number": 9006,
+      "state": "open",
+      "labels": ["shape:activation", "product-backup"],
+      "body": "**Shape:** `shape:activation`\n\n## Files\n\n- `config/flags.yaml`\n\n## Edges\n\n- #9005 blocks this ticket: needed-to-prove, the live proof of the restore flag.",
+      "blockedBy": [9005]
+    }
+  ]
+}
