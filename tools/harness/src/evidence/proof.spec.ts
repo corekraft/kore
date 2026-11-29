@@ -87,3 +87,46 @@ describe("verdictOf says what a named test proves at the merge base", () => {
     expect(verdictOf(run(2, ""))).toBe("proves");
   });
 });
+
+describe("verdictOf says a named test that matched no test never proves the change", () => {
+  it("says a name that matches no test file never proves the change, whatever the exit code", () => {
+    expect(
+      verdictOf(
+        run(1, "No test files found, exiting with code 1\n\nfilter: a"),
+      ),
+    ).toBe("no-match");
+    expect(
+      verdictOf(run(0, "No test files found, exiting with code 0\n")),
+    ).toBe("no-match");
+  });
+
+  it("says a run whose every test was skipped matched no test, so it does not prove the change", () => {
+    expect(
+      verdictOf(
+        run(0, " Test Files  1 skipped (1)\n      Tests  6 skipped (6)\n"),
+      ),
+    ).toBe("no-match");
+  });
+
+  it("keeps a failing test that proves the change, even beside skipped tests", () => {
+    expect(
+      verdictOf(
+        run(
+          1,
+          "AssertionError: expected 1 to be 2\n\n Tests  1 failed | 5 skipped (6)\n",
+        ),
+      ),
+    ).toBe("proves");
+  });
+
+  it("keeps a file that failed to load as not enough, though its summary shows no test ran", () => {
+    expect(
+      verdictOf(
+        run(
+          1,
+          "Error: Cannot find module './new.js' imported from a.spec.ts\n\n Test Files  1 failed (1)\n      Tests  no tests\n",
+        ),
+      ),
+    ).toBe("not-enough");
+  });
+});

@@ -109,6 +109,31 @@ describe("renderSection writes the Proof part from the named tests at the merge 
   });
 });
 
+describe("renderSection says a named test that matched no test does not prove the change", () => {
+  it("says the test matched no test, and shows its output, in place of a proof", () => {
+    expect(
+      renderSection({
+        head: HEAD,
+        runs: [{ command: "npm test", code: 0, output: "ok\n" }],
+        proof: {
+          base: "fedcba9876543210fedcba9876543210fedcba98",
+          applied: [],
+          runs: [
+            {
+              command: "npx vitest run typo",
+              code: 1,
+              output: "No test files found, exiting with code 1\n",
+              verdict: "no-match",
+            },
+          ],
+        },
+      }),
+    ).toBe(
+      `## Evidence\n\nHead: <code ${HEAD}>\n\n### Run\n\n<code npm test> exits 0\n\n<output ok\n>\n\n### Diagram\n\nSkipped: harness pr evidence does not draw the diagram yet (ADR 0195).\n\n### Proof\n\nNo test file changed, so each named test runs unchanged at the merge base <code fedcba9876543210fedcba9876543210fedcba98>.\n\n<code npx vitest run typo> exits 1 at the merge base <code fedcba9876543210fedcba9876543210fedcba98> and matched no test, so it does not prove the change.\n\n<output No test files found, exiting with code 1\n>\n`,
+    );
+  });
+});
+
 describe("hasDeclaration reads whether a body carries a Safety pattern line", () => {
   it("finds a Safety pattern line anywhere in the body", () => {
     expect(

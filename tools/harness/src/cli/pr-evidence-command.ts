@@ -168,7 +168,7 @@ const evidenceHelp: CommandHelp = {
       command:
         "harness pr evidence 2192 --run 'npm ci' --run 'npx vitest run src/evidence' --test 'npx vitest run src/evidence/cluster.spec.ts -t refuses'",
       shows:
-        "two runs in order under one Evidence section, and the named test's output at the merge base with its verdict: whether it proves the change, passes so does not, or fails only on a missing import or module",
+        "two runs in order under one Evidence section, and the named test's output at the merge base with its verdict: whether it proves the change, passes or matches no test so does not, or fails only on a missing import or module",
     },
   ],
   exits: [

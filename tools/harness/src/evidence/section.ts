@@ -26,6 +26,7 @@ export const PROOF_SKIP =
   "Skipped: harness pr evidence does not write the proof yet (ADR 0195).";
 
 const VERDICT_PHRASE: Record<ProofVerdict, string> = {
+  "no-match": " and matched no test, so it does not prove the change.",
   proves: ", so it proves the change.",
   passes: ", so it does not prove the change.",
   "not-enough":

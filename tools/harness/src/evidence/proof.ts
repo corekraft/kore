@@ -18,14 +18,29 @@ const MISSING_IMPORT = [
 const ASSERTION = /AssertionError|\bexpect\(|\bexpected\b/i;
 
 /**
- * What a named test proves at the merge base: `passes` when it exits 0, so it does not prove the
+ * The output of a run that matched no test: vitest found no test file for the name, or every test it
+ * found was skipped (a name filter that matches nothing). Jest's "No tests found" is the same miss.
+ * A file that failed to load keeps its summary's "no tests" and is not a miss; it is a missing import.
+ */
+const NO_MATCH = [
+  /No test files found/,
+  /No tests found/,
+  /^\s*Tests\s+\d+ skipped \(\d+\)\s*$/m,
+];
+
+/**
+ * What a named test proves at the merge base: `no-match` when the name matched no test, so it never
+ * proves the change, whatever its exit code; `passes` when it exits 0, so it does not prove the
  * change; `not-enough` when it fails only because an import or module is missing; `proves` when it
  * fails any other way. A failure that also asserts on a value is `proves`, so a missing module
  * beside a real assertion is never read as no evidence.
  */
-export type ProofVerdict = "passes" | "not-enough" | "proves";
+export type ProofVerdict = "no-match" | "passes" | "not-enough" | "proves";
 
 export function verdictOf(run: Run): ProofVerdict {
+  if (NO_MATCH.some((pattern) => pattern.test(run.output))) {
+    return "no-match";
+  }
   if (run.code === 0) {
     return "passes";
   }
