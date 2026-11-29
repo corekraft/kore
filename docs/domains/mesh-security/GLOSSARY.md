@@ -53,8 +53,7 @@ _Avoid_: Enforced mTLS
 The one port set to PERMISSIVE on the enrolled gateway pod, by the
 PeerAuthentication `kore-gateway-listener`, so the load balancer's plaintext
 connection reaches the listener while every other port stays in **STRICT
-mode** (ADR 0081, addendum of 2026-11-15). Behind `database-routes`, the
-database listener's port joins it.
+mode** (ADR 0081, addendum of 2026-11-15).
 _Avoid_: Permissive gateway, mTLS opt-out
 
 **Inbound capture**:

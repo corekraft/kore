@@ -62,15 +62,19 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   PERMISSIVE for the load balancer's plaintext connection. Decided by
   [ADR 0081](../../decisions/0081-agentgateway-replaces-istio-ingress.md)'s
   addendum of 2026-11-15, behind the `agentgateway-mesh-enrollment` flag.
-- **The data-plane scrape bypass and its trade-off.** With the
+
+## Built, not yet offered
+
+- **The data-plane scrape bypass and its trade-off (#2509).** With the
   `agentgateway-data-plane-scrape-bypass` flag on, the agentgateway data-plane
   pods carry `ambient.istio.io/bypass-inbound-capture: "true"`, so Prometheus's
   plaintext scrape reaches them. ztunnel then no longer captures those pods'
   inbound traffic, so `kore-system`'s STRICT default and its default-deny policy
   no longer gate them (#2118, PR #2127). It is built and proven in local
-  (idea 0096), but no ADR or closed decision item decides it yet, so it is
-  not yet a capability (ADR 0193, Refinements of 2026-11-29). #2509 records
-  the decision.
+  (idea 0096), but no ADR or closed decision item decides it yet, so this
+  domain does not offer it: it is not yet a capability (ADR 0193, Refinements
+  of 2026-11-29), and nothing should be built on it until #2509 decides it,
+  which may change or reject it.
 
 ## What it does not offer
 
@@ -114,10 +118,11 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   its capture, the mesh policy beside it (`mesh-policy.yaml`) and its tests.
 - **Telemetry** owns the mesh's metrics pipeline, the Istio `Telemetry`
   resource and the mesh-identity dashboard, and proves mesh identity in metrics
-  (ADR 0062). It files requests against this domain when a scrape needs to
-  reach a meshed pod.
-- **Signals and alerts** files requests here when an alert needs a signal past
-  the mesh, as the scrape bypass did (plan 18's domain map decisions).
+  (ADR 0062). Telemetry owns the signals, so it is the one that files a request
+  against this domain when a scrape needs to reach a meshed pod.
+- **Signals and alerts** owns the alert rules, which read Telemetry's signals.
+  It files a request here only when an alert needs a signal past the mesh that
+  Telemetry cannot provide (plan 18's domain map decisions).
 - **Admission policy** owns the Gatekeeper engine and the audit-first
   promotion procedure (ADRs 0017, 0059). This domain owns the
   `KoreMeshEnrollment` rule itself, as each domain owns its own constraints
@@ -132,10 +137,13 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   `--create-namespace`
   ([ADR 0025](../../decisions/0025-application-namespace-ambient-enrollment.md#decision);
   [AGENTS.md](../../../AGENTS.md#platform), One owner per resource).
-- **STRICT by default.** Workload-to-workload traffic stays STRICT mutual TLS;
-  a PERMISSIVE port is named one at a time, for the gateway listener only
+- **STRICT by default.** Workload-to-workload traffic stays STRICT mutual TLS,
+  and the enrolled gateway pod stays STRICT except on its listener port, which
+  is PERMISSIVE
   ([ADR 0081](../../decisions/0081-agentgateway-replaces-istio-ingress.md)
-  addendum of 2026-11-15).
+  addendum of 2026-11-15: "stays STRICT and sets `PERMISSIVE` for the listener
+  port only"). The database listener's port is the one exception the chart
+  renders today, and no accepted ADR decides it yet (see Open questions).
 - **Applications use standard APIs only.** An app's charts name no Istio
   resource or `GatewayClass`; Istio-specific resources stay
   infrastructure-owned
@@ -192,13 +200,25 @@ The `owns:` globs above are the claim; the ownership check reads them.
 ## Capability requests
 
 Mesh and network security files no requests yet. Requests filed against it
-come from Suborg tenancy (#1583, if its ADR picks the mesh), Signals and alerts
-and Telemetry (a scrape past the mesh, as #2118 was) and Identity and access
+come from Suborg tenancy (#1583, if its ADR picks the mesh), Telemetry (a
+scrape past the mesh, as #2118 was), Signals and alerts (only for a signal
+past the mesh that Telemetry cannot provide) and Identity and access
 (the peer identity, ADR 0066). Capabilities found while drafting this charter
 are filed as requests against this domain:
 
 - #2509: decide the data-plane scrape bypass and its trade-off as an ADR, so
   it can enter the capability list.
+
+## Open questions
+
+- **The database listener's PERMISSIVE port.** Behind `database-routes`,
+  `mesh-policy.yaml` also sets the database listener's port to PERMISSIVE on
+  the gateway pod, and admits it in `gateway-allow-https` (PR #1477). ADR 0081's
+  addendum names the listener port only, and
+  [ADR 0136](../../decisions/0136-the-shared-gateway-serves-database-routes-on-a-loopback-5432-passthrough-listener-behind-database-routes.md),
+  Name serving's decision for the database listener, is `proposed` and does not
+  name the mesh port. When ADR 0136 is decided, it should state this port, or a
+  refinement of ADR 0081 should.
 
 ## Decisions
 
