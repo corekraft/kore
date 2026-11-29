@@ -10,6 +10,16 @@ export class FlowError extends Error {}
 /** Characters that end a bare scalar; a bare scalar never spans a line break. */
 const BARE_STOPS = new Set([",", "[", "]", "{", "}", ":"]);
 
+/** A double-quoted token's value under JSON's escapes, or undefined when the token is not a JSON string. */
+function jsonString(token: string): string | undefined {
+  try {
+    const value: unknown = JSON.parse(token);
+    return typeof value === "string" ? value : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** Parse one flow value, the whole of `text` and nothing after it. */
 export function parseFlow(text: string): Flow {
   return new FlowParser(text).document();
@@ -150,11 +160,11 @@ class FlowParser {
     }
     const token = this.text.slice(start, end + 1);
     this.pos = end + 1;
-    try {
-      return JSON.parse(token) as string;
-    } catch {
+    const value = jsonString(token);
+    if (value === undefined) {
       throw this.error(`invalid double-quoted string ${token}`);
     }
+    return value;
   }
 
   /** A YAML single-quoted string, where a doubled quote stands for one quote. */

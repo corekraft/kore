@@ -51,6 +51,15 @@ test("a list with two commas in a row is a problem, a single trailing comma is n
   );
 });
 
+test("a double-quoted value with an escape JSON does not know is a problem, not a silent value", () => {
+  expect(problemsOf({ [CHARTER]: charter(`owns: ["a\\q/**"]`) })).toEqual([
+    expect.objectContaining({
+      file: CHARTER,
+      message: expect.stringContaining("invalid double-quoted string"),
+    }),
+  ]);
+});
+
 test("a document without front matter is a problem naming the file", () => {
   expect(problemsOf({ [CHARTER]: "# Knowledge\n" })).toEqual([
     expect.objectContaining({
