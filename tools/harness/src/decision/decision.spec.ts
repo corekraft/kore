@@ -297,3 +297,46 @@ describe("makeDecision refusals before anything is posted", () => {
     );
   });
 });
+
+async function refusalMessage(refusal: Promise<unknown>): Promise<string> {
+  const error = await refusal.then(
+    () => undefined,
+    (caught: unknown) => caught,
+  );
+  expect(error).toBeInstanceOf(DecisionError);
+  return (error as DecisionError).message;
+}
+
+describe("makeDecision refusals on a plain ticket point to the owner on that issue, never to decision ask", () => {
+  it("refuses a reserved question on --issue, naming the issue for the owner and not decision ask, posting and recording nothing", async () => {
+    vi.mocked(reservedCategory).mockReturnValue("destruction");
+    const p = ports();
+
+    const message = await refusalMessage(makeDecision(p, ISSUE_INPUT));
+
+    expect(message).toMatch(
+      /matches the reserved category "destruction".*ask the owner on issue #1435/s,
+    );
+    expect(message).not.toMatch(/decision ask/);
+    expect(p.post).not.toHaveBeenCalled();
+    expect(p.record).not.toHaveBeenCalled();
+  });
+
+  it("refuses a reserved category on --issue, naming the issue for the owner and not decision ask, posting and recording nothing", async () => {
+    vi.mocked(reservedCategory).mockImplementation((text) =>
+      text === "credentials" ? "credentials" : undefined,
+    );
+    const p = ports();
+
+    const message = await refusalMessage(
+      makeDecision(p, { ...ISSUE_INPUT, category: "credentials" }),
+    );
+
+    expect(message).toMatch(
+      /category "credentials" is reserved.*ask the owner on issue #1435/s,
+    );
+    expect(message).not.toMatch(/decision ask/);
+    expect(p.post).not.toHaveBeenCalled();
+    expect(p.record).not.toHaveBeenCalled();
+  });
+});
