@@ -9,8 +9,8 @@ import { platformUp } from "./platform-up.js";
  * Appends one host-sample event for a spawned session: the host's load, memory
  * and swap, how many hc agent terminals are live, and whether the local platform
  * is up. A load the host cannot give is left out of the event, and a count hc
- * cannot give writes no event; each is named in a warning on stderr, never
- * guessed. A failure never fails the spawn.
+ * cannot give writes no event; each is named, with hc's cause for the count, in
+ * a warning on stderr, never guessed. A failure never fails the spawn.
  */
 export async function recordHostSample(
   deps: CliDeps,
@@ -30,9 +30,9 @@ export async function recordHostSample(
       );
     }
     const sessions = await liveSessionCount(terminals);
-    if (sessions === undefined) {
+    if (typeof sessions !== "number") {
       deps.stderr(
-        `Warning: hc cannot count the live sessions, so no host-sample is recorded for ${spawned.name}. The session has started.\n`,
+        `Warning: hc cannot count the live sessions (${sessions.error}), so no host-sample is recorded for ${spawned.name}. The session has started; check that hc is running (hc ls), then the next spawn records one.\n`,
       );
       return;
     }

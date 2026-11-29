@@ -110,14 +110,16 @@ describe("recordHostSample appends one host-sample per spawn", () => {
     );
   });
 
-  it("records no event and warns when hc cannot count the sessions, never a guessed zero", async () => {
-    vi.mocked(liveSessionCount).mockResolvedValue(undefined);
+  it("records no event and warns with hc's cause and a fix when hc cannot count the sessions, never a guessed zero", async () => {
+    vi.mocked(liveSessionCount).mockResolvedValue({
+      error: "connect ENOENT /run/hc.sock",
+    });
 
     await recordHostSample(withHost(), terminals, SPAWNED);
 
     expect(ledger.record).not.toHaveBeenCalled();
     expect(deps.stderr).toHaveBeenCalledExactlyOnceWith(
-      "Warning: hc cannot count the live sessions, so no host-sample is recorded for image-writer. The session has started.\n",
+      "Warning: hc cannot count the live sessions (connect ENOENT /run/hc.sock), so no host-sample is recorded for image-writer. The session has started; check that hc is running (hc ls), then the next spawn records one.\n",
     );
   });
 

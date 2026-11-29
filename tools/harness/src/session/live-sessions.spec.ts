@@ -49,11 +49,13 @@ describe("session count on hc", () => {
     expect(await liveSessionCount(listing([]))).toBe(0);
   });
 
-  it("reads a listing hc cannot give as unknown, never as zero", async () => {
+  it("reads a listing hc cannot give as hc's own error message, never as zero", async () => {
     const terminals = listing({
       error: { kind: "unavailable", message: "hc is not running" },
     });
 
-    expect(await liveSessionCount(terminals)).toBeUndefined();
+    expect(await liveSessionCount(terminals)).toEqual({
+      error: "hc is not running",
+    });
   });
 });
