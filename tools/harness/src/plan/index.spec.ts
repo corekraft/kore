@@ -20,6 +20,7 @@ vi.mock("./tick.js");
 describe("plan barrel", () => {
   it("exposes exactly the public names, and no internal helper", () => {
     expect(Object.keys(plan).sort()).toEqual([
+      "GraphBuildError",
       "GraphReadError",
       "activePlans",
       "buildWorkGraph",
@@ -49,6 +50,7 @@ describe("plan barrel", () => {
     expect(plan.buildWorkGraph).toBe(graph.buildWorkGraph);
     expect(plan.readGraphIssues).toBe(graphGh.readGraphIssues);
     expect(plan.GraphReadError).toBe(graphGh.GraphReadError);
+    expect(plan.GraphBuildError).toBe(graph.GraphBuildError);
   });
 
   it("re-exports the parser helpers unchanged", () => {

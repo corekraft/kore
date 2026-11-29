@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildWorkGraph } from "./graph.js";
+import { GraphBuildError, buildWorkGraph } from "./graph.js";
 import { issue } from "./graph-support.js";
 
 describe("buildWorkGraph edge kind", () => {
@@ -123,5 +123,29 @@ describe("buildWorkGraph input checks", () => {
       issue({ number: 2, labels: ["shape:impl"], blockedBy: [1] }),
     ];
     expect(buildWorkGraph(input)).toEqual(buildWorkGraph(input));
+  });
+});
+
+describe("buildWorkGraph refusals", () => {
+  it.each([
+    ["lists an issue twice", [issue({ number: 3 }), issue({ number: 3 })]],
+    [
+      "is blocked by an issue it was not given",
+      [issue({ number: 2, blockedBy: [9] })],
+    ],
+    [
+      "carries two shape labels",
+      [issue({ number: 4, labels: ["shape:impl", "shape:contract"] })],
+    ],
+    [
+      "carries a shape label that is not a shape",
+      [issue({ number: 5, labels: ["shape:bogus"] })],
+    ],
+    [
+      "carries two product labels",
+      [issue({ number: 6, labels: ["product-a", "product-b"] })],
+    ],
+  ] as const)("refuses an input that %s with a GraphBuildError", (_, input) => {
+    expect(() => buildWorkGraph([...input])).toThrow(GraphBuildError);
   });
 });
