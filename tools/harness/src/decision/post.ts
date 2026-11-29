@@ -15,7 +15,15 @@ import {
   type MissingField,
 } from "./brief.js";
 import { DecisionError } from "./decision.js";
-import { renderBrief, type Writer } from "./markers.js";
+import {
+  briefDigest,
+  parseWriterMarker,
+  renderBrief,
+  renderVerdict,
+  type Verdict,
+  type Writer,
+} from "./markers.js";
+import { parseVerdictInput, type VerdictDoor } from "./verdict-input.js";
 
 /**
  * `decision post brief` (ADR 0191, #2251): files a decision brief as a shape:decision issue. The
@@ -72,6 +80,21 @@ function incomplete(missing: readonly MissingField[]): string {
  * The sender and the writer marker's fields, read from the environment. Refused, with the fix, when
  * the session cannot be named or its model is missing or not a model name a brief can carry.
  */
+function modelOf(env: BriefPorts["env"], what: string): string {
+  const model = env[MODEL_VARIABLE] ?? "";
+  if (model === "") {
+    throw new DecisionError(
+      `${MODEL_VARIABLE} is not set, so the ${what} cannot name the model that wrote it. Spawn the session with \`harness session spawn\`, which records its model, then rerun.`,
+    );
+  }
+  if (!MODEL.test(model)) {
+    throw new DecisionError(
+      `${MODEL_VARIABLE} "${model}" is not a model name a brief can carry: use lowercase letters, digits, ".", "_" and "-", starting with a letter or digit, such as claude-haiku-5-5.`,
+    );
+  }
+  return model;
+}
+
 function writerOf(env: BriefPorts["env"]): { sender: Sender; writer: Writer } {
   const sender = senderFrom(env, POST_COMMAND);
   if ("error" in sender) {
@@ -82,17 +105,7 @@ function writerOf(env: BriefPorts["env"]): { sender: Sender; writer: Writer } {
       `${ROLE_VARIABLE} is not set, so the brief cannot name the session that wrote it. Post it from a session spawned with \`harness session spawn\`, which sets its role, name and model, then rerun.`,
     );
   }
-  const model = env[MODEL_VARIABLE] ?? "";
-  if (model === "") {
-    throw new DecisionError(
-      `${MODEL_VARIABLE} is not set, so the brief cannot name the model that wrote it. Spawn the session with \`harness session spawn\`, which records its model, then rerun.`,
-    );
-  }
-  if (!MODEL.test(model)) {
-    throw new DecisionError(
-      `${MODEL_VARIABLE} "${model}" is not a model name a brief can carry: use lowercase letters, digits, ".", "_" and "-", starting with a letter or digit, such as claude-haiku-5-5.`,
-    );
-  }
+  const model = modelOf(env, "brief");
   return {
     sender,
     writer: {
@@ -151,5 +164,154 @@ export async function postBrief(
     url: filed.url,
     category: brief.category,
     title,
+  };
+}
+
+/** The command a verdict's sender line names. */
+export const VERDICT_COMMAND = "decision post verdict";
+
+/** Only a challenger tests a brief, so only a challenger session posts its verdict (ADR 0191). */
+const CHALLENGER = "challenger";
+
+export interface VerdictPorts {
+  /** The spawn environment the sender line and the model are read from. */
+  readonly env: Readonly<Record<string, string | undefined>>;
+  /** Reads the brief issue's body as GitHub holds it. */
+  readonly brief: (issue: number) => Promise<string>;
+  /** Posts the verdict as a comment on the brief issue and returns its URL. */
+  readonly comment: (issue: number, body: string) => Promise<string>;
+  /** Records decision.verdict: the door, the escalation and outside-product flags, and the challenger's role, session and model. */
+  readonly record: (event: {
+    number: number;
+    door: VerdictDoor;
+    escalates: boolean;
+    outsideProduct: boolean;
+    role: string;
+    session: string;
+    writerModel: string;
+  }) => Promise<{ ok: true } | { ok: false; message: string }>;
+}
+
+export interface VerdictOptions {
+  /** The brief issue's number. */
+  readonly issue: number;
+  /** Whether the challenger was outside the product (`--outside-product`). */
+  readonly outsideProduct: boolean;
+}
+
+export interface PostedVerdict {
+  readonly number: number;
+  readonly url: string;
+  readonly door: VerdictDoor;
+  readonly escalates: boolean;
+  readonly outsideProduct: boolean;
+}
+
+/**
+ * The challenger's sender and writer, read from the spawn environment. Refused when the session cannot
+ * be named, is not a challenger, or its model is missing or not a model name.
+ */
+function challengerOf(env: VerdictPorts["env"]): {
+  sender: Sender;
+  writer: Writer;
+} {
+  const sender = senderFrom(env, VERDICT_COMMAND);
+  if ("error" in sender) {
+    throw new DecisionError(sender.error);
+  }
+  if (sender.session === undefined) {
+    throw new DecisionError(
+      `${ROLE_VARIABLE} is not set, so the verdict cannot name the session that gave it. Post it from a session spawned with \`harness session spawn\`, which sets its role, name and model, then rerun.`,
+    );
+  }
+  if (sender.session.role !== CHALLENGER) {
+    throw new DecisionError(
+      `Only a challenger session posts a verdict, and this session's role is ${sender.session.role}. Post the verdict from a challenger spawned with \`harness session spawn\`, then rerun.`,
+    );
+  }
+  return {
+    sender,
+    writer: {
+      role: sender.session.role,
+      session: sender.session.name,
+      model: modelOf(env, "verdict"),
+    },
+  };
+}
+
+/**
+ * Posts one challenger's verdict on a brief: the verdict is parsed from stdin first, then the brief is
+ * read for its writer marker. Refused with nothing posted or recorded when the verdict is not one, the
+ * brief carries no writer marker, the verdict's model equals the brief's, the verdict comes from the
+ * brief author's session, the sender is not a challenger, or the body carries guardrail approval syntax.
+ * When the comment is posted but its event is not recorded, the refusal gives its URL and says not to post it again.
+ */
+export async function postVerdict(
+  ports: VerdictPorts,
+  text: string,
+  options: VerdictOptions,
+): Promise<PostedVerdict> {
+  const parsed = parseVerdictInput(text);
+  if ("error" in parsed) {
+    throw new DecisionError(parsed.error);
+  }
+  if (carriesApproval(text)) {
+    throw new DecisionError(APPROVAL_REFUSAL);
+  }
+  const { input } = parsed;
+  const { issue, outsideProduct } = options;
+  const { sender, writer } = challengerOf(ports.env);
+  const briefBody = await ports.brief(issue);
+  const author = parseWriterMarker(briefBody);
+  if (author === undefined) {
+    throw new DecisionError(
+      `Brief #${issue} carries no writer marker naming its model, so no verdict can be checked against the model that wrote it. Only a brief filed with \`harness decision post brief\` carries one, so this brief cannot be tested.`,
+    );
+  }
+  if (author.model === writer.model) {
+    throw new DecisionError(
+      `The verdict's model equals the brief's model (${writer.model}), so the verdict is refused: a challenger runs on a different model from the researcher. Spawn the challenger on another model with \`harness session spawn --model\`, then rerun.`,
+    );
+  }
+  if (author.session === writer.session) {
+    throw new DecisionError(
+      `This session wrote the brief (session ${author.session}), so it cannot give the brief's verdict. Post the verdict from a different challenger session, then rerun.`,
+    );
+  }
+  const fields = {
+    brief: issue,
+    counterArgument: input.counterArgument,
+    escalates: input.escalates,
+    outsideProduct,
+    digest: briefDigest(briefBody),
+  };
+  const verdict: Verdict =
+    input.door === "two-way" && input.tests !== undefined
+      ? { ...fields, door: "two-way", tests: input.tests }
+      : { ...fields, door: "one-way" };
+  const url = await ports.comment(
+    issue,
+    renderVerdict(sender, writer, verdict),
+  );
+  const recorded = await ports.record({
+    number: issue,
+    door: input.door,
+    escalates: input.escalates,
+    outsideProduct,
+    role: writer.role,
+    session: writer.session,
+    writerModel: writer.model,
+  });
+  if (!recorded.ok) {
+    throw new DecisionError(
+      `The verdict was posted at ${url}, but its event was not recorded: ${recorded.message} Do not post it again.`,
+    );
+  }
+  return {
+    number: issue,
+    url,
+    door: input.door,
+    escalates: input.escalates,
+    outsideProduct,
   };
 }
