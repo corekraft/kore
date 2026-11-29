@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0031-registry-address-platform-variable.md
+// ADR: 0031
 import { beforeEach, expect, test, vi } from "vitest";
 import { fakeEnvironment, fakeRepository } from "./config-support.js";
 import { acmeDns01Errors } from "./acme-dns01.js";
