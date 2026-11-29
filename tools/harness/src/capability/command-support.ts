@@ -5,10 +5,9 @@ import {
   type Capability,
   type Finding,
 } from "../kb/index.js";
-import type { FileSystem } from "../runtime/index.js";
 import type { EvidenceSource, GatheredFacts } from "./gather.js";
 import { planStatuses, type Plan } from "./plan.js";
-import type { StatusDeps } from "./command.js";
+import type { StatusDeps, StatusFileSystem } from "./command.js";
 
 export const FILE = "docs/domains/knowledge/CAPABILITIES.md";
 export const OTHER = "docs/domains/platform/CAPABILITIES.md";
@@ -51,11 +50,26 @@ export function filesystem(files: Record<string, string>) {
   };
 }
 
-/** The deps a run reads, with the tree and source faked and the file system given. */
-export function depsWith(fs: ReturnType<typeof filesystem>): StatusDeps {
+/** Whether a value has the two file-system methods the status run calls, each a function. */
+export function isStatusFileSystem(value: unknown): value is StatusFileSystem {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "readFile" in value &&
+    "writeFile" in value &&
+    typeof value.readFile === "function" &&
+    typeof value.writeFile === "function"
+  );
+}
+
+/** The deps a run reads, with the tree and source faked and the file system given; a fake that lacks a method is refused, not cast. */
+export function depsWith(fs: unknown): StatusDeps {
+  if (!isStatusFileSystem(fs)) {
+    throw new Error("depsWith needs a file system with readFile and writeFile");
+  }
   return {
     root: ROOT,
-    fs: fs as unknown as FileSystem,
+    fs,
     tree: { files: () => [], read: () => null },
     source: {} as EvidenceSource,
     clock: { now: () => AS_OF, sleep: () => Promise.resolve() },

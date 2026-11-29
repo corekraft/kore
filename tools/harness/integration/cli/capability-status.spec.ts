@@ -2,17 +2,20 @@
 // Docs: docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { findProof } from "../flag/index.js";
-import type { CliDeps, Runner } from "../runtime/index.js";
-import { run } from "./cli.js";
-import { openLedger } from "./ledger-commands.js";
+import { findProof } from "../../src/flag/index.js";
+import type { CliDeps, Runner } from "../../src/runtime/index.js";
+import { run } from "../../src/cli/index.js";
+// oxlint-disable-next-line no-restricted-imports -- the cli barrel exports only run, and this spec mocks the ledger opener the status command calls (#2281)
+import { openLedger } from "../../src/cli/ledger-commands.js";
 
-vi.mock("../flag/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../flag/index.js")>()),
+vi.mock("../../src/flag/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../src/flag/index.js")>()),
   findProof: vi.fn(() => Promise.resolve(undefined)),
 }));
-vi.mock("./ledger-commands.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./ledger-commands.js")>()),
+vi.mock("../../src/cli/ledger-commands.js", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("../../src/cli/ledger-commands.js")
+  >()),
   openLedger: vi.fn(),
 }));
 
