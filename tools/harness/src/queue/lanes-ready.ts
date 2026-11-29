@@ -123,8 +123,15 @@ export function readyOrder(
   return ranked ? compareComputed : compareItems;
 }
 
-/** The ready items of the lane, in queue order. */
-export function lanesReady(lane: string, input: LanesReadyInput): ReadyItem[] {
+/** What every item of one input is built in: the open issues, the ranking, its products and critical chain. */
+interface ItemContext {
+  readonly open: ReadonlySet<number>;
+  readonly ranking: Ranking | null;
+  readonly products: ReadonlyMap<number, string>;
+  readonly chain: ReadonlySet<number>;
+}
+
+function contextOf(input: LanesReadyInput): ItemContext {
   const open = new Set(
     input.issues
       .filter((issue) => issue.state === "open")
@@ -136,36 +143,57 @@ export function lanesReady(lane: string, input: LanesReadyInput): ReadyItem[] {
     ranking === null
       ? new Set<number>()
       : criticalChainOf({ ranking, edges: input.edges, products, open });
+  return { open, ranking, products, chain };
+}
+
+/** One issue's item: its priority, the open items it unblocks, and its class and score when ranked. */
+function itemOf(
+  issue: IssueInput,
+  input: LanesReadyInput,
+  context: ItemContext,
+): ReadyItem {
+  const { dependents } = unblockOf(issue.number, {
+    edges: input.edges,
+    open: context.open,
+  });
+  const unblocks = dependents.size;
+  const computed =
+    context.ranking === null
+      ? UNRANKED
+      : {
+          class: classOf(unblocks, context.chain.has(issue.number)),
+          score: scoreOf(dependents, context.ranking, context.products),
+        };
+  return {
+    number: issue.number,
+    priority: input.priorities.get(issue.number) ?? DEFAULT_PRIORITY,
+    unblocks,
+    ...computed,
+    ...(issue.createdAt === undefined ? {} : { createdAt: issue.createdAt }),
+  };
+}
+
+/** Each open issue's item, ready or not, for the merge queue's order; a closed issue has none. */
+export function itemsOf(input: LanesReadyInput): Map<number, ReadyItem> {
+  const context = contextOf(input);
+  return new Map(
+    input.issues
+      .filter((issue) => context.open.has(issue.number))
+      .map((issue) => [issue.number, itemOf(issue, input, context)]),
+  );
+}
+
+/** The ready items of the lane, in queue order. */
+export function lanesReady(lane: string, input: LanesReadyInput): ReadyItem[] {
+  const context = contextOf(input);
   const ready = input.issues
     .filter(
       (issue) =>
-        open.has(issue.number) &&
+        context.open.has(issue.number) &&
         laneOf(issue.number, issue.labels) === lane &&
         isUnassigned(issue) &&
-        !waitsOn(issue.number, input.edges, open),
+        !waitsOn(issue.number, input.edges, context.open),
     )
-    .map((issue) => {
-      const { dependents } = unblockOf(issue.number, {
-        edges: input.edges,
-        open,
-      });
-      const unblocks = dependents.size;
-      const computed =
-        ranking === null
-          ? UNRANKED
-          : {
-              class: classOf(unblocks, chain.has(issue.number)),
-              score: scoreOf(dependents, ranking, products),
-            };
-      return {
-        number: issue.number,
-        priority: input.priorities.get(issue.number) ?? DEFAULT_PRIORITY,
-        unblocks,
-        ...computed,
-        ...(issue.createdAt === undefined
-          ? {}
-          : { createdAt: issue.createdAt }),
-      };
-    });
-  return ready.sort(readyOrder(ranking !== null));
+    .map((issue) => itemOf(issue, input, context));
+  return ready.sort(readyOrder(context.ranking !== null));
 }
