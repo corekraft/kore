@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeRunner } from "./ledger-support.js";
-import { LIMIT, list, pagesUpTo } from "./github-gh.js";
+import { json, pagesUpTo } from "./github-gh.js";
 import {
   APPROVED_MARKER,
   REFUSED_MARKER,
@@ -11,6 +11,7 @@ import {
   REPO,
   comment,
   listings,
+  pr,
   stubGhHelpers,
 } from "./github-owner-actions-support.js";
 
@@ -59,23 +60,10 @@ describe("fromActions: the owner's comments, events and reviews", () => {
   });
 
   it("turns the owner's review into an owner.action event for its pull request", async () => {
-    listings({
-      prs: [
-        {
-          number: 12,
-          reviews: [
-            {
-              id: 3,
-              author: { login: OWNER },
-              submittedAt: "2026-01-04T00:00:00Z",
-            },
-          ],
-        },
-      ],
-    });
+    listings({ prs: [pr(12, [OWNER, "someone-else"])] });
     expect(await actionsFound()).toEqual([
       {
-        id: "github:owner.action:review:3",
+        id: "github:owner.action:review:PRR_12_0",
         source: "github",
         kind: "owner.action",
         occurredAt: "2026-01-04T00:00:00Z",
@@ -103,14 +91,19 @@ describe("fromActions: actions it cannot place", () => {
 
   it("ignores reviews that are missing or not a list", async () => {
     listings({
-      prs: [{ number: 1 }, { number: 2, reviews: "none" }],
+      prs: [
+        { number: 1 },
+        { number: 2, reviews: "none" },
+        { number: 3, reviews: { nodes: "none" } },
+        {},
+      ],
     });
     expect(await actionsFound()).toEqual([]);
   });
 });
 
 describe("fromActions: the listings it asks GitHub for", () => {
-  it("asks for comments and events since the time, and pull requests updated since its day", async () => {
+  it("asks for comments and events since the time, then searches pull requests once", async () => {
     listings({});
     const runner = fakeRunner();
     await fromActions(runner, REPO, OWNER, "2026-01-01T00:00:00Z");
@@ -128,25 +121,8 @@ describe("fromActions: the listings it asks GitHub for", () => {
         "2026-01-01T00:00:00Z",
       ],
     ]);
-    expect(vi.mocked(list).mock.calls).toEqual([
-      [
-        runner,
-        "pr list",
-        [
-          "pr",
-          "list",
-          "--repo",
-          REPO,
-          "--state",
-          "all",
-          "--limit",
-          String(LIMIT),
-          "--search",
-          "updated:>=2026-01-01",
-          "--json",
-          "number,reviews",
-        ],
-      ],
+    expect(vi.mocked(json).mock.calls).toEqual([
+      [runner, "pull request search", expect.any(Array)],
     ]);
   });
 
@@ -156,7 +132,9 @@ describe("fromActions: the listings it asks GitHub for", () => {
     expect(vi.mocked(pagesUpTo).mock.calls[0]?.[2]).toBe(
       "repos/corekraft/kore/issues/comments?sort=created&direction=desc",
     );
-    expect(vi.mocked(list).mock.calls[0]?.[2]).not.toContain("--search");
+    expect(vi.mocked(json).mock.calls[0]?.[2]).toContain(
+      "q=repo:corekraft/kore is:pr sort:updated-desc",
+    );
   });
 });
 
@@ -167,28 +145,21 @@ describe("fromActions: a listing that fails", () => {
       "gh api issues/comments failed",
     );
     expect(vi.mocked(pagesUpTo)).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(list)).not.toHaveBeenCalled();
+    expect(vi.mocked(json)).not.toHaveBeenCalled();
   });
 
-  it("returns the events' message and does not list pull requests", async () => {
+  it("returns the events' message and does not search pull requests", async () => {
     listings({ events: "gh api issues/events failed" });
     expect(await fromActions(fakeRunner(), REPO, OWNER)).toBe(
       "gh api issues/events failed",
     );
-    expect(vi.mocked(list)).not.toHaveBeenCalled();
+    expect(vi.mocked(json)).not.toHaveBeenCalled();
   });
 
-  it("returns the pull requests' message", async () => {
-    listings({ prs: "gh pr list failed" });
+  it("returns the pull request search's message", async () => {
+    listings({ prs: "gh pull request search failed" });
     expect(await fromActions(fakeRunner(), REPO, OWNER)).toBe(
-      "gh pr list failed",
-    );
-  });
-
-  it("refuses a full pull request listing, since some reviews may be missing", async () => {
-    listings({ prs: Array.from({ length: LIMIT }, () => ({ number: 1 })) });
-    expect(await fromActions(fakeRunner(), REPO, OWNER)).toBe(
-      "gh returned 200 pull requests, the most one poll lists, so some reviews may be missing. Pass --since with a later time.",
+      "gh pull request search failed",
     );
   });
 });

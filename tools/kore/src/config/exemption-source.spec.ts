@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0066-opa-receives-peer-identity-via-xfcc.md (exemption by name)
+// ADR: 0066 (exemption by name)
 import { beforeEach, expect, test, vi } from "vitest";
 import { readdir, readFile } from "node:fs/promises";
 import { FileExemptionSource } from "./exemption-source.js";

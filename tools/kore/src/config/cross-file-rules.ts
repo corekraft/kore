@@ -3,9 +3,9 @@
 // itself, a service's requests fit its suborg's quota, and the suborg quotas together fit the
 // environment's committed capacity. Pure: the caller reads the records and passes them in.
 // The reader is cross-file-check.ts.
-// Docs: docs/decisions/0165-a-suborg-is-the-namespace-quota-and-trust-boundary-of-its-services.md
-// Docs: docs/decisions/0166-an-app-is-a-service-with-a-two-file-record-in-kore-and-its-source-in-its-own-repository.md
-// Docs: docs/decisions/0152-one-node-capacity-is-a-declared-budget-that-quotas-enforce-and-memory-favours-the-cluster.md
+// ADR: 0165
+// ADR: 0166
+// ADR: 0152
 
 import { renderSizing, type SizingQuota } from "./app-sizing.js";
 import { capacityFit, type Amount } from "./capacity-fit.js";

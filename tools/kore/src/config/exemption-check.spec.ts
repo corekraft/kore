@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0066-opa-receives-peer-identity-via-xfcc.md (exemption by name)
+// ADR: 0066 (exemption by name)
 import { expect, test } from "vitest";
 import { ExemptionCheck } from "./exemption-check.js";
 import type { ExemptionSource, ListedExemption } from "./exemption-check.js";

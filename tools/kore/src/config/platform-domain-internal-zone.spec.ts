@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0042-organization-domains-by-delegation.md
+// ADR: 0042
 // Spec #1612, issue #1629: the Organization API is handed the internal domain its internal zones are built from.
 import { expect, test } from "vitest";
 import { fakeEnvironment } from "./config-support.js";
