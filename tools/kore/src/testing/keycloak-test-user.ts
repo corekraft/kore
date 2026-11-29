@@ -2,8 +2,8 @@ import type { Repository } from "../config/index.js";
 import { gatewayEntryPort, keycloakHostname } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 
-// Docs: docs/decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md
-// Docs: docs/decisions/0034-registry-authentication-and-authorization.md (stream-only Secrets)
+// ADR: 0113
+// ADR: 0034 (stream-only Secrets)
 
 const namespace = "keycloak";
 const adminSecretName = "keycloak-admin";

@@ -11,7 +11,7 @@ import { createRegistryAdmin } from "./registry-admin.js";
 import { pruneRegistryTags } from "./registry-prune.js";
 import { ensureRegistryForward } from "./registry-service.js";
 
-// Docs: docs/decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md
+// ADR: 0094
 
 const keepWindowMs = 7 * 24 * 60 * 60 * 1000;
 

@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0063-lifecycle-resume-and-release-only-app-up.md
+// ADR: 0063
 import { beforeEach, expect, test, vi } from "vitest";
 import {
   activateNamespace,

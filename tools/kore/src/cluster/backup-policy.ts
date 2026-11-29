@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md
+// ADR: 0155
 // The policy document for the job's write-only credential. The box can create an
 // object and nothing else: no read, no list, no delete, no retention change. It is
 // rendered from the environment's bucket, and attached to the credential on the target.
