@@ -10,10 +10,10 @@ import { postCommands } from "./decision-post-commands.js";
 import { routePorts } from "./decision-post-route.js";
 import { openLedger } from "./ledger-commands.js";
 
-// routePorts is the unit for its two ports: the verdicts on the brief issue, read through gh, and
-// decision.route-checked through the ledger. The command's sequencing is tested with postVerdict and
-// recordVerdictRoute mocked: the route is recorded only after the verdict posts, and a refused record
-// fails the command (#2254).
+// routePorts is the unit for its three ports: the comments on the brief issue, read through gh, whether the
+// ledger holds an event for a verdict, and decision.route-checked through the ledger. The command's sequencing
+// is tested with postVerdict and recordVerdictRoute mocked: the route is recorded only after the verdict is on
+// record, and a refused record fails the command (#2254).
 
 vi.mock("../decision/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../decision/index.js")>()),
@@ -34,6 +34,7 @@ const ENV = {
 };
 const VERDICT_URL =
   "https://github.com/corekraft/kore/issues/2241#issuecomment-9";
+const DIGEST = "d".repeat(64);
 
 /** A runner whose gh calls answer with the given reply. */
 function runnerReplying(
@@ -68,7 +69,7 @@ function contextFor(run: ReturnType<typeof runnerReplying>) {
     false,
     "verdict",
   );
-  return { ctx, stderr };
+  return { ctx, stdout, stderr };
 }
 
 const post = () => postCommands["post"];
@@ -86,24 +87,33 @@ beforeEach(() => {
     door: "two-way",
     escalates: false,
     outsideProduct: false,
+    reused: false,
+    session: "challenge-2254",
+    digest: DIGEST,
   });
   vi.mocked(recordVerdictRoute).mockResolvedValue(undefined);
 });
 
-describe("routePorts: the verdicts on the brief issue", () => {
-  it("reads the comment bodies through gh, from the repository numberedIssue names", async () => {
+describe("routePorts: the comments on the brief issue", () => {
+  it("reads each comment's body and URL through gh, from the repository numberedIssue names", async () => {
     const run = runnerReplying({
       code: 0,
       stdout: JSON.stringify({
-        comments: [{ body: "first" }, { body: "second" }],
+        comments: [
+          { body: "first", url: "https://example.com/1" },
+          { body: "second", url: "https://example.com/2" },
+        ],
       }),
       stderr: "",
     });
     const { ledger } = fakeLedger();
 
     expect(
-      await routePorts(contextFor(run).ctx, ROOT, ledger).verdicts(2241),
-    ).toEqual(["first", "second"]);
+      await routePorts(contextFor(run).ctx, ROOT, ledger).comments(2241),
+    ).toEqual([
+      { body: "first", url: "https://example.com/1" },
+      { body: "second", url: "https://example.com/2" },
+    ]);
     expect(run).toHaveBeenCalledWith(
       "gh",
       [
@@ -128,8 +138,8 @@ describe("routePorts: the verdicts on the brief issue", () => {
     const { ledger } = fakeLedger();
 
     expect(
-      await routePorts(contextFor(run).ctx, ROOT, ledger).verdicts(2241),
-    ).toEqual([""]);
+      await routePorts(contextFor(run).ctx, ROOT, ledger).comments(2241),
+    ).toEqual([{ body: "", url: "" }]);
   });
 
   it("refuses, naming gh's reason, when the comments cannot be read", async () => {
@@ -141,7 +151,7 @@ describe("routePorts: the verdicts on the brief issue", () => {
     const { ledger } = fakeLedger();
 
     await expect(
-      routePorts(contextFor(run).ctx, ROOT, ledger).verdicts(2241),
+      routePorts(contextFor(run).ctx, ROOT, ledger).comments(2241),
     ).rejects.toThrow(/gh issue view failed for issue #2241[\s\S]*HTTP 404/);
   });
 
@@ -155,14 +165,44 @@ describe("routePorts: the verdicts on the brief issue", () => {
       const { ledger } = fakeLedger();
 
       await expect(
-        routePorts(contextFor(run).ctx, ROOT, ledger).verdicts(2241),
+        routePorts(contextFor(run).ctx, ROOT, ledger).comments(2241),
       ).rejects.toThrow(/printed no comment list for issue #2241/);
     },
   );
 });
 
+describe("routePorts: whether the ledger holds a verdict's event", () => {
+  it("answers yes for the event of this issue, session and digest, and no for another digest", async () => {
+    const { ledger, list } = fakeLedger([
+      {
+        kind: "decision.verdict",
+        number: 2241,
+        session: "challenge-2254",
+        digest: DIGEST,
+      },
+    ]);
+    const ports = routePorts(contextFor(runnerReplying()).ctx, ROOT, ledger);
+
+    expect(
+      await ports.recorded("decision.verdict", 2241, "challenge-2254", DIGEST),
+    ).toBe(true);
+    expect(
+      await ports.recorded(
+        "decision.verdict",
+        2241,
+        "challenge-2254",
+        "e".repeat(64),
+      ),
+    ).toBe(false);
+    expect(list).toHaveBeenCalledWith({
+      kind: "decision.verdict",
+      session: "challenge-2254",
+    });
+  });
+});
+
 describe("routePorts: decision.route-checked through the ledger", () => {
-  it("records both doors for the issue, with the time, as a decision.route-checked event", async () => {
+  it("records both doors for the issue, with the session, the digest and the time, as a decision.route-checked event", async () => {
     const { ledger, write } = fakeLedger();
     const { ctx } = contextFor(runnerReplying());
 
@@ -171,6 +211,8 @@ describe("routePorts: decision.route-checked through the ledger", () => {
         number: 2241,
         checkDoor: "one-way",
         challengerDoor: "two-way",
+        session: "challenge-2254",
+        digest: DIGEST,
       }),
     ).toEqual({ ok: true });
     expect(write).toHaveBeenCalledWith(
@@ -181,6 +223,8 @@ describe("routePorts: decision.route-checked through the ledger", () => {
         number: 2241,
         checkDoor: "one-way",
         challengerDoor: "two-way",
+        session: "challenge-2254",
+        digest: DIGEST,
       }),
     );
   });
@@ -198,6 +242,8 @@ describe("routePorts: decision.route-checked through the ledger", () => {
         number: 2241,
         checkDoor: "two-way",
         challengerDoor: "two-way",
+        session: "challenge-2254",
+        digest: DIGEST,
       }),
     ).toEqual({ ok: false, message: "the ledger is full." });
   });
@@ -213,6 +259,8 @@ describe("decision post verdict: the route is checked after the post", () => {
       issue: 2241,
       url: VERDICT_URL,
       door: "two-way",
+      session: "challenge-2254",
+      digest: DIGEST,
     });
     expect(
       vi.mocked(recordVerdictRoute).mock.invocationCallOrder[0],
@@ -232,7 +280,7 @@ describe("decision post verdict: the route is checked after the post", () => {
   it("exits 1 and names the refusal when the route is not recorded", async () => {
     vi.mocked(recordVerdictRoute).mockRejectedValueOnce(
       new DecisionError(
-        `The verdict was posted at ${VERDICT_URL}, but its route check was not recorded: the ledger is full. Do not post it again.`,
+        `The verdict was posted at ${VERDICT_URL}, but its route check was not recorded: the ledger is full. Rerun \`harness decision post verdict --issue 2241\` with the same verdict on stdin: it posts nothing and records only the route.`,
       ),
     );
     const { ctx, stderr } = contextFor(runnerReplying());
@@ -240,6 +288,25 @@ describe("decision post verdict: the route is checked after the post", () => {
     expect(await post()?.run(ctx)).toBe(1);
     expect(stderr).toHaveBeenCalledWith(
       expect.stringContaining("its route check was not recorded"),
+    );
+  });
+
+  it("says the verdict was already posted, and posts nothing, when a rerun finds it on the issue", async () => {
+    vi.mocked(postVerdict).mockResolvedValueOnce({
+      number: 2241,
+      url: VERDICT_URL,
+      door: "two-way",
+      escalates: false,
+      outsideProduct: false,
+      reused: true,
+      session: "challenge-2254",
+      digest: DIGEST,
+    });
+    const { ctx, stdout } = contextFor(runnerReplying());
+
+    expect(await post()?.run(ctx)).toBe(0);
+    expect(stdout).toHaveBeenCalledWith(
+      expect.stringContaining(`already posted: ${VERDICT_URL}`),
     );
   });
 });

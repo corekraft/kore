@@ -54,10 +54,15 @@ export {
   postVerdict,
   type BriefPorts,
   type PostedBrief,
-  type PostedVerdict,
   type VerdictOptions,
-  type VerdictPorts,
 } from "./post.js";
+export {
+  type IssueComment,
+  type PostedVerdict,
+  type RecordedPort,
+  type VerdictEventKind,
+  type VerdictPorts,
+} from "./verdict-ports.js";
 export {
   parseVerdictInput,
   type VerdictDoor,

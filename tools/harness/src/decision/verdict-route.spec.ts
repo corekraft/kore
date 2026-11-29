@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { BriefResult, DecisionBrief } from "./brief.js";
+import type { BriefResult } from "./brief.js";
 import { parseBrief } from "./brief.js";
+import { briefFixture } from "./brief-support.js";
 import { matchedBy } from "./matcher.js";
 import { RESERVED_CATEGORIES } from "./reserved.js";
 import { checkRoute, type RouteDecision } from "./two-way-check.js";
@@ -25,10 +26,10 @@ const AUTHOR = "decide-2254";
 const BRIEF = "the brief issue body as GitHub holds it";
 const PRIOR = "a verdict already on the issue";
 const PARSED: BriefResult = {
-  brief: {
+  brief: briefFixture({
     question: "Which store holds the backups?",
     recommendation: "A",
-  } as DecisionBrief,
+  }),
 };
 const INPUT = {
   briefBody: BRIEF,

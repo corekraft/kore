@@ -12,7 +12,8 @@ import {
   briefDigest,
   type Writer,
 } from "./markers.js";
-import { postVerdict, type VerdictPorts } from "./post.js";
+import { postVerdict } from "./post.js";
+import type { VerdictPorts } from "./verdict-ports.js";
 import { parseVerdictInput, type VerdictInput } from "./verdict-input.js";
 
 // postVerdict is the unit: the sender reader, the approval check, the verdict parser, the brief's
@@ -67,17 +68,27 @@ const INPUT: VerdictInput = {
   escalates: false,
 };
 const OPTIONS = { issue: 2241, outsideProduct: false };
-
 function portsFor(env: Readonly<Record<string, string | undefined>> = ENV) {
   const brief = vi.fn<VerdictPorts["brief"]>(() => Promise.resolve(BRIEF_BODY));
   const comment = vi.fn<VerdictPorts["comment"]>(() =>
     Promise.resolve(COMMENT_URL),
   );
+  const comments = vi.fn<VerdictPorts["comments"]>(() => Promise.resolve([]));
+  const recorded = vi.fn<VerdictPorts["recorded"]>(() =>
+    Promise.resolve(false),
+  );
   const record = vi.fn<VerdictPorts["record"]>(() =>
     Promise.resolve({ ok: true as const }),
   );
-  const ports: VerdictPorts = { env, brief, comment, record };
-  return { ports, brief, comment, record };
+  const ports: VerdictPorts = {
+    env,
+    brief,
+    comment,
+    comments,
+    recorded,
+    record,
+  };
+  return { ports, brief, comment, comments, recorded, record };
 }
 
 beforeEach(() => {
@@ -102,6 +113,9 @@ describe("postVerdict: a valid verdict is posted and recorded", () => {
       door: "two-way",
       escalates: false,
       outsideProduct: false,
+      reused: false,
+      session: "challenge-2252",
+      digest: DIGEST,
     });
   });
 
@@ -143,6 +157,7 @@ describe("postVerdict: a valid verdict is posted and recorded", () => {
       role: "challenger",
       session: "challenge-2252",
       writerModel: "claude-haiku-5-5",
+      digest: DIGEST,
     });
   });
 
@@ -282,18 +297,5 @@ describe("postVerdict: a refusal of the model, the author or the marker writes n
     );
 
     expect(comment).not.toHaveBeenCalled();
-  });
-});
-
-describe("postVerdict: the record that failed after the comment", () => {
-  it("says the verdict was posted at its URL and not to post it again, when the record is rejected", async () => {
-    const { ports, record } = portsFor();
-    record.mockResolvedValueOnce({ ok: false, message: "the ledger is full." });
-
-    await expect(postVerdict(ports, STDIN, OPTIONS)).rejects.toThrow(
-      new DecisionError(
-        `The verdict was posted at ${COMMENT_URL}, but its event was not recorded: the ledger is full. Do not post it again.`,
-      ),
-    );
   });
 });

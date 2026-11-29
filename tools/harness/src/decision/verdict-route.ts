@@ -5,6 +5,11 @@ import { parseWriterMarker } from "./markers.js";
 import { RESERVED_CATEGORIES } from "./reserved.js";
 import { checkRoute } from "./two-way-check.js";
 import type { VerdictDoor } from "./verdict-input.js";
+import {
+  resumeCommand,
+  type IssueComment,
+  type RecordedPort,
+} from "./verdict-ports.js";
 
 // The route check run on a posted verdict (#2254): decision post verdict runs it after the verdict posts
 // and records decision.route-checked with the check's door beside the challenger's. The check is an
@@ -46,40 +51,56 @@ export function checkVerdictRoute(input: VerdictRouteInput): VerdictDoor {
 export interface RoutePorts {
   /** Reads the brief issue's body as GitHub holds it. */
   readonly brief: (issue: number) => Promise<string>;
-  /** Reads the bodies of the comments on the brief issue, which hold the verdicts on record. */
-  readonly verdicts: (issue: number) => Promise<readonly string[]>;
-  /** Records decision.route-checked: the check's door beside the challenger's. */
+  /** Reads the comments on the brief issue, which hold the verdicts on record. */
+  readonly comments: (issue: number) => Promise<readonly IssueComment[]>;
+  /** Whether the ledger already holds the event of this kind for this issue, session and digest. */
+  readonly recorded: RecordedPort;
+  /** Records decision.route-checked: the check's door beside the challenger's, under the challenger's session and digest. */
   readonly recordRoute: (event: {
     number: number;
     checkDoor: VerdictDoor;
     challengerDoor: VerdictDoor;
+    session: string;
+    digest: string;
   }) => Promise<{ ok: true } | { ok: false; message: string }>;
 }
 
-/** The verdict just posted: its brief issue, its comment's URL and the challenger's door. */
+/** The verdict just posted: its brief issue, its comment's URL, the challenger's door, session and the brief digest. */
 export interface PostedRoute {
   readonly issue: number;
   readonly url: string;
   readonly door: VerdictDoor;
+  readonly session: string;
+  readonly digest: string;
 }
 
 /**
  * Checks the brief once the verdict is on record, and records decision.route-checked beside the
- * challenger's door. The check cannot run when the brief names no writer marker or cannot be read; the
- * refusal then says the verdict stands and must not be posted again, since its command would post a second
- * one. When the event is not recorded, the refusal gives the verdict's URL and says the same.
+ * challenger's door. A route already recorded for this verdict is left as it is, so a rerun records it once.
+ * The check cannot run when the brief names no writer marker or cannot be read; the refusal then names the
+ * command that resumes it. When the event is not recorded, the refusal gives the verdict's URL and that command.
  */
 export async function recordVerdictRoute(
   ports: RoutePorts,
   posted: PostedRoute,
 ): Promise<void> {
+  if (
+    await ports.recorded(
+      "decision.route-checked",
+      posted.issue,
+      posted.session,
+      posted.digest,
+    )
+  ) {
+    return;
+  }
   let checkDoor: VerdictDoor;
   try {
     checkDoor = await checkedDoor(ports, posted.issue);
   } catch (error) {
     if (error instanceof DecisionError) {
       throw new DecisionError(
-        `The verdict was posted at ${posted.url}, but its route could not be checked, so decision.route-checked was not recorded. Do not post the verdict again: rerunning this command would post a second one. Cause: ${error.message}`,
+        `The verdict was posted at ${posted.url}, but its route could not be checked, so decision.route-checked was not recorded. Fix the cause, then rerun ${resumeCommand(posted.issue)} with the same verdict on stdin: it posts nothing and records only the route. Cause: ${error.message}`,
       );
     }
     throw error;
@@ -88,10 +109,12 @@ export async function recordVerdictRoute(
     number: posted.issue,
     checkDoor,
     challengerDoor: posted.door,
+    session: posted.session,
+    digest: posted.digest,
   });
   if (!recorded.ok) {
     throw new DecisionError(
-      `The verdict was posted at ${posted.url}, but its route check was not recorded: ${recorded.message} Do not post it again.`,
+      `The verdict was posted at ${posted.url}, but its route check was not recorded: ${recorded.message} Rerun ${resumeCommand(posted.issue)} with the same verdict on stdin: it posts nothing and records only the route.`,
     );
   }
 }
@@ -108,10 +131,11 @@ async function checkedDoor(
       `Brief #${issue} carries no writer marker naming its author, so its route cannot be checked. Only a brief filed with \`harness decision post brief\` carries one.`,
     );
   }
+  const comments = await ports.comments(issue);
   return checkVerdictRoute({
     briefBody,
     issue,
     author: author.session,
-    verdicts: await ports.verdicts(issue),
+    verdicts: comments.map((comment) => comment.body),
   });
 }

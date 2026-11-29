@@ -32,6 +32,7 @@ const ENV = {
   KORE_MODEL: "claude-haiku-5-5",
 };
 const TEXT = "the verdict read from stdin";
+const DIGEST = "d".repeat(64);
 const BRIEF_BODY = "the brief issue body as GitHub holds it";
 const VERDICT_URL =
   "https://github.com/corekraft/kore/issues/2241#issuecomment-9";
@@ -108,6 +109,9 @@ beforeEach(() => {
     door: "two-way",
     escalates: false,
     outsideProduct: false,
+    reused: false,
+    session: "challenge-2252",
+    digest: DIGEST,
   });
   vi.mocked(recordVerdictRoute).mockResolvedValue(undefined);
 });
@@ -149,8 +153,9 @@ describe("decision post verdict: what it hands postVerdict", () => {
         env: ENV,
         brief: expect.any(Function),
         comment: expect.any(Function),
+        comments: expect.any(Function),
+        recorded: expect.any(Function),
         record: expect.any(Function),
-        verdicts: expect.any(Function),
         recordRoute: expect.any(Function),
       },
       TEXT,
@@ -251,6 +256,7 @@ describe("decision post verdict: the comment and record ports", () => {
         role: "challenger",
         session: "challenge-2252",
         writerModel: "claude-haiku-5-5",
+        digest: DIGEST,
       }),
     ).toEqual({ ok: true });
     expect(write).toHaveBeenCalledWith(

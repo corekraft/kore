@@ -136,24 +136,32 @@ function verdictPorts(
       }
       return done.stdout.trim();
     },
-    async record(event) {
-      const written = await ledger.record({
-        source: "claude",
-        kind: "decision.verdict",
-        occurredAt: deps.clock.now().toISOString(),
-        number: event.number,
-        door: event.door,
-        escalates: event.escalates,
-        outsideProduct: event.outsideProduct,
-        role: event.role,
-        session: event.session,
-        writerModel: event.writerModel,
-      });
-      return written.ok
-        ? { ok: true }
-        : { ok: false, message: written.message };
-    },
+    record: verdictRecord(context, ledger),
     ...routePorts(context, root, ledger),
+  };
+}
+
+/** Records decision.verdict: the door and flags, and the challenger's session, model and brief digest. */
+function verdictRecord(
+  context: CommandContext,
+  ledger: Ledger,
+): VerdictPorts["record"] {
+  const { deps } = context;
+  return async (event) => {
+    const written = await ledger.record({
+      source: "claude",
+      kind: "decision.verdict",
+      occurredAt: deps.clock.now().toISOString(),
+      number: event.number,
+      door: event.door,
+      escalates: event.escalates,
+      outsideProduct: event.outsideProduct,
+      role: event.role,
+      session: event.session,
+      writerModel: event.writerModel,
+      digest: event.digest,
+    });
+    return written.ok ? { ok: true } : { ok: false, message: written.message };
   };
 }
 
@@ -209,12 +217,20 @@ async function postOneVerdict(context: CommandContext) {
       issue: posted.number,
       url: posted.url,
       door: posted.door,
+      session: posted.session,
+      digest: posted.digest,
     });
-    deps.stdout(
-      json
-        ? `${JSON.stringify({ number: posted.number, url: posted.url })}\n`
-        : `Posted verdict on brief #${posted.number}: ${posted.url}\n`,
-    );
+    if (json) {
+      deps.stdout(
+        `${JSON.stringify({ number: posted.number, url: posted.url })}\n`,
+      );
+    } else if (posted.reused) {
+      deps.stdout(
+        `Verdict on brief #${posted.number} was already posted: ${posted.url}. Nothing was posted; its route is recorded.\n`,
+      );
+    } else {
+      deps.stdout(`Posted verdict on brief #${posted.number}: ${posted.url}\n`);
+    }
     return 0;
   } catch (error) {
     if (error instanceof DecisionError || error instanceof IdeaError) {
