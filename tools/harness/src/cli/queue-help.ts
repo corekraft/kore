@@ -1,5 +1,6 @@
 import type { Command, CommandHelp } from "../runtime/index.js";
 import { escalateCommand, nextCommand } from "./queue-commands.js";
+import { lanesReadyCommand } from "./queue-lanes-ready.js";
 
 /**
  * The queue domain's table: each command with its help record. The records sit here, not in
@@ -103,8 +104,47 @@ export const escalateHelp: CommandHelp = {
   seeAlso: ["session spawn", "queue next"],
 };
 
+export const lanesReadyHelp: CommandHelp = {
+  purpose:
+    "Lists the ready items of one lane, in the order to take them: open issues the lane places, with no assignee and no open dependency, sorted by bd priority, then unblock count, then age. Reads GitHub and bd; writes nothing.",
+  when: "When a lane's writer needs its next ticket, or to see what a lane can start now.",
+  whenNot:
+    "When you need the approved ideas and send-backs the orchestrator takes: use queue next. To mirror GitHub into bd, use lanes sync.",
+  flags: {},
+  operand: "The lane's label, such as plan18-graph or product-backup.",
+  examples: [
+    {
+      command: "harness queue lanes-ready plan18-graph",
+      shows:
+        "the lane's ready items with bd priority, unblock count and creation time, or the line that none is ready",
+    },
+    {
+      command: "harness queue lanes-ready plan18-graph --json",
+      shows: "the lane and its ready items as one object",
+    },
+  ],
+  exits: [
+    {
+      code: 0,
+      meaning: "the lane was listed, even when no item is ready",
+    },
+    {
+      code: 1,
+      meaning:
+        "refused: no lane given, a GitHub read failed or returned what the graph cannot use, the planner cannot build the graph from the issues, or bd could not be read",
+    },
+  ],
+  effects: {
+    kind: "read-only",
+    detail:
+      "reads GitHub's open issues and their blocked-by links, and bd's items; writes nothing",
+  },
+  seeAlso: ["queue next", "lanes sync"],
+};
+
 /** The queue domain's commands, each with its help record; the command table reads them from here. */
 export const queueDomain: Record<string, Command> = {
   next: { ...nextCommand, help: nextHelp },
   escalate: { ...escalateCommand, help: escalateHelp },
+  "lanes-ready": { ...lanesReadyCommand, help: lanesReadyHelp },
 };

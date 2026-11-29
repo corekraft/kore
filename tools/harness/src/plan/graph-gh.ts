@@ -22,6 +22,8 @@ interface RestIssue {
   readonly state: IssueState;
   readonly labels: readonly string[];
   readonly body: string;
+  readonly assignees?: readonly string[];
+  readonly createdAt?: string;
 }
 
 interface Reader {
@@ -75,6 +77,8 @@ export async function readGraphIssues(
     labels: issue.labels,
     body: issue.body,
     blockedBy: links.get(issue.number) ?? [],
+    ...(issue.assignees === undefined ? {} : { assignees: issue.assignees }),
+    ...(issue.createdAt === undefined ? {} : { createdAt: issue.createdAt }),
   }));
 }
 
@@ -149,6 +153,8 @@ function issueOf(value: unknown, what: string): RestIssue {
   }
   const labels = Array.isArray(fields["labels"]) ? fields["labels"] : [];
   const body = fields["body"];
+  const assignees = loginsOf(fields["assignees"]);
+  const createdAt = fields["created_at"];
   return {
     number,
     state,
@@ -156,7 +162,20 @@ function issueOf(value: unknown, what: string): RestIssue {
       .map((label: unknown) => record(label)?.["name"])
       .filter((name): name is string => typeof name === "string"),
     body: typeof body === "string" ? body : "",
+    ...(assignees === undefined ? {} : { assignees }),
+    ...(typeof createdAt === "string" ? { createdAt } : {}),
   };
+}
+
+/** The assignee logins of an issue's `assignees` list; undefined when gh did not report the list. */
+function loginsOf(value: unknown): string[] | undefined {
+  if (!Array.isArray(value)) {
+    return undefined;
+  }
+  return value.flatMap((user: unknown) => {
+    const login = record(user)?.["login"];
+    return typeof login === "string" ? [login] : [];
+  });
 }
 
 /** Every item of a list endpoint, page by page, until a page comes back short. */
