@@ -14,6 +14,7 @@ import type { TreeDeps } from "./findings.js";
 import {
   CAPABILITIES,
   CHARTER,
+  CONTEXT_MAP,
   capabilityRecord,
   tree,
 } from "./domain-fixtures.js";
@@ -81,12 +82,12 @@ test("a capability id another domain already uses is a problem on the later file
   ]);
 });
 
-test("only charter and capability list files are read, in path order", () => {
+test("only charter, capability list and context map files are read, in path order", () => {
   const deps: TreeDeps = {
     files: () => [
       "docs/domains/knowledge/decisions/0001-x.md",
       CHARTER,
-      "docs/domains/context-map.md",
+      CONTEXT_MAP,
       "docs/domains/knowledge/GLOSSARY.md",
       CAPABILITIES,
     ],
@@ -95,6 +96,7 @@ test("only charter and capability list files are read, in path order", () => {
   vi.mocked(entriesOf).mockReturnValue(null);
   readDomainDocuments(deps);
   expect(vi.mocked(entriesOf).mock.calls.map(([file]) => file)).toEqual([
+    CONTEXT_MAP,
     CAPABILITIES,
     CHARTER,
   ]);

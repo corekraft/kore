@@ -3,9 +3,16 @@
 
 import { describe, expect, it } from "vitest";
 import { run } from "../../src/cli/index.js";
-import { testHarness } from "../../src/testing/index.js";
+import { contextMapOwning, testHarness } from "../../src/testing/index.js";
 
-const CLEAN = { "docs/index.md": "# Index\n", "README.md": "# Kore\n" };
+const CLEAN = {
+  "docs/index.md": "# Index\n",
+  "README.md": "# Kore\n",
+  "docs/domains/context-map.md": contextMapOwning([
+    "README.md",
+    "docs/index.md",
+  ]),
+};
 const BROKEN = { ...CLEAN, "README.md": "# Kore\n\n[gone](missing.md)\n" };
 
 /** A `git config --get core.bare` answer: a value, unset (code 1), or a failure. */

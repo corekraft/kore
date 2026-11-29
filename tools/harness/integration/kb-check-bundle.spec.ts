@@ -23,6 +23,6 @@ it("cli: runs against the repository and exits 0 in warn mode", () => {
   assert.equal(warn.status, 0, warn.stderr);
   assert.match(
     warn.stdout,
-    /^kb-check: (clean|\d+ findings?|\d+ stale documents?)/m,
+    /^kb-check: (clean|\d+ findings?|\d+ stale documents?|\d+ domain warnings?)/m,
   );
 });

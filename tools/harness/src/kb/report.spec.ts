@@ -4,10 +4,12 @@
 
 import { beforeEach, expect, test, vi } from "vitest";
 import { CommandError } from "../runtime/index.js";
+import { domainWarnings } from "./domain-checks.js";
 import { findings } from "./findings.js";
 import { format, run, type KbDeps } from "./report.js";
 import { staleDocuments } from "./stale.js";
 
+vi.mock("./domain-checks.js", () => ({ domainWarnings: vi.fn() }));
 vi.mock("./findings.js", () => ({ findings: vi.fn() }));
 vi.mock("./stale.js", () => ({ staleDocuments: vi.fn() }));
 
@@ -36,6 +38,7 @@ async function runWith(argv: string[], overrides: Partial<KbDeps> = {}) {
 
 beforeEach(() => {
   vi.mocked(findings).mockReturnValue([]);
+  vi.mocked(domainWarnings).mockReturnValue({ warnings: [], details: [] });
   vi.mocked(staleDocuments).mockResolvedValue([]);
 });
 
@@ -137,6 +140,69 @@ test("two flag warnings are counted in the plural", async () => {
   const flagAudit = () => Promise.resolve(["a", "b"]);
   const { lines } = await runWith([], { flagAudit });
   expect(lines.at(-1)).toBe("kb-check: 2 flag audit warnings (warn only)");
+});
+
+const unowned = {
+  file: "docs/orphan.md",
+  line: 1,
+  message: "docs/orphan.md is owned by no charter",
+  fix: "add a glob that matches it to owns:",
+};
+const unownedLine = `warning: ${format(unowned)}`;
+const detail = {
+  file: "docs/orphan.md",
+  line: 1,
+  message: "docs/orphan.md is owned by no charter",
+  fix: "add a glob for it to a charter's owns:",
+};
+const detailLine = `warning: ${format(detail)}`;
+
+test("a domain warning prints as a warning line, never fails --strict, and suppresses the clean line", async () => {
+  vi.mocked(domainWarnings).mockReturnValue({
+    warnings: [unowned],
+    details: [detail],
+  });
+  for (const argv of [[], ["--strict"]]) {
+    expect(await runWith(argv)).toEqual({
+      status: 0,
+      lines: [unownedLine, "kb-check: 1 domain warning (warn only)"],
+    });
+  }
+});
+
+test("--list-unowned prints each detail line after the warnings, and nothing else changes", async () => {
+  const other = { ...detail, file: "docs/other.md" };
+  vi.mocked(domainWarnings).mockReturnValue({
+    warnings: [unowned],
+    details: [detail, other],
+  });
+  expect(await runWith(["--list-unowned"])).toEqual({
+    status: 0,
+    lines: [
+      unownedLine,
+      detailLine,
+      `warning: ${format(other)}`,
+      "kb-check: 1 domain warning (warn only)",
+    ],
+  });
+});
+
+test("domain warnings are counted in the plural beside a finding, and the finding alone fails --strict", async () => {
+  vi.mocked(findings).mockReturnValue([broken]);
+  vi.mocked(domainWarnings).mockReturnValue({
+    warnings: [unowned, unowned],
+    details: [],
+  });
+  expect(await runWith(["--strict"])).toEqual({
+    status: 1,
+    lines: [
+      format(broken),
+      unownedLine,
+      unownedLine,
+      "kb-check: 1 finding",
+      "kb-check: 2 domain warnings (warn only)",
+    ],
+  });
 });
 
 test("the skill audit's report is printed after kb-check's own output", async () => {
