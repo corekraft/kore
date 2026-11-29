@@ -64,7 +64,7 @@ the plans and ADRs record why. Find them through
   dependency is an architectural decision.
 - **Strict types.** Use the strictest practical compiler mode; work with it, not
   around it.
-- **Domains own their boundaries.** Code is grouped by domain, and each domain
+- **Code domains own their boundaries.** Code is grouped by code domain, and each
   exposes a small public surface. Depend on that surface, not on internals.
 - **Side effects behind an interface.** External processes run through a single
   injectable runner, so all behavior is testable without a cluster.
