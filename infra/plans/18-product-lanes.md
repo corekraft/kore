@@ -256,7 +256,7 @@ baseline table needs only the wait functions; `flow constraint` needs both.
       wait. WIP is shown against the flow limits: open pull requests per
       product (per topic lane until product labels exist) against 2, approved
       but unlanded against about 4, dark unproven flags against 1.5 times the
-      weekly proof capacity; shape stages join in Step 1b as a follow-up (#2171, open). It writes nothing
+      weekly proof capacity; shape stages join in Step 1b: WIP grouped by product and shape stage merged (#2586, #2171). It writes nothing
       and leaves `flow/report.ts` alone. The owner added a fourth wait on
       2026-11-28: PR wait, the hours from a pull request opening to merging, as
       `flow/pr-wait.ts` (p50, p75, p90, open pull requests by age, split by
@@ -447,7 +447,7 @@ the rest once the form and the role definitions merge.
       challenger runs on Sonnet; the role guard holds both read-only (#2383,
       #2377), and the verified-model report is #2242. Session spawn verifies a
       researcher's or challenger's model before its brief (#2393, #2242).
-      Posting through a harness command is #2251 and #2252.
+      `decision post brief` files a brief issue under its sender line and model (#2587, #2251), and `session exec` stamps the pane's role, agent and model into its environment (#2580, #2576); `decision post verdict` is #2252.
 - [x] One unblock counter, `queue/unblock.ts`, returns the set of transitive
       dependents of an item (each once, open items only, cycle-safe), with the
       directly-ready ones apart. It stops at `edge:hot-file` edges and counts
@@ -581,7 +581,7 @@ the rest once the form and the role definitions merge.
       merged in #2385 (#2191). The shared-file and cross-product build-edge
       rules merged (#2395, #2194); the command merged in #2411 (#2196). Over the whole open graph it runs in
       audit mode with `graph-check --all` (#2447, #2200); registering that
-      guardrail in the inventory in audit is a follow-up (#2455, open).
+      guardrail in the inventory in audit is a follow-up (#2455, open). The shape rule skips open spec issues (#2579, #2531).
 - [ ] Every dependency edge says whether it is **needed to build** or **needed
       to prove**. A build that only needs a contract proceeds against a stub
       behind a flag; only its proof waits. #2115's eight dependents are the
@@ -637,7 +637,7 @@ No step here needs a live run; every check runs locally.
       item or argues for a permanent "never" goes to the owner, in one batched
       brief. Moving owned code between two merged charters is architecture.
       One charter ticket per domain, 24 with the dormant ones (#2287 to #2302,
-      #2332 to #2339). Charters merged so far: App flags (#2497, #2289), App release pipeline (#2501, #2288), Database change safety (#2507, #2291), Mesh and network security (#2510, #2302), Kore CLI (#2523, #2338), Platform releases (#2530, #2295), Signals and alerts (#2546, #2300), Name serving (#2552, #2298), Evidence and activation (#2562, #2296) and Data protection and recovery (#2574, #2297). The batched owner brief is #2306.
+      #2332 to #2339). Charters merged so far: App flags (#2497, #2289), App release pipeline (#2501, #2288), Database change safety (#2507, #2291), Mesh and network security (#2510, #2302), Kore CLI (#2523, #2338), Platform releases (#2530, #2295), Signals and alerts (#2546, #2300), Name serving (#2552, #2298), Evidence and activation (#2562, #2296), Data protection and recovery (#2574, #2297) and Secrets (#2590, #2293). The batched owner brief is #2306.
 - [x] `CAPABILITIES.md` front matter is JSON-compatible YAML: a
       `capabilities:` list of `id` (unique across domains), `title`, `status`
       (`decided`, `contract`, `built`, `proven`, `live`), `flag` (or `none`
@@ -714,13 +714,13 @@ from main by its script, never rebased by hand, and lands through
       domain's charter merges: `git mv` the ADRs, rewrite every Markdown link,
       regenerate `docs/index.md`. The tracer is the domain with the fewest
       ADRs and links; the largest goes last. The script fails on an ADR missing
-      from the list, and a check fails on any link that no longer resolves. The move script is #2315;
+      from the list, and a check fails on any link that no longer resolves. The move script merged (#2565, #2315);
       the per-domain moves are #2421 to #2445.
 - [ ] The root `GLOSSARY.md` becomes the context map's term index; domain
       terms move to their domain glossary. A term with one meaning used by
       several domains is defined once as a shared term; one with different
       meanings is listed as a pair. Only a recommended merge of two
-      definitions goes to the owner, batched per move. (#2318)
+      definitions goes to the owner, batched per move. (#2318) Each domain glossary is the authority for its own terms, and the root `GLOSSARY.md` is aligned to them, never the other way round (owner, 2026-11-29, quoted on [#2318](https://github.com/corekraft/kore/issues/2318#issuecomment-7263250043)). The root glossary as an index and the split of the merged Soak window entry are on #2318; the missing two-meaning words (soak window, release, rollout, manifest) are on [#2573](https://github.com/corekraft/kore/issues/2573#issuecomment-7263250346). This refines ADR 0193's glossary rules without changing its decision.
 - [ ] **Contract:** the link rewrite runs on main, no open pull request still
       links an old path, then the fallback is removed. Every ADR left at the
       root carries `scope: platform`, and a check refuses one without it.
