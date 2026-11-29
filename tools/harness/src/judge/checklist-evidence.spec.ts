@@ -1,0 +1,105 @@
+// The judge-evidence checklist item (ADR 0195, #2206): it would refuse a PR whose change evidence is
+// missing, stale or does not match its profile, and in audit it never changes the verdict. The
+// inventory is mocked; only types and constants are real.
+import { describe, expect, it, vi } from "vitest";
+import { applyChecklist, type ItemModes } from "./checklist.js";
+import type { AuditFinding, Checks } from "./checks.js";
+import type { Report } from "./precheck.js";
+
+vi.mock("../guardrail/index.js");
+
+const ENFORCE: ItemModes = {
+  ci: "enforce",
+  scan: "enforce",
+  coverage: "enforce",
+  "principles-review": "enforce",
+  "expand-step": "enforce",
+  "pattern-match": "enforce",
+  "guardrail-activation": "enforce",
+  evidence: "enforce",
+};
+const AUDIT: ItemModes = { ...ENFORCE, evidence: "audit" };
+const CHECKS: Checks = {
+  ci: { result: "pass" },
+  scan: { result: "pass" },
+  coverage: { result: "pass" },
+  principlesReview: { result: "pass" },
+};
+const MISSING: AuditFinding = {
+  item: "evidence-missing",
+  file: "kore/evidence status",
+  detail: "no kore/evidence status on head abc1234",
+  fix: "run harness pr evidence 42",
+};
+const PROFILE: AuditFinding = {
+  item: "evidence-profile",
+  file: "PR body",
+  detail: "the code profile needs a Diagram part",
+  fix: "pass --diagram <file>",
+};
+const report = (over: Partial<Report> = {}): Report => ({
+  pr: 42,
+  ok: true,
+  head: "abc1234",
+  reviewers: [],
+  pattern: "no-behaviour-change",
+  idea: undefined,
+  declaration: { ok: true },
+  checks: CHECKS,
+  patternMatches: true,
+  ...over,
+});
+const evidenceOf = (out: Report) =>
+  out.checklist?.find((i) => i.item === "evidence");
+
+describe("the judge-evidence item", () => {
+  it("passes when the evidence was read and nothing was found", () => {
+    const out = applyChecklist(report({ evidence: [] }), AUDIT);
+    expect(evidenceOf(out)).toEqual({
+      item: "evidence",
+      rule: "judge-evidence",
+      mode: "audit",
+      result: "pass",
+    });
+    expect(out.audited).toEqual([]);
+  });
+
+  it("would refuse in audit, naming every finding, and leaves the verdict ready", () => {
+    const out = applyChecklist(report({ evidence: [MISSING, PROFILE] }), AUDIT);
+    expect(out.ok).toBe(true);
+    expect(out.audited).toEqual([
+      {
+        item: "evidence",
+        rule: "judge-evidence",
+        mode: "audit",
+        result: "fail",
+        detail:
+          "evidence-missing: no kore/evidence status on head abc1234; evidence-profile: the code profile needs a Diagram part",
+      },
+    ]);
+  });
+
+  it("gives the same verdict in audit as a report whose evidence was never read", () => {
+    const without = applyChecklist(report(), AUDIT);
+    const withMissing = applyChecklist(report({ evidence: [MISSING] }), AUDIT);
+    expect(withMissing.ok).toBe(without.ok);
+  });
+
+  it("leaves a report that is not ready not ready, and never makes one ready", () => {
+    const failing = report({
+      checks: { ...CHECKS, ci: { result: "fail" } },
+      evidence: [MISSING],
+    });
+    expect(applyChecklist(failing, AUDIT).ok).toBe(false);
+  });
+
+  it("sends the change back once a person turns the item to enforce", () => {
+    expect(applyChecklist(report({ evidence: [MISSING] }), ENFORCE).ok).toBe(
+      false,
+    );
+  });
+
+  it("is left out when the evidence was not read, such as for a PR whose declaration stopped the precheck", () => {
+    expect(evidenceOf(applyChecklist(report(), AUDIT))).toBeUndefined();
+  });
+});

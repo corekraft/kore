@@ -10,6 +10,7 @@ import {
   report,
   scenario,
   verbs,
+  statusesPath,
 } from "./judge-support.js";
 
 describe("judge precheck", () => {
@@ -124,6 +125,7 @@ describe("judge precheck reads a manifest diff through the runner", () => {
       ["api", compare, "--jq", ".merge_base_commit.sha"],
       [...raw, at(manifestSides.mergeBase)],
       [...raw, at(HEAD_SHA)],
+      ["api", statusesPath()],
     ]);
   });
 
