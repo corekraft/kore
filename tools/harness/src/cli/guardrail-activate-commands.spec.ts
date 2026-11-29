@@ -4,6 +4,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   GuardrailActivate,
+  GuardrailError,
   denyList,
   parseInventory,
   settingsWithDeny,
@@ -16,20 +17,24 @@ import { repoOf } from "./judge-shared.js";
 import { openLedger } from "./ledger-commands.js";
 import { ownerLogin } from "./poll-helpers.js";
 
-vi.mock("../guardrail/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../guardrail/index.js")>()),
+// Factories, not automocks or importOriginal: those load the real module into this file's budget.
+// GuardrailError is a stand-in, as JudgeError and IdeaError are; INVENTORY_PATH is the literal (#2538).
+vi.mock("../guardrail/index.js", () => ({
   GuardrailActivate: vi.fn(),
+  GuardrailError: class extends Error {},
+  INVENTORY_PATH: ".claude/guardrails.yaml",
   parseInventory: vi.fn(),
   denyList: vi.fn(),
   settingsWithDeny: vi.fn(),
 }));
+vi.mock("../judge/index.js", () => ({ JudgeError: class extends Error {} }));
 vi.mock("../idea/index.js", () => ({
   IdeaRepository: vi.fn(),
   IdeaError: class IdeaError extends Error {},
 }));
-vi.mock("./ledger-commands.js");
-vi.mock("./judge-shared.js");
-vi.mock("./poll-helpers.js");
+vi.mock("./ledger-commands.js", () => ({ openLedger: vi.fn() }));
+vi.mock("./judge-shared.js", () => ({ repoOf: vi.fn() }));
+vi.mock("./poll-helpers.js", () => ({ ownerLogin: vi.fn() }));
 
 const INVENTORY: Inventory = { guardrails: [] };
 const IDEA = { number: "0224", title: "t", path: "p", issue: "224" };
@@ -166,9 +171,6 @@ describe("guardrail activate usage and failures", () => {
   );
 
   it("exits 1 with the unit's message when it throws an expected error", async () => {
-    const { GuardrailError } = await vi.importActual<
-      typeof import("../guardrail/index.js")
-    >("../guardrail/index.js");
     unit.mockRejectedValue(new GuardrailError("already in enforce mode"));
     expect(await activate.run(ctx(FLAGS, true))).toBe(1);
     expect(stderr.mock.calls).toEqual([

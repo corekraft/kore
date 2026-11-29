@@ -13,9 +13,9 @@ import {
 } from "./github-gh.js";
 
 vi.mock("./schema.js", () => ({ isTimestamp: vi.fn() }));
-// A plain factory. RATE_LIMITED is a constant github-gh.ts reads, so it stays real here.
-vi.mock("./github-rate.js", () => ({
-  RATE_LIMITED: /rate limit|HTTP 403|HTTP 429/i,
+// The constants and the BudgetSpent error class stay real; only rateLimited has behaviour.
+vi.mock("./github-rate.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./github-rate.js")>()),
   rateLimited: vi.fn(),
 }));
 
