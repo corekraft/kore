@@ -2,6 +2,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeRunner, type FakeResponse } from "../testing/index.js";
 import { JudgeError } from "../judge/index.js";
 import { BODY_LIMIT, writeEvidence, type EvidenceInput } from "./write.js";
+import {
+  addCheckout,
+  checkoutDir,
+  removeCheckout,
+  runCommands,
+} from "./checkout.js";
+import { mergeBaseOf, runAtMergeBase } from "./merge-base.js";
 import { findingMessage, findingsOf, type Finding } from "./scan.js";
 import {
   digestOf,
@@ -11,6 +18,16 @@ import {
 } from "./section.js";
 import { postEvidenceStatus, stateOf } from "./status.js";
 
+vi.mock("./checkout.js", () => ({
+  addCheckout: vi.fn(),
+  checkoutDir: vi.fn(),
+  removeCheckout: vi.fn(),
+  runCommands: vi.fn(),
+}));
+vi.mock("./merge-base.js", () => ({
+  mergeBaseOf: vi.fn(),
+  runAtMergeBase: vi.fn(),
+}));
 vi.mock("./section.js", () => ({
   digestOf: vi.fn(),
   hasDeclaration: vi.fn(),
@@ -31,6 +48,7 @@ const DIGEST = `sha256:${"b".repeat(64)}`;
 const PR = 2192;
 const HEAD = "0123456789abcdef0123456789abcdef01234567";
 const ROOT = "/repo";
+const SITE = { pr: PR, root: ROOT };
 const CHECKOUT = `${ROOT}/.kore/evidence/pr-2192-0123456789ab`;
 const REPO = "corekraft/kore";
 const BODY =
@@ -43,14 +61,6 @@ const RAW = ["ghp", "a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8"].join("_");
 const view = (body = BODY): FakeResponse => ({
   match: (command, args) => command === "gh" && args[1] === "view",
   result: { stdout: JSON.stringify({ headRefOid: HEAD, body }) },
-});
-
-const bash = (
-  command: string,
-  result: { stdout?: string; code?: number },
-): FakeResponse => ({
-  match: (name, args) => name === "bash" && args[1] === `exec 2>&1\n${command}`,
-  result: { stdout: result.stdout ?? "", code: result.code ?? 0 },
 });
 
 const input = (commands: string[]): EvidenceInput => ({
@@ -79,53 +89,59 @@ beforeEach(() => {
   vi.mocked(findingMessage).mockReturnValue("FINDING MESSAGE");
   vi.mocked(stateOf).mockReturnValue("success");
   vi.mocked(postEvidenceStatus).mockResolvedValue(undefined);
+  vi.mocked(checkoutDir).mockReturnValue(CHECKOUT);
+  vi.mocked(addCheckout).mockResolvedValue(undefined);
+  vi.mocked(removeCheckout).mockResolvedValue(undefined);
+  vi.mocked(runCommands).mockResolvedValue([
+    { command: "npm test", code: 0, output: "ok\n" },
+  ]);
+  vi.mocked(mergeBaseOf).mockResolvedValue(
+    "1111222233334444555566667777888899990000",
+  );
+  vi.mocked(runAtMergeBase).mockResolvedValue({
+    base: "1111222233334444555566667777888899990000",
+    applied: [],
+    runs: [],
+  });
 });
 
 describe("writeEvidence runs each command in a clean checkout of the head", () => {
   it("adds a detached checkout of the head, runs each command there and removes it after", async () => {
-    const runner = new FakeRunner([
-      view(),
-      bash("npm test", { stdout: "ok\n" }),
-    ]);
+    const runner = new FakeRunner([view()]);
     await writeEvidence(runner, input(["npm test"]));
-    const add = runner.calls.find(
-      (call) => call.command === "git" && call.args[0] === "worktree",
-    );
-    expect(add?.args).toEqual(["worktree", "add", "--detach", CHECKOUT, HEAD]);
-    expect(callsTo(runner, "bash").map((call) => call.options?.cwd)).toEqual([
+    expect(vi.mocked(checkoutDir)).toHaveBeenCalledWith(SITE, "", HEAD);
+    expect(vi.mocked(addCheckout)).toHaveBeenCalledWith(
+      runner,
+      SITE,
       CHECKOUT,
-    ]);
-    const run = runner.calls.findIndex((call) => call.command === "bash");
-    const remove = runner.calls.findIndex(
-      (call) => call.command === "git" && call.args[1] === "remove",
+      HEAD,
+      "head",
     );
-    expect(runner.calls[remove]?.args).toEqual([
-      "worktree",
-      "remove",
-      "--force",
-      CHECKOUT,
+    expect(vi.mocked(runCommands)).toHaveBeenCalledWith(runner, CHECKOUT, [
+      "npm test",
     ]);
-    expect(remove).toBeGreaterThan(run);
+    expect(vi.mocked(removeCheckout)).toHaveBeenCalledWith(
+      runner,
+      SITE,
+      CHECKOUT,
+    );
+    const ran = vi.mocked(runCommands).mock.invocationCallOrder[0] ?? 0;
+    const removed = vi.mocked(removeCheckout).mock.invocationCallOrder[0] ?? 0;
+    expect(removed).toBeGreaterThan(ran);
   });
 
   it("never runs a command in the root, which is the writer's own worktree", async () => {
-    const runner = new FakeRunner([
-      view(),
-      bash("npm test", { stdout: "ok\n" }),
-    ]);
+    const runner = new FakeRunner([view()]);
     await writeEvidence(runner, input(["npm test"]));
-    for (const call of callsTo(runner, "bash")) {
-      expect(call.options?.cwd).not.toBe(ROOT);
+    for (const [, dir] of vi.mocked(runCommands).mock.calls) {
+      expect(dir).not.toBe(ROOT);
     }
   });
 });
 
 describe("writeEvidence hands the section and the body to their owners", () => {
   it("renders the head and the runs into the section, and splices it into the body the PR has", async () => {
-    const runner = new FakeRunner([
-      view(),
-      bash("npm test", { stdout: "ok\n" }),
-    ]);
+    const runner = new FakeRunner([view()]);
     await writeEvidence(runner, input(["npm test"]));
     expect(vi.mocked(renderSection)).toHaveBeenCalledWith({
       head: HEAD,
@@ -135,10 +151,7 @@ describe("writeEvidence hands the section and the body to their owners", () => {
   });
 
   it("posts the spliced body, signed, to the PR's body by file", async () => {
-    const runner = new FakeRunner([
-      view(),
-      bash("npm test", { stdout: "ok\n" }),
-    ]);
+    const runner = new FakeRunner([view()]);
     const result = await writeEvidence(runner, input(["npm test"]));
     const edit = callsTo(runner, "gh").find((call) => call.args[1] === "edit");
     expect(edit?.args).toEqual([
@@ -160,10 +173,10 @@ describe("writeEvidence hands the section and the body to their owners", () => {
   });
 
   it("keeps a failing command's evidence, reports its exit code, and still posts", async () => {
-    const runner = new FakeRunner([
-      view(),
-      bash("npm run lint", { stdout: "lint failed\n", code: 1 }),
+    vi.mocked(runCommands).mockResolvedValue([
+      { command: "npm run lint", code: 1, output: "lint failed\n" },
     ]);
+    const runner = new FakeRunner([view()]);
     const result = await writeEvidence(runner, input(["npm run lint"]));
     expect(result.runs).toEqual([
       { command: "npm run lint", code: 1, output: "lint failed\n" },
@@ -185,7 +198,8 @@ describe("writeEvidence refuses before running or posting", () => {
       /no Safety pattern line/,
     );
     expect(vi.mocked(hasDeclaration)).toHaveBeenCalledWith("Summary only.\n");
-    expect(callsTo(runner, "bash")).toEqual([]);
+    expect(vi.mocked(addCheckout)).not.toHaveBeenCalled();
+    expect(vi.mocked(runCommands)).not.toHaveBeenCalled();
     expect(postedBodies(runner)).toEqual([]);
   });
 
@@ -199,22 +213,21 @@ describe("writeEvidence refuses before running or posting", () => {
     await expect(writeEvidence(runner, input(["npm test"]))).rejects.toThrow(
       "gh pr view failed for PR #2192: no PR",
     );
-    expect(callsTo(runner, "bash")).toEqual([]);
+    expect(vi.mocked(runCommands)).not.toHaveBeenCalled();
   });
 
   it("names a head that cannot be checked out, and runs nothing", async () => {
-    const runner = new FakeRunner([
-      view(),
-      {
-        match: (command, args) =>
-          command === "git" && args[0] === "worktree" && args[1] === "add",
-        result: { code: 128, stderr: "bad object" },
-      },
-    ]);
+    vi.mocked(addCheckout).mockRejectedValue(
+      new JudgeError(
+        "Cannot check out the head 0123456789ab of PR #2192: bad object. Fetch the head commit into this checkout, then rerun harness pr evidence.",
+      ),
+    );
+    const runner = new FakeRunner([view()]);
     await expect(writeEvidence(runner, input(["npm test"]))).rejects.toThrow(
       /Fetch the head commit/,
     );
-    expect(callsTo(runner, "bash")).toEqual([]);
+    expect(vi.mocked(runCommands)).not.toHaveBeenCalled();
+    expect(vi.mocked(removeCheckout)).not.toHaveBeenCalled();
   });
 });
 
@@ -222,9 +235,11 @@ describe("writeEvidence posts nothing it cannot stand behind", () => {
   it("posts nothing when the secret scan finds a secret, and passes the finding's message on", async () => {
     const finding: Finding = { detector: "Github", raw: RAW };
     vi.mocked(findingsOf).mockReturnValue([finding]);
+    vi.mocked(runCommands).mockResolvedValue([
+      { command: "npm test", code: 0, output: `token ${RAW}\n` },
+    ]);
     const runner = new FakeRunner([
       view(),
-      bash("npm test", { stdout: `token ${RAW}\n` }),
       {
         match: (command) => command === "trufflehog",
         result: { code: 183, stdout: "SCAN OUTPUT\n" },
@@ -247,7 +262,6 @@ describe("writeEvidence posts nothing it cannot stand behind", () => {
   it("posts nothing when the scanner cannot run, rather than posting unscanned", async () => {
     const runner = new FakeRunner([
       view(),
-      bash("npm test", { stdout: "ok\n" }),
       {
         match: (command) => command === "trufflehog",
         result: { code: 127, stderr: "not found" },
@@ -263,10 +277,7 @@ describe("writeEvidence posts nothing it cannot stand behind", () => {
     vi.mocked(spliceSection).mockReturnValue({
       body: "x".repeat(BODY_LIMIT),
     });
-    const runner = new FakeRunner([
-      view(),
-      bash("npm test", { stdout: "ok\n" }),
-    ]);
+    const runner = new FakeRunner([view()]);
     await expect(writeEvidence(runner, input(["npm test"]))).rejects.toThrow(
       `over GitHub's ${BODY_LIMIT}-character limit`,
     );

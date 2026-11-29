@@ -44,7 +44,11 @@ vi.mock("./judge-shared.js", async (importOriginal) => ({
 
 const HEAD = "0123456789abcdef0123456789abcdef01234567";
 
-function fixture(runs: string[] | undefined, operand = "2192") {
+function fixture(
+  runs: string[] | undefined,
+  operand = "2192",
+  tests: string[] = [],
+) {
   const run = vi.fn<(...args: unknown[]) => Promise<unknown>>();
   const readFile = vi.fn<(path: string) => Promise<string>>();
   readFile.mockResolvedValue("file text");
@@ -56,7 +60,7 @@ function fixture(runs: string[] | undefined, operand = "2192") {
   const context = {
     json: false,
     options: {},
-    ...(runs === undefined ? {} : { lists: { run: runs } }),
+    ...(runs === undefined ? {} : { lists: { run: runs, test: tests } }),
     operand,
     deps: {
       runner: { run },
@@ -248,9 +252,68 @@ describe("pr open reuses pr evidence's refusals and write without its printing",
   });
 });
 
-describe("pr evidence help names what it runs and what it refuses", () => {
-  it("declares the list flag and the pr operand it reads", () => {
-    expect(prEvidenceCommand.options).toEqual({ run: "list" });
-    expect(prEvidenceCommand.operand).toBe("pr");
+describe("pr evidence takes named tests the way it takes commands", () => {
+  it("refuses a named test that reaches a cluster, by its place in the tests, and runs nothing", async () => {
+    vi.mocked(reachesCluster).mockImplementation(
+      (command) => command === "kubectl get pods",
+    );
+    const { context, run } = fixture(["npm test"], "2192", [
+      "npx vitest run a",
+      "kubectl get pods",
+    ]);
+    expect(await prEvidenceRun(context)).toBe(1);
+    expect(vi.mocked(failed).mock.calls[0]?.[1]).toMatchObject({
+      message: expect.stringContaining("test 2 reaches a cluster"),
+    });
+    expect(run).not.toHaveBeenCalled();
+    expect(writeEvidence).not.toHaveBeenCalled();
+  });
+
+  it("refuses a named test the guard would block, and runs nothing", async () => {
+    vi.mocked(evaluate).mockResolvedValue({
+      action: "block",
+      rule: "destructive",
+      message: "Destructive operations need a human's explicit consent.",
+    });
+    const { context } = fixture(["npm test"], "2192", ["rm -rf build"]);
+    expect(await prEvidenceRun(context)).toBe(1);
+    expect(vi.mocked(failed).mock.calls[0]?.[1]).toMatchObject({
+      message: expect.stringContaining(
+        "test 1 is blocked by the destructive rule",
+      ),
+    });
+    expect(writeEvidence).not.toHaveBeenCalled();
+  });
+
+  it("hands each named test to the writer, in the order given, and declares the flag", async () => {
+    vi.mocked(writeEvidence).mockResolvedValue({ head: HEAD, runs: [] });
+    const { context } = fixture(["npm test"], "2192", [
+      "npx vitest run a",
+      "npx vitest run b",
+    ]);
+    expect(prEvidenceCommand.options).toEqual({ run: "list", test: "list" });
+    await prEvidenceRun(context);
+    expect(vi.mocked(writeEvidence).mock.calls[0]?.[1]).toMatchObject({
+      tests: ["npx vitest run a", "npx vitest run b"],
+    });
+  });
+
+  it("exits 0 when every --run command exits 0, even when a named test fails at the merge base", async () => {
+    vi.mocked(writeEvidence).mockResolvedValue({
+      head: HEAD,
+      runs: [{ command: "npm test", code: 0, output: "ok\n" }],
+      proof: {
+        base: "fedcba9876543210fedcba9876543210fedcba98",
+        applied: [],
+        runs: [{ command: "t", code: 1, output: "x", verdict: "proves" }],
+      },
+    });
+    const { context, stdout } = fixture(["npm test"], "2192", [
+      "npx vitest run a",
+    ]);
+    expect(await prEvidenceRun(context)).toBe(0);
+    expect(stdout).toHaveBeenCalledWith(
+      `Evidence written to PR #2192 for head ${HEAD.slice(0, 12)}: 1 run(s), 0 failed, 1 test(s) at the merge base.\n`,
+    );
   });
 });
