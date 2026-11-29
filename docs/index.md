@@ -12,6 +12,10 @@ repository root; `mise run kb-check` keeps this list complete.
   command. Read before running or changing a command.
 - [`GLOSSARY.md`](../GLOSSARY.md) — the canonical terms for the delivery loop,
   agent roles and self-improvement. Read before naming a domain, role or idea.
+- [`docs/domains/context-map.md`](domains/context-map.md) — the domains and
+  cross-domain products with their slugs and open items, the dormant domains,
+  who asks whom for capabilities, shared terms and homonyms, and the files the
+  platform owner holds. Read right after AGENTS.md, before a domain's charter.
 - [`docs/vision.md`](vision.md) — where Kore is going: a multi-tenant
   business and developer platform of organizations, sub-organizations, and
   services on their own domains, with static frontends, autoscaled backends for
@@ -268,7 +272,7 @@ repository root; `mise run kb-check` keeps this list complete.
 - [`docs/decisions/0191-product-scope-and-architecture-reach-the-owner-as-researched-challenged-briefs.md`](decisions/0191-product-scope-and-architecture-reach-the-owner-as-researched-challenged-briefs.md) — Refines ADR 0120: two-way doors, checked by a test their author does not run, merge or take their default on silence and gather outcomes; one-way doors, including product scope and architecture, reach the owner only as a brief a domain researcher wrote and a challenger on another model tested.
 - [`docs/decisions/0192-work-is-shaped-as-decision-contract-flagged-implementation-live-proof-and-activation.md`](decisions/0192-work-is-shaped-as-decision-contract-flagged-implementation-live-proof-and-activation.md) — Every capability is planned as a fixed chain of shaped tickets with explicit blocked-by edges, including edges for shared files, so most tickets merge on unit proof and the ready queue sorts by what each item unblocks.
 - [`docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md`](decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md) — The repository moves from a single context to one folder per domain under docs/domains, with its ADRs physically moved there, so agents read by progressive disclosure.
-- [`docs/decisions/0194-live-proofs-run-on-kore-vps-top-outcomes-first.md`](decisions/0194-live-proofs-run-on-kore-vps-top-outcomes-first.md) — Refines ADR 0188: live proofs run on kore-vps away from the agents' load, rehearsed locally first (never live), two or three flags per bring-up, with proof slots and activation going first to the top-ranked outcomes.
+- [`docs/decisions/0194-live-proofs-run-on-kore-vps-top-outcomes-first.md`](decisions/0194-live-proofs-run-on-kore-vps-top-outcomes-first.md) — Refines ADR 0188: live proofs run on kore-vps away from the agents' load, rehearsed locally first (never live), two or three flags per bring-up, with proof slots and activation going first to the top-ranked cross-domain products.
 - [`docs/decisions/0195-every-pull-request-carries-evidence-tied-to-its-head-commit.md`](decisions/0195-every-pull-request-carries-evidence-tied-to-its-head-commit.md) — A pull request shows its change run, a diagram of what changed and the proofs of its guarantee, produced by a tool run locally for the head commit, and the judge refuses one without it; this evidence is what lets a two-way door merge without the owner.
 
 ## Proposed Decisions

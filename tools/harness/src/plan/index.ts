@@ -1,4 +1,19 @@
 export { planActive, readActivePlans, type ActivePlan } from "./active.js";
+export {
+  buildWorkGraph,
+  type EdgeKind,
+  type GraphEdge,
+  type GraphNode,
+  type IssueInput,
+  type IssueState,
+  type Shape,
+  type WorkGraph,
+} from "./graph.js";
+export {
+  GraphReadError,
+  readGraphIssues,
+  type GraphSelection,
+} from "./graph-gh.js";
 export { planNext } from "./next.js";
 export { planTick } from "./tick.js";
 export { readPlans } from "./store.js";

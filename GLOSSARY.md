@@ -18,7 +18,9 @@ _Avoid_: Feature request, task
 
 **Outcome**:
 The observed result that closes an idea: an experiment result, a usage result,
-or a verification result. A merge is not an outcome.
+or a verification result. A merge is not an outcome. A ranked end-to-end result,
+such as shipping an app from push to flag-on, is a cross-domain product, not an
+outcome.
 _Avoid_: Done, shipped
 
 **Autopilot**:
@@ -35,10 +37,89 @@ The declared reason a change is safe to land on trunk: no behaviour change,
 feature flagged, dark launched, branch by abstraction, or expand and contract.
 _Avoid_: Merge strategy
 
+**Two-way door**:
+A change or decision that is behind an off flag or changes no behaviour, is
+undone completely by a revert, has no external effect and destroys or
+supersedes nothing. Something other than its author judges it so.
+_Avoid_: Low-risk, safe decision
+
+**One-way door**:
+A change or decision that fails any part of the two-way-door test. It never
+takes a default and waits for the owner.
+_Avoid_: Risky change
+
+**Decision brief**:
+The one-page form in which a decision reaches the owner: question, options,
+evidence, recommendation, reversibility and what was tried to make it
+reversible, what it unblocks, and its default if it is a two-way door.
+_Avoid_: Proposal, RFC
+
+**Default on silence**:
+A two-way-door decision taking its recommended option when the owner has not
+answered by its stated date.
+_Avoid_: Auto-approval, lazy consensus
+
+**Owner inbox**:
+The one place the owner reads decisions waiting for them, sorted by how many
+items each unblocks.
+_Avoid_: Owner queue, needs-the-owner list
+
+**Two-way digest**:
+The record of decisions that took their default and changes that merged
+without the owner, for the owner to read when they choose. It is not the
+advisor's digest.
+_Avoid_: Changelog, advisor digest
+
 **Friction**:
 Anything that makes Kore fail to just work for its user; treated as a breaking
 point.
 _Avoid_: Papercut, nice-to-have
+
+## Product lanes
+
+**Capability**:
+One thing the platform offers, said in user terms, such as "an operator
+restores a database into a scratch copy". It climbs from decided to contract,
+built behind a flag, proven and live.
+_Avoid_: Feature, story
+
+**Domain**:
+A set of capabilities that share vocabulary, invariants and data, and change
+together. It is found by grouping capabilities, never by folder, and it owns
+the code it declares.
+_Avoid_: Code domain, area, topic lane
+
+**Dormant domain**:
+A domain with no open work. It has a charter, capabilities, a glossary and
+ADRs, but no lane until work arrives.
+_Avoid_: Inactive domain, legacy area
+
+**Domain product**:
+The lane that builds one domain. It is the domain, with its own backlog,
+researcher, challenger, judge and workers.
+_Avoid_: Topic lane, team
+
+**Cross-domain product**:
+A lane that owns a result needing several domains. It owns only the
+integration: the end-to-end contract, the glue, the end-to-end live proof and
+the activation. It asks domains for capabilities and never changes their code.
+_Avoid_: Epic, integration team
+
+**Charter**:
+A domain's statement of what it offers and refuses, its invariants and the
+code it owns.
+_Avoid_: Mission, README
+
+**Context map**:
+The list of domains and cross-domain products, how they depend on each other,
+the terms they share and the terms that mean different things in different
+domains.
+_Avoid_: Domain map, architecture diagram
+
+**Platform-wide ADR**:
+An ADR that sets a rule for how the whole repository or factory works, or binds
+many domains. It stays at the root; every other ADR lives with its domain.
+_Avoid_: Global ADR, shared ADR
 
 ## Agent roles
 
@@ -46,6 +127,18 @@ _Avoid_: Papercut, nice-to-have
 The role that drives an approved idea to an outcome, filled by a tool rather
 than an agent.
 _Avoid_: Planner, manager, lead
+
+**Researcher**:
+The role that investigates a product's decision, tries to make a one-way door
+a two-way door, and writes its decision brief.
+_Avoid_: Analyst, planner
+
+**Challenger**:
+The role that tests a decision brief on a different model from its
+researcher, judges whether it is a two-way door, and adds its strongest
+counter-argument. One from outside the product also tests every brief that
+reaches the owner.
+_Avoid_: Reviewer, critic
 
 **Main session**:
 The session the owner attends, which starts role sessions and talks to them. It
@@ -456,10 +549,11 @@ _Avoid_: Script test, wiring test, bundle test
 A test that creates, changes or destroys a cluster. It runs only when asked.
 _Avoid_: Integration test, live spec, e2e test
 
-**Domain**:
-A group of units with one area of responsibility. Units in other domains
-reach it only through its public surface.
-_Avoid_: Package, layer
+**Code domain**:
+A group of units with one area of responsibility inside one tool. Units in
+other code domains reach it only through its public surface. It sits inside
+one domain's owned code. Older ADRs and plans call it a domain.
+_Avoid_: Domain (that is the capability grouping), package, layer
 
 **Distroless runtime image**:
 The image an application runs in, holding no shell and no package manager. Images may be built in any stage, but only a distroless one runs.
@@ -749,3 +843,48 @@ _Avoid_: Health check, metrics
 **App flag outcome**:
 The platform-written, append-only record of one activation window's verdict and evidence for an app's flag. It is not an Outcome, which closes an idea.
 _Avoid_: Flag proof, verdict
+
+## Work graph
+
+**Shape**:
+The one kind of step a ticket is in a capability's chain: decision, contract,
+implementation, live proof or activation, or developer tooling outside any
+chain.
+_Avoid_: Ticket type, category
+
+**Needed-to-build edge**:
+A blocked-by link without which the blocked ticket cannot be written. Any edge
+into a ticket that is not a live proof or an activation.
+_Avoid_: Hard dependency
+
+**Needed-to-prove edge**:
+A blocked-by link that only a proof needs: an edge into a live-proof or
+activation ticket. The build it belongs to proceeds against a stub.
+_Avoid_: Soft dependency
+
+**Hot-file edge**:
+A blocked-by link that exists only because two tickets change the same file,
+so they never run at once.
+_Avoid_: Merge conflict, lock
+
+**Contract test**:
+A test of the boundary between two products, written and owned by the
+product that asks for a capability and passed by the product that provides
+it before the request closes.
+_Avoid_: Integration test, acceptance test
+
+**Merge queue**:
+The single ordered line in which approved pull requests land, one at a time,
+each brought up to date with main and re-proven before it merges.
+_Avoid_: Auto-merge, merge train
+
+**Proof rehearsal**:
+The local run of a flag's tests and renders at the head commit that must pass
+before the flag takes a live-proof slot. It never runs anything live.
+_Avoid_: Dry run, shadow migration
+
+**Resume state**:
+The written note a parked piece of work keeps on its issue: what was done,
+what comes next and the main commit it was checked against, so a returning
+agent neither repeats nor contradicts it.
+_Avoid_: Handoff, checkpoint

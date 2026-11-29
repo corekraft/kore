@@ -40,6 +40,8 @@ const RUN_KINDS: readonly Kind[] = ["tool.end", "ci.main", "ci.nightly"];
 export const POLLER_KINDS: readonly Kind[] = [
   "issue.opened",
   "issue.labelled",
+  "issue.unlabelled",
+  "issue.ready",
   "issue.closed",
   "pr.opened",
   "pr.merged",
