@@ -95,7 +95,7 @@ async function treeOf(
   return { files: () => files, read: (path) => texts.get(path) ?? null };
 }
 
-/** The repository gh names for this checkout. */
+/** The repository gh names for this checkout; a failed call keeps gh's own reason, such as a missing login, beside the fix. */
 async function repoOf(runner: Runner, root: string): Promise<string> {
   const view = await runner.run(
     "gh",
@@ -104,15 +104,16 @@ async function repoOf(runner: Runner, root: string): Promise<string> {
       cwd: root,
     },
   );
-  if (view.code === 0) {
-    const name = textOf(recordOf(parse(view.stdout))?.["nameWithOwner"]);
-    if (name !== undefined && name !== "") {
-      return name;
-    }
+  if (view.code !== 0) {
+    throw new LadderReadError(
+      `gh could not tell which repository this is: ${view.stderr.trim() || "no output"}. Check \`gh auth status\` and run it inside the repository, then rerun.`,
+    );
   }
-  throw new LadderReadError(
-    "gh could not tell which repository this is; run it inside the repository.",
-  );
+  const name = textOf(recordOf(parse(view.stdout))?.["nameWithOwner"]);
+  if (name === undefined || name === "") {
+    throw unreadable("the repository name");
+  }
+  return name;
 }
 
 function parse(text: string): unknown {

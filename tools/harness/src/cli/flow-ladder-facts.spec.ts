@@ -326,16 +326,22 @@ it("names the item and the fix when gh cannot read a listed issue", async () => 
   });
 });
 
-it("names the fix when gh cannot tell which repository this is", async () => {
+it.each([
+  [
+    "keeps gh's reason and the auth hint when gh is not logged in",
+    failed("  To get started with GitHub CLI, please run:  gh auth login\n"),
+    "gh could not tell which repository this is: To get started with GitHub CLI, please run:  gh auth login. Check `gh auth status` and run it inside the repository, then rerun.",
+  ],
+  [
+    "calls an answer with no repository name unreadable",
+    ok("{}"),
+    "gh returned an unreadable answer for the repository name; rerun the command.",
+  ],
+])("%s", async (_name, view, error) => {
   const runner = runnerWith({
     "git ls-files -z": ok(""),
-    "gh repo view --json nameWithOwner": failed("not a git repository"),
+    "gh repo view --json nameWithOwner": view,
   });
 
-  const read = await readLadder(contextOf(runner));
-
-  expect(read).toEqual({
-    error:
-      "gh could not tell which repository this is; run it inside the repository.",
-  });
+  await expect(readLadder(contextOf(runner))).resolves.toEqual({ error });
 });
