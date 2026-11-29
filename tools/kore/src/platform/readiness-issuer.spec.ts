@@ -1,10 +1,20 @@
 // Docs: infra/plans/14-test-tiers.md#step-2-pilots
 import { beforeEach, expect, test, vi } from "vitest";
 import { isLocalProvider, type Repository } from "../config/index.js";
-import type { Runner } from "../runtime/index.js";
-import { assertIssuerReady, trustRemedy } from "./readiness-issuer.js";
+import { CommandError, type Runner } from "../runtime/index.js";
+import {
+  assertIssuerReady,
+  namedForeignFailure,
+  trustRemedy,
+} from "./readiness-issuer.js";
+import { foreignCertificateFailure } from "./foreign-certificate.js";
 
 vi.mock("../config/index.js");
+vi.mock("./foreign-certificate.js", () => ({
+  foreignCertificatePrefix: "certificate/foreign-",
+  foreignCertificateFailure: vi.fn(),
+  foreignCertificateResources: vi.fn(),
+}));
 
 type Run = Runner["run"];
 
@@ -164,4 +174,71 @@ test("a read that fails for a reason other than NotFound is rethrown, not report
   await expect(
     assertIssuerReady(repository, runner, BASE, RESOURCE),
   ).rejects.toThrow("the server is unreachable");
+});
+
+const FOREIGN = "certificate/foreign-pay-example-net-fe743658";
+const NAMED = "foreign name pay.example.net is not proven: the cause";
+test("a failed wait on a foreign name's Certificate is replaced by the named cause and its fix, whatever the wait's error said", async () => {
+  vi.mocked(foreignCertificateFailure).mockResolvedValue(NAMED);
+  const { runner } = fakeRunner({});
+  const names = ["pay.example.net"];
+
+  await expect(
+    namedForeignFailure(
+      {
+        repository: { foreignNames: names },
+        runner,
+        base: BASE,
+      },
+      FOREIGN,
+    ),
+  ).rejects.toThrow(NAMED);
+  expect(vi.mocked(foreignCertificateFailure).mock.calls).toEqual([
+    [runner, BASE, FOREIGN, names],
+  ]);
+});
+
+test("a failed wait on a platform Certificate returns, so the caller rethrows it, and is never named as a foreign name", async () => {
+  await expect(
+    namedForeignFailure(
+      { repository, runner: fakeRunner({}).runner, base: BASE },
+      RESOURCE,
+    ),
+  ).resolves.toBeUndefined();
+  expect(vi.mocked(foreignCertificateFailure)).not.toHaveBeenCalled();
+});
+
+test("a foreign name's failed wait whose challenge cannot be read either, such as on an unreachable cluster, returns so the caller rethrows the wait's own error", async () => {
+  vi.mocked(foreignCertificateFailure).mockRejectedValue(
+    new CommandError("kubectl", ["get", "challenges"], {
+      code: 1,
+      stdout: "",
+      stderr: "error: the server is unreachable",
+    }),
+  );
+  await expect(
+    namedForeignFailure(
+      {
+        repository: { foreignNames: ["pay.example.net"] },
+        runner: fakeRunner({}).runner,
+        base: BASE,
+      },
+      FOREIGN,
+    ),
+  ).resolves.toBeUndefined();
+});
+
+test("an error reading a foreign name's challenge that is not a failed command, such as a programming error, is rethrown, never swallowed", async () => {
+  const bug = new TypeError("Cannot read properties of undefined");
+  vi.mocked(foreignCertificateFailure).mockRejectedValue(bug);
+  await expect(
+    namedForeignFailure(
+      {
+        repository: { foreignNames: ["pay.example.net"] },
+        runner: fakeRunner({}).runner,
+        base: BASE,
+      },
+      FOREIGN,
+    ),
+  ).rejects.toBe(bug);
 });

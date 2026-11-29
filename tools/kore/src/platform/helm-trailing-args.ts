@@ -4,7 +4,6 @@ import {
   applicationImageArgs,
   dashboardSidecarHelmArgs,
   keycloakOperatorProbeHelmArgs,
-  platformHelmArgs,
   prometheusPortalHelmArgs,
   registeredServiceHelmArgs,
   suborgDeliveryArgs,
@@ -13,6 +12,7 @@ import {
 } from "../config/index.js";
 import { backupFactsHelmArgs } from "./backup-facts-values.js";
 import { goldenPathArgs } from "./golden-path-args.js";
+import { platformChartArgs } from "./platform-chart-args.js";
 
 // The arguments a component takes last. They live here, not in helm.ts, which is held to its line budget.
 
@@ -23,12 +23,7 @@ export function trailingArgs(
 ): string[] {
   return [
     ...goldenPathArgs(repository, component),
-    ...platformHelmArgs(
-      repository.environment,
-      component.name,
-      process.env,
-      repository.suborgs ?? [],
-    ),
+    ...platformChartArgs(repository, component),
     ...suborgDeliveryArgs(repository, component.name),
     ...applicationImageArgs(repository, component.name),
     ...alertAndServiceArgs(repository, component),

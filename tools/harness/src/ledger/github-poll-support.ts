@@ -147,6 +147,32 @@ export const LABEL_CALLS = [
   ],
 ];
 
+/** A label removal from the timeline, the event the poll records as issue.unlabelled. */
+export const UNLABEL_EVENT = [
+  [
+    {
+      id: 5,
+      event: "unlabeled",
+      created_at: "2026-01-08T00:00:00Z",
+      label: { name: "ready-for-agent" },
+      issue: { number: 7 },
+    },
+  ],
+];
+
+export const UNLABEL_CALLS = [
+  [
+    {
+      id: "github:issue.unlabelled:5",
+      source: "github",
+      kind: "issue.unlabelled",
+      occurredAt: "2026-01-08T00:00:00Z",
+      number: 7,
+      label: "ready-for-agent",
+    },
+  ],
+];
+
 /** The `gh issue list` arguments a poll asks for when the latest signal is on 2026-01-12. */
 export const ISSUE_LIST_ARGS = [
   "issue",

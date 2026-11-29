@@ -550,6 +550,12 @@ export interface Repository {
    */
   suborgs?: readonly string[] | undefined;
   /**
+   * The foreign names the service records claim on the external Gateway, sorted; set by
+   * `loadRepository` while acme-dns01 is on and empty otherwise. Each gets its own
+   * HTTP-01 Certificate, never a wildcard (ADR 0157, issue 1678).
+   */
+  foreignNames?: readonly string[] | undefined;
+  /**
    * The app records' images while suborg-image-policy is on (issue 1556): each
    * record with a release digest, read by `loadRepository` only while the flag is
    * on. The image-policy chart renders one enforce policy per entry.

@@ -1,0 +1,61 @@
+import { describe, expect, it } from "vitest";
+import {
+  FULL_OUTPUT_LIMIT,
+  RUN_LINES,
+  inlineCode,
+  renderOutput,
+} from "./output.js";
+
+const numbered = (count: number, width = 0): string =>
+  Array.from(
+    { length: count },
+    (_, i) => `line ${i + 1}${"x".repeat(width)}`,
+  ).join("\n");
+
+describe("renderOutput shows one run's output in a fenced block", () => {
+  it("keeps the run to 60 lines", () => {
+    expect(RUN_LINES).toBe(60);
+  });
+
+  it("shows short output whole, with no collapsed block", () => {
+    expect(renderOutput("one\ntwo\n")).toBe("```text\none\ntwo\n```");
+  });
+
+  it("says so when the run printed nothing", () => {
+    expect(renderOutput("")).toBe("(no output)");
+  });
+
+  it("cuts output past 60 lines to its last 60, with the full output collapsed", () => {
+    const full = numbered(61);
+    const shown = Array.from({ length: 60 }, (_, i) => `line ${i + 2}`).join(
+      "\n",
+    );
+    expect(renderOutput(full)).toBe(
+      `Showing the last 60 of 61 lines.\n\n\`\`\`text\n${shown}\n\`\`\`\n\n<details>\n<summary>Full output, 61 lines</summary>\n\n\`\`\`text\n${full}\n\`\`\`\n\n</details>`,
+    );
+  });
+
+  it("leaves the full output out when it is too long to collapse", () => {
+    const full = numbered(61, 400);
+    expect(full.length).toBeGreaterThan(FULL_OUTPUT_LIMIT);
+    expect(renderOutput(full)).toBe(
+      `Showing the last 60 of 61 lines. The full output is over ${FULL_OUTPUT_LIMIT} characters, so only these lines are shown.\n\n\`\`\`text\n${Array.from({ length: 60 }, (_, i) => `line ${i + 2}${"x".repeat(400)}`).join("\n")}\n\`\`\``,
+    );
+  });
+
+  it("fences with more backticks than the output holds", () => {
+    expect(renderOutput("```\ncode\n```\n")).toBe(
+      "````text\n```\ncode\n```\n````",
+    );
+  });
+});
+
+describe("inlineCode quotes a command in Markdown", () => {
+  it("wraps plain text in one backtick", () => {
+    expect(inlineCode("npm test")).toBe("`npm test`");
+  });
+
+  it("uses a longer delimiter when the text holds a backtick", () => {
+    expect(inlineCode("echo `x`")).toBe("`` echo `x` ``");
+  });
+});
