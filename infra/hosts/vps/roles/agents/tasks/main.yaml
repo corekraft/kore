@@ -383,3 +383,41 @@
   loop: "{{ agents_git_helpers.results }}"
   loop_control:
     label: "{{ item.item }}"
+
+# The lanes' tools in the agent's home: the directory, the spaces directory and
+# the relaunch script (docs/agents/lanes.md), and the lanes-sync wrapper, which
+# runs the harness's lanes sync from the agent's checkout. Every task here copies
+# or creates, so a rerun on a converged host changes nothing. The spaces directory
+# holds Herdr space ids saved by hand from the Mac, which relaunch.sh reads; this
+# role creates it and manages no file inside it.
+- name: Create the agent's lanes directory
+  ansible.builtin.file:
+    path: "/home/{{ agents_user }}/lanes"
+    state: directory
+    owner: "{{ agents_user }}"
+    group: "{{ agents_user }}"
+    mode: "0755"
+
+- name: Create the lanes' spaces directory
+  ansible.builtin.file:
+    path: "/home/{{ agents_user }}/lanes/spaces"
+    state: directory
+    owner: "{{ agents_user }}"
+    group: "{{ agents_user }}"
+    mode: "0755"
+
+- name: Install the lanes' relaunch script
+  ansible.builtin.copy:
+    src: relaunch.sh
+    dest: "/home/{{ agents_user }}/lanes/relaunch.sh"
+    owner: "{{ agents_user }}"
+    group: "{{ agents_user }}"
+    mode: "0755"
+
+- name: Install the lanes-sync wrapper
+  ansible.builtin.copy:
+    src: lanes-sync
+    dest: "/home/{{ agents_user }}/lanes/lanes-sync"
+    owner: "{{ agents_user }}"
+    group: "{{ agents_user }}"
+    mode: "0755"
