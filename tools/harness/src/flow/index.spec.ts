@@ -31,6 +31,7 @@ describe("flow barrel", () => {
         "constraintOf",
         "flowMetricNames",
         "ladderClimbs",
+        "ladderReport",
         "ownerDecisionWaits",
         "parseHarnessConfig",
         "promptStepOf",

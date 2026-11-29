@@ -87,3 +87,13 @@ export {
   type RungCount,
   type RungHistory,
 } from "./ladder-climbs.js";
+export {
+  ladderReport,
+  type ItemFacts,
+  type LadderCapability,
+  type LadderInput,
+  type LadderProblem,
+  type LadderReport,
+  type LadderRole,
+  type Revert,
+} from "./ladder-report.js";
