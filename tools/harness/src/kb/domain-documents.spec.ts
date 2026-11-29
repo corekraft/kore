@@ -1,26 +1,73 @@
-// The domain documents' front matter: charter `owns:` globs and the capability list, read through the kb public surface over a fake tree.
-// Docs: docs/domains/context-map.md
+// readDomainDocuments' wiring: each charter's owns list and each capability map go through their parsers, and the records and problems come back. Every parser is mocked, so this spec tests only the reader's own steps (ADR 0098).
+// Docs: docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md
 
-import { expect, test } from "vitest";
-import { readDomainDocuments } from "./index.js";
+import { beforeEach, expect, test, vi } from "vitest";
+import { readCapability } from "./domain-capabilities.js";
+import { readDomainDocuments } from "./domain-documents.js";
+import {
+  documentProblems,
+  entriesOf,
+  listOf,
+  type Entry,
+} from "./domain-frontmatter.js";
 import {
   CAPABILITIES,
   CHARTER,
-  ONE_CAPABILITY,
-  capabilities,
-  charter,
+  capabilityRecord,
   tree,
 } from "./domain-fixtures.js";
+import type { Flow } from "./flow-value.js";
+import { finding } from "./markdown.js";
 
-test("a charter's owns list reads as typed globs keyed by its domain folder", () => {
-  const result = readDomainDocuments(
-    tree({
-      [CHARTER]: charter(
-        `owns: ["tools/harness/src/kb/**", "docs/agents/domain.md"]`,
-      ),
+vi.mock("./domain-capabilities.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./domain-capabilities.js")>()),
+  readCapability: vi.fn(),
+}));
+vi.mock("./domain-frontmatter.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./domain-frontmatter.js")>()),
+  documentProblems: vi.fn(() => []),
+  entriesOf: vi.fn(),
+  listOf: vi.fn(),
+}));
+vi.mock("./markdown.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./markdown.js")>()),
+  finding: vi.fn(
+    (file: string, line: number, message: string, fix: string) => ({
+      file,
+      line,
+      message,
+      fix,
     }),
+  ),
+}));
+
+beforeEach(() => {
+  vi.clearAllMocks();
+});
+
+const entry = (key: string, line: number): Entry => ({ key, line, text: "" });
+
+/** A document's front matter as the entries parser returns it. */
+const frontMatter = (...entries: Entry[]): Map<string, Entry> =>
+  new Map(entries.map((item) => [item.key, item]));
+
+/** Makes the entries parser read each listed file's front matter; an unlisted file has none. */
+const parsesTo = (byFile: Record<string, Map<string, Entry>>) =>
+  vi.mocked(entriesOf).mockImplementation((file) => byFile[file] ?? null);
+
+test("a charter's owns list is read as a list and keyed by its domain folder", () => {
+  parsesTo({ [CHARTER]: frontMatter(entry("owns", 4)) });
+  vi.mocked(listOf).mockReturnValue([
+    "tools/harness/src/kb/**",
+    "docs/agents/domain.md",
+  ]);
+  const result = readDomainDocuments(tree({ [CHARTER]: "" }));
+  expect(listOf).toHaveBeenCalledWith(
+    CHARTER,
+    entry("owns", 4),
+    expect.any(String),
+    expect.any(Array),
   );
-  expect(result.problems).toEqual([]);
   expect(result.charters).toEqual([
     {
       file: CHARTER,
@@ -28,101 +75,127 @@ test("a charter's owns list reads as typed globs keyed by its domain folder", ()
       owns: ["tools/harness/src/kb/**", "docs/agents/domain.md"],
     },
   ]);
-});
-
-test("a flow list with a trailing comma reads the same as one without, the form Prettier writes", () => {
-  const withComma = readDomainDocuments(
-    tree({ [CHARTER]: charter(`owns: ["a/**", "b.md",]`) }),
-  );
-  const withoutComma = readDomainDocuments(
-    tree({ [CHARTER]: charter(`owns: ["a/**", "b.md"]`) }),
-  );
-  expect(withComma.problems).toEqual([]);
-  expect(withComma.charters).toEqual(withoutComma.charters);
-});
-
-test("a flow list Prettier breaks over several lines, with a trailing comma, reads its items", () => {
-  const broken = charter(`owns:
-  [
-    "tools/harness/src/kb/**",
-    'docs/agents/domain.md',
-    bare/path.md,
-  ]`);
-  const result = readDomainDocuments(tree({ [CHARTER]: broken }));
   expect(result.problems).toEqual([]);
-  expect(result.charters[0]?.owns).toEqual([
-    "tools/harness/src/kb/**",
-    "docs/agents/domain.md",
-    "bare/path.md",
+  expect(readCapability).not.toHaveBeenCalled();
+});
+
+test("a dormant charter whose owns list is empty reads as an empty list, not a problem", () => {
+  parsesTo({ [CHARTER]: frontMatter(entry("owns", 4)) });
+  vi.mocked(listOf).mockReturnValue([]);
+  const result = readDomainDocuments(tree({ [CHARTER]: "" }));
+  expect(result.charters).toEqual([
+    { file: CHARTER, domain: "knowledge", owns: [] },
+  ]);
+  expect(result.problems).toEqual([]);
+});
+
+test("an owns entry that is blank is reported on the owns line, and no charter is kept", () => {
+  parsesTo({ [CHARTER]: frontMatter(entry("owns", 4)) });
+  vi.mocked(listOf).mockReturnValue(["tools/**", " "]);
+  const result = readDomainDocuments(tree({ [CHARTER]: "" }));
+  expect(result.charters).toEqual([]);
+  expect(result.problems).toEqual([
+    expect.objectContaining({
+      file: CHARTER,
+      line: 4,
+      message: "frontmatter owns has an entry that is not a non-empty glob",
+    }),
   ]);
 });
 
-test("a dormant charter may declare an empty owns list", () => {
-  const result = readDomainDocuments(tree({ [CHARTER]: charter("owns: []") }));
-  expect(result.problems).toEqual([]);
-  expect(result.charters[0]?.owns).toEqual([]);
-});
-
-test("a capability list reads as typed records, trailing commas and all", () => {
-  const result = readDomainDocuments(
-    tree({ [CAPABILITIES]: capabilities(ONE_CAPABILITY) }),
-  );
-  expect(result.problems).toEqual([]);
-  expect(result.capabilities).toEqual([
-    {
-      file: CAPABILITIES,
-      domain: "knowledge",
-      id: "kb-check",
-      title: "Knowledge health check",
-      status: "built",
-      flag: { kind: "flag", name: "kb.health" },
-      products: ["kore-local"],
-      items: [2278],
-      environments: new Map([["local", "outcome 12"]]),
-    },
+test("a charter with no owns entry reports it at line 1 and reads no list", () => {
+  parsesTo({ [CHARTER]: frontMatter() });
+  const result = readDomainDocuments(tree({ [CHARTER]: "" }));
+  expect(listOf).not.toHaveBeenCalled();
+  expect(result.charters).toEqual([]);
+  expect(result.problems).toEqual([
+    expect.objectContaining({
+      file: CHARTER,
+      line: 1,
+      message: "frontmatter owns is missing",
+      fix: expect.stringContaining("owns"),
+    }),
   ]);
 });
 
-test("flag none reads with the reason that explains it", () => {
-  const list = capabilities(`capabilities: [
-  {
-    id: kb-links,
-    title: Link checking,
-    status: proven,
-    flag: none,
-    flag-reason: "no-behaviour-change, predates flags",
-    products: [kore-local],
-    items: [],
-    environments: {},
-  },
-]`);
-  const result = readDomainDocuments(tree({ [CAPABILITIES]: list }));
+test("each capability map is read through readCapability with its file, domain and capabilities line", () => {
+  parsesTo({ [CAPABILITIES]: frontMatter(entry("capabilities", 6)) });
+  const first = new Map<string, Flow>([["id", "kb-check"]]);
+  const second = new Map<string, Flow>([["id", "kb-links"]]);
+  const checkRecord = capabilityRecord(CAPABILITIES, "knowledge", "kb-check");
+  const linksRecord = capabilityRecord(CAPABILITIES, "knowledge", "kb-links");
+  vi.mocked(listOf).mockReturnValue([first, second]);
+  vi.mocked(readCapability)
+    .mockReturnValueOnce({ capability: checkRecord, problems: [] })
+    .mockReturnValueOnce({ capability: linksRecord, problems: [] });
+
+  const result = readDomainDocuments(tree({ [CAPABILITIES]: "" }));
+
+  expect(readCapability).toHaveBeenNthCalledWith(
+    1,
+    CAPABILITIES,
+    "knowledge",
+    6,
+    first,
+  );
+  expect(readCapability).toHaveBeenNthCalledWith(
+    2,
+    CAPABILITIES,
+    "knowledge",
+    6,
+    second,
+  );
+  expect(result.capabilities).toEqual([checkRecord, linksRecord]);
   expect(result.problems).toEqual([]);
-  expect(result.capabilities[0]?.flag).toEqual({
-    kind: "none",
-    reason: "no-behaviour-change, predates flags",
+});
+
+test("a capability that readCapability refuses is left out, and its problems are kept", () => {
+  parsesTo({ [CAPABILITIES]: frontMatter(entry("capabilities", 6)) });
+  vi.mocked(listOf).mockReturnValue([new Map<string, Flow>()]);
+  const refusal = finding(
+    CAPABILITIES,
+    6,
+    "status shipped is not on the capability ladder",
+    "use one of decided, contract, built, proven, live",
+  );
+  vi.mocked(readCapability).mockReturnValueOnce({
+    capability: null,
+    problems: [refusal],
   });
-  expect(result.capabilities[0]?.environments.size).toBe(0);
+  const result = readDomainDocuments(tree({ [CAPABILITIES]: "" }));
+  expect(result.capabilities).toEqual([]);
+  expect(result.problems).toEqual([refusal]);
 });
 
-test("a kore-vps environment name is accepted beside local", () => {
-  const list = capabilities(`capabilities: [
-  {
-    id: kb-check,
-    title: Knowledge health check,
-    status: live,
-    flag: kb.health,
-    products: [kore-local],
-    items: [],
-    environments: { local: "outcome 12", kore-vps: "flag.activated 2026-11-29", },
-  },
-]`);
-  const result = readDomainDocuments(tree({ [CAPABILITIES]: list }));
-  expect(result.problems).toEqual([]);
-  expect(result.capabilities[0]?.environments).toEqual(
-    new Map([
-      ["local", "outcome 12"],
-      ["kore-vps", "flag.activated 2026-11-29"],
-    ]),
+test("a capabilities item that is not a map is reported at the capabilities line and never read", () => {
+  parsesTo({ [CAPABILITIES]: frontMatter(entry("capabilities", 6)) });
+  vi.mocked(listOf).mockReturnValue(["kb-check"]);
+  const result = readDomainDocuments(tree({ [CAPABILITIES]: "" }));
+  expect(readCapability).not.toHaveBeenCalled();
+  expect(result.capabilities).toEqual([]);
+  expect(result.problems).toEqual([
+    expect.objectContaining({
+      file: CAPABILITIES,
+      line: 6,
+      message: "frontmatter capabilities has an entry that is not a map",
+    }),
+  ]);
+});
+
+test("a document's usual-field problems are reported with its file", () => {
+  parsesTo({ [CHARTER]: frontMatter(entry("owns", 4)) });
+  vi.mocked(listOf).mockReturnValue([]);
+  const missing = finding(
+    CHARTER,
+    2,
+    "frontmatter status is missing",
+    "write status",
   );
+  vi.mocked(documentProblems).mockReturnValueOnce([missing]);
+  const result = readDomainDocuments(tree({ [CHARTER]: "" }));
+  expect(documentProblems).toHaveBeenCalledWith(
+    CHARTER,
+    frontMatter(entry("owns", 4)),
+  );
+  expect(result.problems).toEqual([missing]);
 });

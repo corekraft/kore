@@ -1,200 +1,135 @@
-// Malformed domain front matter is a problem that names its file and its fix, read through the kb public surface over a fake tree.
-// Docs: docs/domains/context-map.md
+// readDomainDocuments' own problems: a capability id that two files define, the files it reads, and a document with no front matter. Every parser is mocked; each field's problems are tested in that parser's own unit spec (ADR 0098).
+// Docs: docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md
 
-import { expect, test } from "vitest";
-import { readDomainDocuments } from "./index.js";
+import { beforeEach, expect, test, vi } from "vitest";
+import { readCapability } from "./domain-capabilities.js";
+import { readDomainDocuments } from "./domain-documents.js";
+import {
+  documentProblems,
+  entriesOf,
+  listOf,
+  type Entry,
+} from "./domain-frontmatter.js";
+import type { TreeDeps } from "./findings.js";
 import {
   CAPABILITIES,
   CHARTER,
-  ONE_CAPABILITY,
-  capabilities,
-  charter,
+  capabilityRecord,
   tree,
 } from "./domain-fixtures.js";
+import type { Flow } from "./flow-value.js";
+import { finding } from "./markdown.js";
 
-const problemsOf = (docs: Record<string, string>) =>
-  readDomainDocuments(tree(docs)).problems;
-
-test("a charter without owns is a problem naming the file and the fix", () => {
-  expect(problemsOf({ [CHARTER]: charter("") })).toEqual([
-    expect.objectContaining({
-      file: CHARTER,
-      message: expect.stringContaining("owns"),
-      fix: expect.stringContaining("owns"),
+vi.mock("./domain-capabilities.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./domain-capabilities.js")>()),
+  readCapability: vi.fn(),
+}));
+vi.mock("./domain-frontmatter.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./domain-frontmatter.js")>()),
+  documentProblems: vi.fn(() => []),
+  entriesOf: vi.fn(),
+  listOf: vi.fn(),
+}));
+vi.mock("./markdown.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./markdown.js")>()),
+  finding: vi.fn(
+    (file: string, line: number, message: string, fix: string) => ({
+      file,
+      line,
+      message,
+      fix,
     }),
-  ]);
+  ),
+}));
+
+beforeEach(() => {
+  vi.clearAllMocks();
 });
 
-test("owns written as a bare string instead of a list is a problem", () => {
-  expect(
-    problemsOf({ [CHARTER]: charter("owns: tools/harness/src/kb/**") }),
-  ).toEqual([
-    expect.objectContaining({
-      file: CHARTER,
-      message: expect.stringContaining("owns is not a flow list"),
-    }),
-  ]);
-});
+const entry = (key: string, line: number): Entry => ({ key, line, text: "" });
 
-test("an unclosed flow list is a problem, not a silent empty list", () => {
-  expect(problemsOf({ [CHARTER]: charter(`owns: ["a/**", "b.md"`) })).toEqual([
-    expect.objectContaining({
-      file: CHARTER,
-      message: expect.stringContaining("not closed"),
-    }),
-  ]);
-});
+const frontMatter = (...entries: Entry[]): Map<string, Entry> =>
+  new Map(entries.map((item) => [item.key, item]));
 
-test("a list with two commas in a row is a problem, a single trailing comma is not", () => {
-  expect(problemsOf({ [CHARTER]: charter(`owns: ["a/**",, "b.md"]`) })).toEqual(
-    [expect.objectContaining({ file: CHARTER, message: expect.any(String) })],
-  );
-});
-
-test("a double-quoted value with an escape JSON does not know is a problem, not a silent value", () => {
-  expect(problemsOf({ [CHARTER]: charter(`owns: ["a\\q/**"]`) })).toEqual([
-    expect.objectContaining({
-      file: CHARTER,
-      message: expect.stringContaining("invalid double-quoted string"),
-    }),
-  ]);
-});
-
-test("a document without front matter is a problem naming the file", () => {
-  expect(problemsOf({ [CHARTER]: "# Knowledge\n" })).toEqual([
-    expect.objectContaining({
-      file: CHARTER,
-      message: "frontmatter is missing",
-      fix: expect.any(String),
-    }),
-  ]);
-});
-
-test("a capability with an unknown status is a problem that lists the ladder", () => {
-  const list = capabilities(
-    ONE_CAPABILITY.replace("status: built", "status: shipped"),
-  );
-  expect(problemsOf({ [CAPABILITIES]: list })).toEqual([
-    expect.objectContaining({
-      file: CAPABILITIES,
-      message: expect.stringContaining("shipped"),
-      fix: expect.stringContaining("decided"),
-    }),
-  ]);
-});
-
-test("flag none without flag-reason is a problem", () => {
-  const list = capabilities(`capabilities: [
-  {
-    id: kb-links,
-    title: Link checking,
-    status: built,
-    flag: none,
-    products: [kore-local],
-    items: [],
-    environments: {},
-  },
-]`);
-  expect(problemsOf({ [CAPABILITIES]: list })).toEqual([
-    expect.objectContaining({
-      file: CAPABILITIES,
-      message: expect.stringContaining("flag-reason"),
-    }),
-  ]);
-});
-
-test("a flag-reason beside a named flag is a problem, since it only explains a missing flag", () => {
-  const list = capabilities(
-    ONE_CAPABILITY.replace(
-      "flag: kb.health,",
-      "flag: kb.health, flag-reason: none needed,",
-    ),
-  );
-  expect(problemsOf({ [CAPABILITIES]: list })).toEqual([
-    expect.objectContaining({
-      file: CAPABILITIES,
-      message: expect.stringContaining("flag-reason"),
-    }),
-  ]);
-});
-
-test("a capability with an unknown key is a problem naming the key", () => {
-  const list = capabilities(
-    ONE_CAPABILITY.replace("items: [2278,],", "items: [2278,], colour: red,"),
-  );
-  expect(problemsOf({ [CAPABILITIES]: list })).toEqual([
-    expect.objectContaining({
-      file: CAPABILITIES,
-      message: expect.stringContaining("colour"),
-    }),
-  ]);
-});
-
-test("items that are not issue numbers are a problem", () => {
-  const list = capabilities(
-    ONE_CAPABILITY.replace("items: [2278,]", "items: [a2278]"),
-  );
-  expect(problemsOf({ [CAPABILITIES]: list })).toEqual([
-    expect.objectContaining({
-      file: CAPABILITIES,
-      message: expect.stringContaining("items"),
-    }),
-  ]);
-});
-
-test("an environment with an empty evidence string or a malformed name is a problem", () => {
-  const empty = capabilities(ONE_CAPABILITY.replace(`"outcome 12"`, `""`));
-  const badName = capabilities(ONE_CAPABILITY.replace("local: ", "Local: "));
-  expect(problemsOf({ [CAPABILITIES]: empty })).toEqual([
-    expect.objectContaining({
-      file: CAPABILITIES,
-      message: expect.stringContaining("environments"),
-    }),
-  ]);
-  expect(problemsOf({ [CAPABILITIES]: badName })).toEqual([
-    expect.objectContaining({
-      file: CAPABILITIES,
-      message: expect.stringContaining("Local"),
-    }),
-  ]);
-});
-
-test("a capability id that another domain already uses is a problem on the later file", () => {
+test("a capability id another domain already uses is a problem on the later file, and both records are kept", () => {
   const other = "docs/domains/telemetry/CAPABILITIES.md";
-  const result = readDomainDocuments(
-    tree({
-      [CAPABILITIES]: capabilities(ONE_CAPABILITY),
-      [other]: capabilities(ONE_CAPABILITY),
-    }),
+  vi.mocked(entriesOf).mockImplementation((file) =>
+    file === CAPABILITIES || file === other
+      ? frontMatter(entry("capabilities", 6))
+      : null,
   );
-  expect(result.capabilities).toHaveLength(2);
+  vi.mocked(listOf).mockReturnValue([new Map<string, Flow>()]);
+  vi.mocked(readCapability).mockImplementation((file, domain) => ({
+    capability: capabilityRecord(file, domain, "kb-check"),
+    problems: [],
+  }));
+
+  const result = readDomainDocuments(tree({ [CAPABILITIES]: "", [other]: "" }));
+
+  expect(result.capabilities.map((record) => record.file)).toEqual([
+    CAPABILITIES,
+    other,
+  ]);
   expect(result.problems).toEqual([
-    expect.objectContaining({
+    {
       file: other,
-      message: expect.stringContaining("kb-check"),
-    }),
+      line: 6,
+      message:
+        "capability kb-check is already defined in docs/domains/knowledge/CAPABILITIES.md",
+      fix: "give each capability an id no other domain uses",
+    },
   ]);
 });
 
-test("a flow map that repeats a key is a problem", () => {
-  const list = capabilities(
-    ONE_CAPABILITY.replace("items: [2278,],", "items: [2278,], items: [],"),
-  );
-  expect(problemsOf({ [CAPABILITIES]: list })).toEqual([
-    expect.objectContaining({
-      file: CAPABILITIES,
-      message: expect.stringContaining("items"),
-    }),
+test("only charter and capability list files are read, in path order", () => {
+  const deps: TreeDeps = {
+    files: () => [
+      "docs/domains/knowledge/decisions/0001-x.md",
+      CHARTER,
+      "docs/domains/context-map.md",
+      "docs/domains/knowledge/GLOSSARY.md",
+      CAPABILITIES,
+    ],
+    read: () => "",
+  };
+  vi.mocked(entriesOf).mockReturnValue(null);
+  readDomainDocuments(deps);
+  expect(vi.mocked(entriesOf).mock.calls.map(([file]) => file)).toEqual([
+    CAPABILITIES,
+    CHARTER,
   ]);
 });
 
-test("files outside a charter and a capability list in a domain folder are not read", () => {
-  const result = readDomainDocuments(
-    tree({
-      "docs/domains/context-map.md": charter("owns: nope"),
-      "docs/domains/knowledge/GLOSSARY.md": charter("owns: nope"),
-      "docs/domains/knowledge/decisions/0001-x.md": charter("owns: nope"),
-    }),
+test("a document the tree cannot read is skipped, and no other file is held back by it", () => {
+  const deps: TreeDeps = {
+    files: () => [CHARTER, CAPABILITIES],
+    read: (path) => (path === CHARTER ? null : ""),
+  };
+  vi.mocked(entriesOf).mockReturnValue(null);
+  readDomainDocuments(deps);
+  expect(vi.mocked(entriesOf).mock.calls.map(([file]) => file)).toEqual([
+    CAPABILITIES,
+  ]);
+});
+
+test("a document with no front matter reports that problem and nothing else is read from it", () => {
+  const missing = finding(
+    CHARTER,
+    1,
+    "frontmatter is missing",
+    "start the file with a front matter block",
   );
-  expect(result).toEqual({ charters: [], capabilities: [], problems: [] });
+  vi.mocked(entriesOf).mockImplementation((file, _text, problems) => {
+    problems.push(missing);
+    return null;
+  });
+  const result = readDomainDocuments(tree({ [CHARTER]: "# Knowledge\n" }));
+  expect(result).toEqual({
+    charters: [],
+    capabilities: [],
+    problems: [missing],
+  });
+  expect(listOf).not.toHaveBeenCalled();
+  expect(documentProblems).not.toHaveBeenCalled();
+  expect(readCapability).not.toHaveBeenCalled();
 });

@@ -17,6 +17,11 @@ test("a trailing comma after the last item is allowed in a list and in a map", (
   expect(parseFlow(`{ local: "x", }`)).toEqual(new Map([["local", "x"]]));
 });
 
+test("a double comma between two items is refused, and a single trailing comma is not", () => {
+  expect(parseFlow(`["a/**", 'b.md',]`)).toEqual(["a/**", "b.md"]);
+  expect(() => parseFlow(`["a/**",, "b.md"]`)).toThrow("expected a value");
+});
+
 test("an empty list and an empty map parse, a lone comma does not", () => {
   expect(parseFlow("[]")).toEqual([]);
   expect(parseFlow("{}")).toEqual(new Map());

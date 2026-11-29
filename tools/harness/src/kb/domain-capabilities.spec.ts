@@ -120,6 +120,24 @@ test("environments is a map from a lowercase name to non-empty evidence", () => 
   ]);
 });
 
+test("a hyphenated environment name such as kore-vps is accepted beside local", () => {
+  const result = read(
+    fields({
+      environments: new Map([
+        ["local", "outcome 12"],
+        ["kore-vps", "flag.activated 2026-11-29"],
+      ]),
+    }),
+  );
+  expect(result.problems).toEqual([]);
+  expect(result.capability?.environments).toEqual(
+    new Map([
+      ["local", "outcome 12"],
+      ["kore-vps", "flag.activated 2026-11-29"],
+    ]),
+  );
+});
+
 test("a missing field and an unknown key are each reported, and no record is built", () => {
   const map = fields();
   map.delete("title");

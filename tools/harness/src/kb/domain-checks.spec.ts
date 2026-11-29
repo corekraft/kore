@@ -1,42 +1,24 @@
-// The domain-checks entry point runs no checks yet, so kb-check reports exactly what it reported before the domain documents existed.
-// Docs: docs/domains/context-map.md
+// The domain-checks entry point with no check registered: it reports nothing and reads no domain document (ADR 0098).
+// Docs: docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md
 
-import { expect, test } from "vitest";
-import { findings } from "./index.js";
-import {
-  CAPABILITIES,
-  CHARTER,
-  ONE_CAPABILITY,
-  capabilities,
-  charter,
-  tree,
-} from "./domain-fixtures.js";
+import { beforeEach, expect, test, vi } from "vitest";
+import { domainFindings } from "./domain-checks.js";
+import { readDomainDocuments } from "./domain-documents.js";
+import type { TreeDeps } from "./findings.js";
 
-const BASE = {
-  "docs/index.md": "",
-  "docs/domains/context-map.md": "# Context map\n",
-};
+vi.mock("./domain-documents.js", () => ({
+  readDomainDocuments: vi.fn(),
+}));
 
-test("a malformed charter and capability list add no kb-check finding yet", () => {
-  const withBroken = findings(
-    tree({
-      ...BASE,
-      [CHARTER]: charter("owns: nope"),
-      [CAPABILITIES]: capabilities(
-        ONE_CAPABILITY.replace("status: built", "status: shipped"),
-      ),
-    }),
-  );
-  expect(withBroken).toEqual(findings(tree(BASE)));
+beforeEach(() => {
+  vi.clearAllMocks();
 });
 
-test("a valid charter and capability list add no kb-check finding either", () => {
-  const withValid = findings(
-    tree({
-      ...BASE,
-      [CHARTER]: charter(`owns: ["tools/harness/src/kb/**"]`),
-      [CAPABILITIES]: capabilities(ONE_CAPABILITY),
-    }),
-  );
-  expect(withValid).toEqual(findings(tree(BASE)));
+test("with no domain check registered, the domain findings are empty and no domain document is read", () => {
+  const deps: TreeDeps = {
+    files: () => ["docs/domains/knowledge/CHARTER.md"],
+    read: () => "",
+  };
+  expect(domainFindings(deps)).toEqual([]);
+  expect(readDomainDocuments).not.toHaveBeenCalled();
 });
