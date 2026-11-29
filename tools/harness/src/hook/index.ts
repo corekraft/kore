@@ -15,6 +15,10 @@ export {
 // The secret-path pattern: the decision router reuses it as a guard library entry (ADR 0120, ADR 0091).
 export { SECRET_PATH } from "./guard-secrets.js";
 export { HC_AUDIT, HC_LAUNCH_AUDIT } from "./guard-corpus-hc.js";
+export {
+  EVIDENCE_STATUS_ALLOWED,
+  EVIDENCE_STATUS_AUDIT,
+} from "./guard-corpus-evidence.js";
 import { feedback } from "./feedback.js";
 import { guard } from "./guard.js";
 import { hookCommand } from "./io.js";
