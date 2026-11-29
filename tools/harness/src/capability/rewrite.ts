@@ -1,7 +1,7 @@
 // Rewrites the status token of each named capability in a CAPABILITIES.md's front matter, and nothing else. The flow list is walked token by token, so a key named status inside another map, the rest of the front matter and the body are never touched (ADR 0193, #2281).
 // Docs: docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md
 
-import type { CapabilityRung } from "../flow/index.js";
+import type { CapabilityStatus } from "../kb/index.js";
 
 type Kind = "open" | "close" | "colon" | "comma" | "value";
 
@@ -128,7 +128,7 @@ function listStart(text: string): number {
 /** The status token of a capability map, replaced when its id is named; the same quoting, a new rung. */
 function replacementFor(
   frame: Frame,
-  statuses: ReadonlyMap<string, CapabilityRung>,
+  statuses: ReadonlyMap<string, CapabilityStatus>,
 ): Replacement | undefined {
   const id = frame.values.get("id");
   const status = frame.values.get("status");
@@ -175,7 +175,7 @@ function feedMap(map: Frame, token: Token, stack: Frame[]): void {
 /** Every replacement the walk finds in the capabilities list, in text order. */
 function replacementsOf(
   tokens: readonly Token[],
-  statuses: ReadonlyMap<string, CapabilityRung>,
+  statuses: ReadonlyMap<string, CapabilityStatus>,
 ): Replacement[] {
   const found: Replacement[] = [];
   const stack: Frame[] = [];
@@ -212,7 +212,7 @@ function replacementsOf(
 /** The text with each named capability's status token replaced; every other byte is kept. */
 export function rewriteStatuses(
   text: string,
-  statuses: ReadonlyMap<string, CapabilityRung>,
+  statuses: ReadonlyMap<string, CapabilityStatus>,
 ): string {
   const start = listStart(text);
   if (statuses.size === 0 || start === -1) {

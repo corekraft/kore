@@ -1,13 +1,13 @@
 // The capability status run: it reads each CAPABILITIES.md, gathers the evidence, and computes each status. Read-only by default; --write rewrites only the status tokens that differ; --check fails on any difference. Any problem refuses every mode and writes nothing (ADR 0193, AGENTS.md read-only by default, #2281).
 // Docs: docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md
 
-import type { CapabilityRung } from "../flow/index.js";
 import {
   readDomainDocuments,
+  type CapabilityStatus,
   type Finding,
   type TreeDeps,
 } from "../kb/index.js";
-import type { FileSystem } from "../runtime/index.js";
+import type { Clock, FileSystem } from "../runtime/index.js";
 import { gatherFacts, type EvidenceSource } from "./gather.js";
 import { planStatuses } from "./plan.js";
 import { rewriteStatuses } from "./rewrite.js";
@@ -20,6 +20,8 @@ export interface StatusDeps {
   fs: FileSystem;
   tree: TreeDeps;
   source: EvidenceSource;
+  /** The as-of time the rungs are computed at: now. */
+  clock: Clock;
 }
 
 /** One capability: where it is, the status its file holds, the status its evidence gives, and whether they differ. */
@@ -28,8 +30,8 @@ export interface StatusRow {
   domain: string;
   file: string;
   line: number;
-  current: CapabilityRung;
-  computed: CapabilityRung;
+  current: CapabilityStatus;
+  computed: CapabilityStatus;
   changed: boolean;
 }
 
@@ -115,7 +117,12 @@ export async function capabilityStatus(
 ): Promise<StatusResult> {
   const documents = readDomainDocuments(deps.tree);
   const facts = await gatherFacts(documents.capabilities, deps.source);
-  const plan = planStatuses(documents.capabilities, documents.adrs, facts);
+  const plan = planStatuses(
+    documents.capabilities,
+    documents.adrs,
+    facts,
+    deps.clock.now(),
+  );
   const problems = [
     ...documents.problems.filter((problem) =>
       CAPABILITY_FILE.test(problem.file),

@@ -6,6 +6,7 @@ import { readDomainDocuments } from "../kb/index.js";
 import { gatherFacts } from "./gather.js";
 import { capabilityStatus, type StatusDeps } from "./command.js";
 import {
+  AS_OF,
   FACTS,
   FILE,
   OTHER,
@@ -74,7 +75,7 @@ describe("read-only (the default)", () => {
     await capabilityStatus("read-only", deps);
     expect(readDomainDocuments).toHaveBeenCalledWith(deps.tree);
     expect(gatherFacts).toHaveBeenCalledWith([built], deps.source);
-    expect(planStatuses).toHaveBeenCalledWith([built], new Map(), FACTS);
+    expect(planStatuses).toHaveBeenCalledWith([built], new Map(), FACTS, AS_OF);
   });
 });
 

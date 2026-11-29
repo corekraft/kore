@@ -1,7 +1,11 @@
-// The evidence each rung of a capability's ladder rests on, from facts already gathered: which items are closed and how, and which flag facts hold in code and in vps (ADR 0193, ADR 0188).
+// The adapter from a capability's evidence to the facts flow's shared rung function reads: its items by role, its accepted ADRs, and its vps proofs and activations, all as of the time given. The rung itself is flow's capabilityRung (ADR 0193, spec #2157, grilling Q7); this file only shapes the facts (ADR 0188 keeps local evidence out).
 // Docs: docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md
 
-import type { RungEvidence } from "../flow/index.js";
+import type {
+  CapabilityFacts,
+  EnvironmentRecord,
+  LadderItem,
+} from "../flow/index.js";
 import type { Capability } from "../kb/index.js";
 
 /** One item of a capability as the forge reports it, with how it was closed. */
@@ -24,35 +28,70 @@ const DECISION = "shape:decision";
 const CONTRACT = "shape:contract";
 const IMPL = "shape:impl";
 
-/** Every item with the label shipped by a merged pull request, and at least one carries it. */
-function shipped(items: readonly ItemFacts[], label: string): boolean {
-  const named = items.filter((item) => item.labels.includes(label));
-  return named.length > 0 && named.every((item) => item.shippedByMerge);
+/** The environment the vps overlay is: kore-vps (ADR 0188, #2281 Q1). The shared rung function counts only this one above built. */
+const VPS_ENVIRONMENT = "kore-vps";
+
+/** Whether an accepted ADR that the capability lists decides it. */
+function decidedByAcceptedAdr(
+  capability: Capability,
+  adrs: ReadonlyMap<number, string>,
+): boolean {
+  return capability.decidedBy.some((number) => adrs.get(number) === "accepted");
 }
 
 /**
- * Which rungs' evidence holds for one capability. `items` are its items' facts; a flag
- * capability reads its flag facts, and a flag: none capability reads its impl items only
- * and is never proven or live, since it has no flag to prove (ADR 0193, #2281).
+ * Whether the capability is decided: an accepted ADR it lists, or a closed decision item. A capability
+ * with no decided evidence has no rung, so the status command refuses it (#2281).
  */
-export function rungEvidence(
+export function decidedOf(
+  capability: Capability,
+  items: readonly ItemFacts[],
+  adrs: ReadonlyMap<number, string>,
+): boolean {
+  return (
+    decidedByAcceptedAdr(capability, adrs) ||
+    items.some((item) => item.labels.includes(DECISION) && item.closed)
+  );
+}
+
+/**
+ * The items passed by role. A closed decision item is done, and one is enough (#2281); a contract or
+ * implementation item is done only when it shipped by merge. Items with no shape label are left out.
+ */
+function ladderItemsOf(items: readonly ItemFacts[], asOf: Date): LadderItem[] {
+  const ladder: LadderItem[] = [];
+  for (const item of items) {
+    const doneAt = item.shippedByMerge ? asOf : undefined;
+    if (item.labels.includes(DECISION) && item.closed) {
+      ladder.push({ role: "decision", number: item.number, doneAt: asOf });
+    }
+    if (item.labels.includes(CONTRACT)) {
+      ladder.push({ role: "contract", number: item.number, doneAt });
+    }
+    if (item.labels.includes(IMPL)) {
+      ladder.push({ role: "implementation", number: item.number, doneAt });
+    }
+  }
+  return ladder;
+}
+
+/**
+ * The facts the shared rung function reads for one capability, as of the time given. A flag: none
+ * capability has no flag to prove or activate, so it gets no proof and no activation.
+ */
+export function factsOf(
   capability: Capability,
   items: readonly ItemFacts[],
   adrs: ReadonlyMap<number, string>,
   flag: FlagFacts,
-): RungEvidence {
-  const decidedByAdr = capability.decidedBy.some(
-    (number) => adrs.get(number) === "accepted",
-  );
-  const decidedByItem = items.some(
-    (item) => item.labels.includes(DECISION) && item.closed,
-  );
+  asOf: Date,
+): CapabilityFacts {
+  const record: EnvironmentRecord = { environment: VPS_ENVIRONMENT, at: asOf };
   const named = capability.flag.kind === "flag";
   return {
-    decided: decidedByAdr || decidedByItem,
-    contract: shipped(items, CONTRACT),
-    built: named ? flag.declared : shipped(items, IMPL),
-    proven: named && flag.liveRun,
-    live: named && flag.activated,
+    items: ladderItemsOf(items, asOf),
+    acceptedAdrs: decidedByAcceptedAdr(capability, adrs) ? [asOf] : [],
+    proofs: named && flag.liveRun ? [record] : [],
+    activations: named && flag.activated ? [record] : [],
   };
 }

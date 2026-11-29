@@ -1,11 +1,21 @@
 // The field readers of one capability's flow map: each returns its value, or null after reporting the rule the field breaks. readCapability assembles them into the record.
 // Docs: docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md
 
-import { CAPABILITY_RUNGS, type CapabilityRung } from "../flow/index.js";
 import type { CapabilityFlag } from "./domain-capabilities.js";
 import type { Flow } from "./flow-value.js";
 
 export type Report = (message: string, fix: string) => void;
+
+/** The capability ladder, least to most proven (ADR 0193, plan 18 Step 4). */
+export const CAPABILITY_STATUSES = [
+  "decided",
+  "contract",
+  "built",
+  "proven",
+  "live",
+] as const;
+
+export type CapabilityStatus = (typeof CAPABILITY_STATUSES)[number];
 
 const NONE = "none";
 const FLAG_NAME = /^[a-z][a-z0-9.-]*$/;
@@ -75,16 +85,16 @@ export function listOf(
 export function statusOf(
   map: ReadonlyMap<string, Flow>,
   report: Report,
-): CapabilityRung | null {
+): CapabilityStatus | null {
   const value = textOf(map, "status", report);
   if (value === null) {
     return null;
   }
-  const status = CAPABILITY_RUNGS.find((name) => name === value);
+  const status = CAPABILITY_STATUSES.find((name) => name === value);
   if (status === undefined) {
     report(
       `status ${value} is not on the capability ladder`,
-      `use one of ${CAPABILITY_RUNGS.join(", ")}`,
+      `use one of ${CAPABILITY_STATUSES.join(", ")}`,
     );
   }
   return status ?? null;

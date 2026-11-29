@@ -1,21 +1,26 @@
-// The evidence each rung of a capability's ladder rests on, read from its decision, contract, implementation and flag facts (ADR 0193, #2281).
+// The adapter from a capability's evidence to the facts the shared rung function reads: its items by role, its accepted ADRs, and its vps proofs and activations, all as of the time given (ADR 0098: pure, so nothing is mocked).
 // Docs: docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md
 
 import { describe, expect, it } from "vitest";
 import type { Capability } from "../kb/index.js";
-import { rungEvidence, type FlagFacts, type ItemFacts } from "./evidence.js";
+import {
+  decidedOf,
+  factsOf,
+  type FlagFacts,
+  type ItemFacts,
+} from "./evidence.js";
 
+const ADRS: ReadonlyMap<number, string> = new Map([
+  [193, "accepted"],
+  [190, "proposed"],
+]);
+const AS_OF = new Date("2026-11-29T00:00:00Z");
 const NO_FLAG: FlagFacts = {
   declared: false,
   liveRun: false,
   activated: false,
 };
-const ADRS: ReadonlyMap<number, string> = new Map([
-  [193, "accepted"],
-  [190, "superseded"],
-]);
 
-/** A capability guarded by the named flag, deciding nothing yet unless the test says so. */
 function capability(overrides: Partial<Capability> = {}): Capability {
   return {
     file: "docs/domains/knowledge/CAPABILITIES.md",
@@ -33,138 +38,93 @@ function capability(overrides: Partial<Capability> = {}): Capability {
   };
 }
 
-const item = (
+function item(
   number: number,
   labels: string[],
-  facts: Partial<Omit<ItemFacts, "number" | "labels">> = {},
-): ItemFacts => ({
-  number,
-  labels,
-  closed: false,
-  shippedByMerge: false,
-  ...facts,
-});
+  closed: boolean,
+  shippedByMerge = false,
+): ItemFacts {
+  return { number, labels, closed, shippedByMerge };
+}
 
-describe("decided", () => {
-  it("is evidenced by an accepted ADR the capability names, and not by a superseded one", () => {
-    expect(
-      rungEvidence(capability({ decidedBy: [193] }), [], ADRS, NO_FLAG).decided,
-    ).toBe(true);
-    expect(
-      rungEvidence(capability({ decidedBy: [190] }), [], ADRS, NO_FLAG).decided,
-    ).toBe(false);
+describe("decidedOf", () => {
+  it("is decided by an accepted ADR the capability lists, and not by one it does not", () => {
+    expect(decidedOf(capability({ decidedBy: [193] }), [], ADRS)).toBe(true);
+    expect(decidedOf(capability({ decidedBy: [190] }), [], ADRS)).toBe(false);
+    expect(decidedOf(capability({ decidedBy: [] }), [], ADRS)).toBe(false);
   });
 
-  it("is evidenced by a closed decision item, and not by an open one", () => {
-    const closed = item(2200, ["shape:decision"], { closed: true });
-    const open = item(2201, ["shape:decision"]);
-    expect(
-      rungEvidence(capability({ items: [2200] }), [closed], ADRS, NO_FLAG)
-        .decided,
-    ).toBe(true);
-    expect(
-      rungEvidence(capability({ items: [2201] }), [open], ADRS, NO_FLAG)
-        .decided,
-    ).toBe(false);
-  });
-
-  it("is not evidenced by a closed item that is not a decision", () => {
-    const impl = item(2202, ["shape:impl"], {
-      closed: true,
-      shippedByMerge: true,
-    });
-    expect(
-      rungEvidence(capability({ items: [2202] }), [impl], ADRS, NO_FLAG)
-        .decided,
-    ).toBe(false);
+  it("is decided by a closed decision item, and not by an open one", () => {
+    const closed = item(2201, ["shape:decision"], true);
+    const open = item(2202, ["shape:decision"], false);
+    expect(decidedOf(capability(), [closed], ADRS)).toBe(true);
+    expect(decidedOf(capability(), [open], ADRS)).toBe(false);
   });
 });
 
-describe("contract", () => {
-  it("holds when every shape:contract item shipped by a merged pull request, and there is at least one", () => {
-    const contract = item(2210, ["shape:contract"], {
-      closed: true,
-      shippedByMerge: true,
-    });
-    const open = item(2211, ["shape:contract"]);
-    const decision = item(2212, ["shape:decision"], { closed: true });
+describe("factsOf", () => {
+  it("passes the as-of time as the accept time of a decided-by ADR, and nothing otherwise", () => {
     expect(
-      rungEvidence(
-        capability({ items: [2210, 2212] }),
-        [contract, decision],
-        ADRS,
-        NO_FLAG,
-      ).contract,
-    ).toBe(true);
+      factsOf(capability({ decidedBy: [193] }), [], ADRS, NO_FLAG, AS_OF)
+        .acceptedAdrs,
+    ).toEqual([AS_OF]);
     expect(
-      rungEvidence(
-        capability({ items: [2210, 2211] }),
-        [contract, open],
-        ADRS,
-        NO_FLAG,
-      ).contract,
-    ).toBe(false);
-    expect(
-      rungEvidence(capability({ items: [2212] }), [decision], ADRS, NO_FLAG)
-        .contract,
-    ).toBe(false);
+      factsOf(capability({ decidedBy: [190] }), [], ADRS, NO_FLAG, AS_OF)
+        .acceptedAdrs,
+    ).toEqual([]);
   });
 
-  it("does not hold for a contract item closed without a merged pull request", () => {
-    const notPlanned = item(2213, ["shape:contract"], { closed: true });
-    expect(
-      rungEvidence(capability({ items: [2213] }), [notPlanned], ADRS, NO_FLAG)
-        .contract,
-    ).toBe(false);
+  it("passes a closed decision item as done, and leaves an open one out", () => {
+    const items = [
+      item(2201, ["shape:decision"], true),
+      item(2202, ["shape:decision"], false),
+    ];
+    expect(factsOf(capability(), items, ADRS, NO_FLAG, AS_OF).items).toEqual([
+      { role: "decision", number: 2201, doneAt: AS_OF },
+    ]);
+  });
+
+  it("passes a contract item as done only when it shipped by merge", () => {
+    const items = [
+      item(2210, ["shape:contract"], true, true),
+      item(2211, ["shape:contract"], true, false),
+    ];
+    expect(factsOf(capability(), items, ADRS, NO_FLAG, AS_OF).items).toEqual([
+      { role: "contract", number: 2210, doneAt: AS_OF },
+      { role: "contract", number: 2211, doneAt: undefined },
+    ]);
+  });
+
+  it("passes an implementation item the same way, and ignores an item with no shape label", () => {
+    const items = [
+      item(2220, ["shape:impl"], true, true),
+      item(2221, ["shape:impl"], false, false),
+      item(2222, ["bug"], true, true),
+    ];
+    expect(factsOf(capability(), items, ADRS, NO_FLAG, AS_OF).items).toEqual([
+      { role: "implementation", number: 2220, doneAt: AS_OF },
+      { role: "implementation", number: 2221, doneAt: undefined },
+    ]);
   });
 });
 
-describe("built", () => {
-  it("holds for a flag capability whose flag is declared in code, whatever its items are", () => {
+describe("factsOf for the flag", () => {
+  it("passes a vps live run as a kore-vps proof for a flag capability", () => {
     expect(
-      rungEvidence(
-        capability({ flag: { kind: "flag", name: "kb.health" } }),
-        [],
-        ADRS,
-        { ...NO_FLAG, declared: true },
-      ).built,
-    ).toBe(true);
-    expect(
-      rungEvidence(
-        capability({ flag: { kind: "flag", name: "kb.health" } }),
-        [],
-        ADRS,
-        NO_FLAG,
-      ).built,
-    ).toBe(false);
+      factsOf(capability(), [], ADRS, { ...NO_FLAG, liveRun: true }, AS_OF)
+        .proofs,
+    ).toEqual([{ environment: "kore-vps", at: AS_OF }]);
+    expect(factsOf(capability(), [], ADRS, NO_FLAG, AS_OF).proofs).toEqual([]);
   });
 
-  it("holds for a flag: none capability only when every shape:impl item shipped by a merged pull request, with at least one", () => {
-    const none = capability({
-      flag: { kind: "none", reason: "no-behaviour-change" },
-    });
-    const shipped = item(2220, ["shape:impl"], {
-      closed: true,
-      shippedByMerge: true,
-    });
-    const open = item(2221, ["shape:impl"]);
+  it("passes an activation in vps as a kore-vps activation for a flag capability", () => {
     expect(
-      rungEvidence({ ...none, items: [2220] }, [shipped], ADRS, NO_FLAG).built,
-    ).toBe(true);
-    expect(
-      rungEvidence(
-        { ...none, items: [2220, 2221] },
-        [shipped, open],
-        ADRS,
-        NO_FLAG,
-      ).built,
-    ).toBe(false);
-    expect(rungEvidence({ ...none, items: [] }, [], ADRS, NO_FLAG).built).toBe(
-      false,
-    );
+      factsOf(capability(), [], ADRS, { ...NO_FLAG, activated: true }, AS_OF)
+        .activations,
+    ).toEqual([{ environment: "kore-vps", at: AS_OF }]);
   });
 
-  it("does not take a flag: none capability's declared or activated facts, since it has no flag", () => {
+  it("gives a flag: none capability no proof and no activation, whatever the flag facts say", () => {
     const none = capability({
       flag: { kind: "none", reason: "no-behaviour-change" },
     });
@@ -173,21 +133,8 @@ describe("built", () => {
       liveRun: true,
       activated: true,
     };
-    const evidence = rungEvidence(none, [], ADRS, everything);
-    expect(evidence.built).toBe(false);
-    expect(evidence.proven).toBe(false);
-    expect(evidence.live).toBe(false);
-  });
-});
-
-describe("proven and live", () => {
-  it("come from a flag's live run and activation in vps, each on its own", () => {
-    const flag = capability();
-    expect(
-      rungEvidence(flag, [], ADRS, { ...NO_FLAG, liveRun: true }),
-    ).toMatchObject({ proven: true, live: false });
-    expect(
-      rungEvidence(flag, [], ADRS, { ...NO_FLAG, activated: true }),
-    ).toMatchObject({ proven: false, live: true });
+    const facts = factsOf(none, [], ADRS, everything, AS_OF);
+    expect(facts.proofs).toEqual([]);
+    expect(facts.activations).toEqual([]);
   });
 });

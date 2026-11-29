@@ -16,7 +16,6 @@ describe("flow barrel", () => {
   it("exposes exactly the runtime names the domain publishes", () => {
     expect(Object.keys(flow).sort()).toEqual(
       [
-        "CAPABILITY_RUNGS",
         "CATEGORY_REQUIRED_FROM",
         "DEFAULT_COST",
         "DEFAULT_RETRO_HISTORY",

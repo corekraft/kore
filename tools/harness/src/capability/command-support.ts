@@ -13,6 +13,7 @@ import type { StatusDeps } from "./command.js";
 export const FILE = "docs/domains/knowledge/CAPABILITIES.md";
 export const OTHER = "docs/domains/platform/CAPABILITIES.md";
 export const ROOT = "/repo";
+export const AS_OF = new Date("2026-11-29T00:00:00Z");
 export const FACTS: GatheredFacts = { items: new Map(), flags: new Map() };
 
 export function capability(
@@ -57,6 +58,7 @@ export function depsWith(fs: ReturnType<typeof filesystem>): StatusDeps {
     fs: fs as unknown as FileSystem,
     tree: { files: () => [], read: () => null },
     source: {} as EvidenceSource,
+    clock: { now: () => AS_OF, sleep: () => Promise.resolve() },
   };
 }
 

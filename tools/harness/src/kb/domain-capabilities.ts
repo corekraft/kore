@@ -1,8 +1,9 @@
 // One capability in a domain's CAPABILITIES.md: its flow map read into a typed record, with a problem for each field that is missing or malformed.
 // Docs: docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md
 
-import { CAPABILITY_RUNGS, type CapabilityRung } from "../flow/index.js";
 import {
+  CAPABILITY_STATUSES,
+  type CapabilityStatus,
   decidedByOf,
   environmentsOf,
   flagOf,
@@ -15,10 +16,7 @@ import {
 import type { Flow } from "./flow-value.js";
 import { finding, type Finding } from "./markdown.js";
 
-/** The capability ladder, least to most proven (ADR 0193, plan 18 Step 4). */
-export const CAPABILITY_STATUSES = CAPABILITY_RUNGS;
-
-export type CapabilityStatus = CapabilityRung;
+export { CAPABILITY_STATUSES, type CapabilityStatus };
 
 /** The flag that guards a capability, or the reason it has none. */
 export type CapabilityFlag =

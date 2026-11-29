@@ -9,12 +9,6 @@ export {
   type Toil,
 } from "./report.js";
 export { GUARD_METRICS, flowMetricNames } from "./metric-names.js";
-export {
-  CAPABILITY_RUNGS,
-  capabilityRung,
-  type CapabilityRung,
-  type RungEvidence,
-} from "./capability-rung.js";
 export { DEFAULT_COST } from "./cost.js";
 export { promptStepOf, type PromptStep } from "./writer-prices.js";
 export {

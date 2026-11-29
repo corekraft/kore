@@ -81,6 +81,7 @@ describe("mode", () => {
       fs: deps.fs,
       tree: { tree: true },
       source: { source: true },
+      clock: deps.clock,
     });
     expect(repositoryTree).toHaveBeenCalledWith(deps.runner, deps.fs, "/repo");
     expect(evidenceSource).toHaveBeenCalledWith(

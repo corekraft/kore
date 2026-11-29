@@ -110,17 +110,21 @@ decisions on the issue and from the repository:
   evidenced is not written with a rung. Every mode refuses the run with exit 1
   and writes nothing, naming the capability. A capability enters a
   `CAPABILITIES.md` only once it is decided.
-- **The ladder reads the highest rung whose evidence holds.** `decided` is the
-  gate. A rung does not need the rungs below it, so a flag declared in code is
-  `built` whether or not a contract was recorded for it. The rung function is
-  `capabilityRung` in the flow domain; measure's ladder (#2156) consumes it, and
-  the status command defines it because measure's computation is not on main
-  (spec #2157).
-- **`built` for each kind of flag.** A flag capability is built when its flag is
-  declared in `infra/catalog/flags.yaml`, the manifest that declares the flags in
-  code. A `flag: none` capability is built when it has at least one `shape:impl`
-  item and every such item is closed as completed by a merged pull request. Its
-  `proven` and `live` never come from a flag, since it has none.
+- **The ladder reads the highest rung whose evidence holds, through one rung
+  function.** The rung function is `capabilityRung` in `flow/ladder-rungs.ts`
+  (#2379). The status command and measure's ladder (#2156) both read it, so the
+  file and the ladder never disagree (spec #2157, grilling Q7). `decided` is the
+  gate the status command checks before it asks for a rung. The command shapes
+  its evidence for that function in `capability/evidence.ts`: one closed
+  `shape:decision` item is enough, and an accepted `decided-by` ADR counts as
+  accepted as of now.
+- **`built` for each kind of flag.** A `flag: none` capability is built when it
+  has at least one `shape:impl` item and every such item is closed as completed
+  by a merged pull request. A flag capability's `built` is the shared function's
+  rule on its `shape:impl` items, so the declared-flag rule the advisor set
+  (`infra/catalog/flags.yaml`) is not applied yet. The shared function cannot
+  express it; the gap is listed for measure's lane in PR #2374. A flag
+  capability's `proven` and `live` read its own flag's live run and activation.
 - **`contract` follows the same rule as `built` for `flag: none`.** Its items
   labelled `shape:contract`, at least one, all closed as completed by a merged
   pull request. This is the status command's rule, not one the advisor decided.

@@ -105,6 +105,7 @@ async function run(context: CommandContext): Promise<number> {
     fs: deps.fs,
     tree,
     source,
+    clock: deps.clock,
   });
   const print = (text: string): void =>
     code === 0 ? deps.stdout(text) : deps.stderr(text);
