@@ -26,7 +26,7 @@ owns:
     "docs/vision.html",
     "docs/decisions/**",
     "docs/domains/context-map.md",
-    "infra/plans/**"
+    "infra/plans/**",
   ]
 ---
 
@@ -359,7 +359,9 @@ Admission policy and the Kore CLI file no requests yet.
 The `platform` owner holds the repository's root files. It has no lane, no
 label, no capabilities and no glossary of its own. Its owned files are the
 `owns:` list in this file's front matter, in the same form a charter uses, and
-the ownership check (#2279) counts it as a charter.
+the ownership check (#2279) counts it as a charter. The list is a YAML flow
+sequence, and Prettier ends it with a trailing comma, as it will every
+charter's; the front-matter parser (#2278) reads it.
 
 - **Why here and not a platform charter:** a `docs/domains/platform/` folder
   would look like a domain with no capabilities, glossary or decisions, and
