@@ -31,14 +31,18 @@ export type LeadReport = LeadProposal | { readonly error: string };
 
 /** A running topic lane's terminal, named as `~/lanes/relaunch.sh` names a lane's. */
 const TOPIC_TERMINAL = /^lane-(plan18-.+)$/;
+/** A running product lane's lead terminal, named the same way. */
+const PRODUCT_TERMINAL = /^lane-(product-.+)$/;
 const HEAD = "Next product lead";
 
-/** The topic lanes (plan18-*) with a live lead terminal. */
-function topicLanesRunning(live: ReadonlySet<string>): string[] {
-  return [...live].flatMap((name) => {
-    const topic = TOPIC_TERMINAL.exec(name)?.[1];
-    return topic === undefined ? [] : [topic];
-  });
+/** The lanes with a live lead terminal whose name matches the pattern: the lane is the pattern's first group. */
+function lanesRunning(live: ReadonlySet<string>, pattern: RegExp): Set<string> {
+  return new Set(
+    [...live].flatMap((name) => {
+      const lane = pattern.exec(name)?.[1];
+      return lane === undefined ? [] : [lane];
+    }),
+  );
 }
 
 /** Whether a lane's Herdr space is saved: its file under the home directory names an id. */
@@ -94,12 +98,13 @@ async function leadOf(
     spaces: new Set(saved.filter((s) => s.ok).map((s) => s.lane)),
     load: deps.hostLoad?.oneMinute() ?? Number.POSITIVE_INFINITY,
     topics: new Map(
-      topicLanesRunning(live).map((topic) => [
+      [...lanesRunning(live, TOPIC_TERMINAL)].map((topic) => [
         topic,
         issues.filter((issue) => laneOf(issue.number, issue.labels) === topic)
           .length,
       ]),
     ),
+    productLeads: lanesRunning(live, PRODUCT_TERMINAL),
   };
   return proposeLead(input);
 }
@@ -153,10 +158,18 @@ function stopLine(stop: readonly string[]): string {
   return `Topic lanes to stop: ${terminals}; every item each held is labelled for a product and picked up.`;
 }
 
-/** The next-lead report as text: its one start line, then the topic lanes to stop; or the reason it could not run. */
+function productStopLine(stopLeads: readonly string[]): string {
+  if (stopLeads.length === 0) {
+    return "Product leads to stop: none.";
+  }
+  const terminals = stopLeads.map(leadTerminalOf).join(", ");
+  return `Product leads to stop: ${terminals}; each has no ready work left. A proposal only: nothing is stopped.`;
+}
+
+/** The next-lead report as text: its one start line, the topic lanes to stop, then the product leads to stop; or the reason it could not run. */
 export function renderLead(report: LeadReport): string {
   if ("error" in report) {
     return `${HEAD}: could not run: ${report.error}\n`;
   }
-  return `${startLine(report.start)}\n${stopLine(report.stop)}\n`;
+  return `${startLine(report.start)}\n${stopLine(report.stop)}\n${productStopLine(report.stopLeads)}\n`;
 }

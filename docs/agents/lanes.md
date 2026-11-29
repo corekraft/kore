@@ -172,6 +172,22 @@ wait <pr>`). If no PR exists yet, run `hc wait kore-lanes --timeout 1800` and
   closed, blocked (owner-action or live-proof), or waits on another lane's item,
   send `hc send kore-lanes "<lane>: DONE <summary>"`. The goal is then met.
 
+## Product leads stand only while they have ready work (plan 18 Step 6, #2352)
+
+A product's lead stands only while the product has ready work. `harness lanes
+sync` reads GitHub's open graph once and proposes, read-only, the one product
+lead to start next and each running product lead (the live hc terminal
+`lane-product-<slug>`) whose product has no ready work left, which the
+coordinator stops. The proposal starts and stops nothing.
+
+A researcher, challenger or judge spawned for an item with a `product-<slug>`
+label gets that product's domain documents in its brief: the charter, the
+capabilities and the glossary under `docs/domains/<slug>/`, read through the kb
+records ([ADR 0193](../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md)).
+The spawn finds the item's product from its `--idea`. An item with no product
+label, or a product with no folder such as a cross-domain product, names no
+document. So no standing pane holds a product's expertise; its documents do.
+
 ## Coordinator (kore-lanes)
 
 Each pass, about every 20 minutes or when a lane reports:

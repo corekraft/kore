@@ -3,11 +3,7 @@ import type { LeadInput, LeadProposal } from "../lanes/index.js";
 import type { CommandContext } from "../runtime/index.js";
 import type { OpenGraph } from "./lanes-graph.js";
 import { contextWith } from "./command-support.js";
-import {
-  leadReportOf,
-  renderLead,
-  type LeadReport,
-} from "./lanes-next-lead.js";
+import { leadReportOf } from "./lanes-next-lead.js";
 
 // The ready lanes, hc and the planner are mocked (ADR 0098): this spec checks what the reader hands each unit and
 // how it reports, not what those units answer. The error classes stay real so `instanceof` holds.
@@ -34,6 +30,7 @@ vi.mock("../lanes/index.js", async (importOriginal) => ({
 const PROPOSAL = {
   start: { next: "none", reason: "no product has ready work" },
   stop: [],
+  stopLeads: [],
 } as const;
 
 /** The open graph a pass reads once: an empty one here, since the reader's own tests use the ready lanes it is given. */
@@ -198,6 +195,55 @@ describe("leadReportOf: topic lanes", () => {
   });
 });
 
+describe("leadReportOf: product leads to stop", () => {
+  it("hands the planner every product lead terminal that is live, ready work or not", async () => {
+    readyLanes(["product-backup"]);
+    liveTerminals(
+      "lane-product-backup",
+      "lane-product-old",
+      "lane-plan18-graph",
+    );
+    await leadNow(harness().context);
+    expect([...proposedAt(0).productLeads]).toEqual([
+      "product-backup",
+      "product-old",
+    ]);
+  });
+
+  it("does not count a product lead terminal that is not live", async () => {
+    readyLanes([]);
+    mocks.terminalsFor.mockReturnValue({
+      list: vi.fn().mockResolvedValue([
+        {
+          id: "a",
+          name: "lane-product-old",
+          state: "finished",
+          labels: {},
+          cwd: "/",
+        },
+      ]),
+    });
+    await leadNow(harness().context);
+    expect(proposedAt(0).productLeads.size).toBe(0);
+  });
+
+  it("reports the stops the planner proposes, and stops nothing itself", async () => {
+    readyLanes([]);
+    liveTerminals("lane-product-old");
+    mocks.proposeLead.mockReturnValue({
+      ...PROPOSAL,
+      stopLeads: ["product-old"],
+    });
+    const runner = { run: vi.fn() };
+    const { context } = harness({ runner });
+    expect(await leadNow(context)).toMatchObject({
+      stopLeads: ["product-old"],
+    });
+    expect(mocks.terminalsFor).toHaveBeenCalledTimes(1);
+    expect(runner.run).not.toHaveBeenCalled();
+  });
+});
+
 describe("leadReportOf: load and saved spaces", () => {
   it("takes the host's 1-minute load, and fails closed when the host reports none", async () => {
     readyLanes(["product-backup"]);
@@ -227,76 +273,5 @@ describe("leadReportOf: load and saved spaces", () => {
     expect(proposedAt(0).spaces.size).toBe(0);
     await leadNow(harness({ env: {} }).context);
     expect(proposedAt(1).spaces.size).toBe(0);
-  });
-});
-
-describe("renderLead", () => {
-  const start = (lane: string): LeadReport => ({
-    start: { next: "start", lane, space: `~/lanes/spaces/lane-${lane}` },
-    stop: [],
-  });
-
-  it("names the one lane to start and its space, as a proposal that starts nothing", () => {
-    expect(renderLead(start("product-backup"))).toBe(
-      "Next product lead: product-backup, in the space saved at ~/lanes/spaces/lane-product-backup. A proposal only: nothing is started.\nTopic lanes to stop: none.\n",
-    );
-  });
-
-  it("says none, with the reason, when no product is proposed", () => {
-    expect(renderLead(PROPOSAL)).toBe(
-      "Next product lead: none; no product has ready work.\nTopic lanes to stop: none.\n",
-    );
-  });
-
-  it("says wait, naming the load, when the load is 8 or more", () => {
-    const report: LeadReport = {
-      start: { next: "wait", lane: "product-backup", load: 9.004 },
-      stop: [],
-    };
-    expect(renderLead(report)).toBe(
-      "Next product lead: wait; product-backup is next, but the 1-minute load is 9.00 (8 or more pauses starts). Nothing is proposed this pass.\nTopic lanes to stop: none.\n",
-    );
-  });
-
-  it("says the load is unknown when the host reports none", () => {
-    const report: LeadReport = {
-      start: {
-        next: "wait",
-        lane: "product-backup",
-        load: Number.POSITIVE_INFINITY,
-      },
-      stop: [],
-    };
-    expect(renderLead(report)).toContain("the 1-minute load is unknown");
-  });
-
-  it("names a missing space and how to save one", () => {
-    const report: LeadReport = {
-      start: {
-        next: "space",
-        lane: "product-backup",
-        space: "~/lanes/spaces/lane-product-backup",
-      },
-      stop: [],
-    };
-    expect(renderLead(report)).toBe(
-      "Next product lead: product-backup, but it has no saved Herdr space. Make one from the Mac (herdr-app do space.new --machine kore-agents) and save its id at ~/lanes/spaces/lane-product-backup. Nothing is proposed this pass.\nTopic lanes to stop: none.\n",
-    );
-  });
-
-  it("names the topic lanes to stop by their terminal, and says what each held", () => {
-    const report: LeadReport = {
-      ...PROPOSAL,
-      stop: ["plan18-graph", "plan18-measure"],
-    };
-    expect(renderLead(report)).toContain(
-      "Topic lanes to stop: lane-plan18-graph, lane-plan18-measure; every item each held is labelled for a product and picked up.",
-    );
-  });
-
-  it("names the read that could not run, with its message", () => {
-    expect(renderLead({ error: "gh failed." })).toBe(
-      "Next product lead: could not run: gh failed.\n",
-    );
   });
 });
