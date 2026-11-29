@@ -124,4 +124,25 @@ describe("tier: an undefined role", () => {
     expect(resolveTier).not.toHaveBeenCalled();
     expect(deps.stdout).not.toHaveBeenCalled();
   });
+
+  it("leaves an undefined role that is no factory role to resolveTier's refusal, which names the file to create", async () => {
+    const deps = fakeDeps();
+    const refusal =
+      "Role ghost has no agent definition: .claude/agents/ghost.md was not found in the main checkout /repo. Add it there, then rerun. Nothing was started.";
+    vi.mocked(undefinedRoleError).mockResolvedValue(
+      "Role ghost has no agent definition, so no session starts.",
+    );
+    vi.mocked(resolveTier).mockResolvedValue({ error: refusal });
+
+    const code = await tier(contextOf(deps, { operand: "ghost" }));
+
+    expect(code).toBe(USAGE_ERROR);
+    expect(undefinedRoleError).not.toHaveBeenCalled();
+    expect(fail).toHaveBeenCalledExactlyOnceWith(
+      deps,
+      false,
+      USAGE_ERROR,
+      refusal,
+    );
+  });
 });

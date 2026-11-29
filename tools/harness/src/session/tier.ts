@@ -1,6 +1,7 @@
 import type { CommandContext, CommandHelp } from "../runtime/index.js";
 import { resolveTier, undefinedRoleError } from "./agent-definition.js";
 import { USAGE_ERROR, fail } from "./output.js";
+import { FACTORY_ROLES } from "./role-source.js";
 
 /** `session tier <role>`: the model and effort a spawn launches the role at, read from its definition. Read-only. */
 export async function tier({
@@ -16,8 +17,11 @@ export async function tier({
       "Missing the role: run `session tier <role>`.",
     );
   }
-  // The same refusal spawn gives: a factory role while factory-roles is off names the flag (ADR 0198).
-  const undefinedRole = await undefinedRoleError(deps, operand);
+  // The same refusal spawn gives to a factory role while factory-roles is off, which names the flag (ADR 0198).
+  // Any other role with no definition keeps resolveTier's refusal, which names the file to create.
+  const undefinedRole = FACTORY_ROLES.includes(operand)
+    ? await undefinedRoleError(deps, operand)
+    : undefined;
   if (undefinedRole !== undefined) {
     return fail(deps, json, USAGE_ERROR, undefinedRole);
   }
