@@ -158,7 +158,7 @@ describe("pollSignals owner actions past the page bound (#2481)", () => {
     });
     const result = await t.poll();
     expect(result.ok && result.warnings).toEqual([
-      "gh api issues/events reached back only to 2026-01-05T10:30:00Z after 1000 entries, the most one poll reads (MAX_PAGES in github-gh.ts). What it read is recorded; its entries from 2026-01-04T09:00:00Z to 2026-01-05T10:30:00Z are not.",
+      "gh api issues/events reached back only to 2026-01-05T10:30:00Z after 1000 entries, the most one poll reads (MAX_PAGES in github-gh.ts). What it read is recorded. Its entries from 2026-01-04T09:00:00Z to 2026-01-05T10:30:00Z stay unrecorded under this bound, by design. To record them, raise MAX_PAGES in github-gh.ts and poll once more with --since 2026-01-04T09:00:00Z.",
     ]);
     expect(
       (await t.stored())
