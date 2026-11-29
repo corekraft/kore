@@ -4,6 +4,8 @@ import * as decision from "./decision.js";
 import * as classify from "./classify.js";
 import * as flag from "./flag.js";
 import * as reserved from "./reserved.js";
+import * as issueBlocks from "./issue-blocks.js";
+import * as issueBlocksWrite from "./issue-blocks-write.js";
 
 vi.mock("./decision.js", () => ({
   CATEGORY_NAME: /^x$/,
@@ -39,6 +41,8 @@ describe("the decision barrel", () => {
       "renderVerdict",
       "renderWriterMarker",
       "reservedCategory",
+      "spliceBlocks",
+      "writeIssueBlocks",
     ]);
   });
 
@@ -49,5 +53,7 @@ describe("the decision barrel", () => {
     expect(barrel.reservedCategory).toBe(reserved.reservedCategory);
     expect(barrel.RESERVED_CATEGORIES).toBe(reserved.RESERVED_CATEGORIES);
     expect(barrel.classify).toBe(classify.classify);
+    expect(barrel.spliceBlocks).toBe(issueBlocks.spliceBlocks);
+    expect(barrel.writeIssueBlocks).toBe(issueBlocksWrite.writeIssueBlocks);
   });
 });
