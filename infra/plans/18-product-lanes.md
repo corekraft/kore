@@ -1,6 +1,6 @@
 ---
 status: active
-summary: Proposed, awaiting the owner. Reorganise the factory into one lane per product built on capabilities, competing by computed priority; two-way-door changes merge without the owner and gather outcomes, and only one-way doors reach the owner as researched, challenged briefs; live proofs run on kore-vps, top outcomes first; every pull request carries evidence; each domain carries its own charter, glossary and ADRs.
+summary: Accepted 2026-11-28. Reorganise the factory into one lane per product built on capabilities, competing by computed priority; two-way-door changes merge without the owner and gather outcomes, and only one-way doors reach the owner as researched, challenged briefs; live proofs run on kore-vps, top outcomes first; every pull request carries evidence; each domain carries its own charter, glossary and ADRs.
 last-verified: 2026-11-28
 ---
 
@@ -231,39 +231,101 @@ progress is measured in two parts:
 
 ### Step 2: Decision Pipeline
 
-- [ ] [ADR 0191](../../docs/decisions/0191-product-scope-and-architecture-reach-the-owner-as-researched-challenged-briefs.md)
-      is accepted by the owner.
+Grilled with the owner on 2026-11-28 (record: the plan18-decide pull
+request; refinements in ADR 0191). All of it is harness, agent definitions
+and GitHub: no live run on kore-vps. Its two flags are proven by a recorded
+audit outcome. The order below is the build order; the seed batch runs beside
+the rest once the form and the role definitions merge.
+
+- [x] [ADR 0191](../../docs/decisions/0191-product-scope-and-architecture-reach-the-owner-as-researched-challenged-briefs.md)
+      is accepted by the owner (on the merge of #2130, confirmed 2026-11-28).
 - [ ] A decision brief is a GitHub issue form with required fields: question,
-      options, evidence links, recommendation, reversibility, what it
-      unblocks, the default if agreed. Label `shape:decision`.
+      options, evidence links, recommendation, the four two-way-door tests as
+      checkboxes, what was tried to make it reversible, what it unblocks, the
+      default if agreed and its date. Label `shape:decision`.
 - [ ] `reserved.ts` and `matcher.ts` gain `product-scope` and
-      `architecture`; `decision make` refuses both. Activating that is the
-      owner's act.
-- [ ] One unblock counter, `queue/unblock.ts`, counts transitive dependents
-      once per item. Step 3 reuses it.
-- [ ] A new `decision inbox` harness command renders the open decisions sorted by unblock
-      count, oldest first on ties, and edits the pinned owner-items issue
-      (#1923) in place.
-- [ ] An untagged `approve` or `reject` on a decision issue closes it and
-      notes the issues it unblocks; a tagged one is ignored.
+      `architecture`; `decision make` refuses both. Its pull request opens
+      right after the form, because the owner reviews it (ADR 0120 reserves
+      the list) and until it is active such briefs route as one-way doors.
+- [ ] Two read-only role definitions: a researcher (Haiku, effort high) and a
+      challenger (Sonnet, effort high). The rule is a different model: a
+      researcher escalated to Sonnet gets Haiku challengers. Both post only
+      through a harness command that writes the sender line and records the
+      model; a verdict whose model equals the researcher's is refused. The
+      outside-product challenger is the same definition given the context map
+      and the brief, none of the domain's documents. Before Step 4 lands, both
+      read the root glossary and the ADRs the question touches.
+- [ ] One unblock counter, `queue/unblock.ts`, returns the set of transitive
+      dependents of an item (each once, open items only, cycle-safe), with the
+      directly-ready ones apart. It stops at `edge:hot-file` edges and counts
+      across products. The GitHub blocked-by reader is a separate unit. Step 3
+      reuses it and adds edge kinds and weighting through its input.
+- [ ] The two-way-door test is a check, not the author's claim, behind an off
+      flag. Two layers must both pass: every test ticked and the reserved
+      matcher (used as a library) matching nothing but product scope or
+      architecture; and a challenger verdict of two-way. An unticked test, no
+      verdict, or a verdict from the author's session makes it a one-way door.
+      The advisor and the challenger may escalate, never downgrade. Routes: a
+      non-reserved question goes to the advisor at once (ADR 0120); a reserved
+      one that research makes a two-way door gets a default and a date; the
+      rest never default.
 - [ ] A decision that fails the two-way-door test goes back to the researcher
       first, to find a flag, a split, a staged step or a reversible
       alternative that makes it pass. Only what still fails reaches the owner,
       and its brief says what was tried.
-- [ ] The two-way-door test is a check, not the author's claim. A decision
-      that passes it carries a default and a date and takes the default on
-      silence; one that fails it never defaults.
-- [ ] A digest of defaulted decisions and two-way-door merges, read when the
-      owner chooses, replaces a queue for them.
-- [ ] The challenger runs on a different model before a brief reaches the
-      owner, and its strongest counter-argument is part of the brief.
-- [ ] Seed batch: #2115 first, then kore-vps access for kore-agents, #1485,
-      #1565 and #1594.
+- [ ] The challenger's strongest counter-argument is part of the brief, and
+      a brief reaching the owner has also passed a challenger from outside the
+      product.
+- [ ] The owner's untagged reply on a decision issue, through
+      `ledger/github-owner-actions.ts`: `approve` or `option <X>` closes it
+      and lists the issues it unblocks; `reject` closes it, lists them as
+      affected and sends each direct dependent back to triage for the
+      researcher to re-plan; `hold` makes it a one-way wait; other text is
+      still an answer, read back by the researcher, acted on at once for a
+      two-way door and only after the owner approves the reading for a
+      one-way door. A question pauses the default. A tagged reply is ignored.
+- [ ] A new `decision inbox` harness command, run by the tick on kore-agents,
+      owns two marked blocks in the pinned owner-items issue (#1923): the
+      open decisions (one-way first by unblock count, oldest on ties; then
+      two-way ones with their default dates) and the two-way digest. It
+      refuses when the markers are missing, re-reads after writing, retries
+      once and fails naming the cause. The lane coordinator keeps only its own
+      `lanes-status` block; anything it finds for the owner is filed as a
+      decision. `approve all` on #1923 applies to the decisions listed when
+      it was written.
+- [ ] The two-way digest lists every decision that defaulted and every pull
+      request merged without an owner approval, tagged with its pattern, from
+      the owner's last untagged comment on #1923 (at least 7 days), marking
+      any later overturned or reverted, each linking its evidence (the pull
+      request until Step 7). It keeps to about 50 lines with counts by product
+      and pattern; a read-only `decision two-way-digest --since <date>
+  [--json]` renders any window. It never truncates silently and sends no
+      notification.
+- [ ] A new `decision default` harness command closes each two-way decision
+      whose date passed with no owner reply, after re-checking it against
+      main, and records `decision.defaulted`. A default only closes the
+      decision: it never turns a flag on, merges or runs anything live. An
+      owner reopen counts as a revert. It ships behind an off flag in audit
+      mode, posting "would default"; the period (72 hours) is one constant the
+      owner confirms on activation.
+- [ ] Activation, the owner's act, one flag at a time: the check flag after an
+      audit outcome comparing its verdicts with the challengers', then the
+      default flag after an audit window with at least a few "would default"
+      events. The check and default pull requests say `Refs`, not `Closes`.
+- [ ] Seed batch, briefs only, never named with the unbought domain: #2115
+      first (its eight dependents build now behind off flags against a local
+      S3-compatible stand-in, and only their proofs wait; the backup target
+      before the domain), then kore-vps access for kore-agents (filed first,
+      as a scoped revocable identity the owner creates), #1485, #1565 and
+      #1594. Done when all five are posted and challenged with what was tried;
+      each owner wait is recorded as an open span. A paused item gets its
+      brief, but no build tickets until paused is lifted. Until the default
+      flag is on, no seed brief defaults.
 
 ### Step 3: Dependency-Shaped Work
 
-- [ ] [ADR 0192](../../docs/decisions/0192-work-is-shaped-as-decision-contract-flagged-implementation-live-proof-and-activation.md)
-      is accepted by the owner.
+- [x] [ADR 0192](../../docs/decisions/0192-work-is-shaped-as-decision-contract-flagged-implementation-live-proof-and-activation.md)
+      is accepted by the owner (accepted with #2130's merge).
 - [ ] `bd-sync.py` and the lane protocol are versioned in the repository and
       installed by the `agents` role, instead of living only on kore-agents.
 - [ ] Shape labels (`shape:decision`, `shape:contract`, `shape:impl`,
@@ -331,9 +393,9 @@ verdict code, `write-adr` and four agent definitions hard-code
 
 ### Step 6: Product Lanes Run
 
-- [ ] [ADR 0190](../../docs/decisions/0190-lanes-are-products-built-from-capabilities.md)
+- [x] [ADR 0190](../../docs/decisions/0190-lanes-are-products-built-from-capabilities.md)
       and [ADR 0194](../../docs/decisions/0194-live-proofs-run-on-kore-vps-top-outcomes-first.md)
-      are accepted by the owner.
+      are accepted by the owner (accepted with #2130's merge).
 - [ ] The owner ranks the outcomes and capabilities once; computed priority,
       expedite and standard classes follow from it (see Coordination).
 - [ ] Each product has a standing lead only while it has ready work. Its
@@ -409,10 +471,94 @@ makes evidence the reason a two-way door can merge without the owner.
   bd's events journal stays off; activation is reported for local and kore-vps
   separately.
 
+### Graph and running decisions (2026-11-28, grilling)
+
+Answered for the owner by the graph answerer from this plan, its ADRs and the
+owner's notes; none needed the owner. The full record, with each answer's
+grounding, is the graph grilling record.
+
+- **Order.** Step 3 is phase A and needs no other step's output; Step 6 is
+  phase B and needs the context map and `product-*` labels (Step 4) and the
+  baseline (Step 1). The kore-vps proof path (rehearsal first) needs no other
+  step and starts in phase A. `lanes-ready` builds against a stub of Step 2's
+  unblock counter; whichever lands first builds the real one.
+- **The backup trial gates the relaunch** on its graph and build stage, not
+  on its live proofs: lanes relaunch as products only if the trial meets at
+  least two of chain depth 5 → 3, about 10 parallel items, and live gates
+  3 → 2.
+- **Edge kind follows the blocked ticket's shape:** an edge into a live-proof
+  or activation ticket is needed-to-prove, any other is needed-to-build.
+  `graph-check` fails an implementation blocked by another product's
+  implementation, live proof or owner action; an `edge:hot-file` edge between
+  two implementations of one product is legal.
+- **Contract tests** are owned by the requester, in the integration tier under
+  `contracts/<requester>/` (or render-only for charts and manifests), run by
+  the provider locally as evidence, never a CI gate.
+- **`bd-sync.py` becomes a harness command,** `lanes sync`, placing items by
+  label, with `PROTOCOL.md` moved to `docs/agents/lanes.md`. It runs as a
+  dry-run shadow beside the live script, diffing bd writes, before the
+  cutover, which applies the `agents` role on kore-agents.
+- **The merge queue is the harness's,** serialized through `judge merge`, in
+  computed-priority order; merging main in makes a new head whose evidence is
+  regenerated. GitHub's merge queue would re-run paid CI.
+- **A kore-vps proof clears non-local environments only;** `local` keeps its
+  own recorded local run (owner's machine, never the agents' host).
+- **Proofs leave the live platform** at the first of: a real app's flag on
+  kore-vps, data there that git, GHCR or a backup cannot recreate, or a public
+  name or certificate served from it. The rehearsal k3s is built ahead,
+  behind a flag.
+- **Provisional limits:** at most 6 dark, unproven flags (until Step 1 measures
+  weekly proof capacity, then 1.5 times it) and 4 approved but unlanded pull
+  requests, in audit mode first. Enforcing them is a guardrail mode change,
+  so it goes through `guardrail request` and `guardrail activate` with the
+  owner's approval and the audit data.
+- **The ranking** is a repository file in JSON-compatible YAML: each outcome
+  and capability with a value of 1, 2, 3, 5, 8 or 13 and a time-criticality of
+  normal (×1) or urgent (×2). It is asked once as a decision item in the
+  owner-items inbox, the owner ranks the five outcomes and capabilities
+  inherit their outcome's value unless overridden, and a harness command
+  writes the file only from the owner's untagged reply. It never defaults on
+  silence.
+- **Computed priority** is the sum of value × time-criticality over every
+  ranked outcome or capability an item transitively unblocks, divided by its
+  own size, which is 1 for every ticket. `lanes-ready` sorts by class
+  (expedite, standard), then that score, then unblock count, then age,
+  computed on read and never written to bd; before a ranking exists it falls
+  back to bd priority.
+- **The backup trial** reshapes the backup tickets in place (shapes, `## Files`,
+  splits, #2115's dependents rewired to a stub) after its "before" depth,
+  parallel items and live gates are recorded. They stay in the backup lane;
+  the `plan18-graph` lane owns the tooling and one measurement ticket. The
+  trial's decision goes through Step 2's pipeline.
+- **`graph-check`** fails per feature, and `plan-feature` runs it before any
+  issue is created or edited. Over the whole open graph it runs each sync in
+  report-only mode; unshaped legacy items are reported until Step 4's
+  labelling pass backfills their shapes. Switching that pass to fail is a
+  guardrail mode change.
+- **`proof rehearse <flag>`** runs the flag's unit and integration tests at the
+  head commit and renders it off (byte-identical to main) and on, writing
+  Step 7 evidence. No kore-vps slot without a passing rehearsal at the same
+  head. Flags share a bring-up only if their chains share no file and no edge
+  and their rendered objects (kind, namespace, name) are disjoint.
+- **Resume state** is one `## Resume` comment per issue, written by a harness
+  command, holding the main commit it was checked against. A brief prepared
+  ahead is re-checked against main when it enters the inbox. Work prepared
+  ahead opens no pull request, so it counts toward no limit.
+- **The relaunch** starts leads for products with ready work in
+  computed-priority order, the top outcome's chain and factory first, one per
+  sync pass, each with its own saved Herdr space. A load of 8 only pauses
+  between starts; load that stays high is a capacity item (writers move off
+  kore-agents), never a standing governor. A topic lane stops once every
+  item it held is labelled and picked up by its product.
+- **Live runs:** only the first proof through the kore-vps path, the top
+  outcome's first flag, which carries the AGENTS.md wording change. Everything
+  else in Steps 3 and 6 is developer tooling and merges on local unit proof
+  and evidence; the `agents` role cutover is a kore-agents host change after
+  the shadow diff.
+
 ## Next
 
-**Accepted (2026-11-28).** The owner merged #2130 and accepted ADRs 0190 to
-0195. Each topic was grilled into a spec with tickets for the plan 18 lanes on
+**Accepted (2026-11-28).** The owner merged #2130 and accepted ADRs 0190 to 0195. Each topic was grilled into a spec with tickets for the plan 18 lanes on
 kore-agents: measure (Steps 1 and 7, #2156), graph (Steps 3 and 6, #2154),
 domains (Steps 4 and 5, #2157) and decide (Step 2).
 
