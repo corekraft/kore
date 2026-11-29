@@ -59,6 +59,42 @@ export function hasDeclaration(body: string): boolean {
 }
 
 /**
+ * The Evidence section a body holds, as spliceSection wrote it: from its heading up to the blank
+ * line before the declaration lines, without the blank lines at its end. Its digest is what the
+ * kore/evidence status carries. Undefined when the body has no Evidence section, or no Safety
+ * pattern line to read it before.
+ */
+export function sectionIn(body: string): string | undefined {
+  const lines = body.replace(/\r\n/g, "\n").split("\n");
+  let safety = -1;
+  for (let i = 0; i < lines.length; i++) {
+    if (SAFETY.test(lines[i] ?? "")) {
+      safety = i;
+    }
+  }
+  if (safety < 0) {
+    return undefined;
+  }
+  let start = safety;
+  while (start > 0 && DECLARATION.test(lines[start - 1] ?? "")) {
+    start--;
+  }
+  const at = lines.slice(0, start).findIndex((line) => EVIDENCE.test(line));
+  if (at < 0) {
+    return undefined;
+  }
+  let end = at + 1;
+  while (end < start && !(lines[end] ?? "").startsWith("## ")) {
+    end++;
+  }
+  const section = lines.slice(at, end);
+  while (section.length > 0 && (section.at(-1) ?? "").trim() === "") {
+    section.pop();
+  }
+  return section.join("\n");
+}
+
+/**
  * The body with the section in it, before its declaration lines, so the Safety pattern
  * line stays last. An earlier Evidence section is replaced, never duplicated. A body with no
  * Safety pattern line is refused: there is no declaration to place the section before.
