@@ -10,6 +10,10 @@ import { slug } from "./markdown.js";
 import { format, run } from "./report.js";
 import { staleDocuments } from "./stale.js";
 
+vi.mock("./flow-value.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./flow-value.js")>()),
+  parseFlow: vi.fn(),
+}));
 vi.mock("./findings.js", () => ({ findings: vi.fn() }));
 vi.mock("./markdown.js", () => ({ slug: vi.fn() }));
 vi.mock("./report.js", () => ({ format: vi.fn(), run: vi.fn() }));
