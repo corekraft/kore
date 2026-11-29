@@ -15,6 +15,7 @@ import type { Command, CommandContext } from "../runtime/index.js";
 import { mergeCommand } from "./judge-merge-commands.js";
 import { QueueError } from "./queue-error.js";
 import { repoName } from "./queue-gh.js";
+import { runFullSuites } from "./queue-merge-full.js";
 import { readMergeQueue } from "./queue-merge-read.js";
 
 const FAILED = 1;
@@ -73,10 +74,27 @@ async function updateBranch(
 }
 
 /**
- * Lands one pull request through judge merge, run in this process with its output captured: its
- * own refusal, which names the pull request, is the error. Nothing here calls gh pr merge.
+ * Lands one pull request: first the full suites on the head the plan read, then judge merge, run in
+ * this process with its output captured, whose own refusal names the pull request and is the error.
+ * Nothing here calls gh pr merge. A pull request the read gave no head is refused, never landed.
  */
-async function land(context: CommandContext, pr: number): Promise<WriteResult> {
+async function land(
+  context: CommandContext,
+  root: string,
+  repo: string,
+  pr: number,
+  head: string | undefined,
+): Promise<WriteResult> {
+  if (head === undefined) {
+    return {
+      ok: false,
+      error: `PR #${pr} is not in this run's read, so it has no planned head to test. Rerun \`harness queue merge\`.`,
+    };
+  }
+  const full = await runFullSuites({ context, root, repo }, pr, head);
+  if (!full.ok) {
+    return full;
+  }
   const printed: string[] = [];
   const code = await mergeCommand.run({
     json: false,
@@ -93,15 +111,19 @@ async function land(context: CommandContext, pr: number): Promise<WriteResult> {
     : { ok: false, error: printed.join("").trim() };
 }
 
-/** The run's two writes, bound to this checkout and repository. */
+/**
+ * The run's two writes, bound to this checkout and repository. Each pull request's head is the one
+ * the plan read, so a land tests exactly the head that was planned.
+ */
 function actionsOf(
   context: CommandContext,
   root: string,
   repo: string,
+  heads: ReadonlyMap<number, string>,
 ): MergeQueueActions {
   return {
     updateBranch: (pr) => updateBranch(context, root, repo, pr),
-    land: (pr) => land(context, pr),
+    land: (pr) => land(context, root, repo, pr, heads.get(pr)),
   };
 }
 
@@ -141,12 +163,14 @@ async function queueMerge(context: CommandContext): Promise<number> {
   const { deps, json, options } = context;
   const root = await deps.root();
   const repo = await repoName(context, root);
-  const plan = planMergeQueue(await readMergeQueue(context, root, repo));
+  const input = await readMergeQueue(context, root, repo);
+  const plan = planMergeQueue(input);
   if (options["dry-run"] === true) {
     deps.stdout(renderPlan(plan, json));
     return 0;
   }
-  const run = await runMergeQueue(plan, actionsOf(context, root, repo));
+  const heads = new Map(input.prs.map((pull) => [pull.number, pull.head]));
+  const run = await runMergeQueue(plan, actionsOf(context, root, repo, heads));
   deps.stdout(renderRun(plan, run, json));
   if (run.failed !== undefined) {
     deps.stderr(
