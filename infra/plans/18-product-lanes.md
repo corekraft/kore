@@ -235,7 +235,7 @@ baseline table needs only the wait functions; `flow constraint` needs both.
       Follow-ups merged: the ready-for-agent search pages past 100 issues
       (#2412, #2407), and only the scheduled poll writes the freshness stamp,
       so session starts elsewhere keep their poll (#2469, #2459); paging the
-      workflow run listing past 200 runs is merged (#2463, #2458). A stale poll window now catches up through `since=` with a 10-page bound (#2489, #2481). #2408
+      workflow run listing past 200 runs is merged (#2463, #2458). A stale poll window now catches up through `since=` with a 10-page bound (#2489, #2481). The owner-action pull request search pages past 200 (#2520, #2518). #2408
       carries `live-proof` for the kore-agents rehearsal.
 - [x] Pure functions `flow/owner-decision-wait.ts`, `flow/slot-wait.ts` and
       `flow/proof-activation.ts`, each reporting resolved and still-open
@@ -559,13 +559,12 @@ the rest once the form and the role definitions merge.
       whole-graph check's report (#2457, #2202). The cutover #2182 is now
       labelled ready-for-human: it is a kore-agents host change the owner
       applies.
-- [ ] Shape labels (`shape:decision`, `shape:contract`, `shape:impl`,
+- [x] Shape labels (`shape:decision`, `shape:contract`, `shape:impl`,
       `shape:live-proof`, `shape:activation`, `shape:dev-tooling`), a
       `## Files` section in every ticket, and `edge:hot-file` on blocked-by
       links that exist only because two tickets share a file. The six shape
       labels, `edge:hot-file` and the `## Files` convention landed in #2322
-      (#2168), and #2154's sub-issues carry them; the other open tickets are not
-      yet backfilled; the backfill of the other open tickets is #2353.
+      (#2168), and #2154's sub-issues carry them; the other open tickets were backfilled (#2515, #2353), with the exemptions recorded in `docs/agents/shape-backfill-2026-11-29.md`.
 - [x] A new `queue lanes-ready` harness command (per lane) sorts ready items by priority,
       then unblock count, then age, without rewriting bd priorities. Built in
       #2361 (#2207): it places items by `lanes sync`'s lane rule and reads the
@@ -635,7 +634,7 @@ No step here needs a live run; every check runs locally.
       item or argues for a permanent "never" goes to the owner, in one batched
       brief. Moving owned code between two merged charters is architecture.
       One charter ticket per domain, 24 with the dormant ones (#2287 to #2302,
-      #2332 to #2339). Charters merged so far: App flags (#2497, #2289) and App release pipeline (#2501, #2288). The batched owner brief is #2306.
+      #2332 to #2339). Charters merged so far: App flags (#2497, #2289), App release pipeline (#2501, #2288), Database change safety (#2507, #2291) and Mesh and network security (#2510, #2302). The batched owner brief is #2306.
 - [x] `CAPABILITIES.md` front matter is JSON-compatible YAML: a
       `capabilities:` list of `id` (unique across domains), `title`, `status`
       (`decided`, `contract`, `built`, `proven`, `live`), `flag` (or `none`
@@ -687,11 +686,11 @@ links and run one at a time; a conflicting move pull request is regenerated
 from main by its script, never rebased by hand, and lands through
 `harness judge merge` until the merge queue exists.
 
-- [ ] **Expand, first:** a script turns every code header that links an ADR
+- [x] **Expand, first:** a script turns every code header that links an ADR
       into `// ADR: NNNN`, and the kb upward-link finding resolves the number
       in either folder and fails on an unknown one. `Docs:` and `Plan:` keep
       paths. kb-check resolves a bare `ADR: NNNN` code marker in either folder
-      (#2394, #2309); the code headers were converted to `// ADR: NNNN` (#2479, #2310).
+      (#2394, #2309); converting the code headers to `// ADR: NNNN` runs in five batches under #2310, declared expand-contract by the decision on #2310: all five merged: `tools/harness` (#2479), `tools/kore/src/platform` (#2503), `tools/kore/src/config` (#2504), `tools/kore/integration` (#2513) and the rest of `tools/kore/src` (#2516).
 - [ ] **Expand:** the harness, `write-adr`, the flag verdict code and the agent
       definitions find ADR `NNNN` by number in `docs/decisions/` or
       `docs/domains/*/decisions/`, and a command prints an ADR's path from its
@@ -760,7 +759,7 @@ from main by its script, never rebased by hand, and lands through
 - [ ] Working ahead and resume state, as in Coordination. `plan resume` is
       #2231, and the inbox re-check of a brief prepared ahead #2232.
 - [ ] The lanes relaunch as product lanes from the context map, staggered.
-      `lanes sync` proposing the next product lead is #2234, and the relaunch
+      `lanes sync` proposing the next product lead merged (#2511, #2234), and the relaunch
       #2235.
 
 ### Step 7: Evidence on Every Pull Request
@@ -804,7 +803,7 @@ that needs no kore-vps run. The owner's only touch is the last item.
       are run at the merge base with `--test` (#2362, #2195); the profile
       choice and the Diagram part or its stated skip merged (#2380, #2197);
       the end-to-end integration test merged (#2460, #2201); the contract
-      render merged (#2491, #2198); live-proof Proof #2199 remains.
+      render merged (#2491, #2198); the live-proof Proof part merged (#2519, #2199).
 - [x] `pr open` runs `pr evidence` after the first push, and `pr check`
       reports missing or stale evidence after every push, as a warning while
       in audit. Pull requests open before the tool lands are not backfilled.
