@@ -102,7 +102,7 @@
         "name": "service-listener-sets",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"],
-        "requires": ["platform-shared-gateway"]
+        "requires": ["platform-shared-gateway", "platform-hostname-ownership"]
       },
       {
         "name": "external-gateway",
