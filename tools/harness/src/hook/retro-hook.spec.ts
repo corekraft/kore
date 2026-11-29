@@ -29,11 +29,16 @@ import { agentSection, sessionRoles, skillNames } from "./retro-agents.js";
 import { defaultDirs, readTranscripts } from "./retro-transcripts.js";
 import "./retro-hook.js";
 
+// Factories, not importOriginal: that loads the real module into this file's budget (#2563).
+// GuardrailError, MarkerError and CommandError are stand-ins, as the other error classes are (#2545).
+vi.mock("../runtime/index.js", () => ({
+  CommandError: class extends Error {},
+}));
 vi.mock("./io.js", () => ({ hookCommand: vi.fn() }));
 vi.mock("../plan/index.js", () => ({ readPlans: vi.fn() }));
-vi.mock("../guardrail/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../guardrail/index.js")>()),
+vi.mock("../guardrail/index.js", () => ({
   auditRuleNames: vi.fn(),
+  GuardrailError: class extends Error {},
   readInventory: vi.fn(),
 }));
 vi.mock("./retro-transcripts.js", () => ({
@@ -45,9 +50,9 @@ vi.mock("./retro-agents.js", () => ({
   sessionRoles: vi.fn(),
   skillNames: vi.fn(),
 }));
-vi.mock("./retro-scan.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./retro-scan.js")>()),
+vi.mock("./retro-scan.js", () => ({
   lastRetrospective: vi.fn(),
+  MarkerError: class extends Error {},
   markerInstant: vi.fn(),
   recordScanFigures: vi.fn(),
   scan: vi.fn(),
