@@ -4,6 +4,7 @@
 // the layout does not allow, naming the line that breaks it.
 
 import { ProductsError } from "./error.js";
+import { cellsOf, markedBlock, type MarkedLine } from "./markup.js";
 
 export const PRODUCT_KINDS = [
   "domain",
@@ -22,69 +23,13 @@ export interface ProductRow {
   items: number[];
 }
 
-const BEGIN = "<!-- products:begin -->";
-const END = "<!-- products:end -->";
 const HEADER = ["Slug", "Kind", "Name", "Items"];
 const SLUG = /^[a-z][a-z0-9-]*$/;
 const ITEMS = /^#\d+(, #\d+)*$/;
 const RULE_CELL = /^:?-+:?$/;
 
-/** The one line of the text that is exactly `marker`, as a 0-based index; undefined when it is absent. */
-function markerLine(
-  lines: readonly string[],
-  marker: string,
-): number | undefined {
-  const found = lines.flatMap((line, index) =>
-    line.trim() === marker ? [index] : [],
-  );
-  if (found.length > 1) {
-    throw new ProductsError(
-      `${marker} appears ${found.length} times; each marker appears once in the context map.`,
-    );
-  }
-  return found[0];
-}
-
-/** A table row's cells between its outer pipes, or undefined when the line is not a table row. */
-function cellsOf(line: string): string[] | undefined {
-  const trimmed = line.trim();
-  if (!trimmed.startsWith("|") || !trimmed.endsWith("|")) {
-    return undefined;
-  }
-  return trimmed
-    .slice(1, -1)
-    .split("|")
-    .map((cell) => cell.trim());
-}
-
-/** The table's lines between the markers, each with its 1-based line number in the file. */
-function bodyOf(text: string): { line: number; text: string }[] {
-  const lines = text.split("\n").map((line) => line.replace(/\r$/, ""));
-  const begin = markerLine(lines, BEGIN);
-  const end = markerLine(lines, END);
-  if (begin === undefined) {
-    throw new ProductsError(
-      "docs/domains/context-map.md has no <!-- products:begin --> line; the product table must sit between the products:begin and products:end markers.",
-    );
-  }
-  if (end === undefined) {
-    throw new ProductsError(
-      "docs/domains/context-map.md has no <!-- products:end --> line; the product table must sit between the products:begin and products:end markers.",
-    );
-  }
-  if (end < begin) {
-    throw new ProductsError(
-      "<!-- products:end --> comes before <!-- products:begin -->; the product table sits between them.",
-    );
-  }
-  return lines
-    .slice(begin + 1, end)
-    .map((line, index) => ({ line: begin + 2 + index, text: line }))
-    .filter((entry) => entry.text.trim() !== "");
-}
-
 /** Checks the header and the rule line under it; the data rows follow. */
-function checkHeading(body: { line: number; text: string }[]): void {
+function checkHeading(body: MarkedLine[]): void {
   const header = body[0] === undefined ? undefined : cellsOf(body[0].text);
   if (header === undefined || header.join("|") !== HEADER.join("|")) {
     throw new ProductsError(
@@ -100,7 +45,7 @@ function checkHeading(body: { line: number; text: string }[]): void {
 }
 
 /** Reads one data row's fields, refusing a value the layout does not allow. */
-function fieldsOf(entry: { line: number; text: string }): ProductRow {
+function fieldsOf(entry: MarkedLine): ProductRow {
   const cells = cellsOf(entry.text);
   if (cells === undefined) {
     throw new ProductsError(
@@ -157,7 +102,7 @@ function fieldsOf(entry: { line: number; text: string }): ProductRow {
  * table. Every refusal names the line it found.
  */
 export function parseProductTable(text: string): ProductRow[] {
-  const body = bodyOf(text);
+  const body = markedBlock(text, "products", "product table");
   checkHeading(body);
   const rows = body.slice(2).map(fieldsOf);
   if (rows.length === 0) {

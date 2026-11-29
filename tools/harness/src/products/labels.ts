@@ -19,19 +19,22 @@ export interface ProductRepoState {
   issues: OpenIssue[];
 }
 
+/** The command a refusal from these reads tells the user to rerun; `products check` names its own. */
+const APPLY = "products apply";
+
 /** The `name` of each object in a gh JSON array, or a refusal naming what was being read. */
-function namesOf(stdout: string, what: string): string[] {
-  const parsed = parseArray(stdout, what);
+function namesOf(stdout: string, what: string, command = APPLY): string[] {
+  const parsed = parseArray(stdout, what, command);
   return parsed.map((item) => {
     const name = (item as { name?: unknown }).name;
     if (typeof name !== "string") {
-      throw unreadable(what);
+      throw unreadable(what, command);
     }
     return name;
   });
 }
 
-function parseArray(stdout: string, what: string): unknown[] {
+function parseArray(stdout: string, what: string, command = APPLY): unknown[] {
   try {
     const value: unknown = JSON.parse(stdout);
     if (Array.isArray(value)) {
@@ -40,12 +43,12 @@ function parseArray(stdout: string, what: string): unknown[] {
   } catch {
     // Reported below, with the same message as a value that is not an array.
   }
-  throw unreadable(what);
+  throw unreadable(what, command);
 }
 
-function unreadable(what: string): ProductsError {
+function unreadable(what: string, command = APPLY): ProductsError {
   return new ProductsError(
-    `gh returned unreadable output for the ${what}; rerun products apply.`,
+    `gh returned unreadable output for the ${what}; rerun ${command}.`,
   );
 }
 
@@ -86,6 +89,22 @@ export async function readProductState(
     "gh label list failed",
   );
   const labelNames = namesOf(labels.stdout, "repository labels");
+  return {
+    labels: labelNames,
+    issues: await readOpenIssues(runner, root, repo, APPLY),
+  };
+}
+
+/**
+ * Reads the repository's open issues with their label names, in one read. `command` is the
+ * command a refusal tells the user to rerun, so each command's messages name themselves.
+ */
+export async function readOpenIssues(
+  runner: Runner,
+  root: string,
+  repo: string,
+  command: string,
+): Promise<OpenIssue[]> {
   const issues = await gh(
     runner,
     root,
@@ -102,24 +121,25 @@ export async function readProductState(
       "number,labels",
     ],
     "gh issue list failed",
+    `Check gh auth status, then rerun ${command} with the same flags.`,
   );
-  const listed = parseArray(issues.stdout, "open issues");
+  const listed = parseArray(issues.stdout, "open issues", command);
   if (listed.length >= LIST_LIMIT) {
     throw new ProductsError(
-      `gh listed ${LIST_LIMIT} open issues, the most one read takes, so some may be missing; no label is changed. Page the list before running products apply again.`,
+      `gh listed ${LIST_LIMIT} open issues, the most one read takes, so some may be missing; no label is changed. Page the list before running ${command} again.`,
     );
   }
-  return { labels: labelNames, issues: listed.map((item) => issueOf(item)) };
+  return listed.map((item) => issueOf(item, command));
 }
 
-function issueOf(item: unknown): OpenIssue {
+function issueOf(item: unknown, command: string): OpenIssue {
   const issue = item as { number?: unknown; labels?: unknown };
   if (typeof issue.number !== "number" || !Array.isArray(issue.labels)) {
-    throw unreadable("open issues");
+    throw unreadable("open issues", command);
   }
   return {
     number: issue.number,
-    labels: namesOf(JSON.stringify(issue.labels), "open issues"),
+    labels: namesOf(JSON.stringify(issue.labels), "open issues", command),
   };
 }
 

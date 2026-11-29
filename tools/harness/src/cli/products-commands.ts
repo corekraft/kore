@@ -1,7 +1,8 @@
-// `products apply`: gives each open issue in the product table one product-<slug>
-// label (plan 18 Step 4, ADR 0193, #2283). The table, the planner and the gh calls
-// live in the products domain; this file reads the flags, prints the plan and maps
-// a refusal to exit 1.
+// The products domain's commands (plan 18 Step 4, ADR 0193). `products apply` gives each
+// open issue in the product table one product-<slug> label (#2283); `products check`
+// audits that every open issue carries exactly one (#2284). The table, the planner, the
+// audit and the gh calls live in the products domain; these files read the flags, print
+// the result and map a refusal to exit 1.
 
 import { join } from "node:path";
 import {
@@ -13,22 +14,12 @@ import {
   type LabelPlan,
 } from "../products/index.js";
 import type { Command, CommandContext } from "../runtime/index.js";
+import { checkCommand } from "./products-check-command.js";
 import { applyHelp } from "./products-help.js";
+import { guardRefusals, repoOf } from "./products-support.js";
 
-const FAILED = 1;
 const CONTEXT_MAP = "docs/domains/context-map.md";
 const OVERRIDE = /^#?(\d+)=([a-z][a-z0-9-]*)$/;
-
-/** The repository the labels live in, named by the flag and never defaulted. */
-function repoOf(options: CommandContext["options"]): string {
-  const value = options["repo"];
-  if (typeof value !== "string" || value.trim() === "") {
-    throw new ProductsError(
-      "Missing --repo: product labels change a repository's labels and issues, so it is named explicitly, never by default. Rerun with --repo <owner/name>.",
-    );
-  }
-  return value.trim();
-}
 
 /** The corrections the --override flags name, each once: issue number to product slug. */
 function overridesOf(values: readonly string[]): Map<number, string> {
@@ -80,7 +71,10 @@ function linesOf(plan: LabelPlan, dryRun: boolean): string[] {
 /** Reads the table and the repository, plans the labels, applies them unless it is a dry run, and prints the plan. */
 async function runApply(context: CommandContext): Promise<number> {
   const { deps, json, options } = context;
-  const repo = repoOf(options);
+  const repo = repoOf(
+    options,
+    "product labels change a repository's labels and issues, so it is named explicitly, never by default.",
+  );
   const overrides = overridesOf(context.lists?.["override"] ?? []);
   const dryRun = options["dry-run"] === true;
   const root = await deps.root();
@@ -107,31 +101,14 @@ async function runApply(context: CommandContext): Promise<number> {
   return 0;
 }
 
-/** Reports a refusal this command names, with its fix, and exits 1; anything else is a bug and propagates. */
-async function guardedApply(context: CommandContext): Promise<number> {
-  try {
-    return await runApply(context);
-  } catch (error) {
-    if (!(error instanceof ProductsError)) {
-      throw error;
-    }
-    const { deps, json } = context;
-    deps.stderr(
-      json
-        ? `${JSON.stringify({ error: error.message })}\n`
-        : `${error.message}\n`,
-    );
-    return FAILED;
-  }
-}
-
-/** The products domain's commands: its one command, `products apply`. */
+/** The products domain's commands: `products apply` (labels) and `products check` (the audit). */
 export const productCommands = {
   apply: {
     summary:
       "give each open issue in the product table one product-<slug> label; --dry-run prints the changes without making them",
     options: { "dry-run": "boolean", repo: "string", override: "list" },
     help: applyHelp,
-    run: guardedApply,
+    run: (context: CommandContext) => guardRefusals(context, runApply),
   },
+  check: checkCommand,
 } satisfies Record<string, Command>;
