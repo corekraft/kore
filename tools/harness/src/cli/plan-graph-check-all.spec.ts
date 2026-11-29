@@ -1,6 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { parseBrief } from "../decision/index.js";
-import { modeOf, readInventory, type Inventory } from "../guardrail/index.js";
+import {
+  GuardrailError,
+  modeOf,
+  readInventory,
+  type Inventory,
+} from "../guardrail/index.js";
 import {
   buildWorkGraph,
   checkGraph,
@@ -136,6 +141,16 @@ describe("plan graph-check --all: the issues it reads", () => {
     await run().exit();
     expect(buildWorkGraph).toHaveBeenCalledWith(ISSUES);
     expect(checkGraph).toHaveBeenCalledWith(GRAPH, ISSUES, parseBrief);
+  });
+
+  it("refuses an unreadable inventory, naming it, before any GitHub read", async () => {
+    vi.mocked(readInventory).mockRejectedValue(
+      new GuardrailError(
+        ".claude/guardrails.yaml is missing, so no guard rule has a declared mode.",
+      ),
+    );
+    await expect(run().exit()).rejects.toThrow(/guardrails\.yaml is missing/);
+    expect(issuesOf).not.toHaveBeenCalled();
   });
 
   it("reads the mode from the whole-graph rule in the inventory at the repository root", async () => {

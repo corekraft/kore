@@ -61,6 +61,14 @@ describe("parseInventory: a valid inventory", () => {
   });
 });
 
+describe("parseInventory: a report rule", () => {
+  it("rejects a deny list on a report rule, naming the report kind", () => {
+    expect(() =>
+      parseInventory(text(entry({ kind: "report", deny: ["Bash(x:*)"] }))),
+    ).toThrow(/does not fit its kind "report"/);
+  });
+});
+
 describe("parseInventory: rejected inventories", () => {
   it("rejects a blank note", () => {
     expect(() => parseInventory(text(entry({ note: " " })))).toThrow(/note/);
@@ -91,7 +99,6 @@ describe("parseInventory: rejected inventories", () => {
       ),
     ).toThrow(/does not fit its kind/);
   });
-
   it.each([
     ["an empty deny list", entry({ deny: [] }), /deny/],
     ["a pattern that is not a permission rule", entry({ deny: ["x"] }), /deny/],
