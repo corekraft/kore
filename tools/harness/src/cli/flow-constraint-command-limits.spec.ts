@@ -8,6 +8,7 @@ import {
   OWNER_EVENTS,
   SHARES,
   SINCE,
+  WIP,
   contextOf,
   ledgerWith,
   ownerConstraint,
@@ -90,6 +91,7 @@ describe("flow constraint: --json gives the same figures (#2166)", () => {
       largest: { wait: "owner-decision", totalSeconds: 10800 },
       prWait: IDLE_PR,
       limits: LIMITS,
+      wip: WIP,
       sendBacksPerMergedChange: SHARES.sendBacksPerMergedChange,
       hostPressure: SHARES.hostPressure,
       skippedLines: 0,
@@ -126,7 +128,7 @@ describe("flow constraint: the flow limits (#2167)", () => {
     ]);
     const { context, stdout } = contextOf({ since: SINCE });
     expect(await run(context)).toBe(0);
-    expect(limitLines).toHaveBeenCalledWith(LIMITS);
+    expect(limitLines).toHaveBeenCalledWith(LIMITS, WIP);
     expect(stdout).toHaveBeenCalledWith(
       [
         "Flow constraint as of 2026-11-01T04:00:00.000Z, covering 2026-11-01T00:00:00.000Z to 2026-11-01T04:00:00.000Z",

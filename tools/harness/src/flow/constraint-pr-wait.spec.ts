@@ -15,7 +15,10 @@ vi.mock("./owner-decision-wait.js", () => ({ ownerDecisionWaits: vi.fn() }));
 vi.mock("./slot-wait.js", () => ({ slotWaits: vi.fn() }));
 vi.mock("./pr-wait.js", () => ({ prWaitOf: vi.fn() }));
 vi.mock("./proof-activation.js", () => ({ proofActivationWaits: vi.fn() }));
-vi.mock("./flow-limits.js", () => ({ flowLimitsOf: vi.fn() }));
+vi.mock("./flow-limits.js", () => ({
+  flowLimitsOf: vi.fn(),
+  wipGroupsOf: vi.fn(),
+}));
 vi.mock("./constraint-shares.js", () => ({ constraintSharesOf: vi.fn() }));
 
 const HOUR = 3_600_000;

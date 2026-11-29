@@ -7,6 +7,7 @@ import type {
   HoursPercentiles,
   PrWait,
   WaitRow,
+  WipGroups,
 } from "../flow/index.js";
 import type { LedgerEvent } from "../ledger/index.js";
 import { contextWith, fakeLedger } from "./command-support.js";
@@ -26,6 +27,27 @@ export const LIMITS: FlowLimits = {
   darkUnprovenFlags: { count: 0, limit: 6, binds: false, flags: [] },
   proofCapacity: { proofsInWindow: 0, perWeek: null },
   provisional: true,
+};
+
+/** The work in progress per product and per shape stage every constraint carries in these specs: one product open, one implementation pull request open. */
+export const WIP: WipGroups = {
+  products: [
+    {
+      group: "product-factory",
+      basis: "product",
+      open: 1,
+      limit: 2,
+      binds: false,
+    },
+  ],
+  stages: [
+    { stage: "decision", open: 0 },
+    { stage: "contract", open: 0 },
+    { stage: "implementation", open: 1 },
+    { stage: "live proof", open: 0 },
+    { stage: "activation", open: 0 },
+  ],
+  unstaged: 0,
 };
 
 const NONE: HoursPercentiles = {
@@ -129,6 +151,7 @@ export function ownerConstraint(): Constraint {
     rows: [owner, slot],
     largest: owner,
     limits: LIMITS,
+    wip: WIP,
     ...SHARES,
     prWait: IDLE_PR,
   };
@@ -162,6 +185,7 @@ export function proofConstraint(): Constraint {
     rows: [owner, slot, kore, local],
     largest: local,
     limits: LIMITS,
+    wip: WIP,
     ...SHARES,
     prWait: IDLE_PR,
   };

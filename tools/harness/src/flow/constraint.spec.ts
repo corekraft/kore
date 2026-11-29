@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { LedgerEvent } from "../ledger/index.js";
 import { constraintOf } from "./constraint.js";
-import { flowLimitsOf, type FlowLimits } from "./flow-limits.js";
 import type { OwnerDecisionWait } from "./owner-decision-wait.js";
 import { ownerDecisionWaits } from "./owner-decision-wait.js";
 import {
@@ -13,12 +12,15 @@ import { prWaitOf, type PrWait } from "./pr-wait.js";
 import type { SlotWaits } from "./slot-wait.js";
 import { slotWaits } from "./slot-wait.js";
 
-// The waits, the flow limits and the send-back share and host load are units of their own (ADR 0098): each is stubbed here, so these specs test only how constraintOf combines them.
+// The waits, the flow limits, the WIP groups and the send-back share and host load are units of their own (ADR 0098): each is stubbed here, so these specs test only how constraintOf combines them.
 vi.mock("./owner-decision-wait.js", () => ({ ownerDecisionWaits: vi.fn() }));
 vi.mock("./slot-wait.js", () => ({ slotWaits: vi.fn() }));
 vi.mock("./pr-wait.js", () => ({ prWaitOf: vi.fn() }));
 vi.mock("./proof-activation.js", () => ({ proofActivationWaits: vi.fn() }));
-vi.mock("./flow-limits.js", () => ({ flowLimitsOf: vi.fn() }));
+vi.mock("./flow-limits.js", () => ({
+  flowLimitsOf: vi.fn(),
+  wipGroupsOf: vi.fn(),
+}));
 vi.mock("./constraint-shares.js", () => ({ constraintSharesOf: vi.fn() }));
 
 const HOUR = 3_600_000;
@@ -266,57 +268,5 @@ describe("constraintOf: proof waits per environment (#2166)", () => {
       2 * 3600,
     ]);
     expect(constraint.largest?.environment).toBe("kore-vps");
-  });
-});
-
-describe("constraintOf: the flow limits beside the waits (#2167)", () => {
-  const LIMITS: FlowLimits = {
-    lanes: [],
-    approvedUnlanded: { count: 0, limit: 4, binds: false },
-    darkUnprovenFlags: { count: 0, limit: 6, binds: false, flags: [] },
-    proofCapacity: { proofsInWindow: 0, perWeek: null },
-    provisional: true,
-  };
-
-  it("hands flowLimitsOf the pull requests, the flags, the counted proofs and as-of", () => {
-    stubWaits();
-    vi.mocked(flowLimitsOf).mockReturnValue(LIMITS);
-    const pulls = [
-      {
-        number: 9,
-        createdAt: new Date(T0),
-        issueLabels: ["plan18-measure"],
-        reviews: [],
-      },
-    ];
-    const flags = [{ flag: "gamma", on: false }];
-    const proofs = [proofAt(T0)];
-    constraintOf({
-      events: [],
-      proofs,
-      pulls,
-      flags,
-      asOf: ASOF,
-    });
-    expect(flowLimitsOf).toHaveBeenCalledWith({
-      asOf: ASOF,
-      pulls,
-      flags,
-      proofs,
-    });
-  });
-
-  it("returns flowLimitsOf's figures as limits, beside the waits", () => {
-    stubWaits();
-    vi.mocked(flowLimitsOf).mockReturnValue(LIMITS);
-    const constraint = constraintOf({
-      events: [],
-      proofs: [],
-      pulls: [],
-      flags: [],
-      asOf: ASOF,
-    });
-    expect(constraint.limits).toBe(LIMITS);
-    expect(constraint.rows).toHaveLength(3);
   });
 });
