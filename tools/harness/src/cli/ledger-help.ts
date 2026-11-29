@@ -140,7 +140,7 @@ export const pollGithubHelp: CommandHelp = {
       "The earliest time gh is asked for, as an ISO 8601 UTC time. It bounds only what gh is asked for, since recorded ids decide what is new. Default: the latest recorded GitHub event, and for the outcome signals a day before the latest recorded signal. A record, run or commit listing that reaches its limit fails the poll; for the GitHub records, pass a later --since. The owner's comment and issue-event listings record what they read up to their limit and print a `warning:` line naming the stretch they did not reach, or under --json add it to the payload's warnings list (#2481).",
     repo: "The repository to poll, as owner/name. Default: corekraft/kore. A value that is not owner/name is refused with exit 2.",
     every:
-      "Polls again every this many seconds, a whole number, until the process is stopped (#2408): each poll prints one line, and a failed poll prints `poll failed:` with its reason without stopping the loop. Refused with --json, since the loop prints plain lines. Default: one poll, then exit. One scheduled poller on a shared checkout lets session starts skip their own poll under the poll-schedule flag.",
+      "Polls again every this many seconds, a whole number, until the process is stopped (#2408): each poll prints one line, a `warning:` line follows a poll for each listing it read only in part (#2481), and a failed poll prints `poll failed:` with its reason without stopping the loop. Refused with --json, since the loop prints plain lines. Default: one poll, then exit. One scheduled poller on a shared checkout lets session starts skip their own poll under the poll-schedule flag.",
     ledger:
       "The ledger file to append to, resolved from the working directory. Default: the shared ledger under the main checkout root (.kore/state/ledger.jsonl), where KORE_ROOT overrides the root.",
   },
@@ -153,7 +153,7 @@ export const pollGithubHelp: CommandHelp = {
     {
       command: "harness ledger poll-github --every 300",
       shows:
-        "a poll every five minutes, one line each, until stopped; each poll that succeeds stamps the ledger",
+        "a poll every five minutes, one line each, until stopped, where a `warning:` line follows a poll for each listing it read only in part; each poll that succeeds stamps the ledger",
     },
   ],
   exits: [
