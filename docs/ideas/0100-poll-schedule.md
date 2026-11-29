@@ -7,6 +7,19 @@ safety-pattern: feature-flagged
 date: 2026-11-29
 issue: 2408
 parent: #2156
+outcome: confirmed
 ---
 
 # Idea 0100: poll-schedule: one scheduled GitHub poll on kore-agents instead of one per session start
+
+## Outcome
+
+- Result: confirmed
+- Kind: verification
+- Source: live-run
+- Flag: poll-schedule
+- Environment: local
+- Evidence: kore-agents rehearsal 2026-11-29 18:44-19:08 UTC on a throwaway worktree copy (KORE_ROOT, flag on only in the copy), real hooks and real GitHub polls: https://github.com/corekraft/kore/issues/2408#issuecomment-7261056088
+- Recorded: 2026-11-29
+
+With poll-schedule on and the --every 300 loop running, 4 session starts made 0 GitHub polls (flag off: 3 polls for 4 starts); the one-shot poll exited 0 and the loop polls stamped the ledger (first stamp at 170 s); about 46 CPU s per poll; the REST quota stayed healthy (4729/5000 after); events still recorded (issue.ready, owner.action, ci.main, pr.opened); a one-shot poll writes no stamp, so the Mac keeps its per-session poll.
