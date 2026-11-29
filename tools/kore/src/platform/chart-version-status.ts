@@ -7,7 +7,7 @@ import {
 import type { Runner } from "../runtime/index.js";
 import { errorMessage } from "./probe.js";
 
-// Docs: docs/decisions/0150-platform-releases-reach-vps-by-a-recorded-rollout-and-roll-back-by-revert.md
+// ADR: 0150
 
 /** Every chart row's name starts with this, so a caller can tell the audit rows from component rows. */
 export const chartVersionRowPrefix = "chart:";
