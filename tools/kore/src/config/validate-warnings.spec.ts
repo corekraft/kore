@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0056-platform-image-inventory.md (audit before enforce)
+// ADR: 0056 (audit before enforce)
 import { beforeEach, expect, test, vi } from "vitest";
 import { catalogErrors } from "./catalog-errors.js";
 import { k3dErrors } from "./k3d-errors.js";

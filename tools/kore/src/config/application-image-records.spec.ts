@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0166-an-app-is-a-service-with-a-two-file-record-in-kore-and-its-source-in-its-own-repository.md
+// ADR: 0166
 import { readFile, readdir } from "node:fs/promises";
 import { beforeEach, expect, test, vi } from "vitest";
 import { loadApplicationImages } from "./application-image-records.js";

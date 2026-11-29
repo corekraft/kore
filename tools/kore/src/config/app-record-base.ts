@@ -1,6 +1,6 @@
 // The organization immutability check's git side (ADR 0166): the base ref is read
 // with git through the injected runner, and nothing outside the repository is read.
-// Docs: docs/decisions/0166-an-app-is-a-service-with-a-two-file-record-in-kore-and-its-source-in-its-own-repository.md
+// ADR: 0166
 
 import type { Runner } from "../runtime/index.js";
 import { organizationChangeErrors } from "./app-record-rules.js";

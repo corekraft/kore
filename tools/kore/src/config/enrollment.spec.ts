@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0056-platform-image-inventory.md (ADR 0056, enrollment exemptions)
+// ADR: 0056 (ADR 0056, enrollment exemptions)
 import { expect, test } from "vitest";
 import { enrollmentExemptionErrors } from "./enrollment.js";
 import type { Environment, Repository } from "./types.js";
