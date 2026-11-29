@@ -17,7 +17,7 @@ export const domainGuides: Record<DomainName, DomainGuide> = {
   adr: {
     purpose:
       "Creates and supersedes architecture decision records under docs/decisions, and keeps their index.",
-    flow: "Run adr new to write the next numbered record and its index entry, and adr supersede when a newer record replaces an older one.",
+    flow: "Run adr new to write the next numbered record and its index entry, adr show to print the path of a record from its number wherever it lives, and adr supersede when a newer record replaces an older one.",
   },
   guardrail: {
     purpose:

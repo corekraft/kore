@@ -242,8 +242,8 @@ describe("adr supersede through the command table", () => {
 });
 
 describe("the adr command table", () => {
-  it("registers new and supersede, each declaring the flags it reads", () => {
-    expect(Object.keys(adrCommands)).toEqual(["new", "supersede"]);
+  it("registers new, supersede and show, each declaring the flags it reads", () => {
+    expect(Object.keys(adrCommands)).toEqual(["new", "supersede", "show"]);
     expect(command("new").options).toEqual({
       title: "string",
       summary: "string",
