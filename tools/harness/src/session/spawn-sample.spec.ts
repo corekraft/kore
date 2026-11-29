@@ -138,7 +138,7 @@ describe("recordHostSample appends one host-sample per spawn", () => {
 });
 
 describe("recordHostSample never fails the spawn", () => {
-  it("resolves and warns when the reading throws", async () => {
+  it("resolves and warns with the cause when the reading throws", async () => {
     sample.mockRejectedValue(new Error("boom"));
 
     await expect(
@@ -146,18 +146,33 @@ describe("recordHostSample never fails the spawn", () => {
     ).resolves.toBeUndefined();
     expect(ledger.record).not.toHaveBeenCalled();
     expect(deps.stderr).toHaveBeenCalledExactlyOnceWith(
-      "Warning: the host-sample for image-writer could not be recorded. The session has started.\n",
+      "Warning: the host-sample for image-writer could not be recorded: boom. The session has started; a later spawn records its own sample once the cause is fixed.\n",
     );
   });
 
-  it("resolves and warns when the append fails", async () => {
+  it("resolves and warns with the cause when the append throws", async () => {
     ledger.record.mockRejectedValue(new Error("disk full"));
 
     await expect(
       recordHostSample(withHost(), terminals, SPAWNED),
     ).resolves.toBeUndefined();
     expect(deps.stderr).toHaveBeenCalledExactlyOnceWith(
-      "Warning: the host-sample for image-writer could not be recorded. The session has started.\n",
+      "Warning: the host-sample for image-writer could not be recorded: disk full. The session has started; a later spawn records its own sample once the cause is fixed.\n",
+    );
+  });
+
+  it("resolves and names the field when the ledger rejects the host-sample", async () => {
+    ledger.record.mockResolvedValue({
+      ok: false,
+      field: "swap",
+      message: "must be a non-negative number",
+    });
+
+    await expect(
+      recordHostSample(withHost(), terminals, SPAWNED),
+    ).resolves.toBeUndefined();
+    expect(deps.stderr).toHaveBeenCalledExactlyOnceWith(
+      'Warning: the ledger rejected the host-sample for image-writer at field "swap": must be a non-negative number. The session has started and no host-sample is recorded for this spawn; fix the field in the host sample reader or the ledger schema, then the next spawn records one.\n',
     );
   });
 });

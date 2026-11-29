@@ -36,7 +36,7 @@ export async function recordHostSample(
       );
       return;
     }
-    await new Ledger(
+    const written = await new Ledger(
       deps.fs,
       deps.clock,
       deps.ids,
@@ -53,9 +53,18 @@ export async function recordHostSample(
       sessions,
       platform: await platformUp(deps.fs, main),
     });
-  } catch {
+    if (!written.ok) {
+      deps.stderr(
+        `Warning: the ledger rejected the host-sample for ${spawned.name} at field "${written.field}": ${written.message}. The session has started and no host-sample is recorded for this spawn; fix the field in the host sample reader or the ledger schema, then the next spawn records one.\n`,
+      );
+    }
+  } catch (error) {
+    // The session has already started, and the issue requires a failed sample
+    // to leave the spawn standing, so this is the one boundary that does not
+    // rethrow. It names the cause so the failure is still actionable.
+    const cause = error instanceof Error ? error.message : String(error);
     deps.stderr(
-      `Warning: the host-sample for ${spawned.name} could not be recorded. The session has started.\n`,
+      `Warning: the host-sample for ${spawned.name} could not be recorded: ${cause}. The session has started; a later spawn records its own sample once the cause is fixed.\n`,
     );
   }
 }
