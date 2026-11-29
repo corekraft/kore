@@ -15,6 +15,8 @@ import {
   LABEL_EVENT,
   PR,
   PR_CALLS,
+  UNLABEL_CALLS,
+  UNLABEL_EVENT,
   answerGh,
   heldLock,
   known,
@@ -156,6 +158,22 @@ describe("pollGithub: what it records from label events", () => {
     const { fake, poll } = setup({ events: LABEL_EVENT });
     await poll();
     expect(fake.record.mock.calls).toEqual(LABEL_CALLS);
+  });
+
+  it("records a label removal as issue.unlabelled, naming its issue and label", async () => {
+    const { fake, poll } = setup({ events: UNLABEL_EVENT });
+    await poll();
+    expect(fake.record.mock.calls).toEqual(UNLABEL_CALLS);
+  });
+
+  it("records nothing again for a label removal the ledger already holds, so re-polling adds no duplicate", async () => {
+    const { fake, poll } = setup({ events: UNLABEL_EVENT });
+    fake.list.mockResolvedValue({
+      events: [known("github:issue.unlabelled:5", "2026-01-08T00:00:00Z")],
+      skipped: 0,
+    });
+    expect(await poll()).toEqual({ ok: true, recorded: 0, events: [] });
+    expect(fake.record).not.toHaveBeenCalled();
   });
 });
 
