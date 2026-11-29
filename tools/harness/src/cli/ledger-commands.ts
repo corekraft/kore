@@ -302,17 +302,17 @@ const pollGithubCommand: Command = {
   },
 };
 
-/** A poll's count, or its events under --json, on stdout; each warning of a listing read only in part on stderr. */
+/** A poll's count, each partial-listing warning on stderr; or one --json payload with both (#2481). */
 function printPolled(
   context: CommandContext,
-  { events, warnings }: { events: unknown[]; warnings?: string[] },
+  { events, warnings = [] }: { events: unknown[]; warnings?: string[] },
 ): void {
-  for (const warning of warnings ?? []) {
+  for (const warning of context.json ? [] : warnings) {
     context.deps.stderr(`warning: ${warning}\n`);
   }
   context.deps.stdout(
     context.json
-      ? `${JSON.stringify({ recorded: events.length, events })}\n`
+      ? `${JSON.stringify({ recorded: events.length, events, warnings })}\n`
       : `recorded ${events.length} github event(s)\n`,
   );
 }
