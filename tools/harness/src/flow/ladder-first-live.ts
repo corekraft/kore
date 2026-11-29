@@ -1,17 +1,19 @@
-// The time to first live capability (plan 18, step 1b): the whole UTC days from 2026-11-28 to the first capability of the cross-domain product "ship an app from push to flag-on" to reach live, or the days so far while none has. Pure: each capability's first live moment comes in as a value (firstLiveAt reads it); nothing is read from GitHub, the ledger or the clock. The figure sets no target and judges nothing, so it has no pass or fail.
+// The time to first live capability (plan 18, step 1b): the whole 24-hour days from the merge of #2130 to the first capability of the cross-domain product "ship an app from push to flag-on" to reach live, or the days so far while none has. Pure: each capability's first live moment comes in as a value (firstLiveAt reads it); nothing is read from GitHub, the ledger or the clock. The figure sets no target and judges nothing, so it has no pass or fail.
 
 /** The product the figure counts: the cross-domain product "ship an app from push to flag-on". */
 export const FIRST_LIVE_PRODUCT = "ship-an-app";
 
-/** The day the count starts, in UTC: 2026-11-28, the day #2130 merged. */
-export const FIRST_LIVE_FROM = "2026-11-28";
+/** The instant the count starts: the merge of #2130 at 17:17 -0700 on 2026-11-28, which is 00:17:34Z on 2026-11-29. Not midnight UTC. */
+export const FIRST_LIVE_START = new Date("2026-11-29T00:17:34Z");
 
 const DAY_MS = 86_400_000;
 
-/** The UTC day a time falls on, as a whole number of days since the epoch. */
-const dayOf = (time: number): number => Math.floor(time / DAY_MS);
-
-const FROM_DAY = dayOf(Date.UTC(2026, 10, 28));
+/** The whole 24-hour days from the start to a time, never negative: a time before the start reads zero. */
+const daysSinceStart = (time: Date): number =>
+  Math.max(
+    0,
+    Math.floor((time.getTime() - FIRST_LIVE_START.getTime()) / DAY_MS),
+  );
 
 /** One capability as the figure reads it: its id, the products it serves, and when it first went live, undefined while it has not. */
 export interface LiveCapability {
@@ -22,8 +24,9 @@ export interface LiveCapability {
 
 interface FirstLiveCommon {
   product: string;
+  /** The instant the count starts, as an ISO time in UTC. */
   from: string;
-  /** Whole UTC days from the start: to the first capability's live date once one is live, else to the as-of time. */
+  /** Whole 24-hour days from the start: to the first capability's live moment once one is live, else to the as-of time. */
   days: number;
 }
 
@@ -71,7 +74,7 @@ function firstOf(
   return first;
 }
 
-/** The time to first live capability as of the time: the days from the start to the first live capability's live date, or the days so far, still open, while none is live. */
+/** The time to first live capability as of the time: the whole days from the start to the first live capability's live moment, or the days so far, still open, while none is live. */
 export function firstLiveOf(
   capabilities: readonly LiveCapability[],
   asOf: Date,
@@ -80,18 +83,18 @@ export function firstLiveOf(
   if (first === undefined) {
     return {
       product: FIRST_LIVE_PRODUCT,
-      from: FIRST_LIVE_FROM,
+      from: FIRST_LIVE_START.toISOString(),
       live: false,
-      days: dayOf(asOf.getTime()) - FROM_DAY,
+      days: daysSinceStart(asOf),
       capability: null,
       liveAt: null,
     };
   }
   return {
     product: FIRST_LIVE_PRODUCT,
-    from: FIRST_LIVE_FROM,
+    from: FIRST_LIVE_START.toISOString(),
     live: true,
-    days: dayOf(first.at.getTime()) - FROM_DAY,
+    days: daysSinceStart(first.at),
     capability: first.id,
     liveAt: first.at.toISOString().slice(0, 10),
   };

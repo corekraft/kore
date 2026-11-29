@@ -1,4 +1,4 @@
-// The flow ladder's time-to-first-live figure as the command prints it, in the text and in the JSON. The report and the reads are mocked (ADR 0098); STARTING_POSITION stays real here, as in the command's own spec.
+// The flow ladder's time-to-first-live figure as the command prints it, in the text and in the JSON. The report and the reads are mocked (ADR 0098); STARTING_POSITION is a constant, so the mock gives it its value.
 import { beforeEach, expect, it, vi } from "vitest";
 import {
   ladderReport,
@@ -18,7 +18,7 @@ vi.mock("./flow-ladder-facts.js", () => ({ readLadder: vi.fn() }));
 const ASOF = "2026-12-10T00:00:00.000Z";
 const OPEN: FirstLive = {
   product: "ship-an-app",
-  from: "2026-11-28",
+  from: "2026-11-29T00:17:34.000Z",
   live: false,
   days: 12,
   capability: null,
@@ -26,9 +26,9 @@ const OPEN: FirstLive = {
 };
 const LIVE: FirstLive = {
   product: "ship-an-app",
-  from: "2026-11-28",
+  from: "2026-11-29T00:17:34.000Z",
   live: true,
-  days: 7,
+  days: 6,
   capability: "kb-check",
   liveAt: "2026-12-05",
 };
@@ -73,7 +73,7 @@ it("says none is live yet and prints the running count, as text", async () => {
   await ladder.run(context);
 
   expect(String(stdout.mock.calls[0]?.[0])).toContain(
-    "Time to first live capability, ship-an-app: none live yet; 12 days so far, counted from 2026-11-28\n",
+    "Time to first live capability, ship-an-app: none live yet; 12 days so far, counted from 2026-11-29T00:17:34.000Z\n",
   );
 });
 
@@ -84,18 +84,18 @@ it("uses the singular for a single day so far", async () => {
   await ladder.run(context);
 
   expect(String(stdout.mock.calls[0]?.[0])).toContain(
-    "none live yet; 1 day so far, counted from 2026-11-28",
+    "none live yet; 1 day so far, counted from 2026-11-29T00:17:34.000Z",
   );
 });
 
-it("names the first capability to reach live, its days from 2026-11-28, and its live date, as text", async () => {
+it("names the first capability to reach live, its days from the merge of #2130, and its live date, as text", async () => {
   vi.mocked(ladderReport).mockReturnValue(reportWith(LIVE));
   const { context, stdout } = contextOf();
 
   await ladder.run(context);
 
   expect(String(stdout.mock.calls[0]?.[0])).toContain(
-    "Time to first live capability, ship-an-app: 7 days from 2026-11-28, reached by kb-check on 2026-12-05\n",
+    "Time to first live capability, ship-an-app: 6 days from 2026-11-29T00:17:34.000Z, reached by kb-check on 2026-12-05\n",
   );
 });
 

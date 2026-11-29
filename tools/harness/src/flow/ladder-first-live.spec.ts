@@ -1,8 +1,8 @@
-// The time to first live capability (plan 18, step 1b): the whole UTC days from 2026-11-28 to the first capability of ship-an-app to reach live, or the days so far while none has. Pure, so nothing is mocked here: its imports are its own constants and types.
+// The time to first live capability (plan 18, step 1b): the whole 24-hour days from the merge of #2130 to the first capability of ship-an-app to reach live, or the days so far while none has. Pure, so nothing is mocked here: its imports are its own constants and types.
 import { describe, expect, it } from "vitest";
 import {
-  FIRST_LIVE_FROM,
   FIRST_LIVE_PRODUCT,
+  FIRST_LIVE_START,
   firstLiveOf,
   type LiveCapability,
 } from "./ladder-first-live.js";
@@ -21,15 +21,15 @@ const live = (
 });
 
 describe("firstLiveOf: the count and its start (plan 18, step 1b)", () => {
-  it("counts from 2026-11-28, the day the plan names as its start", () => {
-    expect(FIRST_LIVE_FROM).toBe("2026-11-28");
+  it("counts from the instant #2130 merged, which the plan names as the start", () => {
+    expect(FIRST_LIVE_START.toISOString()).toBe("2026-11-29T00:17:34.000Z");
     expect(FIRST_LIVE_PRODUCT).toBe("ship-an-app");
   });
 
   it("prints the days so far, still open, while no capability of the product is live", () => {
-    expect(firstLiveOf([], new Date("2026-11-29T12:00:00Z"))).toEqual({
+    expect(firstLiveOf([], new Date("2026-11-30T12:00:00Z"))).toEqual({
       product: "ship-an-app",
-      from: "2026-11-28",
+      from: "2026-11-29T00:17:34.000Z",
       live: false,
       days: 1,
       capability: null,
@@ -37,12 +37,32 @@ describe("firstLiveOf: the count and its start (plan 18, step 1b)", () => {
     });
   });
 
-  it("counts zero days on 2026-11-28 itself, however late in the day", () => {
-    expect(firstLiveOf([], new Date("2026-11-28T23:59:59.999Z")).days).toBe(0);
+  it("reads zero days one millisecond before the instant, so the count does not start at midnight UTC", () => {
+    expect(firstLiveOf([], new Date("2026-11-29T00:17:33.999Z")).days).toBe(0);
   });
 
-  it("counts whole UTC calendar days, so a date ten days on reads as ten", () => {
-    expect(firstLiveOf([], new Date("2026-12-08T00:00:00Z")).days).toBe(10);
+  it("reads zero days at the instant itself, and one day only once a whole day has passed since it", () => {
+    expect(firstLiveOf([], new Date("2026-11-29T00:17:34.000Z")).days).toBe(0);
+    expect(firstLiveOf([], new Date("2026-11-30T00:17:33.999Z")).days).toBe(0);
+    expect(firstLiveOf([], new Date("2026-11-30T00:17:34.000Z")).days).toBe(1);
+  });
+
+  it("counts whole days, so ten days on reads as ten", () => {
+    expect(firstLiveOf([], new Date("2026-12-09T00:17:34Z")).days).toBe(10);
+  });
+
+  it("reads zero days for a capability that went live before the instant, rather than a negative count", () => {
+    expect(
+      firstLiveOf(
+        [live("early", "2026-11-28T10:00:00Z")],
+        new Date("2026-12-01T00:00:00Z"),
+      ),
+    ).toMatchObject({
+      live: true,
+      capability: "early",
+      days: 0,
+      liveAt: "2026-11-28",
+    });
   });
 });
 
@@ -55,9 +75,9 @@ describe("firstLiveOf: which capability counts", () => {
       ),
     ).toEqual({
       product: "ship-an-app",
-      from: "2026-11-28",
+      from: "2026-11-29T00:17:34.000Z",
       live: true,
-      days: 7,
+      days: 6,
       capability: "kb-check",
       liveAt: "2026-12-05",
     });
@@ -72,7 +92,7 @@ describe("firstLiveOf: which capability counts", () => {
       new Date("2026-12-10T00:00:00Z"),
     );
     expect(first.capability).toBe("earlier");
-    expect(first.days).toBe(5);
+    expect(first.days).toBe(4);
   });
 
   it("breaks a tie at the same moment by the capability's id, so the answer is stable", () => {
@@ -95,7 +115,7 @@ describe("firstLiveOf: which capability counts", () => {
       new Date("2026-12-10T00:00:00Z"),
     );
     expect(counted.capability).toBe("ship");
-    expect(counted.days).toBe(7);
+    expect(counted.days).toBe(6);
   });
 
   it("keeps a capability that serves the product among others live", () => {
@@ -114,7 +134,7 @@ describe("firstLiveOf: what is not live yet", () => {
         [live("waiting", undefined)],
         new Date("2026-12-10T00:00:00Z"),
       ),
-    ).toMatchObject({ live: false, capability: null, days: 12 });
+    ).toMatchObject({ live: false, capability: null, days: 10 });
   });
 
   it("does not count a capability whose live date falls after the as-of time", () => {
@@ -123,7 +143,7 @@ describe("firstLiveOf: what is not live yet", () => {
         [live("future", "2026-12-12T00:00:00Z")],
         new Date("2026-12-10T00:00:00Z"),
       ),
-    ).toMatchObject({ live: false, capability: null, days: 12 });
+    ).toMatchObject({ live: false, capability: null, days: 10 });
   });
 
   it("counts a capability that goes live exactly at the as-of time", () => {
@@ -132,11 +152,11 @@ describe("firstLiveOf: what is not live yet", () => {
         [live("now", "2026-12-10T00:00:00Z")],
         new Date("2026-12-10T00:00:00Z"),
       ),
-    ).toMatchObject({ live: true, capability: "now", days: 12 });
+    ).toMatchObject({ live: true, capability: "now", days: 10 });
   });
 
   it("carries no target and no pass or fail: only the figures and the stated start", () => {
-    const counted = firstLiveOf([], new Date("2026-11-29T12:00:00Z"));
+    const counted = firstLiveOf([], new Date("2026-11-30T12:00:00Z"));
     expect(Object.keys(counted).sort()).toEqual(
       ["capability", "days", "from", "live", "liveAt", "product"].sort(),
     );

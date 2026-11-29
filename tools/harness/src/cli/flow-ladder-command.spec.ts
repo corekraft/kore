@@ -48,7 +48,7 @@ const REPORT: LadderReport = {
   problems: [{ capability: "kb-check", item: 2343, message: PROBLEM }],
   firstLive: {
     product: "ship-an-app",
-    from: "2026-11-28",
+    from: "2026-11-29T00:17:34.000Z",
     live: false,
     days: 12,
     capability: null,
@@ -103,7 +103,7 @@ it("prints the rungs, the climbs and falls apart, the weeks, and the problems as
       `Capability ladder as of ${ASOF}; climbs count from the rungs held at 2026-11-28T23:59:59.999Z`,
       "Capabilities:",
       "  kb-check (knowledge): rung built, status built, matches",
-      "Time to first live capability, ship-an-app: none live yet; 12 days so far, counted from 2026-11-28",
+      "Time to first live capability, ship-an-app: none live yet; 12 days so far, counted from 2026-11-29T00:17:34.000Z",
       "Climbs and falls, never netted: climbs 3, falls 1",
       "  kore-local: climbs 3, falls 1",
       "Weeks:",

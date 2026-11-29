@@ -27,7 +27,7 @@ const CLIMBS = {
 };
 const OPEN_FIRST_LIVE: FirstLive = {
   product: "ship-an-app",
-  from: "2026-11-28",
+  from: "2026-11-29T00:17:34.000Z",
   live: false,
   days: 12,
   capability: null,

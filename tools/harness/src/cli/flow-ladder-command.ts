@@ -43,7 +43,7 @@ interface Printed {
   };
   mismatches: PrintedCapability[];
   problems: PrintedProblem[];
-  /** The time to first live capability of ship-an-app: the days from 2026-11-28, with no target. */
+  /** The time to first live capability of ship-an-app: the whole days from the merge of #2130, with no target. */
   firstLive: FirstLive;
   /** What the counts do not measure. Always stated, so a zero is never read as none happened. */
   notMeasured: string[];

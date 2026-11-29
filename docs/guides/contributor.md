@@ -1300,6 +1300,13 @@ starting position, not a climb. It also lists each capability whose hand-written
 status differs from its computed rung (a mismatch), and each listed item that carries
 no role (a problem). The command writes nothing.
 
+It also prints the time to first live capability of `ship-an-app`, the cross-domain
+product that ships an app from push to flag-on: the whole days, of 24 hours each, from
+the merge of #2130 at 2026-11-29T00:17:34Z to the first of that product's capabilities
+to be activated on kore-vps, with its live date. While none is live it prints the days
+so far, still open. The figure sets no target and has no pass or fail, and a capability
+once live stays counted. `--json` carries it as `firstLive`.
+
 `--json` prints the same figures as one object, with a null rung for a capability
 that reaches none. `--ledger <file>` reads a ledger other than the shared one in the
 main checkout. `--chart-lock <platform-charts.lock.json>` names the release lock, so a
