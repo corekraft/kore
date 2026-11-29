@@ -1,0 +1,31 @@
+{
+  "products":
+    {
+      "ship-an-app": { "value": 13, "timeCriticality": "urgent" },
+      "rebuild-the-box": { "value": 8, "timeCriticality": "normal" },
+      "names-on-vps": { "value": 5, "timeCriticality": "normal" },
+      "host-maintenance": { "value": 3, "timeCriticality": "normal" },
+      "suborg-sandbox": { "value": 2, "timeCriticality": "normal" },
+    },
+  "capabilities":
+    {
+      "app-flag-state": { "value": 13, "timeCriticality": "urgent" },
+      "service-delivery-by-digest":
+        { "value": 13, "timeCriticality": "urgent" },
+      "recovery-objectives": { "value": 8, "timeCriticality": "normal" },
+      "proof-clearance": { "value": 13, "timeCriticality": "urgent" },
+      "app-flag-activation": { "value": 13, "timeCriticality": "urgent" },
+      "ambient-mesh-mtls": { "value": 2, "timeCriticality": "normal" },
+      "gateway-mesh-enrollment": { "value": 5, "timeCriticality": "normal" },
+      "platform-gateway": { "value": 5, "timeCriticality": "normal" },
+      "agentgateway-ingress": { "value": 5, "timeCriticality": "normal" },
+      "gateway-class-change-release":
+        { "value": 5, "timeCriticality": "normal" },
+      "service-default-hostname": { "value": 13, "timeCriticality": "urgent" },
+      "hostname-ownership-audit": { "value": 2, "timeCriticality": "normal" },
+      "dns-token-rotation-rolls-external-dns":
+        { "value": 5, "timeCriticality": "normal" },
+      "notify-only-alert-path": { "value": 13, "timeCriticality": "urgent" },
+      "service-default-alerts": { "value": 13, "timeCriticality": "urgent" },
+    },
+}
