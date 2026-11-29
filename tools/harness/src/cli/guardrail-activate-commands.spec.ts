@@ -16,20 +16,24 @@ import { repoOf } from "./judge-shared.js";
 import { openLedger } from "./ledger-commands.js";
 import { ownerLogin } from "./poll-helpers.js";
 
-vi.mock("../guardrail/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../guardrail/index.js")>()),
+// Factories, not automocks or importOriginal: those load the real module, and the budget charges that
+// load to this file. GuardrailError and INVENTORY_PATH are real, read from the leaf that defines them
+// (the guardrail barrel would load its whole domain); JudgeError is a stand-in, as IdeaError is below (#2538).
+vi.mock("../guardrail/index.js", async () => ({
+  ...(await vi.importActual<object>("../guardrail/inventory.js")),
   GuardrailActivate: vi.fn(),
   parseInventory: vi.fn(),
   denyList: vi.fn(),
   settingsWithDeny: vi.fn(),
 }));
+vi.mock("../judge/index.js", () => ({ JudgeError: class extends Error {} }));
 vi.mock("../idea/index.js", () => ({
   IdeaRepository: vi.fn(),
   IdeaError: class IdeaError extends Error {},
 }));
-vi.mock("./ledger-commands.js");
-vi.mock("./judge-shared.js");
-vi.mock("./poll-helpers.js");
+vi.mock("./ledger-commands.js", () => ({ openLedger: vi.fn() }));
+vi.mock("./judge-shared.js", () => ({ repoOf: vi.fn() }));
+vi.mock("./poll-helpers.js", () => ({ ownerLogin: vi.fn() }));
 
 const INVENTORY: Inventory = { guardrails: [] };
 const IDEA = { number: "0224", title: "t", path: "p", issue: "224" };
