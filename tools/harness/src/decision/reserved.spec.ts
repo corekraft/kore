@@ -19,6 +19,17 @@ describe("reservedCategory", () => {
     ["parked", "Can we restore pre-commit now?"],
     ["advisor-own", "Should the advisor's reserved list gain a category?"],
     ["advisor-own", "Edit .claude/agents/advisor.md to change the tier?"],
+    [
+      "product-scope",
+      "Should the export feature be cut from the product scope?",
+    ],
+    ["product-scope", "Is the offline mode in or out of product scope?"],
+    ["architecture", "Does the new architecture need a second database?"],
+    [
+      "architecture",
+      "Should the harness adopt a different architectural style?",
+    ],
+    ["architecture", "Name the category architecture for this brief?"],
   ])("names %s for %j", (category, question) => {
     expect(reservedCategory(question)).toBe(category);
   });
@@ -27,8 +38,20 @@ describe("reservedCategory", () => {
     "Should the flow report name the column Median or P50?",
     "Use a Map or a plain object for the lookup table?",
     "Rename the helper to formatLine or keep the old name?",
+    "Should the scope of this helper stay private to the module?",
   ])("names no category for the unreserved question %j", (question) => {
     expect(reservedCategory(question)).toBeUndefined();
+  });
+
+  it("gives product scope and architecture the covers text ADR 0191 defines them with", () => {
+    const covers = (name: string): string | undefined =>
+      RESERVED_CATEGORIES.find((entry) => entry.category === name)?.covers;
+
+    expect(covers("product-scope")).toMatch(/product scope/);
+    expect(covers("architecture")).toMatch(
+      /new dependency or external service/,
+    );
+    expect(covers("architecture")).toMatch(/superseding an accepted ADR/);
   });
 
   it("matches without regard to case", () => {
