@@ -11,7 +11,7 @@ import {
 import type { Runner } from "../../src/runtime/index.js";
 import { validatePortability } from "../../src/diagnostics/index.js";
 
-// Docs: docs/decisions/0012-environment-overlays-hold-provider-specifics.md
+// ADR: 0012
 // Offline, credential-free proof across every environment directory in the
 // repository (discovered, not listed, so a new environment is covered the day
 // it is added): each validates, the application charts render identically, and

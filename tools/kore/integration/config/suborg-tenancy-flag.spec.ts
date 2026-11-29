@@ -10,7 +10,7 @@ import {
 } from "../../src/config/index.js";
 import type { Repository } from "../../src/config/index.js";
 
-// Docs: docs/decisions/0165-a-suborg-is-the-namespace-quota-and-trust-boundary-of-its-services.md
+// ADR: 0165
 
 const flag = "suborg-tenancy";
 const overlays = ["local", "vps", "managed-example"];

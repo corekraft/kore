@@ -10,7 +10,7 @@ import {
 } from "../../src/config/index.js";
 import type { Repository } from "../../src/config/index.js";
 
-// Docs: docs/decisions/0165-a-suborg-is-the-namespace-quota-and-trust-boundary-of-its-services.md
+// ADR: 0165
 // Issue 1552, with the lane lead's decision: the suborg NetworkPolicies and grant policies
 // have their own flag, which needs suborg-tenancy, so the namespace move stays activatable
 // without the network part.

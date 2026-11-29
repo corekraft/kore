@@ -10,9 +10,9 @@ import {
 } from "../../src/config/index.js";
 import { escapeRegExp } from "../local-platform-support.js";
 
-// Docs: docs/decisions/0042-organization-domains-by-delegation.md
-// Docs: docs/decisions/0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md
-// Docs: docs/decisions/0133-the-platform-owns-the-gateway-its-listeners-and-its-certificate-charts-own-routes-only.md
+// ADR: 0042
+// ADR: 0132
+// ADR: 0133
 // The portal has one host. These specs render the real portal chart to prove its
 // route, its base URL, its sign-in redirect and its Keycloak client all name the
 // host the shared Gateway serves, and that the chart's own Gateway is dropped

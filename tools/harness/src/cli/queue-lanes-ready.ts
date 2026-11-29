@@ -68,7 +68,7 @@ function graphOf(issues: IssueInput[]): WorkGraph {
 }
 
 /** Each graph issue's product slug; an issue with no product label is left out. */
-function productsOf(graph: WorkGraph): ReadonlyMap<number, string> {
+export function productsOf(graph: WorkGraph): ReadonlyMap<number, string> {
   const products = new Map<number, string>();
   for (const node of graph.nodes.values()) {
     if (node.product !== undefined) {

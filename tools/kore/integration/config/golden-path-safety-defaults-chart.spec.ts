@@ -6,7 +6,7 @@ import { promisify } from "node:util";
 import { expect, test } from "vitest";
 import { findRoot } from "../../src/config/index.js";
 
-// Docs: docs/decisions/0154-workloads-run-two-replicas-roll-out-one-surge-pod-at-a-time-and-keep-a-disruption-budget.md
+// ADR: 0154
 // While golden-path-safety-defaults is on, the golden-path ApplicationSet passes
 // safetyDefaults=true and each workload renders two replicas (unless sign-in
 // keeps the BFF at one), an explicit rolling update, a PodDisruptionBudget, its

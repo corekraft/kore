@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { loadRepository, validateRepository } from "../../src/config/index.js";
 
-// Docs: docs/decisions/0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md
+// ADR: 0141
 
 test("the vps host's k3s pin is read from the role's defaults and agrees with the vps overlay, with no cluster", async () => {
   const repository = await loadRepository("vps");

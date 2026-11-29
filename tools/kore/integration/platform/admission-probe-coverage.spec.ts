@@ -9,7 +9,7 @@ import {
 } from "../../src/testing/index.js";
 import { CommandError, type Runner } from "../../src/runtime/index.js";
 
-// Docs: docs/decisions/0032-application-namespace-image-admission.md
+// ADR: 0032
 // Helpers for the opt-in live coverage specs (init and ephemeral containers).
 
 const source = `10.96.0.50:5000/reference@sha256:${"c".repeat(64)}`;
