@@ -11,7 +11,7 @@ import {
   spiffePrincipal,
 } from "../../src/testing/index.js";
 
-// Docs: docs/decisions/0007-workload-identity-and-layered-authorization.md
+// ADR: 0007
 const run = promisify(execFile);
 const namespace = "reference";
 

@@ -3,7 +3,7 @@
 // so the reserved names come from the real catalog and the real reserved-name list. Real yq
 // and git; no cluster is touched. The local environment's platform domain is its placeholder
 // kore.internal, so every name here sits under it.
-// Docs: docs/decisions/0159-services-attach-to-the-platform-gateways-through-listener-sets-and-hostname-claims.md
+// ADR: 0159
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
