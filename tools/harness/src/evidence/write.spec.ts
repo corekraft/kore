@@ -43,6 +43,14 @@ vi.mock("./status.js", () => ({
   postEvidenceStatus: vi.fn(),
   stateOf: vi.fn(),
 }));
+vi.mock("./profile.js", () => ({
+  briefOf: vi.fn(),
+  missingPartsOf: vi.fn(() => []),
+  profileOf: vi.fn(() => ({
+    name: "code",
+    from: "safety pattern no-behaviour-change",
+  })),
+}));
 
 const DIGEST = `sha256:${"b".repeat(64)}`;
 const PR = 2192;

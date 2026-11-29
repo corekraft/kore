@@ -90,3 +90,24 @@ describe("pr open runs pr evidence for the PR it just opened", () => {
     ]);
   });
 });
+
+describe("pr open's rerun hints name the flags a code profile needs", () => {
+  it("names --diagram and --test in the hint for a failed command, since a code profile refuses without them", async () => {
+    vi.mocked(writeEvidenceFor).mockResolvedValue({
+      head: "abc",
+      profile: PROFILE,
+      runs: [{ command: "npm run lint", code: 1, output: "bad\n" }],
+    });
+    const [warning] = await evidenceAfterOpen(context, URL, ["npm run lint"]);
+    expect(warning).toMatch(/--diagram <file>/);
+    expect(warning).toMatch(/--test '<command>'/);
+  });
+
+  it("names --diagram and --test in the hint for a PR number gh did not print", async () => {
+    const [warning] = await evidenceAfterOpen(context, "gh said nothing", [
+      "npm test",
+    ]);
+    expect(warning).toMatch(/--diagram <file>/);
+    expect(warning).toMatch(/--test '<command>'/);
+  });
+});

@@ -1,26 +1,52 @@
-import { describe, expect, it } from "vitest";
-import { JudgeError } from "../judge/index.js";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { JudgeError, parseDeclaration, type Pattern } from "../judge/index.js";
 import { briefOf, missingPartsOf, profileOf } from "./profile.js";
+
+// The precheck's parser belongs to the judge domain; this unit takes the answer it is given.
+vi.mock("../judge/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../judge/index.js")>()),
+  parseDeclaration: vi.fn(),
+}));
+
+type Declaration = ReturnType<typeof parseDeclaration>;
+const declared = (pattern: Pattern): Declaration => ({
+  ok: true,
+  pattern,
+  idea: undefined,
+  expandStep: undefined,
+});
+const refused = (reason: string): Declaration => ({ ok: false, reason });
 
 const IMPL = "Safety pattern: feature-flagged\n";
 
+beforeEach(() => {
+  vi.mocked(parseDeclaration).mockReturnValue(declared("feature-flagged"));
+});
+
 describe("profileOf takes the evidence profile from the shape label, else the safety pattern", () => {
-  it("takes the profile from the one shape label the pull request carries", () => {
+  it("takes the profile from the one shape label the pull request carries, without reading the precheck", () => {
     expect(profileOf(["shape:impl"], IMPL)).toEqual({
       name: "code",
       from: "shape:impl",
       diagram: true,
       proof: "tests",
     });
+    expect(parseDeclaration).not.toHaveBeenCalled();
   });
 
   it("takes the code profile from the safety pattern when no shape label is set", () => {
+    vi.mocked(parseDeclaration).mockReturnValue(
+      declared("no-behaviour-change"),
+    );
     expect(profileOf([], "Safety pattern: no-behaviour-change\n")).toEqual({
       name: "code",
       from: "safety pattern no-behaviour-change",
       diagram: true,
       proof: "tests",
     });
+    expect(parseDeclaration).toHaveBeenCalledWith(
+      "Safety pattern: no-behaviour-change\n",
+    );
   });
 
   it("ignores labels that are not shape labels, and falls back to the safety pattern", () => {
@@ -57,6 +83,12 @@ describe("profileOf refuses a pull request it cannot choose a profile for", () =
   });
 
   it("refuses a body whose safety pattern cannot be read, with the reason the precheck gives", () => {
+    vi.mocked(parseDeclaration).mockReturnValue(
+      refused('Unknown safety pattern "sometimes".'),
+    );
+    expect(() => profileOf([], "Safety pattern: sometimes\n")).toThrow(
+      JudgeError,
+    );
     expect(() => profileOf([], "Safety pattern: sometimes\n")).toThrow(
       /Unknown safety pattern "sometimes"/,
     );
