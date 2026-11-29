@@ -5,7 +5,7 @@ import type { CapabilityStatus } from "../kb/index.js";
 const LIVE_ENVIRONMENT = "kore-vps";
 
 /** The rungs, least to most proven. */
-const RUNGS: readonly CapabilityStatus[] = [
+export const RUNGS: readonly CapabilityStatus[] = [
   "decided",
   "contract",
   "built",
