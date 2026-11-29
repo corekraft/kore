@@ -39,10 +39,10 @@ cutover, `harness lanes sync` (merged in #2340) replaces `bd-sync.py`.
   issues and every issue they are blocked by, prints the critical path, and
   fails on a cycle or a finding (ADR 0192). `plan graph-check --from <file>`
   checks a draft graph before any issue is filed. `plan graph-check --all`
-  checks every open issue as one graph; its guardrail `graph-check-whole` is
-  in audit, so it reports and exits 0, and unshaped open tickets are counted
-  as legacy, not failed, until the shape labelling pass. It reads GitHub and
-  writes nothing.
+  checks every open issue as one graph. Its guardrail `graph-check-whole` is
+  not in the inventory yet, so the check is audit: it reports and exits 0, and
+  unshaped open tickets are counted as legacy, not failed, until the shape
+  labelling pass. It reads GitHub and writes nothing.
 
 ## Lane lead: never edit code yourself
 

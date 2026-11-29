@@ -9,7 +9,7 @@ export const graphCheckHelp: CommandHelp = {
     "To list what is ready to start in a lane, use queue lanes-ready. A cycle or a finding fails the check, so fix each one and check again; this command never edits an issue.",
   flags: {
     from: 'Checks a draft graph in this JSON file instead of a feature on GitHub, with no GitHub call. The file is {"nodes": [...]}: each node is an issue with its number, state ("open" or "closed"), labels, body, and blockedBy, the numbers it is blocked by, which are its edges. labels, body and blockedBy may be left out. A relative path is read from the working directory. Cannot be given with a feature or with --all.',
-    all: "Checks every open issue on GitHub as one graph, instead of a feature. Its mode is the guardrail graph-check-whole in .claude/guardrails.yaml: in audit (this repository's mode) it reports every cycle, finding and legacy count and exits 0 whatever it finds; unshaped open tickets are listed as a legacy count, not failed. In enforce it exits 1 on any of them. Cannot be given with a feature or with --from.",
+    all: "Checks every open issue on GitHub as one graph, instead of a feature. Its mode is the guardrail graph-check-whole in .claude/guardrails.yaml. Until that rule is listed there, the mode is audit: it reports every cycle, finding and legacy count and exits 0 whatever it finds; unshaped open tickets are listed as a legacy count, not failed. In enforce it exits 1 on any of them. Cannot be given with a feature or with --from.",
   },
   operand:
     "The parent issue of the feature, such as 2154. Its sub-issues are read, and every issue they are blocked by. Leave it out with --from or --all.",

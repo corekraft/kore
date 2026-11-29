@@ -72,6 +72,15 @@ describe("plan graph-check source: which graph a command names", () => {
     });
   });
 
+  it("refuses --all with a feature number, and with --from, naming what to leave out", () => {
+    expect(() => sourceOf(contextFor({ all: true }, "10").context)).toThrow(
+      /--all or a feature, not both/,
+    );
+    expect(() =>
+      sourceOf(contextFor({ all: true, from: "d.json" }).context),
+    ).toThrow(/--all or --from <file>, not both/);
+  });
+
   it("refuses a --from that is not a path, naming the draft file it needs", () => {
     expect(() => sourceOf(contextFor({ from: true }).context)).toThrow(
       CommandError,

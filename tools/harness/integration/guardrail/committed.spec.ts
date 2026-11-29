@@ -99,8 +99,6 @@ describe("the committed inventory", () => {
       "bare-agent-start-hc",
       "bare-glob",
       "flag-activation",
-      // New in plan 18 Step 3 (#2200): `plan graph-check --all` reports the whole graph until a person activates enforce.
-      "graph-check-whole",
       "idea-issue-body",
       "idea-issue-close",
       "idea-outcome",

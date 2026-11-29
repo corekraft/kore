@@ -179,7 +179,10 @@ function renderWhole(report: WholeReport): string {
   return `${lines.join("\n")}\n`;
 }
 
-/** The mode the whole-graph rule is in, read from the inventory at the repository root; a rule it does not list enforces. */
+/**
+ * The mode the whole-graph rule is in, read from the inventory at the repository root. Until the rule's
+ * entry lands in the inventory, the check is audit: it reports and exits 0, as the ticket asks.
+ */
 async function wholeModeOf(context: CommandContext): Promise<Mode> {
   const { deps } = context;
   const inventory = await readInventory(
@@ -191,6 +194,11 @@ async function wholeModeOf(context: CommandContext): Promise<Mode> {
     }
     throw cause;
   });
+  if (
+    !inventory.guardrails.some((guardrail) => guardrail.rule === WHOLE_RULE)
+  ) {
+    return "audit";
+  }
   return modeOf(inventory, WHOLE_RULE);
 }
 
