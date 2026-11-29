@@ -12,6 +12,7 @@ const fakes = vi.hoisted(() => ({
   planTick: vi.fn(),
   planNext: vi.fn(),
   graphCheck: vi.fn(),
+  rankingAsk: vi.fn(),
   hostDomains: { hook: {}, session: {}, skill: {} },
   measurement: { measure: {} },
   records: { record: {} },
@@ -29,6 +30,9 @@ vi.mock("../plan/index.js", () => ({
 }));
 vi.mock("./plan-graph-check.js", () => ({
   graphCheckCommand: fakes.graphCheck,
+}));
+vi.mock("./plan-ranking-ask.js", () => ({
+  rankingAskCommand: fakes.rankingAsk,
 }));
 vi.mock("./host.js", () => ({ hostDomains: fakes.hostDomains }));
 vi.mock("./measurement.js", () => ({ measurement: fakes.measurement }));
@@ -50,6 +54,7 @@ describe("domain table", () => {
       tick: fakes.planTick,
       next: fakes.planNext,
       "graph-check": fakes.graphCheck,
+      "ranking-ask": fakes.rankingAsk,
     });
     expect(domains.adr).toBe(fakes.adrCommands);
     expect(domains.guardrail).toBe(fakes.guardrailCommands);
