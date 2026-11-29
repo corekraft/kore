@@ -139,6 +139,8 @@ export const pollGithubHelp: CommandHelp = {
     since:
       "The earliest time gh is asked for, as an ISO 8601 UTC time. It bounds only what gh is asked for, since recorded ids decide what is new. Default: the latest recorded GitHub event, and for the outcome signals a day before the latest recorded signal. A listing that reaches the limit fails the poll; pass a later --since.",
     repo: "The repository to poll, as owner/name. Default: corekraft/kore. A value that is not owner/name is refused with exit 2.",
+    every:
+      "Polls again every this many seconds, a whole number, until the process is stopped (#2408): each poll prints one line, and a failed poll prints `poll failed:` with its reason without stopping the loop. Default: one poll, then exit. One scheduled poller on a shared checkout lets session starts skip their own poll under the poll-schedule flag.",
     ledger:
       "The ledger file to append to, resolved from the working directory. Default: the shared ledger under the main checkout root (.kore/state/ledger.jsonl), where KORE_ROOT overrides the root.",
   },
@@ -147,6 +149,11 @@ export const pollGithubHelp: CommandHelp = {
       command: "harness ledger poll-github --since 2026-01-01T00:00:00Z",
       shows:
         "the number of GitHub events recorded from that time on; polling the same window again records 0",
+    },
+    {
+      command: "harness ledger poll-github --every 300",
+      shows:
+        "a poll every five minutes, one line each, until stopped; each poll that succeeds stamps the ledger",
     },
   ],
   exits: [
@@ -163,13 +170,13 @@ export const pollGithubHelp: CommandHelp = {
     {
       code: 2,
       meaning:
-        "--since is not an ISO 8601 UTC time, or --repo is not owner/name",
+        "--since is not an ISO 8601 UTC time, --repo is not owner/name, or --every is not a whole number of seconds",
     },
   ],
   effects: {
     kind: "mutates",
     detail:
-      "reads issues, pull requests, workflow runs, commits and the owner's events through gh, and appends the new events to the ledger, which is append-only and written only here. It holds a lock file beside the ledger while it runs. It writes nothing on GitHub.",
+      "reads issues, pull requests, workflow runs, commits and the owner's events through gh, and appends the new events to the ledger, which is append-only and written only here. It holds a lock file beside the ledger while it runs. After each poll that succeeds it writes the time it finished to a freshness stamp beside the ledger (ledger.jsonl.polled), which a session start reads under the poll-schedule flag. It writes nothing on GitHub.",
   },
   seeAlso: ["ledger list", "harness wait"],
 };

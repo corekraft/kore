@@ -1,12 +1,12 @@
 import { resolve } from "node:path";
-import { pollOutcomeSignals, pollerOnly, repoOf } from "./poll-helpers.js";
+import { pollerOnly, repoOf } from "./poll-helpers.js";
 import {
   DEFAULT_LEDGER,
   KINDS,
   Ledger,
-  pollGithub,
   SOURCES,
   isTimestamp,
+  pollEvery,
   type Kind,
   type LedgerEvent,
   type ListFilter,
@@ -18,6 +18,7 @@ import {
   type CommandContext,
 } from "../runtime/index.js";
 import * as help from "./ledger-help.js";
+import { pollOnce } from "./ledger-poll-once.js";
 import { watchCommand } from "./ledger-watch-command.js";
 
 const EVENT_FLAGS = [
@@ -241,7 +242,7 @@ const list: Command = {
 const pollGithubCommand: Command = {
   summary:
     "append GitHub's issue, pull request and outcome events to the ledger",
-  options: STRING_FLAGS(["ledger", "since", "repo"]),
+  options: STRING_FLAGS(["ledger", "since", "repo", "every"]),
   help: help.pollGithubHelp,
   async run(context) {
     const since = context.options["since"];
@@ -253,6 +254,18 @@ const pollGithubCommand: Command = {
         2,
       );
     }
+    const every = context.options["every"];
+    if (
+      every !== undefined &&
+      !(typeof every === "string" && /^[1-9]\d*$/.test(every))
+    ) {
+      return reject(
+        context,
+        `Invalid --every "${String(every)}". Use a whole number of seconds, such as 300.`,
+        "every",
+        2,
+      );
+    }
     const repoName = repoOf(context.options);
     if (typeof repoName !== "string") {
       return reject(context, repoName.error, "repo", 2);
@@ -261,23 +274,34 @@ const pollGithubCommand: Command = {
     if ("error" in opened) {
       return reject(context, opened.error, "ledger");
     }
-    const { runner, clock, fs } = context.deps;
-    const result = await pollGithub({
-      ledger: opened.ledger,
-      runner,
-      clock,
-      fs,
-      repo: repoName,
-      ...(typeof since === "string" ? { since } : {}),
-    });
+    const sinceText = typeof since === "string" ? since : undefined;
+    if (typeof every === "string") {
+      await pollEvery({
+        everyMs: Number(every) * 1000,
+        clock: context.deps.clock,
+        poll: async () => {
+          const polled = await pollOnce(
+            context,
+            opened.ledger,
+            repoName,
+            sinceText,
+          );
+          return polled.ok
+            ? {
+                ok: true,
+                summary: `recorded ${polled.events.length} github event(s)`,
+              }
+            : { ok: false, message: polled.message };
+        },
+        log: (text) => context.deps.stdout(`${text}\n`),
+      });
+      return 0;
+    }
+    const result = await pollOnce(context, opened.ledger, repoName, sinceText);
     if (!result.ok) {
-      return reject(context, result.message, "github");
+      return reject(context, result.message, result.field);
     }
-    const signals = await pollOutcomeSignals(context, opened.ledger, repoName);
-    if (!signals.ok) {
-      return reject(context, signals.message, signals.field);
-    }
-    const events = [...result.events, ...signals.events];
+    const events = result.events;
     context.deps.stdout(
       context.json
         ? `${JSON.stringify({ recorded: events.length, events })}\n`
