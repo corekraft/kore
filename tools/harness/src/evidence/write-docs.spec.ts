@@ -36,6 +36,11 @@ vi.mock("./section.js", async (importOriginal) => ({
   renderSection: vi.fn(() => "## Evidence\n"),
   spliceSection: vi.fn((body: string) => ({ body })),
 }));
+vi.mock("./scan.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./scan.js")>()),
+  findingsOf: vi.fn(() => []),
+  findingMessage: vi.fn(),
+}));
 vi.mock("./status.js", () => ({
   postEvidenceStatus: vi.fn(),
   stateOf: vi.fn(() => "success"),

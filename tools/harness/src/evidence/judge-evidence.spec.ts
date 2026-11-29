@@ -137,3 +137,11 @@ describe("judgeEvidence", () => {
     expect(profileOf).toHaveBeenLastCalledWith([], BODY, NONE);
   });
 });
+
+describe("judgeEvidence reads the change its changed paths make", () => {
+  it("reads the change from the PR's changed paths, so a docs-only change reaches its profile", async () => {
+    const runner = github({ ...VIEW, files: [{ path: "README.md" }] });
+    await judgeEvidence(runner, INPUT);
+    expect(changeOf).toHaveBeenCalledWith(runner, INPUT, ["README.md"]);
+  });
+});

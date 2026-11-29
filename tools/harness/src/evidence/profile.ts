@@ -1,6 +1,7 @@
-// The evidence profile of a pull request: which parts its Evidence section must carry, chosen from its shape label, else its safety pattern (ADR 0195).
+// The evidence profile of a pull request: which parts its Evidence section must carry, chosen from its shape label, else its changed paths when every one is documentation (the docs-only profile), else its safety pattern (ADR 0195).
 import { JudgeError, parseDeclaration } from "../judge/index.js";
 import type { Runner } from "../runtime/index.js";
+import { isDocPath, structuralIn } from "./doc-change.js";
 
 export type ProfileName =
   "code" | "decision" | "live-proof" | "activation" | "docs";
@@ -17,16 +18,16 @@ export interface Profile {
   proof: ProofKind;
 }
 
-/** What a pull request's changed paths are, read by change.ts: docs-only, and structural when a docs-only change alters a plan's or ADR's structure or a flow. */
+/** What a pull request's changed paths are, read by changeOf below: docs-only, and structural when a docs-only change alters a plan's or ADR's structure or a flow. */
 export interface Change {
   docsOnly: boolean;
   structural: boolean;
 }
 
-/** The shape label each profile is chosen by (ADR 0192). */
 /** The profiles a shape label chooses; the docs profile is chosen by the changed paths, never a label. */
 type ShapeProfileName = Exclude<ProfileName, "docs">;
 
+/** The shape label each profile is chosen by (ADR 0192). */
 const SHAPE_PROFILES: Readonly<Record<string, ShapeProfileName>> = {
   "shape:impl": "code",
   "shape:contract": "code",
@@ -96,50 +97,6 @@ export function profileOf(
 
 /** The kb-check Run a docs-only profile needs: a command that names kb-check, as the docs say. */
 const KB_CHECK = /\bkb-check\b/;
-
-/** A documentation path: a Markdown file, outside the agent and skill prompts the harness runs. */
-export function isDocPath(path: string): boolean {
-  return /\.md$/i.test(path) && !/^(\.claude|skills)\//.test(path);
-}
-
-/** Where a plan's or ADR's structure is its headings and steps. */
-const STRUCTURE_DIR = /^(infra\/plans|docs\/decisions)\//;
-const HEADING = /^\s*#{1,6}\s/;
-const STEP = /^\s*[-*+]\s+\[[ xX]\]/;
-const CHECKBOX = /\[[ xX]\]/;
-/** A flow: a Mermaid fence or diagram keyword, or an arrow, on a changed line. */
-const FLOW =
-  /```mermaid|\b(flowchart|sequenceDiagram|stateDiagram(-v2)?|classDiagram|erDiagram)\b|\bgraph (TD|TB|LR|RL)\b|-->|->>|==>/;
-
-/**
- * Whether a unified diff of documentation alters a flow (a changed Mermaid or arrow line, in any
- * file), or a plan's or ADR's structure. A step's tick box is not structure: a step whose text
- * changes only its box nets to zero, and so does a heading moved without its text changing.
- */
-export function structuralIn(diff: string): boolean {
-  let file = "";
-  const net = new Map<string, number>();
-  for (const line of diff.split("\n")) {
-    const header = /^diff --git a\/.+ b\/(.+)$/.exec(line);
-    if (header?.[1] !== undefined) {
-      file = header[1];
-      continue;
-    }
-    const sign = line[0];
-    if ((sign !== "+" && sign !== "-") || /^(\+\+\+|---) /.test(line)) {
-      continue;
-    }
-    const text = line.slice(1);
-    if (FLOW.test(text)) {
-      return true;
-    }
-    if (STRUCTURE_DIR.test(file) && (HEADING.test(text) || STEP.test(text))) {
-      const key = `${file}\n${text.replace(CHECKBOX, "[ ]").trim()}`;
-      net.set(key, (net.get(key) ?? 0) + (sign === "+" ? 1 : -1));
-    }
-  }
-  return [...net.values()].some((count) => count !== 0);
-}
 
 /**
  * The change a pull request makes, from its changed paths: docs-only when there is at least one
