@@ -6,11 +6,12 @@
 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { Mode } from "../guardrail/index.js";
 import type { FileSystem } from "../runtime/index.js";
 import { readTokens } from "./feedback-tokens.js";
 import type { GuardCall } from "./guard-evaluate.js";
 import { localFlagOn } from "./guard-local-flag.js";
-import { block, type Hit, type Verdict } from "./guard-verdict.js";
+import { block, warn, weigh, type Hit, type Verdict } from "./guard-verdict.js";
 
 /** The flag that turns the budget on, read from the local overlay (off there by default). */
 export const WRITER_BUDGET_FLAG = "writer-token-budget";
@@ -55,29 +56,40 @@ function handoffAllowed(call: GuardCall): boolean {
 
 /**
  * The guard's final verdict for one call. A rule's block stands as it is, and the budget is not
- * asked; otherwise the budget's block replaces an allow or a warning when it stops the call.
+ * asked. Otherwise, past the handoff point, the budget's hit decides: a block stops the call, and
+ * an audit warning joins the rules' own warnings, so each rule that fired is still recorded.
  */
 export async function withWriterBudget(
   verdict: Verdict,
   call: GuardCall,
   fs: FileSystem,
   root: string,
+  modeOf: (rule: string) => Mode = () => "enforce",
 ): Promise<Verdict> {
   if (verdict.action === "block") {
     return verdict;
   }
-  return (await writerBudgetHit(call, fs, root)) ?? verdict;
+  const hit = await writerBudgetHit(call, fs, root, modeOf(BUDGET_RULE));
+  if (hit === null) {
+    return verdict;
+  }
+  if (hit.action === "block") {
+    return hit;
+  }
+  return verdict.action === "allow" ? hit : weigh([verdict, hit]);
 }
 
 /**
- * The guard's verdict for one writer call past the handoff point: a block with the handoff text,
- * or null when the call may run (not a writer, the flag is off, under the point, or a handoff call).
+ * The budget's finding for one writer call past the handoff point: a block with the handoff text
+ * in enforce mode, a warning with it in audit mode (AGENTS.md, Audit before enforce), or null when
+ * the call may run (not a writer, the flag is off, under the point, or a handoff call).
  * Best effort: with no transcript path there is nothing to count, so the call is let through.
  */
 export async function writerBudgetHit(
   call: GuardCall,
   fs: FileSystem,
   root: string,
+  mode: Mode = "enforce",
 ): Promise<Hit | null> {
   if (call.agent_type !== WRITER_ROLE) {
     return null;
@@ -96,5 +108,8 @@ export async function writerBudgetHit(
   if (total < HANDOFF_TOKENS || handoffAllowed(call)) {
     return null;
   }
-  return block(BUDGET_RULE, MESSAGE);
+  // The rule is named literally here, as every guard rule is, so the inventory's source check reads it.
+  return mode === "audit"
+    ? warn("writer-token-budget", MESSAGE)
+    : block("writer-token-budget", MESSAGE);
 }

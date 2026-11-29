@@ -21,6 +21,7 @@ import {
   denyRules,
   findInventory,
   type Inventory,
+  type Mode,
 } from "../guardrail/index.js";
 import {
   helpExemptOn,
@@ -61,6 +62,11 @@ function backgroundMark(call: GuardCall): { background?: true } {
   return call.tool_input?.["run_in_background"] === true
     ? { background: true }
     : {};
+}
+
+/** A rule's mode from the inventory; with no usable inventory every rule enforces (fail closed). */
+function modeFrom(inventory: Inventory | undefined): (rule: string) => Mode {
+  return (rule) => (inventory ? modeOf(inventory, rule) : "enforce");
 }
 
 /** Records one guard.audit event for each audit-mode rule that fired on the call. */
@@ -133,12 +139,13 @@ export async function guard(
       // Globs resolve from the directory the command runs in, as the shell runs them; the call's when none is given.
       globMatches: (pattern, directory) =>
         deps.fs.hasGlobMatch(directory ?? callDirectory(call, root), pattern),
-      modeOf: (rule) => (inventory ? modeOf(inventory, rule) : "enforce"),
+      modeOf: modeFrom(inventory),
       denyRules: inventory ? denyRules(inventory) : [],
     }),
     call,
     deps.fs,
     root,
+    modeFrom(inventory),
   );
   await started;
 

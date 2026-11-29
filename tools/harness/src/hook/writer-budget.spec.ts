@@ -1,13 +1,11 @@
 // The writer token budget (idea 0088): a writer past the handoff point is stopped with a
-// handoff. The transcript reader, the local flag, the block helper and the file system are
-// mocked (ADR 0098).
+// handoff. The transcript reader, the local flag and the block helper are mocked (ADR 0098);
+// the audit mode is in writer-budget-audit.spec.ts.
 
 import { tmpdir } from "node:os";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { FileSystem } from "../runtime/index.js";
 import { readTokens } from "./feedback-tokens.js";
 import { localFlagOn } from "./guard-local-flag.js";
-import type { GuardCall } from "./guard-evaluate.js";
 import { block, type Hit, type Verdict } from "./guard-verdict.js";
 import {
   BUDGET_RULE,
@@ -17,14 +15,17 @@ import {
   withWriterBudget,
   writerBudgetHit,
 } from "./writer-budget.js";
+import {
+  HANDOFF_MESSAGE,
+  bash,
+  budgetFs as fs,
+  writerCall,
+} from "./writer-budget-support.js";
 
 vi.mock("./feedback-tokens.js", () => ({ readTokens: vi.fn() }));
 vi.mock("./guard-local-flag.js", () => ({ localFlagOn: vi.fn() }));
 vi.mock("./guard-verdict.js", () => ({ block: vi.fn() }));
 
-/** The handoff text the budget's block carries: what to do, and what is still allowed. */
-const HANDOFF_MESSAGE =
-  "This writer has reached the handoff point of 80,000 cumulative tokens; the limit is 100,000. Stop the work now. Commit and push your branch: write the commit message to a file under .kore/report and run `git commit -F .kore/report/<file>`, since a commit command holding ( ) < > $ or a heredoc is stopped. Then write the handoff under .kore/report and run `node skills/bin/harness.mjs session report --outcome blocked --file <path>`. The handoff names the branch, the diff, the checks run and the remaining work. Until then only git status, diff, log, show, add, commit and push, the session report, and writes under .kore/report are allowed.";
 /** What the mocked block helper builds, so a stop is the budget's block and nothing else. */
 const BUDGET_BLOCK: Hit = {
   action: "block",
@@ -33,37 +34,6 @@ const BUDGET_BLOCK: Hit = {
 };
 
 const ROOT = "/repo";
-/** A member the budget never calls: it reads files only through the mocked transcript reader and flag. */
-const unused = (name: string) => (): Promise<never> =>
-  Promise.reject(new Error(`${name} is not used by the writer budget`));
-/** A typed file system with every member rejecting, so a call to any of them fails the case. */
-const fs: FileSystem = {
-  readFile: unused("readFile"),
-  writeFile: unused("writeFile"),
-  createFile: unused("createFile"),
-  appendFile: unused("appendFile"),
-  exists: unused("exists"),
-  readdir: unused("readdir"),
-  remove: unused("remove"),
-  readlink: unused("readlink"),
-  mtimeMs: unused("mtimeMs"),
-  isDirectory: unused("isDirectory"),
-  readHead: unused("readHead"),
-  readFrom: unused("readFrom"),
-  hasGlobMatch: unused("hasGlobMatch"),
-};
-
-const writerCall = (
-  tool: string,
-  input: Record<string, unknown>,
-): GuardCall => ({
-  session_id: "s1",
-  transcript_path: "/t/s1.jsonl",
-  agent_type: "writer",
-  tool_name: tool,
-  tool_input: input,
-});
-const bash = (command: string) => writerCall("Bash", { command });
 
 /** The transcript reads a writer at `tokens` cumulative tokens. */
 const atTokens = (tokens: number) =>

@@ -7,6 +7,7 @@ import { createHash, type Hash } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CliDeps } from "../runtime/index.js";
 import {
+  GuardrailError,
   denyRules,
   findInventory,
   modeOf,
@@ -115,9 +116,68 @@ describe("guard: the writer token budget decides the final verdict", () => {
       CALL,
       fs,
       "/repo",
+      expect.any(Function),
     );
   });
 
+  it("gives the budget the inventory's mode for each rule, so the writer-token-budget rule's mode decides", async () => {
+    vi.mocked(modeOf).mockReturnValue("audit");
+    const { deps } = fakeDeps();
+
+    await guard({}, deps);
+
+    const [, , , , modeOfRule] =
+      vi.mocked(withWriterBudget).mock.calls[0] ?? [];
+    expect(modeOfRule?.("writer-token-budget")).toBe("audit");
+    expect(modeOf).toHaveBeenCalledWith(EMPTY, "writer-token-budget");
+  });
+
+  it("gives every rule enforce when the inventory is missing, so the budget blocks", async () => {
+    vi.mocked(findInventory).mockRejectedValue(
+      new GuardrailError("the inventory is missing"),
+    );
+    const { deps } = fakeDeps();
+
+    await guard({}, deps);
+
+    const [, , , , modeOfRule] =
+      vi.mocked(withWriterBudget).mock.calls[0] ?? [];
+    expect(modeOfRule?.("writer-token-budget")).toBe("enforce");
+    expect(modeOf).not.toHaveBeenCalled();
+  });
+
+  it("exits 0 with the budget's warning as context, and records the audit, when the budget warns", async () => {
+    vi.mocked(modeOf).mockReturnValue("audit");
+    vi.mocked(withWriterBudget).mockResolvedValue({
+      action: "warn",
+      rule: "writer-token-budget",
+      message: "[guard:writer-token-budget] hand back now",
+    });
+    const { deps } = fakeDeps();
+
+    expect(await guard({}, deps)).toEqual({
+      stdout: expect.stringContaining(
+        "[guard:writer-token-budget] hand back now",
+      ),
+    });
+    expect(recordEvent).toHaveBeenCalledWith(
+      deps,
+      "guard.audit",
+      CALL,
+      undefined,
+      { label: "writer-token-budget" },
+    );
+    expect(recordEvent).not.toHaveBeenCalledWith(
+      deps,
+      "guard.block",
+      expect.anything(),
+      undefined,
+      expect.anything(),
+    );
+  });
+});
+
+describe("guard: the writer token budget's stop and let-through", () => {
   it("blocks with exit 2 and records the failed end and the block when the budget stops the call", async () => {
     vi.mocked(withWriterBudget).mockResolvedValue(
       blockVerdict("writer-token-budget", "hand back now"),
