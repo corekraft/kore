@@ -306,7 +306,9 @@ playbook and the files whose headers cite this domain's ADRs.
   provider lock `.terraform.lock.hcl`, named file by file (ADR 0141's
   account-level state). A tailnet DNS file added later is Names and
   certificates'. The lock file is named on its own because a `**` glob does
-  not match a dotfile.
+  not match a dotfile. It pins the provider for the whole stack, so a Names
+  and certificates change that adds tailnet DNS may update it without this
+  domain signing off.
 - `infra/environments/vps/environment.yaml`: the vps overlay (ADR 0142). Its
   `values/` and `manifests/` belong to the domains whose releases they
   configure.
