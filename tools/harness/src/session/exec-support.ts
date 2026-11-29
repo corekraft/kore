@@ -26,6 +26,7 @@ export const INHERITED = "ghs_inherited_sentinel";
 export const OWNER = "gho_owner_token";
 export const INPUT = {
   role: "writer",
+  name: "fix-x",
   model: "claude-opus-5-5",
   effort: "high",
   brief: "Fix the bug.\nThen report.",

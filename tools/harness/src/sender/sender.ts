@@ -9,6 +9,8 @@
 export const ROLE_VARIABLE = "KORE_ROLE";
 /** The spawn environment's session name, stamped by `session spawn`. */
 export const NAME_VARIABLE = "KORE_AGENT";
+/** The spawn environment's model, stamped by `session exec` beside the role and the session name. */
+export const MODEL_VARIABLE = "KORE_MODEL";
 /** The sender a line names when the environment names no role. */
 export const MAIN_SESSION = "the main session";
 

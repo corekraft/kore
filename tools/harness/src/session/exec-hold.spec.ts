@@ -28,7 +28,12 @@ vi.mock("../terminal/index.js", async (importOriginal) => ({
 vi.mock("./exec-agent.js");
 vi.mock("./role-token.js");
 
-const HELD = { role: "writer", model: "claude-opus-5-5", effort: "high" };
+const HELD = {
+  role: "writer",
+  name: "fix-x",
+  model: "claude-opus-5-5",
+  effort: "high",
+};
 const HELD_ARGV = ARGV.slice(0, -1);
 
 let deps: FakeDeps;
@@ -106,7 +111,12 @@ describe("execCommand --hold starts claude with no first prompt", () => {
   it("still refuses a call without --hold and without a brief, so every other role keeps its brief", async () => {
     const code = await execCommand.run({
       json: false,
-      options: { role: "writer", model: "claude-opus-5-5", effort: "high" },
+      options: {
+        role: "writer",
+        name: "fix-x",
+        model: "claude-opus-5-5",
+        effort: "high",
+      },
       operand: undefined,
       deps: from(deps, BUNDLE_URL),
     });

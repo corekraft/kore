@@ -5,6 +5,7 @@ import * as unit from "./sender.js";
 vi.mock("./sender.js", () => ({
   APPROVAL_REFUSAL: "the refusal",
   MAIN_SESSION: "the main session",
+  MODEL_VARIABLE: "KORE_MODEL",
   NAME_VARIABLE: "KORE_AGENT",
   ROLE_VARIABLE: "KORE_ROLE",
   carriesApproval: vi.fn(),
@@ -21,6 +22,7 @@ describe("the sender barrel", () => {
     expect(Object.keys(barrel).sort()).toEqual([
       "APPROVAL_REFUSAL",
       "MAIN_SESSION",
+      "MODEL_VARIABLE",
       "NAME_VARIABLE",
       "ROLE_VARIABLE",
       "carriesApproval",

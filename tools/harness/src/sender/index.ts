@@ -1,6 +1,7 @@
 export {
   APPROVAL_REFUSAL,
   MAIN_SESSION,
+  MODEL_VARIABLE,
   NAME_VARIABLE,
   ROLE_VARIABLE,
   carriesApproval,
