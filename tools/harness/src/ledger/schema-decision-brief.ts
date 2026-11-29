@@ -23,8 +23,8 @@ const MODEL = /^[a-z0-9][a-z0-9._-]{0,99}$/;
 const DOOR_HINT = `must be one of ${DECISION_DOORS.join(", ")}`;
 const BOOLEAN_HINT = "must be true or false";
 
-const isDoor = (value: unknown) =>
-  DECISION_DOORS.includes(value as DecisionDoor);
+const isDoor = (value: unknown): value is DecisionDoor =>
+  DECISION_DOORS.some((door) => door === value);
 const isFlag = (value: unknown) => typeof value === "boolean";
 
 /**
