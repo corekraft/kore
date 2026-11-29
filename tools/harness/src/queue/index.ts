@@ -30,3 +30,4 @@ export {
   type UnblockEdge,
   type UnblockInput,
 } from "./unblock.js";
+export { unblockInputOf } from "./unblock-edges.js";
