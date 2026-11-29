@@ -30,6 +30,10 @@ export type {
   HostLevel,
   HostPressure,
 } from "./host-pressure.js";
+export {
+  ownerDecisionWaits,
+  type OwnerDecisionWait,
+} from "./owner-decision-wait.js";
 export type { LeadTime } from "./idea-metrics.js";
 export type { ReviewMisses } from "./review-misses.js";
 export type { SetupLabel, Stretch } from "./main-session-setups.js";
