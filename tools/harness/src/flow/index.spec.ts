@@ -27,6 +27,7 @@ describe("flow barrel", () => {
         "STAGES",
         "buildReport",
         "flowMetricNames",
+        "ownerDecisionWaits",
         "parseHarnessConfig",
         "promptStepOf",
       ].sort(),

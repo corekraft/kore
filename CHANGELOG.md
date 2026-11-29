@@ -1,5 +1,42 @@
 # Changelog
 
+## [0.32.0](https://github.com/corekraft/kore/compare/v0.31.0...v0.32.0) (2026-11-29)
+
+
+### Features
+
+* **config:** refuse a requires edge that can never bind where the required flag does not apply ([#2097](https://github.com/corekraft/kore/issues/2097)) ([594a3b2](https://github.com/corekraft/kore/commit/594a3b2e1b1c91bca62f4f6304c299733e64184d)), closes [#2055](https://github.com/corekraft/kore/issues/2055)
+* **harness:** plan lanes sync as a pure add-only and close-only planner ([#2325](https://github.com/corekraft/kore/issues/2325)) ([e3596bb](https://github.com/corekraft/kore/commit/e3596bbdcc88b49ecc4e762827fa5d097ef1745c))
+* **harness:** pr evidence writes the Run part of a pull request's Evidence section ([#2320](https://github.com/corekraft/kore/issues/2320)) ([b1aad37](https://github.com/corekraft/kore/commit/b1aad37281edb53c0b45bfe20abdbb79afd857b5))
+* **harness:** record a label removal as issue.unlabelled from the github poll ([#2319](https://github.com/corekraft/kore/issues/2319)) ([2130a3e](https://github.com/corekraft/kore/commit/2130a3eecf5172c22710aa960c23adeff986e709)), closes [#2159](https://github.com/corekraft/kore/issues/2159)
+* **harness:** retire a soaked feature flag through flag retire ([#2093](https://github.com/corekraft/kore/issues/2093)) ([23a206f](https://github.com/corekraft/kore/commit/23a206fb87205376af8fe98f70125c8ee568c021))
+* **harness:** stop a writer at its token handoff point behind writer-token-budget ([#2129](https://github.com/corekraft/kore/issues/2129)) ([f0b82d9](https://github.com/corekraft/kore/commit/f0b82d94c358f40276550480c8181b2e190267f5))
+* **observability:** alert on vps node disk and volume fill, notify-only, and record free space ([#2006](https://github.com/corekraft/kore/issues/2006)) ([e86d5cf](https://github.com/corekraft/kore/commit/e86d5cf6f263369ea4217cf460a483864ada9728))
+* **plan:** build the work graph from issues ([#2329](https://github.com/corekraft/kore/issues/2329)) ([d996b45](https://github.com/corekraft/kore/commit/d996b4562d6b5f954e68ab177a64216c2d54c976))
+* **platform:** bind each app record's images to its repository behind suborg-image-policy ([#2099](https://github.com/corekraft/kore/issues/2099)) ([2d87277](https://github.com/corekraft/kore/commit/2d8727731d6a0a1a7d1ed12908e12ac2bdba60fc))
+* **platform:** give each foreign name its own HTTP-01 certificate behind acme-dns01 ([#2098](https://github.com/corekraft/kore/issues/2098)) ([fa0527b](https://github.com/corekraft/kore/commit/fa0527b3e3f944f894789fe3469a0316c3908718))
+* **platform:** publish the backup target kind and each service's data fact ([#2095](https://github.com/corekraft/kore/issues/2095)) ([f70f095](https://github.com/corekraft/kore/commit/f70f095b41e81c1e8e8b5ee86ae8f8c61f4e9334))
+* **platform:** put the data-plane scrape bypass behind its own flag ([#2127](https://github.com/corekraft/kore/issues/2127)) ([413bb53](https://github.com/corekraft/kore/commit/413bb534d703c12529f2cd05fe8be0ffbf4c6d69)), closes [#2118](https://github.com/corekraft/kore/issues/2118) [#1514](https://github.com/corekraft/kore/issues/1514)
+* **secrets:** roll the external-dns Deployment when its token changes ([#2084](https://github.com/corekraft/kore/issues/2084)) ([7193870](https://github.com/corekraft/kore/commit/71938705d916cc7ab7264f749ce6f9cf887b7fac))
+* **vps:** k3s upgrades run only in the maintenance window, behind a flag, after a snapshot ([#2136](https://github.com/corekraft/kore/issues/2136)) ([4b4b7ba](https://github.com/corekraft/kore/commit/4b4b7baaf6e7693b446bc830fdfb3104d2b9496a))
+* **vps:** write the kubelet reserves into the k3s config behind k3s-kubelet-reserves ([#2124](https://github.com/corekraft/kore/issues/2124)) ([8b796dd](https://github.com/corekraft/kore/commit/8b796dd56a62376c41617793314f6ce4d1458cf8))
+
+
+### Documentation
+
+* **agents:** adopt the factory agents and their rules ([#1983](https://github.com/corekraft/kore/issues/1983)) ([71f79bf](https://github.com/corekraft/kore/commit/71f79bf867ed04d57aa3cfcd9078954eb639cdf0))
+* **decisions:** accept ADRs 0190 to 0195 for plan 18 ([#2236](https://github.com/corekraft/kore/issues/2236)) ([b3d217a](https://github.com/corekraft/kore/commit/b3d217a0527266259cda15dab6cb8ccc7e6b139e)), closes [#1923](https://github.com/corekraft/kore/issues/1923)
+* **ideas:** link the data-plane flag ideas to their GitHub issues ([#2118](https://github.com/corekraft/kore/issues/2118)) ([#2139](https://github.com/corekraft/kore/issues/2139)) ([80fe2c2](https://github.com/corekraft/kore/commit/80fe2c2829bd42668610c32f47278876d35a88aa))
+* **ideas:** record the confirmed outcome of idea 0097 ([#2143](https://github.com/corekraft/kore/issues/2143)) ([c582b3d](https://github.com/corekraft/kore/commit/c582b3de4e3ecc692407623dc45511defb154a99))
+* **ideas:** record the confirmed outcomes of ideas 0095 and 0096 ([#2118](https://github.com/corekraft/kore/issues/2118)) ([#2146](https://github.com/corekraft/kore/issues/2146)) ([335f05e](https://github.com/corekraft/kore/commit/335f05e32757d29135b6e568504c716acb5b494b))
+* **ideas:** record the platform-sync-window and release-recovery-argocd-refusal proofs ([#2126](https://github.com/corekraft/kore/issues/2126)) ([7b2438d](https://github.com/corekraft/kore/commit/7b2438d1b7799cb1f42dc8c47c5af168781a3d14))
+* **plans:** grill plan 18 step 2, the decision pipeline ([#2183](https://github.com/corekraft/kore/issues/2183)) ([842dde8](https://github.com/corekraft/kore/commit/842dde86b05847edcd1519380c8e86a6e4c937f9))
+* **plans:** keep outcome for what closes an idea and keep the ci check required ([#2237](https://github.com/corekraft/kore/issues/2237)) ([0bb181a](https://github.com/corekraft/kore/commit/0bb181ac236016753fedf6f5ba009ef5ba369a98))
+* **plans:** propose product lanes, a decision pipeline and per-domain documents ([#2130](https://github.com/corekraft/kore/issues/2130)) ([afd2409](https://github.com/corekraft/kore/commit/afd24095a536f44b474c378787f0c13c772a9e49))
+* **plans:** settle plan 18 steps 4 and 5 for the domains topic ([#2155](https://github.com/corekraft/kore/issues/2155)) ([d18606b](https://github.com/corekraft/kore/commit/d18606b6ea31b9a90036dee6e6f6338d4fa31b06))
+* **plans:** settle plan 18's dependency-shaped work and product lanes running ([#2153](https://github.com/corekraft/kore/issues/2153)) ([55be1b7](https://github.com/corekraft/kore/commit/55be1b78dad42873fc227fb4bd74e97dfa5791b8))
+* **tracker:** define shape labels, the Files section and edge:hot-file ([#2322](https://github.com/corekraft/kore/issues/2322)) ([ddf5cc4](https://github.com/corekraft/kore/commit/ddf5cc4895c322809ff98c833d54ba2673930ada)), closes [#2168](https://github.com/corekraft/kore/issues/2168)
+
 ## [0.31.0](https://github.com/corekraft/kore/compare/v0.30.0...v0.31.0) (2026-11-28)
 
 

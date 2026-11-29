@@ -252,6 +252,16 @@
     k3s_registry_deployed: "{{ (k3s_registry_secret.stdout | default('')) | trim != '' }}"
   when: k3s_registry_trust | bool
 
+- name: Say the controller's kubeconfig is missing
+  ansible.builtin.debug:
+    msg: >-
+      k3s-registry-trust is on, but
+      {{ k3s_controller_kubeconfig }} is missing on the controller,
+      so the registry's Secret cannot be read. The node's registry CA is left as
+      it is this run. The CA is installed by the next vps-apply after
+      kore platform up has deployed the registry.
+  when: k3s_registry_trust | bool and not k3s_controller_kubeconfig_stat.stat.exists
+
 - name: Say the registry is not deployed yet
   ansible.builtin.debug:
     msg: >-
@@ -260,7 +270,7 @@
       through {{ k3s_controller_kubeconfig }}. The node's registry CA is left as it
       is this run; the next vps-apply after kore platform up has deployed the
       registry installs it.
-  when: k3s_registry_trust | bool and not k3s_registry_deployed | bool
+  when: k3s_registry_trust | bool and k3s_controller_kubeconfig_stat.stat.exists and not k3s_registry_deployed | bool
 
 # Only ca.crt is read: the Secret's tls.key stays in the cluster.
 - name: Read the registry's public CA from the cluster
