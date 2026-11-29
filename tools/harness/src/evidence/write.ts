@@ -5,8 +5,11 @@ import { mergeBaseOf, runAtMergeBase } from "./merge-base.js";
 import {
   briefOf,
   changeOf,
+  liveProofOf,
   missingPartsOf,
   profileOf,
+  type LiveProof,
+  type OutcomeReader,
   type Profile,
 } from "./profile.js";
 import {
@@ -44,6 +47,8 @@ export interface EvidenceInput {
   diagram?: { path: string; read: (path: string) => Promise<string> };
   /** The environment a contract's renders run in; KORE_ROOT is set to each checkout in turn. */
   env: Readonly<Record<string, string | undefined>>;
+  /** Reads the outcome an idea records, by its number or slug, for a live proof's Proof part; absent where none is read. */
+  recordedOutcome?: OutcomeReader;
   /** Signs the body with its sender line, or refuses it. */
   sign(body: string): { body: string } | { error: string };
 }
@@ -163,7 +168,7 @@ async function scanBody(
   }
 }
 
-/** The stated Proof line for a live proof: its outcome is recorded on kore-vps, not in the section (ADR 0194). */
+/** The stated Proof line for an activation: the live-proof outcome it is gated on is recorded on kore-vps, not in the section (ADR 0194). */
 const OUTCOME_SKIP =
   "Skipped: the live-proof outcome this change is gated on is recorded on kore-vps, not in this section (ADR 0194).";
 
@@ -228,14 +233,15 @@ async function proofOf(
 }
 
 /**
- * The profile the PR is written under and the Diagram the writer gave it. Refuses, before anything
- * runs, a part the profile requires that the writer did not supply, naming the flag that supplies it.
+ * The profile the PR is written under, the Diagram the writer gave it, and a live proof's counted
+ * outcome. Refuses, before anything runs, a part the profile requires that the writer did not supply,
+ * naming the flag that supplies it, and a live proof whose idea records no counted kore-vps outcome.
  */
 async function partsFor(
   runner: Runner,
   input: EvidenceInput,
   view: View,
-): Promise<{ profile: Profile; diagram?: string }> {
+): Promise<{ profile: Profile; diagram?: string; live?: LiveProof }> {
   const change = await changeOf(runner, input, view.paths);
   const profile = profileOf(view.labels, view.body, change);
   const diagram = await diagramOf(input);
@@ -245,12 +251,23 @@ async function partsFor(
     commands: input.commands,
     body: view.body,
   });
+  const live =
+    profile.proof === "live-outcome"
+      ? await liveProofOf(view.body, input.recordedOutcome)
+      : undefined;
+  if (live !== undefined && !live.ok) {
+    missing.push(live.reason);
+  }
   if (missing.length > 0) {
     throw new JudgeError(
       `harness pr evidence refuses to write the Evidence section of PR #${input.pr}, so nothing ran or was posted. ${missing.join(" ")}`,
     );
   }
-  return { profile, ...(diagram === undefined ? {} : { diagram }) };
+  return {
+    profile,
+    ...(diagram === undefined ? {} : { diagram }),
+    ...(live === undefined ? {} : { live }),
+  };
 }
 
 /**
@@ -267,7 +284,8 @@ export async function writeEvidence(
   input: EvidenceInput,
 ): Promise<EvidenceResult> {
   const view = await readView(runner, input);
-  const { profile, diagram } = await partsFor(runner, input, view);
+  const { profile, diagram, live } = await partsFor(runner, input, view);
+  const outcome = live?.ok === true ? live.outcome : undefined;
   const tests = input.tests ?? [];
   const site = { pr: input.pr, root: input.root };
   const contract = profile.name === "contract";
@@ -289,6 +307,7 @@ export async function writeEvidence(
     runs,
     ...(diagram === undefined ? {} : { diagram }),
     ...(proof === undefined ? {} : { proof }),
+    ...(outcome === undefined ? {} : { outcome }),
     ...proofPartOf(profile, view.body),
   });
   const spliced = spliceSection(view.body, section);

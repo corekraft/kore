@@ -33,7 +33,7 @@ const LIVE: Profile = {
   name: "live-proof",
   from: "shape:live-proof",
   diagram: false,
-  proof: "outcome",
+  proof: "live-outcome",
 };
 
 const DIAGRAM = "```mermaid\nflowchart LR\n  a --> b\n```";

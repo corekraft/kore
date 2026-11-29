@@ -17,6 +17,7 @@ vi.mock("../sender/index.js", () => ({
   signedBody: vi.fn(),
   withoutSender: vi.fn(),
 }));
+vi.mock("../outcome/index.js", () => ({ recordedOutcomeReader: vi.fn() }));
 vi.mock("../judge/index.js", () => ({
   JudgeError: class JudgeFault extends Error {},
 }));
