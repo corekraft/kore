@@ -10,7 +10,7 @@ const WEEK_DAYS = 7;
 const OPEN_AT_LIMIT =
   "gh pr list returned 1000 open pull requests, the most one listing returns, so the PR wait would miss some. Rerun once some have merged or closed.";
 const mergedAtLimit = (from: string, to: string) =>
-  `gh pr list returned 1000 pull requests merged from ${from} to ${to}, the most one listing returns, so the PR wait would miss some. That week has more merges than one listing reads.`;
+  `gh pr list returned 1000 pull requests merged from ${from} to ${to}, the most one listing returns, so the PR wait would miss some. Rerun with a narrower window: --since and --until a day or two apart inside that week, so its listing reads fewer merges.`;
 
 type Raw = Record<string, unknown>;
 

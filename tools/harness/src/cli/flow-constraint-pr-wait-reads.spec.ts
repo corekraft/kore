@@ -142,6 +142,17 @@ describe("PR wait reads: a refusal from gh (#2321)", () => {
   });
 });
 
+describe("PR wait reads: the fix a refusal names (#2321)", () => {
+  it("names the week and the narrower window that fixes a merged week at gh's 1000 limit", async () => {
+    vi.mocked(listing).mockResolvedValue([]);
+    await prWaitPullsOf(context(), WINDOW);
+    const atLimit = vi.mocked(listing).mock.calls[1]?.[2];
+    expect(atLimit).toContain("merged from 2026-11-08 to 2026-11-14");
+    expect(atLimit).toContain("--since and --until");
+    expect(atLimit).toMatch(/narrower window/);
+  });
+});
+
 describe("PR wait reads: the weeks of a short window (#2321)", () => {
   it("reads one day's merges when the window is less than a day long", async () => {
     vi.mocked(listing).mockResolvedValue([]);
