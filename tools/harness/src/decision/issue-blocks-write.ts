@@ -31,7 +31,10 @@ function bodyOf(stdout: string): string | undefined {
   } catch {
     return undefined;
   }
-  const body = (parsed as { body?: unknown } | null)?.body;
+  if (typeof parsed !== "object" || parsed === null || !("body" in parsed)) {
+    return undefined;
+  }
+  const body: unknown = parsed.body;
   return typeof body === "string" ? body : undefined;
 }
 
