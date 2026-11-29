@@ -6,6 +6,7 @@ import {
   type LanesSyncInput,
 } from "../lanes/index.js";
 import { lanesCommands } from "./lanes-commands.js";
+import type { GraphReport } from "./lanes-graph.js";
 
 const lanes = vi.hoisted(() => ({
   readLanesInput: vi.fn(),
@@ -15,10 +16,18 @@ const lanes = vi.hoisted(() => ({
   resolveBdDatabase: vi.fn(),
 }));
 
+const graph = vi.hoisted(() => ({ graphReportOf: vi.fn() }));
+
 // The reader, planner and applier are mocked (ADR 0098); the error class stays real so `instanceof` holds.
 vi.mock("../lanes/index.js", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   ...lanes,
+}));
+
+// The graph report reads GitHub and checks the graph; its own spec covers both (#2202). Here it is mocked.
+vi.mock("./lanes-graph.js", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  graphReportOf: graph.graphReportOf,
 }));
 
 const INPUT: LanesSyncInput = { issues: [], prs: [], bd: [] };
@@ -36,6 +45,13 @@ const DB = "/repo/.beads/embeddeddolt";
 const NAMED = `bd database: ${DB}\n`;
 /** The database line under --json: one JSON object on stderr, like the error object. */
 const NAMED_JSON = `${JSON.stringify({ database: DB })}\n`;
+const CLEAN: GraphReport = { findings: 0, legacy: 0, top: [] };
+/** The clean graph report as text: the last thing every pass prints. */
+const CLEAN_TEXT =
+  "Graph check, whole open graph (report only, the sync is unaffected): no findings; 0 open tickets with no shape (legacy).\n";
+/** The graph report under --json: one JSON object on stderr, after the database line. */
+const graphJson = (report: GraphReport) =>
+  `${JSON.stringify({ graph: report })}\n`;
 
 function harness(options: Record<string, string | boolean>, json = false) {
   const out: string[] = [];
@@ -64,13 +80,14 @@ beforeEach(() => {
   );
   lanes.applyWrites.mockResolvedValue(undefined);
   lanes.resolveBdDatabase.mockResolvedValue(DB);
+  graph.graphReportOf.mockResolvedValue(CLEAN);
 });
 
 describe("lanes sync --dry-run", () => {
   it("names the bd database, then prints each planned write as its text line, and applies nothing", async () => {
     const { run, runner, out } = harness({ "dry-run": true });
     expect(await run()).toBe(0);
-    expect(out()).toBe(`${NAMED}create line\nclose line\n`);
+    expect(out()).toBe(`${NAMED}create line\nclose line\n${CLEAN_TEXT}`);
     expect(lanes.applyWrites).not.toHaveBeenCalled();
     expect(runner.run).not.toHaveBeenCalled();
     expect(lanes.readLanesInput).toHaveBeenCalledWith(runner, "/repo", DB);
@@ -80,7 +97,7 @@ describe("lanes sync --dry-run", () => {
     const { run, out, err } = harness({ "dry-run": true }, true);
     expect(await run()).toBe(0);
     expect(JSON.parse(out())).toEqual([CREATE, CLOSE]);
-    expect(err()).toBe(NAMED_JSON);
+    expect(err()).toBe(`${NAMED_JSON}${graphJson(CLEAN)}`);
     expect(lanes.applyWrites).not.toHaveBeenCalled();
   });
 
@@ -88,7 +105,7 @@ describe("lanes sync --dry-run", () => {
     lanes.planSync.mockReturnValue([]);
     const text = harness({ "dry-run": true });
     await text.run();
-    expect(text.out()).toBe(`${NAMED}no writes\n`);
+    expect(text.out()).toBe(`${NAMED}no writes\n${CLEAN_TEXT}`);
     const json = harness({ "dry-run": true }, true);
     await json.run();
     expect(json.out()).toBe("[]\n");
@@ -128,14 +145,84 @@ describe("lanes sync", () => {
       },
     );
     expect(await run()).toBe(0);
-    expect(out()).toBe(`${NAMED}create line\nclose line\n`);
+    expect(out()).toBe(`${NAMED}create line\nclose line\n${CLEAN_TEXT}`);
   });
 
   it("prints the applied writes as one JSON array under --json, once they all land, with the database on stderr", async () => {
     const { run, out, err } = harness({}, true);
     expect(await run()).toBe(0);
     expect(JSON.parse(out())).toEqual([CREATE, CLOSE]);
-    expect(err()).toBe(NAMED_JSON);
+    expect(err()).toBe(`${NAMED_JSON}${graphJson(CLEAN)}`);
+  });
+});
+
+describe("lanes sync's graph report", () => {
+  it("runs the graph report on every pass, dry run or not, once", async () => {
+    await harness({ "dry-run": true }).run();
+    await harness({}).run();
+    expect(graph.graphReportOf).toHaveBeenCalledTimes(2);
+  });
+
+  it("appends the report after the writes, so the output ends with it", async () => {
+    await harness({}).run();
+    expect(graph.graphReportOf.mock.invocationCallOrder[0]).toBeGreaterThan(
+      lanes.applyWrites.mock.invocationCallOrder[0] ?? 0,
+    );
+  });
+
+  it("prints the findings and the legacy count as the last text lines", async () => {
+    const found: GraphReport = {
+      findings: 2,
+      legacy: 1,
+      top: [
+        {
+          rule: "owner-action",
+          severity: "error",
+          issue: 14,
+          message: "#14 is an owner action with #15 waiting on it.",
+          fix: "Close #14 or unblock #15 from it.",
+        },
+      ],
+    };
+    graph.graphReportOf.mockResolvedValue(found);
+    const { run, out } = harness({ "dry-run": true });
+    expect(await run()).toBe(0);
+    expect(out()).toMatch(
+      /2 findings; 1 open ticket with no shape \(legacy\)\.\n.*owner-action #14/s,
+    );
+  });
+
+  it("prints the report under --json as one JSON object on stderr, after the database line", async () => {
+    const found: GraphReport = { findings: 3, legacy: 0, top: [] };
+    graph.graphReportOf.mockResolvedValue(found);
+    const { run, err } = harness({}, true);
+    expect(await run()).toBe(0);
+    expect(err()).toBe(`${NAMED_JSON}${graphJson(found)}`);
+  });
+
+  it("says the check could not run, and still exits 0", async () => {
+    graph.graphReportOf.mockResolvedValue({ error: "gh failed." });
+    const { run, out } = harness({});
+    expect(await run()).toBe(0);
+    expect(out()).toMatch(/could not run: gh failed\.\n$/);
+  });
+
+  it("reports a check that could not run under --json, and still exits 0", async () => {
+    graph.graphReportOf.mockResolvedValue({ error: "gh failed." });
+    const { run, err, out } = harness({}, true);
+    expect(await run()).toBe(0);
+    expect(JSON.parse(out())).toEqual([CREATE, CLOSE]);
+    expect(err()).toBe(`${NAMED_JSON}${graphJson({ error: "gh failed." })}`);
+  });
+
+  it("does not run when bd names no database, or when a write stops the sync", async () => {
+    lanes.resolveBdDatabase.mockRejectedValueOnce(
+      new LanesError("bd where found no database for /repo: none."),
+    );
+    await harness({}).run();
+    lanes.applyWrites.mockRejectedValueOnce(new LanesError("stopped"));
+    await harness({}).run();
+    expect(graph.graphReportOf).not.toHaveBeenCalled();
   });
 });
 
