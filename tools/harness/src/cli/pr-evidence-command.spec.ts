@@ -4,7 +4,8 @@ import { reachesCluster, writeEvidence } from "../evidence/index.js";
 import type { CommandContext } from "../runtime/index.js";
 import { signedBody, withoutSender } from "../sender/index.js";
 import { prEvidenceCommand, prEvidenceRun } from "./pr-evidence-command.js";
-import { repoOf } from "./judge-shared.js";
+import { JudgeError } from "../judge/index.js";
+import { failed, prNumber, repoOf } from "./judge-shared.js";
 
 vi.mock("../evidence/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../evidence/index.js")>()),
@@ -32,7 +33,9 @@ vi.mock("../guardrail/index.js", async (importOriginal) => ({
 }));
 vi.mock("./judge-shared.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./judge-shared.js")>()),
-  repoOf: vi.fn(() => Promise.resolve("corekraft/kore")),
+  failed: vi.fn(),
+  prNumber: vi.fn(),
+  repoOf: vi.fn(),
 }));
 
 const HEAD = "0123456789abcdef0123456789abcdef01234567";
@@ -66,6 +69,9 @@ function fixture(runs: string[] | undefined, operand = "2192") {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(failed).mockReturnValue(1);
+  vi.mocked(prNumber).mockReturnValue(2192);
+  vi.mocked(repoOf).mockResolvedValue("corekraft/kore");
   // The guard lets a plain command through unless a test says it blocks.
   vi.mocked(evaluate).mockResolvedValue({ action: "allow" });
   // No command reaches a cluster unless a test says it does.
@@ -78,11 +84,13 @@ beforeEach(() => {
 
 describe("pr evidence refuses before it runs anything", () => {
   it("names the missing --run and runs nothing when no command is given", async () => {
-    const { context, run, stderr } = fixture(undefined);
+    const { context, run } = fixture(undefined);
     expect(await prEvidenceRun(context)).toBe(1);
-    expect(stderr).toHaveBeenCalledWith(
-      expect.stringContaining("Missing --run."),
-    );
+    expect(prNumber).toHaveBeenCalledWith("2192", expect.any(String));
+    expect(failed).toHaveBeenCalledWith(context, expect.any(JudgeError));
+    expect(vi.mocked(failed).mock.calls[0]?.[1]).toMatchObject({
+      message: expect.stringContaining("Missing --run."),
+    });
     expect(run).not.toHaveBeenCalled();
     expect(writeEvidence).not.toHaveBeenCalled();
   });
@@ -91,15 +99,15 @@ describe("pr evidence refuses before it runs anything", () => {
     vi.mocked(reachesCluster).mockImplementation(
       (command) => command === "kubectl get pods",
     );
-    const { context, run, stderr } = fixture(["npm test", "kubectl get pods"]);
+    const { context, run } = fixture(["npm test", "kubectl get pods"]);
     expect(await prEvidenceRun(context)).toBe(1);
     expect(reachesCluster).toHaveBeenCalledWith("kubectl get pods");
-    expect(stderr).toHaveBeenCalledWith(
-      expect.stringContaining("command 2 reaches a cluster"),
+    expect(failed).toHaveBeenCalledWith(context, expect.any(JudgeError));
+    const error = vi.mocked(failed).mock.calls[0]?.[1];
+    expect((error as JudgeError).message).toContain(
+      "command 2 reaches a cluster",
     );
-    expect(stderr).toHaveBeenCalledWith(
-      expect.not.stringContaining("kubectl get pods"),
-    );
+    expect((error as JudgeError).message).not.toContain("kubectl get pods");
     expect(run).not.toHaveBeenCalled();
     expect(writeEvidence).not.toHaveBeenCalled();
   });
@@ -110,10 +118,12 @@ describe("pr evidence refuses before it runs anything", () => {
       rule: "destructive",
       message: "Destructive operations need a human's explicit consent.",
     });
-    const { context, stderr } = fixture(["rm -rf build"]);
+    const { context } = fixture(["rm -rf build"]);
     expect(await prEvidenceRun(context)).toBe(1);
-    expect(stderr).toHaveBeenCalledWith(
-      expect.stringContaining("command 1 is blocked by the destructive rule"),
+    expect(failed).toHaveBeenCalledWith(context, expect.any(JudgeError));
+    const error = vi.mocked(failed).mock.calls[0]?.[1];
+    expect((error as JudgeError).message).toContain(
+      "command 1 is blocked by the destructive rule",
     );
     expect(writeEvidence).not.toHaveBeenCalled();
   });

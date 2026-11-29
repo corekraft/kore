@@ -1,9 +1,21 @@
-import { describe, expect, it } from "vitest";
-import { renderSection, spliceSection } from "./section.js";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { inlineCode, renderOutput } from "./output.js";
+import { hasDeclaration, renderSection, spliceSection } from "./section.js";
+
+vi.mock("./output.js", () => ({
+  inlineCode: vi.fn(),
+  renderOutput: vi.fn(),
+}));
 
 const HEAD = "0123456789abcdef0123456789abcdef01234567";
 const SKIPS =
   "### Diagram\n\nSkipped: harness pr evidence does not draw the diagram yet (ADR 0195).\n\n### Proof\n\nSkipped: harness pr evidence does not write the proof yet (ADR 0195).\n";
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.mocked(inlineCode).mockImplementation((text) => `<code ${text}>`);
+  vi.mocked(renderOutput).mockImplementation((output) => `<output ${output}>`);
+});
 
 describe("renderSection writes the Evidence section of a pull request", () => {
   it("names the head, shows each run and states the diagram and proof skips", () => {
@@ -13,8 +25,11 @@ describe("renderSection writes the Evidence section of a pull request", () => {
         runs: [{ command: "npm test", code: 0, output: "ok\n" }],
       }),
     ).toBe(
-      `## Evidence\n\nHead: \`${HEAD}\`\n\n### Run\n\n\`npm test\` exits 0\n\n\`\`\`text\nok\n\`\`\`\n\n${SKIPS}`,
+      `## Evidence\n\nHead: <code ${HEAD}>\n\n### Run\n\n<code npm test> exits 0\n\n<output ok\n>\n\n${SKIPS}`,
     );
+    expect(inlineCode).toHaveBeenCalledWith(HEAD);
+    expect(inlineCode).toHaveBeenCalledWith("npm test");
+    expect(renderOutput).toHaveBeenCalledWith("ok\n");
   });
 
   it("separates runs and records a failed exit code", () => {
@@ -27,15 +42,26 @@ describe("renderSection writes the Evidence section of a pull request", () => {
         ],
       }),
     ).toBe(
-      `## Evidence\n\nHead: \`${HEAD}\`\n\n### Run\n\n\`npm test\` exits 0\n\n\`\`\`text\nok\n\`\`\`\n\n\`npm run lint\` exits 1\n\n(no output)\n\n${SKIPS}`,
+      `## Evidence\n\nHead: <code ${HEAD}>\n\n### Run\n\n<code npm test> exits 0\n\n<output ok\n>\n\n<code npm run lint> exits 1\n\n<output >\n\n${SKIPS}`,
     );
+    expect(renderOutput).toHaveBeenCalledTimes(2);
+    expect(renderOutput).toHaveBeenLastCalledWith("");
   });
 });
 
-const SECTION = renderSection({
-  head: HEAD,
-  runs: [{ command: "npm test", code: 0, output: "ok\n" }],
+describe("hasDeclaration reads whether a body carries a Safety pattern line", () => {
+  it("finds a Safety pattern line anywhere in the body", () => {
+    expect(
+      hasDeclaration("Summary.\n\nRefs #5\nSafety pattern: dark-launch\n"),
+    ).toBe(true);
+  });
+
+  it("does not take a body without one as declared", () => {
+    expect(hasDeclaration("Summary.\n\nRefs #5\n")).toBe(false);
+  });
 });
+
+const SECTION = "## Evidence\n\nHead: `abc`\n\n### Run\n\nran\n";
 
 describe("spliceSection places the section before the declaration", () => {
   it("keeps the Safety pattern line last, after the section", () => {
