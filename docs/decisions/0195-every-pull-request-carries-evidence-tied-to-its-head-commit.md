@@ -61,6 +61,11 @@ readiness, and a self-report is not proof.
 - Evidence, not the owner's review, is what lets a two-way door merge.
 - The owner's digest links each merged change's evidence.
 - A diagram explains a change; it never stands in for a run or a proof.
+- "Never a cluster" means an implementation's run is rendered output or an
+  integration test with its flag on, with no cluster, because live runs belong
+  on kore-vps ([ADR 0194](0194-live-proofs-run-on-kore-vps-top-outcomes-first.md));
+  AGENTS.md's live run before merge for a cluster-facing no-behaviour-change
+  still applies, on kore-vps.
 - `pr check` reports missing or stale evidence after every push, so whoever
   pushes, a writer or a lead merging main, reruns the tool.
 - Screenshots are not evidence for now: GitHub offers no supported way to put
