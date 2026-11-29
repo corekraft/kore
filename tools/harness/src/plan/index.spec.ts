@@ -30,6 +30,7 @@ const PUBLIC_NAMES = [
   "GraphReadError",
   "RANKING_ITEM_MARKER",
   "RANKING_PATH",
+  "RANKING_RECORD_COMMAND",
   "RankingAskError",
   "RankingError",
   "RankingRecordError",
@@ -43,6 +44,7 @@ const PUBLIC_NAMES = [
   "criticalPathOf",
   "findRankingItem",
   "gateOf",
+  "isRefusalComment",
   "listItemSpans",
   "listItems",
   "longestChain",
@@ -64,6 +66,8 @@ const PUBLIC_NAMES = [
   "readGraphIssues",
   "readPlans",
   "readRanking",
+  "refusalBodyOf",
+  "refusalMarkerOf",
   "upcomingSteps",
 ];
 

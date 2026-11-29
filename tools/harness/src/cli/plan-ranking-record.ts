@@ -1,18 +1,22 @@
 // `plan ranking-record --ranking <file>`: reads the owner's reply to the ranking item that `plan ranking-ask` posted,
 // and writes the ranking file from it, through the schema check (plan 18 Step 6, #2225). It lists the owner-items
-// issue's comments with read-only gh calls and writes one file in the checkout. It posts nothing and records no
-// ledger event; silence, a tagged reply and an agent's reply all leave the file as it is.
+// issue's comments with read-only gh calls and writes one file in the checkout. Its one post to GitHub is a signed
+// refusal on the item for an invalid owner reply, once per reply; it records no ledger event. Silence, a tagged reply
+// and an agent's reply leave the file as it is.
 
 import { join } from "node:path";
 import { OWNER_ITEMS_ISSUE } from "../ledger/index.js";
 import {
   RANKING_PATH,
+  RANKING_RECORD_COMMAND,
   RankingError,
   RankingRecordError,
   applyReply,
   findRankingItem,
   ownerReplyTo,
   rankingText,
+  refusalBodyOf,
+  refusalMarkerOf,
   type Ranking,
   type RecordedComment,
 } from "../plan/index.js";
@@ -22,6 +26,7 @@ import {
   type CommandContext,
   type CliDeps,
 } from "../runtime/index.js";
+import { signedBody } from "../sender/index.js";
 import { ownerLogin } from "./poll-helpers.js";
 import { ownerIssueOf, rankingOf, succeeded } from "./plan-ranking-ask.js";
 import { rankingRecordHelp } from "./plan-ranking-record-help.js";
@@ -98,15 +103,14 @@ type Outcome =
   | { readonly action: "none"; readonly reason: string };
 
 /**
- * The ranking text the owner's reply sets, or the reason nothing is to be written: silence, or a reply the owner's
- * window skips. A missing item, an invalid reply and a failed schema check are refusals, thrown with nothing written.
+ * The owner's reply to the item, or the reason there is none to act on: silence, or a reply the owner's window
+ * skips. A missing item is refused, with nothing written.
  */
-function replyTextOf(
+function replyOf(
   comments: readonly RecordedComment[],
   owner: string,
-  base: Ranking,
   file: string,
-): { text: string } | { reason: string } {
+): { reply: RecordedComment } | { reason: string } {
   const item = findRankingItem(comments);
   if (item === undefined) {
     throw new CommandError(
@@ -119,7 +123,81 @@ function replyTextOf(
       reason: `No reply from the owner to the ranking item on #${OWNER_ITEMS_ISSUE} yet; nothing was written.`,
     };
   }
-  return { text: rankingText(applyReply(reply.body, base)) };
+  return { reply };
+}
+
+/**
+ * Posts one signed refusal on the item for an invalid owner reply, naming each problem and quoting the reply. A reply
+ * already refused, which has its marker on the item, gets nothing new, so a rerun posts nothing. Nothing is written.
+ */
+async function refuse(
+  ctx: RefusalContext,
+  reply: RecordedComment,
+  problem: string,
+): Promise<void> {
+  const { deps, root, issue, comments } = ctx;
+  if (comments.some((c) => c.body.includes(refusalMarkerOf(reply.id)))) {
+    return;
+  }
+  const signed = signedBody(
+    deps.env,
+    RANKING_RECORD_COMMAND,
+    refusalBodyOf(reply, problem),
+  );
+  if ("error" in signed) {
+    throw new CommandError(signed.error);
+  }
+  const done = await deps.runner.run(
+    "gh",
+    [
+      "issue",
+      "comment",
+      issue.number,
+      "--repo",
+      issue.repo,
+      "--body-file",
+      "-",
+    ],
+    { cwd: root, input: signed.body },
+  );
+  succeeded(done, `gh issue comment failed for issue #${issue.number}`);
+}
+
+/** What a refusal needs: the deps, the checkout, the owner-items issue, and its comments as read. */
+interface RefusalContext {
+  readonly deps: CliDeps;
+  readonly root: string;
+  readonly issue: { readonly number: string; readonly repo: string };
+  readonly comments: readonly RecordedComment[];
+}
+
+/** The ranking the owner's reply sets over the base; an invalid reply is refused on the item, and nothing is written. */
+async function rankingOfReply(
+  ctx: RefusalContext,
+  reply: RecordedComment,
+  base: Ranking,
+): Promise<Ranking> {
+  try {
+    return applyReply(reply.body, base);
+  } catch (error) {
+    if (error instanceof RankingRecordError) {
+      await refuse(ctx, reply, error.message);
+      throw new CommandError(error.message);
+    }
+    throw error;
+  }
+}
+
+/** The ranking file's text, checked through the schema; a refusal by the schema is named, and nothing is posted. */
+function checkedTextOf(ranking: Ranking): string {
+  try {
+    return rankingText(ranking);
+  } catch (error) {
+    if (error instanceof RankingError) {
+      throw new CommandError(error.message);
+    }
+    throw error;
+  }
 }
 
 function report({ json, deps }: CommandContext, outcome: Outcome): void {
@@ -131,7 +209,7 @@ function report({ json, deps }: CommandContext, outcome: Outcome): void {
   }
   if (outcome.action === "written") {
     deps.stdout(
-      `Wrote the ranking to ${outcome.path} from the owner's reply. Open the PR with that file: harness pr open, then harness pr evidence.\n`,
+      `Wrote the ranking to ${outcome.path} from the owner's reply. Next: commit docs/domains/ranking.yaml in a worktree and open it with harness pr open, then harness pr evidence.\n`,
     );
     return;
   }
@@ -160,24 +238,19 @@ export const rankingRecordCommand: Command = {
       throw new CommandError(owner.error);
     }
     const comments = await commentsOf(deps, root, issue.number, issue.repo);
-    try {
-      const found = replyTextOf(comments, owner, base, file);
-      if ("reason" in found) {
-        report(context, { action: "none", reason: found.reason });
-        return 0;
-      }
-      const path = join(root, RANKING_PATH);
-      await deps.fs.writeFile(path, found.text);
-      report(context, { action: "written", path });
+    const found = replyOf(comments, owner, file);
+    if ("reason" in found) {
+      report(context, { action: "none", reason: found.reason });
       return 0;
-    } catch (error) {
-      if (
-        error instanceof RankingRecordError ||
-        error instanceof RankingError
-      ) {
-        throw new CommandError(error.message);
-      }
-      throw error;
     }
+    const ranking = await rankingOfReply(
+      { deps, root, issue, comments },
+      found.reply,
+      base,
+    );
+    const path = join(root, RANKING_PATH);
+    await deps.fs.writeFile(path, checkedTextOf(ranking));
+    report(context, { action: "written", path });
+    return 0;
   },
 };

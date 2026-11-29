@@ -8,8 +8,11 @@ import {
   RankingRecordError,
   applyReply,
   findRankingItem,
+  isRefusalComment,
   ownerReplyTo,
   rankingText,
+  refusalBodyOf,
+  refusalMarkerOf,
   type RecordedComment,
 } from "./ranking-record.js";
 import { RANKING_ITEM_MARKER } from "./ranking-ask.js";
@@ -272,5 +275,60 @@ describe("rankingText: the file, through the schema check", () => {
       throw new Error("ranking docs/domains/ranking.yaml is not usable");
     });
     expect(() => rankingText(RANKING)).toThrow(/not usable/);
+  });
+});
+
+describe("ownerReplyTo reads past this command's own refusals", () => {
+  it("reads the owner's corrected reply that follows a refusal comment", () => {
+    const refusal = comment(
+      16,
+      `sender: the main session (plan ranking-record)\n${refusalMarkerOf(15)}\nrefused`,
+      "junners-bot",
+    );
+    const corrected = comment(17, "approve");
+    const comments = [
+      ITEM,
+      comment(15, "- Signals: value 4, urgent"),
+      refusal,
+      corrected,
+    ];
+    expect(ownerReplyTo(ITEM, comments, OWNER)).toBe(corrected);
+  });
+
+  it("still stops at a tagged comment that is not a refusal of this command", () => {
+    const answer = comment(15, "approve");
+    const other = comment(16, "sender: writer y (decide post)\nanother item");
+    expect(
+      ownerReplyTo(ITEM, [ITEM, answer, other, comment(17, "approve")], OWNER),
+    ).toBe(answer);
+  });
+});
+
+describe("the refusal comment: one per reply, keyed on the reply's id", () => {
+  it("keys the marker on the reply's comment id", () => {
+    expect(refusalMarkerOf(15)).toBe("<!-- ranking-record:refusal:15 -->");
+  });
+
+  it("recognises a refusal comment by its marker, and no other comment", () => {
+    expect(isRefusalComment(`${refusalMarkerOf(15)}\nrefused`)).toBe(true);
+    expect(isRefusalComment("the owner's own reply")).toBe(false);
+    expect(isRefusalComment(`${RANKING_ITEM_MARKER}\nthe item`)).toBe(false);
+  });
+
+  it("quotes each line of the owner's reply, names each problem, and says nothing was written", () => {
+    const reply = comment(
+      15,
+      "- Signals: value 4, urgent\n- Nope: value 3, normal",
+    );
+    const body = refusalBodyOf(
+      reply,
+      "the reply sets no ranking; nothing was written:\n- Signals has value 4; use one of 1, 2, 3, 5, 8, 13",
+    );
+    expect(body.startsWith(refusalMarkerOf(15))).toBe(true);
+    expect(body).toMatch(/^> - Signals: value 4, urgent$/m);
+    expect(body).toMatch(/^> - Nope: value 3, normal$/m);
+    expect(body).toMatch(/Signals has value 4; use one of 1, 2, 3, 5, 8, 13/);
+    expect(body).toMatch(/nothing was written/);
+    expect(body).not.toMatch(RANKING_ITEM_MARKER);
   });
 });

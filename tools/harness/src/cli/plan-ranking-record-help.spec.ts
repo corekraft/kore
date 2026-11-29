@@ -49,12 +49,22 @@ describe("the plan ranking-record help record", () => {
     expect(flag).not.toMatch(/rewritten/);
   });
 
-  it("says the command writes the ranking file, posts nothing and records no ledger event", () => {
+  it("says the command writes the ranking file, posts at most one signed refusal, and records no ledger event", () => {
     expect(rankingRecordHelp.effects.kind).toBe("mutates");
     expect(rankingRecordHelp.effects.detail).toMatch(
       /writes docs\/domains\/ranking\.yaml/,
     );
-    expect(rankingRecordHelp.effects.detail).toMatch(/posts nothing/);
+    expect(rankingRecordHelp.effects.detail).toMatch(
+      /one signed refusal comment on the ranking item/,
+    );
     expect(rankingRecordHelp.effects.detail).toMatch(/no ledger event/);
+  });
+
+  it("names the next step after a write: commit the file in a worktree and open it with harness pr open", () => {
+    const text = `${rankingRecordHelp.purpose} ${rankingRecordHelp.effects.detail}`;
+
+    expect(text).toMatch(
+      /commit docs\/domains\/ranking\.yaml in a worktree and open it with harness pr open/,
+    );
   });
 });

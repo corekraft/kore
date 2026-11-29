@@ -6,7 +6,7 @@ export const rankingRecordHelp: CommandHelp = {
     "Reads the owner's reply to the ranking item that plan ranking-ask posted on the owner-items issue (#1923), and writes the ranking file from it, through the schema check. The reply is the owner's newest untagged comment after the item, before the next tagged comment. approve keeps the pre-filled values; lines of the form - <name>: value <N>, normal|urgent set the entries they name. The file is written only from that untagged reply: silence, a tagged reply or an agent's reply writes nothing.",
   when: "After the owner has answered the ranking item with approve, or with value lines, and the ranking file the item was posted from is the one to record.",
   whenNot:
-    "Not before the owner has replied: with no reply the command writes nothing and says so. Not to post or change the ranking item: this command only reads the issue, and writes the ranking file in the checkout.",
+    "Not before the owner has replied: with no reply the command writes nothing and says so. Not to change the ranking item: the command never edits it, and posts at most one refusal comment per invalid reply.",
   flags: {
     ranking:
       "The ranking file the ranking item was posted from, in JSON-compatible YAML with a products map and a capabilities map. The reply's values are applied to the entries of this file in memory; the command writes docs/domains/ranking.yaml in the checkout and leaves this file unchanged. A relative path is read from the working directory. Required.",
@@ -39,7 +39,7 @@ export const rankingRecordHelp: CommandHelp = {
   effects: {
     kind: "mutates",
     detail:
-      "writes docs/domains/ranking.yaml in the checkout, only when the owner's untagged reply sets a valid ranking. It reads the ranking file and the owner-items issue's comments with gh, read-only. It posts nothing to GitHub and records no ledger event; the PR that carries the file is opened with harness pr open.",
+      "writes docs/domains/ranking.yaml in the checkout, only when the owner's untagged reply sets a valid ranking. When the reply is invalid, posts one signed refusal comment on the ranking item (#1923), keyed on the reply's comment id, that names each problem and quotes the reply; a rerun for the same reply posts nothing new, and nothing is written. It reads the ranking file and the owner-items issue's comments with gh. It records no ledger event. The next step after a write is to commit docs/domains/ranking.yaml in a worktree and open it with harness pr open.",
   },
   seeAlso: ["plan ranking-ask", "plan graph-check"],
 };

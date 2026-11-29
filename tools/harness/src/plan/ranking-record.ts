@@ -27,6 +27,45 @@ export interface RecordedComment {
   readonly body: string;
 }
 
+/** The sender command this record signs its refusal comments with, as every harness post names its command. */
+export const RANKING_RECORD_COMMAND = "plan ranking-record";
+
+/** The start of the hidden marker a refusal comment carries; the reply's comment id follows it. */
+const REFUSAL_PREFIX = "<!-- ranking-record:refusal:";
+
+/** The marker of the refusal comment for one owner reply, keyed on that reply's comment id. */
+export function refusalMarkerOf(replyId: number): string {
+  return `${REFUSAL_PREFIX}${replyId} -->`;
+}
+
+/** Whether a comment is a refusal this command posted, so the reply window can pass over it. */
+export function isRefusalComment(body: string): boolean {
+  return body.includes(REFUSAL_PREFIX);
+}
+
+/**
+ * The refusal comment for an invalid owner reply: its marker, what is wrong with the reply, and the reply quoted
+ * line by line, so the owner sees what was read. The sender line is added when the comment is posted.
+ */
+export function refusalBodyOf(
+  reply: RecordedComment,
+  problems: string,
+): string {
+  const quoted = reply.body.split(/\r?\n/).map((line) => `> ${line}`.trimEnd());
+  return [
+    refusalMarkerOf(reply.id),
+    "Your reply to the ranking item was not applied, so nothing was written.",
+    "",
+    problems,
+    "",
+    "Your reply, as it was read:",
+    "",
+    ...quoted,
+    "",
+    "Reply again with approve, or with value lines as the ranking item lists them. The newest reply is the one read.",
+  ].join("\n");
+}
+
 /** A reply that sets no ranking, or an item that cannot be read; the message names each problem and its fix, and nothing is written when one is thrown. */
 export class RankingRecordError extends Error {}
 
@@ -74,7 +113,11 @@ export function ownerReplyTo(
     .sort((a, b) => a.id - b.id);
   for (const comment of after) {
     if (isTaggedComment(comment.body)) {
-      break;
+      // This command's own refusals pass over the window; any other tagged comment ends it.
+      if (!isRefusalComment(comment.body)) {
+        break;
+      }
+      continue;
     }
     if (comment.login === owner && comment.body.trim() !== "") {
       reply = comment;
