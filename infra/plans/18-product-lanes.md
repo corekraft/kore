@@ -380,7 +380,7 @@ report --json --since 2026-11-20T00:00:00Z --until 2026-11-28T00:00:00Z
       capability's rung is computed from its GitHub facts as of a time (#2379).
       `harness flow ladder [--json] [--ledger] [--chart-lock]` merged (#2398,
       #2179). By the advisor decision on #2179, the accepted-ADR path to decided
-      is not read yet: that path moved to #2414, which merged: the ladder reads
+      was not read at first; that path moved to #2414, which merged: the ladder reads
       the accepted-ADR path to decided from `decided-by` (#2564, #2414).
 - [ ] Rungs a capability held on 2026-11-28 are its starting position, not
       climbs. After that a skipped rung counts once when crossed. A rung lost
