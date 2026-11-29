@@ -38,6 +38,7 @@ progressive disclosure over tagging ADRs in place.
 - Links in GitHub issues and comments cannot be rewritten;
   `docs/decisions/moved.md` maps each moved number to its new home.
 - A term defined in two domains goes to the owner rather than being merged.
+  (refined 2026-11-28, see Refinements)
 - `docs/agents/domain.md` and the `write-adr` skill change with the move.
 
 ## Refinements (2026-11-28, domains grilling)
@@ -60,4 +61,11 @@ Settled while turning Steps 4 and 5 of plan 18 into specs:
   outside its product's paths are audit findings first.
 - **A term two domains share** is defined once in the context map when it means
   one thing, and listed as a pair when it means two. Only a recommended merge
-  of two definitions goes to the owner, batched per move.
+  of two definitions goes to the owner, batched per move. This refines the
+  Consequences line above, which sent every term defined in two domains to the
+  owner. A term both domains use with the same meaning merges nothing: the root
+  glossary already has one definition per term, so defining it once in the
+  context map asks no decision. A term with two meanings cannot be merged, so
+  it stays a pair. The owner still decides every merge: a recommended merge goes
+  to the owner, batched per move, and without an answer the two definitions stay
+  apart.
