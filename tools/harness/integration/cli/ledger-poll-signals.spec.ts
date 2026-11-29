@@ -10,16 +10,25 @@ const comment = (id: number, login: string) => ({
   user: { login },
 });
 
-/** gh answers the issue comments as given and everything else as an empty list. */
+/** gh answers the issue comments as given, no ready-for-agent issue, and everything else as an empty list. */
 function polling(comments: unknown[], config?: unknown) {
   const h = harness("", { env: { KORE_ROOT: "/repo" } });
   if (config !== undefined) {
     h.fs.files.set("/repo/.claude/harness.json", JSON.stringify(config));
   }
+  const noReadyIssues = {
+    data: {
+      search: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [] },
+    },
+  };
   const runner = new FakeRunner([
     {
       match: (c, a) => c === "gh" && a.join(" ").includes("issues/comments"),
       result: { stdout: JSON.stringify(comments) },
+    },
+    {
+      match: (c, a) => c === "gh" && a.join(" ").includes("graphql"),
+      result: { stdout: JSON.stringify(noReadyIssues) },
     },
     { match: (c) => c === "gh", result: { stdout: "[]" } },
   ]);
@@ -72,6 +81,15 @@ describe("ledger poll-github owner login", () => {
   });
 });
 
+/** The ready-for-agent search when no open issue carries the label. */
+const NO_READY = JSON.stringify({
+  data: {
+    search: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [] },
+  },
+});
+const isReadySearch = (c: string, a: readonly string[]) =>
+  c === "gh" && a.join(" ").includes("graphql");
+
 describe("ledger poll-github outcome signals", () => {
   it("also polls the outcome signals and counts them in the total", async () => {
     const h = harness("", { env: { KORE_ROOT: "/repo" } });
@@ -89,6 +107,7 @@ describe("ledger poll-github outcome signals", () => {
           ]),
         },
       },
+      { match: isReadySearch, result: { stdout: NO_READY } },
       { match: (c) => c === "gh", result: { stdout: "[]" } },
     ]);
     expect(
@@ -103,6 +122,7 @@ describe("ledger poll-github outcome signals", () => {
   it("passes --since to the signals", async () => {
     const h = harness("", { env: { KORE_ROOT: "/repo" } });
     const runner = new FakeRunner([
+      { match: isReadySearch, result: { stdout: NO_READY } },
       { match: (c) => c === "gh", result: { stdout: "[]" } },
     ]);
     await run(["ledger", "poll-github", "--since", "2026-01-05T00:00:00Z"], {
