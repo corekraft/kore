@@ -6,7 +6,7 @@ import { parseMeasureRecord } from "../src/plan/index.js";
 // --measure --json` run made at main f21f0654, before the reshape (#2218). The record is the file
 // `--baseline` reads back when the after measurement (#2221) runs, so it must parse with the real reader.
 const RECORD = new URL(
-  "../../../infra/plans/18-trial-before-2216.json",
+  "../../../docs/plans/18-trial-before-2216.json",
   import.meta.url,
 );
 
