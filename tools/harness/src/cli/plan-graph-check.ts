@@ -56,11 +56,11 @@ interface Report extends Partial<MeasureReport> {
 }
 
 /**
- * The whole open graph, as --all reports it. The unshaped open tickets are legacy: counted and listed,
- * and failed only once the rule enforces.
+ * The whole open graph's check, without the guardrail's mode: what `--all` prints, and what `lanes sync`
+ * appends to every pass (#2202). The unshaped open tickets are legacy: counted and listed, and failed
+ * only once the rule enforces.
  */
-interface WholeReport {
-  readonly mode: Mode;
+export interface WholeGraph {
   readonly criticalPath: PathReport | null;
   readonly cycles: readonly Finding[];
   readonly findings: readonly Finding[];
@@ -68,6 +68,11 @@ interface WholeReport {
     readonly count: number;
     readonly issues: readonly number[];
   };
+}
+
+/** The whole-graph report `--all` prints: the check, and the mode the guardrail rule is in. */
+interface WholeReport extends WholeGraph {
+  readonly mode: Mode;
 }
 
 const isCycle = (finding: Finding) => finding.rule === "cycle";
@@ -111,12 +116,12 @@ function reportOf(
   };
 }
 
-function wholeReportOf(issues: readonly IssueInput[], mode: Mode): WholeReport {
+/** The whole open graph's check: the one `--all` runs, and the one `lanes sync` appends (#2202). */
+export function wholeGraphOf(issues: readonly IssueInput[]): WholeGraph {
   const graph = graphOf(issues);
   const found = checkGraph(graph, issues, parseBrief);
   const legacy = found.filter(isShape).map((finding) => finding.issue);
   return {
-    mode,
     criticalPath: pathReportOf(graph),
     cycles: found.filter(isCycle),
     findings: found.filter(
@@ -224,7 +229,7 @@ async function wholeModeOf(context: CommandContext): Promise<Mode> {
 async function wholeRun(context: CommandContext): Promise<number> {
   const mode = await wholeModeOf(context);
   const issues = await issuesOf(context, { kind: "open" });
-  const report = wholeReportOf(issues, mode);
+  const report: WholeReport = { mode, ...wholeGraphOf(issues) };
   context.deps.stdout(
     context.json ? `${JSON.stringify(report)}\n` : renderWhole(report),
   );
