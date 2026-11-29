@@ -647,14 +647,15 @@ No step here needs a live run; every check runs locally.
       its activation evidence (ADR 0193 Refinements, 2026-11-29; parser in
       #2343, #2278); the status command merged in #2374 (#2281); the check that `CAPABILITIES.md`
       matches it is #2282, under Checks below.
-- [ ] Every open issue carries exactly one `product-<slug>` label, applied by
+- [x] Every open issue carries exactly one `product-<slug>` label, applied by
       script from the context map, then by the domain researcher. Ideas and
       paused items are labelled; specs and plan rollups are exempt.
       `product-none` with a reason is a temporary audit finding (#1566,
       #1546); owner actions such as #2115 are `shape:decision` items. #1501
-      and #1585 close as decided. The labelling script merged (#2456, #2283);
-      labelling every open issue and clearing the map's leftovers is #2285, and
-      the check is #2284.
+      and #1585 close as decided. The labelling script merged (#2456, #2283), the remaining placements were
+      applied (#2285), and the audit merged (#2475, #2284): `products check`
+      reported 0 findings over 357 open issues, 52 exempt, on 2026-11-29. #1501
+      and #1585 are closed.
 - [ ] A cross-domain ticket is split by keeping the original as the
       integration ticket and filing each domain's part as a capability request
       that blocks it. Open pull requests that say `Closes` the original switch
@@ -667,9 +668,12 @@ No step here needs a live run; every check runs locally.
       findings; every capability names its flag and products; every term is
       defined once per domain; `CAPABILITIES.md` matches the status command.
       kb-check fails on overlapping `owns:` and warns on unowned files and
-      straddling code domains (#2366, #2279); the others are #2280, #2282,
-      #2284 and #2286; surfacing malformed charter and capability front matter
-      is #2370.
+      straddling code domains (#2366, #2279); a capability's missing flag or
+      products and a term defined twice in one glossary are reported (#2490,
+      #2280), and the open-issue product label audit merged (#2475, #2284);
+      `CAPABILITIES.md` matching the status command is #2282, pull requests
+      touching paths outside their product #2286, and surfacing malformed
+      charter and capability front matter #2370.
 
 ### Step 5: Domain Documents Move
 
@@ -748,7 +752,7 @@ from main by its script, never rebased by hand, and lands through
 - [ ] The CI `check` runs fast on each pull request (typecheck, lint, related tests) and the full suites and coverage once per landing, dispatched by `queue merge` for the head commit (owner, 2026-11-28, PR #2237; #2238).
 - [ ] Live proofs move to kore-vps, rehearsed locally first, top cross-domain products first,
       two or three flags per bring-up. The off-render comparison and rehearsal
-      record merged (#2350, #2209); the `proof rehearse` command is #2210. `proof rehearse` renders without a
+      record merged (#2350, #2209); the `proof rehearse` command merged (#2480, #2210). `proof rehearse` renders without a
       cluster through `kore platform render --offline`, split from #2210 by the
       advisor and merged in #2466 (#2446). Coordinator slot ordering is #2213,
       and the first proof through the kore-vps path, with the AGENTS.md wording
