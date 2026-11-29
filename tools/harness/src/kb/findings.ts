@@ -3,6 +3,7 @@
 // Docs: infra/plans/4-knowledge.md#step-3-knowledge-health-check
 
 import { flowMetricNames } from "../flow/index.js";
+import { ADR } from "./adr-pattern.js";
 import { commandFindings, type CommandDeps } from "./command-checks.js";
 import { domainFindings } from "./domain-checks.js";
 import { checkFrontmatter } from "./document-checks.js";
@@ -21,7 +22,6 @@ import { visionProblems } from "./vision-problems.js";
 export const INDEX = "docs/index.md";
 const CLI = "tools/kore/src/cli/cli.ts";
 export const PLAN = /^infra\/plans\/[^/]+\.md$/;
-export const ADR = /^docs\/decisions\/[^/]+\.md$/;
 const IDEA = /^docs\/ideas\/[^/]+\.md$/;
 const SKILL = /^skills\/[^/]+\/SKILL\.md$/;
 export const MARKER =

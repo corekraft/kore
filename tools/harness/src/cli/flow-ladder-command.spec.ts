@@ -15,7 +15,7 @@ vi.mock("./flow-ladder-facts.js", () => ({ readLadder: vi.fn() }));
 const ASOF = "2026-12-10T00:00:00.000Z";
 const FILE = "docs/domains/knowledge/CAPABILITIES.md";
 const NOT_MEASURED = [
-  "falls from a reopened issue or a flag turned off: the ledger has no issue.reopened or flag-off event, so a fall is booked only for a revert on main of a listed item's pull request",
+  "falls from a flag turned off: the ledger has no flag-off event, so a flag turned off by hand is not counted as a fall",
   "the ADR path to decided: CAPABILITIES.md links no ADR yet, so no accepted ADR counts toward decided",
 ];
 const PROBLEM =
@@ -62,6 +62,8 @@ const READ = {
   problems: [],
   items: new Map(),
   reverts: [],
+  reopens: [],
+  closes: new Map(),
   proofs: new Map(),
   activations: new Map(),
   skipped: 0,
@@ -249,6 +251,8 @@ it("computes the report as of the clock, from what it read", async () => {
     ...READ,
     capabilities: [],
     reverts: [{ reverted: "1111", at: new Date(ASOF) }],
+    reopens: [{ number: 2343, at: new Date(ASOF) }],
+    closes: new Map([[2343, new Date(ASOF)]]),
   };
   vi.mocked(readLadder).mockResolvedValue(reads);
   const { context } = contextOf();
@@ -260,6 +264,8 @@ it("computes the report as of the clock, from what it read", async () => {
       capabilities: [],
       items: reads.items,
       reverts: reads.reverts,
+      reopens: reads.reopens,
+      closes: reads.closes,
       proofs: reads.proofs,
       activations: reads.activations,
     },

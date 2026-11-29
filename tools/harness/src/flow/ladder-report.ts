@@ -1,4 +1,4 @@
-// The capability ladder's report (plan 18, Step 1b): each capability's rung as of a time, its hand-written status checked against that rung, the climbs and falls its items book, and the problems that keep an item off every rung. Pure: the documents, each listed item's GitHub facts, the reverts on main and each flag's proofs and activations come in as values; nothing is read from GitHub, the ledger, the ADRs or the clock.
+// The capability ladder's report (plan 18, Step 1b): each capability's rung as of a time, its hand-written status checked against that rung, the climbs and falls its items book, and the problems that keep an item off every rung. Pure: the documents, each listed item's GitHub facts, the reverts on main, the reopens of listed issues with the closes the ledger recorded, and each flag's proofs and activations come in as values; nothing is read from GitHub, the ledger, the ADRs or the clock.
 import type { Capability, CapabilityStatus } from "../kb/index.js";
 import {
   capabilityRung,
@@ -38,12 +38,22 @@ export interface Revert {
   at: Date;
 }
 
-/** What the report reads: the capabilities, the facts of every item they list, the reverts on main, and each flag's proofs and activations. */
+/** An issue reopened after it was closed, as the ledger recorded it. */
+export interface Reopen {
+  number: number;
+  at: Date;
+}
+
+/** What the report reads: the capabilities, the facts of every item they list, the reverts on main, the reopens of listed issues and the closes the ledger recorded for them, and each flag's proofs and activations. */
 export interface LadderInput {
   capabilities: readonly Capability[];
   /** Every listed item's facts, by its issue or pull request number. */
   items: ReadonlyMap<number, ItemFacts>;
   reverts: readonly Revert[];
+  /** Reopens of listed issues; absent when the ledger holds none. */
+  reopens?: readonly Reopen[];
+  /** The first close the ledger recorded for each listed issue, by number: the close a reopen undoes when the issue is open now. */
+  closes?: ReadonlyMap<number, Date>;
   /** Proofs keyed by flag name: the recorded outcomes and clearances activation would count. */
   proofs: ReadonlyMap<string, EnvironmentRecord[]>;
   /** flag.activated records keyed by flag name. */
@@ -139,24 +149,102 @@ function undoneBy(
     : item;
 }
 
-/** The capability's facts in order: the base facts, then one observation at each revert, each with every earlier revert in effect. */
+/** A listed item's closes and reopens: each close is a time it was done, each reopen a time it was undone. */
+interface Timeline {
+  closes: Date[];
+  reopens: Date[];
+}
+
+/** The timelines of the listed items a reopen touches: the close the ledger recorded, the close GitHub reports, and each reopen. Other items keep their own doneAt. */
+function timelinesOf(
+  items: readonly LadderItem[],
+  reopens: readonly Reopen[],
+  closes: ReadonlyMap<number, Date>,
+): Map<number, Timeline> {
+  const timelines = new Map<number, Timeline>();
+  for (const item of items) {
+    const reopened = reopens
+      .filter((reopen) => reopen.number === item.number)
+      .map((reopen) => reopen.at);
+    if (reopened.length > 0) {
+      const recorded = closes.get(item.number);
+      timelines.set(item.number, {
+        closes: [recorded, item.doneAt].filter(
+          (at): at is Date => at !== undefined,
+        ),
+        reopens: reopened,
+      });
+    }
+  }
+  return timelines;
+}
+
+/** The item with its doneAt as of the time: the latest close by then, undone when a reopen at or after it is by then. */
+function reopenedAsOf(
+  item: LadderItem,
+  timeline: Timeline | undefined,
+  time: number,
+): LadderItem {
+  if (timeline === undefined) {
+    return item;
+  }
+  let latest: number | undefined;
+  let doneAt: Date | undefined;
+  for (const close of timeline.closes) {
+    const at = close.getTime();
+    if (at <= time && (latest === undefined || at > latest)) {
+      latest = at;
+      doneAt = close;
+    }
+  }
+  for (const reopen of timeline.reopens) {
+    const at = reopen.getTime();
+    if (at <= time && (latest === undefined || at >= latest)) {
+      latest = at;
+      doneAt = undefined;
+    }
+  }
+  return { ...item, doneAt };
+}
+
+/** The capability's facts as of the time: each listed item's doneAt as its reopens and closes set it, then as each revert at or before the time undid it. */
+function factsAt(
+  base: CapabilityFacts,
+  reverted: ReadonlyMap<number, Date>,
+  timelines: ReadonlyMap<number, Timeline>,
+  time: number,
+): CapabilityFacts {
+  return {
+    ...base,
+    items: base.items.map((item) =>
+      undoneBy(
+        reopenedAsOf(item, timelines.get(item.number), time),
+        reverted,
+        time,
+      ),
+    ),
+  };
+}
+
+/** The capability's facts in order: the base facts, then one observation at each revert, reopen and close of a listed item, each with every earlier one in effect. */
 function observationsOf(
   base: CapabilityFacts,
   reverted: ReadonlyMap<number, Date>,
+  timelines: ReadonlyMap<number, Timeline>,
 ): FactsObservation[] {
-  const times = [
-    ...new Set([...reverted.values()].map((at) => at.getTime())),
-  ].sort((a, b) => a - b);
-  return [
-    { at: EPOCH, facts: base },
-    ...times.map((time) => ({
-      at: new Date(time),
-      facts: {
-        ...base,
-        items: base.items.map((item) => undoneBy(item, reverted, time)),
-      },
-    })),
-  ];
+  const times = new Set<number>(
+    [...reverted.values()].map((at) => at.getTime()),
+  );
+  for (const timeline of timelines.values()) {
+    for (const at of [...timeline.closes, ...timeline.reopens]) {
+      times.add(at.getTime());
+    }
+  }
+  const dates = [...times].sort((a, b) => a - b).map((time) => new Date(time));
+  return [EPOCH, ...dates].map((at) => ({
+    at,
+    facts: factsAt(base, reverted, timelines, at.getTime()),
+  }));
 }
 
 /** The facts in effect at the as-of time: the latest observation read at or before it. */
@@ -185,7 +273,7 @@ function recordsOf(
 }
 
 /**
- * The ladder as of the time: each capability's rung and whether its status disagrees with it, the climbs and falls of every capability's rung history, and the problems. A capability's rung history starts at the facts it held at the starting position; a revert that undoes a listed item drops its rung from the revert on, which is a fall.
+ * The ladder as of the time: each capability's rung and whether its status disagrees with it, the climbs and falls of every capability's rung history, and the problems. A capability's rung history starts at the facts it held at the starting position; a revert that undoes a listed item drops its rung from the revert on, which is a fall; a reopen of a listed issue drops its rung from the reopen until the issue closes again, which is also a fall.
  */
 export function ladderReport(input: LadderInput, asOf: Date): LadderReport {
   const problems: LadderProblem[] = [];
@@ -207,6 +295,11 @@ export function ladderReport(input: LadderInput, asOf: Date): LadderReport {
     const observations = observationsOf(
       base,
       revertedAt(capability, input.items, input.reverts),
+      timelinesOf(
+        base.items,
+        input.reopens ?? [],
+        input.closes ?? new Map<number, Date>(),
+      ),
     );
     const rung = capabilityRung(factsAsOf(base, observations, asOf), asOf);
     capabilities.push({
