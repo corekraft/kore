@@ -77,6 +77,9 @@ describe("launchClaude: the GitHub token", () => {
         GH_TOKEN: MINTED,
         KORE_HARNESS_BUNDLE: "/repo/skills/bin/harness.mjs",
         CLAUDE_CODE_EXPERIMENTAL_CODE_MODE: "0",
+        KORE_ROLE: "writer",
+        KORE_AGENT: "fix-x",
+        KORE_MODEL: "claude-opus-5-5",
       },
       inherit: true,
     });
@@ -141,6 +144,9 @@ describe("launchClaude: the owner token, and roles without one", () => {
         ...SCRUBBED,
         KORE_HARNESS_BUNDLE: "/repo/skills/bin/harness.mjs",
         CLAUDE_CODE_EXPERIMENTAL_CODE_MODE: "0",
+        KORE_ROLE: "reader",
+        KORE_AGENT: "fix-x",
+        KORE_MODEL: "claude-opus-5-5",
       },
       inherit: true,
     });
