@@ -48,7 +48,7 @@ const check = (charters: Charter[], files: string[]) => {
     capabilities: [],
     problems: [],
   };
-  return ownershipCheck({ documents, files });
+  return ownershipCheck({ documents, files, glossaries: [] });
 };
 
 /** The per-file line for an unowned path, which only --list-unowned prints. */
