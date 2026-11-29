@@ -5,8 +5,10 @@ import type { EventInput } from "./schema.js";
 const READY_LABEL = "ready-for-agent";
 /** The open issues the search reads in one page. */
 const READY_PAGE = 100;
-/** The search is read this many pages deep; more than that refuses the poll. */
-const MAX_READY_PAGES = 20;
+/** The most results GitHub search returns: it lists no page past this many, so a longer search reads short. */
+const SEARCH_CAP = 1000;
+/** The search is read this many pages deep, which reaches the whole of SEARCH_CAP; more than that refuses the poll. */
+const MAX_READY_PAGES = SEARCH_CAP / READY_PAGE;
 const TIMELINE_PAGE = 100;
 /** The blockers an issue is read with in one page; a full page is refused, since a later one may hold the latest close. */
 const BLOCKERS_PAGE = 100;
@@ -26,14 +28,15 @@ interface Unblocked {
 
 /** The search for one page; `$after` is the cursor of the page before it, unset for the first. */
 const readyQuery = (repo: string) =>
-  `query($after: String) { search(query: "repo:${repo} is:issue is:open label:${READY_LABEL}", type: ISSUE, first: ${READY_PAGE}, after: $after) { pageInfo { hasNextPage endCursor } nodes { ... on Issue { number createdAt issueDependenciesSummary { blockedBy } } } } }`;
+  `query($after: String) { search(query: "repo:${repo} is:issue is:open label:${READY_LABEL}", type: ISSUE, first: ${READY_PAGE}, after: $after) { issueCount pageInfo { hasNextPage endCursor } nodes { ... on Issue { number createdAt issueDependenciesSummary { blockedBy } } } } }`;
 
 const UNREADABLE =
   "gh ready-for-agent search did not print the issue search the poll reads; the gh version may have changed its output.";
 
-/** One search page: its issues, and the cursor of the page after it, if any. */
+/** One search page: its issues, the open issues the search reports, and the cursor of the page after it, if any. */
 interface ReadyPage {
   nodes: unknown[];
+  issueCount: number;
   next: string | undefined;
 }
 
@@ -60,15 +63,29 @@ async function readyPage(
   if (!Array.isArray(nodes)) {
     return UNREADABLE;
   }
+  const issueCount = search["issueCount"];
+  if (
+    typeof issueCount !== "number" ||
+    !Number.isSafeInteger(issueCount) ||
+    issueCount < 0
+  ) {
+    return UNREADABLE;
+  }
   const pageInfo = asRecord(search["pageInfo"]);
   if (pageInfo["hasNextPage"] !== true) {
-    return { nodes, next: undefined };
+    return { nodes, issueCount, next: undefined };
   }
   const next = pageInfo["endCursor"];
-  return typeof next === "string" && next !== "" ? { nodes, next } : UNREADABLE;
+  return typeof next === "string" && next !== ""
+    ? { nodes, issueCount, next }
+    : UNREADABLE;
 }
 
-/** Every open ready-for-agent issue the search lists, page after page, or the message of what failed. */
+/**
+ * Every open ready-for-agent issue the search lists, page after page, or the
+ * message of what failed. A search that reports more open issues than its
+ * pages hold is refused, since GitHub lists no page past SEARCH_CAP.
+ */
 async function readyNodes(
   runner: Runner,
   refresh: () => Promise<void>,
@@ -83,6 +100,9 @@ async function readyNodes(
     }
     nodes.push(...got.nodes);
     if (got.next === undefined) {
+      if (got.issueCount > nodes.length) {
+        return `The ready-for-agent search reports ${got.issueCount} open issues but its pages read ${nodes.length}, so some may be missing. GitHub search returns at most ${SEARCH_CAP} results; split the search in github-poll-ready.ts to read the rest.`;
+      }
       return nodes;
     }
     after = got.next;

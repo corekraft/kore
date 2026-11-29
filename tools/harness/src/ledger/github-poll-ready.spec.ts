@@ -47,6 +47,8 @@ beforeEach(() => {
 function setup(gh: ReadyGh) {
   const runner = fakeRunner();
   const refresh = vi.fn(() => Promise.resolve());
+  // A test's queued page answers must not reach the next test's read.
+  vi.mocked(json).mockReset();
   vi.mocked(json).mockResolvedValue(gh.search ?? readySearch([]));
   vi.mocked(list).mockImplementation(listAnswer(gh));
   const read = () => readyEvents(runner, refresh, REPO);
@@ -243,15 +245,29 @@ describe("readyEvents: a search it reads in pages", () => {
 
   it("refuses a search that runs past the pages it reads, and reads no timeline", async () => {
     const read = paged(
-      Array.from({ length: 21 }, (_, i) =>
+      Array.from({ length: 11 }, (_, i) =>
         readySearch([readyIssue(i + 1)], true, `cursor-${i + 1}`),
       ),
     );
     expect(await read()).toBe(
-      "The ready-for-agent search has more than 2000 open issues, so some may be missing; raise MAX_READY_PAGES in github-poll-ready.ts.",
+      "The ready-for-agent search has more than 1000 open issues, so some may be missing; raise MAX_READY_PAGES in github-poll-ready.ts.",
     );
-    expect(searches()).toHaveLength(20);
+    expect(searches()).toHaveLength(10);
     expect(list).not.toHaveBeenCalled();
+  });
+
+  it("refuses a search that reports 1200 open issues when its ten pages hold 1000, naming both numbers, and reads no timeline", async () => {
+    const read = paged(readyPages(issues(1000), 100, 1200));
+    expect(await read()).toBe(
+      "The ready-for-agent search reports 1200 open issues but its pages read 1000, so some may be missing. GitHub search returns at most 1000 results; split the search in github-poll-ready.ts to read the rest.",
+    );
+    expect(searches()).toHaveLength(10);
+    expect(list).not.toHaveBeenCalled();
+  });
+
+  it("reads an empty search that reports no issues as ready for nothing, not as a refusal", async () => {
+    const { read } = setup({ search: readySearch([], false, null, 0) });
+    expect(await read()).toEqual([]);
   });
 
   it("returns the message of a later search page that failed", async () => {
@@ -288,6 +304,21 @@ describe("readyEvents: a search it cannot read", () => {
   it("refuses a search with no issue list", async () => {
     const { read } = setup({ search: { data: {} } });
     expect(await read()).toMatch(/did not print the issue search/);
+  });
+
+  it("refuses a search that does not say how many open issues it holds, so the poll cannot check it read them all", async () => {
+    const { read } = setup({
+      search: {
+        data: {
+          search: {
+            pageInfo: { hasNextPage: false, endCursor: null },
+            nodes: [readyIssue(7)],
+          },
+        },
+      },
+    });
+    expect(await read()).toMatch(/did not print the issue search/);
+    expect(list).not.toHaveBeenCalled();
   });
 });
 
