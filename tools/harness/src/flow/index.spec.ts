@@ -29,6 +29,7 @@ describe("flow barrel", () => {
         "buildReport",
         "capabilityRung",
         "constraintOf",
+        "flowLimitsOf",
         "flowMetricNames",
         "ladderClimbs",
         "ownerDecisionWaits",

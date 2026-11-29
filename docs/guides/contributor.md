@@ -1274,8 +1274,20 @@ The window runs from `--since`, or from the earliest recorded time when it is ab
 to `--until` or as-of. A proof's start is the day its outcome was recorded, read at
 UTC midnight, so a proof wait is accurate to a day. `--json` prints the same figures
 as one object, with each span's start, end and seconds. The command writes nothing.
-Its options and exits are in `harness flow constraint --help`. The PR wait and the
-WIP, send-back and host-load figures plan 18 also names are not in this command yet.
+Its options and exits are in `harness flow constraint --help`. The PR wait, the
+send-back and host-load figures plan 18 also names are not in this command yet.
+
+It then prints the work in progress against plan 18's flow limits, each with its
+limit and whether it binds (at or above the limit). Open pull requests are counted
+per `plan18-*` label on the issue each one refs (its `Refs`, `Closes` or `Fixes` line),
+against 2. Approved but unlanded
+pull requests are open at as-of with a latest review of `APPROVED`, against 4. Dark
+unproven flags are off in every environment with no counted proof, against 1.5 times
+the weekly proof capacity: the counted proofs in the 14 days to as-of, divided by 2.
+Until a counted proof falls in those 14 days, the dark limit is the provisional 6.
+The pull requests come from `gh pr list`, so `gh` must be installed and logged in.
+`--json` carries these figures under `limits`, with `provisional` set while the dark
+limit is provisional.
 
 ## Retro due and record
 

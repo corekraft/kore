@@ -1,5 +1,11 @@
-// The flow constraint (plan 18, step 1): the three waits side by side, each resolved and still open, and the row the flow waits on most. Pure: the events, the proofs, the scope and the as-of time come in; nothing is read from the ledger, the idea records or the clock.
+// The flow constraint (plan 18, step 1): the three waits side by side, each resolved and still open, the row the flow waits on most, and the WIP per stage against its flow limit. Pure: the events, the pull requests, the flags, the proofs, the scope and the as-of time come in; nothing is read from the ledger, GitHub, the flag files or the clock.
 import type { LedgerEvent } from "../ledger/index.js";
+import {
+  flowLimitsOf,
+  type FlagFacts,
+  type FlowLimits,
+  type PullRequestFacts,
+} from "./flow-limits.js";
 import type { Span } from "./intervals.js";
 import { ownerDecisionWaits } from "./owner-decision-wait.js";
 import { proofActivationWaits, type ProofStart } from "./proof-activation.js";
@@ -27,11 +33,17 @@ export interface Constraint {
   rows: WaitRow[];
   /** The row with the most waited seconds, the earlier row on a tie; null when no row waited. */
   largest: WaitRow | null;
+  /** The WIP per stage against its flow limit, as of the as-of time (plan 18, Flow limits). */
+  limits: FlowLimits;
 }
 
 export interface ConstraintInput {
   events: LedgerEvent[];
   proofs: ProofStart[];
+  /** The pull requests the flow limits count: the open ones, and those closed since. */
+  pulls: PullRequestFacts[];
+  /** The manifest flags, each with whether an environment turns it on. */
+  flags: FlagFacts[];
   asOf: Date;
   since?: Date;
   until?: Date;
@@ -99,7 +111,7 @@ function largestOf(rows: WaitRow[]): WaitRow | null {
 
 /** The three waits over one scope, each span clipped to the window, and the row the flow waits on most. */
 export function constraintOf(input: ConstraintInput): Constraint {
-  const { events, proofs, asOf } = input;
+  const { events, proofs, pulls, flags, asOf } = input;
   const window = windowOf(input);
   // Every wait reads up to the window's end, so a span still open there runs to it, never past.
   const readTo = new Date(window[1]);
@@ -126,5 +138,6 @@ export function constraintOf(input: ConstraintInput): Constraint {
       ),
     ),
   ];
-  return { asOf, window, rows, largest: largestOf(rows) };
+  const limits = flowLimitsOf({ asOf, pulls, flags, proofs });
+  return { asOf, window, rows, largest: largestOf(rows), limits };
 }
