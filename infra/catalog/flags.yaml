@@ -368,6 +368,7 @@
         "kind": "harness",
         "applies": ["local"]
       },
-      { "name": "poll-schedule", "kind": "harness", "applies": ["local"] }
+      { "name": "poll-schedule", "kind": "harness", "applies": ["local"] },
+      { "name": "hook-server", "kind": "harness", "applies": ["local"] }
     ]
 }

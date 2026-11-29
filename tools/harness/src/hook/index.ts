@@ -19,6 +19,14 @@ export {
   EVIDENCE_STATUS_ALLOWED,
   EVIDENCE_STATUS_AUDIT,
 } from "./guard-corpus-evidence.js";
+// The resident hook server (#2354): the bundle serves it with --serve-hooks, and answers each request through these.
+export { answerRequest, type Answer, type Serving } from "./serve-answer.js";
+export { listenForHooks } from "./serve-listen.js";
+export {
+  SERVE_FLAG,
+  type HookOutput,
+  type HookRequest,
+} from "./serve-protocol.js";
 import { feedback } from "./feedback.js";
 import { guard } from "./guard.js";
 import { hookCommand } from "./io.js";

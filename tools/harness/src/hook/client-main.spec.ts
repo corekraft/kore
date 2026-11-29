@@ -1,0 +1,110 @@
+// The client's whole call: the server's output when it answers; otherwise a start of the server when none listens, then the bundle run. The ask and the socket path are mocks.
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { askServer, socketFor } from "./serve-client.js";
+import { clientMain, type ClientIo } from "./client-main.js";
+
+vi.mock("./serve-client.js", () => ({
+  askServer: vi.fn(),
+  socketFor: vi.fn(),
+}));
+
+const BUNDLE = "/repo/skills/bin/harness.mjs";
+const SOCKET = "/tmp/kore-hook-abc.sock";
+
+function ioWith(overrides: Partial<ClientIo> = {}): ClientIo {
+  return {
+    net: { connect: vi.fn() },
+    timers: { set: vi.fn(), clear: vi.fn() },
+    timeoutMs: 2000,
+    tmpdir: "/tmp",
+    cwd: "/repo/worktree",
+    env: { CLAUDE_PROJECT_DIR: "/repo/worktree" },
+    cpuMs: () => 88.5,
+    readStdin: () => Promise.resolve('{"tool_name":"Bash"}'),
+    unlink: vi.fn(),
+    startServer: vi.fn(),
+    runBundle: vi.fn(() => ({ code: 2, stdout: "", stderr: "blocked\n" })),
+    ...overrides,
+  };
+}
+
+const OUTPUT = { code: 0, stdout: "served\n", stderr: "" };
+
+beforeEach(() => {
+  vi.mocked(socketFor).mockReturnValue(SOCKET);
+  vi.mocked(askServer).mockResolvedValue({ kind: "unavailable" });
+});
+
+describe("the client when the server answers", () => {
+  it("returns the server's output, without starting a server or running the bundle", async () => {
+    vi.mocked(askServer).mockResolvedValue({ kind: "output", output: OUTPUT });
+    const io = ioWith();
+    expect(await clientMain([BUNDLE, "hook", "guard"], io)).toEqual(OUTPUT);
+    expect(io.startServer).not.toHaveBeenCalled();
+    expect(io.runBundle).not.toHaveBeenCalled();
+  });
+
+  it("sends the harness arguments, the caller's directory, environment, stdin and CPU so far", async () => {
+    vi.mocked(askServer).mockResolvedValue({ kind: "output", output: OUTPUT });
+    await clientMain([BUNDLE, "hook", "feedback", "post-edit"], ioWith());
+    expect(socketFor).toHaveBeenCalledWith(BUNDLE, "/tmp");
+    expect(askServer).toHaveBeenCalledWith(
+      {
+        argv: ["hook", "feedback", "post-edit"],
+        cwd: "/repo/worktree",
+        env: { CLAUDE_PROJECT_DIR: "/repo/worktree" },
+        stdin: '{"tool_name":"Bash"}',
+        clientMs: 88.5,
+      },
+      SOCKET,
+      expect.objectContaining({ timeoutMs: 2000 }),
+    );
+  });
+});
+
+describe("the client when no server answers", () => {
+  it("starts a server when none listens, then runs the bundle with the same stdin", async () => {
+    vi.mocked(askServer).mockResolvedValue({ kind: "absent" });
+    const io = ioWith();
+    expect(await clientMain([BUNDLE, "hook", "guard"], io)).toEqual({
+      code: 2,
+      stdout: "",
+      stderr: "blocked\n",
+    });
+    expect(io.unlink).not.toHaveBeenCalled();
+    expect(io.startServer).toHaveBeenCalledWith(BUNDLE, SOCKET);
+    expect(io.runBundle).toHaveBeenCalledWith(
+      BUNDLE,
+      ["hook", "guard"],
+      '{"tool_name":"Bash"}',
+    );
+  });
+
+  it("removes the stale socket, starts a server, then runs the bundle", async () => {
+    vi.mocked(askServer).mockResolvedValue({ kind: "stale" });
+    const io = ioWith();
+    await clientMain([BUNDLE, "hook", "guard"], io);
+    expect(io.unlink).toHaveBeenCalledWith(SOCKET);
+    expect(io.startServer).toHaveBeenCalledWith(BUNDLE, SOCKET);
+    expect(io.runBundle).toHaveBeenCalledTimes(1);
+  });
+
+  it("runs the bundle and starts nothing when the server is unavailable, as a slow or crashed one is", async () => {
+    vi.mocked(askServer).mockResolvedValue({ kind: "unavailable" });
+    const io = ioWith();
+    await clientMain([BUNDLE, "hook", "guard"], io);
+    expect(io.unlink).not.toHaveBeenCalled();
+    expect(io.startServer).not.toHaveBeenCalled();
+    expect(io.runBundle).toHaveBeenCalledTimes(1);
+  });
+
+  it("exits 1 with the reason when the bundle cannot be run, so a guard that cannot run still fails closed", async () => {
+    vi.mocked(askServer).mockResolvedValue({ kind: "unavailable" });
+    const io = ioWith({ runBundle: vi.fn(() => undefined) });
+    expect(await clientMain([BUNDLE, "hook", "guard"], io)).toEqual({
+      code: 1,
+      stdout: "",
+      stderr: `[hook] could not run the harness bundle at ${BUNDLE}\n`,
+    });
+  });
+});

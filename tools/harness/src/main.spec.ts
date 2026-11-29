@@ -20,6 +20,11 @@ vi.mock("./cli/index.js", () => ({
   run: vi.fn(),
   domains: { tag: "domains" },
 }));
+vi.mock("./hook/index.js", () => ({
+  SERVE_FLAG: "--serve-hooks",
+  answerRequest: vi.fn(),
+  listenForHooks: vi.fn(),
+}));
 vi.mock("./runtime/index.js", () => ({
   ProcessRunner: runtime.ProcessRunnerDouble,
   nodeFileSystem: runtime.fs,
@@ -109,4 +114,22 @@ test("a rejection that is not an Error prints its text to stderr and exits 1", a
 
   expect(stderr).toHaveBeenCalledWith("plain failure\n");
   expect(process.exitCode).toBe(1);
+});
+
+test("the serve flag listens on the socket it names, and runs no CLI command (#2354)", async () => {
+  process.argv = [
+    "node",
+    "/bundle/harness.mjs",
+    "--serve-hooks",
+    "/tmp/kore-hook-test.sock",
+  ];
+  vi.resetModules();
+  const cli = await import("./cli/index.js");
+  const hook = await import("./hook/index.js");
+  await import("./main.js");
+
+  expect(hook.listenForHooks).toHaveBeenCalledWith(
+    expect.objectContaining({ socket: "/tmp/kore-hook-test.sock" }),
+  );
+  expect(cli.run).not.toHaveBeenCalled();
 });

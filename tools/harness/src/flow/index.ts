@@ -30,6 +30,7 @@ export type {
   HostLevel,
   HostPressure,
 } from "./host-pressure.js";
+export { hookCpu, type HookCpu, type HookCpuRow } from "./hook-cpu.js";
 export {
   ownerDecisionWaits,
   type OwnerDecisionWait,

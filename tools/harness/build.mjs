@@ -24,22 +24,33 @@ const commit = (() => {
     return "";
   }
 })();
-const temp = `${outfile}.${process.pid}.tmp`;
+// The hook client (#2354) is built beside the bundle: a small entry that talks to the resident
+// hook server and runs the bundle only when it cannot.
+const client = resolve(dirname(outfile), "hook-client.mjs");
 
-try {
-  await build({
-    entryPoints: [resolve(here, "src/main.ts")],
-    bundle: true,
-    platform: "node",
-    format: "esm",
-    target: "node26",
-    define: { __HARNESS_COMMIT__: JSON.stringify(commit) },
-    legalComments: "none",
-    outfile: temp,
-    logLevel: "error",
-  });
-  renameSync(temp, outfile);
-} catch (error) {
-  rmSync(temp, { force: true });
-  throw error;
+/** Builds one entry to `destination`, through a temporary file renamed into place. */
+async function bundleTo(entry, destination, define) {
+  const temp = `${destination}.${process.pid}.tmp`;
+  try {
+    await build({
+      entryPoints: [entry],
+      bundle: true,
+      platform: "node",
+      format: "esm",
+      target: "node26",
+      define,
+      legalComments: "none",
+      outfile: temp,
+      logLevel: "error",
+    });
+    renameSync(temp, destination);
+  } catch (error) {
+    rmSync(temp, { force: true });
+    throw error;
+  }
 }
+
+await bundleTo(resolve(here, "src/main.ts"), outfile, {
+  __HARNESS_COMMIT__: JSON.stringify(commit),
+});
+await bundleTo(resolve(here, "src/hook/client-entry.ts"), client, {});
