@@ -22,12 +22,27 @@ export const readyIssue = (number: number, openBlockers = 0) => ({
   issueDependenciesSummary: { blockedBy: openBlockers },
 });
 
-/** The readiness search's answer for the given issues; `more` says a later page exists. */
-export const readySearch = (nodes: unknown[], more = false) => ({
+/** The readiness search's answer for the given issues; `more` says a later page exists, which `endCursor` names. */
+export const readySearch = (
+  nodes: unknown[],
+  more = false,
+  endCursor: string | null = null,
+) => ({
   data: {
-    search: { pageInfo: { hasNextPage: more, endCursor: null }, nodes },
+    search: { pageInfo: { hasNextPage: more, endCursor }, nodes },
   },
 });
+
+/** The given issues, as one search page after another, `size` to a page, each but the last naming its cursor. */
+export const readyPages = (nodes: unknown[], size = 100) =>
+  Array.from({ length: Math.ceil(nodes.length / size) }, (_, i) => {
+    const more = (i + 1) * size < nodes.length;
+    return readySearch(
+      nodes.slice(i * size, (i + 1) * size),
+      more,
+      more ? `cursor-${i + 1}` : null,
+    );
+  });
 
 /** A timeline event that sets a label. */
 export const labelled = (id: number, name: string, created: string) => ({
