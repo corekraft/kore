@@ -1,0 +1,116 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { FakeRunner, type FakeResponse } from "../testing/index.js";
+import { JudgeError } from "../judge/index.js";
+import { writeEvidence, type EvidenceInput } from "./write.js";
+import {
+  digestOf,
+  hasDeclaration,
+  renderSection,
+  spliceSection,
+} from "./section.js";
+import { postEvidenceStatus, stateOf } from "./status.js";
+
+// The status binding of writeEvidence, split from write.spec.ts to keep both under the line budget.
+vi.mock("./section.js", () => ({
+  digestOf: vi.fn(),
+  hasDeclaration: vi.fn(),
+  renderSection: vi.fn(),
+  spliceSection: vi.fn(),
+}));
+vi.mock("./status.js", () => ({
+  postEvidenceStatus: vi.fn(),
+  stateOf: vi.fn(),
+}));
+
+const PR = 2192;
+const HEAD = "0123456789abcdef0123456789abcdef01234567";
+const ROOT = "/repo";
+const REPO = "corekraft/kore";
+const SECTION = "## Evidence (stubbed section)\n";
+const SPLICED = "Summary of the change.\n\n## Evidence\n\nRefs #2192\n";
+const DIGEST = `sha256:${"b".repeat(64)}`;
+
+const view = (): FakeResponse => ({
+  match: (command, args) => command === "gh" && args[1] === "view",
+  result: {
+    stdout: JSON.stringify({ headRefOid: HEAD, body: "Summary.\n" }),
+  },
+});
+
+const bash = (command: string, stdout: string, code = 0): FakeResponse => ({
+  match: (name, args) => name === "bash" && args[1] === `exec 2>&1\n${command}`,
+  result: { stdout, code },
+});
+
+const input = (commands: string[]): EvidenceInput => ({
+  pr: PR,
+  repo: REPO,
+  root: ROOT,
+  commands,
+  sign: (body) => ({ body }),
+});
+
+const postedBodies = (runner: FakeRunner) =>
+  runner.calls.filter(
+    (call) => call.command === "gh" && call.args[1] === "edit",
+  );
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.mocked(hasDeclaration).mockReturnValue(true);
+  vi.mocked(renderSection).mockReturnValue(SECTION);
+  vi.mocked(spliceSection).mockReturnValue({ body: SPLICED });
+  vi.mocked(digestOf).mockReturnValue(DIGEST);
+  vi.mocked(stateOf).mockReturnValue("success");
+  vi.mocked(postEvidenceStatus).mockResolvedValue(undefined);
+});
+
+describe("writeEvidence binds the section to its head with a kore/evidence status", () => {
+  it("posts the status for the head with the state of the runs and the digest of the section", async () => {
+    const runner = new FakeRunner([view(), bash("npm test", "ok\n")]);
+    await writeEvidence(runner, input(["npm test"]));
+    expect(vi.mocked(digestOf)).toHaveBeenCalledWith(SECTION);
+    expect(vi.mocked(postEvidenceStatus)).toHaveBeenCalledWith(runner, {
+      pr: PR,
+      repo: REPO,
+      root: ROOT,
+      head: HEAD,
+      state: "success",
+      digest: DIGEST,
+    });
+  });
+
+  it("reads the state from the runs it wrote, so a failing command yields a failure status", async () => {
+    const runner = new FakeRunner([view(), bash("npm run lint", "bad\n", 1)]);
+    await writeEvidence(runner, input(["npm run lint"]));
+    expect(vi.mocked(stateOf)).toHaveBeenCalledWith([
+      { command: "npm run lint", code: 1, output: "bad\n" },
+    ]);
+  });
+
+  it("posts no status when the body edit fails, so a status never names a body that is not there", async () => {
+    const runner = new FakeRunner([
+      view(),
+      bash("npm test", "ok\n"),
+      {
+        match: (command, args) => command === "gh" && args[1] === "edit",
+        result: { code: 1, stderr: "no edit" },
+      },
+    ]);
+    await expect(writeEvidence(runner, input(["npm test"]))).rejects.toThrow(
+      /gh pr edit failed/,
+    );
+    expect(vi.mocked(postEvidenceStatus)).not.toHaveBeenCalled();
+  });
+
+  it("lets a status post that fails name itself, after the body is written", async () => {
+    const runner = new FakeRunner([view(), bash("npm test", "ok\n")]);
+    vi.mocked(postEvidenceStatus).mockRejectedValue(
+      new JudgeError("no status"),
+    );
+    await expect(writeEvidence(runner, input(["npm test"]))).rejects.toThrow(
+      "no status",
+    );
+    expect(postedBodies(runner)).toHaveLength(1);
+  });
+});
