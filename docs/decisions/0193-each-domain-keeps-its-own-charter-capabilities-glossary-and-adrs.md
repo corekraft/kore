@@ -168,3 +168,25 @@ superseded.
 - **The status command still reads an accepted `decided-by` ADR as accepted as
   of its run.** It writes a rung for today, so it and the ladder agree for any
   accepted ADR whose calendar-day date has passed.
+
+## Refinements (2026-11-29, the move command, #2315)
+
+Settled while building the script that moves one domain's ADRs:
+
+- **The script is `harness adr move <slug>`,** a harness command rather than a
+  file under `tools/harness/scripts`, since the adr code domain it reads
+  (classification list, ADR lookup) runs only in the built bundle.
+  `--dry-run` reports and changes nothing. `--main` names the ref the
+  domain's charter must be on, `origin/main` by default.
+- **A link counts as one to a moved ADR when it resolves there** from its own
+  file's folder, inline or by reference. Every relative link inside a moved ADR
+  is rebased from its old folder. A link label that shows the old path in code,
+  as each `docs/index.md` entry does, shows the new one, and a `superseded-by`
+  front matter path follows the move, so kb-check stays clean.
+- **Only a numbered file in a decisions folder is an ADR.** The generated
+  `docs/decisions/moved.md` sits beside the root ADRs but carries no ADR front
+  matter, and kb-check does not read it as one. It is a list, regenerated in
+  full on each move, of every ADR in a domain folder and its path.
+- **The move stages what it changes:** `git mv` for each ADR, then `git add`
+  for each rewritten file, so moved.md is tracked when kb-check runs. A failed
+  run is discarded and rerun from fresh main, as a conflicting move is.
