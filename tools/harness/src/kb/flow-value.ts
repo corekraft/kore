@@ -1,5 +1,5 @@
 // A JSON-compatible YAML flow value: a list or a map, with quoted or bare scalars and a trailing comma wherever one is allowed. Front matter values beyond flat scalars are only this shape, so no YAML dependency is needed (AGENTS.md, Code).
-// Docs: docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md
+// ADR: 0193
 
 /** A parsed flow value: a scalar, a list, or a map from key to value. */
 export type Flow = string | readonly Flow[] | ReadonlyMap<string, Flow>;

@@ -1,5 +1,5 @@
 // The field readers of one capability's flow map: each returns its value, or null after reporting the rule the field breaks. readCapability assembles them into the record.
-// Docs: docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md
+// ADR: 0193
 
 import type { CapabilityFlag } from "./domain-capabilities.js";
 import type { Flow } from "./flow-value.js";
@@ -41,17 +41,11 @@ export function textOf(
 ): string | null {
   const value = map.get(key);
   if (value === undefined) {
-    report(
-      `capabilities entry has no ${key}`,
-      `add ${key}: to the capability; ${FIX_FIELD}`,
-    );
+    report(`${key} is missing`, `add ${key}: to the capability; ${FIX_FIELD}`);
     return null;
   }
   if (!isText(value) || value.trim() === "") {
-    report(
-      `capabilities ${key} is not a non-empty string`,
-      `write ${key} as text`,
-    );
+    report(`${key} is not a non-empty string`, `write ${key} as text`);
     return null;
   }
   return value;
@@ -66,14 +60,14 @@ export function listOf(
   const value = map.get(key);
   if (value === undefined) {
     report(
-      `capabilities entry has no ${key}`,
+      `${key} is missing`,
       `add ${key}: [ ... ] to the capability; ${FIX_FIELD}`,
     );
     return null;
   }
   if (!isList(value)) {
     report(
-      `capabilities ${key} is not a list`,
+      `${key} is not a list`,
       `write ${key} as a flow list, e.g. ${key}: [ ... ]`,
     );
     return null;
@@ -224,7 +218,7 @@ export function environmentsOf(
   if (!isMap(value)) {
     report(
       value === undefined
-        ? "capabilities entry has no environments"
+        ? "environments is missing"
         : "environments is not a map",
       FIX_ENVIRONMENTS,
     );

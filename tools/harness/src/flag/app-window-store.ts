@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0174-the-platform-turns-an-app-flag-on-from-evidence-it-collected-itself.md
+// ADR: 0174
 import type { FileSystem } from "../runtime/index.js";
 import { APP_OUTCOMES_DIR, parseWindow } from "./app-window-record.js";
 import type { AppFlagWindows, WindowRecord } from "./app-windows.js";

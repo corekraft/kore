@@ -261,7 +261,7 @@ baseline table needs only the wait functions; `flow constraint` needs both.
       two-way door), printed by `flow constraint` with the other three (#2321).
       The three waits print and name the largest (#2376, #2166); WIP per
       stage against the flow limits merged (#2400, #2167); send-back share and
-      host load #2169 and PR wait #2321 remain.
+      host load merged (#2478, #2169); PR wait #2321 remains.
 - [x] **The flow baseline** is frozen as a dated table in this plan: the 14
       days to 2026-11-28, computed after the fact from GitHub label timelines
       (the method behind the Purpose figures; a difference from them is
@@ -429,8 +429,7 @@ the rest once the form and the role definitions merge.
 - [ ] `reserved.ts` and `matcher.ts` gain `product-scope` and
       `architecture`; `decision make` refuses both. Its pull request opens
       right after the form, because the owner reviews it (ADR 0120 reserves
-      the list) and until it is active such briefs route as one-way doors. This is #2240, whose pull request #2357
-      waits on the owner's review.
+      the list) and until it is active such briefs route as one-way doors. This is #2240. Its pull request #2357 merged on 2026-11-29 at its pinned head 92733291 with a kore-judge approval, and #2240 closed. The owner's approval is on GitHub only as a comment signed by the main session that relays the owner's reply "approve" (#2357, 2026-11-29T08:36Z), not as an owner review or an untagged owner comment, so this item stays open until the owner confirms on GitHub. Its merge left a stale two-way-check spec that turned main red until #2485 (#2482) fixed the spec; the check itself was unchanged.
 - [ ] Two read-only role definitions: a researcher (Haiku, effort high) and a
       challenger (Sonnet, effort high). The rule is a different model: a
       researcher escalated to Sonnet gets Haiku challengers. Both post only
@@ -648,14 +647,15 @@ No step here needs a live run; every check runs locally.
       its activation evidence (ADR 0193 Refinements, 2026-11-29; parser in
       #2343, #2278); the status command merged in #2374 (#2281); the check that `CAPABILITIES.md`
       matches it is #2282, under Checks below.
-- [ ] Every open issue carries exactly one `product-<slug>` label, applied by
+- [x] Every open issue carries exactly one `product-<slug>` label, applied by
       script from the context map, then by the domain researcher. Ideas and
       paused items are labelled; specs and plan rollups are exempt.
       `product-none` with a reason is a temporary audit finding (#1566,
       #1546); owner actions such as #2115 are `shape:decision` items. #1501
-      and #1585 close as decided. The labelling script merged (#2456, #2283);
-      labelling every open issue and clearing the map's leftovers is #2285, and
-      the check is #2284.
+      and #1585 close as decided. The labelling script merged (#2456, #2283), the remaining placements were
+      applied (#2285), and the audit merged (#2475, #2284): `products check`
+      reported 0 findings over 357 open issues, 52 exempt, on 2026-11-29. #1501
+      and #1585 are closed.
 - [ ] A cross-domain ticket is split by keeping the original as the
       integration ticket and filing each domain's part as a capability request
       that blocks it. Open pull requests that say `Closes` the original switch
@@ -668,9 +668,12 @@ No step here needs a live run; every check runs locally.
       findings; every capability names its flag and products; every term is
       defined once per domain; `CAPABILITIES.md` matches the status command.
       kb-check fails on overlapping `owns:` and warns on unowned files and
-      straddling code domains (#2366, #2279); the others are #2280, #2282,
-      #2284 and #2286; surfacing malformed charter and capability front matter
-      is #2370.
+      straddling code domains (#2366, #2279); a capability's missing flag or
+      products and a term defined twice in one glossary are reported (#2490,
+      #2280), and the open-issue product label audit merged (#2475, #2284);
+      `CAPABILITIES.md` matching the status command is #2282, pull requests
+      touching paths outside their product #2286, and surfacing malformed
+      charter and capability front matter #2370.
 
 ### Step 5: Domain Documents Move
 
@@ -693,7 +696,7 @@ from main by its script, never rebased by hand, and lands through
       definitions find ADR `NNNN` by number in `docs/decisions/` or
       `docs/domains/*/decisions/`, and a command prints an ADR's path from its
       number. Nothing moves. Finding an ADR by number in either folder merged
-      (#2347, #2307); the `adr show` command is #2308. Harness callers finding ADRs by number is
+      (#2347, #2307); the `adr show` command merged (#2476, #2308). Harness callers finding ADRs by number is
       #2311, and the agent definitions, PR template and skills #2312.
 - [ ] `write-adr` takes a domain and writes into its folder once that domain's
       charter has merged, else at the root. Numbers stay global. (#2313)
@@ -749,7 +752,7 @@ from main by its script, never rebased by hand, and lands through
 - [ ] The CI `check` runs fast on each pull request (typecheck, lint, related tests) and the full suites and coverage once per landing, dispatched by `queue merge` for the head commit (owner, 2026-11-28, PR #2237; #2238).
 - [ ] Live proofs move to kore-vps, rehearsed locally first, top cross-domain products first,
       two or three flags per bring-up. The off-render comparison and rehearsal
-      record merged (#2350, #2209); the `proof rehearse` command is #2210. `proof rehearse` renders without a
+      record merged (#2350, #2209); the `proof rehearse` command merged (#2480, #2210). `proof rehearse` renders without a
       cluster through `kore platform render --offline`, split from #2210 by the
       advisor and merged in #2466 (#2446). Coordinator slot ordering is #2213,
       and the first proof through the kore-vps path, with the AGENTS.md wording
@@ -785,7 +788,7 @@ that needs no kore-vps run. The owner's only touch is the last item.
       the flag on as rendered output or an integration test, never a cluster; a
       live proof shows its recorded outcome; a decision links its brief; a
       docs-only change shows `kb-check` and states its diagram skip unless it
-      changes a structure or a flow. Profile selection merged in #2380. The docs-only profile is #2405.
+      changes a structure or a flow. Profile selection merged in #2380. The docs-only profile, a `kb-check` Run and a stated Diagram skip, merged (#2477, #2405).
 - [ ] A new `pr evidence` harness command makes the section locally for the head commit. It
       runs the commands the writer names (`--run`, repeatable) itself in a
       clean checkout of the head, refusing any that reaches a cluster or that

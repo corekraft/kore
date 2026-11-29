@@ -15,6 +15,7 @@ const fakes = vi.hoisted(() => ({
   hostDomains: { hook: {}, session: {}, skill: {} },
   measurement: { measure: {} },
   records: { record: {} },
+  proofRehearse: vi.fn(),
 }));
 
 vi.mock("../adr/index.js", () => ({ adrCommands: fakes.adrCommands }));
@@ -32,6 +33,9 @@ vi.mock("./plan-graph-check.js", () => ({
 vi.mock("./host.js", () => ({ hostDomains: fakes.hostDomains }));
 vi.mock("./measurement.js", () => ({ measurement: fakes.measurement }));
 vi.mock("./records.js", () => ({ records: fakes.records }));
+vi.mock("./proof-rehearse-command.js", () => ({
+  proofRehearseCommand: fakes.proofRehearse,
+}));
 
 function contextOf(json: boolean) {
   const stdout = vi.fn();
@@ -52,6 +56,7 @@ describe("domain table", () => {
     expect(domains.hook).toBe(fakes.hostDomains.hook);
     expect(domains.session).toBe(fakes.hostDomains.session);
     expect(domains.skill).toBe(fakes.hostDomains.skill);
+    expect(domains.proof).toEqual({ rehearse: fakes.proofRehearse });
     expect(domains).toEqual(
       expect.objectContaining({ ...fakes.records, ...fakes.measurement }),
     );

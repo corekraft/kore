@@ -1,5 +1,5 @@
 // Each field reader of a capability map: its value when the rule holds, and the message and fix it reports when it does not. The report callback is faked, so each reader is tested alone (ADR 0098).
-// Docs: docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md
+// ADR: 0193
 
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -27,12 +27,12 @@ describe("textOf", () => {
     expect(report).not.toHaveBeenCalled();
     expect(textOf(new Map(), "title", report)).toBeNull();
     expect(report).toHaveBeenLastCalledWith(
-      "capabilities entry has no title",
+      "title is missing",
       "add title: to the capability; every capability carries each field the list names",
     );
     expect(textOf(new Map([["title", " "]]), "title", report)).toBeNull();
     expect(report).toHaveBeenLastCalledWith(
-      "capabilities title is not a non-empty string",
+      "title is not a non-empty string",
       "write title as text",
     );
   });
