@@ -94,13 +94,14 @@ A change to the layout is a change to this contract and to both scripts at once.
 | signals-alerts      | domain       | Signals and alerts               | #1516                                                                                                                 |
 | factory             | domain       | Factory delivery loop            | #1988, #2019, #2020, #2021, #1978, #2100, #2101, #2102, #2103, #2104, #2105, #2106, #2107, #2108                      |
 | mesh-security       | domain       | Mesh and network security        | none                                                                                                                  |
-| telemetry           | dormant      | Telemetry                        | none                                                                                                                  |
-| identity            | dormant      | Identity and access              | none                                                                                                                  |
-| policy              | dormant      | Admission policy                 | none                                                                                                                  |
-| portal              | dormant      | Operator portal and GitOps       | none                                                                                                                  |
+| telemetry           | dormant      | Telemetry                        | #1134, #1135, #1136, #1137, #1179, #1180, #1181, #1182                                                                |
+| identity            | dormant      | Identity and access              | #1138, #1139, #1140, #1141, #1142, #1143                                                                              |
+| policy              | dormant      | Admission policy                 | #2004                                                                                                                 |
+| portal              | dormant      | Operator portal and GitOps       | #2037, #1358                                                                                                          |
 | data-services       | dormant      | Data services                    | none                                                                                                                  |
-| local-environment   | dormant      | Local environment                | none                                                                                                                  |
+| local-environment   | dormant      | Local environment                | #2052                                                                                                                 |
 | cli                 | dormant      | Kore CLI                         | none                                                                                                                  |
+| catalog-engine      | dormant      | Catalog engine                   | none                                                                                                                  |
 | ship-an-app         | cross-domain | Ship an app from push to flag-on | #1588, #1580, #1581, #1534                                                                                            |
 | suborg-sandbox      | cross-domain | A suborg is a safe sandbox       | #1559, #1603                                                                                                          |
 | host-maintenance    | cross-domain | Host maintenance with no hand    | #1545, #1539                                                                                                          |
@@ -134,7 +135,10 @@ A change to the layout is a change to this contract and to both scripts at once.
 - Spanning tickets sit in one row here and are split by #2303, #2304 and
   #2305: the original stays as the integration ticket, and each domain's part
   becomes a capability request that blocks it.
-- Open issues the map does not name are placed by the labelling pass (#2285),
+- Dormant rows list the open issues outside the map that are plainly their
+  own (#2037, paused OBI, Weaver and OpenFGA items, and untriaged #2004 and
+  #2052), so the script labels them; see Dormant domains.
+- Other open issues the map does not name are placed by the labelling pass (#2285),
   script first and then by each domain researcher. Specs and plan rollups get
   no label.
 
@@ -166,15 +170,30 @@ from the map; each charter states them in full.
 
 A dormant domain has accepted ADRs but no item in the owner's map, so it has no
 lane. It still gets a charter with `owns:`, a capability list and a glossary,
-so that every ADR and every file has a home. Its first ranked item gives it a
-lane.
+so that every ADR and every file has a home.
 
-These seven were found by grouping the capabilities that the ADRs decide and
+Its row in the products table lists the open issues outside the map that are
+plainly its own, so the labelling script gives them its label. A label starts
+nothing: the domain stays dormant, with no lane, until the owner ranks it or
+one of its items (the product ranking, #2223 to #2226). Its first ranked item
+gives it a lane. Until then its items wait, like any unranked item. Specs get
+no label and are not listed.
+
+These eight were found by grouping the capabilities that the ADRs decide and
 the code implements, never by folder. An ADR named below is evidence for the
 grouping, not its classification: the classification list (#2314) places
-every ADR. None of the seven claims code or a capability one of the 16 owns.
-Where a dormant domain meets one of the 16, the line below says which side owns
-what.
+every ADR, and an ADR named in two places is split there. None of the eight
+claims code or a capability one of the 16 owns. Where a dormant domain meets
+one of the 16, the line below says which side owns what.
+
+The code lines name the main paths each charter starts its `owns:` from, so
+that an overlap with the 16 can be read off the paths. They are a starting
+point, not the claim: the charter's `owns:` globs are the claim, and the
+ownership check (#2279) tests them mechanically, failing on two charters
+owning one file. `tools/kore/src/platform/` and `tools/kore/src/config/` are
+code domains that serve many domains, so their files are named one module
+family at a time, and #2279 reports each code domain that straddles domains
+as an audit finding for the charters to settle.
 
 ### Telemetry (`telemetry`)
 
@@ -188,8 +207,12 @@ metering and the forensic archive.
   notify-only alert path (ADRs 0114, 0128, 0177, 0182); telemetry owns the
   signals they read. Mesh and network security owns the scrape bypass (#2118).
   The golden-path kit owns the BFF's OpenTelemetry agent (ADR 0046).
-- Open work outside the map: OBI (#1129, #1134 to #1137) and Weaver (#1172,
-  #1179 to #1182), all paused.
+- Code: `infra/observability/**`, `infra/charts/otlp-route/**`, the
+  dashboards in `infra/charts/service-observability/`, and
+  `tools/kore/src/platform/otlp-*.ts`. The alert rules beside the dashboards
+  (`service-observability/templates/rules.yaml`) and the `alert-*` modules stay
+  with Signals and alerts.
+- Items: OBI (#1134 to #1137) and Weaver (#1179 to #1182), all paused.
 
 ### Identity and access (`identity`)
 
@@ -201,7 +224,13 @@ authorizer on request context.
 - Next to the 16: Mesh and network security carries the peer identity that
   identity consumes (ADR 0066). The golden-path kit's signed-in BFF (#1841)
   uses sign-in; it does not own it.
-- Open work outside the map: OpenFGA (#1130, #1138 to #1143), paused.
+- Code: `infra/charts/keycloak-operator/**`, `keycloak-provider/**`,
+  `platform-keycloak/**` and `opa-authorizer/**` under `infra/charts/`,
+  `infra/policies/opa/**`, `tools/kore/src/config/identity.ts`, and the
+  `identity*`, `keycloak-*`, `authorizer*` and `opa-decision-path*` modules in
+  `tools/kore/src/platform/`. The golden-path sign-in checks
+  (`golden-path-signin*`, `signin-*`) stay with the kit.
+- Items: OpenFGA (#1138 to #1143), paused.
 
 ### Admission policy (`policy`)
 
@@ -209,12 +238,27 @@ Cluster-wide Gatekeeper constraints start in audit and move to deny only from
 recorded zero-violation evidence, and the application admission gate opens
 only when the platform generation is ready.
 
-- Evidence: ADRs 0004, 0017, 0054, 0059 (constraint promotion), 0067, 0072.
+- Evidence: ADRs 0004, 0017, 0054, 0059 (constraint promotion), 0067 (the
+  gate it opens), 0072.
 - Next to the 16: each domain owns its own constraints and policies. Images
   owns image admission (ADRs 0005, 0028, 0032, 0073, 0181, 0185); Name serving
   owns the hostname constraint (#1642). Policy owns the engine, the
   audit-first promotion procedure, the shared workload defaults and the gate.
-- Open work outside the map: #2004, untriaged.
+- Next to the 16, on evidence: Evidence and activation owns clearances and
+  outcomes, including the evidence a promotion reads. Policy owns only the
+  constraint promotion procedure (ADRs 0059, 0072), which consumes that
+  evidence. The readiness manifest that decides when the gate opens is the
+  catalog engine's.
+- Code: `infra/policies/gatekeeper/**`, `infra/charts/admission-gate/**`,
+  `kore-policy-sync/**`, `kore-workload-defaults/**` and
+  `kore-workload-defaults-templates/**` under `infra/charts/`,
+  `infra/catalog/gatekeeper-exemptions.yaml`,
+  `tools/kore/src/cli/commands-policy.ts`, `tools/kore/src/config/policy-*.ts`
+  and `exemption-*.ts`, and the `admission-gate*`, `admission-probe*`,
+  `gatekeeper-admission*`, `gate-*`, `gate.live.spec.ts` and `policy-promotion*` modules in
+  `tools/kore/src/platform/`. The `image-policy`, `kore-hostname-ownership*`
+  and `kore-pvc-ownership*` charts stay with the domains whose rules they hold.
+- Items: #2004, untriaged.
 
 ### Operator portal and GitOps (`portal`)
 
@@ -227,8 +271,15 @@ and service workloads from git.
   Argo CD-owned release never rolls back through Helm (#1541, #2122). Portal
   owns running Argo CD and Backstage, not those rules. Identity provides the
   portal's sign-in.
-- Open work outside the map: #2037 (Backstage after a Keycloak upgrade) and
-  #1358, paused.
+- Code: `infra/charts/platform-backstage/**`, `platform-config/**` and
+  `platform-config-delivery/**` under `infra/charts/`, `images/backstage/**`,
+  and the `backstage-*` and `portal-secrets*` modules in
+  `tools/kore/src/platform/`. The `golden-path-delivery` chart, which delivers
+  services through Argo CD, stays with App release pipeline.
+- Items: #2037 (the Backstage proxy after a Keycloak upgrade) is open,
+  `ready-for-agent` and not paused; #1358 is paused. #2037 is the one item that
+  could give portal a lane: portal starts one when the owner ranks portal or
+  #2037, and until then #2037 waits unranked, labelled `product-portal`.
 
 ### Data services (`data-services`)
 
@@ -236,25 +287,39 @@ An app claims a PostgreSQL database through a platform API and gets a fixed
 connection Secret; later tiers add document, key-value, Kafka and object
 stores.
 
-- Evidence: ADRs 0008, 0020, 0023, 0024, 0048, 0049, 0137, 0139.
+- Evidence: ADRs 0008, 0020, 0024, 0048, 0049, 0137, 0139.
 - Next to the 16: Database change safety owns migrations against the database
   (ADR 0171); Data protection and recovery owns its backups and restores (ADRs
   0029, 0155); Suborg tenancy owns the Organization and Service APIs (ADRs
   0115, 0165); Name serving owns the Gateway listener database routes attach to
-  (ADR 0136).
-- Open work outside the map: none.
+  (ADR 0136). The Crossplane Functions release (ADR 0023) is the catalog
+  engine's.
+- Code: `infra/apis/postgresql/**`, `infra/charts/crossplane-postgresql-rbac/**`,
+  `tools/kore/src/config/service-data.ts` and
+  `tools/kore/src/platform/database-persistence*`. The Organization and Service
+  compositions in `infra/charts/platform-apis/` stay with Suborg tenancy, and
+  the `cluster/backup-*` and `export*` modules with Data protection and recovery.
+- Items: none.
 
 ### Local environment (`local-environment`)
 
 A developer brings the whole platform up on one machine with `kore local up`,
 resumes it, shares one cluster across worktrees and tears it down.
 
-- Evidence: ADRs 0060 (superseded), 0065, 0076, 0085, 0094, 0131, 0145.
-- Next to the 16: Images owns local signing and publishing into k3d (ADRs
-  0015, 0083, 0084, 0087); Names and certificates owns `kore.internal`, the
-  platform DNS and the local CA (ADRs 0013, 0132, 0135, 0175, 0176); Evidence
-  and activation owns what a local proof clears (ADR 0188).
-- Open work outside the map: #2052, untriaged.
+- Evidence: ADRs 0060 (superseded), 0076, 0085, 0094, 0131.
+- Next to the 16: Images owns the registry, the local one included, and local
+  signing and publishing into k3d (ADRs 0015, 0083, 0084, 0087, and 0145 for
+  reaching the local registry by name); Names and certificates owns
+  `kore.internal`, the platform DNS and the local CA (ADRs 0013, 0132, 0135,
+  0175, 0176); Evidence and activation owns what a local proof clears (ADR
+  0188). Waiting for the API server after k3d starts (ADR 0065) is the catalog
+  engine's.
+- Code: `tools/kore/src/local/**`, the `k3d-*` and `cluster*` modules in
+  `tools/kore/src/cluster/`, `infra/environments/local/**`,
+  `tools/kore/src/cli/commands-local.ts`, `tools/kore/src/config/k3d-errors.ts`
+  and `tools/kore/src/runtime/host-*.ts`. The k3d registry trust and local
+  image modules in `tools/kore/src/images/` stay with Images.
+- Items: #2052, untriaged.
 
 ### Kore CLI (`cli`)
 
@@ -262,15 +327,45 @@ An operator runs one `kore` command that coordinates upstream tools, with
 structured output, pinned contexts, consent before destruction, validation
 before any mutation and actionable errors.
 
-- Evidence: ADRs 0001, 0002, 0012, 0021, 0036.
+- Evidence: ADRs 0001, 0002, 0012, 0036.
 - Next to the 16: each domain owns its own commands; the CLI owns the command
-  table, output, contexts, the injectable runner, journals and locks. The
-  catalog convergence engine (releases in catalog order, readiness that drives
-  wait and status, fail-fast diagnosis, resume; ADRs 0011, 0016, 0035, 0063,
-  0086, 0089) shares its vocabulary and data with Platform releases, so the
-  Platform releases charter (#2295) is asked to take it. If it declines, the
-  engine comes back to this map as a dormant domain of its own.
-- Open work outside the map: none.
+  table, output, contexts, the injectable runner, journals and locks. What the
+  commands converge is the catalog engine's.
+- Code: the `cli*`, `context*`, `output*`, `mutation*`, `flags*`, `commands.ts`
+  and `index.ts` modules in `tools/kore/src/cli/` (each `commands-*.ts` stays
+  with the domain whose command it is), `tools/kore/src/diagnostics/**`, the
+  `runner*`, `journal*`, `lock*`, `processes*`, `retry*`, `request-timeout*`
+  and `watchdog*` modules in `tools/kore/src/runtime/`, and the `validate*`,
+  `schema-subset*`, `overlay-*` and `environment-errors*` modules in
+  `tools/kore/src/config/`.
+- Items: none.
+
+### Catalog engine (`catalog-engine`)
+
+Kore converges an environment from the catalog: it installs each release in
+the catalog's order and phase, waits on readiness checks that also drive
+status, diagnoses a failure fast and names its cause, and resumes from a
+partial run.
+
+- Evidence: ADRs 0011, 0016, 0021, 0023, 0027, 0035, 0057, 0063, 0065, 0067 (the
+  readiness manifest), 0086, 0088, 0089.
+- Next to the 16: Platform releases owns sizing and the one rollback owner per
+  release (ADRs 0150, 0153; #1541, #2122), and the engine applies what it
+  decides. Admission policy owns the gate the readiness manifest opens. The
+  engine is its own dormant domain, so no capability moves into one of the 16.
+  If Platform releases later wants to absorb it, it files a capability
+  request. That would move a capability into one of the 16, so it goes to the
+  owner as a brief.
+- Code: `infra/catalog/components.yaml`, `infra/catalog/readiness.yaml`,
+  `infra/helm-plugins/kore-patch/**`, the `bootstrap*`, `readiness*`,
+  `fail-fast*`, `reconcile*`, `render*`, `up.ts`, `status*`, `lifecycle*`,
+  `patches*`, `apiserver-ready*`, `staged-configuration*`, `crd-ownership-*`,
+  `helm.ts` and `helm-support.ts` modules in `tools/kore/src/platform/`, the
+  `order*`, `readiness*`, `component-values*`, `crd-ownership*` and
+  `patch-validation*` modules in `tools/kore/src/config/`, and
+  `tools/kore/src/cluster/readiness.ts`. The domain-specific `helm-*` argument
+  modules stay with their domains.
+- Items: none.
 
 ## Cross-domain products
 
@@ -339,7 +434,7 @@ and each charter corrects them.
 | database-change     | data-protection (#1579), data-services (ADR 0171), secrets (#1605)                                 |
 | suborgs             | secrets (ADR 0167), name-serving (#1634), images (ADR 0181), mesh-security (#1583)                 |
 | secrets             | host-node (ADR 0168)                                                                               |
-| platform-releases   | host-node (ADR 0152), portal (#1541, #2122)                                                        |
+| platform-releases   | host-node (ADR 0152), portal (#1541, #2122), catalog-engine (ADR 0150)                             |
 | evidence-activation | app-flags (#1524), signals-alerts (#1530), telemetry (the evidence set)                            |
 | data-protection     | host-node (#1668), secrets (#1659), signals-alerts (#1665), data-services (ADR 0155)               |
 | name-serving        | names-certificates (#1634, #1636), host-node (#1628)                                               |
@@ -349,10 +444,10 @@ and each charter corrects them.
 | identity            | mesh-security (ADR 0066)                                                                           |
 | portal              | identity (ADR 0180)                                                                                |
 | data-services       | name-serving (ADR 0139)                                                                            |
-| local-environment   | images (ADR 0015), names-certificates (ADR 0132), cli                                              |
+| local-environment   | images (ADR 0015), names-certificates (ADR 0132), cli, catalog-engine (ADR 0065)                   |
 
 App flags, Host and node, Factory delivery loop, Mesh and network security,
-Admission policy and the Kore CLI file no requests yet.
+Admission policy, the Kore CLI and the catalog engine file no requests yet.
 
 ## The platform owner
 
@@ -443,4 +538,6 @@ these is a recommended merge.
 Nothing, as written. No dormant domain claims code or a capability one of the
 16 owns, and no term merge is recommended. If a challenger or a charter finds
 such a claim, or recommends merging two definitions, that question goes to the
-owner as an ADR 0191 brief and this map waits on it.
+owner as an ADR 0191 brief and this map waits on it. The same holds if Platform
+releases later asks to absorb the catalog engine: that moves a capability into
+one of the 16, so it reaches the owner as a brief.
