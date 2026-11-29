@@ -15,16 +15,17 @@ export const syncHelp: CommandHelp = {
     {
       command: "harness lanes sync --dry-run",
       shows:
-        "the creates, blocks edges and closes the sync would make, one line each, or no writes when bd already matches GitHub",
+        "a bd database line naming the database read, then the creates, blocks edges and closes the sync would make, one line each, or no writes when bd already matches GitHub",
     },
     {
       command: "harness lanes sync --dry-run --json",
-      shows: "the same writes as one JSON array, in the same order",
+      shows:
+        "the bd database as one JSON object on stderr, and the same writes as one JSON array on stdout, in the same order",
     },
     {
       command: "harness lanes sync",
       shows:
-        "each write as it lands in bd, in order; a failed write stops the run and names the item and bd's error",
+        "a bd database line naming the database written, then each write as it lands in bd, in order; a failed write stops the run and names the item, the database and bd's error",
     },
   ],
   exits: [
@@ -36,7 +37,7 @@ export const syncHelp: CommandHelp = {
     {
       code: 1,
       meaning:
-        "bd where named no database, a GitHub or bd read failed, or a bd write failed: stderr names the database, the item and bd's error. The writes before it stay applied, and a rerun is safe because sync only adds and closes",
+        "bd where named no database, a GitHub or bd read failed, or a bd write failed: stderr names the read or write that failed and gh's or bd's error, and a failed bd read or write also names the database. Once bd where names it, the database is printed before any read (on stdout, or on stderr under --json). The writes before a failed one stay applied, and a rerun is safe because sync only adds and closes",
     },
     {
       code: 2,
@@ -46,7 +47,7 @@ export const syncHelp: CommandHelp = {
   effects: {
     kind: "mutates",
     detail:
-      "resolves the bd database once with bd where in the checkout, names it before the first write (as a JSON object on stderr under --json), and passes it to every bd call with --db. Without --dry-run, creates items, adds blocks edges and closes items in that database, one write at a time; with --dry-run it reads GitHub and bd and writes nothing",
+      "resolves the bd database once with bd where in the checkout, names it before any read or write (as a JSON object on stderr under --json), and passes it to every bd call with --db. Without --dry-run, creates items, adds blocks edges and closes items in that database, one write at a time; with --dry-run it reads GitHub and bd and writes nothing",
   },
   seeAlso: [],
 };
