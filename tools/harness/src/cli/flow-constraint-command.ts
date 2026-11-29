@@ -1,7 +1,8 @@
-// The `flow constraint` command: the owner decision, slot and proof-to-activation waits, each resolved and open, and the largest. Read-only. It sits beside `flow report`, which it leaves alone.
+// The `flow constraint` command: the owner decision, slot and proof-to-activation waits, each resolved and open, the largest, and the WIP per stage against its flow limit. Read-only. It sits beside `flow report`, which it leaves alone.
 import {
   constraintOf,
   type Constraint,
+  type FlowLimits,
   type Span,
   type WaitName,
   type WaitRow,
@@ -9,6 +10,8 @@ import {
 import type { Command, CommandContext } from "../runtime/index.js";
 import { parseWindowFlags } from "./flow-commands-flags.js";
 import { constraintHelp } from "./flow-constraint-help.js";
+import { limitReadsOf } from "./flow-constraint-limit-reads.js";
+import { limitLines } from "./flow-constraint-limits-text.js";
 import { verificationProofs } from "./flow-constraint-proofs.js";
 import { openLedger } from "./ledger-commands.js";
 
@@ -39,6 +42,8 @@ interface Printed {
     environment?: string;
     totalSeconds: number;
   } | null;
+  /** The WIP per stage against its flow limit, as of the as-of time. */
+  limits: FlowLimits;
   /** Ledger lines that were not valid events and were left out. */
   skippedLines: number;
 }
@@ -85,6 +90,7 @@ function printedRow(row: WaitRow): PrintedRow {
 function printedOf(constraint: Constraint): Omit<Printed, "skippedLines"> {
   const largest = constraint.largest;
   return {
+    limits: constraint.limits,
     asOf: iso(constraint.asOf.getTime()),
     window: {
       from: iso(constraint.window[0]),
@@ -151,6 +157,7 @@ function text(printed: Printed): string {
     largest === null
       ? "Largest wait: none; nothing waited in this range"
       : `Largest wait: ${labelOf(largest)}, ${hours(largest.totalSeconds)}`,
+    ...limitLines(printed.limits),
   ];
   if (printed.skippedLines > 0) {
     lines.push(`skipped ${printed.skippedLines} malformed ledger line(s)`);
@@ -190,9 +197,21 @@ export const constraint: Command = {
     if ("error" in proofs) {
       return fail(proofs.error, 1);
     }
+    const reads = await limitReadsOf(context, flags.asOf);
+    if ("error" in reads) {
+      return fail(reads.error, 1);
+    }
     const { events, skipped } = await opened.ledger.list({});
     const printed: Printed = {
-      ...printedOf(constraintOf({ events, proofs, ...flags })),
+      ...printedOf(
+        constraintOf({
+          events,
+          proofs,
+          pulls: reads.pulls,
+          flags: reads.flags,
+          ...flags,
+        }),
+      ),
       skippedLines: skipped,
     };
     deps.stdout(json ? `${JSON.stringify(printed)}\n` : text(printed));

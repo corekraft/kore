@@ -69,6 +69,16 @@ export {
   type WaitName,
   type WaitRow,
 } from "./constraint.js";
+export {
+  flowLimitsOf,
+  type FlagFacts,
+  type FlowLimits,
+  type Figure,
+  type LaneFigure,
+  type LimitsInput,
+  type PullRequestFacts,
+  type ReviewFact,
+} from "./flow-limits.js";
 export type { Span } from "./intervals.js";
 export type { Wip } from "./wip.js";
 export type { ArmRow, ArmSide, WriterArms } from "./writer-arms.js";
