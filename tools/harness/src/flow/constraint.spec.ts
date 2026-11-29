@@ -12,11 +12,12 @@ import {
 import type { SlotWaits } from "./slot-wait.js";
 import { slotWaits } from "./slot-wait.js";
 
-// The three waits and the flow limits are units of their own (ADR 0098): each is stubbed here, so these specs test only how constraintOf combines them.
+// The three waits, the flow limits and the send-back share and host load are units of their own (ADR 0098): each is stubbed here, so these specs test only how constraintOf combines them.
 vi.mock("./owner-decision-wait.js", () => ({ ownerDecisionWaits: vi.fn() }));
 vi.mock("./slot-wait.js", () => ({ slotWaits: vi.fn() }));
 vi.mock("./proof-activation.js", () => ({ proofActivationWaits: vi.fn() }));
 vi.mock("./flow-limits.js", () => ({ flowLimitsOf: vi.fn() }));
+vi.mock("./constraint-shares.js", () => ({ constraintSharesOf: vi.fn() }));
 
 const HOUR = 3_600_000;
 const T0 = Date.parse("2026-11-01T00:00:00Z");

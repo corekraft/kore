@@ -70,6 +70,7 @@ export {
   type WaitName,
   type WaitRow,
 } from "./constraint.js";
+export type { ConstraintShares } from "./constraint-shares.js";
 export {
   flowLimitsOf,
   type FlagFacts,

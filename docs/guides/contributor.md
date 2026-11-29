@@ -1275,8 +1275,16 @@ The window runs from `--since`, or from the earliest recorded time when it is ab
 to `--until` or as-of. A proof's start is the day its outcome was recorded, read at
 UTC midnight, so a proof wait is accurate to a day. `--json` prints the same figures
 as one object, with each span's start, end and seconds. The command writes nothing.
-Its options and exits are in `harness flow constraint --help`. The PR wait, the
-send-back and host-load figures plan 18 also names are not in this command yet.
+Its options and exits are in `harness flow constraint --help`. The PR wait plan 18
+also names is not in this command yet.
+
+It then prints the send-back share and the host load, so a review bottleneck can be
+told from a host ceiling. The send-back share is the flow report's own figure:
+send-backs per merged change over the window, with the trailing days before it, and
+the minimum merged changes from the harness config's cost settings. The host load is
+the 1-minute load per live-session count from `host-sample` events, with the median
+and peak per level, flagged when above the trailing median by more than its spread.
+A window with no `host-sample` says so rather than printing zero.
 
 It then prints the work in progress against plan 18's flow limits, each with its
 limit and whether it binds (at or above the limit). Open pull requests are counted
