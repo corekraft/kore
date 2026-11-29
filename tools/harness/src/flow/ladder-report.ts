@@ -2,6 +2,7 @@
 import type { Capability, CapabilityStatus } from "../kb/index.js";
 import {
   capabilityRung,
+  firstLiveAt,
   type CapabilityFacts,
   type EnvironmentRecord,
   type LadderItem,
@@ -12,6 +13,11 @@ import {
   type LadderClimbs,
   type RungHistory,
 } from "./ladder-climbs.js";
+import {
+  firstLiveOf,
+  type FirstLive,
+  type LiveCapability,
+} from "./ladder-first-live.js";
 
 /** The role an item plays on the ladder: a decision, a contract, or an implementation (ADR 0192). */
 export type LadderRole = LadderItem["role"];
@@ -67,6 +73,8 @@ export interface LadderReport {
   capabilities: LadderCapability[];
   climbs: LadderClimbs;
   problems: LadderProblem[];
+  /** The time to first live capability of ship-an-app, or the days so far while none is live. */
+  firstLive: FirstLive;
 }
 
 /** The start of time for a capability's facts: every date a read records comes after it. */
@@ -183,6 +191,7 @@ export function ladderReport(input: LadderInput, asOf: Date): LadderReport {
   const problems: LadderProblem[] = [];
   const capabilities: LadderCapability[] = [];
   const histories: RungHistory[] = [];
+  const lives: LiveCapability[] = [];
   for (const capability of input.capabilities) {
     const base: CapabilityFacts = {
       items: itemsOf(capability, input.items, problems),
@@ -190,6 +199,11 @@ export function ladderReport(input: LadderInput, asOf: Date): LadderReport {
       proofs: recordsOf(input.proofs, capability),
       activations: recordsOf(input.activations, capability),
     };
+    lives.push({
+      id: capability.id,
+      products: capability.products,
+      liveAt: firstLiveAt(base),
+    });
     const observations = observationsOf(
       base,
       revertedAt(capability, input.items, input.reverts),
@@ -213,5 +227,10 @@ export function ladderReport(input: LadderInput, asOf: Date): LadderReport {
       });
     }
   }
-  return { capabilities, climbs: ladderClimbs(histories), problems };
+  return {
+    capabilities,
+    climbs: ladderClimbs(histories),
+    problems,
+    firstLive: firstLiveOf(lives, asOf),
+  };
 }
