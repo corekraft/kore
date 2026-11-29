@@ -3,7 +3,7 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { findProof } from "../../src/flag/index.js";
-import type { CliDeps, Runner } from "../../src/runtime/index.js";
+import type { CliDeps, Runner, RunResult } from "../../src/runtime/index.js";
 import { run } from "../../src/cli/index.js";
 // oxlint-disable-next-line no-restricted-imports -- the cli barrel exports only run, and this spec mocks the ledger opener the status command calls (#2281)
 import { openLedger } from "../../src/cli/ledger-commands.js";
@@ -79,21 +79,23 @@ const reply = (value: unknown) =>
 /** A runner that lists the fake tree for git and answers gh from the forge table. */
 function runnerOf(): Runner {
   return {
-    run: vi.fn((command: string, args: readonly string[]) => {
-      if (command === "git") {
-        return Promise.resolve({
-          code: 0,
-          stdout: Object.keys(FILES).join("\0"),
-          stderr: "",
-        });
-      }
-      const number = Number(args[2]);
-      if (args[0] === "issue") {
-        return reply(ISSUES[number]);
-      }
-      return reply({ mergedAt: MERGED.has(number) ? "2026-11-28" : null });
-    }),
-  } as unknown as Runner;
+    run: vi.fn(
+      (command: string, args: readonly string[]): Promise<RunResult> => {
+        if (command === "git") {
+          return Promise.resolve({
+            code: 0,
+            stdout: Object.keys(FILES).join("\0"),
+            stderr: "",
+          });
+        }
+        const number = Number(args[2]);
+        if (args[0] === "issue") {
+          return reply(ISSUES[number]);
+        }
+        return reply({ mergedAt: MERGED.has(number) ? "2026-11-28" : null });
+      },
+    ),
+  };
 }
 
 /** The deps the dispatcher needs, with a fake file system that records each write into the files it reads. */

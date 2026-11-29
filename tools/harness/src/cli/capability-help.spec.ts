@@ -16,6 +16,18 @@ describe("the capability status help record", () => {
     expect(statusHelp.exits.map((exit) => exit.code)).toEqual([0, 1]);
   });
 
+  it("states the built and contract rules the command applies, and that the declared-flag check is not applied yet", () => {
+    const purpose = statusHelp.purpose;
+    expect(purpose).toContain(
+      "built when every shape:impl item has merged, for either flag kind",
+    );
+    expect(purpose).toContain("with the declared-flag check not applied yet");
+    expect(purpose).toContain(
+      "contract when every shape:contract item has merged, at least one",
+    );
+    expect(purpose).not.toContain("declared in code");
+  });
+
   it("says a plain run and --check write nothing, and that --write is the only change to a file", () => {
     expect(statusHelp.effects.kind).toBe("mutates");
     expect(statusHelp.effects.detail).toContain("with --write");
