@@ -24,6 +24,7 @@ describe("the queue barrel", () => {
       "flowLimitLines",
       "flowLimitRows",
       "lanesReady",
+      "planMergeQueue",
       "readReadyIssues",
       "readyOrder",
       "ticketQueueOn",
