@@ -241,6 +241,10 @@ Evidence and activation files requests against:
 
 - **App flags:** #1571, the per-app flag state that #1524 changes. This corrects
   the context map's row, which names #1524 itself.
+- **Signals and alerts:** #2544, raising an alert from an event that is not a
+  series, for #1530.
+- **Telemetry:** the evidence set's series. The request series come with #2145
+  and the agentgateway data-plane flags, so nothing new is filed.
 
 Two more corrections to the context map, which a context map follow-up makes:
 
@@ -250,13 +254,11 @@ Two more corrections to the context map, which a context map follow-up makes:
   products table still lists it in this domain's row.
 - **This domain owns clearances and what a verification outcome proves, not
   outcomes.** Outcomes are Factory delivery loop's
-  ([ADR 0079](../../decisions/0079-idea-and-outcome-records.md)). The
-  Admission policy section's "Next to the 16, on evidence" line says Evidence
-  and activation "owns clearances and outcomes".
-- **Signals and alerts:** #2544, raising an alert from an event that is not a
-  series, for #1530.
-- **Telemetry:** the evidence set's series. The request series come with #2145
-  and the agentgateway data-plane flags, so nothing new is filed.
+  ([ADR 0079](../../decisions/0079-idea-and-outcome-records.md)). Two lines
+  of the map say otherwise: the Domain products table, whose capabilities for
+  `evidence-activation` start with "Outcomes", and the Admission policy
+  section's "Next to the 16, on evidence" line, which says Evidence and
+  activation "owns clearances and outcomes".
 
 Filed while drafting this charter, both against this domain:
 
