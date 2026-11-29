@@ -92,7 +92,7 @@ export const domainGuides: Record<DomainName, DomainGuide> = {
   pr: {
     purpose:
       "Opens a pull request with its declared safety pattern, reads its checks, and says what its writer must fix for the judge's precheck.",
-    flow: "Run pr open to open a PR, pr checks --wait to follow its checks, and pr check to list the failures its writer owns to fix.",
+    flow: "Run pr open with --run to open a PR and write its Evidence section and kore/evidence status, pr checks --wait to follow its checks, and pr check to list the failures its writer owns to fix.",
   },
   ledger: {
     purpose:

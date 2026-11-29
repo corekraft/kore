@@ -20,6 +20,7 @@ export function fixture(
   options: Record<string, string | boolean>,
   json = false,
   env: Record<string, string | undefined> = WRITER_ENV,
+  lists?: Record<string, string[]>,
 ) {
   const run = vi.fn();
   run.mockResolvedValue({ code: 0, stdout: `${URL}\n`, stderr: "" });
@@ -29,6 +30,7 @@ export function fixture(
   const stderr = vi.fn<(text: string) => void>();
   const context = {
     options,
+    ...(lists === undefined ? {} : { lists }),
     json,
     deps: {
       runner: { run },
