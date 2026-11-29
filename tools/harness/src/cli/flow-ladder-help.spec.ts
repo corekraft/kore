@@ -47,6 +47,13 @@ describe("the flow ladder help record (#2179)", () => {
     );
   });
 
+  it("says the time to first live counts from 2026-11-28 with no target, and that a live capability stays counted", () => {
+    expect(ladderHelp.purpose).toContain("ship-an-app");
+    expect(ladderHelp.purpose).toContain("from 2026-11-28");
+    expect(ladderHelp.purpose).toContain("It sets no target");
+    expect(ladderHelp.purpose).toContain("stays counted");
+  });
+
   it("says what a fall books, and that every count states what it does not measure", () => {
     expect(ladderHelp.purpose).toContain("A fall is booked only for a revert");
     expect(ladderHelp.purpose).toContain(

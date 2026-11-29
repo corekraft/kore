@@ -97,6 +97,7 @@ export {
   type RungCount,
   type RungHistory,
 } from "./ladder-climbs.js";
+export type { FirstLive } from "./ladder-first-live.js";
 export {
   ladderReport,
   type ItemFacts,
