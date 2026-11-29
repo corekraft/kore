@@ -78,6 +78,32 @@ describe("runsOf runs the commands at the head, in a checkout removed afterwards
     );
   });
 
+  it("removes the checkout only after its commands ran", async () => {
+    const runner = new FakeRunner();
+
+    await runsOf(runner, input());
+
+    const ran = vi.mocked(runCommands).mock.invocationCallOrder[0] ?? 0;
+    const removed = vi.mocked(removeCheckout).mock.invocationCallOrder[0] ?? 0;
+    expect(removed).toBeGreaterThan(ran);
+  });
+
+  it("refuses a head that cannot be checked out, runs nothing, and removes nothing", async () => {
+    const runner = new FakeRunner();
+    vi.mocked(addCheckout).mockRejectedValue(
+      new JudgeError(
+        "Cannot check out the head 0123456789ab of PR #2198: bad object. Fetch the head commit into this checkout, then rerun harness pr evidence.",
+      ),
+    );
+
+    await expect(runsOf(runner, input())).rejects.toThrow(
+      /Fetch the head commit/,
+    );
+
+    expect(vi.mocked(runCommands)).not.toHaveBeenCalled();
+    expect(vi.mocked(removeCheckout)).not.toHaveBeenCalled();
+  });
+
   it("removes the checkout even when a command fails to run, and rethrows", async () => {
     const runner = new FakeRunner();
     vi.mocked(runCommands).mockRejectedValue(new Error("no shell"));

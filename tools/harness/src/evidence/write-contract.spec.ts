@@ -1,15 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeRunner, type FakeResponse } from "../testing/index.js";
 import { JudgeError } from "../judge/index.js";
-import {
-  addCheckout,
-  checkoutDir,
-  removeCheckout,
-  runCommands,
-} from "./checkout.js";
-import { contractReady, contractRuns } from "./contract.js";
-import { mergeBaseOf, runAtMergeBase } from "./merge-base.js";
+import { mergeBaseOf } from "./merge-base.js";
 import { writeEvidence, type EvidenceInput } from "./write.js";
+import { findingsOf } from "./scan.js";
 import {
   digestOf,
   hasDeclaration,
@@ -18,17 +12,20 @@ import {
   type Run,
 } from "./section.js";
 import { postEvidenceStatus, stateOf } from "./status.js";
-import { briefOf, missingPartsOf, profileOf, type Profile } from "./profile.js";
+import { missingPartsOf, profileOf, type Profile } from "./profile.js";
+import { runsOf } from "./write-runs.js";
 
-vi.mock("./checkout.js", () => ({
-  addCheckout: vi.fn(),
-  checkoutDir: vi.fn(),
-  removeCheckout: vi.fn(),
-  runCommands: vi.fn(),
+vi.mock("./write-runs.js", () => ({
+  runsOf: vi.fn(),
 }));
 vi.mock("./merge-base.js", () => ({
   mergeBaseOf: vi.fn(),
   runAtMergeBase: vi.fn(),
+}));
+vi.mock("./scan.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./scan.js")>()),
+  findingsOf: vi.fn(),
+  findingMessage: vi.fn(),
 }));
 vi.mock("./section.js", () => ({
   digestOf: vi.fn(),
@@ -45,10 +42,6 @@ vi.mock("./profile.js", () => ({
   changeOf: vi.fn(async () => ({ docsOnly: false, structural: false })),
   missingPartsOf: vi.fn(),
   profileOf: vi.fn(),
-}));
-vi.mock("./contract.js", () => ({
-  contractReady: vi.fn(),
-  contractRuns: vi.fn(),
 }));
 
 const CONTRACT: Profile = {
@@ -69,12 +62,9 @@ const HEAD = "0123456789abcdef0123456789abcdef01234567";
 const BASE_OID = "fedcba9876543210fedcba9876543210fedcba98";
 const MERGE_BASE = "1111222233334444555566667777888899990000";
 const ROOT = "/repo";
-const SITE = { pr: PR, root: ROOT };
-const HEAD_CHECKOUT = `${ROOT}/.kore/evidence/pr-2198-0123456789ab`;
-const ENV = { PATH: "/usr/bin", KORE_ROOT: "/elsewhere" };
 const BODY =
   "Summary of the change.\n\nRefs #2198\nSafety pattern: no-behaviour-change\n";
-const MERMAID = "graph TD\n  A --> B\n";
+const ENV = { PATH: "/usr/bin", KORE_ROOT: "/elsewhere" };
 
 const HEAD_RUN: Run = { command: "npm test", code: 0, output: "ok\n" };
 const RENDER: Run = {
@@ -96,6 +86,8 @@ const view: FakeResponse = {
   },
 };
 
+// A diagram is the one part the stubbed contract profile needs beyond its Run.
+const MERMAID = "graph TD\n  A --> B\n";
 const input = (commands: string[], tests: string[] = []): EvidenceInput => ({
   pr: PR,
   repo: "corekraft/kore",
@@ -107,11 +99,10 @@ const input = (commands: string[], tests: string[] = []): EvidenceInput => ({
   sign: (body) => ({ body: `sender: the main session (pr evidence)\n${body}` }),
 });
 
-const callsTo = (runner: FakeRunner, command: string) =>
-  runner.calls.filter((call) => call.command === command);
-
 const postedEdits = (runner: FakeRunner) =>
-  callsTo(runner, "gh").filter((call) => call.args[1] === "edit");
+  runner.calls.filter(
+    (call) => call.command === "gh" && call.args[1] === "edit",
+  );
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -121,37 +112,24 @@ beforeEach(() => {
   vi.mocked(spliceSection).mockReturnValue({ body: "spliced" });
   vi.mocked(stateOf).mockReturnValue("success");
   vi.mocked(postEvidenceStatus).mockResolvedValue(undefined);
-  vi.mocked(checkoutDir).mockReturnValue(HEAD_CHECKOUT);
-  vi.mocked(addCheckout).mockResolvedValue(undefined);
-  vi.mocked(removeCheckout).mockResolvedValue(undefined);
-  vi.mocked(runCommands).mockResolvedValue([HEAD_RUN]);
+  vi.mocked(findingsOf).mockReturnValue([]);
   vi.mocked(mergeBaseOf).mockResolvedValue(MERGE_BASE);
-  vi.mocked(runAtMergeBase).mockResolvedValue({
-    base: MERGE_BASE,
-    applied: [],
-    runs: [],
-  });
   vi.mocked(profileOf).mockReturnValue(CONTRACT);
   vi.mocked(missingPartsOf).mockReturnValue([]);
-  vi.mocked(briefOf).mockReturnValue(undefined);
-  vi.mocked(contractReady).mockResolvedValue(undefined);
-  vi.mocked(contractRuns).mockResolvedValue([RENDER]);
+  vi.mocked(runsOf).mockResolvedValue([HEAD_RUN, RENDER]);
 });
 
-describe("writeEvidence refuses a contract whose renders cannot run, before anything runs", () => {
-  it("refuses, and runs and posts nothing, when the kore CLI is not built", async () => {
-    vi.mocked(contractReady).mockRejectedValue(new JudgeError("no kore CLI"));
+describe("writeEvidence refuses a contract whose renders cannot run, and posts nothing", () => {
+  it("refuses, and posts no status, when the runs refuse the contract", async () => {
+    vi.mocked(runsOf).mockRejectedValue(new JudgeError("no kore CLI"));
     const runner = new FakeRunner([view]);
 
     await expect(writeEvidence(runner, input(["npm test"]))).rejects.toThrow(
       "no kore CLI",
     );
 
-    expect(vi.mocked(contractReady)).toHaveBeenCalledWith(ROOT);
-    expect(vi.mocked(runCommands)).not.toHaveBeenCalled();
-    expect(vi.mocked(addCheckout)).not.toHaveBeenCalled();
-    expect(vi.mocked(contractRuns)).not.toHaveBeenCalled();
     expect(postedEdits(runner)).toEqual([]);
+    expect(vi.mocked(postEvidenceStatus)).not.toHaveBeenCalled();
   });
 });
 
@@ -163,13 +141,13 @@ describe("writeEvidence adds the contract's renders to the Run part", () => {
 
     expect(vi.mocked(mergeBaseOf)).toHaveBeenCalledWith(
       runner,
-      SITE,
+      { pr: PR, root: ROOT },
       HEAD,
       BASE_OID,
     );
   });
 
-  it("renders each touched overlay after the head's commands, and states both in the section", async () => {
+  it("puts the runs the contract gives after the head's commands, and states both in the section", async () => {
     const runner = new FakeRunner([view]);
 
     const result = await writeEvidence(runner, input(["npm test"]));
@@ -181,17 +159,18 @@ describe("writeEvidence adds the contract's renders to the Run part", () => {
     expect(result.runs).toEqual([HEAD_RUN, RENDER]);
   });
 
-  it("gives the renders the head, the merge base, and the environment the evidence runs in", async () => {
+  it("hands the runs the head, the merge base, and the environment the evidence runs in", async () => {
     const runner = new FakeRunner([view]);
 
     await writeEvidence(runner, input(["npm test"]));
 
-    expect(vi.mocked(contractRuns)).toHaveBeenCalledWith(runner, {
+    expect(vi.mocked(runsOf)).toHaveBeenCalledWith(runner, {
       pr: PR,
       root: ROOT,
       head: HEAD,
-      mergeBase: MERGE_BASE,
-      environmentVariables: ENV,
+      commands: ["npm test"],
+      env: ENV,
+      contract: { mergeBase: MERGE_BASE },
     });
   });
 
@@ -202,7 +181,7 @@ describe("writeEvidence adds the contract's renders to the Run part", () => {
       code: 1,
       output: "diff",
     };
-    vi.mocked(contractRuns).mockResolvedValue([differing]);
+    vi.mocked(runsOf).mockResolvedValue([HEAD_RUN, differing]);
     vi.mocked(stateOf).mockReturnValue("failure");
     const runner = new FakeRunner([view]);
 
@@ -216,14 +195,14 @@ describe("writeEvidence adds the contract's renders to the Run part", () => {
   });
 });
 
-describe("writeEvidence renders nothing for a profile that is not a contract", () => {
-  it("does not call the contract's refusal or render for a code profile", async () => {
+describe("writeEvidence gives a profile that is not a contract no contract", () => {
+  it("runs the commands without a contract for a code profile", async () => {
     vi.mocked(profileOf).mockReturnValue(CODE);
     const runner = new FakeRunner([view]);
 
     await writeEvidence(runner, input(["npm test"], ["npx vitest run a"]));
 
-    expect(vi.mocked(contractReady)).not.toHaveBeenCalled();
-    expect(vi.mocked(contractRuns)).not.toHaveBeenCalled();
+    const [, options] = vi.mocked(runsOf).mock.calls[0] ?? [];
+    expect(options).not.toHaveProperty("contract");
   });
 });

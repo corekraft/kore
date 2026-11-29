@@ -1,12 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeRunner, type FakeResponse } from "../testing/index.js";
 import { JudgeError } from "../judge/index.js";
-import {
-  addCheckout,
-  checkoutDir,
-  removeCheckout,
-  runCommands,
-} from "./checkout.js";
 import { mergeBaseOf, runAtMergeBase } from "./merge-base.js";
 import { writeEvidence, type EvidenceInput } from "./write.js";
 import {
@@ -18,12 +12,15 @@ import {
 } from "./section.js";
 import { postEvidenceStatus, stateOf } from "./status.js";
 import { briefOf, missingPartsOf, profileOf, type Profile } from "./profile.js";
+import { runsOf } from "./write-runs.js";
 
-vi.mock("./checkout.js", () => ({
-  addCheckout: vi.fn(),
-  checkoutDir: vi.fn(),
-  removeCheckout: vi.fn(),
-  runCommands: vi.fn(),
+vi.mock("./write-runs.js", () => ({
+  runsOf: vi.fn(),
+}));
+vi.mock("./scan.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./scan.js")>()),
+  findingsOf: vi.fn(() => []),
+  findingMessage: vi.fn(),
 }));
 vi.mock("./merge-base.js", () => ({
   mergeBaseOf: vi.fn(),
@@ -60,7 +57,6 @@ const BASE_OID = "fedcba9876543210fedcba9876543210fedcba98";
 const MERGE_BASE = "1111222233334444555566667777888899990000";
 const ROOT = "/repo";
 const SITE = { pr: PR, root: ROOT };
-const HEAD_CHECKOUT = `${ROOT}/.kore/evidence/pr-2192-0123456789ab`;
 const REPO = "corekraft/kore";
 const BODY =
   "Summary of the change.\n\nRefs #2192\nSafety pattern: no-behaviour-change\n";
@@ -134,10 +130,7 @@ beforeEach(() => {
   vi.mocked(spliceSection).mockReturnValue({ body: SPLICED });
   vi.mocked(stateOf).mockReturnValue("success");
   vi.mocked(postEvidenceStatus).mockResolvedValue(undefined);
-  vi.mocked(checkoutDir).mockReturnValue(HEAD_CHECKOUT);
-  vi.mocked(addCheckout).mockResolvedValue(undefined);
-  vi.mocked(removeCheckout).mockResolvedValue(undefined);
-  vi.mocked(runCommands).mockResolvedValue([
+  vi.mocked(runsOf).mockResolvedValue([
     { command: "npm test", code: 0, output: "" },
   ]);
   vi.mocked(mergeBaseOf).mockResolvedValue(MERGE_BASE);
@@ -172,8 +165,7 @@ describe("writeEvidence takes the merge base of the head and the PR's base", () 
     await expect(
       writeEvidence(runner, input(["npm test"], ["npx vitest run cluster"])),
     ).rejects.toThrow(/Fetch the PR's base branch/);
-    expect(vi.mocked(addCheckout)).not.toHaveBeenCalled();
-    expect(vi.mocked(runCommands)).not.toHaveBeenCalled();
+    expect(vi.mocked(runsOf)).not.toHaveBeenCalled();
     expect(vi.mocked(runAtMergeBase)).not.toHaveBeenCalled();
     expect(postedEdits(runner)).toEqual([]);
   });
@@ -220,7 +212,7 @@ describe("writeEvidence hands each named test's verdict to the section", () => {
   });
 
   it("does no merge-base work and renders no proof when no test is named, for a decision", async () => {
-    vi.mocked(runCommands).mockResolvedValue([
+    vi.mocked(runsOf).mockResolvedValue([
       { command: "npm test", code: 0, output: "ok\n" },
     ]);
     vi.mocked(profileOf).mockReturnValue({
@@ -261,7 +253,7 @@ describe("writeEvidence writes the Proof part its profile gives", () => {
       commands: ["npm test"],
       body: BODY,
     });
-    expect(vi.mocked(runCommands)).not.toHaveBeenCalled();
+    expect(vi.mocked(runsOf)).not.toHaveBeenCalled();
     expect(postedEdits(runner)).toEqual([]);
   });
 
@@ -300,7 +292,7 @@ describe("writeEvidence refuses a --diagram file that holds no diagram", () => {
     ).rejects.toThrow(
       "harness pr evidence could not read the --diagram file diagram.mmd: ENOENT: no such file. Write the Mermaid diagram into that file, then rerun.",
     );
-    expect(vi.mocked(runCommands)).not.toHaveBeenCalled();
+    expect(vi.mocked(runsOf)).not.toHaveBeenCalled();
     expect(postedEdits(runner)).toEqual([]);
   });
 
@@ -314,7 +306,7 @@ describe("writeEvidence refuses a --diagram file that holds no diagram", () => {
     ).rejects.toThrow(
       "The --diagram file diagram.mmd is empty, so it holds no diagram. Write the Mermaid diagram into it, then rerun harness pr evidence.",
     );
-    expect(vi.mocked(runCommands)).not.toHaveBeenCalled();
+    expect(vi.mocked(runsOf)).not.toHaveBeenCalled();
     expect(postedEdits(runner)).toEqual([]);
   });
 });

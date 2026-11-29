@@ -2,7 +2,6 @@
 // paths, the docs profile's stated Proof skip is written, and each --run reaches the profile. Every
 // collaborator with behaviour is mocked; gh is a fake runner.
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { runCommands } from "./checkout.js";
 import {
   changeOf,
   missingPartsOf,
@@ -12,12 +11,10 @@ import {
 import { FakeRunner, type FakeResponse } from "./write-support.js";
 import { NO_PROOF_SKIP, renderSection } from "./section.js";
 import { writeEvidence, type EvidenceInput } from "./write.js";
+import { runsOf } from "./write-runs.js";
 
-vi.mock("./checkout.js", () => ({
-  addCheckout: vi.fn(),
-  checkoutDir: vi.fn(() => "/repo/.kore/evidence/pr-2192-head"),
-  removeCheckout: vi.fn(),
-  runCommands: vi.fn(),
+vi.mock("./write-runs.js", () => ({
+  runsOf: vi.fn(),
 }));
 vi.mock("./merge-base.js", () => ({
   mergeBaseOf: vi.fn(),
@@ -79,7 +76,7 @@ const input = (commands: string[]): EvidenceInput => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(runCommands).mockResolvedValue([
+  vi.mocked(runsOf).mockResolvedValue([
     { command: KB, code: 0, output: "ok\n" },
   ]);
   vi.mocked(profileOf).mockReturnValue(DOCS);

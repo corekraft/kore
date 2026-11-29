@@ -41,7 +41,7 @@ function environmentFor(
 /**
  * Renders the environment at the merge base, then at the head, each into its own directory and each
  * in its own checkout, and diffs the two. The Run's command states the verdict: byte-identical when
- * the diff is empty, and not met when the renders differ or one cannot run, so a contract whose
+ * the diff is empty, and not met when the renders differ, one cannot run, or diff cannot compare them, so a contract whose
  * overlay changes its output reads as not met whatever its output says. Its output is the diff, or
  * the failing render's output. The output directory is cleared before and removed after the renders.
  */
@@ -116,6 +116,14 @@ async function compare(
       command: `${scope}: the renders are byte-identical`,
       code: 0,
       output: `kore platform render wrote the same bytes for the ${environment} overlay at the merge base ${input.base.commit.slice(0, 12)} and at the head ${input.head.commit.slice(0, 12)}.`,
+    };
+  }
+  // diff exits 1 when the renders differ and 2 when it cannot compare them, such as a missing directory.
+  if (diff.code !== 1) {
+    return {
+      command: `${scope}: the renders could not be compared, so the contract profile is not met`,
+      code: 1,
+      output: `diff exited ${diff.code} comparing the ${environment} overlay renders, so they were not compared:\n\n${diff.stderr}`,
     };
   }
   return {

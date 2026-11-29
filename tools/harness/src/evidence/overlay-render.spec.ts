@@ -142,6 +142,25 @@ describe("renderOverlay states an empty diff as byte-identical and a non-empty o
   });
 });
 
+describe("renderOverlay reports a diff that cannot compare the renders as not met, not as a difference", () => {
+  it("fails and names diff's stderr, without saying the renders differ, when diff exits 2", async () => {
+    const runner = new FakeRunner([
+      diffOf({
+        code: 2,
+        stderr: "diff: base: No such file or directory\n",
+      }),
+    ]);
+
+    const run = await renderOverlay(runner, input());
+
+    expect(run.code).toBe(1);
+    expect(run.command).toContain("not met");
+    expect(run.command).not.toContain("differ");
+    expect(run.command).not.toContain("byte-identical");
+    expect(run.output).toContain("diff: base: No such file or directory");
+  });
+});
+
 describe("renderOverlay refuses to compare when a render cannot run", () => {
   it("fails at the merge base, naming it and the cause, and runs no diff", async () => {
     const runner = new FakeRunner([
