@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import type { Sender } from "../sender/index.js";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { formatSender, readSender, type Sender } from "../sender/index.js";
 import {
   briefDigest,
   parseVerdict,
@@ -10,6 +10,12 @@ import {
   type Verdict,
   type Writer,
 } from "./markers.js";
+
+vi.mock("../sender/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../sender/index.js")>()),
+  formatSender: vi.fn(),
+  readSender: vi.fn(),
+}));
 
 const writer: Writer = {
   role: "researcher",
@@ -32,6 +38,14 @@ const allPass: DoorTests = {
 };
 
 const digest = briefDigest(brief);
+
+/** The sender domain is stubbed: formatSender writes this fixed line, and each case sets what readSender reads back from it. */
+const SENDER_LINE = "sender: researcher decide-2241 (decision brief)";
+
+beforeEach(() => {
+  vi.mocked(formatSender).mockReturnValue(SENDER_LINE);
+  vi.mocked(readSender).mockReturnValue(sender);
+});
 
 const twoWay: Verdict = {
   brief: 2241,
@@ -71,19 +85,14 @@ describe("the writer marker on a brief", () => {
   });
 
   it("parses as no marker when the body has no sender line", () => {
-    const body = renderBrief(sender, writer, brief)
-      .split("\n")
-      .slice(1)
-      .join("\n");
-    expect(parseWriterMarker(body)).toBeUndefined();
+    vi.mocked(readSender).mockReturnValue(undefined);
+    expect(
+      parseWriterMarker(renderBrief(sender, writer, brief)),
+    ).toBeUndefined();
   });
 
   it("parses as no marker when the marker is missing", () => {
-    expect(
-      parseWriterMarker(
-        `sender: researcher decide-2241 (decision brief)\n${brief}`,
-      ),
-    ).toBeUndefined();
+    expect(parseWriterMarker(`${SENDER_LINE}\n${brief}`)).toBeUndefined();
   });
 
   it("parses as no marker when a field of the marker is malformed", () => {
@@ -105,12 +114,17 @@ describe("the writer marker on a brief", () => {
 
   it("parses as no marker when the sender is the main session, which names no role", () => {
     const mainSession: Sender = { command: "decision brief" };
+    vi.mocked(readSender).mockReturnValue(mainSession);
     const body = renderBrief(mainSession, writer, brief);
     expect(parseWriterMarker(body)).toBeUndefined();
   });
 });
 
 describe("a verdict", () => {
+  beforeEach(() => {
+    vi.mocked(readSender).mockReturnValue(challengerSender);
+  });
+
   it("round-trips a two-way verdict with its four tests, counter-argument and digest", () => {
     const body = renderVerdict(challengerSender, challenger, twoWay);
     expect(parseVerdict(body)).toStrictEqual({
@@ -144,11 +158,10 @@ describe("a verdict", () => {
   });
 
   it("parses as no verdict when the sender line is missing", () => {
-    const body = renderVerdict(challengerSender, challenger, twoWay)
-      .split("\n")
-      .slice(1)
-      .join("\n");
-    expect(parseVerdict(body)).toBeUndefined();
+    vi.mocked(readSender).mockReturnValue(undefined);
+    expect(
+      parseVerdict(renderVerdict(challengerSender, challenger, twoWay)),
+    ).toBeUndefined();
   });
 
   it("parses as no verdict when its door is not two-way or one-way", () => {
