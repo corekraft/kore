@@ -51,7 +51,17 @@ const FIELD_HEADINGS: Record<BriefFieldKey, string> = {
   default: "Recommended default and its date, or none",
 };
 
-const FIELDS = Object.keys(FIELD_HEADINGS) as BriefFieldKey[];
+const FIELDS: readonly BriefFieldKey[] = [
+  "question",
+  "category",
+  "options",
+  "evidence",
+  "recommendation",
+  "tests",
+  "reversibility",
+  "unblocks",
+  "default",
+];
 
 const COMPLETE_BRIEF: DecisionBrief = {
   question: "Which store holds the backups?",
