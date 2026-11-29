@@ -101,6 +101,8 @@ describe("the committed inventory", () => {
       // New in plan 18 (#2211, ADR 0195): audit until a person activates it.
       "evidence-status",
       "flag-activation",
+      // New in plan 18 (#2228, Flow limits): a report rule in audit until a person activates it.
+      "flow-limits",
       "idea-issue-body",
       "idea-issue-close",
       "idea-outcome",
