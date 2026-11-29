@@ -192,15 +192,15 @@ describe("the hook server's socket path", () => {
     );
   });
 
-  it("is one socket per bundle, in the temporary directory", () => {
-    expect(socketFor("/repo/skills/bin/harness.mjs", "/tmp")).toBe(
-      "/tmp/kore-hook-0123456789abcdef.sock",
-    );
+  it("is one socket per bundle, named by its digest alone in the socket directory", () => {
+    expect(
+      socketFor("/repo/skills/bin/harness.mjs", "/run/user/1001/kore-hook"),
+    ).toBe("/run/user/1001/kore-hook/0123456789abcdef.sock");
   });
 
-  it("keeps a trailing slash on the temporary directory from doubling", () => {
-    expect(socketFor("/repo/skills/bin/harness.mjs", "/var/folders/x/")).toBe(
-      "/var/folders/x/kore-hook-0123456789abcdef.sock",
+  it("keeps a trailing slash on the socket directory from doubling", () => {
+    expect(socketFor("/repo/skills/bin/harness.mjs", "/tmp/kore-hook-1/")).toBe(
+      "/tmp/kore-hook-1/0123456789abcdef.sock",
     );
   });
 });

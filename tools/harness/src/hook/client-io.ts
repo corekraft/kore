@@ -2,9 +2,10 @@
 // call uses. Built into skills/bin/hook-client.mjs, which imports nothing of the harness, so it starts in a
 // fraction of the bundle's time. client-main.ts decides what each adapter is called for.
 import { spawn, spawnSync } from "node:child_process";
-import { rmSync } from "node:fs";
+import { lstatSync, mkdirSync, rmSync, type Stats } from "node:fs";
 import { connect } from "node:net";
 import { tmpdir } from "node:os";
+import { hookEnv } from "./client-env.js";
 import type { ClientIo } from "./client-main.js";
 import type { ClientSocket } from "./serve-client.js";
 import { SERVE_FLAG } from "./serve-protocol.js";
@@ -28,17 +29,21 @@ function cpuMs(): number {
   return (usage.user + usage.system) / 1000;
 }
 
-/** The environment as text values only: an unset variable is left out. */
-function envText(): Record<string, string> {
-  return Object.fromEntries(
-    Object.entries(process.env).filter(
-      (entry): entry is [string, string] => entry[1] !== undefined,
-    ),
-  );
+/** The path's own entry, or undefined when it is absent; any other error is thrown, so the socket is refused. */
+function lstatOrAbsent(path: string): Stats | undefined {
+  try {
+    return lstatSync(path);
+  } catch (error) {
+    if ((error as { code?: unknown }).code === "ENOENT") {
+      return undefined;
+    }
+    throw error;
+  }
 }
 
 /** The real adapters for clientMain: a Unix socket, detached server starts, a bundle run, and this process. */
 export function clientIo(): ClientIo {
+  const env = hookEnv(process.env);
   return {
     net: {
       connect: (path) => connect(path) as unknown as ClientSocket,
@@ -51,9 +56,15 @@ export function clientIo(): ClientIo {
     },
     timeoutMs: TIMEOUT_MS,
     tmpdir: tmpdir(),
+    runtimeDir: process.env["XDG_RUNTIME_DIR"],
+    uid: process.getuid?.(),
+    lstat: lstatOrAbsent,
+    mkdir: (path, mode) => {
+      mkdirSync(path, { mode });
+    },
     cwd: process.cwd(),
     cpuMs,
-    env: envText(),
+    env,
     readStdin: () => readAll(process.stdin),
     unlink: (path) => {
       rmSync(path, { force: true });
@@ -62,6 +73,8 @@ export function clientIo(): ClientIo {
       const child = spawn(process.execPath, [bundle, SERVE_FLAG, socket], {
         detached: true,
         stdio: "ignore",
+        // The server keeps only what a hook needs, as each request does, so no token outlives the call in it.
+        env,
       });
       child.on("error", () => undefined);
       child.unref();

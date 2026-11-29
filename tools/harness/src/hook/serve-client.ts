@@ -39,10 +39,10 @@ export type Outcome =
   | { kind: "stale" }
   | { kind: "unavailable" };
 
-/** One socket per bundle, so a checkout and its bundle share one resident server. */
-export function socketFor(bundle: string, tmpdir: string): string {
+/** One socket per bundle in the socket directory, so a checkout and its bundle share one resident server. */
+export function socketFor(bundle: string, dir: string): string {
   const digest = createHash("sha256").update(bundle).digest("hex").slice(0, 16);
-  return `${tmpdir.replace(/\/+$/, "")}/kore-hook-${digest}.sock`;
+  return `${dir.replace(/\/+$/, "")}/${digest}.sock`;
 }
 
 const UNAVAILABLE: Outcome = { kind: "unavailable" };
