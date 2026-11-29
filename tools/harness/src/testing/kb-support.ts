@@ -1,17 +1,20 @@
 // Shared fixtures for the knowledge health check specs.
 // Docs: infra/plans/4-knowledge.md#step-3-knowledge-health-check
 
-import { findings, format, type TreeDeps } from "../kb/index.js";
+import { findings, format, type KbDeps, type TreeDeps } from "../kb/index.js";
 import { HARNESS_COMMANDS } from "./command-table-support.js";
 
 export type Tree = Record<string, string | null>;
 
-export function fakeDeps(tree: Tree): TreeDeps {
+/** The tree's files and text. Its ADR lookup rejects, so a fixture with a bare ADR marker must supply its own adrPath rather than pass one silently. */
+export function fakeDeps(tree: Tree): TreeDeps & Pick<KbDeps, "adrPath"> {
   const files = Object.keys(tree).filter((path) => tree[path] !== null);
   return {
     files: () => files,
     read: (path) => tree[path] ?? null,
     commands: () => HARNESS_COMMANDS,
+    adrPath: (number) =>
+      Promise.reject(new Error(`no ADR lookup in this fixture for ${number}`)),
   };
 }
 

@@ -7,12 +7,15 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
 import { domains } from "../../src/cli/index.js";
+import { adrPathByNumber } from "../../src/adr/index.js";
 import {
   findings,
   readDomainDocuments,
   run,
+  type KbDeps,
   type TreeDeps,
 } from "../../src/kb/index.js";
+import { nodeFileSystem } from "../../src/runtime/index.js";
 import { cleanGitEnv, fakeDeps, type Tree } from "../../src/testing/index.js";
 
 const ALPHA = "docs/domains/alpha/CHARTER.md";
@@ -114,7 +117,7 @@ it("--list-unowned adds one line per unowned file after the summary, and changes
 });
 
 /** The repository's tracked files and their text, read as the hook reads them, and its harness commands. */
-function repositoryDeps(): TreeDeps {
+function repositoryDeps(): TreeDeps & Pick<KbDeps, "adrPath"> {
   const repo = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
   const listed = spawnSync(
     "git",
@@ -132,6 +135,7 @@ function repositoryDeps(): TreeDeps {
         : null;
     },
     commands: () => domains,
+    adrPath: (number) => adrPathByNumber(nodeFileSystem, repo, number),
   };
 }
 
