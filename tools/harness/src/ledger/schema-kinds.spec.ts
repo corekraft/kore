@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { KINDS } from "./schema-kinds.js";
+import { KINDS, NUMBER_KINDS, POLLER_KINDS } from "./schema-kinds.js";
 
 describe("the ledger event kinds", () => {
   it("lists each kind once, so a kind added twice is caught", () => {
@@ -18,6 +18,12 @@ describe("the ledger event kinds", () => {
 
   it("lists issue.unlabelled, the poll's record of a label removal from an issue", () => {
     expect(KINDS).toContain("issue.unlabelled");
+  });
+
+  it("lists issue.reopened as a poller-only number kind, so ledger record refuses it and the poll records it by issue number", () => {
+    expect(KINDS).toContain("issue.reopened");
+    expect(POLLER_KINDS).toContain("issue.reopened");
+    expect(NUMBER_KINDS).toContain("issue.reopened");
   });
 
   it("lists flag.retired, the event flag retire writes when it removes a soaked feature flag (ADR 0149)", () => {

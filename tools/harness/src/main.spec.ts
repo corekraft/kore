@@ -1,6 +1,6 @@
 // The harness entry point: it hands the command line to the CLI with the real runtime adapters
 // and turns the outcome into the process exit code. Every import is mocked: the CLI, hook and runtime barrels,
-// and the node:fs, node:url and node:net modules the served bundle uses (ADR 0098).
+// and the node:fs and node:url modules the served bundle's fingerprint uses (ADR 0098).
 // Docs: infra/plans/14-test-tiers.md#step-1-foundations
 
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
@@ -18,17 +18,14 @@ const runtime = vi.hoisted(() => {
   };
 });
 
-// The bundle's own file: its path and its stat, read for the served bundle's fingerprint. The socket module is
-// handed to the (mocked) listener untouched.
+// The bundle's own file: its path and its stat, read for the served bundle's fingerprint.
 const node = vi.hoisted(() => ({
   statSync: vi.fn(),
   fileURLToPath: vi.fn(),
-  net: { tag: "net" },
 }));
 
 vi.mock("node:fs", () => ({ statSync: node.statSync }));
 vi.mock("node:url", () => ({ fileURLToPath: node.fileURLToPath }));
-vi.mock("node:net", () => node.net);
 vi.mock("./cli/index.js", () => ({
   run: vi.fn(),
   domains: { tag: "domains" },
@@ -36,7 +33,8 @@ vi.mock("./cli/index.js", () => ({
 vi.mock("./hook/index.js", () => ({
   SERVE_FLAG: "--serve-hooks",
   answerRequest: vi.fn(),
-  listenForHooks: vi.fn(),
+  serveHooks: vi.fn(),
+  serveIo: vi.fn(),
 }));
 vi.mock("./runtime/index.js", () => ({
   ProcessRunner: runtime.ProcessRunnerDouble,
@@ -131,7 +129,7 @@ test("a rejection that is not an Error prints its text to stderr and exits 1", a
   expect(process.exitCode).toBe(1);
 });
 
-test("the serve flag listens on the socket it names, and runs no CLI command (#2354)", async () => {
+test("the serve flag serves hooks on the socket it names with the bundle's own adapters, and runs no CLI command (#2354, #2539)", async () => {
   process.argv = [
     "node",
     "/bundle/harness.mjs",
@@ -141,13 +139,15 @@ test("the serve flag listens on the socket it names, and runs no CLI command (#2
   vi.resetModules();
   const cli = await import("./cli/index.js");
   const hook = await import("./hook/index.js");
+  vi.mocked(hook.serveIo).mockReturnValue({ tag: "io" } as never);
   await import("./main.js");
 
-  expect(hook.listenForHooks).toHaveBeenCalledWith(
-    expect.objectContaining({
-      socket: "/tmp/kore-hook-test.sock",
-      net: expect.objectContaining({ tag: "net" }),
-    }),
+  expect(hook.serveIo).toHaveBeenCalledWith(
+    expect.stringMatching(/\/main\.ts$/),
+  );
+  expect(hook.serveHooks).toHaveBeenCalledWith(
+    "/tmp/kore-hook-test.sock",
+    expect.objectContaining({ tag: "io", answer: expect.any(Function) }),
   );
   expect(cli.run).not.toHaveBeenCalled();
 });
@@ -163,7 +163,7 @@ async function startServer(): Promise<Serving> {
   vi.resetModules();
   const hook = await import("./hook/index.js");
   await import("./main.js");
-  const options = vi.mocked(hook.listenForHooks).mock.calls[0]?.[0];
+  const options = vi.mocked(hook.serveHooks).mock.calls[0]?.[1];
   await options?.answer("");
   const serving = vi.mocked(hook.answerRequest).mock.calls[0]?.[2];
   if (serving === undefined) {
@@ -320,8 +320,8 @@ describe("a served bundle knows when it has been rebuilt (#2354)", () => {
   });
 });
 
-/** Starts the entry point with the serve flag, its socket listen rejecting with `error`. */
-async function startListening(error: unknown): Promise<void> {
+/** Starts the entry point with the serve flag, its serving rejecting with `error`. */
+async function startServingFailing(error: unknown): Promise<void> {
   process.argv = [
     "node",
     "/bundle/harness.mjs",
@@ -330,24 +330,13 @@ async function startListening(error: unknown): Promise<void> {
   ];
   vi.resetModules();
   const hook = await import("./hook/index.js");
-  vi.mocked(hook.listenForHooks).mockRejectedValueOnce(error);
+  vi.mocked(hook.serveHooks).mockRejectedValueOnce(error);
   await import("./main.js");
 }
 
-describe("the serve flag when the socket cannot be listened on (#2354)", () => {
-  test("stops quietly when another server already holds the socket", async () => {
-    await startListening(
-      Object.assign(new Error("listen EADDRINUSE: address already in use"), {
-        code: "EADDRINUSE",
-      }),
-    );
-
-    expect(stderr).not.toHaveBeenCalled();
-    expect(process.exitCode).toBeUndefined();
-  });
-
-  test("prints any other listen error and exits 1", async () => {
-    await startListening(new Error("listen EACCES: permission denied"));
+describe("the serve flag when serving fails (#2354)", () => {
+  test("prints the error and exits 1", async () => {
+    await startServingFailing(new Error("listen EACCES: permission denied"));
 
     expect(stderr).toHaveBeenCalledWith("listen EACCES: permission denied\n");
     expect(process.exitCode).toBe(1);
