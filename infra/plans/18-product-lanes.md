@@ -224,13 +224,19 @@ baseline table needs only the wait functions; `flow constraint` needs both.
       `ledger/schema-kinds.ts`), with a stable id across re-polls.
 - [x] The poll records `issue.ready` when the last open blocker closes and
       `ready-for-agent` is set.
-- [ ] The terminal spawn path writes `host-sample` again; it stopped on
-      2026-11-22.
+- [x] The terminal spawn path writes `host-sample` again; it stopped on
+      2026-11-22. Restored on the hc spawn path in #2452 (#2161); terminal
+      `host-sample` events are recorded again from 2026-11-29T12:30Z.
 - [ ] One scheduled GitHub poll on kore-agents instead of one per session
       start, behind the off flag `poll-schedule` (owner, 2026-11-29; #2408).
       `ledger poll-github --every <seconds>` and the stamp that lets a session
       start skip its poll merged in #2420; the `ledger-poll` terminal,
       retiring the stand-in hold script and the kore-agents rehearsal remain.
+      Follow-ups merged: the ready-for-agent search pages past 100 issues
+      (#2412, #2407), and only the scheduled poll writes the freshness stamp,
+      so session starts elsewhere keep their poll (#2469, #2459); paging the
+      workflow run listing past 200 runs is merged (#2463, #2458). #2408
+      carries `live-proof` for the kore-agents rehearsal.
 - [x] Pure functions `flow/owner-decision-wait.ts`, `flow/slot-wait.ts` and
       `flow/proof-activation.ts`, each reporting resolved and still-open
       spans separately; an open span runs to now. Owner decision wait runs
@@ -248,7 +254,7 @@ baseline table needs only the wait functions; `flow constraint` needs both.
       wait. WIP is shown against the flow limits: open pull requests per
       product (per topic lane until product labels exist) against 2, approved
       but unlanded against about 4, dark unproven flags against 1.5 times the
-      weekly proof capacity; shape stages join in Step 1b. It writes nothing
+      weekly proof capacity; shape stages join in Step 1b (#2171). It writes nothing
       and leaves `flow/report.ts` alone. The owner added a fourth wait on
       2026-11-28: PR wait, the hours from a pull request opening to merging, as
       `flow/pr-wait.ts` (p50, p75, p90, open pull requests by age, split by
@@ -263,6 +269,7 @@ baseline table needs only the wait functions; `flow constraint` needs both.
       history there (host load after 2026-11-22, the shares below) baselines
       from its first recorded week. Steps 2 and 6 never wait for it. Frozen
       below on 2026-11-29 (#2165).
+- [ ] Measure the hooks' CPU cost on kore-agents, then serve hooks from one resident process if it is worth it. Added by the owner on 2026-11-29 (#2354).
 
 **The flow baseline (frozen 2026-11-29, #2165)**
 
@@ -398,6 +405,9 @@ report --json --since 2026-11-20T00:00:00Z --until 2026-11-28T00:00:00Z
       command's sender line as a parameter, not a second parser), or a later
       decision on the same question supersedes it. Reverted pull requests are
       detected from merged revert commits (#2359, #2184).
+      `overturnEvents` takes the default command's sender line as a parameter,
+      merged (#2454, #2185). The two-way-door share is #2187 and the default
+      share #2189.
 
 ### Step 2: Decision Pipeline
 
@@ -419,7 +429,8 @@ the rest once the form and the role definitions merge.
 - [ ] `reserved.ts` and `matcher.ts` gain `product-scope` and
       `architecture`; `decision make` refuses both. Its pull request opens
       right after the form, because the owner reviews it (ADR 0120 reserves
-      the list) and until it is active such briefs route as one-way doors.
+      the list) and until it is active such briefs route as one-way doors. This is #2240, whose pull request #2357
+      waits on the owner's review.
 - [ ] Two read-only role definitions: a researcher (Haiku, effort high) and a
       challenger (Sonnet, effort high). The rule is a different model: a
       researcher escalated to Sonnet gets Haiku challengers. Both post only
@@ -458,10 +469,10 @@ the rest once the form and the role definitions merge.
 - [ ] A decision that fails the two-way-door test goes back to the researcher
       first, to find a flag, a split, a staged step or a reversible
       alternative that makes it pass. Only what still fails reaches the owner,
-      and its brief says what was tried.
+      and its brief says what was tried. This is #2471.
 - [ ] The challenger's strongest counter-argument is part of the brief, and
       a brief reaching the owner has also passed a challenger from outside the
-      product.
+      product. This is #2472.
 - [ ] The owner's untagged reply on a decision issue, through
       `ledger/github-owner-actions.ts`: `approve` or `option <X>` closes it
       and lists the issues it unblocks; `reject` closes it, lists them as
@@ -470,7 +481,9 @@ the rest once the form and the role definitions merge.
       still an answer, read back by the researcher, acted on at once for a
       two-way door and only after the owner approves the reading for a
       one-way door. A question pauses the default. A tagged reply is ignored.
-      The reply classifier merged (#2356, #2243); the actions are #2256 to #2259.
+      The reply classifier merged (#2356, #2243); the actions are #2256 to #2259, `approve all` on #1923 is #2260, and an
+      owner reopen or edit of a defaulted decision records `decision.overturned`
+      (#2265).
 - [ ] A new `decision inbox` harness command, run by the tick on kore-agents,
       owns two marked blocks in the pinned owner-items issue (#1923): the
       open decisions (one-way first by unblock count, oldest on ties; then
@@ -484,7 +497,8 @@ the rest once the form and the role definitions merge.
       two-way-digest and lanes-status markers were added to #1923 on
       2026-11-29 (#2245); the command is #2262. An integration test runs the
       brief parser, the two-way check, the unblock counter and the inbox
-      renderer together, merged (#2404, #2267).
+      renderer together, merged (#2404, #2267). The kore-agents tick that runs
+      decision answer, inbox and default is #2266.
 - [ ] The two-way digest lists every decision that defaulted and every pull
       request merged without an owner approval, tagged with its pattern, from
       the owner's last untagged comment on #1923 (at least 7 days), marking
@@ -512,7 +526,8 @@ the rest once the form and the role definitions merge.
       `decision-two-way-check` once #2273's audit outcome passes and #2240
       merges (#2274), then `decision-default-on-silence` once #2274 is on and
       #2275 passes, with the default period set at 24 hours by the owner on
-      2026-11-29, in place of 72 (#2276, #2263).
+      2026-11-29, in place of 72 (#2276, #2263). The audit outcomes are #2273 and #2275; the
+      owner's activations #2274 and #2276.
       Only `harness flag activate` turns them on; a failed or missing outcome
       means no activation.
 - [ ] Seed batch, briefs only, never named with the unbought domain: #2115
@@ -523,7 +538,8 @@ the rest once the form and the role definitions merge.
       #1594. Done when all five are posted and challenged with what was tried;
       each owner wait is recorded as an open span. A paused item gets its
       brief, but no build tickets until paused is lifted. Until the default
-      flag is on, no seed brief defaults.
+      flag is on, no seed brief defaults. The five briefs are #2268 to #2272, in the order
+      above.
 
 ### Step 3: Dependency-Shaped Work
 
@@ -539,14 +555,18 @@ the rest once the form and the role definitions merge.
       difference was fixed in #2382 (#2349), so the cutover #2182 waited only
       on the `agents` role install #2180. Update: #2180 is closed, and #2419
       (merged) installs the lanes' tooling from the agents role, so the cutover
-      #2182 remains open.
+      #2182 remains open. Update: `lanes sync` closes a GitHub-closed item even
+      when its bd mirror is blocked (#2468, #2462), and ends each pass with the
+      whole-graph check's report (#2457, #2202). The cutover #2182 is now
+      labelled ready-for-human: it is a kore-agents host change the owner
+      applies.
 - [ ] Shape labels (`shape:decision`, `shape:contract`, `shape:impl`,
       `shape:live-proof`, `shape:activation`, `shape:dev-tooling`), a
       `## Files` section in every ticket, and `edge:hot-file` on blocked-by
       links that exist only because two tickets share a file. The six shape
       labels, `edge:hot-file` and the `## Files` convention landed in #2322
       (#2168), and #2154's sub-issues carry them; the other open tickets are not
-      yet backfilled and no ticket covers that yet.
+      yet backfilled; the backfill of the other open tickets is #2353.
 - [x] A new `queue lanes-ready` harness command (per lane) sorts ready items by priority,
       then unblock count, then age, without rewriting bd priorities. Built in
       #2361 (#2207): it places items by `lanes sync`'s lane rule and reads the
@@ -558,11 +578,15 @@ the rest once the form and the role definitions merge.
       graph model and its GitHub reader merged (#2329, #2342); the first rules
       (cycles, critical path, shape, activation, decision and owner action)
       merged in #2385 (#2191). The shared-file and cross-product build-edge
-      rules merged (#2395, #2194); the command merged in #2411 (#2196).
+      rules merged (#2395, #2194); the command merged in #2411 (#2196). Over the whole open graph it runs in
+      audit mode with `graph-check --all` (#2447, #2200); registering that
+      guardrail in the inventory in audit is #2455.
 - [ ] Every dependency edge says whether it is **needed to build** or **needed
       to prove**. A build that only needs a contract proceeds against a stub
       behind a flag; only its proof waits. #2115's eight dependents are the
-      first case.
+      first case. By the graph grilling, the edge kind follows the blocked
+      ticket's shape (see Graph and running decisions); rewiring #2115's
+      dependents to a stub is #2219.
 - [x] A request between products carries a **contract test** at the boundary,
       written by the requester and passing in the provider's lane before the
       request closes. The convention is `docs/agents/contract-tests.md`
@@ -572,11 +596,15 @@ the rest once the form and the role definitions merge.
       provider runs it locally as evidence and never edits it; it is not a CI
       gate.
 - [ ] A repo skill, `plan-feature`, builds a feature's whole chain and runs
-      `graph-check` before anything is filed.
+      `graph-check` before anything is filed. This is #2204; its pull request
+      #2448 is open.
 - [ ] Trial on the backup domain: one decision (what makes a backup
       restorable), one contract, about 10 implementations in parallel, two
       live proofs. Expected: depth 5 → 3, parallel items 2–5 → about 10, live
-      gates 3 → 2.
+      gates 3 → 2. The tickets are the before snapshot #2216, the reshape
+      #2218, the stub rewire #2219, the trial decision #2220, the measurement
+      #2214 (`graph-check --measure` prints the three numbers and the gate,
+      merged in #2461) and the after-measurement and relaunch gate #2221.
 
 ### Step 4: Product Map and Domain Charters
 
@@ -608,8 +636,8 @@ No step here needs a live run; every check runs locally.
       item or argues for a permanent "never" goes to the owner, in one batched
       brief. Moving owned code between two merged charters is architecture.
       One charter ticket per domain, 24 with the dormant ones (#2287 to #2302,
-      #2332 to #2339).
-- [ ] `CAPABILITIES.md` front matter is JSON-compatible YAML: a
+      #2332 to #2339). The batched owner brief is #2306.
+- [x] `CAPABILITIES.md` front matter is JSON-compatible YAML: a
       `capabilities:` list of `id` (unique across domains), `title`, `status`
       (`decided`, `contract`, `built`, `proven`, `live`), `flag` (or `none`
       with a reason), `products`, `items` and `environments`. A harness command
@@ -618,13 +646,16 @@ No step here needs a live run; every check runs locally.
       only in local starts as `built`. `flag: none` takes a required
       `flag-reason`, and `environments` is a flow map from environment name to
       its activation evidence (ADR 0193 Refinements, 2026-11-29; parser in
-      #2343, #2278); the status command is #2281.
+      #2343, #2278); the status command merged in #2374 (#2281); the check that `CAPABILITIES.md`
+      matches it is #2282, under Checks below.
 - [ ] Every open issue carries exactly one `product-<slug>` label, applied by
       script from the context map, then by the domain researcher. Ideas and
       paused items are labelled; specs and plan rollups are exempt.
       `product-none` with a reason is a temporary audit finding (#1566,
       #1546); owner actions such as #2115 are `shape:decision` items. #1501
-      and #1585 close as decided.
+      and #1585 close as decided. The labelling script merged (#2456, #2283);
+      labelling every open issue and clearing the map's leftovers is #2285, and
+      the check is #2284.
 - [ ] A cross-domain ticket is split by keeping the original as the
       integration ticket and filing each domain's part as a capability request
       that blocks it. Open pull requests that say `Closes` the original switch
@@ -638,7 +669,8 @@ No step here needs a live run; every check runs locally.
       defined once per domain; `CAPABILITIES.md` matches the status command.
       kb-check fails on overlapping `owns:` and warns on unowned files and
       straddling code domains (#2366, #2279); the others are #2280, #2282,
-      #2284 and #2286.
+      #2284 and #2286; surfacing malformed charter and capability front matter
+      is #2370.
 
 ### Step 5: Domain Documents Move
 
@@ -661,31 +693,36 @@ from main by its script, never rebased by hand, and lands through
       definitions find ADR `NNNN` by number in `docs/decisions/` or
       `docs/domains/*/decisions/`, and a command prints an ADR's path from its
       number. Nothing moves. Finding an ADR by number in either folder merged
-      (#2347, #2307); the `adr show` command is #2308.
+      (#2347, #2307); the `adr show` command is #2308. Harness callers finding ADRs by number is
+      #2311, and the agent definitions, PR template and skills #2312.
 - [ ] `write-adr` takes a domain and writes into its folder once that domain's
-      charter has merged, else at the root. Numbers stay global.
+      charter has merged, else at the root. Numbers stay global. (#2313)
 - [ ] **Classify:** one list maps every ADR number to a domain or to
       platform, checked by a challenger, after the context map. Platform-wide
       means it sets a rule for the whole repository or factory or binds three
       or more domains; otherwise the ADR goes to the domain that owns the
       resource it decides. Superseded ADRs move with their domain. The list
       becomes `docs/decisions/moved.md`. The classification list merged: every
-      ADR number maps to a domain or to platform (#2372, #2314); filing the
-      move chain is still open on #2314.
+      ADR number maps to a domain or to platform (#2372, #2314); the
+      move chain is filed as #2421 to #2445 (the tracer is App flags, #2421;
+      Factory delivery loop goes last, #2445), and #2314 is still open.
 - [ ] **Move,** one domain at a time, by an idempotent script, after that
       domain's charter merges: `git mv` the ADRs, rewrite every Markdown link,
       regenerate `docs/index.md`. The tracer is the domain with the fewest
       ADRs and links; the largest goes last. The script fails on an ADR missing
-      from the list, and a check fails on any link that no longer resolves.
+      from the list, and a check fails on any link that no longer resolves. The move script is #2315;
+      the per-domain moves are #2421 to #2445.
 - [ ] The root `GLOSSARY.md` becomes the context map's term index; domain
       terms move to their domain glossary. A term with one meaning used by
       several domains is defined once as a shared term; one with different
       meanings is listed as a pair. Only a recommended merge of two
-      definitions goes to the owner, batched per move.
+      definitions goes to the owner, batched per move. (#2318)
 - [ ] **Contract:** the link rewrite runs on main, no open pull request still
       links an old path, then the fallback is removed. Every ADR left at the
       root carries `scope: platform`, and a check refuses one without it.
-      `docs/agents/domain.md` describes the multi-context layout.
+      `docs/agents/domain.md` describes the multi-context layout. The contract is
+      #2316, `scope: platform` with its check #2317, and `docs/agents/domain.md`
+      #2318.
 
 ### Step 6: Product Lanes Run
 
@@ -705,14 +742,23 @@ from main by its script, never rebased by hand, and lands through
       (#2402, #2227).
 - [ ] Each product has a standing lead only while it has ready work. Its
       researcher, challenger and judge are spawned on demand and load the
-      domain's documents; expertise lives in the documents.
-- [ ] The flow limits are enforced, and landing goes through a merge queue.
+      domain's documents; expertise lives in the documents. (#2352)
+- [ ] The flow limits are enforced, and landing goes through a merge queue. Flow
+      limits reported by `lanes-ready` in audit are #2228; the merge queue
+      planner #2229 and `queue merge` #2230.
 - [ ] The CI `check` runs fast on each pull request (typecheck, lint, related tests) and the full suites and coverage once per landing, dispatched by `queue merge` for the head commit (owner, 2026-11-28, PR #2237; #2238).
 - [ ] Live proofs move to kore-vps, rehearsed locally first, top cross-domain products first,
       two or three flags per bring-up. The off-render comparison and rehearsal
-      record merged (#2350, #2209); the `proof rehearse` command is #2210.
-- [ ] Working ahead and resume state, as in Coordination.
+      record merged (#2350, #2209); the `proof rehearse` command is #2210. `proof rehearse` renders without a
+      cluster through `kore platform render --offline`, split from #2210 by the
+      advisor and merged in #2466 (#2446). Coordinator slot ordering is #2213,
+      and the first proof through the kore-vps path, with the AGENTS.md wording
+      change, is #2233.
+- [ ] Working ahead and resume state, as in Coordination. `plan resume` is
+      #2231, and the inbox re-check of a brief prepared ahead #2232.
 - [ ] The lanes relaunch as product lanes from the context map, staggered.
+      `lanes sync` proposing the next product lead is #2234, and the relaunch
+      #2235.
 
 ### Step 7: Evidence on Every Pull Request
 
@@ -739,7 +785,7 @@ that needs no kore-vps run. The owner's only touch is the last item.
       the flag on as rendered output or an integration test, never a cluster; a
       live proof shows its recorded outcome; a decision links its brief; a
       docs-only change shows `kb-check` and states its diagram skip unless it
-      changes a structure or a flow. Profile selection merged in #2380.
+      changes a structure or a flow. Profile selection merged in #2380. The docs-only profile is #2405.
 - [ ] A new `pr evidence` harness command makes the section locally for the head commit. It
       runs the commands the writer names (`--run`, repeatable) itself in a
       clean checkout of the head, refusing any that reaches a cluster or that
@@ -754,8 +800,8 @@ that needs no kore-vps run. The owner's only touch is the last item.
       #2192); the kore/evidence status merged (#2348, #2193), and named tests
       are run at the merge base with `--test` (#2362, #2195); the profile
       choice and the Diagram part or its stated skip merged (#2380, #2197);
-      remaining: contract render #2198, live-proof Proof #2199, integration
-      test #2201.
+      the end-to-end integration test merged (#2460, #2201); remaining: contract
+      render #2198 and live-proof Proof #2199.
 - [x] `pr open` runs `pr evidence` after the first push, and `pr check`
       reports missing or stale evidence after every push, as a warning while
       in audit. Pull requests open before the tool lands are not backfilled.
@@ -775,9 +821,9 @@ that needs no kore-vps run. The owner's only touch is the last item.
       its false refusals and would-pass-missing count in the flow report and
       outcome summary moved to #2406 by the advisor decision on #2208. This
       item stays open.
-- [ ] A guard hook refuses a `kore/evidence` status posted any other way, in
+- [x] A guard hook refuses a `kore/evidence` status posted any other way, in
       audit. It and `judge-evidence` both edit the guardrail inventory, so
-      they are one ticket or linked by `edge:hot-file`.
+      they are one ticket or linked by `edge:hot-file`. Merged in #2451 (#2211), in audit.
 - [ ] AGENTS.md § Changes gains one line for the rule, _Audited:
       `judge-evidence`_, becoming _Enforced_ in the change that records the
       activation. The line landed in § Changes marked _Audited:
@@ -788,7 +834,8 @@ that needs no kore-vps run. The owner's only touch is the last item.
       one batch in the decision inbox (Step 2); the owner's one `approve all`
       runs `guardrail activate` for each. The owner pre-approved `approve all`
       for both evidence guardrails on 2026-11-28, effective once #2215 closes on
-      its proof; if it fails nothing is activated (#2217).
+      its proof; if it fails nothing is activated (#2217). The audit gate is #2212, and the guardrail
+      request batch #2215.
 - [ ] The owner's digest links each merged change's evidence, so the owner can
       look without being asked.
 
