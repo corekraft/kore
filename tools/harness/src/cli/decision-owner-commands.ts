@@ -1,9 +1,12 @@
 // The owner-facing `decision` commands (ADR 0120): `ask` posts a reserved question to the owner's
-// queue. The decision group merges it in one place. `decision digest` was removed (#1787).
+// queue, and `post` files a decision brief (ADR 0191). The decision group merges them in one place.
+// `decision digest` was removed (#1787).
 import type { Command } from "../runtime/index.js";
 import { askCommands } from "./decision-ask-commands.js";
+import { postCommands } from "./decision-post-commands.js";
 
-/** The ask command, merged into the `decision` group. */
+/** The ask and post commands, merged into the `decision` group. */
 export const ownerCommands: Record<string, Command> = {
   ...askCommands,
+  ...postCommands,
 };
