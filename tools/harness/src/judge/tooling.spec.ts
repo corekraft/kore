@@ -267,3 +267,20 @@ describe("isTooling: .gitignore", () => {
     expect(isTooling(file(".gitignore", [lines]))).toBe(false);
   });
 });
+
+describe("isTooling: issue forms", () => {
+  it.each([
+    ".github/ISSUE_TEMPLATE/decision-brief.yml",
+    ".github/ISSUE_TEMPLATE/decision-brief.yaml",
+  ])("%s is tooling: a tracker form runs nothing in a cluster", (path) => {
+    expect(isTooling(file(path))).toBe(true);
+  });
+
+  it.each([
+    ".github/ISSUE_TEMPLATE/decision-brief.yml.bak",
+    "docs/.github/ISSUE_TEMPLATE/decision-brief.yml",
+    ".github/ISSUE_TEMPLATE/sub/decision-brief.yml",
+  ])("%s is product: only a form at the issue-template root counts", (path) => {
+    expect(isTooling(file(path))).toBe(false);
+  });
+});
