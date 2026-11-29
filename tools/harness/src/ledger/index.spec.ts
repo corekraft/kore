@@ -37,7 +37,7 @@ describe("the ledger barrel", () => {
       "formatCharts",
       "ghJson",
       "ghList",
-      "ghPages",
+      "ghPagesUpTo",
       "hasOpenBackground",
       "hasOpenQuestion",
       "ideaStates",

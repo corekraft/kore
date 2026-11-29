@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderTwoWayDigest, twoWayDigestItems } from "../decision/index.js";
-import { ghJson, ghList, ghPages } from "../ledger/index.js";
+import { ghJson, ghList, ghPagesUpTo } from "../ledger/index.js";
 import { revertedChanges } from "../flow/index.js";
 import { twoWayDigestCommands } from "./decision-two-way-digest-commands.js";
 import {
@@ -10,6 +10,7 @@ import {
   OWNER,
   context,
   defaultEvent,
+  ledgerEvent,
   ledgerWith,
 } from "./decision-two-way-digest-support.js";
 import { openLedger } from "./ledger-commands.js";
@@ -19,21 +20,9 @@ import { ownerLogin } from "./poll-helpers.js";
 // functions are mocked, so each test asserts what the command reads and hands them, what it prints,
 // and that it writes nothing. The merges and reverts from GitHub are in decision-two-way-digest-gh.spec.ts.
 
-vi.mock("../decision/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../decision/index.js")>()),
-  twoWayDigestItems: vi.fn(),
-  renderTwoWayDigest: vi.fn(),
-}));
-vi.mock("../ledger/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../ledger/index.js")>()),
-  ghJson: vi.fn(),
-  ghList: vi.fn(),
-  ghPages: vi.fn(),
-}));
-vi.mock("../flow/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../flow/index.js")>()),
-  revertedChanges: vi.fn(),
-}));
+vi.mock("../decision/index.js");
+vi.mock("../ledger/index.js");
+vi.mock("../flow/index.js");
 vi.mock("./ledger-commands.js");
 vi.mock("./poll-helpers.js");
 
@@ -44,7 +33,7 @@ beforeEach(() => {
   vi.mocked(ownerLogin).mockResolvedValue(OWNER);
   vi.mocked(ghJson).mockResolvedValue({ nameWithOwner: REPO });
   vi.mocked(ghList).mockResolvedValue([]);
-  vi.mocked(ghPages).mockResolvedValue([]);
+  vi.mocked(ghPagesUpTo).mockResolvedValue({ entries: [] });
   vi.mocked(revertedChanges).mockReturnValue([]);
   vi.mocked(twoWayDigestItems).mockReturnValue([]);
   vi.mocked(renderTwoWayDigest).mockReturnValue(DIGEST);
@@ -116,11 +105,11 @@ describe("decision two-way-digest: defaults from the ledger", () => {
     vi.mocked(openLedger).mockResolvedValue({
       ledger: ledgerWith([
         defaultEvent(2264, "2026-11-24T09:00:00Z"),
-        {
+        ledgerEvent({
           kind: "decision.overturned",
           number: 2264,
           occurredAt: "2026-11-25T09:00:00Z",
-        },
+        }),
       ]).ledger,
     });
     const { ctx } = context();
@@ -135,11 +124,11 @@ describe("decision two-way-digest: defaults from the ledger", () => {
     vi.mocked(openLedger).mockResolvedValue({
       ledger: ledgerWith([
         defaultEvent(2264, "2026-11-24T09:00:00Z"),
-        {
+        ledgerEvent({
           kind: "decision.overturned",
           number: 2264,
           occurredAt: "2026-11-23T09:00:00Z",
-        },
+        }),
       ]).ledger,
     });
     const { ctx } = context();
@@ -189,7 +178,7 @@ describe("decision two-way-digest: the output", () => {
     const verbs = [
       ...vi.mocked(ghJson).mock.calls,
       ...vi.mocked(ghList).mock.calls,
-      ...vi.mocked(ghPages).mock.calls,
+      ...vi.mocked(ghPagesUpTo).mock.calls,
     ].map((call) => (Array.isArray(call[2]) ? call[2].join(" ") : call[2]));
     expect(verbs.join("\n")).not.toMatch(
       /\b(create|comment|edit|close|merge)\b/,

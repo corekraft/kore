@@ -1,10 +1,18 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { parseDeclaration } from "../judge/index.js";
+import { readSender } from "../sender/index.js";
 import {
   ownerApproved,
   twoWayDigestItems,
   type DigestDefault,
   type DigestPull,
 } from "./two-way-digest.js";
+
+// The unit reads a pull request's declared pattern through the judge and a comment's sender line through
+// the sender. Both are mocked, so each test sets what they return and asserts only the digest's own rules.
+
+vi.mock("../judge/index.js");
+vi.mock("../sender/index.js");
 
 const SINCE = "2026-11-22";
 const OWNER = "corekraft-owner";
@@ -42,6 +50,18 @@ const APPROVAL_BY_OWNER = {
   at: "2026-11-25T09:00:00Z",
 };
 
+beforeEach(() => {
+  vi.resetAllMocks();
+  // A pull request declares the one pattern its body names; a comment carries no sender line.
+  vi.mocked(parseDeclaration).mockReturnValue({
+    ok: true,
+    pattern: "no-behaviour-change",
+    idea: undefined,
+    expandStep: undefined,
+  });
+  vi.mocked(readSender).mockReturnValue(undefined);
+});
+
 describe("ownerApproved: the owner's approval before the merge", () => {
   it("counts an APPROVED review by the owner login submitted before the merge", () => {
     expect(ownerApproved(pull({ reviews: [APPROVAL_BY_OWNER] }), OWNER)).toBe(
@@ -75,6 +95,9 @@ describe("ownerApproved: the owner's approval before the merge", () => {
   });
 
   it("does not count a comment that only mentions approve, or a sender-signed relay of it", () => {
+    vi.mocked(readSender).mockImplementation((body) =>
+      body.startsWith("sender:") ? { command: "gh pr comment" } : undefined,
+    );
     const comments = [
       {
         author: OWNER,
@@ -173,6 +196,10 @@ describe("twoWayDigestItems: merges without an owner approval", () => {
   });
 
   it("names a pull request whose body declares no safety pattern as none declared, with no product", () => {
+    vi.mocked(parseDeclaration).mockReturnValue({
+      ok: false,
+      reason: "The PR declares no safety pattern.",
+    });
     const [item] = twoWayDigestItems({
       since: SINCE,
       owner: OWNER,

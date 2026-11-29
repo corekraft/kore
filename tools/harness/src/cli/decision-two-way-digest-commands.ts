@@ -15,7 +15,7 @@ import {
 import {
   ghJson,
   ghList,
-  ghPages,
+  ghPagesUpTo,
   type Ledger,
   type LedgerEvent,
 } from "../ledger/index.js";
@@ -33,8 +33,9 @@ const PR_FIELDS =
   "number,title,body,labels,mergedAt,mergeCommit,reviews,comments";
 
 type Obj = Record<string, unknown>;
-const obj = (value: unknown): Obj =>
-  typeof value === "object" && value !== null ? (value as Obj) : {};
+const isObj = (value: unknown): value is Obj =>
+  typeof value === "object" && value !== null;
+const obj = (value: unknown): Obj => (isObj(value) ? value : {});
 const text = (value: unknown): string =>
   typeof value === "string" ? value : "";
 const entries = (value: unknown): Obj[] =>
@@ -173,22 +174,25 @@ async function readPulls(
   };
 }
 
-/** The commits on main from the window on, read page by page; a listing past its bound is refused by the reader. */
+/** The commits on main from the window on. A listing at the bound is refused, since the rest would be missing. */
 async function readCommits(
   context: CommandContext,
   repo: string,
   since: string,
 ): Promise<MainCommit[] | string> {
-  const commits = await ghPages(
+  const got = await ghPagesUpTo(
     context.deps.runner,
     "api commits",
     `repos/${repo}/commits?sha=main&since=${since}T00:00:00Z`,
     since,
   );
-  if (typeof commits === "string") {
-    return commits;
+  if (typeof got === "string") {
+    return got;
   }
-  return commits.map((raw) => ({
+  if (got.warning !== undefined) {
+    return `gh api commits printed ${got.entries.length} commits since ${since}, the most one listing reads, so some would be missing. Pass a later --since.`;
+  }
+  return got.entries.map((raw) => ({
     sha: text(raw["sha"]),
     at: text(obj(obj(raw["commit"])["committer"])["date"]),
     message: text(obj(raw["commit"])["message"]),

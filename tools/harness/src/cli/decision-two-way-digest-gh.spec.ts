@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { twoWayDigestItems } from "../decision/index.js";
-import { ghJson, ghList, ghPages } from "../ledger/index.js";
+import { renderTwoWayDigest, twoWayDigestItems } from "../decision/index.js";
+import { ghJson, ghList, ghPagesUpTo } from "../ledger/index.js";
 import { revertedChanges } from "../flow/index.js";
 import { twoWayDigestCommands } from "./decision-two-way-digest-commands.js";
 import {
+  DIGEST,
   OWNER,
   REPO,
   SINCE,
@@ -18,20 +19,9 @@ import { ownerLogin } from "./poll-helpers.js";
 // asserts what the command asks GitHub for, and what it hands the digest. The window, the defaults and
 // the output are in decision-two-way-digest-commands.spec.ts.
 
-vi.mock("../decision/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../decision/index.js")>()),
-  twoWayDigestItems: vi.fn(),
-}));
-vi.mock("../ledger/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../ledger/index.js")>()),
-  ghJson: vi.fn(),
-  ghList: vi.fn(),
-  ghPages: vi.fn(),
-}));
-vi.mock("../flow/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../flow/index.js")>()),
-  revertedChanges: vi.fn(),
-}));
+vi.mock("../decision/index.js");
+vi.mock("../ledger/index.js");
+vi.mock("../flow/index.js");
 vi.mock("./ledger-commands.js");
 vi.mock("./poll-helpers.js");
 
@@ -42,9 +32,10 @@ beforeEach(() => {
   vi.mocked(ownerLogin).mockResolvedValue(OWNER);
   vi.mocked(ghJson).mockResolvedValue({ nameWithOwner: REPO });
   vi.mocked(ghList).mockResolvedValue([]);
-  vi.mocked(ghPages).mockResolvedValue([]);
+  vi.mocked(ghPagesUpTo).mockResolvedValue({ entries: [] });
   vi.mocked(revertedChanges).mockReturnValue([]);
   vi.mocked(twoWayDigestItems).mockReturnValue([]);
+  vi.mocked(renderTwoWayDigest).mockReturnValue(DIGEST);
   vi.mocked(openLedger).mockResolvedValue({ ledger: ledgerWith([]).ledger });
 });
 
@@ -156,15 +147,17 @@ describe("decision two-way-digest: a listing that cannot be read whole", () => {
 
 describe("decision two-way-digest: reverts on main", () => {
   it("reads the commits on main from --since, and passes the reverted pull requests on", async () => {
-    vi.mocked(ghPages).mockResolvedValue([
-      {
-        sha: "b".repeat(40),
-        commit: {
-          message: 'Revert "Change 2300 (#2300)"',
-          committer: { date: "2026-11-26T08:00:00Z" },
+    vi.mocked(ghPagesUpTo).mockResolvedValue({
+      entries: [
+        {
+          sha: "b".repeat(40),
+          commit: {
+            message: 'Revert "Change 2300 (#2300)"',
+            committer: { date: "2026-11-26T08:00:00Z" },
+          },
         },
-      },
-    ]);
+      ],
+    });
     vi.mocked(revertedChanges).mockReturnValue([
       { number: 2300, week: "2026-11-23", revertedBy: "b".repeat(40) },
     ]);
@@ -172,7 +165,7 @@ describe("decision two-way-digest: reverts on main", () => {
 
     await run()?.run(ctx);
 
-    expect(ghPages).toHaveBeenCalledWith(
+    expect(ghPagesUpTo).toHaveBeenCalledWith(
       expect.anything(),
       "api commits",
       expect.stringContaining("sha=main"),
@@ -184,12 +177,35 @@ describe("decision two-way-digest: reverts on main", () => {
   });
 
   it("fails with the gh message when the commit listing on main fails", async () => {
-    vi.mocked(ghPages).mockResolvedValue("gh api commits failed: no network");
+    vi.mocked(ghPagesUpTo).mockResolvedValue(
+      "gh api commits failed: no network",
+    );
     const { ctx, deps } = context();
 
     expect(await run()?.run(ctx)).toBe(1);
     expect(deps.stderr).toHaveBeenCalledWith(
       expect.stringContaining("gh api commits failed: no network"),
+    );
+    expect(twoWayDigestItems).not.toHaveBeenCalled();
+  });
+
+  it("refuses a commit listing past its bound with this command's message naming --since, not the poll's", async () => {
+    vi.mocked(ghPagesUpTo).mockResolvedValue({
+      entries: Array.from({ length: 1000 }, () => ({})),
+      warning:
+        "gh api commits reached back only to 2026-11-20 after 1000 entries (MAX_PAGES in github-gh.ts). What it read is recorded.",
+    });
+    const { ctx, deps } = context();
+
+    expect(await run()?.run(ctx)).toBe(1);
+    expect(deps.stderr).toHaveBeenCalledWith(
+      expect.stringContaining(`printed 1000 commits since ${SINCE}`),
+    );
+    expect(deps.stderr).toHaveBeenCalledWith(
+      expect.stringContaining("Pass a later --since."),
+    );
+    expect(deps.stderr).not.toHaveBeenCalledWith(
+      expect.stringContaining("MAX_PAGES"),
     );
     expect(twoWayDigestItems).not.toHaveBeenCalled();
   });

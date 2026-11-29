@@ -5,7 +5,7 @@ export { pollBudget, type PollBudget } from "./github-gh.js";
 export {
   json as ghJson,
   list as ghList,
-  pages as ghPages,
+  pagesUpTo as ghPagesUpTo,
 } from "./github-gh.js";
 export { BudgetSpent, underReserve } from "./github-rate.js";
 export { pollEvery, type PollLoop, type PollStep } from "./poll-loop.js";
