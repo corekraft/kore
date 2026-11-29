@@ -40,9 +40,11 @@ counts only `shape:impl` items toward `built` (ADR 0193, Refinements of
 - **`contract-release`**, a contract release ships alone, after its soak and
   against a restorable backup. Flag `app-delivery`. Products: database-change,
   app-release, data-protection, ship-an-app. Items: #1535 and #1564 (built),
-  #1579, #2505.
+  #1579, #1652 (the restorable rule, a request to Data protection), #1658 (the
+  backup before a migration, a request to Data protection), #2505.
 - **`shadow-migration`**, a shadow run on a copy of the data before the real
   migration. Flag `app-delivery`. Products: database-change, golden-path,
-  data-protection, ship-an-app. Items: #1586, #2506, #2505.
+  data-protection, ship-an-app. Items: #1586, #2506, #1657 (the scratch copy, a
+  request to Data protection), #2505.
 - **`break-glass`**, a recorded, owner-visible skip of the shadow run. Flag
   `app-delivery`. Products: database-change, ship-an-app. Items: #1587, #2505.
