@@ -52,8 +52,10 @@ Refinements of 2026-11-29). What each one offers and refuses is in the
 istiod, istio-cni and ztunnel run as pinned platform releases. ztunnel carries
 every enrolled workload's traffic over mutual TLS with its SPIFFE identity, the
 identity Identity and access's policies and OPA read. `kore-system` is STRICT
-with a default-deny policy, and only the gateway's listener ports are let in
-(`infra/charts/platform-config/templates/mesh-policy.yaml`).
+with a default-deny policy, and only the gateway's listener port is let in
+(`infra/charts/platform-config/templates/mesh-policy.yaml`). The database
+listener's port behind `database-routes` is undecided; see the charter's Open
+questions.
 
 - **Decided by** [ADR 0006](../../decisions/0006-istio-ambient-gateway-api.md)
   (accepted), which chose Istio ambient for the mesh, mutual TLS and workload

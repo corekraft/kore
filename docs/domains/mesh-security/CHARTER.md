@@ -41,7 +41,8 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   istiod, istio-cni and ztunnel run as pinned platform releases, and ztunnel
   carries every enrolled workload's traffic over mutual TLS with its SPIFFE
   identity. `kore-system` is STRICT with a default-deny policy, and only the
-  gateway's listener ports are let in. Decided by
+  gateway's listener port is let in (the database listener's port, behind
+  `database-routes`, is undecided; see Open questions). Decided by
   [ADR 0006](../../decisions/0006-istio-ambient-gateway-api.md) and kept by
   [ADR 0081](../../decisions/0081-agentgateway-replaces-istio-ingress.md#decision),
   which replaced Istio as the ingress but kept ztunnel "for workload identity,
