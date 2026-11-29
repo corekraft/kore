@@ -1,8 +1,26 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { readSender, type Sender } from "../sender/index.js";
 import { OWNER_ITEMS_ISSUE, classifyDecisionReply } from "./decision-reply.js";
+
+vi.mock("../sender/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../sender/index.js")>()),
+  readSender: vi.fn(),
+}));
 
 const AT = "2026-11-29T09:00:00Z";
 const DECISION = 2243;
+
+const writerSender: Sender = {
+  command: "review post",
+  session: { role: "writer", name: "fix-x" },
+};
+
+const mainSender: Sender = { command: "decision inbox" };
+
+/** The sender domain is stubbed: each case says whether readSender finds a sender line, and by default it finds none. */
+beforeEach(() => {
+  vi.mocked(readSender).mockReturnValue(undefined);
+});
 
 describe("classifyDecisionReply: keywords on a decision issue", () => {
   it("reads approve, reject and hold as their own keyword, whatever the case", () => {
@@ -106,6 +124,7 @@ describe("classifyDecisionReply: what is never an answer", () => {
   });
 
   it("yields nothing for a comment with a sender line, even when its text is approval syntax", () => {
+    vi.mocked(readSender).mockReturnValue(writerSender);
     expect(
       classifyDecisionReply(
         "sender: writer fix-x (review post)\napprove",
@@ -113,6 +132,7 @@ describe("classifyDecisionReply: what is never an answer", () => {
         AT,
       ),
     ).toBeUndefined();
+    vi.mocked(readSender).mockReturnValue(mainSender);
     expect(
       classifyDecisionReply(
         "sender: the main session (decision inbox)\napprove all",
@@ -122,7 +142,8 @@ describe("classifyDecisionReply: what is never an answer", () => {
     ).toBeUndefined();
   });
 
-  it("yields nothing for a comment that starts with an hc tag", () => {
+  it("yields nothing for a comment that starts with an hc tag, even when no sender line is read", () => {
+    vi.mocked(readSender).mockReturnValue(undefined);
     expect(
       classifyDecisionReply(
         '<hc from="w3:p1 issue-2243">\nreject',
@@ -133,6 +154,7 @@ describe("classifyDecisionReply: what is never an answer", () => {
   });
 
   it("yields nothing for a tagged question, which is not an answer either", () => {
+    vi.mocked(readSender).mockReturnValue(writerSender);
     expect(
       classifyDecisionReply(
         "sender: writer fix-x (review post)\nwhy?",
