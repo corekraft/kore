@@ -1,15 +1,19 @@
-import { describe, expect, it, vi } from "vitest";
-import type { CommandContext, Runner } from "../runtime/index.js";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { CommandContext } from "../runtime/index.js";
 import { fakeContext } from "./command-support.js";
+import { QueueError } from "./queue-error.js";
+import { gh, listRows } from "./queue-gh.js";
 import {
   FULL_POLLS,
   runFullSuites,
   type FullScope,
 } from "./queue-merge-full.js";
 
-// The full-suites step of `queue merge` (#2238): the one gh call sequence a landing makes, through
-// the runner. Each case fakes gh's answers and checks what the step asks for and what it lets land.
-// Nothing here dispatches a workflow or waits on a real timer: the clock's sleep is a fake.
+// The full-suites step of `queue merge` (#2238). Its reads and writes go through queue-gh, the unit
+// that runs gh and parses its rows (ADR 0098), so this spec replaces gh and listRows with scripted
+// fakes, as queue-merge.spec.ts does. It asserts only what the step does with each answer: the calls
+// it makes, what it waits for, and what it lets land. Nothing here waits on a real timer.
+vi.mock("./queue-gh.js", () => ({ gh: vi.fn(), listRows: vi.fn() }));
 
 const BRANCH = "issue-2238-ci-split";
 const HEAD = "a".repeat(40);
@@ -17,22 +21,14 @@ const OTHER = "b".repeat(40);
 const RUN = 42;
 const RUN_URL = `https://github.com/o/r/actions/runs/${RUN}`;
 
-interface Reply {
-  code: number;
-  stdout: string;
-  stderr: string;
-}
-
-const ok = (stdout: string): Reply => ({ code: 0, stdout, stderr: "" });
-
-/** One run row, as gh run list returns it for the dispatched branch. */
+/** One run row, as listRows returns it for the dispatched branch. */
 const listed = (id: number, headSha: string) => ({
   databaseId: id,
   headSha,
   url: `https://github.com/o/r/actions/runs/${id}`,
 });
 
-/** One run as gh run view returns it: its status, its verdict and its jobs. */
+/** One run as gh run view returns it: its status, its head and its jobs. */
 const viewed = (
   headSha: string,
   jobs: { name: string; conclusion: string | null }[],
@@ -48,79 +44,82 @@ const viewed = (
 
 const FULL_GREEN = [{ name: "full", conclusion: "success" }];
 
-/** gh's answers for one landing: the head the pull request has now, the run lists and the run views in order. */
+/** What the fakes answer for one landing; the last answer of a list or a view repeats. */
 interface Script {
   head?: string;
-  dispatch?: Reply;
-  lists: unknown[][];
+  dispatch?: Error;
+  listError?: Error;
+  lists: Record<string, unknown>[][];
   views: unknown[];
 }
 
-/** A runner that answers the gh calls the step makes; the last answer of a list repeats. */
-function fakeGitHub(script: Script) {
+/** gh answers the pull request read, the dispatch and the run views; listRows answers the run lists. */
+function answer(script: Script): void {
   let lists = 0;
   let views = 0;
-  return vi.fn<Runner["run"]>((_command, args) => {
+  vi.mocked(gh).mockImplementation(async (_context, args) => {
     if (args[0] === "pr") {
-      return Promise.resolve(
-        ok(
-          JSON.stringify({
-            headRefName: BRANCH,
-            headRefOid: script.head ?? HEAD,
-          }),
-        ),
-      );
+      return JSON.stringify({
+        headRefName: BRANCH,
+        headRefOid: script.head ?? HEAD,
+      });
     }
     if (args[0] === "workflow") {
-      return Promise.resolve(script.dispatch ?? ok(""));
+      if (script.dispatch !== undefined) {
+        throw script.dispatch;
+      }
+      return "";
     }
-    if (args[0] === "run" && args[1] === "list") {
-      const reply = script.lists[Math.min(lists, script.lists.length - 1)];
-      lists += 1;
-      return Promise.resolve(ok(JSON.stringify(reply ?? [])));
-    }
-    if (args[0] === "run" && args[1] === "view") {
+    if (args[0] === "run") {
       const reply = script.views[Math.min(views, script.views.length - 1)];
       views += 1;
-      return Promise.resolve(ok(JSON.stringify(reply)));
+      return JSON.stringify(reply);
     }
-    return Promise.reject(new Error(`unexpected gh ${args.join(" ")}`));
+    throw new Error(`unexpected gh ${args.join(" ")}`);
+  });
+  vi.mocked(listRows).mockImplementation(async () => {
+    if (script.listError !== undefined) {
+      throw script.listError;
+    }
+    const reply = script.lists[Math.min(lists, script.lists.length - 1)];
+    lists += 1;
+    return reply ?? [];
   });
 }
 
-/** The step's scope over a fake runner and a fake clock whose sleep only counts its calls. */
+/** The step's scope over a fake clock whose sleep only counts its calls. */
 function setup(script: Script) {
+  answer(script);
   const base = fakeContext();
-  const run = fakeGitHub(script);
   const sleep = vi.fn((_ms: number) => Promise.resolve());
   const context: CommandContext = {
     ...base.context,
-    deps: {
-      ...base.deps,
-      runner: { run },
-      clock: { now: () => new Date(0), sleep },
-    },
+    deps: { ...base.deps, clock: { now: () => new Date(0), sleep } },
   };
   const scope: FullScope = { context, root: "/repo", repo: "o/r" };
-  return { scope, run, sleep };
+  return { scope, sleep };
 }
 
 /** The gh calls that dispatch the workflow, if any. */
-const dispatches = (run: ReturnType<typeof fakeGitHub>) =>
-  run.mock.calls.filter(([, args]) => args[0] === "workflow");
+const dispatches = () =>
+  vi.mocked(gh).mock.calls.filter(([, args]) => args[0] === "workflow");
 
 const GREEN: Script = {
   lists: [[], [listed(RUN, HEAD)]],
   views: [viewed(HEAD, FULL_GREEN)],
 };
 
+beforeEach(() => {
+  vi.resetAllMocks();
+});
+
 describe("queue merge, the full suites for a landing", () => {
   it("dispatches check.yml's full job on the head, and lands only when that run is green", async () => {
-    const { scope, run } = setup(GREEN);
+    const { scope } = setup(GREEN);
     expect(await runFullSuites(scope, 7, HEAD)).toEqual({ ok: true });
-    expect(dispatches(run)).toEqual([
+    expect(dispatches()).toEqual([
       [
-        "gh",
+        expect.anything(),
         [
           "workflow",
           "run",
@@ -132,16 +131,18 @@ describe("queue merge, the full suites for a landing", () => {
           "-f",
           `ref=${HEAD}`,
         ],
-        { cwd: "/repo" },
+        "/repo",
       ],
     ]);
   });
 
   it("looks only for runs of this branch that the dispatch made", async () => {
-    const { scope, run } = setup(GREEN);
+    const { scope } = setup(GREEN);
     await runFullSuites(scope, 7, HEAD);
-    expect(run).toHaveBeenCalledWith(
-      "gh",
+    expect(listRows).toHaveBeenCalledWith(
+      expect.anything(),
+      "o/r",
+      "/repo",
       expect.arrayContaining([
         "run",
         "list",
@@ -152,7 +153,7 @@ describe("queue merge, the full suites for a landing", () => {
         "--event",
         "workflow_dispatch",
       ]),
-      { cwd: "/repo" },
+      "run list",
     );
   });
 
@@ -168,14 +169,16 @@ describe("queue merge, the full suites for a landing", () => {
 
 describe("queue merge, a landing refused before its run settles", () => {
   it("refuses, and dispatches nothing, when the head moved since the queue planned it", async () => {
-    const { scope, run } = setup({ ...GREEN, head: OTHER });
+    const { scope } = setup({ ...GREEN, head: OTHER });
     const result = await runFullSuites(scope, 7, HEAD);
-    expect(result.ok).toBe(false);
-    expect(result).toMatchObject({ error: expect.stringContaining("PR #7") });
+    expect(result).toMatchObject({
+      ok: false,
+      error: expect.stringContaining("PR #7"),
+    });
     expect(result).toMatchObject({
       error: expect.stringContaining("moved"),
     });
-    expect(dispatches(run)).toEqual([]);
+    expect(dispatches()).toEqual([]);
   });
 
   it("refuses when no run of its own appears within the bound", async () => {
@@ -209,7 +212,9 @@ describe("queue merge, a landing refused before its run settles", () => {
       ok: false,
       error: expect.stringContaining("for another head"),
     });
-    expect(result).toMatchObject({ error: expect.stringContaining("bbbbbbb") });
+    expect(result).toMatchObject({
+      error: expect.stringContaining("bbbbbbb"),
+    });
   });
 });
 
@@ -235,11 +240,11 @@ describe("queue merge, a landing refused on the run's verdict", () => {
       ok: false,
       error: expect.stringContaining("no full job"),
     });
-    expect(result).toMatchObject({ error: expect.stringContaining(RUN_URL) });
+    expect(result).toMatchObject({
+      error: expect.stringContaining(RUN_URL),
+    });
   });
-});
 
-describe("queue merge, a landing refused on a red or unfinished run", () => {
   it("refuses a red full job, naming its conclusion and the run", async () => {
     const { scope } = setup({
       lists: GREEN.lists,
@@ -250,7 +255,9 @@ describe("queue merge, a landing refused on a red or unfinished run", () => {
       ok: false,
       error: expect.stringContaining("failure"),
     });
-    expect(result).toMatchObject({ error: expect.stringContaining(RUN_URL) });
+    expect(result).toMatchObject({
+      error: expect.stringContaining(RUN_URL),
+    });
   });
 
   it("refuses when the run is still going at the bound, and says to rerun later", async () => {
@@ -265,36 +272,42 @@ describe("queue merge, a landing refused on a red or unfinished run", () => {
     });
     expect(sleep).toHaveBeenCalledTimes(FULL_POLLS);
   });
+});
 
-  it("names gh's own error when the dispatch is refused", async () => {
-    const { scope } = setup({
-      ...GREEN,
-      dispatch: {
-        code: 1,
-        stdout: "",
-        stderr: "HTTP 403: Resource not accessible by integration",
-      },
-    });
-    const result = await runFullSuites(scope, 7, HEAD);
-    expect(result).toMatchObject({
+describe("queue merge, a refusal from a read or a write is passed on", () => {
+  it("returns the dispatch's refusal as the error, unchanged", async () => {
+    const refusal = new QueueError(
+      "gh workflow run failed: HTTP 403: Resource not accessible. Check `gh auth status`, then rerun.",
+    );
+    const { scope } = setup({ ...GREEN, dispatch: refusal });
+    expect(await runFullSuites(scope, 7, HEAD)).toEqual({
       ok: false,
-      error: expect.stringContaining("HTTP 403"),
+      error: refusal.message,
     });
   });
 
-  it("names an unreadable gh reply, and says to rerun", async () => {
-    const { scope, run } = setup({ lists: GREEN.lists, views: [] });
-    run.mockImplementation((_command, args) =>
-      Promise.resolve(
-        args[0] === "pr"
-          ? ok(JSON.stringify({ headRefName: BRANCH, headRefOid: HEAD }))
-          : ok(args[1] === "list" ? "not json" : "[]"),
-      ),
+  it("returns the run list's refusal as the error, unchanged", async () => {
+    const refusal = new QueueError(
+      "gh returned unreadable run list; rerun the command.",
     );
-    const result = await runFullSuites(scope, 7, HEAD);
-    expect(result).toMatchObject({
+    const { scope } = setup({ ...GREEN, listError: refusal });
+    expect(await runFullSuites(scope, 7, HEAD)).toEqual({
       ok: false,
-      error: expect.stringContaining("unreadable"),
+      error: refusal.message,
     });
+  });
+
+  it("returns an unreadable pull request reply as the error, with the rerun", async () => {
+    const { scope } = setup(GREEN);
+    vi.mocked(gh).mockResolvedValueOnce("not json");
+    expect(await runFullSuites(scope, 7, HEAD)).toEqual({
+      ok: false,
+      error: "gh returned unreadable PR #7; rerun the command.",
+    });
+  });
+
+  it("rethrows a failure that is not a refusal, so it is not reported as one", async () => {
+    const { scope } = setup({ ...GREEN, dispatch: new Error("boom") });
+    await expect(runFullSuites(scope, 7, HEAD)).rejects.toThrow("boom");
   });
 });
