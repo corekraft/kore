@@ -35,6 +35,19 @@ describe("pollOnce: the GitHub records, then the outcome signals", () => {
     });
   });
 
+  it("passes on the signals' warnings, so a capped listing still lets the poll succeed", async () => {
+    vi.mocked(pollOutcomeSignals).mockResolvedValue({
+      ...SIGNALS,
+      warnings: ["gh api issues/events reached back only to T"],
+    });
+
+    expect(await pollOnce(ctx().context, LEDGER, REPO, undefined)).toEqual({
+      ok: true,
+      events: [GITHUB_EVENT, GITHUB_EVENT],
+      warnings: ["gh api issues/events reached back only to T"],
+    });
+  });
+
   it("asks GitHub for the repo, and bounds it by --since only when one is given", async () => {
     const { context } = ctx();
 

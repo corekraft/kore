@@ -137,7 +137,7 @@ export const pollGithubHelp: CommandHelp = {
     "When you need one pull request's checks: use pr checks. This command only reads GitHub: it never comments, labels or merges.",
   flags: {
     since:
-      "The earliest time gh is asked for, as an ISO 8601 UTC time. It bounds only what gh is asked for, since recorded ids decide what is new. Default: the latest recorded GitHub event, and for the outcome signals a day before the latest recorded signal. A listing that reaches the limit fails the poll; pass a later --since.",
+      "The earliest time gh is asked for, as an ISO 8601 UTC time. It bounds only what gh is asked for, since recorded ids decide what is new. Default: the latest recorded GitHub event, and for the outcome signals a day before the latest recorded signal. A record, run or commit listing that reaches its limit fails the poll; for the GitHub records, pass a later --since. The owner's comment and issue-event listings record what they read up to their limit and print a `warning:` line naming the stretch they did not reach (#2481).",
     repo: "The repository to poll, as owner/name. Default: corekraft/kore. A value that is not owner/name is refused with exit 2.",
     every:
       "Polls again every this many seconds, a whole number, until the process is stopped (#2408): each poll prints one line, and a failed poll prints `poll failed:` with its reason without stopping the loop. Refused with --json, since the loop prints plain lines. Default: one poll, then exit. One scheduled poller on a shared checkout lets session starts skip their own poll under the poll-schedule flag.",

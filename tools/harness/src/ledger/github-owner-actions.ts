@@ -5,7 +5,7 @@ import {
   asRecord,
   count,
   list,
-  pages,
+  pagesUpTo,
   when,
   type Raw,
 } from "./github-gh.js";
@@ -16,11 +16,12 @@ export const APPROVED_MARKER = "<!-- harness:auto-approved -->";
 /** Opens a comment `harness approve` posts when it leaves an idea for a person. */
 export const REFUSED_MARKER = "<!-- harness:left-for-person -->";
 
-/** What GitHub says the owner did: comments, issue events and pull request reviews, as raw listings. */
+/** What GitHub says the owner did: comments, issue events and pull request reviews, as raw listings, and what the capped listings could not reach. */
 interface Sources {
   comments: Raw[];
   events: Raw[];
   prs: Raw[];
+  warnings: string[];
 }
 
 async function fetchSources(
@@ -28,7 +29,7 @@ async function fetchSources(
   repo: string,
   since?: string,
 ): Promise<Sources | string> {
-  const comments = await pages(
+  const comments = await pagesUpTo(
     runner,
     "api issues/comments",
     `repos/${repo}/issues/comments?sort=created&direction=desc${since === undefined ? "" : `&since=${since}`}`,
@@ -37,7 +38,7 @@ async function fetchSources(
   if (typeof comments === "string") {
     return comments;
   }
-  const events = await pages(
+  const events = await pagesUpTo(
     runner,
     "api issues/events",
     `repos/${repo}/issues/events`,
@@ -67,7 +68,12 @@ async function fetchSources(
   if (prs.length >= LIMIT) {
     return `gh returned ${LIMIT} pull requests, the most one poll lists, so some reviews may be missing. Pass --since with a later time.`;
   }
-  return { comments, events, prs };
+  return {
+    comments: comments.entries,
+    events: events.entries,
+    prs,
+    warnings: [comments.warning, events.warning].filter((w) => w !== undefined),
+  };
 }
 
 const issueNumber = (url: unknown) =>
@@ -142,13 +148,19 @@ function ownerEvents(
   return out;
 }
 
-/** The owner's comments, issue events and pull request reviews since `since`, or the message of the listing that failed. */
+/**
+ * The owner's comments, issue events and pull request reviews since `since`, or the message of the
+ * listing that failed. The comments and events are read up to their page bound: past it the actions
+ * read are kept and a warning names the stretch not reached, so a stale window still catches up.
+ */
 export async function fromActions(
   runner: Runner,
   repo: string,
   owner: string,
   since?: string,
-): Promise<EventInput[] | string> {
+): Promise<{ events: EventInput[]; warnings: string[] } | string> {
   const sources = await fetchSources(runner, repo, since);
-  return typeof sources === "string" ? sources : ownerEvents(sources, owner);
+  return typeof sources === "string"
+    ? sources
+    : { events: ownerEvents(sources, owner), warnings: sources.warnings };
 }

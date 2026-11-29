@@ -186,7 +186,7 @@ async function fromReverts(
   const commits = await pages(
     runner,
     "api commits",
-    `repos/${repo}/commits?sha=main`,
+    `repos/${repo}/commits?sha=main${since === undefined ? "" : `&since=${since}`}`,
     since,
   );
   if (typeof commits === "string") {
@@ -224,14 +224,36 @@ const SIGNAL_KINDS = [
   "advisor.overturned",
 ];
 
+/** Where a poll starts: a day before the latest recorded signal, or before now when none is. */
+function windowStart(
+  known: { kind: string; occurredAt: string }[],
+  clock: Clock,
+  since: string | undefined,
+): string | undefined {
+  const latest = known
+    .filter((e) => SIGNAL_KINDS.includes(e.kind))
+    .map((e) => Date.parse(e.occurredAt))
+    .reduce((a, b) => Math.max(a, b), Number.NEGATIVE_INFINITY);
+  // The earlier of --since and the default: a --since can reach back further,
+  // never step over a run recorded after the latest signal.
+  // With nothing recorded it is a day before now: an unbounded first poll lists
+  // every run and fails on the cap, so no signal was ever recorded.
+  const from = Number.isFinite(latest) ? latest : clock.now().getTime();
+  const recent = new Date(from - DAY_MS).toISOString().replace(/\.\d+Z$/, "Z");
+  return Number.isFinite(latest)
+    ? [since, recent].filter((t) => t !== undefined).sort()[0]
+    : (since ?? recent);
+}
+
 /**
  * Appends ci.main, ci.nightly, main.revert and owner.action events that the
  * ledger does not hold. Ids come from GitHub's own run, commit, comment, event
  * and review ids, so re-polling appends nothing, and a run's result is its
  * first attempt, so a failure re-run to success is still seen. `since` bounds what is
- * fetched, but never later than a day before the latest recorded signal; a listing
- * that cannot reach back that far fails the poll instead of recording part of
- * it. `owner` is the one login whose actions are kept.
+ * fetched, but never later than a day before the latest recorded signal. A run or
+ * commit listing that cannot reach back that far fails the poll instead of recording
+ * part of it; an owner-action listing records what it read and its warning is
+ * returned with the result. `owner` is the one login whose actions are kept.
  */
 export async function pollSignals(deps: {
   ledger: Ledger;
@@ -254,29 +276,24 @@ export async function pollSignals(deps: {
     const { events: known } = await deps.ledger.list({ source: "github" });
     // The decisions name the issues to read: a decision may be older than the window below.
     const decided = await deps.ledger.list({ kind: "decision.made" });
-    const latest = known
-      .filter((e) => SIGNAL_KINDS.includes(e.kind))
-      .map((e) => Date.parse(e.occurredAt))
-      .reduce((a, b) => Math.max(a, b), Number.NEGATIVE_INFINITY);
-    // The earlier of --since and the default: a --since can reach back further,
-    // never step over a run recorded after the latest signal.
-    // With nothing recorded it is a day before now: an unbounded first poll lists
-    // every run and fails on the cap, so no signal was ever recorded.
-    const from = Number.isFinite(latest) ? latest : deps.clock.now().getTime();
-    const recent = new Date(from - DAY_MS)
-      .toISOString()
-      .replace(/\.\d+Z$/, "Z");
-    const since = Number.isFinite(latest)
-      ? [deps.since, recent].filter((t) => t !== undefined).sort()[0]
-      : (deps.since ?? recent);
+    const since = windowStart(known, deps.clock, deps.since);
     const have = new Set(known.map((e) => e.id));
+    const warnings: string[] = [];
     const parts = [
       await fromRuns(deps.runner, deps.repo, {
         have,
         ...(since === undefined ? {} : { since }),
       }),
       await fromReverts(deps.runner, deps.repo, since),
-      await fromActions(deps.runner, deps.repo, deps.owner, since),
+      await fromActions(deps.runner, deps.repo, deps.owner, since).then(
+        (actions) => {
+          if (typeof actions === "string") {
+            return actions;
+          }
+          warnings.push(...actions.warnings);
+          return actions.events;
+        },
+      ),
       await fromOverturns(
         deps.runner,
         deps.repo,
@@ -298,7 +315,12 @@ export async function pollSignals(deps: {
         return { ok: false, message: result.message };
       }
     }
-    return { ok: true, recorded: planned.length, events: planned };
+    return {
+      ok: true,
+      recorded: planned.length,
+      events: planned,
+      ...(warnings.length === 0 ? {} : { warnings }),
+    };
   } finally {
     await held.release();
   }

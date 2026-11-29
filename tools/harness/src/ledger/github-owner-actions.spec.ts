@@ -1,65 +1,33 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeRunner } from "./ledger-support.js";
-import {
-  LIMIT,
-  asRecord,
-  count,
-  list,
-  pages,
-  when,
-  type Raw,
-} from "./github-gh.js";
+import { LIMIT, list, pagesUpTo } from "./github-gh.js";
 import {
   APPROVED_MARKER,
   REFUSED_MARKER,
   fromActions,
 } from "./github-owner-actions.js";
+import {
+  OWNER,
+  REPO,
+  comment,
+  listings,
+  stubGhHelpers,
+} from "./github-owner-actions-support.js";
 
 vi.mock("./github-gh.js");
 
-const REPO = "corekraft/kore";
-const OWNER = "junners";
+beforeEach(stubGhHelpers);
 
-/** The helpers, stubbed to what they promise: records, present times and whole counts. */
-beforeEach(() => {
-  vi.mocked(asRecord).mockImplementation((value) =>
-    typeof value === "object" && value !== null ? (value as Raw) : {},
-  );
-  vi.mocked(when).mockImplementation((value) =>
-    typeof value === "string" ? value : undefined,
-  );
-  vi.mocked(count).mockImplementation((value) =>
-    Number.isSafeInteger(value) && (value as number) >= 1
-      ? (value as number)
-      : undefined,
-  );
-});
-
-interface Listings {
-  comments?: Raw[] | string;
-  events?: Raw[] | string;
-  prs?: Raw[] | string;
+/** The owner's actions one call finds, or the message of the listing that failed. */
+async function actionsFound() {
+  const got = await fromActions(fakeRunner(), REPO, OWNER);
+  return typeof got === "string" ? got : got.events;
 }
-
-/** GitHub's three listings: comments and events through `pages`, pull requests through `list`. */
-function listings({ comments = [], events = [], prs = [] }: Listings) {
-  vi.mocked(pages).mockImplementation((_runner, what) =>
-    Promise.resolve(what === "api issues/comments" ? comments : events),
-  );
-  vi.mocked(list).mockResolvedValue(prs);
-}
-
-const comment = (login: string, id = 5) => ({
-  id,
-  user: { login },
-  created_at: "2026-01-02T03:00:00Z",
-  issue_url: "https://api.github.com/repos/corekraft/kore/issues/7",
-});
 
 describe("fromActions: the owner's comments, events and reviews", () => {
   it("turns the owner's comment into an owner.action event with its issue number", async () => {
     listings({ comments: [comment(OWNER)] });
-    expect(await fromActions(fakeRunner(), REPO, OWNER)).toContainEqual({
+    expect(await actionsFound()).toContainEqual({
       id: "github:owner.action:comment:5",
       source: "github",
       kind: "owner.action",
@@ -79,7 +47,7 @@ describe("fromActions: the owner's comments, events and reviews", () => {
         },
       ],
     });
-    expect(await fromActions(fakeRunner(), REPO, OWNER)).toEqual([
+    expect(await actionsFound()).toEqual([
       {
         id: "github:owner.action:event:9",
         source: "github",
@@ -105,7 +73,7 @@ describe("fromActions: the owner's comments, events and reviews", () => {
         },
       ],
     });
-    expect(await fromActions(fakeRunner(), REPO, OWNER)).toEqual([
+    expect(await actionsFound()).toEqual([
       {
         id: "github:owner.action:review:3",
         source: "github",
@@ -118,7 +86,7 @@ describe("fromActions: the owner's comments, events and reviews", () => {
 
   it("keeps no action of any other login", async () => {
     listings({ comments: [comment("someone-else")] });
-    expect(await fromActions(fakeRunner(), REPO, OWNER)).toEqual([]);
+    expect(await actionsFound()).toEqual([]);
   });
 });
 
@@ -130,14 +98,14 @@ describe("fromActions: actions it cannot place", () => {
         { ...comment(OWNER), issue_url: "https://example.test/nothing" },
       ],
     });
-    expect(await fromActions(fakeRunner(), REPO, OWNER)).toEqual([]);
+    expect(await actionsFound()).toEqual([]);
   });
 
   it("ignores reviews that are missing or not a list", async () => {
     listings({
       prs: [{ number: 1 }, { number: 2, reviews: "none" }],
     });
-    expect(await fromActions(fakeRunner(), REPO, OWNER)).toEqual([]);
+    expect(await actionsFound()).toEqual([]);
   });
 });
 
@@ -146,7 +114,7 @@ describe("fromActions: the listings it asks GitHub for", () => {
     listings({});
     const runner = fakeRunner();
     await fromActions(runner, REPO, OWNER, "2026-01-01T00:00:00Z");
-    expect(vi.mocked(pages).mock.calls).toEqual([
+    expect(vi.mocked(pagesUpTo).mock.calls).toEqual([
       [
         runner,
         "api issues/comments",
@@ -184,8 +152,8 @@ describe("fromActions: the listings it asks GitHub for", () => {
 
   it("asks for everything, with no since, when none is given", async () => {
     listings({});
-    await fromActions(fakeRunner(), REPO, OWNER);
-    expect(vi.mocked(pages).mock.calls[0]?.[2]).toBe(
+    await actionsFound();
+    expect(vi.mocked(pagesUpTo).mock.calls[0]?.[2]).toBe(
       "repos/corekraft/kore/issues/comments?sort=created&direction=desc",
     );
     expect(vi.mocked(list).mock.calls[0]?.[2]).not.toContain("--search");
@@ -198,7 +166,7 @@ describe("fromActions: a listing that fails", () => {
     expect(await fromActions(fakeRunner(), REPO, OWNER)).toBe(
       "gh api issues/comments failed",
     );
-    expect(vi.mocked(pages)).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(pagesUpTo)).toHaveBeenCalledTimes(1);
     expect(vi.mocked(list)).not.toHaveBeenCalled();
   });
 
@@ -247,13 +215,13 @@ describe("fromActions: an agent's auto-approval is not the owner's action", () =
     "does not count a %s comment the harness posted under the owner's login",
     async (_n, marker) => {
       listings({ comments: [withBody(`${marker}\nwhy`, 5)] });
-      expect(await fromActions(fakeRunner(), REPO, OWNER)).toEqual([]);
+      expect(await actionsFound()).toEqual([]);
     },
   );
 
   it("still counts the owner's own comment on the same issue", async () => {
     listings({ comments: [withBody("looks good", 6)] });
-    expect(await fromActions(fakeRunner(), REPO, OWNER)).toHaveLength(2);
+    expect(await actionsFound()).toHaveLength(2);
   });
 
   it("does not count the approval label the harness applied on an auto-approved issue", async () => {
@@ -261,7 +229,7 @@ describe("fromActions: an agent's auto-approval is not the owner's action", () =
       comments: [withBody(`${APPROVED_MARKER}\nwhy`, 5, 7)],
       events: [labelled(9, 7)],
     });
-    expect(await fromActions(fakeRunner(), REPO, OWNER)).toEqual([]);
+    expect(await actionsFound()).toEqual([]);
   });
 
   it("counts the approval label on an issue the harness did not approve, and other labels", async () => {
@@ -269,7 +237,7 @@ describe("fromActions: an agent's auto-approval is not the owner's action", () =
       comments: [withBody(`${APPROVED_MARKER}\nwhy`, 5, 7)],
       events: [labelled(9, 8), labelled(10, 7, "outcome:x")],
     });
-    const events = await fromActions(fakeRunner(), REPO, OWNER);
+    const events = await actionsFound();
     expect(events).toHaveLength(2);
   });
 
@@ -278,7 +246,7 @@ describe("fromActions: an agent's auto-approval is not the owner's action", () =
       comments: [withBody(`${REFUSED_MARKER}\nwhy`, 5, 7)],
       events: [labelled(9, 7)],
     });
-    expect(await fromActions(fakeRunner(), REPO, OWNER)).toHaveLength(1);
+    expect(await actionsFound()).toHaveLength(1);
   });
 });
 
@@ -290,7 +258,7 @@ describe("fromActions: the owner's untagged replies, which close a reserved ques
 
   it("records an untagged owner comment as an owner.replied on its issue", async () => {
     listings({ comments: [reply(OWNER, "Use the second option.")] });
-    expect(await fromActions(fakeRunner(), REPO, OWNER)).toContainEqual({
+    expect(await actionsFound()).toContainEqual({
       id: "github:owner.replied:comment:5",
       source: "github",
       kind: "owner.replied",
@@ -308,7 +276,7 @@ describe("fromActions: the owner's untagged replies, which close a reserved ques
         reply(OWNER, `${APPROVED_MARKER}\nwhy`, 8),
       ],
     });
-    const ids = (await fromActions(fakeRunner(), REPO, OWNER)) as {
+    const ids = (await actionsFound()) as {
       id: string;
     }[];
     expect(ids.map((e) => e.id)).toEqual([

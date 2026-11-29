@@ -167,3 +167,24 @@ describe("ledger poll-github: --every hands the period to the loop (#2408)", () 
     expect(pollOnce).not.toHaveBeenCalled();
   });
 });
+
+describe("ledger poll-github: a poll that read a listing only in part (#2481)", () => {
+  it("prints each warning of a poll that succeeded to stderr, and still exits 0", async () => {
+    vi.mocked(pollOnce).mockResolvedValue({
+      ok: true,
+      events: [GITHUB_EVENT],
+      warnings: [
+        "comments reached back only to T1",
+        "events reached back only to T2",
+      ],
+    });
+    const { context, deps } = ctx();
+
+    expect(await poll(context)).toBe(0);
+    expect(deps.stdout.mock.calls).toEqual([["recorded 1 github event(s)\n"]]);
+    expect(deps.stderr.mock.calls).toEqual([
+      ["warning: comments reached back only to T1\n"],
+      ["warning: events reached back only to T2\n"],
+    ]);
+  });
+});
