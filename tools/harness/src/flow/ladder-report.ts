@@ -54,6 +54,8 @@ export interface LadderInput {
   reopens?: readonly Reopen[];
   /** The first close the ledger recorded for each listed issue, by number: the close a reopen undoes when the issue is open now. */
   closes?: ReadonlyMap<number, Date>;
+  /** The accept date of each accepted ADR, by number; a capability counts only the ADRs it lists in decided-by, and a listed number absent here counts nothing. Absent when the caller reads no ADRs. */
+  adrs?: ReadonlyMap<number, Date>;
   /** Proofs keyed by flag name: the recorded outcomes and clearances activation would count. */
   proofs: ReadonlyMap<string, EnvironmentRecord[]>;
   /** flag.activated records keyed by flag name. */
@@ -262,6 +264,14 @@ function factsAsOf(
   return facts;
 }
 
+/** The accept dates of the accepted ADRs a capability lists in decided-by, in the order it lists them (ADR 0193). */
+function acceptedAdrsOf(
+  capability: Capability,
+  adrs: ReadonlyMap<number, Date>,
+): Date[] {
+  return capability.decidedBy.flatMap((number) => adrs.get(number) ?? []);
+}
+
 /** The records of the capability's flag; a capability with no flag has none, so it never reaches live. */
 function recordsOf(
   records: ReadonlyMap<string, EnvironmentRecord[]>,
@@ -283,7 +293,10 @@ export function ladderReport(input: LadderInput, asOf: Date): LadderReport {
   for (const capability of input.capabilities) {
     const base: CapabilityFacts = {
       items: itemsOf(capability, input.items, problems),
-      acceptedAdrs: [],
+      acceptedAdrs: acceptedAdrsOf(
+        capability,
+        input.adrs ?? new Map<number, Date>(),
+      ),
       proofs: recordsOf(input.proofs, capability),
       activations: recordsOf(input.activations, capability),
     };

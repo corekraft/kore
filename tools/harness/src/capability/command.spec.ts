@@ -31,6 +31,8 @@ beforeEach(() => {
   vi.mocked(gatherFacts).mockResolvedValue(FACTS);
 });
 
+const NO_DATES = new Map<number, Date>();
+
 describe("read-only (the default)", () => {
   it("reports each capability's computed rung and whether it differs, exits 0, and writes nothing", async () => {
     documents([
@@ -83,7 +85,7 @@ describe("read-only (the default)", () => {
   it("resolves the decided-by ADRs itself, listing folders through its file system and reading each ADR through its tree, and plans with their statuses", async () => {
     const decided = { ...capability("kb-check", "built"), decidedBy: [193] };
     const statuses = new Map([[193, "accepted"]]);
-    documents([decided], { adrs: { statuses, problems: [] } });
+    documents([decided], { adrs: { statuses, dates: NO_DATES, problems: [] } });
     const read = vi.fn(() => "adr text");
     const base = depsWith(filesystem({}));
     const deps: StatusDeps = { ...base, tree: { ...base.tree, read } };

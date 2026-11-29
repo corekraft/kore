@@ -16,9 +16,10 @@ export interface AdrDeps {
   read: (path: string) => string | null;
 }
 
-/** The status of each listed ADR by number, and a problem for each number that names no single ADR. */
+/** The status of each listed ADR by number, the date its front matter gives it (the day it was accepted, for an accepted ADR), and a problem for each number that names no single ADR. */
 export interface AdrStatuses {
   statuses: Map<number, string>;
+  dates: Map<number, Date>;
   problems: Finding[];
 }
 
@@ -30,17 +31,30 @@ const FIX_DUPLICATE = "renumber one so each ADR number names one file";
 const FIX_NUMBER =
   "give an ADR's number of up to four digits, such as decided-by: [193]";
 const FENCE = "---";
-const STATUS = "status:";
+const STATUS = "status";
+/** A date written as a calendar day, such as 2026-11-28. */
+const CALENDAR_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
-/** The status on an ADR's front matter, or undefined when its text has none. */
-function statusOf(text: string | null): string | undefined {
+/** The value of one key on an ADR's front matter, or undefined when its text has none. */
+function frontMatterOf(text: string | null, key: string): string | undefined {
   const lines = text?.split("\n") ?? [];
   const close = lines.indexOf(FENCE, 1);
   if (lines[0] !== FENCE || close === -1) {
     return undefined;
   }
-  const line = lines.slice(1, close).find((item) => item.startsWith(STATUS));
-  return line?.slice(STATUS.length).trim() || undefined;
+  const prefix = `${key}:`;
+  const line = lines.slice(1, close).find((item) => item.startsWith(prefix));
+  return line?.slice(prefix.length).trim() || undefined;
+}
+
+/** The date on an ADR's front matter, read as the UTC day it names; undefined when it names no calendar day. */
+function dateOf(text: string | null): Date | undefined {
+  const value = frontMatterOf(text, "date");
+  if (value === undefined || !CALENDAR_DAY.test(value)) {
+    return undefined;
+  }
+  const at = new Date(`${value}T00:00:00Z`);
+  return Number.isNaN(at.getTime()) ? undefined : at;
 }
 
 /** The ADR's path, or a problem naming why the number names no single ADR; any other failure propagates. */
@@ -76,12 +90,16 @@ async function lookUp(
   }
 }
 
-/** Resolves every decided-by number once, in capability order, to its ADR's status or a problem at the capability's line. */
+/** Resolves every decided-by number once, in capability order, to its ADR's status and date, or a problem at the capability's line. */
 export async function decidedByStatuses(
   capabilities: readonly Capability[],
   deps: AdrDeps,
 ): Promise<AdrStatuses> {
-  const result: AdrStatuses = { statuses: new Map(), problems: [] };
+  const result: AdrStatuses = {
+    statuses: new Map(),
+    dates: new Map(),
+    problems: [],
+  };
   const seen = new Set<number>();
   for (const capability of capabilities) {
     for (const number of capability.decidedBy) {
@@ -94,9 +112,14 @@ export async function decidedByStatuses(
         result.problems.push(found.problem);
         continue;
       }
-      const status = statusOf(deps.read(found.path));
+      const text = deps.read(found.path);
+      const status = frontMatterOf(text, STATUS);
       if (status !== undefined) {
         result.statuses.set(number, status);
+      }
+      const date = dateOf(text);
+      if (date !== undefined) {
+        result.dates.set(number, date);
       }
     }
   }

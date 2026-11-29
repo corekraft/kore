@@ -102,7 +102,7 @@ describe("a decided-by ADR that names no single ADR", () => {
       "capability kb-check decided-by names ADR 999, which does not exist",
     );
     documents([capability("kb-check", "built")], {
-      adrs: { statuses: new Map(), problems: [missing] },
+      adrs: { statuses: new Map(), dates: new Map(), problems: [missing] },
     });
     const fs = filesystem({});
     for (const mode of ["read-only", "check", "write"] as const) {
