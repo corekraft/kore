@@ -34,7 +34,8 @@ malformed or missing reads as off.
 
 - **Decided by** ADR 0077's refinement of 2026-11-23 (accepted): an app flag's
   state is held in git and rendered into a file the app mounts. #2493 settles
-  where the state file lives and whether ADR 0169 is accepted.
+  where the state file lives and whether ADR 0169 is accepted; once it does,
+  `decided-by` is updated to name the ADRs it settles on.
 - **Flag:** `app-delivery`, declared in `infra/catalog/flags.yaml` and off in
   every environment.
 - **Products:** App flags itself; Ship an app from push to flag-on, which

@@ -107,8 +107,9 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
 - **Validated first, with no new dependency.** The state and the manifest are
   JSON-compatible YAML, schema-checked before anything renders, and parsed
   with the Node standard library
-  ([AGENTS.md](../../../AGENTS.md#safety), Validate before touching a cluster;
-  [AGENTS.md](../../../AGENTS.md#code), Minimal dependencies).
+  ([AGENTS.md](../../../AGENTS.md#safety), Validate before touching a cluster:
+  "Config files stay JSON-compatible YAML, parsing without extra
+  dependencies"; [AGENTS.md](../../../AGENTS.md#code), Minimal dependencies).
 
 ## Owned code
 

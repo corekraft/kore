@@ -48,8 +48,8 @@ _Avoid_: Deadline, TTL
 **Rollout**:
 How an **App flag** is exposed in a controlled way: a kind (flag, canary or dark
 launch), the criteria that must hold and a **Soak window**, all declared by the
-app. The platform turns the flag on only when a rollout's criteria hold. Not a
-rollout run, which brings an environment to a release.
+app. Evidence and activation turns the flag on only when a rollout's criteria
+hold (#1524). Not a rollout run, which brings an environment to a release.
 _Avoid_: Release, launch
 
 **Soak window**:
