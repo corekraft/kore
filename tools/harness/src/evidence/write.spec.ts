@@ -3,12 +3,18 @@ import { FakeRunner, type FakeResponse } from "../testing/index.js";
 import { JudgeError } from "../judge/index.js";
 import { BODY_LIMIT, writeEvidence, type EvidenceInput } from "./write.js";
 import { findingMessage, findingsOf, type Finding } from "./scan.js";
-import { hasDeclaration, renderSection, spliceSection } from "./section.js";
+import {
+  digestOf,
+  hasDeclaration,
+  renderSection,
+  spliceSection,
+} from "./section.js";
+import { postEvidenceStatus, stateOf } from "./status.js";
 
-vi.mock("./section.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./section.js")>()),
-  renderSection: vi.fn(),
+vi.mock("./section.js", () => ({
+  digestOf: vi.fn(),
   hasDeclaration: vi.fn(),
+  renderSection: vi.fn(),
   spliceSection: vi.fn(),
 }));
 vi.mock("./scan.js", async (importOriginal) => ({
@@ -16,7 +22,12 @@ vi.mock("./scan.js", async (importOriginal) => ({
   findingsOf: vi.fn(),
   findingMessage: vi.fn(),
 }));
+vi.mock("./status.js", () => ({
+  postEvidenceStatus: vi.fn(),
+  stateOf: vi.fn(),
+}));
 
+const DIGEST = `sha256:${"b".repeat(64)}`;
 const PR = 2192;
 const HEAD = "0123456789abcdef0123456789abcdef01234567";
 const ROOT = "/repo";
@@ -60,11 +71,14 @@ const postedBodies = (runner: FakeRunner) =>
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(digestOf).mockReturnValue(DIGEST);
   vi.mocked(hasDeclaration).mockReturnValue(true);
   vi.mocked(renderSection).mockReturnValue(SECTION);
   vi.mocked(spliceSection).mockReturnValue({ body: SPLICED });
   vi.mocked(findingsOf).mockReturnValue([]);
   vi.mocked(findingMessage).mockReturnValue("FINDING MESSAGE");
+  vi.mocked(stateOf).mockReturnValue("success");
+  vi.mocked(postEvidenceStatus).mockResolvedValue(undefined);
 });
 
 describe("writeEvidence runs each command in a clean checkout of the head", () => {
@@ -158,6 +172,7 @@ describe("writeEvidence hands the section and the body to their owners", () => {
       head: HEAD,
       runs: [{ command: "npm run lint", code: 1, output: "lint failed\n" }],
     });
+    expect(vi.mocked(stateOf)).toHaveBeenCalledWith(result.runs);
     expect(postedBodies(runner)).toHaveLength(1);
   });
 });
@@ -226,6 +241,7 @@ describe("writeEvidence posts nothing it cannot stand behind", () => {
       finding,
     );
     expect(postedBodies(runner)).toEqual([]);
+    expect(vi.mocked(postEvidenceStatus)).not.toHaveBeenCalled();
   });
 
   it("posts nothing when the scanner cannot run, rather than posting unscanned", async () => {
