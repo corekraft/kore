@@ -1,0 +1,34 @@
+import { describe, expect, it } from "vitest";
+import { queueMergeHelp } from "./queue-merge-help.js";
+
+// The help record is text the operator reads; this spec pins what it must say about the land and
+// the writes, so a later edit cannot make it describe a different command (ADR 0098).
+describe("the queue merge help record", () => {
+  it("names only the dry-run flag, and describes it in one line", () => {
+    expect(Object.keys(queueMergeHelp.flags)).toEqual(["dry-run"]);
+    expect(queueMergeHelp.flags["dry-run"]).not.toMatch(/[\r\n]/);
+  });
+
+  it("says the land goes through judge merge, and never through gh pr merge", () => {
+    expect(queueMergeHelp.purpose).toContain("judge merge");
+    expect(queueMergeHelp.effects.detail).toContain("judge merge");
+    expect(queueMergeHelp.effects.detail).not.toContain("gh pr merge");
+  });
+
+  it("marks the command as mutating, and says a dry run writes nothing", () => {
+    expect(queueMergeHelp.effects.kind).toBe("mutates");
+    expect(queueMergeHelp.effects.detail).toContain("--dry-run");
+    expect(queueMergeHelp.effects.detail).toContain("writes nothing");
+  });
+
+  it("gives examples that name only declared flags, and exit codes 0 and 1", () => {
+    for (const example of queueMergeHelp.examples) {
+      for (const word of example.command.split(/\s+/)) {
+        if (word.startsWith("--")) {
+          expect(["--dry-run", "--json", "--help"]).toContain(word);
+        }
+      }
+    }
+    expect(queueMergeHelp.exits.map((exit) => exit.code)).toEqual([0, 1]);
+  });
+});
