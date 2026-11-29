@@ -942,4 +942,9 @@
       "home": "factory",
       "why": "The judge precheck treats issue forms as developer tooling.",
     },
+  "0197":
+    {
+      "home": "factory",
+      "why": "Sets how CI's secret scan reads a pull request's commits (factory item #1978); refines platform's 0030 without a repository-wide rule.",
+    },
 }
