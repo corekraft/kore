@@ -247,7 +247,7 @@
   "0051":
     {
       "home": "telemetry",
-      "why": "Per-tenant telemetry retention in Then; its tenant alerting half (alert rules, contact points) belongs to signals-alerts, whose charter links here.",
+      "why": "Per-tenant telemetry retention in Then; for its tenant alerting half (alert rules, contact points), the signals-alerts charter (#2300) should link here.",
     },
   "0052":
     {
@@ -699,8 +699,8 @@
     },
   "0147":
     {
-      "home": "evidence-activation",
-      "why": "vps v1 is every applicable flag proven live, one per run, from release locks.",
+      "home": "platform",
+      "why": "Sets how every domain's flags reach production (each proven live from release locks); refines 0077, the parent of the rule 0194 sets.",
     },
   "0148":
     {
