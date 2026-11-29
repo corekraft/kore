@@ -3,11 +3,13 @@ import { join } from "node:path";
 import { JudgeError } from "../judge/index.js";
 import type { Runner } from "../runtime/index.js";
 import {
+  digestOf,
   renderSection,
   hasDeclaration,
   spliceSection,
   type Run,
 } from "./section.js";
+import { postEvidenceStatus, stateOf } from "./status.js";
 import {
   SCAN_ARGS,
   FINDINGS_EXIT,
@@ -169,10 +171,8 @@ export async function writeEvidence(
 ): Promise<EvidenceResult> {
   const view = await readView(runner, input);
   const runs = await runAtHead(runner, input, view.headRefOid);
-  const spliced = spliceSection(
-    view.body,
-    renderSection({ head: view.headRefOid, runs }),
-  );
+  const section = renderSection({ head: view.headRefOid, runs });
+  const spliced = spliceSection(view.body, section);
   if ("error" in spliced) {
     throw new JudgeError(spliced.error);
   }
@@ -196,5 +196,13 @@ export async function writeEvidence(
       `gh pr edit failed for PR #${input.pr}: ${edit.stderr.trim()}. Check \`gh auth status\`, then rerun harness pr evidence.`,
     );
   }
+  await postEvidenceStatus(runner, {
+    pr: input.pr,
+    repo: input.repo,
+    root: input.root,
+    head: view.headRefOid,
+    state: stateOf(runs),
+    digest: digestOf(section),
+  });
   return { head: view.headRefOid, runs };
 }

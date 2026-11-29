@@ -134,7 +134,7 @@ export async function prEvidenceRun(context: CommandContext): Promise<number> {
 
 const evidenceHelp: CommandHelp = {
   purpose:
-    "Runs each named command in a clean checkout of a pull request's head commit, then writes the Run part of the PR body's Evidence section: each command's exit code and its output, cut to its last 60 lines with the full output collapsed when it fits. The Diagram and Proof parts are written as skip lines for now.",
+    "Runs each named command in a clean checkout of a pull request's head commit, then writes the Run part of the PR body's Evidence section: each command's exit code and its output, cut to its last 60 lines with the full output collapsed when it fits. The Diagram and Proof parts are written as skip lines for now. Then it posts the kore/evidence commit status on the head commit, carrying a digest of the section, so a later edit or push is detectable: success when every command exits 0, failure otherwise.",
   when: "When a pull request's head is pushed and its change should show what it does, before the judge reads it.",
   whenNot:
     "When the PR's checks are needed: use pr checks. A command that reaches a cluster, such as kubectl, helm or kore local, is refused, because evidence runs locally and never on a cluster.",
@@ -164,13 +164,13 @@ const evidenceHelp: CommandHelp = {
     {
       code: 1,
       meaning:
-        "refused before anything ran: no --run, a command that reaches a cluster or that the guard would block, a PR that cannot be read or has no Safety pattern line, or a head that cannot be checked out. Refused before posting: a secret the scan finds, a scanner that cannot run, a body over GitHub's limit, or a gh edit that fails. A command that exited non-zero is still posted, and the run exits 1.",
+        "refused before anything ran: no --run, a command that reaches a cluster or that the guard would block, a PR that cannot be read or has no Safety pattern line, or a head that cannot be checked out. Refused before posting: a secret the scan finds, a scanner that cannot run, a body over GitHub's limit, or a gh edit that fails. A status post that fails after the body is written exits 1 and names the rerun. A command that exited non-zero is still posted, with a failure status, and the run exits 1.",
     },
   ],
   effects: {
     kind: "mutates",
     detail:
-      "checks the PR's head out as a detached checkout under .kore/evidence, runs each command there, removes the checkout, and replaces the body's Evidence section through gh; a refusal changes nothing",
+      "checks the PR's head out as a detached checkout under .kore/evidence, runs each command there, removes the checkout, replaces the body's Evidence section through gh, and posts the kore/evidence commit status on the head through gh api; a refusal changes nothing",
   },
   seeAlso: ["pr open", "pr check", "pr checks"],
 };
