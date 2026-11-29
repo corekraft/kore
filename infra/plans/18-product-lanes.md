@@ -261,7 +261,7 @@ baseline table needs only the wait functions; `flow constraint` needs both.
       two-way door), printed by `flow constraint` with the other three (#2321).
       The three waits print and name the largest (#2376, #2166); WIP per
       stage against the flow limits merged (#2400, #2167); send-back share and
-      host load #2169 and PR wait #2321 remain.
+      host load merged (#2478, #2169); PR wait #2321 remains.
 - [x] **The flow baseline** is frozen as a dated table in this plan: the 14
       days to 2026-11-28, computed after the fact from GitHub label timelines
       (the method behind the Purpose figures; a difference from them is
@@ -429,8 +429,7 @@ the rest once the form and the role definitions merge.
 - [ ] `reserved.ts` and `matcher.ts` gain `product-scope` and
       `architecture`; `decision make` refuses both. Its pull request opens
       right after the form, because the owner reviews it (ADR 0120 reserves
-      the list) and until it is active such briefs route as one-way doors. This is #2240, whose pull request #2357
-      waits on the owner's review.
+      the list) and until it is active such briefs route as one-way doors. This is #2240. Its pull request #2357 merged on 2026-11-29 with a kore-judge approval, and #2240 closed, but no owner approval is on record on GitHub, so this item stays open until the owner confirms it there.
 - [ ] Two read-only role definitions: a researcher (Haiku, effort high) and a
       challenger (Sonnet, effort high). The rule is a different model: a
       researcher escalated to Sonnet gets Haiku challengers. Both post only
@@ -693,7 +692,7 @@ from main by its script, never rebased by hand, and lands through
       definitions find ADR `NNNN` by number in `docs/decisions/` or
       `docs/domains/*/decisions/`, and a command prints an ADR's path from its
       number. Nothing moves. Finding an ADR by number in either folder merged
-      (#2347, #2307); the `adr show` command is #2308. Harness callers finding ADRs by number is
+      (#2347, #2307); the `adr show` command merged (#2476, #2308). Harness callers finding ADRs by number is
       #2311, and the agent definitions, PR template and skills #2312.
 - [ ] `write-adr` takes a domain and writes into its folder once that domain's
       charter has merged, else at the root. Numbers stay global. (#2313)
