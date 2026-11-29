@@ -1,7 +1,7 @@
 ---
 status: active
 summary: Accepted 2026-11-28. Reorganise the factory into one lane per product built on capabilities, competing by computed priority; two-way-door changes merge without the owner and gather outcomes, and only one-way doors reach the owner as researched, challenged briefs; live proofs run on kore-vps, top cross-domain products first; every pull request carries evidence; each domain carries its own charter, glossary and ADRs.
-last-verified: 2026-11-28
+last-verified: 2026-11-29
 ---
 
 # Product Lanes Plan
@@ -226,7 +226,7 @@ baseline table needs only the wait functions; `flow constraint` needs both.
       `ready-for-agent` is set.
 - [ ] The terminal spawn path writes `host-sample` again; it stopped on
       2026-11-22.
-- [ ] Pure functions `flow/owner-decision-wait.ts`, `flow/slot-wait.ts` and
+- [x] Pure functions `flow/owner-decision-wait.ts`, `flow/slot-wait.ts` and
       `flow/proof-activation.ts`, each reporting resolved and still-open
       spans separately; an open span runs to now. Owner decision wait runs
       from the owner-wait label added to its removal or the issue closing.
@@ -235,8 +235,9 @@ baseline table needs only the wait functions; `flow constraint` needs both.
       clearance for an environment to `flag.activated` there, local and
       kore-vps apart. Owner decision wait reads the `needs-info` label (#2323);
       slot wait ends at the first `session.launch` that names the issue
-      (#2346). `flow/proof-activation.ts` is still open (#2164) and reads
-      activations by their label.
+      (#2346). `flow/proof-activation.ts` merged in #2367 (#2164): it groups
+      spans per environment and reads `flag.activated` by its
+      `<flag>@<environment>` label.
 - [ ] A new `flow constraint` harness command (with `--json`) prints the four waits, WIP per stage,
       send-back share and host load against sessions, and names the largest
       wait. WIP is shown against the flow limits: open pull requests per
@@ -247,12 +248,103 @@ baseline table needs only the wait functions; `flow constraint` needs both.
       2026-11-28: PR wait, the hours from a pull request opening to merging, as
       `flow/pr-wait.ts` (p50, p75, p90, open pull requests by age, split by
       two-way door), printed by `flow constraint` with the other three (#2321).
-- [ ] **The flow baseline** is frozen as a dated table in this plan: the 14
+- [x] **The flow baseline** is frozen as a dated table in this plan: the 14
       days to 2026-11-28, computed after the fact from GitHub label timelines
       (the method behind the Purpose figures; a difference from them is
       explained) and kore-agents' ledger, never the Mac's. A metric with no
       history there (host load after 2026-11-22, the shares below) baselines
-      from its first recorded week. Steps 2 and 6 never wait for it.
+      from its first recorded week. Steps 2 and 6 never wait for it. Frozen
+      below on 2026-11-29 (#2165).
+
+**The flow baseline (frozen 2026-11-29, #2165)**
+
+- **Window:** 2026-11-14T00:00Z to 2026-11-28T00:00Z, the end excluded. A
+  span still open at the end runs to it.
+- **Ledger:** kore-agents' shared ledger (`.kore/state/ledger.jsonl` in its
+  main checkout), read at main `41c5fe45`. Its GitHub events start on
+  2026-11-08, and its session events start on 2026-11-20T06:47, when delivery
+  moved to kore-agents. The Mac's ledger is not read.
+- **Figures:** percentiles are nearest-rank. Hours are rounded to 0.1.
+
+| Metric                          | Baseline                                                                                                                                                                     | Source                                  |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| Owner decision wait, resolved   | 8 spans: p50 16.8 h, p90 62.6 h, max 62.6 h                                                                                                                                  | GitHub label timelines (`needs-info`)   |
+| Owner decision wait, open       | 2 spans (#1505, #1998): 68.7 h and 69.8 h                                                                                                                                    | GitHub label timelines (`needs-info`)   |
+| Owner decision wait, ledger     | 2 resolved spans, 13.6 h and 33.5 h; the same 2 open spans. Undercounts; see below                                                                                           | kore-agents ledger                      |
+| Slot wait, resolved and open    | No history: no `issue.ready` event recorded by 2026-11-29. Baselines from the first week with one                                                                            | kore-agents ledger                      |
+| Proof to activation, local      | 5 resolved spans: p50 4.3 h, p90 26.6 h, max 26.6 h. 24 open spans: p50 240.0 h, p90 312.0 h, max 336.0 h, clipped at the window's start                                     | kore-agents ledger and the idea records |
+| Proof to activation, kore-vps   | None: no kore-vps proof was recorded in the window                                                                                                                           | kore-agents ledger and the idea records |
+| WIP, open pull requests         | 17 open at the window's end, peak 33, time-weighted average 8.9                                                                                                              | GitHub pull requests                    |
+| WIP, per stage (2026-11-20 on)  | Peak and time-weighted average ideas open: write 22 and 3.48, review 4 and 0.33, judge 7 and 0.64, merge 2 and 0.15; await approval (tickets not yet started) 211 and 162.49 | kore-agents ledger                      |
+| WIP against the flow limits     | No history: open pull requests per topic lane, approved but unlanded, and dark unproven flags. Baselines from the first week `flow constraint` prints them                   | none yet                                |
+| Send-back share (2026-11-20 on) | 78 send-backs over 346 merged changes: 0.23 per merged change. Rule-break 50, pattern-mismatch 14, wrong-statement 6, failed-check 5, others 3                               | kore-agents ledger                      |
+| Host load against sessions      | 190 samples, 2026-11-20T07:56 to 2026-11-22T04:39: 1-minute load p50 3.59, p90 8.36, max 38.88; sessions p50 3, max 18; load per session p50 1.02, p90 2.02                  | kore-agents ledger (`host-sample`)      |
+| Host load after 2026-11-22      | No history: no `host-sample` since 2026-11-22T04:39. Baselines from the first week the spawn path writes it again                                                            | kore-agents ledger                      |
+| Two-way-door and default shares | No history: nothing records them yet. Baselines from the first week Step 1b records them                                                                                     | none yet                                |
+
+**Against the Purpose figures.** The Purpose's p90 of 86 hours reproduces
+exactly when the same timelines are read over all history up to the end of
+2026-11-28: 11 resolved `needs-info` spans, p90 85.7 h. The baseline's p90
+is lower, at 62.6 h, because its window ends at 2026-11-28T00:00Z. The two
+longest spans, #1998 (86.8 h) and #1505 (85.7 h), ended on 2026-11-28 after
+17:00, so in the baseline they are still open, at 69.8 h and 68.7 h. The
+Purpose's "8 still open, about 5 days old" does not reproduce by the span
+rule below. At most 2 `needs-info` waits were open at any time on
+2026-11-28. Four closed issues (#1114, #1258, #1306 and #1382) were given
+the label after they closed, and an issue already closed waits on no one.
+`ready-for-human` marks human implementation, not a decision, so it is left
+out; 20 issues held it at the window's end.
+
+**Why the ledger reading undercounts owner waits.** The ledger's first
+`issue.labelled` event is from 2026-11-19T19:09, and its first
+`issue.unlabelled` is from 2026-11-29T01:39. So the ledger misses the six
+spans that began before 2026-11-19 (#220, #221, #223, #224, #794, #798). Its
+two resolved spans (#1638, #1497) run to the issue closing instead of to the
+label's removal: 13.6 h and 33.5 h, against 0.4 h and 12.8 h on GitHub.
+From 2026-11-29 the ledger records both ends, so for later windows
+`flow constraint` should read the same spans as GitHub.
+
+**How each figure is computed, to rerun it**
+
+- **Owner decision wait (GitHub).** Read every issue updated since
+  2026-11-01 with its label, close and reopen events, using
+  `gh api graphql --paginate` on `repository.issues(filterBy: {since:
+"2026-11-01T00:00:00Z"})` with `timelineItems(itemTypes: [LABELED_EVENT,
+UNLABELED_EVENT, CLOSED_EVENT, REOPENED_EVENT])` (1174 issues; none has more
+  than 100 such events). A span starts when `needs-info` is added to an open
+  issue. It ends when the label is removed or the issue closes. A reopen
+  while the label is held starts a new span. Resolved spans are those that
+  end inside the window, at full length. Open spans are those still running
+  at the window's end. This is the `ownerDecisionWaits` rule, read from
+  GitHub instead of the ledger. The spans, by issue: #220, #221 and #224 at
+  62.6 h, #223 at 61.8 h, #794 and #798 at 16.8 h, #1638 at 0.4 h and #1497
+  at 12.8 h resolved; #1505 and #1998 open. The Purpose reading adds #1505
+  (85.7 h), #1998 (86.8 h) and #1540 (under 0.1 h), all resolved on
+  2026-11-28.
+- **Owner decision, slot and proof-to-activation waits (ledger).**
+  `node skills/bin/harness.mjs flow constraint --json --since
+2026-11-14T00:00:00Z --until 2026-11-28T00:00:00Z --as-of
+2026-11-28T00:00:00Z`, with no `--chart-lock`. So a main-lock live run
+  counts as no proof, as activation would count it without the release lock.
+  This runs `ownerDecisionWaits`, `slotWaits` and `proofActivationWaits`. A
+  proof starts on the day its outcome was recorded, at 00:00 UTC. Spans are
+  clipped to the window's start.
+- **WIP, open pull requests.** `gh pr list --state all --json
+number,createdAt,closedAt`, fetched in date ranges because a search returns at
+  most 1000 (1123 pull requests from #1, opened 2026-11-08). A pull request
+  is open from its creation until it closes or merges. The count is taken at
+  the window's end, and the peak and the time-weighted average over the
+  window (the `wipOf` rule).
+- **WIP per stage and send-back share.** `node skills/bin/harness.mjs flow
+report --json --since 2026-11-20T00:00:00Z --until 2026-11-28T00:00:00Z
+--as-of 2026-11-28T00:00:00Z`: `stages[].wip` and `sendBacksPerMergedChange.current`.
+  The window starts on 2026-11-20 because session events, send-backs among
+  them, start there; over all 14 days the merged changes before it would
+  dilute the share.
+- **Host load.** `node skills/bin/harness.mjs ledger list --kind host-sample
+--since 2026-11-14T00:00:00Z --until 2026-11-28T00:00:00Z --json`: the
+  `load` (1-minute) and `sessions` fields of each sample, and load over
+  sessions.
 
 **Step 1b: the capability ladder**
 
@@ -266,7 +358,9 @@ baseline table needs only the wait functions; `flow constraint` needs both.
       outcome on kore-vps is recorded, or a clearance `flag activate` accepts
       for kore-vps (ADR 0188); live when the flag is activated on kore-vps.
       Activation in local counts for nothing above built. `CAPABILITIES.md`
-      status is checked against the computed rung.
+      status is checked against the computed rung. Each domain's capability
+      items and status are read through the kb reader (#2369, #2177), and a
+      capability's rung is computed from its GitHub facts as of a time (#2379).
 - [ ] Rungs a capability held on 2026-11-28 are its starting position, not
       climbs. After that a skipped rung counts once when crossed. A rung lost
       later (a revert, a flag turned off) is a **fall**, reported beside the
@@ -281,7 +375,8 @@ baseline table needs only the wait functions; `flow constraint` needs both.
       the owner's first untagged reply follows the default comment (the
       `overturnEvents` rule of `ledger/github-overturns.ts`, given the default
       command's sender line as a parameter, not a second parser), or a later
-      decision on the same question supersedes it.
+      decision on the same question supersedes it. Reverted pull requests are
+      detected from merged revert commits (#2359, #2184).
 
 ### Step 2: Decision Pipeline
 
@@ -313,7 +408,10 @@ the rest once the form and the role definitions merge.
       and the brief, none of the domain's documents. Before Step 4 lands, both
       read the root glossary and the ADRs the question touches. The brief and
       verdict markers and the decision ledger events are fixed by the contract
-      in #2345 (#2241).
+      in #2345 (#2241). The researcher (Haiku, high) and challenger (Sonnet,
+      high) definitions merged in #2368 (#2247), which refines ADR 0078 so the
+      challenger runs on Sonnet; the role guard holds both read-only (#2383,
+      #2377), and the verified-model report is #2242.
 - [ ] One unblock counter, `queue/unblock.ts`, returns the set of transitive
       dependents of an item (each once, open items only, cycle-safe), with the
       directly-ready ones apart. It stops at `edge:hot-file` edges and counts
@@ -328,7 +426,7 @@ the rest once the form and the role definitions merge.
       The advisor and the challenger may escalate, never downgrade. Routes: a
       non-reserved question goes to the advisor at once (ADR 0120); a reserved
       one that research makes a two-way door gets a default and a date; the
-      rest never default.
+      rest never default. The brief parser merged (#2363, #2246).
 - [ ] A decision that fails the two-way-door test goes back to the researcher
       first, to find a flag, a split, a staged step or a reversible
       alternative that makes it pass. Only what still fails reaches the owner,
@@ -344,6 +442,7 @@ the rest once the form and the role definitions merge.
       still an answer, read back by the researcher, acted on at once for a
       two-way door and only after the owner approves the reading for a
       one-way door. A question pauses the default. A tagged reply is ignored.
+      The reply classifier merged (#2356, #2243); the actions are #2256 to #2259.
 - [ ] A new `decision inbox` harness command, run by the tick on kore-agents,
       owns two marked blocks in the pinned owner-items issue (#1923): the
       open decisions (one-way first by unblock count, oldest on ties; then
@@ -352,7 +451,8 @@ the rest once the form and the role definitions merge.
       once and fails naming the cause. The lane coordinator keeps only its own
       `lanes-status` block; anything it finds for the owner is filed as a
       decision. `approve all` on #1923 applies to the decisions listed when
-      it was written.
+      it was written. The marked-block writer merged (#2358, #2244); #2245 adds
+      the markers and #2262 the command.
 - [ ] The two-way digest lists every decision that defaulted and every pull
       request merged without an owner approval, tagged with its pattern, from
       the owner's last untagged comment on #1923 (at least 7 days), marking
@@ -360,7 +460,8 @@ the rest once the form and the role definitions merge.
       request until Step 7). It keeps to about 50 lines with counts by product
       and pattern; a read-only `decision two-way-digest --since <date>
 [--json]` renders any window. It never truncates silently and sends no
-      notification.
+      notification. The digest renderer merged (#2378, #2250); the
+      `two-way-digest` command is #2261.
 - [ ] A new `decision default` harness command closes each two-way decision
       whose date passed with no owner reply, after re-checking it against
       main, and records `decision.defaulted`. A default only closes the
@@ -400,7 +501,10 @@ the rest once the form and the role definitions merge.
       `bd-sync.py` becomes `harness lanes sync` (#2325, #2340); the shadow diff
       on kore-agents is recorded on #2178 (main b5d542e7), and its one
       difference is #2349, which blocks the cutover #2182; the protocol move is
-      #2170 and the `agents` role install #2180.
+      #2170 and the `agents` role install #2180. The lane protocol moved to
+      `docs/agents/lanes.md` (#2371, #2170). Update: the shadow diff's one
+      difference was fixed in #2382 (#2349), so the cutover #2182 waits only on
+      the `agents` role install #2180.
 - [ ] Shape labels (`shape:decision`, `shape:contract`, `shape:impl`,
       `shape:live-proof`, `shape:activation`, `shape:dev-tooling`), a
       `## Files` section in every ticket, and `edge:hot-file` on blocked-by
@@ -408,14 +512,17 @@ the rest once the form and the role definitions merge.
       labels, `edge:hot-file` and the `## Files` convention landed in #2322
       (#2168), and #2154's sub-issues carry them; the other open tickets are not
       yet backfilled and no ticket covers that yet.
-- [ ] A new `queue lanes-ready` harness command (per lane) sorts ready items by priority,
-      then unblock count, then age, without rewriting bd priorities.
+- [x] A new `queue lanes-ready` harness command (per lane) sorts ready items by priority,
+      then unblock count, then age, without rewriting bd priorities. Built in
+      #2361 (#2207): it places items by `lanes sync`'s lane rule and reads the
+      unblock count from the #2344 stub until #2248 lands.
 - [ ] A new `plan graph-check` harness command (per feature) reports the critical path and
       cycles, and fails on a decision without a brief, an owner action with
       dependents, a ticket without a shape, an activation without a live-proof
       blocker, and two unblocked tickets sharing a file with no edge. The work
-      graph model and its GitHub reader merged (#2329, #2342); the rules are
-      #2191 and #2194, the command #2196.
+      graph model and its GitHub reader merged (#2329, #2342); the first rules
+      (cycles, critical path, shape, activation, decision and owner action)
+      merged in #2385 (#2191); #2194 and the command #2196 remain.
 - [ ] Every dependency edge says whether it is **needed to build** or **needed
       to prove**. A build that only needs a contract proceeds against a stub
       behind a flag; only its proof waits. #2115's eight dependents are the
@@ -488,6 +595,9 @@ No step here needs a live run; every check runs locally.
       issue and a pull request touching paths outside its product are audit
       findings; every capability names its flag and products; every term is
       defined once per domain; `CAPABILITIES.md` matches the status command.
+      kb-check fails on overlapping `owns:` and warns on unowned files and
+      straddling code domains (#2366, #2279); the others are #2280, #2282,
+      #2284 and #2286.
 
 ### Step 5: Domain Documents Move
 
@@ -551,7 +661,8 @@ from main by its script, never rebased by hand, and lands through
 - [ ] The flow limits are enforced, and landing goes through a merge queue.
 - [ ] The CI `check` runs fast on each pull request (typecheck, lint, related tests) and the full suites and coverage once per landing, dispatched by `queue merge` for the head commit (owner, 2026-11-28, PR #2237; #2238).
 - [ ] Live proofs move to kore-vps, rehearsed locally first, top cross-domain products first,
-      two or three flags per bring-up.
+      two or three flags per bring-up. The off-render comparison and rehearsal
+      record merged (#2350, #2209); the `proof rehearse` command is #2210.
 - [ ] Working ahead and resume state, as in Coordination.
 - [ ] The lanes relaunch as product lanes from the context map, staggered.
 
@@ -592,12 +703,17 @@ that needs no kore-vps run. The owner's only touch is the last item.
       commit status `kore/evidence` on the head SHA with a digest of exactly
       what the section shows. `kore/evidence` is not a required check on main.
       `harness pr evidence <pr> --run <command>` writes the Run part (#2320,
-      #2192); the kore/evidence status merged (#2348, #2193), merge-base tests #2195, profile and Diagram
-      #2197, contract render #2198, live-proof Proof #2199, integration test
-      #2201.
-- [ ] `pr open` runs `pr evidence` after the first push, and `pr check`
+      #2192); the kore/evidence status merged (#2348, #2193), and named tests
+      are run at the merge base with `--test` (#2362, #2195); remaining:
+      profile and Diagram #2197, contract render #2198, live-proof Proof #2199,
+      integration test #2201.
+- [x] `pr open` runs `pr evidence` after the first push, and `pr check`
       reports missing or stale evidence after every push, as a warning while
       in audit. Pull requests open before the tool lands are not backfilled.
+      `harness pr open --run <command>` runs `pr evidence` once the pull request
+      opens, and the writer definition reruns it after each push (#2360,
+      #2203); `pr check` warns `evidence-missing` or `evidence-stale` (#2365,
+      #2205).
 - [ ] The judge checklist gains `judge-evidence`, in audit, with the
       AGENTS.md line below landing beside it or right after: it would refuse a
       pull request whose evidence is missing, stale or does not match its

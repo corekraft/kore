@@ -7,13 +7,21 @@
 import type { Runner, RunResult } from "../runtime/index.js";
 import { LanesError } from "./lanes-error.js";
 import type { BdItem, LanesSyncInput, PlanIssue, PlanPr } from "./plan.js";
+import {
+  enumOf,
+  fieldOf,
+  labelNames,
+  numberOf,
+  rowsIn,
+  rowsOf,
+  subIssueTotalOf,
+  type Row,
+} from "./reader-rows.js";
 
 /** Every row of every read: the lists are read whole, not in pages. */
 const LIMIT = "5000";
 /** How many blocked-by reads run at once. */
 const BLOCKER_READS = 8;
-
-type Row = Record<string, unknown>;
 
 /** Runs one gh read in the checkout's root; a non-zero exit is a LanesError naming the call and its fix. */
 async function read(
@@ -47,76 +55,6 @@ async function readBdOf(
     );
   }
   return done.stdout;
-}
-
-/** The rows of a JSON array read; anything else is unreadable and stops the sync. */
-function rowsOf(output: string, what: string): Row[] {
-  let value: unknown;
-  try {
-    value = JSON.parse(output);
-  } catch {
-    value = undefined;
-  }
-  if (!Array.isArray(value)) {
-    throw new LanesError(
-      `${what} returned unreadable output, not a JSON list; run it by hand to see what it printed, then rerun.`,
-    );
-  }
-  return value.filter(
-    (row): row is Row => typeof row === "object" && row !== null,
-  );
-}
-
-/** The object rows of a nested list; an absent or non-list field holds none. */
-function rowsIn(value: unknown): Row[] {
-  return Array.isArray(value)
-    ? value.filter((row): row is Row => typeof row === "object" && row !== null)
-    : [];
-}
-
-/** The value, when it is one of the allowed states; anything else stops the sync rather than guessing. */
-function enumOf<T extends string>(
-  value: unknown,
-  allowed: readonly T[],
-  what: string,
-): T {
-  const found = allowed.find((state) => state === value);
-  if (found === undefined) {
-    throw new LanesError(
-      `${what} has state ${JSON.stringify(value)}; the allowed states are ${allowed.join(", ")}. The reader must be updated to handle ${JSON.stringify(value)} before sync can read it.`,
-    );
-  }
-  return found;
-}
-
-function numberOf(row: Row, what: string): number {
-  const value = row["number"];
-  if (typeof value !== "number") {
-    throw new LanesError(
-      `gh returned ${what} with no number, so gh's JSON shape has changed; the reader must be updated to read it before sync can run.`,
-    );
-  }
-  return value;
-}
-
-/** Label names from GitHub's `[{name}]` shape. */
-function labelNames(value: unknown): string[] {
-  if (!Array.isArray(value)) {
-    return [];
-  }
-  return value.flatMap((label: unknown) =>
-    typeof label === "object" &&
-    label !== null &&
-    "name" in label &&
-    typeof label.name === "string"
-      ? [label.name]
-      : [],
-  );
-}
-
-function fieldOf(row: Row, key: string): string {
-  const value = row[key];
-  return typeof value === "string" ? value : "";
 }
 
 /** The `nameWithOwner` of gh's repo view, or undefined when the output is not that object. */
@@ -202,7 +140,7 @@ async function readIssues(
       "--limit",
       LIMIT,
       "--json",
-      "number,title,state,labels",
+      "number,title,state,labels,body,subIssuesSummary",
     ]),
     "gh issue list",
   );
@@ -213,6 +151,8 @@ async function readIssues(
       title: fieldOf(row, "title"),
       state: enumOf(row["state"], ["OPEN", "CLOSED"], `issue #${number}`),
       labels: labelNames(row["labels"]),
+      body: fieldOf(row, "body"),
+      subIssues: subIssueTotalOf(row, number),
     };
   });
   const open = listed

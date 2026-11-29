@@ -9,6 +9,12 @@ export {
 } from "./decision.js";
 export { decisionFlagOn } from "./flag.js";
 export { classify } from "./classify.js";
+export {
+  checkRoute,
+  type Route,
+  type RouteDecision,
+  type RouteInput,
+} from "./two-way-check.js";
 export { RESERVED_CATEGORIES, reservedCategory } from "./reserved.js";
 export {
   ASK_LABEL,
@@ -27,6 +33,11 @@ export {
   type DecisionBrief,
   type MissingField,
 } from "./brief.js";
+export {
+  renderInbox,
+  type InboxInput,
+  type InboxItem,
+} from "./inbox-render.js";
 export {
   DIGEST_LINE_CAP,
   renderTwoWayDigest,
