@@ -35,6 +35,39 @@ The declared reason a change is safe to land on trunk: no behaviour change,
 feature flagged, dark launched, branch by abstraction, or expand and contract.
 _Avoid_: Merge strategy
 
+**Two-way door**:
+A change or decision that is behind an off flag or changes no behaviour, is
+undone completely by a revert, has no external effect and destroys or
+supersedes nothing. Something other than its author judges it so.
+_Avoid_: Low-risk, safe decision
+
+**One-way door**:
+A change or decision that fails any part of the two-way-door test. It never
+takes a default and waits for the owner.
+_Avoid_: Risky change
+
+**Decision brief**:
+The one-page form in which a decision reaches the owner: question, options,
+evidence, recommendation, reversibility and what was tried to make it
+reversible, what it unblocks, and its default if it is a two-way door.
+_Avoid_: Proposal, RFC
+
+**Default on silence**:
+A two-way-door decision taking its recommended option when the owner has not
+answered by its stated date.
+_Avoid_: Auto-approval, lazy consensus
+
+**Owner inbox**:
+The one place the owner reads decisions waiting for them, sorted by how many
+items each unblocks.
+_Avoid_: Owner queue, needs-the-owner list
+
+**Two-way digest**:
+The record of decisions that took their default and changes that merged
+without the owner, for the owner to read when they choose. It is not the
+advisor's digest.
+_Avoid_: Changelog, advisor digest
+
 **Friction**:
 Anything that makes Kore fail to just work for its user; treated as a breaking
 point.
@@ -46,6 +79,18 @@ _Avoid_: Papercut, nice-to-have
 The role that drives an approved idea to an outcome, filled by a tool rather
 than an agent.
 _Avoid_: Planner, manager, lead
+
+**Researcher**:
+The role that investigates a product's decision, tries to make a one-way door
+a two-way door, and writes its decision brief.
+_Avoid_: Analyst, planner
+
+**Challenger**:
+The role that tests a decision brief on a different model from its
+researcher, judges whether it is a two-way door, and adds its strongest
+counter-argument. One from outside the product also tests every brief that
+reaches the owner.
+_Avoid_: Reviewer, critic
 
 **Main session**:
 The session the owner attends, which starts role sessions and talks to them. It
