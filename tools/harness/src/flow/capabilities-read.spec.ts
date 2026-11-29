@@ -25,12 +25,14 @@ beforeEach(() => {
 const capability = (overrides: Partial<Capability> = {}): Capability => ({
   file: FILE,
   domain: "knowledge",
+  line: 6,
   id: "kb-check",
   title: "Knowledge health check",
   status: "built",
   flag: { kind: "flag", name: "kb.health" },
   products: ["kore-local"],
   items: [2278, 2343],
+  decidedBy: [],
   environments: new Map(),
   ...overrides,
 });

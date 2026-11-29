@@ -28,6 +28,8 @@ export function capabilityRecord(
     flag: { kind: "flag", name: "kb.health" },
     products: ["kore-local"],
     items: [2278],
+    decidedBy: [],
+    line: 6,
     environments: new Map([["local", "outcome 12"]]),
   };
 }

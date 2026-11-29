@@ -43,6 +43,8 @@ const capability = (overrides: Partial<Capability> = {}): Capability => ({
   flag: { kind: "flag", name: "kb.health" },
   products: ["kore-local"],
   items: [2278, 2343],
+  line: 1,
+  decidedBy: [],
   environments: new Map(),
   ...overrides,
 });

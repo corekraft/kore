@@ -135,6 +135,12 @@ export const domainGuides: Record<DomainName, DomainGuide> = {
       "Mirrors GitHub's open issues and pull requests into bd for the plan 18 lanes: creates the missing items, adds the missing blocks edges and closes what GitHub has closed.",
     flow: "Run lanes sync --dry-run to read the bd writes it would make, then lanes sync to apply them; sync only adds and closes, so a rerun after a failed write is safe.",
   },
+  capability: {
+    purpose:
+      "Each planned capability's status, written from its evidence: the decision, contract, implementation and live proof recorded for it in GitHub, the flag records and the ledger, never by hand.",
+    flow: "Run capability status to read each capability's status against its evidence, capability status --check in a check that fails on any difference, and capability status --write to rewrite the status tokens that differ.",
+    seeAlso: ["flag audit"],
+  },
   products: {
     purpose:
       "Gives each open issue named in the product table of docs/domains/context-map.md exactly one product-<slug> label (plan 18 Step 4, ADR 0193), so each product lane sees its whole backlog.",

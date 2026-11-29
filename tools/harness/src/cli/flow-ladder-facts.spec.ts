@@ -95,6 +95,8 @@ const capability = (overrides: Partial<Capability> = {}): Capability => ({
   flag: { kind: "flag", name: "kb.health" },
   products: ["kore-local"],
   items: [2278, 2343, 2400, 2401, 2402],
+  line: 1,
+  decidedBy: [],
   environments: new Map(),
   ...overrides,
 });
@@ -110,11 +112,7 @@ function contextOf(runner: Runner, readFile = vi.fn()) {
 
 /** A ledger that lists the given events, and the skipped count it reports with them. */
 function ledgerWith(events: Record<string, unknown>[], skipped = 0) {
-  return {
-    ledger: {
-      list: vi.fn().mockResolvedValue({ events, skipped }),
-    },
-  };
+  return { ledger: { list: vi.fn().mockResolvedValue({ events, skipped }) } };
 }
 
 beforeEach(() => {
