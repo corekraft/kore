@@ -31,6 +31,7 @@ describe("the decision barrel", () => {
   it("exposes the domain's public names, and no file's internals", () => {
     expect(Object.keys(barrel).sort()).toEqual([
       "ASK_LABEL",
+      "BRIEF_LABEL",
       "DECISION_FLAG",
       "DEFAULT_PERIOD_HOURS",
       "DIGEST_LINE_CAP",
@@ -47,6 +48,7 @@ describe("the decision barrel", () => {
       "parseBrief",
       "parseVerdict",
       "parseWriterMarker",
+      "postBrief",
       "renderBrief",
       "renderInbox",
       "renderTwoWayDigest",

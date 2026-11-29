@@ -41,6 +41,12 @@ export {
   type MissingField,
 } from "./brief.js";
 export {
+  BRIEF_LABEL,
+  postBrief,
+  type BriefPorts,
+  type PostedBrief,
+} from "./post.js";
+export {
   renderInbox,
   type InboxInput,
   type InboxItem,

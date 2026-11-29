@@ -142,6 +142,29 @@ describe("checkRole: a read-only role's shell", () => {
   });
 });
 
+describe("checkRole: the decision-brief roles may post through decision post", () => {
+  const lastHarnessList = () =>
+    vi.mocked(readMayRun).mock.calls.at(-1)?.[1] ?? [];
+
+  it.each(["researcher", "challenger"])(
+    "lets %s read the decision post command in its harness list",
+    (role) => {
+      bash(role, "node skills/bin/harness.mjs decision post brief");
+
+      expect(lastHarnessList()).toContain("decision post");
+    },
+  );
+
+  it.each(["reader", "principles-review", "judgment"])(
+    "keeps decision post out of %s's harness list",
+    (role) => {
+      bash(role, "node skills/bin/harness.mjs decision post brief");
+
+      expect(lastHarnessList()).not.toContain("decision post");
+    },
+  );
+});
+
 describe("checkRole: a read-only role's allowlist", () => {
   it("refuses a command the read allowlist does not name, for a reader", () => {
     vi.mocked(readMayRun).mockReturnValue(false);

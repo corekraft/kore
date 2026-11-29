@@ -1118,6 +1118,8 @@ It refuses, with nothing posted, a question the advisor decides (use `decision m
 and a consent prompt: an action that matches the destruction list stays inline with
 its gate and is never routed. It is refused while the `decision-advisor` flag is off.
 
+`decision post brief` (`harness decision post brief --help` gives its form) files a decision brief read from stdin as a `shape:decision` issue, titled `Decision:` and the question. The brief parser checks it first: an incomplete brief is refused, naming each missing field, with nothing filed. The sender line and the writer marker that names the model are read from the spawn environment (`KORE_ROLE`, `KORE_AGENT` and `KORE_MODEL`, which `session exec` stamps), never from the text. It records `decision.brief-posted` with the issue number, the category and the writer's role, session and model ([ADR 0191](../decisions/0191-product-scope-and-architecture-reach-the-owner-as-researched-challenged-briefs.md)).
+
 `harness status` lists the open reserved questions after the idea counts, blocking
 first. A tick writes `decision.blocking` to mark an idea whose question blocks it; the
 tick does not write that mark yet.
