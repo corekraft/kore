@@ -1,5 +1,10 @@
-// The flow constraint (plan 18, step 1): the three waits side by side, each resolved and still open, the row the flow waits on most, and the WIP per stage against its flow limit. Pure: the events, the pull requests, the flags, the proofs, the scope and the as-of time come in; nothing is read from the ledger, GitHub, the flag files or the clock.
+// The flow constraint (plan 18, step 1): the three waits side by side, each resolved and still open, the row the flow waits on most, the WIP per stage against its flow limit, and the send-back share and host load. Pure: the events, the pull requests, the flags, the proofs, the scope, the cost settings and the as-of time come in; nothing is read from the ledger, GitHub, the flag files or the clock.
 import type { LedgerEvent } from "../ledger/index.js";
+import type { CostOptions } from "./cost.js";
+import {
+  constraintSharesOf,
+  type ConstraintShares,
+} from "./constraint-shares.js";
 import {
   flowLimitsOf,
   type FlagFacts,
@@ -35,6 +40,10 @@ export interface Constraint {
   largest: WaitRow | null;
   /** The WIP per stage against its flow limit, as of the as-of time (plan 18, Flow limits). */
   limits: FlowLimits;
+  /** The send-backs per merged change over the window (plan 18, send-back share). */
+  sendBacksPerMergedChange: ConstraintShares["sendBacksPerMergedChange"];
+  /** The load by live-session count over the window, against the trailing days (plan 18, host load). */
+  hostPressure: ConstraintShares["hostPressure"];
 }
 
 export interface ConstraintInput {
@@ -47,6 +56,8 @@ export interface ConstraintInput {
   asOf: Date;
   since?: Date;
   until?: Date;
+  /** The cost settings the send-back share reads its minimum merged changes from; the defaults when absent. */
+  cost?: Partial<CostOptions>;
 }
 
 const sumOf = (spans: Span[]): number =>
@@ -111,7 +122,7 @@ function largestOf(rows: WaitRow[]): WaitRow | null {
 
 /** The three waits over one scope, each span clipped to the window, and the row the flow waits on most. */
 export function constraintOf(input: ConstraintInput): Constraint {
-  const { events, proofs, pulls, flags, asOf } = input;
+  const { events, proofs, pulls, flags, asOf, cost } = input;
   const window = windowOf(input);
   // Every wait reads up to the window's end, so a span still open there runs to it, never past.
   const readTo = new Date(window[1]);
@@ -139,5 +150,6 @@ export function constraintOf(input: ConstraintInput): Constraint {
     ),
   ];
   const limits = flowLimitsOf({ asOf, pulls, flags, proofs });
-  return { asOf, window, rows, largest: largestOf(rows), limits };
+  const shares = constraintSharesOf(events, window, asOf, cost);
+  return { asOf, window, rows, largest: largestOf(rows), limits, ...shares };
 }
