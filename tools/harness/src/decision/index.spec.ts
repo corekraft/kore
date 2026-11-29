@@ -26,6 +26,19 @@ vi.mock("./reserved.js", () => ({
 vi.mock("./classify.js", () => ({
   classify: vi.fn(),
 }));
+// The barrel's other sources are mocked too: each identity check below compares the barrel's export
+// with the mocked source's own, so the test runs the barrel alone (ADR 0098).
+vi.mock("./ask.js");
+vi.mock("./brief.js");
+vi.mock("./default-rule.js");
+vi.mock("./inbox-render.js");
+vi.mock("./issue-blocks.js");
+vi.mock("./issue-blocks-write.js");
+vi.mock("./markers.js");
+vi.mock("./owner-queue.js");
+vi.mock("./post.js");
+vi.mock("./two-way-check.js");
+vi.mock("./two-way-digest-render.js");
 
 describe("the decision barrel", () => {
   it("exposes the domain's public names, and no file's internals", () => {
