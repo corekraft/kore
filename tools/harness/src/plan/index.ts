@@ -16,6 +16,16 @@ export {
   type GraphSelection,
 } from "./graph-gh.js";
 export {
+  RANKING_PATH,
+  RankingError,
+  capabilityRank,
+  parseRanking,
+  productRank,
+  readRanking,
+  type Rank,
+  type Ranking,
+} from "./ranking.js";
+export {
   checkGraph,
   type Finding,
   type RuleName,
