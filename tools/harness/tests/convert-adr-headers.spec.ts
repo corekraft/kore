@@ -283,3 +283,45 @@ describe("planAdrHeaderConversion: a tree to the files it rewrites", () => {
     ).toThrow("src/c.ts:1: cannot convert the ADR link in this header");
   });
 });
+
+describe("planAdrHeaderConversion: a path prefix runs one batch of the tree", () => {
+  const batchTree: TreeFile[] = [
+    {
+      path: "tools/kore/src/platform/a.ts",
+      text: "// Docs: docs/decisions/0001-first.md\n",
+    },
+    {
+      path: "tools/kore/src/platform/sub/b.ts",
+      text: "// Docs: docs/decisions/0002-second.md\n",
+    },
+    {
+      path: "tools/kore/src/platformx/c.ts",
+      text: "// Docs: docs/decisions/0003-third.md\n",
+    },
+    {
+      path: "tools/kore/src/config/d.ts",
+      text: "// Docs: docs/decisions/0004-fourth.md\n",
+    },
+  ];
+  const platformWrites: FileWrite[] = [
+    { path: "tools/kore/src/platform/a.ts", text: "// ADR: 0001\n" },
+    { path: "tools/kore/src/platform/sub/b.ts", text: "// ADR: 0002\n" },
+  ];
+
+  it("converts only the files under the prefix directory, its subdirectories included", () => {
+    expect(
+      planAdrHeaderConversion(batchTree, "tools/kore/src/platform"),
+    ).toEqual(platformWrites);
+  });
+
+  it("reads a trailing slash on the prefix as the same directory", () => {
+    expect(
+      planAdrHeaderConversion(batchTree, "tools/kore/src/platform/"),
+    ).toEqual(platformWrites);
+  });
+
+  it("converts every file when no prefix is given", () => {
+    const paths = planAdrHeaderConversion(batchTree).map((write) => write.path);
+    expect(paths).toEqual(batchTree.map((file) => file.path));
+  });
+});

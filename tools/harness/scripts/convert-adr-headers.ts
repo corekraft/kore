@@ -3,8 +3,9 @@
 // to the bare form `ADR: NNNN`, which kb-check resolves by number in either decision folder.
 // Only header lines that link an ADR change; Docs: and Plan: headers that name no ADR keep
 // their paths. The rewrite is a pure function from a tree to the files it writes, so a second
-// run finds nothing to change. Run it from the repository root, then commit its output:
-//   node tools/harness/scripts/convert-adr-headers.ts
+// run finds nothing to change. Run it from the repository root, then commit its output. An
+// optional directory converts one batch of the tree, so a PR stays under the diff file limit:
+//   node tools/harness/scripts/convert-adr-headers.ts [directory]
 
 import { execFileSync } from "node:child_process";
 import { lstatSync, readFileSync, writeFileSync } from "node:fs";
@@ -205,13 +206,22 @@ export function convertHeaderText(text: string, path: string): string {
   return out.join("\n");
 }
 
-/** The files a tree rewrites: each code file whose header changes; markdown is kb's, not a code header. Throws before any write when a header cannot convert. */
+/** Whether a path lies in a directory prefix: the directory itself or anything below it, never a longer name that starts the same way. */
+function underPrefix(path: string, prefix: string): boolean {
+  const directory = prefix.replace(/\/+$/, "");
+  return (
+    directory === "" || path === directory || path.startsWith(`${directory}/`)
+  );
+}
+
+/** The files a tree rewrites: each code file whose header changes, within the prefix's directory when one is given; markdown is kb's, not a code header. Throws before any write when a header cannot convert. */
 export function planAdrHeaderConversion(
   files: readonly TreeFile[],
+  prefix = "",
 ): FileWrite[] {
   const writes: FileWrite[] = [];
   for (const file of files) {
-    if (file.path.endsWith(".md")) {
+    if (file.path.endsWith(".md") || !underPrefix(file.path, prefix)) {
       continue;
     }
     const text = convertHeaderText(file.text, file.path);
@@ -249,7 +259,8 @@ function main(): void {
     encoding: "utf8",
   }).trim();
   try {
-    const writes = planAdrHeaderConversion(readTree(root));
+    // An optional directory limits the run to one batch of the tree, such as tools/kore/src/platform.
+    const writes = planAdrHeaderConversion(readTree(root), process.argv[2]);
     for (const write of writes) {
       writeFileSync(join(root, write.path), write.text);
     }
