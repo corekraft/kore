@@ -241,7 +241,7 @@ export interface TreeIO {
   read(path: string): Uint8Array;
 }
 
-/** A git command that exited non-zero; the message names the command and git's own error. */
+/** A git command that exited non-zero; the message names the command, git's own error and the fix. */
 export class GitError extends Error {}
 
 /** Runs one git command through the runner and returns its output, or throws a GitError. */
@@ -257,7 +257,7 @@ async function git(
   );
   if (result.code !== 0) {
     throw new GitError(
-      `git ${args.join(" ")} exited ${result.code}: ${result.stderr.trim()}`,
+      `git ${args.join(" ")} exited ${result.code}: ${result.stderr.trim()}. Run this script from the repository root of a kore checkout, with git on PATH.`,
     );
   }
   return result.stdout;

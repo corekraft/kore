@@ -54,12 +54,23 @@ describe("repositoryRoot: the root comes from the runner's git", () => {
       code: 128,
     }));
     await expect(repositoryRoot(runner)).rejects.toThrow(
-      "git rev-parse --show-toplevel exited 128: fatal: not a git repository",
+      "git rev-parse --show-toplevel exited 128: fatal: not a git repository. Run this script from the repository root of a kore checkout, with git on PATH.",
     );
   });
 });
 
 describe("trackedPaths: the listing comes from the runner's git, in the root", () => {
+  it("refuses with git's message and the fix when the listing fails", async () => {
+    const { runner } = fakeRunner(() => ({
+      stdout: "",
+      stderr: "git: command not found\n",
+      code: 127,
+    }));
+    await expect(trackedPaths(runner, "/work/kore")).rejects.toThrow(
+      "git ls-files -z exited 127: git: command not found. Run this script from the repository root of a kore checkout, with git on PATH.",
+    );
+  });
+
   it("splits git's NUL-separated list and runs it in the repository root", async () => {
     const { runner, calls } = fakeRunner(() => ok("a.ts\0sub/b.md\0"));
     expect(await trackedPaths(runner, "/work/kore")).toEqual([
