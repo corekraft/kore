@@ -226,9 +226,10 @@ describe("plan ranking-record: more than one ranking item is refused cleanly", (
       .catch((e: unknown) => e);
 
     expect(failure).toBeInstanceOf(CommandError);
-    expect((failure as CommandError).message).toMatch(
-      /2 comments on the owner-items issue/,
-    );
+    if (!(failure instanceof CommandError)) {
+      throw new Error("the duplicate-item refusal is not a command error");
+    }
+    expect(failure.message).toMatch(/2 comments on the owner-items issue/);
     expect(writeFile).not.toHaveBeenCalled();
     expect(postsOf(runner)).toHaveLength(0);
   });
