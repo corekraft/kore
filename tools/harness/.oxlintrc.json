@@ -73,6 +73,10 @@
             "message": "import from the approve barrel (approve/index.js), not one of its files"
           },
           {
+            "group": ["**/capability/**", "!**/capability/index.js"],
+            "message": "import from the capability barrel (capability/index.js), not one of its files"
+          },
+          {
             "group": ["**/adr/**", "!**/adr/index.js"],
             "message": "import from the adr barrel (adr/index.js), not one of its files"
           },
@@ -226,6 +230,10 @@
               {
                 "group": ["**/approve/**", "!**/approve/index.js"],
                 "message": "import from the approve barrel (approve/index.js), not one of its files"
+              },
+              {
+                "group": ["**/capability/**", "!**/capability/index.js"],
+                "message": "import from the capability barrel (capability/index.js), not one of its files"
               },
               {
                 "group": ["**/adr/**", "!**/adr/index.js"],
