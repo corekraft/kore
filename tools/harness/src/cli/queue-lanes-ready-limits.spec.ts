@@ -17,6 +17,7 @@ import {
 } from "../queue/index.js";
 import { contextWith } from "./command-support.js";
 import { bdPriorities } from "./queue-bd.js";
+import { QueueError } from "./queue-error.js";
 import { flowLimitsOutcome } from "./queue-flow-limits.js";
 import { lanesReadyCommand } from "./queue-lanes-ready.js";
 import { repoName } from "./queue-gh.js";
@@ -186,6 +187,19 @@ describe("queue lanes-ready: enforce refuses at a limit, and when a limit cannot
       error: "gh could not list the pull requests: boom.",
     });
     expect(await run().exit()).toBe(1);
+  });
+});
+
+describe("queue lanes-ready: an unreadable guardrail inventory fails closed", () => {
+  const FIX =
+    ".claude/guardrails.yaml is missing. Restore it from git, then rerun.";
+
+  it("exits 1 naming the inventory's fix, and lists nothing", async () => {
+    vi.mocked(flowLimitsOutcome).mockRejectedValue(new QueueError(FIX));
+    const session = run();
+    expect(await session.exit()).toBe(1);
+    expect(session.err()).toBe(`${FIX}\n`);
+    expect(session.out()).toBe("");
   });
 });
 

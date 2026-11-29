@@ -87,11 +87,9 @@ describe("the lanes-ready exits (#2228)", () => {
   const meaningOf = (code: number) =>
     lanesReadyHelp.exits.find((exit) => exit.code === code)?.meaning ?? "";
 
-  it("names an unreadable guardrail inventory under exit 0, read as audit, and not under exit 1", () => {
-    expect(meaningOf(1)).not.toContain("guardrail inventory");
-    expect(meaningOf(0)).toContain(
-      "an unreadable guardrail inventory is named and read as audit",
-    );
+  it("names an unreadable guardrail inventory under exit 1, failing closed, and not under exit 0", () => {
+    expect(meaningOf(1)).toContain("the guardrail inventory cannot be read");
+    expect(meaningOf(0)).not.toContain("guardrail inventory");
   });
 });
 

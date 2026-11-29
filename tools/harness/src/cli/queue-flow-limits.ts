@@ -9,6 +9,7 @@ import {
 import type { CommandContext } from "../runtime/index.js";
 import { limitReadsOf } from "./flow-constraint-limit-reads.js";
 import { verificationProofs } from "./flow-constraint-proofs.js";
+import { QueueError } from "./queue-error.js";
 
 /** The guardrail rule the flow limits are held under in .claude/guardrails.yaml. */
 export const FLOW_LIMITS_RULE = "flow-limits";
@@ -18,24 +19,20 @@ export type FlowLimitsOutcome =
   { mode: Mode; limits: FlowLimits } | { mode: Mode; error: string };
 
 /**
- * The mode the rule is in, read from the inventory at the repository root. An inventory that cannot be
- * read gives its fix instead: the mode is then unknown, so the caller reads it as audit and refuses nothing.
+ * The mode the rule is in, read from the inventory at the repository root, as plan graph-check --all reads
+ * its rule (wholeModeOf). An unreadable inventory fails closed: its fix is named, and the run is refused,
+ * since the mode is then unknown. A readable inventory that lists the rule in audit never refuses.
  */
-async function modeOfRule({
-  deps,
-}: CommandContext): Promise<Mode | { error: string }> {
-  let inventory;
-  try {
-    inventory = await readInventory(
-      (path) => deps.fs.readFile(path),
-      await deps.root(),
-    );
-  } catch (cause) {
+async function modeOfRule({ deps }: CommandContext): Promise<Mode> {
+  const inventory = await readInventory(
+    (path) => deps.fs.readFile(path),
+    await deps.root(),
+  ).catch((cause: unknown) => {
     if (cause instanceof GuardrailError) {
-      return { error: cause.message };
+      throw new QueueError(cause.message);
     }
     throw cause;
-  }
+  });
   if (
     !inventory.guardrails.some(
       (guardrail) => guardrail.rule === FLOW_LIMITS_RULE,
@@ -51,9 +48,6 @@ export async function flowLimitsOutcome(
   context: CommandContext,
 ): Promise<FlowLimitsOutcome> {
   const mode = await modeOfRule(context);
-  if (typeof mode !== "string") {
-    return { mode: "audit", error: mode.error };
-  }
   const asOf = context.deps.clock.now();
   const reads = await limitReadsOf(context, asOf);
   if ("error" in reads) {

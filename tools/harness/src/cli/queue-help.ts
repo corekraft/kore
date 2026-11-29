@@ -128,12 +128,12 @@ export const lanesReadyHelp: CommandHelp = {
     {
       code: 0,
       meaning:
-        "the lane was listed, even when no item is ready; in audit (the default) this holds even when a flow limit is at or over its limit, and an unreadable guardrail inventory is named and read as audit",
+        "the lane was listed, even when no item is ready; in audit (the default) this holds even when a flow limit is at or over its limit",
     },
     {
       code: 1,
       meaning:
-        "refused: no lane given, a GitHub read failed or returned what the graph cannot use, the planner cannot build the graph from the issues, bd could not be read, or, in enforce, a flow limit is at or over its limit or cannot be read",
+        "refused: no lane given, a GitHub read failed or returned what the graph cannot use, the planner cannot build the graph from the issues, bd could not be read, the guardrail inventory cannot be read (it fails closed, as plan graph-check --all does), or, in enforce, a flow limit is at or over its limit or cannot be read",
     },
   ],
   effects: {

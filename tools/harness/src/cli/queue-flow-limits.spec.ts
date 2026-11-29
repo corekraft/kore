@@ -5,10 +5,11 @@ import {
   type FlowLimits,
   type PullRequestFacts,
 } from "../flow/index.js";
-import { GuardrailError, readInventory } from "../guardrail/index.js";
+import { GuardrailError, modeOf, readInventory } from "../guardrail/index.js";
 import { contextWith } from "./command-support.js";
 import { limitReadsOf } from "./flow-constraint-limit-reads.js";
 import { verificationProofs } from "./flow-constraint-proofs.js";
+import { QueueError } from "./queue-error.js";
 import { flowLimitsOutcome } from "./queue-flow-limits.js";
 
 // The flow limits lanes-ready reports (#2228). The readers, the flow figures and the inventory are each another
@@ -20,6 +21,7 @@ vi.mock("../flow/index.js", async (importOriginal) => ({
 vi.mock("../guardrail/index.js", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   readInventory: vi.fn(),
+  modeOf: vi.fn(),
 }));
 vi.mock("./flow-constraint-limit-reads.js", () => ({ limitReadsOf: vi.fn() }));
 vi.mock("./flow-constraint-proofs.js", () => ({ verificationProofs: vi.fn() }));
@@ -82,39 +84,44 @@ function contextOf() {
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(readInventory).mockResolvedValue(inventoryWith("audit"));
+  vi.mocked(modeOf).mockReturnValue("audit");
   vi.mocked(limitReadsOf).mockResolvedValue({ flags: FLAGS, pulls: PULLS });
   vi.mocked(verificationProofs).mockResolvedValue(PROOFS);
   vi.mocked(flowLimitsOf).mockReturnValue(LIMITS);
 });
 
 describe("queue flow limits: the mode the rule is in", () => {
-  it("reads audit for the flow-limits rule from the inventory", async () => {
+  it("reads the flow-limits rule's mode from the inventory, as plan graph-check --all does", async () => {
+    const inventory = inventoryWith("audit");
+    vi.mocked(readInventory).mockResolvedValue(inventory);
     const { context } = contextOf();
-    const outcome = await flowLimitsOutcome(context);
-    expect(outcome.mode).toBe("audit");
+    expect((await flowLimitsOutcome(context)).mode).toBe("audit");
+    expect(modeOf).toHaveBeenCalledWith(inventory, "flow-limits");
   });
 
   it("reads enforce when the inventory lists the rule as enforce", async () => {
-    vi.mocked(readInventory).mockResolvedValue(inventoryWith("enforce"));
+    const inventory = inventoryWith("enforce");
+    vi.mocked(readInventory).mockResolvedValue(inventory);
+    vi.mocked(modeOf).mockReturnValue("enforce");
     const { context } = contextOf();
     expect((await flowLimitsOutcome(context)).mode).toBe("enforce");
+    expect(modeOf).toHaveBeenCalledWith(inventory, "flow-limits");
   });
 
   it("reads audit when the inventory does not list the rule yet, as the whole-graph rule does", async () => {
     vi.mocked(readInventory).mockResolvedValue(inventoryWith());
     const { context } = contextOf();
     expect((await flowLimitsOutcome(context)).mode).toBe("audit");
+    expect(modeOf).not.toHaveBeenCalled();
   });
 
-  it("reads audit and names the inventory's fix in place of the figures, when the inventory cannot be read", async () => {
+  it("fails closed: names the inventory's fix and refuses, reading no figures, when the inventory cannot be read", async () => {
     const fix =
       ".claude/guardrails.yaml is missing. Restore it from git, then rerun.";
     vi.mocked(readInventory).mockRejectedValue(new GuardrailError(fix));
     const { context } = contextOf();
-    expect(await flowLimitsOutcome(context)).toEqual({
-      mode: "audit",
-      error: fix,
-    });
+    await expect(flowLimitsOutcome(context)).rejects.toThrow(QueueError);
+    await expect(flowLimitsOutcome(context)).rejects.toThrow(fix);
     expect(limitReadsOf).not.toHaveBeenCalled();
     expect(flowLimitsOf).not.toHaveBeenCalled();
   });
