@@ -21,13 +21,13 @@ the terms are in [`GLOSSARY.md`](../../GLOSSARY.md) (Testing). Tracking issue:
 
 ## Step 1: Foundations
 
-Next: #372's green nightly is recorded and ticked (run [43683521139](https://github.com/corekraft/kore/actions/runs/43683521139), recorded on #372 on 2026-11-15); #419 is closed without its red-run proof, so its item stays open; no agent work is owed. #373 is ticked: integration is a required check on main (#595 and the ruleset sync) and green main run [43652291997](https://github.com/corekraft/kore/actions/runs/43652291997) is recorded. Unit-run budget is 2 min (ADR 0106). No agent work is owed.
+Next: #372's green nightly is recorded and ticked (run [43683521139](https://github.com/corekraft/kore/actions/runs/43683521139), recorded on #372 on 2026-11-15); #419 is closed without its red-run proof, so its item stays open. #373 is ticked: integration is a required check on main (#595 and the ruleset sync) and green main run [43652291997](https://github.com/corekraft/kore/actions/runs/43652291997) is recorded. Unit-run budget is 2 min (ADR 0106). No agent work is owed.
 
 ### Work
 
 - [x] Rename the cluster suites to live tests (#372). #439 delivered the
-      rename; a green nightly run is still owed. The green nightly run
-      [43683521139](https://github.com/corekraft/kore/actions/runs/43683521139) is recorded on #372 (2026-11-15), which closed on 2026-11-16.
+      rename; the green nightly run it owed,
+      [43683521139](https://github.com/corekraft/kore/actions/runs/43683521139), is recorded on #372 (2026-11-15), which closed on 2026-11-16.
 - [x] Add the integration tier with one hook test moved into it (#418).
 - [x] Move the remaining script, hook and bundle tests to integration, and
       make the commit gate unit-only (#373).
