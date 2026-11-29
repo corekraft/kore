@@ -41,6 +41,14 @@ describe("the plan ranking-record help record", () => {
     }
   });
 
+  it("says the --ranking file is left unchanged and the ranking goes to the ranking path", () => {
+    const flag = rankingRecordHelp.flags.ranking;
+
+    expect(flag).toMatch(/writes docs\/domains\/ranking\.yaml/);
+    expect(flag).toMatch(/leaves this file unchanged/);
+    expect(flag).not.toMatch(/rewritten/);
+  });
+
   it("says the command writes the ranking file, posts nothing and records no ledger event", () => {
     expect(rankingRecordHelp.effects.kind).toBe("mutates");
     expect(rankingRecordHelp.effects.detail).toMatch(

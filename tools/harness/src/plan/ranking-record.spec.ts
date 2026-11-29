@@ -51,6 +51,19 @@ function classify(body: string) {
   return { kind: "free-text" as const };
 }
 
+/** The message of the error that `act` throws; a value that is not an Error is rethrown, and a call that does not throw fails. */
+function messageOf(act: () => unknown): string {
+  try {
+    act();
+  } catch (error) {
+    if (error instanceof Error) {
+      return error.message;
+    }
+    throw error;
+  }
+  throw new Error("expected the call to throw a refusal");
+}
+
 const RANKING: Ranking = {
   products: new Map([
     ["Rebuild the box", { value: 8, timeCriticality: "normal" }],
@@ -217,19 +230,16 @@ describe("applyReply: refusals name each problem and set nothing", () => {
   });
 
   it("names every problem at once", () => {
-    try {
+    const act = () =>
       applyReply(
         "- Signals: value 4, urgent\n- Nope: value 3, normal",
         RANKING,
       );
-      throw new Error("expected a refusal");
-    } catch (error) {
-      expect(error).toBeInstanceOf(RankingRecordError);
-      const message = (error as Error).message;
-      expect(message).toMatch(/Signals has value 4/);
-      expect(message).toMatch(/Nope is not on the ranking item/);
-      expect(message).toMatch(/nothing was written/);
-    }
+    expect(act).toThrow(RankingRecordError);
+    const message = messageOf(act);
+    expect(message).toMatch(/Signals has value 4/);
+    expect(message).toMatch(/Nope is not on the ranking item/);
+    expect(message).toMatch(/nothing was written/);
   });
 
   it.each([

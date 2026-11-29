@@ -263,10 +263,7 @@ describe("plan ranking-record: the owner's reply writes the ranking file", () =>
 
     await rankingRecordCommand.run(context);
 
-    const printed = JSON.parse(stdout.mock.calls.join("")) as {
-      action: string;
-      path: string;
-    };
+    const printed: unknown = JSON.parse(stdout.mock.calls.join(""));
     expect(printed).toEqual({
       issue: 1923,
       action: "written",

@@ -9,7 +9,7 @@ export const rankingRecordHelp: CommandHelp = {
     "Not before the owner has replied: with no reply the command writes nothing and says so. Not to post or change the ranking item: this command only reads the issue, and writes the ranking file in the checkout.",
   flags: {
     ranking:
-      "The ranking file the ranking item was posted from, in JSON-compatible YAML with a products map and a capabilities map. The reply sets values on the entries of this file, and the file is rewritten from them. A relative path is read from the working directory. Required.",
+      "The ranking file the ranking item was posted from, in JSON-compatible YAML with a products map and a capabilities map. The reply's values are applied to the entries of this file in memory; the command writes docs/domains/ranking.yaml in the checkout and leaves this file unchanged. A relative path is read from the working directory. Required.",
   },
   examples: [
     {

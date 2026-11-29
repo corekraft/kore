@@ -26,6 +26,11 @@ import { ownerLogin } from "./poll-helpers.js";
 import { ownerIssueOf, rankingOf, succeeded } from "./plan-ranking-ask.js";
 import { rankingRecordHelp } from "./plan-ranking-record-help.js";
 
+/** Whether a parsed JSON value is an object, so its fields can be read by name. */
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
 /** One comment's id, author login and body from its JSON line, or undefined when a field is missing. */
 function parseComment(line: string): RecordedComment | undefined {
   let value: unknown;
@@ -34,21 +39,21 @@ function parseComment(line: string): RecordedComment | undefined {
   } catch {
     return undefined;
   }
-  if (typeof value !== "object" || value === null) {
+  if (!isRecord(value)) {
     return undefined;
   }
-  const record = value as Record<string, unknown>;
-  const login = (record["user"] as Record<string, unknown> | undefined)?.[
-    "login"
-  ];
+  const id = value["id"];
+  const body = value["body"];
+  const user = value["user"];
+  const login = isRecord(user) ? user["login"] : undefined;
   if (
-    typeof record["id"] !== "number" ||
+    typeof id !== "number" ||
     typeof login !== "string" ||
-    typeof record["body"] !== "string"
+    typeof body !== "string"
   ) {
     return undefined;
   }
-  return { id: record["id"], login, body: record["body"] };
+  return { id, login, body };
 }
 
 /** The owner-items issue's comments, read with one read-only gh call; each is its id, its author's login and its body. */
