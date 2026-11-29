@@ -36,12 +36,17 @@ async function validateManifest(
   );
 }
 
+/** The options of a render. Offline renders without a cluster: no kubectl call at all. */
+export interface RenderOptions {
+  offline?: boolean;
+}
+
 async function renderChart(
   repository: Repository,
   runner: Runner,
   component: Component,
   target: string | undefined,
-): Promise<void> {
+): Promise<string> {
   const result = await runner.run(
     "helm",
     withAbsoluteChart(
@@ -64,17 +69,32 @@ async function renderChart(
       },
     );
   }
+  return result.stdout;
+}
+
+/** Validates a rendered chart with a client dry-run; the cluster-free render never calls this. */
+async function validateRendered(
+  runner: Runner,
+  rendered: string,
+): Promise<void> {
   await runner.run(
     "kubectl",
     ["apply", "--dry-run=client", "--validate=false", "--filename", "-"],
-    { capture: true, input: result.stdout },
+    { capture: true, input: rendered },
   );
 }
 
+/**
+ * Renders the platform's components. The default render validates each one with
+ * a kubectl client dry-run. The offline render makes no cluster call: it renders
+ * each chart the same way and skips the kubectl step, and skips a manifest
+ * component, which nothing but that step reads.
+ */
 export async function platformRender(
   repository: Repository,
   runner: Runner,
   outputDirectory?: string,
+  options: RenderOptions = {},
 ): Promise<void> {
   const target = outputDirectory
     ? absolute(repository, outputDirectory)
@@ -86,9 +106,14 @@ export async function platformRender(
   const composed = await composeSuborgDelivery(repository, runner);
   for (const component of orderedComponents(composed.catalog)) {
     if (component.kind === "manifest") {
-      await validateManifest(composed, runner, component);
+      if (!options.offline) {
+        await validateManifest(composed, runner, component);
+      }
     } else {
-      await renderChart(composed, runner, component, target);
+      const rendered = await renderChart(composed, runner, component, target);
+      if (!options.offline) {
+        await validateRendered(runner, rendered);
+      }
     }
   }
 }
