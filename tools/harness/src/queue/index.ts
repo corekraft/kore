@@ -21,9 +21,11 @@ export { FrontierError, readReadyIssues } from "./ready-search.js";
 export { TICKET_QUEUE_FLAG, ticketQueueOn } from "./flag.js";
 export {
   lanesReady,
+  readyOrder,
   type LanesReadyInput,
   type ReadyItem,
 } from "./lanes-ready.js";
+export { topProductOf } from "./priority.js";
 export {
   UNBLOCKING_ADVICE,
   flowLimitLines,

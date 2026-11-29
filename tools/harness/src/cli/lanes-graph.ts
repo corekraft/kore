@@ -1,7 +1,7 @@
 // `lanes sync`'s graph report (#2202): the whole open graph, checked the way `plan graph-check --all`
 // checks it, and printed after every sync pass. It is report-only. A check that cannot run, and any
 // finding it makes, is reported here and never changes the sync's exit code: the sync's job is placement.
-import type { Finding } from "../plan/index.js";
+import type { Finding, IssueInput } from "../plan/index.js";
 import { CommandError, type CommandContext } from "../runtime/index.js";
 import { wholeGraphOf } from "./plan-graph-check.js";
 import { issuesOf } from "./plan-graph-check-source.js";
@@ -25,14 +25,39 @@ export interface GraphFailure {
 export type GraphReport = GraphSummary | GraphFailure;
 
 /**
- * Reads the whole open graph and checks it, once. An expected failure (a read GitHub refused, or issues
- * that build no graph) comes back as the reason; anything else is a bug and propagates.
+ * The whole open graph, read once per pass (#2234): its issues, or the reason GitHub refused the read. Each
+ * issue is one GitHub call, so a pass shares this one read between its next-lead line and its graph report.
+ */
+export type OpenGraph =
+  { readonly issues: readonly IssueInput[] } | GraphFailure;
+
+/** Reads the whole open graph through the source `plan graph-check --all` reads; a refused read comes back as its reason. */
+export async function openGraphOf(context: CommandContext): Promise<OpenGraph> {
+  try {
+    return { issues: await issuesOf(context, { kind: "open" }) };
+  } catch (error) {
+    if (error instanceof CommandError) {
+      return { error: error.message };
+    }
+    throw error;
+  }
+}
+
+/**
+ * Checks the whole open graph, once: the one a pass already read (`open`), or one read here. An expected
+ * failure (a read GitHub refused, or issues that build no graph) comes back as the reason; anything else is
+ * a bug and propagates.
  */
 export async function graphReportOf(
   context: CommandContext,
+  open?: OpenGraph,
 ): Promise<GraphReport> {
   try {
-    const report = wholeGraphOf(await issuesOf(context, { kind: "open" }));
+    const read = open ?? (await openGraphOf(context));
+    if ("error" in read) {
+      return read;
+    }
+    const report = wholeGraphOf(read.issues);
     const found = [...report.cycles, ...report.findings];
     return {
       findings: found.length,
