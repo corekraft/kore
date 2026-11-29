@@ -39,6 +39,7 @@ describe("buildWorkGraph on #2115 and its dependents", () => {
       product: undefined,
       files: [],
       ownerAction: true,
+      spec: false,
     });
   });
 
