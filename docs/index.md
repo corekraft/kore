@@ -12,6 +12,10 @@ repository root; `mise run kb-check` keeps this list complete.
   command. Read before running or changing a command.
 - [`GLOSSARY.md`](../GLOSSARY.md) — the canonical terms for the delivery loop,
   agent roles and self-improvement. Read before naming a domain, role or idea.
+- [`docs/domains/context-map.md`](domains/context-map.md) — the domains and
+  cross-domain products with their slugs and open items, the dormant domains,
+  who asks whom for capabilities, shared terms and homonyms, and the files the
+  platform owner holds. Read right after AGENTS.md, before a domain's charter.
 - [`docs/vision.md`](vision.md) — where Kore is going: a multi-tenant
   business and developer platform of organizations, sub-organizations, and
   services on their own domains, with static frontends, autoscaled backends for
