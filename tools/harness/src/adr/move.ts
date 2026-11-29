@@ -29,8 +29,10 @@ export interface MoveReport {
 }
 
 const SLUG = /^[a-z][a-z0-9-]*$/;
-const RECOVER =
-  "Discard the partial move with git restore --staged --worktree docs and git clean -fd docs/domains, then rerun from fresh main.";
+/** The recovery for a partial move: discard what it did, then run it again from fresh main; a rerun over the partial tree does not finish it. */
+function recover(slug: string): string {
+  return `Discard the partial move with git restore --staged --worktree docs and git clean -fd ${DOMAINS}/${slug}, then rerun from fresh main.`;
+}
 const NOT_A_CHECKOUT =
   "Run it from a kore checkout with git on PATH, then rerun.";
 
@@ -60,14 +62,13 @@ async function writePlanned(
   deps: MoveDeps,
   root: string,
   write: MarkdownFile,
+  fix: string,
 ): Promise<void> {
   try {
     await deps.fs.writeFile(`${root}/${write.path}`, write.text);
   } catch (error) {
     const cause = error instanceof Error ? error.message : String(error);
-    throw new AdrError(
-      `${write.path} could not be written: ${cause}. ${RECOVER}`,
-    );
+    throw new AdrError(`${write.path} could not be written: ${cause}. ${fix}`);
   }
 }
 
@@ -137,6 +138,12 @@ async function readMarkdown(
  * main ref, or the plan refuses (an unclassified ADR, platform). Otherwise runs
  * a `git mv` for each planned move, then writes and stages each planned file; with dryRun it
  * only reports them. A second run on a moved tree changes nothing.
+ *
+ * A partial failure (a mkdir, git mv, write or git add that fails) leaves the
+ * moves and writes made so far in place, and the error names the RECOVER
+ * commands: discard them with git restore and git clean on the domain's folder,
+ * then rerun from fresh main. A rerun over the partial tree does not finish the
+ * rebase of links, so the resume is the discard and the rerun, never in place.
  */
 export async function moveDomain(
   deps: MoveDeps,
@@ -155,17 +162,18 @@ export async function moveDomain(
   const markdown = await readMarkdown(deps, root);
   const plan = planMove({ slug, list, adrs, markdown });
   if (!options.dryRun) {
+    const fix = recover(slug);
     for (const move of plan.moves) {
       const folder = `${root}/${posix.dirname(move.to)}`;
-      await run(deps, root, "mkdir", ["-p", folder], RECOVER);
-      await run(deps, root, "git", ["mv", "--", move.from, move.to], RECOVER);
+      await run(deps, root, "mkdir", ["-p", folder], fix);
+      await run(deps, root, "git", ["mv", "--", move.from, move.to], fix);
     }
     for (const write of plan.writes) {
-      await writePlanned(deps, root, write);
+      await writePlanned(deps, root, write, fix);
     }
     if (plan.writes.length > 0) {
       const paths = plan.writes.map((write) => write.path);
-      await run(deps, root, "git", ["add", "--", ...paths], RECOVER);
+      await run(deps, root, "git", ["add", "--", ...paths], fix);
     }
   }
   return {
