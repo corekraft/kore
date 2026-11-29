@@ -7,9 +7,11 @@ import {
 } from "./constraint-shares.js";
 import {
   flowLimitsOf,
+  wipGroupsOf,
   type FlagFacts,
   type FlowLimits,
   type PullRequestFacts,
+  type WipGroups,
 } from "./flow-limits.js";
 import type { Span } from "./intervals.js";
 import { ownerDecisionWaits } from "./owner-decision-wait.js";
@@ -42,6 +44,8 @@ export interface Constraint {
   largest: WaitRow | null;
   /** The WIP per stage against its flow limit, as of the as-of time (plan 18, Flow limits). */
   limits: FlowLimits;
+  /** The open pull requests per product, and per shape stage of ADR 0192, as of the as-of time (plan 18, Flow limits; #2171). */
+  wip: WipGroups;
   /** The send-backs per merged change over the window (plan 18, send-back share). */
   sendBacksPerMergedChange: ConstraintShares["sendBacksPerMergedChange"];
   /** The load by live-session count over the window, against the trailing days (plan 18, host load). */
@@ -161,6 +165,7 @@ export function constraintOf(input: ConstraintInput): Constraint {
     ),
   ];
   const limits = flowLimitsOf({ asOf, pulls, flags, proofs });
+  const wip = wipGroupsOf({ asOf, pulls });
   const shares = constraintSharesOf(events, window, asOf, cost);
   return {
     asOf,
@@ -168,6 +173,7 @@ export function constraintOf(input: ConstraintInput): Constraint {
     rows,
     largest: largestOf(rows),
     limits,
+    wip,
     ...shares,
     prWait: pr,
   };
