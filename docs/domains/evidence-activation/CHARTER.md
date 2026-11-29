@@ -1,0 +1,285 @@
+---
+status: active
+summary: Evidence and activation decides when a flag may turn on and records why. It holds the proof a flag is turned on from, clearances and their provenance, the activation window for app flags, and flag governance from the manifest to retirement. It never builds the capability a flag guards, and never writes an idea's outcome.
+last-verified: 2026-11-29
+owns:
+  [
+    "docs/domains/evidence-activation/**",
+    "infra/catalog/flags.yaml",
+    "infra/catalog/schemas/flags.schema.json",
+    "tools/harness/src/flag/**",
+    "tools/harness/src/proof/**",
+    "tools/harness/src/cli/flag-*",
+    "tools/harness/src/cli/proof-*",
+    "tools/harness/src/testing/flag-support.ts",
+    "tools/harness/integration/flag*",
+    "tools/kore/src/config/flag-*",
+    "tools/kore/integration/config/flag-manifest.spec.ts",
+    "tools/kore/src/platform/evidence-reader*",
+    "tools/*/integration/contracts/evidence-activation/**",
+  ]
+---
+
+# Evidence and activation
+
+Every capability ships dark behind a flag, and something has to say when that
+flag may turn on. Evidence and activation is that domain. It reads recorded
+proof, decides whether it covers a flag in a named environment, and records the
+activation. For an app flag, it collects the evidence itself. It also governs
+the flags: which ones exist, where each applies, what each requires, and when
+one has soaked long enough to retire.
+
+Read [`AGENTS.md`](../../../AGENTS.md), then the
+[context map](../context-map.md), then this charter, then this domain's
+[glossary](GLOSSARY.md) and [capabilities](CAPABILITIES.md)
+([ADR 0193](../../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md)).
+
+## What it offers
+
+- **A flag turns on only from recorded proof for its environment** (capability
+  `flag-activation-gate`). `harness flag activate` turns a platform flag on in
+  one named environment from a confirmed verification outcome for that flag and
+  environment, and records `flag.activated`. The proof is a live run, or an
+  owner waiver backed by the owner's comment. It refuses a flag whose required
+  flag is off there. Decided by
+  [ADR 0077](../../decisions/0077-live-proof-gates-activation-not-merge.md) and
+  [ADR 0127](../../decisions/0127-an-owner-waiver-recorded-in-an-outcome-counts-as-proof-for-a-flag.md).
+- **Every flag on without proof is reported** (capability `flag-proof-audit`).
+  `harness flag audit` lists each flag that is on with no proof, and each flag
+  that rests on a waiver apart from a live run. `harness flag progress` shows
+  how far one environment is from every applicable flag on, and which flag to
+  prove next. The vps-limited audit and its guardrail request are #1493.
+- **One recorded clearance turns a flag on in every non-local environment**
+  (capability `proof-clearance`). A clearance rests on runtime proof with its
+  provenance, and evidence freshness says whether old proof still fits a
+  candidate. Decided by
+  [ADR 0188](../../decisions/0188-local-proof-clears-a-flag-for-every-non-local-environment.md),
+  as [ADR 0194](../../decisions/0194-live-proofs-run-on-kore-vps-top-outcomes-first.md)
+  refines it: a kore-vps proof clears non-local environments, and `local` keeps
+  its own recorded local run. Built by #1989, #2022 and #2233.
+- **A flag is rehearsed at its head before it takes a kore-vps proof slot**
+  (capability `vps-proof-slots`). `harness proof rehearse` and
+  `harness proof slots` (ADR 0194).
+- **The platform turns an app flag on from an activation window over its own
+  evidence** (capability `app-flag-activation`). It reads the evidence set,
+  decides the window's verdict, and writes the app flag outcome bound to the
+  signed digest. Only on `confirmed` does it change the flag's state, as a git
+  change the judge merges. Decided by ADR 0077's refinement of 2026-11-23. The
+  window's rules are in
+  [ADR 0174](../../decisions/0174-the-platform-turns-an-app-flag-on-from-evidence-it-collected-itself.md)
+  and who acts in
+  [ADR 0173](../../decisions/0173-the-platform-turns-an-app-flag-on-under-a-controlled-rollout.md),
+  both `proposed` (#2560, #2270). The building blocks are built (#1515, #1517,
+  #1518, #1520, #1522). The command is #1524, behind the `app-delivery` flag.
+- **Flag governance.** The flag manifest
+  ([ADR 0148](../../decisions/0148-a-flag-manifest-declares-each-flags-kind-environments-and-prerequisites.md))
+  and retirement after a flag soak
+  ([ADR 0149](../../decisions/0149-a-feature-flag-retires-after-it-soaks-on-in-every-environment-it-applies-to.md),
+  `harness flag retire`) are built. Both ADRs are `proposed`, so these are not
+  yet capabilities. #2559 decides them.
+
+## Activation, by environment
+
+Activation is reported for each environment apart, since a proof in one never
+activates a flag in another (ADR 0194, Consequences).
+
+- **local** (the k3d overlay): 1 of 1 environment flag and 17 of 48 feature
+  flags are on, 15 of them from a live run. Three harness flags are on under an
+  owner waiver. `app-delivery` is off. Source:
+  `harness flag progress --environment local` and `harness flag audit`,
+  2026-11-29.
+- **kore-vps** (the `vps` overlay): no flag is on (0 of 4 environment flags,
+  0 of 50 feature flags). #1504 turns them on one per run, in prerequisite
+  order. The first proof through the kore-vps path is #2233.
+
+## What it does not offer
+
+- **Turning an app flag off by itself after a regression.** This domain does
+  not offer it today. After activation a regression only alerts, notify-only
+  ([ADR 0114](../../decisions/0114-give-the-platform-organization-default-dashboards-notify-only-alerts-and-default-retention.md)).
+  An automatic turn-off is an enforcing guardrail, so it would come as a filed
+  capability request through a guardrail request
+  ([ADR 0080](../../decisions/0080-guardrails-change-freely-activate-with-approval.md)).
+- **An owner waiver as proof in a production environment.** This domain does
+  not offer it today: `flag progress` and `flag activate` refuse it on vps, as
+  [ADR 0147](../../decisions/0147-vps-v1-is-every-applicable-flag-proven-live-one-per-run-from-release-locks.md)
+  (`proposed`, platform-wide) says. A waiver for vps would come as a filed
+  capability request whose decision revisits that ADR.
+- **An in-cluster activation controller.** This domain does not offer one
+  today. A command run by the delivery loop writes the change and the judge
+  merges it (ADR 0174, `proposed`). A controller would come as a filed
+  capability request.
+- **Evidence from series an app pushes.** This domain does not offer it. An app
+  flag's evidence is only what the platform produces (ADR 0077, refinement of
+  2026-11-23).
+- **An app's read-only view of its own outcomes.** This domain does not offer it
+  today. #1566's spike chooses its form, and its draft ADR 0200 is with the
+  owner.
+- **Retiring an environment or harness flag.** This domain does not offer it
+  today. ADR 0149 makes only feature flags eligible.
+
+## Next to other domains
+
+- **App flags** holds an app's flag state in git and delivers it into the pod.
+  This domain decides when the state turns on and writes the change (#1524).
+  App flags never changes a state by itself. #1524 waits on App flags' #1571.
+- **Signals and alerts** owns the one notify-only alert path. A failed or
+  inconclusive window reaches the owner through it (#1530). The part that raises
+  an alert from an event that is not a series is Signals and alerts' #2544.
+- **Telemetry** (dormant) produces the series an activation window reads. The
+  recording rules in `infra/observability/` and the agentgateway request series
+  (#2145) are Telemetry's. This domain reads them through its evidence reader
+  and owns none of them.
+- **Factory delivery loop** owns ideas and their outcomes (ADR 0079), the
+  `harness outcome` tool that writes them, goal check (ADR 0189, #2023), the
+  stage ledger, and the release gate and evidence freshness roles under
+  `.claude/factory/`. This domain owns what a verification outcome proves: the
+  sources a flag's proof may carry and how `findProof` reads them. It also owns
+  the clearance those roles produce and `flag activate` accepts.
+- **Platform releases** owns which chart lock a proof may run on (ADR 0138).
+  `flag activate` enforces it when it reads the lock a proof recorded.
+- **Admission policy** (dormant) owns constraint promotion, which reads recorded
+  evidence. This domain owns the evidence, not the promotion.
+- **Local environment** (dormant) brings up the local overlay. What a local
+  proof clears is this domain's.
+- **Each domain activates its own flags** through `flag activate`, for example
+  Platform releases' sizing flags (#2527). A cross-domain product owns its
+  end-to-end activation (ADR 0190). This domain owns the gate, not their
+  activations.
+- **Change evidence is not this domain's.** The evidence a pull request carries
+  for its head ([ADR 0195](../../decisions/0195-every-pull-request-carries-evidence-tied-to-its-head-commit.md),
+  `harness pr evidence`) is platform-wide. This domain's evidence is the proof
+  behind an activation.
+
+## Invariants
+
+- **Only `harness flag activate` turns a platform flag on,** after a recorded
+  verification outcome for that flag and environment
+  ([AGENTS.md](../../../AGENTS.md#platform), It just works;
+  [ADR 0077](../../decisions/0077-live-proof-gates-activation-not-merge.md#decision)).
+- **A waiver is a source, not a result.** An owner waiver is recorded with the
+  URL of the owner's comment and never claims a live run. A live run found for
+  the same flag and environment is preferred, and `flag audit` keeps every
+  waiver in view
+  ([ADR 0127](../../decisions/0127-an-owner-waiver-recorded-in-an-outcome-counts-as-proof-for-a-flag.md#decision)).
+- **A cluster-facing `no-behaviour-change` is never activated.** It has no flag,
+  so it needs a live run before merge, and a waiver never reaches it
+  ([AGENTS.md](../../../AGENTS.md#platform), It just works;
+  [ADR 0127](../../decisions/0127-an-owner-waiver-recorded-in-an-outcome-counts-as-proof-for-a-flag.md#decision)).
+- **Proof is runtime evidence.** A clearance needs evidence that the flag was
+  active and its flagged behaviour worked at run time. A design, a plan or CI
+  status alone is not proof, and evidence freshness never grants a clearance
+  ([ADR 0188](../../decisions/0188-local-proof-clears-a-flag-for-every-non-local-environment.md#decision)).
+- **Each environment is activated apart.** A kore-vps proof clears non-local
+  environments only. A flag turns on in `local` only after its own recorded
+  local run, never one on the agents' host
+  ([ADR 0194](../../decisions/0194-live-proofs-run-on-kore-vps-top-outcomes-first.md#consequences)).
+- **Live proofs run on kore-vps, after a passing rehearsal.** Nothing runs live
+  on the agents' host, and no flag takes a proof slot without a passing
+  rehearsal at the same head commit
+  ([ADR 0194](../../decisions/0194-live-proofs-run-on-kore-vps-top-outcomes-first.md#decision)).
+- **An app flag is proven by platform evidence.** Its proof is a
+  `platform-window` outcome over series the platform produces, never series the
+  app pushes. `live-run` and `owner-waiver` stay valid
+  ([ADR 0077](../../decisions/0077-live-proof-gates-activation-not-merge.md#refinement-2026-11-23-an-app-flag-is-proven-by-platform-evidence),
+  refinement of 2026-11-23).
+- **Records are append-only.** Recorded outcomes and the stage ledger are
+  written only through their owning tool, never by hand
+  ([AGENTS.md](../../../AGENTS.md#safety), Destruction requires consent;
+  [ADR 0127](../../decisions/0127-an-owner-waiver-recorded-in-an-outcome-counts-as-proof-for-a-flag.md#decision),
+  Expand-contract).
+- **An audit starts in audit mode.** The flag audit warns, and enforcing it
+  waits for an approved guardrail request
+  ([AGENTS.md](../../../AGENTS.md#platform), Audit before enforce;
+  [ADR 0080](../../decisions/0080-guardrails-change-freely-activate-with-approval.md)).
+- **Reading never mutates.** `flag audit`, `flag progress`, `proof rehearse` and
+  `proof slots` change nothing. `flag activate` names the environment it
+  mutates ([AGENTS.md](../../../AGENTS.md#safety), Read-only by default,
+  explicit to mutate).
+- **An outcome issue closes on recorded proof.** Activation work uses `Refs`
+  until its green run is recorded
+  ([AGENTS.md](../../../AGENTS.md#changes), Refs until green;
+  [ADR 0097](../../decisions/0097-an-outcome-issue-closes-on-recorded-proof-not-on-merge.md)).
+
+## Owned code
+
+The `owns:` globs above are the claim; the ownership check reads them.
+
+- `infra/catalog/flags.yaml` and its schema: the flag manifest (ADR 0148).
+- `tools/harness/src/flag/**` and the `flag-*` commands in
+  `tools/harness/src/cli/`: activation, the audit, progress, proof lookup
+  (`findProof`), the app flag window's verdict, record and store, and
+  retirement. The flag test support and the `flag*` integration specs go with
+  them.
+- `tools/harness/src/proof/**` and the `proof-*` commands: proof rehearsal and
+  proof slots.
+- `tools/kore/src/config/flag-*` and its integration spec: the manifest's
+  validation in the kore CLI.
+- `tools/kore/src/platform/evidence-reader*`: the Prometheus reader an
+  activation window uses.
+- `tools/*/integration/contracts/evidence-activation/**`: the contract tests this
+  domain writes as a requester
+  ([ADR 0192](../../decisions/0192-work-is-shaped-as-decision-contract-flagged-implementation-live-proof-and-activation.md)).
+- Not claimed:
+  - `tools/harness/src/outcome/**` and `tools/harness/src/cli/outcome-*`: the
+    idea and outcome records (ADR 0079) are Factory's.
+  - `tools/harness/src/evidence/**`: change evidence (ADR 0195).
+  - `tools/harness/src/capability/**` and `flow/proof-activation*`: the ladder
+    and flow measures, which read this domain's records.
+  - `tools/kore/src/config/features.ts`: hands each flag to the charts and is
+    the catalog engine's.
+  - `tools/kore/src/config/provider-flag-errors*`: provider facts, not flag
+    edges (ADR 0148).
+  - The harness flags' own guards across `tools/harness/src/`: each belongs to
+    the tooling it guards.
+  - `infra/app-outcomes/`: the app flag outcome store, with no tracked file yet.
+    The change that writes the first one adds its glob here.
+
+## Capability requests
+
+Evidence and activation files requests against:
+
+- **App flags:** #1571, the per-app flag state that #1524 changes. This corrects
+  the context map's row, which names #1524 itself.
+- **Signals and alerts:** #2544, raising an alert from an event that is not a
+  series, for #1530.
+- **Telemetry:** the evidence set's series. The request series come with #2145
+  and the agentgateway data-plane flags, so nothing new is filed.
+
+Filed while drafting this charter, both against this domain:
+
+- #2559: accept ADRs 0148 and 0149, so the flag manifest and retirement become
+  capabilities.
+- #2560: accept ADR 0174, so the activation window's rules can be invariants.
+
+Requests filed against this domain come from Ship an app from push to flag-on
+(#1534), App flags (the state change), and every domain and cross-domain
+product that turns a flag on.
+
+## Open questions
+
+- **The flag soak length.** It is configured as 14 days, the length ADR 0149
+  proposes, and is still the owner's to set (#2559).
+- **A flag turned off by hand leaves no ledger event,** so retirement fails
+  closed on any revert. #2413 (Factory delivery loop) adds a flag-off ledger
+  kind, and #2514 decides its facts.
+- **Enforcing the vps flag audit** waits on the owner's approval of #1493's
+  guardrail request.
+
+## Decisions
+
+This domain's ADRs, from
+[`docs/decisions/classification.yaml`](../../decisions/classification.yaml):
+[ADR 0127](../../decisions/0127-an-owner-waiver-recorded-in-an-outcome-counts-as-proof-for-a-flag.md)
+(accepted),
+[ADR 0148](../../decisions/0148-a-flag-manifest-declares-each-flags-kind-environments-and-prerequisites.md)
+(`proposed`),
+[ADR 0149](../../decisions/0149-a-feature-flag-retires-after-it-soaks-on-in-every-environment-it-applies-to.md)
+(`proposed`),
+[ADR 0173](../../decisions/0173-the-platform-turns-an-app-flag-on-under-a-controlled-rollout.md)
+(`proposed`),
+[ADR 0174](../../decisions/0174-the-platform-turns-an-app-flag-on-from-evidence-it-collected-itself.md)
+(`proposed`) and
+[ADR 0188](../../decisions/0188-local-proof-clears-a-flag-for-every-non-local-environment.md)
+(accepted). They move into `decisions/` here with #2430. ADRs 0077, 0147 and
+0194, which this domain reads, are platform-wide and stay at the root.
