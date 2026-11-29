@@ -180,8 +180,10 @@ items.
 - **Secrets** owns the per-suborg store's contract: its name, the namespace
   it serves and the source it reads (ADR 0183, `proposed`). This domain
   composes the store and its source namespace, and owns the RBAC that lets
-  Crossplane manage them (`secret-store-rbac.yaml`). The store's specs are
-  Secrets'.
+  Crossplane manage them (`secret-store-rbac.yaml`). It also owns the suborg
+  name rules, including the 51-character cap that holds while the store is on
+  (ADR 0183; `organization-records-secret-store.spec.ts`). The store's specs
+  are Secrets'.
 - **Name serving** owns the suborg ListenerSet's RBAC
   (`suborg-listener-set-rbac.yaml`) and its render spec, the default host rule
   and the hostname constraint. This domain's Organization composition renders
