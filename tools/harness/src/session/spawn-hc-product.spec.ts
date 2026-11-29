@@ -6,13 +6,14 @@ import {
   fakeRegistry,
   type FakeDeps,
 } from "./deps-support.js";
+import { buildBrief, type ProductBrief } from "./brief.js";
 import type { Admitted } from "./spawn-hc-admit.js";
 import { briefOperand } from "./spawn-hc-brief.js";
 import { startSession } from "./spawn-hc-start.js";
-import type { ProductBrief } from "./brief.js";
 
-// What reaches an on-demand role's brief: the product documents spawn looked up, or the reason none can be named
-// (plan 18 Step 6, #2352). The lookup itself is in spawn-product.spec.ts; this spec checks the brief it sends.
+// What startSession hands the brief builder: the product an on-demand role's spawn looked up, or none (plan 18
+// Step 6, #2352). The rendered text is brief.spec and brief-product.spec's to check; this spec checks the hand-off.
+vi.mock("./brief.js");
 vi.mock("./spawn-hc-brief.js");
 vi.mock("./spawn-record.js");
 
@@ -21,6 +22,8 @@ const PRODUCT: ProductBrief = {
   product: "backup",
   files: ["docs/domains/backup/CHARTER.md"],
 };
+
+const BRIEF = "Decide the question.\n\nThe built brief text.";
 
 let deps: FakeDeps;
 let terminals: FakeTerminals;
@@ -31,6 +34,7 @@ beforeEach(async () => {
   deps = fakeDeps();
   terminals = new FakeTerminals();
   await terminals.run({ argv: ["bash"], cwd: "/w" });
+  vi.mocked(buildBrief).mockReturnValue(BRIEF);
   vi.mocked(briefOperand).mockResolvedValue("Read the rules.");
   admitted = {
     requested: {
@@ -55,32 +59,43 @@ beforeEach(async () => {
   };
 });
 
-/** The brief startSession handed the exec wrapper: the operand that briefOperand was given. */
-function briefSent(): string {
-  const call = vi.mocked(briefOperand).mock.calls[0];
+/** The input startSession gave the brief builder on its one call. */
+function briefInput() {
+  const call = vi.mocked(buildBrief).mock.calls[0];
   if (call === undefined) {
-    throw new Error("briefOperand was not called");
+    throw new Error("buildBrief was not called");
   }
-  return call[3];
+  return call[0];
 }
 
-describe("startSession names the product documents in an on-demand role's brief", () => {
-  it("names the product and its domain documents, when the spawn carries a product", async () => {
+describe("startSession gives the brief builder the spawn's product", () => {
+  it("passes the product, with the task, name and role, when the spawn carries one", async () => {
     await startSession(deps, admitted, PRODUCT);
-    expect(briefSent()).toContain(
-      "Product: backup. Read its domain documents before you start:\n- docs/domains/backup/CHARTER.md",
-    );
+    expect(buildBrief).toHaveBeenCalledExactlyOnceWith({
+      task: "Decide the question.",
+      name: "backup-judge",
+      role: "judge",
+      product: PRODUCT,
+    });
   });
 
-  it("names no product when the spawn carries none", async () => {
+  it("passes no product when the spawn carries none", async () => {
     await startSession(deps, admitted);
-    expect(briefSent()).not.toContain("Product");
+    expect(briefInput()).not.toHaveProperty("product");
   });
 
-  it("says the labels could not be read, when the spawn's product is unread", async () => {
+  it("passes an unread product through, so the brief can say the labels were not read", async () => {
     await startSession(deps, admitted, { kind: "unread" });
-    expect(briefSent()).toContain(
-      "GitHub could not say which product this item belongs to",
+    expect(briefInput()).toHaveProperty("product", { kind: "unread" });
+  });
+
+  it("sends the brief the builder returned to the exec wrapper", async () => {
+    await startSession(deps, admitted, PRODUCT);
+    expect(briefOperand).toHaveBeenCalledWith(
+      deps.fs,
+      "/main",
+      "backup-judge",
+      BRIEF,
     );
   });
 });
