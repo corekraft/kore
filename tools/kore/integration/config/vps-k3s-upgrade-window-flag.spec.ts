@@ -60,6 +60,7 @@ const TODAYS_TASKS = [
   "Look for the controller's kubeconfig",
   "Look for the registry's TLS Secret on the cluster",
   "Note whether the registry is deployed yet",
+  "Say the controller's kubeconfig is missing",
   "Say the registry is not deployed yet",
   "Read the registry's public CA from the cluster",
   "Refuse a registry CA that is not a bare certificate",
