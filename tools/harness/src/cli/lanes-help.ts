@@ -6,7 +6,7 @@ export const syncHelp: CommandHelp = {
     "Mirrors GitHub's open issues and pull requests into bd for the plan 18 lanes: creates the items bd lacks, adds the blocks edges that are missing, and closes the bd items whose GitHub issue or PR has closed. It only adds and closes; it never reopens, deletes, reprioritises or relabels an item.",
   when: "Before applying a sync, run it with --dry-run to read the bd writes it would make; run it without --dry-run once they look right.",
   whenNot:
-    "To see what is ready to work on, use the queue commands. Do not run it against a bd database you have not checked with bd where.",
+    "To see what is ready to work on, use the queue commands. It syncs the database bd where names for this checkout; to sync another, point BEADS_DIR at it first.",
   flags: {
     "dry-run":
       "Prints the bd writes the sync would make, one line each, and sends nothing to bd. With --json, prints the same writes as one JSON array instead of lines.",
@@ -36,7 +36,7 @@ export const syncHelp: CommandHelp = {
     {
       code: 1,
       meaning:
-        "a GitHub or bd read failed, or a bd write failed: stderr names the item and bd's error. The writes before it stay applied, and a rerun is safe because sync only adds and closes",
+        "bd where named no database, a GitHub or bd read failed, or a bd write failed: stderr names the database, the item and bd's error. The writes before it stay applied, and a rerun is safe because sync only adds and closes",
     },
     {
       code: 2,
@@ -46,7 +46,7 @@ export const syncHelp: CommandHelp = {
   effects: {
     kind: "mutates",
     detail:
-      "without --dry-run, creates items, adds blocks edges and closes items in the bd database through bd, in the checkout, one write at a time; with --dry-run it reads GitHub and bd and writes nothing",
+      "resolves the bd database once with bd where in the checkout, names it before the first write (as a JSON object on stderr under --json), and passes it to every bd call with --db. Without --dry-run, creates items, adds blocks edges and closes items in that database, one write at a time; with --dry-run it reads GitHub and bd and writes nothing",
   },
   seeAlso: [],
 };

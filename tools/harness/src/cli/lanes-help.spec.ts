@@ -13,6 +13,11 @@ describe("the help of lanes sync", () => {
     );
   });
 
+  it("says the bd database is resolved once with bd where and named before any write", () => {
+    expect(syncHelp.effects.detail).toMatch(/bd where/);
+    expect(syncHelp.effects.detail).toMatch(/names it before the first write/);
+  });
+
   it("says the command mutates bd unless it is a dry run", () => {
     expect(syncHelp.effects.kind).toBe("mutates");
     expect(syncHelp.effects.detail).toMatch(/with --dry-run it reads/);

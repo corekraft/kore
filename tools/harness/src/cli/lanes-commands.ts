@@ -4,6 +4,7 @@ import {
   describeWrite,
   planSync,
   readLanesInput,
+  resolveBdDatabase,
   type BdWrite,
 } from "../lanes/index.js";
 import type { Command, CommandContext } from "../runtime/index.js";
@@ -26,15 +27,27 @@ function printWrites({ deps, json }: CommandContext, writes: BdWrite[]): void {
   }
 }
 
+/** Names the bd database the run reads and writes; under --json as one JSON object on stderr, so stdout stays one JSON array. */
+function printDatabase({ deps, json }: CommandContext, database: string): void {
+  if (json) {
+    deps.stderr(`${JSON.stringify({ database })}\n`);
+    return;
+  }
+  deps.stdout(`bd database: ${database}\n`);
+}
+
 async function runSync(context: CommandContext): Promise<number> {
   const { deps, json } = context;
   const root = await deps.root();
-  const writes = planSync(await readLanesInput(deps.runner, root));
+  // Resolved once and passed on every bd call, so no read or write lands in a database bd found on its own.
+  const database = await resolveBdDatabase(deps.runner, root);
+  printDatabase(context, database);
+  const writes = planSync(await readLanesInput(deps.runner, root, database));
   if (context.options["dry-run"] === true) {
     printWrites(context, writes);
     return 0;
   }
-  await applyWrites(deps.runner, root, writes, (write) => {
+  await applyWrites(deps.runner, root, database, writes, (write) => {
     if (!json) {
       deps.stdout(`${describeWrite(write)}\n`);
     }

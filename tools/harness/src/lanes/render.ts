@@ -2,7 +2,6 @@
 // prints and what a failed write names. Pure, so the dry run and the applied
 // run print the same lines.
 
-import { LanesError } from "./lanes-error.js";
 import type { BdWrite } from "./plan.js";
 
 export function describeWrite(write: BdWrite): string {
@@ -14,6 +13,6 @@ export function describeWrite(write: BdWrite): string {
     case "close":
       return `close ${write.id} (${write.reason})`;
     default:
-      throw new LanesError(`unknown planned write: ${JSON.stringify(write)}`);
+      throw new Error(`unknown planned write: ${JSON.stringify(write)}`);
   }
 }

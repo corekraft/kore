@@ -1,6 +1,6 @@
 // `lanes sync`'s reader: reads GitHub (issues, PRs and each open issue's
-// blocked-by edges) and bd (items and their blocks edges) through the injected
-// runner, and returns the planner's input. Every read is checked. A failed or
+// blocked-by edges) and the named bd database (items and their blocks edges)
+// through the injected runner, and returns the planner's input. Every read is checked. A failed or
 // unreadable read stops the sync, because an empty read would make it create
 // items bd already has, or close the wrong ones.
 
@@ -15,21 +15,35 @@ const BLOCKER_READS = 8;
 
 type Row = Record<string, unknown>;
 
-/** Runs one read in the checkout's root; a non-zero exit is a LanesError naming the call and its fix. */
+/** Runs one gh read in the checkout's root; a non-zero exit is a LanesError naming the call and its fix. */
 async function read(
   runner: Runner,
   root: string,
-  command: string,
   args: readonly string[],
 ): Promise<string> {
-  const done: RunResult = await runner.run(command, args, { cwd: root });
+  const done: RunResult = await runner.run("gh", args, { cwd: root });
   if (done.code !== 0) {
-    const fix =
-      command === "bd"
-        ? "Check `bd where` names this checkout's database"
-        : "Check `gh auth status`";
     throw new LanesError(
-      `${command} ${args.slice(0, 2).join(" ")} failed: ${done.stderr.trim() || "no output"}. ${fix}, then rerun.`,
+      `gh ${args.slice(0, 2).join(" ")} failed: ${done.stderr.trim() || "no output"}. Check \`gh auth status\`, then rerun.`,
+    );
+  }
+  return done.stdout;
+}
+
+/** Runs one bd read against the named database, never one bd finds itself; a non-zero exit names the database and the fix. */
+async function readBdOf(
+  runner: Runner,
+  root: string,
+  database: string,
+  command: string,
+  flags: readonly string[],
+): Promise<string> {
+  const done = await runner.run("bd", ["--db", database, command, ...flags], {
+    cwd: root,
+  });
+  if (done.code !== 0) {
+    throw new LanesError(
+      `bd ${command} failed in bd database ${database}: ${done.stderr.trim() || "no output"}. Check that bd where in the checkout still names ${database} and that bd can open it, then rerun.`,
     );
   }
   return done.stdout;
@@ -45,7 +59,7 @@ function rowsOf(output: string, what: string): Row[] {
   }
   if (!Array.isArray(value)) {
     throw new LanesError(
-      `${what} returned unreadable output; rerun the command.`,
+      `${what} returned unreadable output, not a JSON list; run it by hand to see what it printed, then rerun.`,
     );
   }
   return value.filter(
@@ -79,7 +93,7 @@ function numberOf(row: Row, what: string): number {
   const value = row["number"];
   if (typeof value !== "number") {
     throw new LanesError(
-      `gh returned ${what} with no number; rerun the command.`,
+      `gh returned ${what} with no number, so gh's JSON shape has changed; the reader must be updated to read it before sync can run.`,
     );
   }
   return value;
@@ -120,7 +134,7 @@ function nameWithOwnerOf(output: string): unknown {
 }
 
 async function repoOf(runner: Runner, root: string): Promise<string> {
-  const view = await read(runner, root, "gh", [
+  const view = await read(runner, root, [
     "repo",
     "view",
     "--json",
@@ -143,7 +157,7 @@ async function blockersOf(
   number: number,
 ): Promise<PlanIssue["blockedBy"]> {
   const rows = rowsOf(
-    await read(runner, root, "gh", [
+    await read(runner, root, [
       "api",
       `repos/${repo}/issues/${number}/dependencies/blocked_by`,
     ]),
@@ -180,7 +194,7 @@ async function readIssues(
   repo: string,
 ): Promise<PlanIssue[]> {
   const rows = rowsOf(
-    await read(runner, root, "gh", [
+    await read(runner, root, [
       "issue",
       "list",
       "--state",
@@ -213,7 +227,7 @@ async function readIssues(
 
 async function readPrs(runner: Runner, root: string): Promise<PlanPr[]> {
   const rows = rowsOf(
-    await read(runner, root, "gh", [
+    await read(runner, root, [
       "pr",
       "list",
       "--state",
@@ -242,11 +256,11 @@ async function readPrs(runner: Runner, root: string): Promise<PlanPr[]> {
   });
 }
 
-function idOf(row: Row): string {
+function idOf(row: Row, database: string): string {
   const id = row["id"];
   if (typeof id !== "string" || id === "") {
     throw new LanesError(
-      "bd list returned an item with no id; rerun the command.",
+      `bd list returned an item with no id from bd database ${database}; run bd doctor --db ${database} to find and repair it, then rerun.`,
     );
   }
   return id;
@@ -272,10 +286,13 @@ function blocksEdgesOf(edges: readonly Row[]): Map<string, string[]> {
   return byItem;
 }
 
-async function readBd(runner: Runner, root: string): Promise<BdItem[]> {
+async function readBd(
+  runner: Runner,
+  root: string,
+  database: string,
+): Promise<BdItem[]> {
   const rows = rowsOf(
-    await read(runner, root, "bd", [
-      "list",
+    await readBdOf(runner, root, database, "list", [
       "--all",
       "--flat",
       "--brief",
@@ -290,7 +307,7 @@ async function readBd(runner: Runner, root: string): Promise<BdItem[]> {
     rows.flatMap((row) => rowsIn(row["dependencies"])),
   );
   return rows.map((row) => {
-    const id = idOf(row);
+    const id = idOf(row, database);
     return {
       id,
       status: fieldOf(row, "status"),
@@ -305,13 +322,14 @@ async function readBd(runner: Runner, root: string): Promise<BdItem[]> {
   });
 }
 
-/** Reads GitHub and bd for `lanes sync`: the planner's input, or a LanesError naming the read that failed. */
+/** Reads GitHub and the named bd database for `lanes sync`: the planner's input, or a LanesError naming the read that failed. */
 export async function readLanesInput(
   runner: Runner,
   root: string,
+  database: string,
 ): Promise<LanesSyncInput> {
   // bd first: it is local, so a missing database fails before any GitHub read.
-  const bd = await readBd(runner, root);
+  const bd = await readBd(runner, root, database);
   const repo = await repoOf(runner, root);
   const issues = await readIssues(runner, root, repo);
   const prs = await readPrs(runner, root);

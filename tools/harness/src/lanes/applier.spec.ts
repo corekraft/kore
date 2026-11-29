@@ -30,6 +30,7 @@ const BLOCKS: BdWrite = {
   blocker: "kore-11",
 };
 const CLOSE: BdWrite = { op: "close", id: "kore-7", reason: "why" };
+const DB = "/repo/.beads/embeddeddolt";
 
 /** A runner that answers each call with the next result, or success once the results run out. */
 function runnerReturning(...results: Partial<RunResult>[]) {
@@ -62,41 +63,51 @@ describe("the bd arguments of each write", () => {
   it("closes an item with its reason", () => {
     expect(bdArgs(CLOSE)).toEqual(["close", "kore-7", "--reason=why"]);
   });
+
+  it("throws a plain Error, not a LanesError, for a write it does not know, since that is a bug to propagate", () => {
+    const unknown = { op: "reopen", id: "kore-1" } as unknown as BdWrite;
+    expect(() => bdArgs(unknown)).toThrow(/unknown planned write.*reopen/);
+    expect(() => bdArgs(unknown)).not.toThrow(LanesError);
+  });
 });
 
 describe("applying the writes through the runner", () => {
-  it("sends each write to bd once, in the order given, in the checkout's root", async () => {
+  it("sends each write to the named bd database once, in the order given, in the checkout's root", async () => {
     const { runner, run } = runnerReturning();
     const applied: BdWrite[] = [];
-    await applyWrites(runner, "/repo", [CREATE, BLOCKS, CLOSE], (write) =>
+    await applyWrites(runner, "/repo", DB, [CREATE, BLOCKS, CLOSE], (write) =>
       applied.push(write),
     );
     expect(run.mock.calls).toEqual([
-      ["bd", bdArgs(CREATE), { cwd: "/repo" }],
-      ["bd", bdArgs(BLOCKS), { cwd: "/repo" }],
-      ["bd", bdArgs(CLOSE), { cwd: "/repo" }],
+      ["bd", ["--db", DB, ...bdArgs(CREATE)], { cwd: "/repo" }],
+      ["bd", ["--db", DB, ...bdArgs(BLOCKS)], { cwd: "/repo" }],
+      ["bd", ["--db", DB, ...bdArgs(CLOSE)], { cwd: "/repo" }],
     ]);
     expect(applied).toEqual([CREATE, BLOCKS, CLOSE]);
   });
 
   it("sends nothing when there are no writes", async () => {
     const { runner, run } = runnerReturning();
-    await applyWrites(runner, "/repo", []);
+    await applyWrites(runner, "/repo", DB, []);
     expect(run).not.toHaveBeenCalled();
   });
 
-  it("stops at the first failed write, names its item and bd's error, and sends no later write", async () => {
+  it("stops at the first failed write, names its item, the database and bd's error, and sends no later write", async () => {
     const { runner, run } = runnerReturning(
       {},
       { code: 1, stderr: "prefix does not match the database\n" },
     );
     const applied: BdWrite[] = [];
-    const attempt = applyWrites(runner, "/repo", [CREATE, BLOCKS, CLOSE], (w) =>
-      applied.push(w),
+    const attempt = applyWrites(
+      runner,
+      "/repo",
+      DB,
+      [CREATE, BLOCKS, CLOSE],
+      (w) => applied.push(w),
     );
     await expect(attempt).rejects.toBeInstanceOf(LanesError);
     await expect(attempt).rejects.toThrow(
-      /the stubbed write.*prefix does not match the database/,
+      /the stubbed write in bd database \/repo\/\.beads\/embeddeddolt.*prefix does not match the database/,
     );
     expect(run).toHaveBeenCalledTimes(2);
     expect(applied).toEqual([CREATE]);
@@ -105,7 +116,7 @@ describe("applying the writes through the runner", () => {
 
   it("says the earlier writes stayed applied and that a rerun is safe", async () => {
     const { runner } = runnerReturning({ code: 1, stderr: "boom" });
-    await expect(applyWrites(runner, "/repo", [CLOSE])).rejects.toThrow(
+    await expect(applyWrites(runner, "/repo", DB, [CLOSE])).rejects.toThrow(
       /applied.*rerun/,
     );
   });

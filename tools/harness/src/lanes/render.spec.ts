@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { LanesError } from "./lanes-error.js";
 import type { BdWrite } from "./plan.js";
 import { describeWrite } from "./render.js";
 
@@ -45,5 +46,13 @@ describe("the text form of a planned write", () => {
       description: "",
     });
     expect(line).toBe('create kore-3 P0 "#3 say \\"hi\\"" labels=');
+  });
+
+  it("throws a plain Error, not a LanesError, for a write it does not know, since that is a bug to propagate", () => {
+    const unknown = { op: "reopen", id: "kore-1" } as unknown as BdWrite;
+    expect(() => describeWrite(unknown)).toThrow(
+      /unknown planned write.*reopen/,
+    );
+    expect(() => describeWrite(unknown)).not.toThrow(LanesError);
   });
 });

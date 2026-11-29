@@ -27,28 +27,33 @@ export function bdArgs(write: BdWrite): string[] {
     case "close":
       return ["close", write.id, `--reason=${write.reason}`];
     default:
-      throw new LanesError(`unknown planned write: ${JSON.stringify(write)}`);
+      throw new Error(`unknown planned write: ${JSON.stringify(write)}`);
   }
 }
 
 /**
- * Runs the writes through bd, one at a time, in the checkout's root. `onApplied`
- * is called after each write lands. A failed write throws, naming the item and
- * bd's error; the writes before it stay applied, and a rerun is safe because the
- * planner only adds what bd lacks and closes what is still open.
+ * Runs the writes through bd, one at a time, in the checkout's root, against
+ * the named database: `--db` is on every call, so bd never picks one itself.
+ * `onApplied` is called after each write lands. A failed write throws, naming
+ * the item, the database and bd's error; the writes before it stay applied, and
+ * a rerun is safe because the planner only adds what bd lacks and closes what
+ * is still open.
  */
 export async function applyWrites(
   runner: Runner,
   root: string,
+  database: string,
   writes: readonly BdWrite[],
   onApplied: (write: BdWrite) => void = () => undefined,
 ): Promise<void> {
   for (const write of writes) {
     const args = bdArgs(write);
-    const done = await runner.run("bd", args, { cwd: root });
+    const done = await runner.run("bd", ["--db", database, ...args], {
+      cwd: root,
+    });
     if (done.code !== 0) {
       throw new LanesError(
-        `lanes sync stopped at ${describeWrite(write)}: bd ${args[0]} failed: ${done.stderr.trim() || "no output"}. The writes before it stayed applied; fix the cause and rerun, since sync only adds and closes.`,
+        `lanes sync stopped at ${describeWrite(write)} in bd database ${database}: bd ${args[0]} failed: ${done.stderr.trim() || "no output"}. The writes before it stayed applied; fix the cause and rerun, since sync only adds and closes.`,
       );
     }
     onApplied(write);
