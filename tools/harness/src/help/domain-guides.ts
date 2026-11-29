@@ -53,9 +53,9 @@ export const domainGuides: Record<DomainName, DomainGuide> = {
   },
   proof: {
     purpose:
-      "Rehearses a flag locally at the head commit before its live proof: its named tests, its flag-off render against main's, and its flag-on render, written as an evidence record.",
-    flow: "Run proof rehearse with the flag's name and each test as --test, then read the verdict and the evidence record it names; a rehearsal that passes at the head is the condition for the flag's slot on kore-vps.",
-    seeAlso: ["proof rehearse", "pr evidence"],
+      "Rehearses a flag locally at the head commit before its live proof: its named tests, its flag-off render against main's, and its flag-on render, written as an evidence record; then orders the rehearsed flags for the kore-vps bring-up.",
+    flow: "Run proof rehearse with the flag's name and each test as --test, then read the verdict and the evidence record it names; a rehearsal that passes at the head is the condition for the flag's slot on kore-vps. Run proof slots to see the bring-up order of the rehearsed flags.",
+    seeAlso: ["proof rehearse", "proof slots", "pr evidence"],
   },
   decision: {
     purpose:
