@@ -11,8 +11,13 @@ export const domainGuides: Record<DomainName, DomainGuide> = {
   plan: {
     purpose:
       "Reads and edits the plan files under infra/plans: the active plan, its open items and its single Next: line. It also checks a feature's work graph (ADR 0192) before its issues are filed.",
-    flow: "Run plan active to list the plans, plan next to set the Next: line, plan next --clear to remove it, plan tick to tick an open item, and plan graph-check <parent> to check a feature's work graph, or plan graph-check --from <file> to check a draft before anything is filed. Run plan ranking-ask --ranking <file> to post the product ranking to the owner's inbox (#1923) for an approve; it never defaults on silence.",
-    seeAlso: ["plan active", "plan graph-check", "plan ranking-ask"],
+    flow: "Run plan active to list the plans, plan next to set the Next: line, plan next --clear to remove it, plan tick to tick an open item, and plan graph-check <parent> to check a feature's work graph, or plan graph-check --from <file> to check a draft before anything is filed. Run plan ranking-ask --ranking <file> to post the product ranking to the owner's inbox (#1923) for an approve; it never defaults on silence. Run plan ranking-record --ranking <file> to write the ranking file from the owner's untagged reply to that item; silence, a tagged reply or an agent's reply writes nothing.",
+    seeAlso: [
+      "plan active",
+      "plan graph-check",
+      "plan ranking-ask",
+      "plan ranking-record",
+    ],
   },
   adr: {
     purpose:
