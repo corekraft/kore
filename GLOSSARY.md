@@ -18,7 +18,9 @@ _Avoid_: Feature request, task
 
 **Outcome**:
 The observed result that closes an idea: an experiment result, a usage result,
-or a verification result. A merge is not an outcome.
+or a verification result. A merge is not an outcome. A ranked end-to-end result,
+such as shipping an app from push to flag-on, is a cross-domain product, not an
+outcome.
 _Avoid_: Done, shipped
 
 **Autopilot**:

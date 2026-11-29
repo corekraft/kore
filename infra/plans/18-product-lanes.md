@@ -92,17 +92,17 @@ proof.
 
 ### Priority and competition
 
-- **The owner ranks capabilities and outcomes only,** each with a rough value
+- **The owner ranks products and capabilities only,** each with a rough value
   and time-criticality. That is the owner's one recurring product decision.
 - **Priority is computed, never set by a lane:** cost of delay (the value of
   everything an item transitively unblocks, weighted by time-criticality)
-  divided by its remaining size. Items on the critical chain of the top outcome,
+  divided by its remaining size. Items on the critical chain of the top cross-domain product,
   or gating three or more others, are _expedite_; the rest are _standard_.
 - **Products compete** for writers, reviews and merge slots by that computed
   priority, and each product chooses what to spend its share on within its
   own backlog.
 - **The end of the chain is focused:** live-proof slots and activation go
-  first to the one or two top-ranked outcomes, so something finishes while the
+  first to the one or two top-ranked cross-domain products, so something finishes while the
   other products keep building behind flags.
 
 ### Flow limits
@@ -209,7 +209,7 @@ progress is measured in two parts:
 - [ ] **The capability ladder:** every capability moves decided → contract
       merged → built behind a flag → proven on kore-vps → live. Steps
       climbed per week are counted overall and per product.
-- [ ] **Time to first live capability** of the first outcome, "ship an app from
+- [ ] **Time to first live capability** of the first cross-domain product, "ship an app from
       push to flag-on", counted in days.
 - [ ] The share of changes merged as two-way doors, the share of decisions
       closed by default, and how many of each were later reverted.
@@ -334,13 +334,13 @@ verdict code, `write-adr` and four agent definitions hard-code
 - [ ] [ADR 0190](../../docs/decisions/0190-lanes-are-products-built-from-capabilities.md)
       and [ADR 0194](../../docs/decisions/0194-live-proofs-run-on-kore-vps-top-outcomes-first.md)
       are accepted by the owner.
-- [ ] The owner ranks the outcomes and capabilities once; computed priority,
+- [ ] The owner ranks the products and capabilities once; computed priority,
       expedite and standard classes follow from it (see Coordination).
 - [ ] Each product has a standing lead only while it has ready work. Its
       researcher, challenger and judge are spawned on demand and load the
       domain's documents; expertise lives in the documents.
 - [ ] The flow limits are enforced, and landing goes through a merge queue.
-- [ ] Live proofs move to kore-vps, rehearsed locally first, top outcomes first,
+- [ ] Live proofs move to kore-vps, rehearsed locally first, top cross-domain products first,
       two or three flags per bring-up.
 - [ ] Working ahead and resume state, as in Coordination.
 - [ ] The lanes relaunch as product lanes from the context map, staggered.
@@ -375,8 +375,17 @@ makes evidence the reason a two-way door can merge without the owner.
   two-way door take their default on silence. This reverses the earlier
   proposal of no consent by silence.
 - Products compete for resources by computed priority.
+- "Outcome" keeps its glossary meaning, the observed result that closes an
+  idea. A ranked end-to-end result is a cross-domain product, never an
+  outcome (owner, 2026-11-28, from the graph grilling).
+- The CI `check` stays a required check: it is the one gate that runs the
+  full suites and coverage on the head commit independently of the author,
+  which the two-way-door test needs. It runs less often instead: a fast
+  required check (typecheck and related tests) on each pull request, and the
+  full suites and coverage once per landing in the merge queue (owner,
+  2026-11-28, from the graph grilling).
 - The end of the chain is focused: proof slots and activation go to the top
-  one or two outcomes first.
+  one or two cross-domain products first.
 - Live proofs run on kore-vps.
 - Dependencies split into needed-to-build and needed-to-prove, with contract
   tests between products.
@@ -418,7 +427,7 @@ domains (Steps 4 and 5, #2157) and decide (Step 2).
 
 ## Done When
 
-Every open item belongs to one product; the first outcome has a live
+Every open item belongs to one product; the first cross-domain product has a live
 capability; two-way doors merge on their evidence without the owner, and only
 one-way doors reach the owner as researched, challenged briefs; and the
 capability ladder climbs every week against the Step 1 baseline.
