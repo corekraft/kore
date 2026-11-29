@@ -3,18 +3,18 @@
 
 import { expect, test, vi } from "vitest";
 import * as kb from "./index.js";
-import { findings } from "./findings.js";
 import { FlowError, parseFlow } from "./flow-value.js";
+import { findings } from "./findings.js";
 import { readDomainDocuments } from "./domain-documents.js";
 import { slug } from "./markdown.js";
 import { format, run } from "./report.js";
 import { staleDocuments } from "./stale.js";
 
-vi.mock("./findings.js", () => ({ findings: vi.fn() }));
-vi.mock("./flow-value.js", () => ({
-  FlowError: class MockFlowError extends Error {},
+vi.mock("./flow-value.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./flow-value.js")>()),
   parseFlow: vi.fn(),
 }));
+vi.mock("./findings.js", () => ({ findings: vi.fn() }));
 vi.mock("./markdown.js", () => ({ slug: vi.fn() }));
 vi.mock("./report.js", () => ({ format: vi.fn(), run: vi.fn() }));
 vi.mock("./stale.js", () => ({ staleDocuments: vi.fn() }));
