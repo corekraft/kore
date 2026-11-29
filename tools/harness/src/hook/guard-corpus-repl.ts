@@ -3,7 +3,13 @@
 // report heredoc is data in Bash and stays allowed, and a write after that heredoc stays refused.
 import type { CorpusCase, OrdinaryCase } from "./guard-corpus.js";
 
-const READ_ONLY = ["reader", "principles-review", "judgment"];
+const READ_ONLY = [
+  "reader",
+  "principles-review",
+  "judgment",
+  "researcher",
+  "challenger",
+];
 
 const REPORT =
   "node skills/bin/harness.mjs session report --outcome done --summary - <<'EOF'";

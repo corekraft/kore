@@ -17,6 +17,7 @@ export { recordAppFlagWindow } from "./app-window-writer.js";
 export type { AppWindowInput } from "./app-window-writer.js";
 export {
   activationProof,
+  datedProofs,
   findProof,
   isWaiverRefusal,
   recordedProofs,
@@ -31,7 +32,12 @@ export type {
   ProgressReport,
 } from "./progress.js";
 export { renderProgress } from "./progress-text.js";
-export type { ActivationProof, Proof, ProofSource } from "./proof.js";
+export type {
+  ActivationProof,
+  DatedProof,
+  Proof,
+  ProofSource,
+} from "./proof.js";
 export { parseCharts, renderCharts } from "./recorded-lock.js";
 export type { RecordedChart } from "./recorded-lock.js";
 export { parseReleaseLock } from "./release-lock.js";

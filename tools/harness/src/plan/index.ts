@@ -15,6 +15,11 @@ export {
   readGraphIssues,
   type GraphSelection,
 } from "./graph-gh.js";
+export {
+  checkGraph,
+  type Finding,
+  type RuleName,
+} from "./graph-rules/index.js";
 export { planNext } from "./next.js";
 export { planTick } from "./tick.js";
 export { readPlans } from "./store.js";
