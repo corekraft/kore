@@ -247,7 +247,7 @@
   "0051":
     {
       "home": "telemetry",
-      "why": "Per-tenant telemetry retention and tenant alerting in Then.",
+      "why": "Per-tenant telemetry retention in Then; its tenant alerting half (alert rules, contact points) belongs to signals-alerts, whose charter links here.",
     },
   "0052":
     {
@@ -929,8 +929,8 @@
     },
   "0194":
     {
-      "home": "evidence-activation",
-      "why": "Live proofs run on kore-vps, top outcomes first.",
+      "home": "platform",
+      "why": "Sets how every domain's live proofs run on kore-vps, top outcomes first: a factory-wide rule like 0077.",
     },
   "0195":
     {
