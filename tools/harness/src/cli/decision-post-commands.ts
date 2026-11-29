@@ -4,8 +4,11 @@
 import {
   DecisionError,
   postBrief,
+  postVerdict,
   type BriefPorts,
+  type VerdictPorts,
 } from "../decision/index.js";
+import { IdeaError, numberedIssue } from "../idea/index.js";
 import type { Ledger } from "../ledger/index.js";
 import type { Command, CommandContext } from "../runtime/index.js";
 import * as help from "./decision-post-help.js";
@@ -78,18 +81,153 @@ function ports(context: CommandContext, root: string, ledger: Ledger) {
   return result;
 }
 
+/** The verdict's ports: the brief and the comment through gh, and decision.verdict through the ledger. */
+function verdictPorts(
+  context: CommandContext,
+  root: string,
+  ledger: Ledger,
+): VerdictPorts {
+  const { deps } = context;
+  return {
+    env: deps.env,
+    async brief(issue) {
+      const { number, repo } = await numberedIssue(
+        deps.runner,
+        root,
+        String(issue),
+      );
+      const done = await deps.runner.run(
+        "gh",
+        ["issue", "view", number, "--repo", repo, "--json", "body"],
+        { cwd: root },
+      );
+      if (done.code !== 0) {
+        throw new DecisionError(
+          `gh issue view failed for issue #${issue}: ${done.stderr.trim()}. Check \`gh auth status\` and that the issue exists, then rerun the same command.`,
+        );
+      }
+      const body = briefBodyOf(done.stdout);
+      if (body === undefined) {
+        throw new DecisionError(
+          `gh issue view printed no body for issue #${issue}, so its brief cannot be read. Check the issue on GitHub, then rerun the same command.`,
+        );
+      }
+      return body;
+    },
+    async comment(issue, body) {
+      const { number, repo } = await numberedIssue(
+        deps.runner,
+        root,
+        String(issue),
+      );
+      // The body goes in on stdin, so a long verdict never reaches the argument list.
+      const done = await deps.runner.run(
+        "gh",
+        ["issue", "comment", number, "--repo", repo, "--body-file", "-"],
+        { cwd: root, input: body },
+      );
+      if (done.code !== 0) {
+        throw new DecisionError(
+          `gh issue comment failed for issue #${issue}: ${done.stderr.trim()}. Check \`gh auth status\`, then rerun the same command.`,
+        );
+      }
+      return done.stdout.trim();
+    },
+    async record(event) {
+      const written = await ledger.record({
+        source: "claude",
+        kind: "decision.verdict",
+        occurredAt: deps.clock.now().toISOString(),
+        number: event.number,
+        door: event.door,
+        escalates: event.escalates,
+        outsideProduct: event.outsideProduct,
+        role: event.role,
+        session: event.session,
+        writerModel: event.writerModel,
+      });
+      return written.ok
+        ? { ok: true }
+        : { ok: false, message: written.message };
+    },
+  };
+}
+
+/** The body of a `gh issue view --json body` reply, or undefined when it names none. */
+function briefBodyOf(stdout: string): string | undefined {
+  try {
+    const body = (JSON.parse(stdout) as { body?: unknown }).body;
+    return typeof body === "string" ? body : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * `decision post verdict --issue <n>`: a challenger's verdict on brief <n>, read from stdin, posted as a
+ * comment under the sender line and the recorded model, then decision.verdict is recorded.
+ */
+async function postOneVerdict(context: CommandContext) {
+  const { options, deps, json } = context;
+  const issue =
+    typeof options["issue"] === "string" ? options["issue"].trim() : "";
+  if (issue === "") {
+    return fail(
+      context,
+      "decision post verdict needs --issue <number>: the brief's issue, such as --issue 2241, with the verdict on stdin.",
+      USAGE,
+    );
+  }
+  if (!/^[1-9]\d*$/.test(issue)) {
+    return fail(
+      context,
+      `--issue "${issue}" is not an issue number: give the number alone, such as 2241.`,
+      USAGE,
+    );
+  }
+  try {
+    // The ledger opens first, so a missing ledger fails before anything is posted.
+    const opened = await openLedger(context);
+    if ("error" in opened) {
+      return fail(context, opened.error, FAILED);
+    }
+    const posted = await postVerdict(
+      verdictPorts(context, await deps.root(), opened.ledger),
+      await deps.stdin(),
+      {
+        issue: Number(issue),
+        outsideProduct: options["outside-product"] === true,
+      },
+    );
+    deps.stdout(
+      json
+        ? `${JSON.stringify({ number: posted.number, url: posted.url })}\n`
+        : `Posted verdict on brief #${posted.number}: ${posted.url}\n`,
+    );
+    return 0;
+  } catch (error) {
+    if (error instanceof DecisionError || error instanceof IdeaError) {
+      return fail(context, error.message, FAILED);
+    }
+    throw error;
+  }
+}
+
 const post: Command = {
   summary:
-    "file a decision brief from stdin as a shape:decision issue, under the sender line and the recorded model, and record decision.brief-posted",
-  operand: "brief",
-  options: {},
+    "file a decision brief from stdin as a shape:decision issue, or post a challenger's verdict on one from stdin, under the sender line and the recorded model, and record the event",
+  operand: "kind",
+  options: { issue: "string", "outside-product": "boolean" },
   help: help.postHelp,
   async run(context) {
     const { operand, deps, json } = context;
+    if (operand === "verdict") {
+      return postOneVerdict(context);
+    }
     if (operand !== "brief") {
       return fail(
         context,
-        "decision post takes one operand, brief: run `harness decision post brief < brief.md`, with the brief on stdin.",
+        "decision post takes one operand, brief or verdict: run `harness decision post brief < brief.md`, or `harness decision post verdict --issue <n> < verdict.md`, with the body on stdin.",
         USAGE,
       );
     }

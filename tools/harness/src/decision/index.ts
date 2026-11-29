@@ -43,9 +43,18 @@ export {
 export {
   BRIEF_LABEL,
   postBrief,
+  postVerdict,
   type BriefPorts,
   type PostedBrief,
+  type PostedVerdict,
+  type VerdictOptions,
+  type VerdictPorts,
 } from "./post.js";
+export {
+  parseVerdictInput,
+  type VerdictDoor,
+  type VerdictInput,
+} from "./verdict-input.js";
 export {
   renderInbox,
   type InboxInput,
