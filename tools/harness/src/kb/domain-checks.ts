@@ -1,18 +1,21 @@
 // The domain checks kb-check runs over the domain documents. A check adds itself to DOMAIN_CHECKS and reports findings (kb-check counts them and fails --strict on them), warnings (audit lines it prints and never counts) and details (the per-item lines behind a warning, printed only on request), so the findings core never changes.
 // Docs: docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md
 
+import { capabilityGlossaryCheck } from "./capability-glossary-check.js";
 import type { TreeDeps } from "./findings.js";
 import {
   readDomainDocuments,
   type DomainDocuments,
 } from "./domain-documents.js";
+import { readGlossaries, type Glossary } from "./domain-glossaries.js";
 import { ownershipCheck } from "./ownership-check.js";
 import type { Finding } from "./markdown.js";
 
-/** What a domain check reads: the parsed domain documents, and the sorted tracked paths. */
+/** What a domain check reads: the parsed domain documents, each domain glossary, and the sorted tracked paths. */
 export interface DomainInput {
   documents: DomainDocuments;
   files: readonly string[];
+  glossaries: readonly Glossary[];
 }
 
 /** What one domain check reports: findings fail kb-check; warnings are audit lines that never change its exit status; details are the per-item lines behind a warning. */
@@ -32,7 +35,10 @@ export interface DomainWarnings {
 export type DomainCheck = (input: DomainInput) => DomainReport;
 
 /** The checks kb-check runs over the domain documents. */
-const DOMAIN_CHECKS: readonly DomainCheck[] = [ownershipCheck];
+const DOMAIN_CHECKS: readonly DomainCheck[] = [
+  ownershipCheck,
+  capabilityGlossaryCheck,
+];
 
 /** Every check's report over the tree; the documents are parsed only when a check runs. */
 export function domainReport(
@@ -46,6 +52,7 @@ export function domainReport(
   const input: DomainInput = {
     documents: readDomainDocuments(deps),
     files: [...deps.files()].sort(),
+    glossaries: readGlossaries(deps),
   };
   for (const check of checks) {
     const result = check(input);
