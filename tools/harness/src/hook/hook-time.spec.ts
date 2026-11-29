@@ -18,12 +18,19 @@ const payload = { session_id: "s1", tool_name: "Bash" };
 
 function depsOf() {
   const appendFile = vi.fn().mockResolvedValue(undefined);
+  const stderr = vi.fn();
   const deps = {
     fs: { appendFile },
     root: () => Promise.resolve("/work/tree"),
     clock: { now: () => NOW },
+    stderr,
   } as unknown as CliDeps;
-  return { deps, appendFile };
+  return { deps, appendFile, stderr };
+}
+
+/** A file-system error with the code Node gives it. */
+function fsError(code: string): NodeJS.ErrnoException {
+  return Object.assign(new Error(`${code}: refused`), { code });
 }
 
 describe("hook time name", () => {
@@ -98,11 +105,65 @@ describe("recording a hook run's CPU with hook-server on", () => {
     expect(appendFile).not.toHaveBeenCalled();
   });
 
-  it("swallows a failed write, so a timing never changes a hook's verdict", async () => {
-    const { deps, appendFile } = depsOf();
-    appendFile.mockRejectedValue(new Error("disk full"));
+  it.each(["ENOENT", "EACCES", "EROFS"])(
+    "skips the timing quietly when the append fails with %s, an expected file-system refusal",
+    async (code) => {
+      const { deps, appendFile, stderr } = depsOf();
+      appendFile.mockRejectedValue(fsError(code));
+      await expect(
+        recordHookTime(deps, "guard", undefined, payload, () => 1),
+      ).resolves.toBeUndefined();
+      expect(stderr).not.toHaveBeenCalled();
+    },
+  );
+
+  it("names an unexpected failure on stderr in one line, and still never throws into the hook's verdict", async () => {
+    const { deps, appendFile, stderr } = depsOf();
+    appendFile.mockRejectedValue(new TypeError("line is not a string"));
     await expect(
       recordHookTime(deps, "guard", undefined, payload, () => 1),
     ).resolves.toBeUndefined();
+    expect(stderr).toHaveBeenCalledTimes(1);
+    expect(stderr).toHaveBeenCalledWith(
+      "[hook:guard] timing not recorded: line is not a string\n",
+    );
+  });
+
+  it("names an unexpected file-system failure on stderr too, since only the three expected codes stay quiet", async () => {
+    const { deps, appendFile, stderr } = depsOf();
+    appendFile.mockRejectedValue(fsError("ENOSPC"));
+    await recordHookTime(deps, "guard", undefined, payload, () => 1);
+    expect(stderr).toHaveBeenCalledWith(
+      "[hook:guard] timing not recorded: ENOSPC: refused\n",
+    );
+  });
+});
+
+describe("recording a hook run's CPU when the flag read fails", () => {
+  it.each(["ENOENT", "EACCES", "EROFS"])(
+    "skips the timing quietly when reading the overlay fails with %s",
+    async (code) => {
+      vi.mocked(localFlagOn).mockRejectedValue(fsError(code));
+      const { deps, appendFile, stderr } = depsOf();
+      await expect(
+        recordHookTime(deps, "guard", undefined, payload, () => 1),
+      ).resolves.toBeUndefined();
+      expect(appendFile).not.toHaveBeenCalled();
+      expect(stderr).not.toHaveBeenCalled();
+    },
+  );
+
+  it("names a bad overlay on stderr in one line, and writes no timing", async () => {
+    vi.mocked(localFlagOn).mockRejectedValue(
+      new Error("overlay is not valid JSON"),
+    );
+    const { deps, appendFile, stderr } = depsOf();
+    await expect(
+      recordHookTime(deps, "feedback", "post-edit", payload, () => 1),
+    ).resolves.toBeUndefined();
+    expect(appendFile).not.toHaveBeenCalled();
+    expect(stderr).toHaveBeenCalledWith(
+      "[hook:feedback] timing not recorded: overlay is not valid JSON\n",
+    );
   });
 });

@@ -17,6 +17,15 @@ export function hookTimeName(
   return operand === undefined ? name : `${name}:${operand}`;
 }
 
+/** File-system refusals a timing expects (no state dir, no permission, a read-only disk), skipped quietly. */
+const EXPECTED_FS_CODES: readonly string[] = ["ENOENT", "EACCES", "EROFS"];
+
+/** Whether `error` is one of the file-system refusals a timing expects. */
+function expectedFsError(error: unknown): boolean {
+  const code = (error as { code?: unknown } | null)?.code;
+  return typeof code === "string" && EXPECTED_FS_CODES.includes(code);
+}
+
 /** The session the host's payload names, when it names one. */
 function sessionOf(payload: unknown): string | undefined {
   if (typeof payload !== "object" || payload === null) {
@@ -27,8 +36,10 @@ function sessionOf(payload: unknown): string | undefined {
 }
 
 /**
- * Records the CPU one hook run used, read from `meter`, while hook-server is on. Best effort: a
- * failed read or write is swallowed, so the hook's verdict never depends on it.
+ * Records the CPU one hook run used, read from `meter`, while hook-server is on. Best effort: an
+ * expected file-system refusal (ENOENT, EACCES, EROFS) from the flag read or the append is skipped
+ * quietly; any other failure is named in one stderr line. Neither throws, so the hook's verdict and
+ * exit code never depend on it.
  */
 export async function recordHookTime(
   deps: CliDeps,
@@ -56,7 +67,10 @@ export async function recordHookTime(
         ...(session === undefined ? {} : { session }),
       }),
     );
-  } catch {
-    // A timing is never worth a hook's verdict.
+  } catch (error) {
+    if (!expectedFsError(error)) {
+      const reason = error instanceof Error ? error.message : String(error);
+      deps.stderr(`[hook:${name}] timing not recorded: ${reason}\n`);
+    }
   }
 }
