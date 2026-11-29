@@ -11,32 +11,33 @@ import {
 import { JudgeError } from "../judge/index.js";
 import { failed, prNumber, repoOf } from "./judge-shared.js";
 
-vi.mock("../evidence/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../evidence/index.js")>()),
+// Factory mocks, not importOriginal: the real evidence, hook, judge, guardrail
+// and judge-shared modules loaded on import put this spec over its budget (#2381).
+vi.mock("../evidence/index.js", () => ({
   reachesCluster: vi.fn(),
   writeEvidence: vi.fn(),
 }));
-vi.mock("../sender/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../sender/index.js")>()),
+vi.mock("../sender/index.js", () => ({
   signedBody: vi.fn(),
   withoutSender: vi.fn(),
 }));
-vi.mock("../hook/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../hook/index.js")>()),
+vi.mock("../judge/index.js", () => ({
+  JudgeError: class JudgeFault extends Error {},
+}));
+vi.mock("../hook/index.js", () => ({
   evaluate: vi.fn(),
   hostFacts: vi.fn(() =>
     Promise.resolve({ home: "/home/agent", verifiedBash: false }),
   ),
   terminalRoleFacts: vi.fn(() => Promise.resolve({})),
 }));
-vi.mock("../guardrail/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../guardrail/index.js")>()),
+vi.mock("../guardrail/index.js", () => ({
+  GuardrailError: class GuardrailFault extends Error {},
   findInventory: vi.fn(() => Promise.resolve({})),
   modeOf: vi.fn(() => "enforce"),
   denyRules: vi.fn(() => []),
 }));
-vi.mock("./judge-shared.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./judge-shared.js")>()),
+vi.mock("./judge-shared.js", () => ({
   failed: vi.fn(),
   prNumber: vi.fn(),
   repoOf: vi.fn(),
