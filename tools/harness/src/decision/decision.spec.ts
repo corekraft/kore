@@ -113,6 +113,50 @@ describe("makeDecision", () => {
   });
 });
 
+describe("makeDecision refusals for product scope and architecture", () => {
+  it.each(["product-scope", "architecture"])(
+    "refuses a question in the %s category, naming it and pointing to decision ask, posting and recording nothing",
+    async (category) => {
+      vi.mocked(reservedCategory).mockReturnValue(category);
+      const p = ports();
+
+      const refusal = makeDecision(p, INPUT);
+
+      await expect(refusal).rejects.toThrow(DecisionError);
+      await expect(refusal).rejects.toThrow(
+        new RegExp(
+          `matches the reserved category "${category}".*harness decision ask`,
+          "s",
+        ),
+      );
+      expect(p.post).not.toHaveBeenCalled();
+      expect(p.record).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(["product-scope", "architecture"])(
+    "refuses a declared %s category, naming it and pointing to decision ask, posting and recording nothing",
+    async (category) => {
+      vi.mocked(reservedCategory).mockImplementation((text) =>
+        text === category ? category : undefined,
+      );
+      const p = ports();
+
+      const refusal = makeDecision(p, { ...INPUT, category });
+
+      await expect(refusal).rejects.toThrow(DecisionError);
+      await expect(refusal).rejects.toThrow(
+        new RegExp(
+          `category "${category}" is reserved.*harness decision ask`,
+          "s",
+        ),
+      );
+      expect(p.post).not.toHaveBeenCalled();
+      expect(p.record).not.toHaveBeenCalled();
+    },
+  );
+});
+
 describe("makeDecision for a plain ticket", () => {
   it("posts on the ticket's issue and records decision.made with the issue number and category, never an idea", async () => {
     const p = ports();

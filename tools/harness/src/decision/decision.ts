@@ -90,12 +90,12 @@ function refuseReserved(input: DecisionInput): void {
   const matched = reservedCategory(input.question);
   if (matched !== undefined) {
     throw new DecisionError(
-      `The question matches the reserved category "${matched}", which belongs to the owner (ADR 0120). Record no decision; ask the owner on the idea's issue instead.`,
+      `The question matches the reserved category "${matched}", which belongs to the owner (ADR 0120). Record no decision; put the question to the owner with \`harness decision ask\` instead.`,
     );
   }
   if (reservedCategory(input.category) !== undefined) {
     throw new DecisionError(
-      `The category "${input.category}" is reserved, so a decision cannot be recorded under it. Declare the category the question belongs to, or ask the owner.`,
+      `The category "${input.category}" is reserved, so a decision cannot be recorded under it. Declare the category the question belongs to, or put the question to the owner with \`harness decision ask\`.`,
     );
   }
 }
