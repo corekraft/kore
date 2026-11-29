@@ -47,7 +47,7 @@ export const syncHelp: CommandHelp = {
   effects: {
     kind: "mutates",
     detail:
-      "resolves the bd database once with bd where in the checkout, names it before any read or write (as a JSON object on stderr under --json), and passes it to every bd call with --db. Without --dry-run, creates items, adds blocks edges and closes items in that database, one write at a time; with --dry-run it reads GitHub and bd and writes nothing. Then, in both modes, it reads GitHub's open graph, bd's priorities, the product ranking, the live hc terminals, the host's load and the saved spaces under ~/lanes/spaces to propose the next product lead, and it reads GitHub's open graph once more and checks it as plan graph-check --all does, report only",
+      "resolves the bd database once with bd where in the checkout, names it before any read or write (as a JSON object on stderr under --json), and passes it to every bd call with --db. Without --dry-run, creates items, adds blocks edges and closes items in that database, one write at a time; with --dry-run it reads GitHub and bd and writes nothing. Then, in both modes, it reads GitHub's open graph once, and with bd's priorities, the product ranking, the live hc terminals, the host's load and the saved spaces under ~/lanes/spaces it proposes the next product lead; it checks that same open graph as plan graph-check --all does, report only",
   },
   seeAlso: [],
 };
