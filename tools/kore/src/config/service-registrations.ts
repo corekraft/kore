@@ -1,5 +1,12 @@
 import { readdir, readFile } from "node:fs/promises";
-import { featureEnabled, platformPortalFlag } from "./features.js";
+import { loadForeignCertificateNames } from "./foreign-certificates.js";
+import {
+  acmeDns01Flag,
+  externalGatewayFlag,
+  featureEnabled,
+  platformPortalFlag,
+} from "./features.js";
+import { platformPlan } from "./platform-domain.js";
 import type { Environment } from "./types.js";
 
 // Docs: docs/decisions/0115-scope-the-organization-and-service-platform-apis-to-the-cluster.md
@@ -173,6 +180,30 @@ export async function loadServiceRegistrations(
     ...(await environmentRegistrations(root, environment)).keys(),
   ]);
   return [...names].sort();
+}
+
+/**
+ * The foreign names of one environment's service specs, sorted, while acme-dns01 and
+ * external-gateway are both on (ADR 0157, issue 1678). Either off, no spec is read, so a
+ * render is what it was before: the HTTP-01 solver attaches to the external Gateway, so
+ * without it no foreign Certificate could ever be issued and readiness would wait on it.
+ * The platform domain in force decides which names are foreign.
+ */
+export async function loadForeignNames(
+  root: string,
+  environment: Environment,
+): Promise<string[]> {
+  if (
+    !featureEnabled(environment, acmeDns01Flag) ||
+    !featureEnabled(environment, externalGatewayFlag)
+  ) {
+    return [];
+  }
+  return loadForeignCertificateNames(
+    root,
+    environmentServicesDirectory(environment.name),
+    platformPlan(environment, process.env).domain,
+  );
 }
 
 /**
