@@ -93,6 +93,15 @@ test("usage lists kore status read-only, and the validate --platform-claims chec
   );
 });
 
+test("usage names platform render's --offline mode and says it contacts no cluster", () => {
+  expect(usage).toContain(
+    "kore platform status|render [--environment <name>] [--output <directory>] [--json] [--offline]",
+  );
+  expect(usage).toContain(
+    "--offline renders without a cluster: no kubectl call, and manifest components are skipped",
+  );
+});
+
 test("usage names the read-only fetch-lock action with its output and commit flags", () => {
   expect(usage).toContain(
     "kore local fetch-lock --output <platform-charts.lock.json> [--commit <sha>] [--json]",
