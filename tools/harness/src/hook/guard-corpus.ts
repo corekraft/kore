@@ -34,7 +34,13 @@ export interface CorpusCase {
   rule: string;
 }
 
-const READ_ONLY = ["reader", "principles-review", "judgment"];
+const READ_ONLY = [
+  "reader",
+  "principles-review",
+  "judgment",
+  "researcher",
+  "challenger",
+];
 // The Reviewer and the judgment role are read-only roles too: each gets every case the others get.
 const ROLES = [...READ_ONLY, "judge"];
 
@@ -204,7 +210,24 @@ const GATED = bash(
   "echo hi && gh workflow run check.yml",
 );
 
+/** A read-only role never commits, merges, pushes or edits a file, whatever its name (#2377). */
+const READ_ONLY_MUTATIONS: readonly CorpusCase[] = [
+  ...eachRole(
+    READ_ONLY,
+    "role-read-only",
+    "git commit -m x",
+    "git push origin HEAD",
+    "gh pr merge 1 --squash",
+    "rm -rf x",
+  ),
+  ...READ_ONLY.flatMap((role): CorpusCase[] => [
+    { role, tool: "Edit", input: "notes/out.md", rule: "role-read-only" },
+    { role, tool: "Write", input: "notes/out.md", rule: "role-read-only" },
+  ]),
+];
+
 export const CORPUS: readonly CorpusCase[] = [
+  ...READ_ONLY_MUTATIONS,
   ...GLUED_REDIRECTS,
   ...JUDGMENT_REFUSED,
   ...GLOB_CASES,
