@@ -48,9 +48,9 @@ describe("addCheckout and removeCheckout add and remove a detached checkout in t
       .then(() => undefined)
       .catch((error: unknown) => error);
     expect(failure).toBeInstanceOf(JudgeError);
-    expect((failure as Error).message).toBe(
-      `Cannot check out the merge base 0123456789ab of PR #2195: bad object. Fetch the merge base commit into this checkout, or remove a stale checkout at ${DIR} with git worktree remove --force, then rerun harness pr evidence.`,
-    );
+    expect(failure).toMatchObject({
+      message: `Cannot check out the merge base 0123456789ab of PR #2195: bad object. Fetch the merge base commit into this checkout, or remove a stale checkout at ${DIR} with git worktree remove --force, then rerun harness pr evidence.`,
+    });
   });
 
   it("removes the checkout at the directory, forced, from the root", async () => {
