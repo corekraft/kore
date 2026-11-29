@@ -19,11 +19,23 @@ export interface RehearsalInput {
   at: Date;
 }
 
+/**
+ * What the flag-off comparison covers. `kore platform render --offline` renders each chart with
+ * helm template and skips a raw manifest component, so only charts are compared (#2466).
+ */
+export const OFF_RENDER_SCOPE = "charts";
+export const OFF_RENDER_NOTE =
+  "The flag-off render comparison covers charts only: kore platform render --offline renders each chart with helm template and skips raw manifest components, so manifests are not compared (#2466).";
+
 export interface RehearsalRecord {
   flag: string;
   head: string;
   tests: Run[];
   offRenderIdentical: boolean;
+  /** What the off-render comparison covers: charts, since the offline render skips raw manifests. */
+  offRenderScope: typeof OFF_RENDER_SCOPE;
+  /** The stated scope in words, so a reader of the record sees what was not compared. */
+  offRenderNote: string;
   onRenderOk: boolean;
   recordedAt: string;
 }
@@ -51,6 +63,8 @@ export function buildRehearsalRecord(input: RehearsalInput): RehearsalRecord {
     head: input.head,
     tests: [...input.tests],
     offRenderIdentical: input.offRender.identical,
+    offRenderScope: OFF_RENDER_SCOPE,
+    offRenderNote: OFF_RENDER_NOTE,
     onRenderOk: input.onRenderOk,
     recordedAt: input.at.toISOString(),
   };
