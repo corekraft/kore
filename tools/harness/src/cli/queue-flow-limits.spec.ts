@@ -9,7 +9,6 @@ import { GuardrailError, readInventory } from "../guardrail/index.js";
 import { contextWith } from "./command-support.js";
 import { limitReadsOf } from "./flow-constraint-limit-reads.js";
 import { verificationProofs } from "./flow-constraint-proofs.js";
-import { QueueError } from "./queue-error.js";
 import { flowLimitsOutcome } from "./queue-flow-limits.js";
 
 // The flow limits lanes-ready reports (#2228). The readers, the flow figures and the inventory are each another
@@ -107,18 +106,23 @@ describe("queue flow limits: the mode the rule is in", () => {
     expect((await flowLimitsOutcome(context)).mode).toBe("audit");
   });
 
-  it("names the inventory's fix, and refuses, when the inventory cannot be read", async () => {
-    vi.mocked(readInventory).mockRejectedValue(
-      new GuardrailError(
-        ".claude/guardrails.yaml is missing. Restore it from git, then rerun.",
-      ),
-    );
+  it("reads audit and names the inventory's fix in place of the figures, when the inventory cannot be read", async () => {
+    const fix =
+      ".claude/guardrails.yaml is missing. Restore it from git, then rerun.";
+    vi.mocked(readInventory).mockRejectedValue(new GuardrailError(fix));
     const { context } = contextOf();
-    await expect(flowLimitsOutcome(context)).rejects.toThrow(QueueError);
-    await expect(flowLimitsOutcome(context)).rejects.toThrow(
-      ".claude/guardrails.yaml is missing. Restore it from git, then rerun.",
-    );
+    expect(await flowLimitsOutcome(context)).toEqual({
+      mode: "audit",
+      error: fix,
+    });
     expect(limitReadsOf).not.toHaveBeenCalled();
+    expect(flowLimitsOf).not.toHaveBeenCalled();
+  });
+
+  it("lets a programming fault from the inventory read propagate", async () => {
+    vi.mocked(readInventory).mockRejectedValue(new TypeError("boom"));
+    const { context } = contextOf();
+    await expect(flowLimitsOutcome(context)).rejects.toThrow(TypeError);
   });
 });
 

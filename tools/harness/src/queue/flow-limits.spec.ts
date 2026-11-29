@@ -8,7 +8,8 @@ import {
 } from "./flow-limits.js";
 
 // The flow limits lanes-ready reports (#2228). Pure: the figures come in as flow's FlowLimits, so these specs
-// build them by hand and check what the report says under, at and over each limit.
+// build them by hand and check what the report says under, at and over each limit. The line specs build the
+// report by hand too (ADR 0098: one unit alone), so they do not run flowLimitRows.
 
 /** A flow limits value with every figure under its limit, unless a test overrides it. */
 function limitsOf(overrides: Partial<FlowLimits> = {}): FlowLimits {
@@ -118,34 +119,71 @@ describe("queue flow limits: the approved and dark figures under, at and over", 
   });
 });
 
+/** A report with the approved and dark figures under, and no lane open. */
+const UNDER_REPORT: FlowLimitReport = {
+  rows: [
+    {
+      name: "Approved but unlanded pull requests",
+      count: 1,
+      limit: 4,
+      position: "under",
+    },
+    {
+      name: "Dark unproven flags",
+      count: 2,
+      limit: 6,
+      position: "under",
+      basis:
+        "the limit is provisional (no counted proof in the 14 days to as-of)",
+    },
+  ],
+  laneCount: 0,
+  atLimit: false,
+};
+
 describe("queue flow limits: the unblocking advice appears only at a limit", () => {
   it("prints no advice when every figure is under its limit", () => {
-    const lines = flowLimitLines(flowLimitRows(limitsOf()));
+    const lines = flowLimitLines(UNDER_REPORT);
     expect(lines).not.toContain(UNBLOCKING_ADVICE);
     expect(lines[0]).toBe("Flow limits (audit: reported, never refused):");
   });
 
   it("prints the advice once, after the figures, when a lane is at its limit", () => {
-    const lines = flowLimitLines(
-      flowLimitRows(
-        limitsOf({
-          lanes: [{ lane: "plan18-graph", open: 2, limit: 2, binds: true }],
-        }),
-      ),
-    );
+    const report: FlowLimitReport = {
+      rows: [
+        {
+          name: "Open pull requests, plan18-graph",
+          count: 2,
+          limit: 2,
+          position: "at",
+        },
+        ...UNDER_REPORT.rows,
+      ],
+      laneCount: 1,
+      atLimit: true,
+    };
+    const lines = flowLimitLines(report);
     expect(lines.filter((line) => line === UNBLOCKING_ADVICE)).toHaveLength(1);
     expect(lines.at(-1)).toBe(UNBLOCKING_ADVICE);
   });
 
   it("prints the advice when only the dark limit is at its limit", () => {
-    const lines = flowLimitLines(
-      flowLimitRows(
-        limitsOf({
-          darkUnprovenFlags: { count: 6, limit: 6, binds: true, flags: [] },
-        }),
-      ),
-    );
-    expect(lines).toContain(UNBLOCKING_ADVICE);
+    const report: FlowLimitReport = {
+      rows: [
+        UNDER_REPORT.rows[0]!,
+        {
+          name: "Dark unproven flags",
+          count: 6,
+          limit: 6,
+          position: "at",
+          basis:
+            "the limit is provisional (no counted proof in the 14 days to as-of)",
+        },
+      ],
+      laneCount: 0,
+      atLimit: true,
+    };
+    expect(flowLimitLines(report)).toContain(UNBLOCKING_ADVICE);
   });
 
   it("names the advice's three actions: rehearsing proofs, merging main in, reviewing", () => {
@@ -157,14 +195,25 @@ describe("queue flow limits: the unblocking advice appears only at a limit", () 
 
 describe("queue flow limits: the lines name each figure's position", () => {
   it("prints each figure as count of limit and its position", () => {
-    const lines = flowLimitLines(
-      flowLimitRows(
-        limitsOf({
-          lanes: [{ lane: "plan18-graph", open: 2, limit: 2, binds: true }],
-          approvedUnlanded: { count: 1, limit: 4, binds: false },
-        }),
-      ),
-    );
+    const report: FlowLimitReport = {
+      rows: [
+        {
+          name: "Open pull requests, plan18-graph",
+          count: 2,
+          limit: 2,
+          position: "at",
+        },
+        {
+          name: "Approved but unlanded pull requests",
+          count: 1,
+          limit: 4,
+          position: "under",
+        },
+      ],
+      laneCount: 1,
+      atLimit: true,
+    };
+    const lines = flowLimitLines(report);
     expect(lines).toContain(
       "Open pull requests, plan18-graph: 2 of 2, at the limit",
     );
@@ -174,31 +223,41 @@ describe("queue flow limits: the lines name each figure's position", () => {
   });
 
   it("says the dark limit is provisional when no counted proof falls in the window", () => {
-    const lines = flowLimitLines(flowLimitRows(limitsOf()));
+    const lines = flowLimitLines(UNDER_REPORT);
     expect(lines.find((line) => line.startsWith("Dark unproven flags"))).toBe(
       "Dark unproven flags: 2 of 6, under the limit; the limit is provisional (no counted proof in the 14 days to as-of)",
     );
   });
 
   it("names the measured basis when the dark limit comes from the proof capacity", () => {
-    const lines = flowLimitLines(
-      flowLimitRows(
-        limitsOf({
-          darkUnprovenFlags: { count: 2, limit: 2.25, binds: false, flags: [] },
-          proofCapacity: { proofsInWindow: 4, perWeek: 1.5 },
-          provisional: false,
-        }),
-      ),
-    );
-    expect(lines.find((line) => line.startsWith("Dark unproven flags"))).toBe(
+    const report: FlowLimitReport = {
+      rows: [
+        {
+          name: "Dark unproven flags",
+          count: 2,
+          limit: 2.25,
+          position: "under",
+          basis:
+            "the limit is 1.5 times the weekly proof capacity of 1.5 (4 counted proofs in 14 days)",
+        },
+      ],
+      laneCount: 0,
+      atLimit: false,
+    };
+    expect(flowLimitLines(report)).toContain(
       "Dark unproven flags: 2 of 2.25, under the limit; the limit is 1.5 times the weekly proof capacity of 1.5 (4 counted proofs in 14 days)",
     );
   });
 
   it("prints a line saying no lane has an open pull request when none is open", () => {
-    const lines = flowLimitLines(flowLimitRows(limitsOf()));
-    expect(lines).toContain(
+    expect(flowLimitLines(UNDER_REPORT)).toContain(
       "Open pull requests per lane: none open against a plan18-* issue",
+    );
+  });
+
+  it("prints the enforce heading when the rule is enforced", () => {
+    expect(flowLimitLines(UNDER_REPORT, "enforce")[0]).toBe(
+      "Flow limits (enforce: a figure at or over its limit fails the run):",
     );
   });
 });
