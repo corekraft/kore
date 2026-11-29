@@ -4,6 +4,7 @@ import {
   type CliDeps,
   type CommandHelp,
 } from "../runtime/index.js";
+import { recordHookTime } from "./hook-time.js";
 
 /** What a hook did: text for the host and the exit code it signals with. */
 export interface HookResult {
@@ -33,6 +34,37 @@ export async function readPayload(deps: CliDeps): Promise<unknown> {
   } catch {
     return undefined;
   }
+}
+
+/** Prints a hook's output and returns the exit code it signals with. */
+function passOutput(deps: CliDeps, result: HookResult): number {
+  if (result.stdout) {
+    deps.stdout(result.stdout);
+  }
+  if (result.stderr) {
+    deps.stderr(result.stderr);
+  }
+  return result.code ?? 0;
+}
+
+/** A hook that broke: names the fault on stderr and returns the code it fails with, 0 unless it enforces. */
+function failed(
+  deps: CliDeps,
+  name: string,
+  error: unknown,
+  options: Readonly<Record<string, string | boolean>>,
+  faultCode: number,
+): number {
+  const reason = error instanceof Error ? error.message : String(error);
+  const hint =
+    error instanceof CommandError
+      ? ""
+      : " (unexpected; fixing it is on the harness)";
+  const code = options["strict"] === true ? 1 : faultCode;
+  deps.stderr(
+    `[hook:${name}] ${code === 0 ? "failed open" : "failed"}: ${reason}${hint}\n`,
+  );
+  return code;
 }
 
 export interface HookShape {
@@ -71,33 +103,28 @@ export function hookCommand(
     ...(operand === undefined ? {} : { operand }),
     help,
     async run({ deps, options, operand: given }) {
-      let result: HookResult;
+      const seen: { payload?: unknown } = {};
+      let code: number;
       try {
-        result = await handler({
+        seen.payload = payload ? await readPayload(deps) : undefined;
+        code = passOutput(
           deps,
-          options,
-          operand: given,
-          payload: payload ? await readPayload(deps) : undefined,
-        });
-      } catch (error) {
-        const reason = error instanceof Error ? error.message : String(error);
-        const hint =
-          error instanceof CommandError
-            ? ""
-            : " (unexpected; fixing it is on the harness)";
-        const code = options["strict"] === true ? 1 : faultCode;
-        deps.stderr(
-          `[hook:${name}] ${code === 0 ? "failed open" : "failed"}: ${reason}${hint}\n`,
+          await handler({
+            deps,
+            options,
+            operand: given,
+            payload: seen.payload,
+          }),
         );
-        return code;
+      } catch (error) {
+        code = failed(deps, name, error, options, faultCode);
       }
-      if (result.stdout) {
-        deps.stdout(result.stdout);
+      // Every run, a fault included, hands its CPU meter over once; it is read only while hook-server is on (#2354).
+      const meter = deps.cpuMs;
+      if (meter !== undefined) {
+        await recordHookTime(deps, name, given, seen.payload, meter);
       }
-      if (result.stderr) {
-        deps.stderr(result.stderr);
-      }
-      return result.code ?? 0;
+      return code;
     },
   };
 }

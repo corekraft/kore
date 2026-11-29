@@ -2,7 +2,8 @@
 // destination and renamed into place, so a hook that reads it mid-build sees
 // the old complete file or the new one, never a half-written one (the guard
 // would fail open on a truncated bundle).
-// Usage: node build.mjs [outfile]   (default ../../skills/bin/harness.mjs)
+// Usage: node build.mjs [outfile [client-outfile]]
+//   defaults: ../../skills/bin/harness.mjs and ../../skills/bin/hook-client.mjs
 import { build } from "esbuild";
 import { execFileSync } from "node:child_process";
 import { renameSync, rmSync } from "node:fs";
@@ -24,22 +25,41 @@ const commit = (() => {
     return "";
   }
 })();
-const temp = `${outfile}.${process.pid}.tmp`;
+// The hook client (#2354) is built beside the default bundle, or to the second path given: a small
+// entry that talks to the resident hook server and runs the bundle only when it cannot. An explicit
+// bundle path without a client path builds the bundle alone.
+const client =
+  process.argv[3] !== undefined
+    ? resolve(process.argv[3])
+    : process.argv[2] === undefined
+      ? resolve(here, "../../skills/bin/hook-client.mjs")
+      : undefined;
 
-try {
-  await build({
-    entryPoints: [resolve(here, "src/main.ts")],
-    bundle: true,
-    platform: "node",
-    format: "esm",
-    target: "node26",
-    define: { __HARNESS_COMMIT__: JSON.stringify(commit) },
-    legalComments: "none",
-    outfile: temp,
-    logLevel: "error",
-  });
-  renameSync(temp, outfile);
-} catch (error) {
-  rmSync(temp, { force: true });
-  throw error;
+/** Builds one entry to `destination`, through a temporary file renamed into place. */
+async function bundleTo(entry, destination, define) {
+  const temp = `${destination}.${process.pid}.tmp`;
+  try {
+    await build({
+      entryPoints: [entry],
+      bundle: true,
+      platform: "node",
+      format: "esm",
+      target: "node26",
+      define,
+      legalComments: "none",
+      outfile: temp,
+      logLevel: "error",
+    });
+    renameSync(temp, destination);
+  } catch (error) {
+    rmSync(temp, { force: true });
+    throw error;
+  }
+}
+
+await bundleTo(resolve(here, "src/main.ts"), outfile, {
+  __HARNESS_COMMIT__: JSON.stringify(commit),
+});
+if (client !== undefined) {
+  await bundleTo(resolve(here, "src/hook/client-entry.ts"), client, {});
 }
