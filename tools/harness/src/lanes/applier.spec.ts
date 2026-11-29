@@ -26,7 +26,8 @@ function runnerReturning(...results: Partial<RunResult>[]) {
     const next = results.shift();
     return Promise.resolve({ stdout: "", stderr: "", code: 0, ...next });
   });
-  return { runner: { run } as Runner, run };
+  const runner: Runner = { run };
+  return { runner, run };
 }
 
 describe("the bd arguments of each write", () => {

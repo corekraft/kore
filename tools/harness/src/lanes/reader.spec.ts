@@ -15,7 +15,8 @@ function runnerAnswering(answers: Record<string, Partial<RunResult>>) {
     }
     return Promise.resolve({ stdout: "", stderr: "", code: 0, ...hit[1] });
   });
-  return { runner: { run } as Runner, run };
+  const runner: Runner = { run };
+  return { runner, run };
 }
 
 const ISSUES = JSON.stringify([

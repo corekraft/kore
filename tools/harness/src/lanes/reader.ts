@@ -98,6 +98,20 @@ function fieldOf(row: Row, key: string): string {
   return typeof value === "string" ? value : "";
 }
 
+/** The `nameWithOwner` of gh's repo view, or undefined when the output is not that object. */
+function nameWithOwnerOf(output: string): unknown {
+  try {
+    const value: unknown = JSON.parse(output);
+    return typeof value === "object" &&
+      value !== null &&
+      "nameWithOwner" in value
+      ? value.nameWithOwner
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 async function repoOf(runner: Runner, root: string): Promise<string> {
   const view = await read(runner, root, "gh", [
     "repo",
@@ -105,12 +119,7 @@ async function repoOf(runner: Runner, root: string): Promise<string> {
     "--json",
     "nameWithOwner",
   ]);
-  let name: unknown;
-  try {
-    name = (JSON.parse(view) as { nameWithOwner?: unknown }).nameWithOwner;
-  } catch {
-    name = undefined;
-  }
+  const name = nameWithOwnerOf(view);
   if (typeof name !== "string" || name === "") {
     throw new LanesError(
       "gh could not name this repository; run the command inside the checkout, then rerun.",
