@@ -30,6 +30,7 @@ describe("flow barrel", () => {
         "ownerDecisionWaits",
         "parseHarnessConfig",
         "promptStepOf",
+        "proofActivationWaits",
         "slotWaits",
       ].sort(),
     );
