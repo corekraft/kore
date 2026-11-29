@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Kind, LedgerEvent } from "../ledger/index.js";
+import type { LedgerEvent } from "../ledger/index.js";
 import { slotWaits } from "./slot-wait.js";
 
 /** The as-of time in milliseconds; every span that is still open runs to it. */
@@ -32,7 +32,7 @@ function launch(
     schema: 1,
     id: `session.launch:${agent}:${ms}`,
     source: "terminal",
-    kind: "session.launch" as Kind,
+    kind: "session.launch",
     occurredAt: new Date(ms).toISOString(),
     recordedAt: new Date(ms).toISOString(),
     agent,

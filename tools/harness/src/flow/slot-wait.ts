@@ -50,14 +50,18 @@ function readinessesOf(events: LedgerEvent[], end: number): Readiness[] {
 
 /** The session launches up to as-of that name an idea. */
 function spawnsOf(events: LedgerEvent[], end: number): Spawn[] {
-  return events
-    .filter(
-      (event) =>
-        event.kind === "session.launch" &&
-        event.idea !== undefined &&
-        timeOf(event) <= end,
-    )
-    .map((event) => ({ idea: event.idea as string, at: timeOf(event) }));
+  const out: Spawn[] = [];
+  for (const event of events) {
+    const at = timeOf(event);
+    if (
+      event.kind === "session.launch" &&
+      event.idea !== undefined &&
+      at <= end
+    ) {
+      out.push({ idea: event.idea, at });
+    }
+  }
+  return out;
 }
 
 /**
