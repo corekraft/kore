@@ -7,18 +7,30 @@ import { pages, when, type Raw } from "./github-gh.js";
 import { APPROVED_MARKER, REFUSED_MARKER } from "./github-owner-actions.js";
 import type { EventInput } from "./schema.js";
 
-/** The role and command a decision comment carries; decision-commands.ts posts it under them. */
-const DECISION_ROLE = "advisor";
-const DECISION_COMMAND = "decision make";
+/**
+ * The role and command of the sender line a decision comment carries. The session is not
+ * compared: any session of the role may decide.
+ */
+export interface DecisionSender {
+  readonly role: string;
+  readonly command: string;
+}
+
+/** The sender line decision-commands.ts posts an advisor's decision under: the decision make command. */
+const ADVISOR_DECISION: DecisionSender = {
+  role: "advisor",
+  command: "decision make",
+};
 
 const bodyOf = (c: Raw): string =>
   typeof c["body"] === "string" ? c["body"] : "";
 
-const isDecision = (body: string): boolean => {
+const isDecision = (body: string, decision: DecisionSender): boolean => {
   const sender = readSender(body);
   return (
-    sender?.session?.role === DECISION_ROLE &&
-    sender.command === DECISION_COMMAND
+    sender !== undefined &&
+    sender.session?.role === decision.role &&
+    sender.command === decision.command
   );
 };
 
@@ -31,13 +43,14 @@ const isOwnersReply = (c: Raw, body: string, owner: string): boolean =>
 
 /**
  * The overturns one issue's comments record, in time order: the owner's first untagged reply
- * after each advisor decision. A tagged reply is never the owner's, and a decision takes one
- * overturn, so a second untagged reply before the next decision is not recorded.
+ * after each comment whose sender line is `decision`. A tagged reply is never the owner's, and a
+ * decision takes one overturn, so a second untagged reply before the next decision is not recorded.
  */
 export function overturnEvents(
   issue: number,
   comments: Raw[],
   owner: string,
+  decision: DecisionSender,
 ): EventInput[] {
   // GitHub's times share one format, so comparing them as text orders them in time.
   const timeOf = (c: Raw) => when(c["created_at"]) ?? "";
@@ -48,7 +61,7 @@ export function overturnEvents(
   let open = false;
   for (const c of ordered) {
     const body = bodyOf(c);
-    if (isDecision(body)) {
+    if (isDecision(body, decision)) {
       open = true;
       continue;
     }
@@ -90,7 +103,7 @@ export async function fromOverturns(
     if (typeof comments === "string") {
       return comments;
     }
-    out.push(...overturnEvents(issue, comments, owner));
+    out.push(...overturnEvents(issue, comments, owner, ADVISOR_DECISION));
   }
   return out;
 }
