@@ -183,7 +183,8 @@ domain or the request. Specs get no label and are not listed.
 
 These eight were found by grouping the capabilities that the ADRs decide and
 the code implements, never by folder. An ADR named below is evidence for the
-grouping, not its classification: the classification list (#2314) places
+grouping, not its classification: the
+[classification list](../decisions/classification.yaml) (#2314) places
 every ADR, and an ADR named in two places is split there. None of the eight
 claims code or a capability one of the 16 owns. Where a dormant domain meets
 one of the 16, the line below says which side owns what.
