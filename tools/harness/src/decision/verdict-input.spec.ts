@@ -82,9 +82,10 @@ describe("parseVerdictInput: refusals name what is wrong", () => {
   it("refuses a body with no Route section, naming the section", () => {
     const body = [TESTS_TICKED, COUNTER, "### Escalates\n\nno"].join("\n");
 
-    expect(parseVerdictInput(body)).toStrictEqual({
-      error: expect.stringMatching(/"### Route" section is missing/) as string,
-    });
+    expect(parseVerdictInput(body)).toHaveProperty(
+      "error",
+      expect.stringMatching(/"### Route" section is missing/),
+    );
   });
 
   it("refuses a route that is neither two-way nor one-way", () => {

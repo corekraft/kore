@@ -155,12 +155,16 @@ function verdictPorts(
 
 /** The body of a `gh issue view --json body` reply, or undefined when it names none. */
 function briefBodyOf(stdout: string): string | undefined {
+  let parsed: unknown;
   try {
-    const body = (JSON.parse(stdout) as { body?: unknown }).body;
-    return typeof body === "string" ? body : undefined;
+    parsed = JSON.parse(stdout);
   } catch {
     return undefined;
   }
+  if (typeof parsed !== "object" || parsed === null || !("body" in parsed)) {
+    return undefined;
+  }
+  return typeof parsed.body === "string" ? parsed.body : undefined;
 }
 
 /**
