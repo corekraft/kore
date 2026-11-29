@@ -63,11 +63,10 @@ describe("rehearseFlag: refusals before anything runs", () => {
     await expect(rehearseFlag({ runner, fs }, REQUEST)).rejects.toThrow(
       /uncommitted changes/,
     );
-    expect(run).not.toHaveBeenCalledWith(
-      "git",
-      expect.arrayContaining(["worktree", "add"]),
-      expect.anything(),
-    );
+    const adds = vi
+      .mocked(run)
+      .mock.calls.filter(([, args]) => args.includes("add"));
+    expect(adds).toEqual([]);
   });
 
   it("refuses when origin/main cannot be read, naming the fetch that fixes it", async () => {
@@ -115,10 +114,10 @@ describe("rehearseFlag: what it sends the runner", () => {
     await expect(rehearseFlag({ runner, fs }, REQUEST)).rejects.toThrow(
       "spawn failed",
     );
-    expect(run).toHaveBeenCalledWith(
+    expect(vi.mocked(run).mock.calls).toContainEqual([
       "git",
       ["worktree", "remove", "--force", HEAD_DIR],
       { cwd: ROOT },
-    );
+    ]);
   });
 });

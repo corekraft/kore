@@ -2,6 +2,9 @@
 import { join } from "node:path";
 import type { FileSystem, Runner } from "../runtime/index.js";
 
+/** The two file-system calls the render reads its output with. */
+type ReadsOutput = Pick<FileSystem, "readdir" | "readFile">;
+
 /** The environment every rehearsal renders: a rehearsal runs locally, never on a cluster (ADR 0194). */
 export const RENDER_ENVIRONMENT = "local";
 
@@ -28,13 +31,28 @@ function reasonOf(code: number, output: string): string {
 }
 
 /**
+ * The names in the output directory. A directory that does not exist is an empty listing, since
+ * the render wrote nothing there; any other read failure is raised, never reported as no chart.
+ */
+async function listingOf(fs: ReadsOutput, dir: string): Promise<string[]> {
+  try {
+    return await fs.readdir(dir);
+  } catch (error) {
+    if (error instanceof Error && "code" in error && error.code === "ENOENT") {
+      return [];
+    }
+    throw error;
+  }
+}
+
+/**
  * Renders the checkout's charts with `kore platform render --offline`, which makes no cluster
  * call and skips raw manifest components. The chart files are read back in name order, so the
  * text is the same for the same charts. A render that fails or writes no chart is not a text
  * to compare, and its output directory is removed whatever happened.
  */
 export async function offlineRender(
-  { runner, fs }: { runner: Runner; fs: FileSystem },
+  { runner, fs }: { runner: Runner; fs: ReadsOutput },
   { checkout, kore, outDir }: OfflineRenderInput,
 ): Promise<OfflineRender> {
   try {
@@ -58,7 +76,7 @@ export async function offlineRender(
         reason: reasonOf(done.code, `${done.stderr}\n${done.stdout}`),
       };
     }
-    const names = (await fs.readdir(outDir).catch(() => []))
+    const names = (await listingOf(fs, outDir))
       .filter((name) => name.endsWith(".yaml"))
       .sort();
     if (names.length === 0) {

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { rehearseFlag, type RehearseResult } from "../proof/index.js";
-import type { CommandContext } from "../runtime/index.js";
+import type { CommandContext, Runner } from "../runtime/index.js";
+import { contextWith } from "./command-support.js";
 import { refusalsOf } from "./pr-evidence-command.js";
 import { proofRehearseRun } from "./proof-rehearse-command.js";
 
@@ -17,20 +18,23 @@ const AT = new Date("2026-11-29T10:00:00.000Z");
 function contextOf(tests: string[] | undefined, json = false) {
   const stdout = vi.fn<(text: string) => void>();
   const stderr = vi.fn<(text: string) => void>();
-  const context = {
-    json,
-    options: {},
+  const runner: Runner = { run: vi.fn<Runner["run"]>() };
+  const context: CommandContext = {
+    ...contextWith(
+      {
+        runner,
+        root: () => Promise.resolve("/repo"),
+        fs: {},
+        clock: { now: () => AT, sleep: () => Promise.resolve() },
+        stdout,
+        stderr,
+      },
+      {},
+      json,
+      "flag-x",
+    ),
     ...(tests === undefined ? {} : { lists: { test: tests } }),
-    operand: "flag-x",
-    deps: {
-      runner: { run: vi.fn() },
-      root: () => Promise.resolve("/repo"),
-      fs: {},
-      clock: { now: () => AT, sleep: () => Promise.resolve() },
-      stdout,
-      stderr,
-    },
-  } as unknown as CommandContext;
+  };
   return { context, stdout, stderr };
 }
 

@@ -13,28 +13,33 @@ function runnerReturning(...results: RunResult[]) {
   for (const result of results) {
     run.mockResolvedValueOnce(result);
   }
-  return { run, runner: { run } as unknown as Runner };
+  const runner: Runner = { run };
+  return { run, runner };
 }
 
-/** A file system over the given files, with its read mock returned beside it. */
-function filesOf(files: Record<string, string>) {
-  const readFile = vi.fn((path: string) => {
+/** A file system over the given files; a listing that fails with the error given, when one is. */
+function filesOf(files: Record<string, string>, listing?: Error) {
+  const readFile = vi.fn<FileSystem["readFile"]>((path) => {
     const text = files[path];
     return text === undefined
       ? Promise.reject(new Error(`ENOENT ${path}`))
       : Promise.resolve(text);
   });
-  const readdir = vi.fn((dir: string) =>
-    Promise.resolve(
-      Object.keys(files)
-        .filter((path) => path.startsWith(`${dir}/`))
-        .map((path) => path.slice(dir.length + 1)),
-    ),
+  const readdir = vi.fn<FileSystem["readdir"]>((dir) =>
+    listing !== undefined
+      ? Promise.reject(listing)
+      : Promise.resolve(
+          Object.keys(files)
+            .filter((path) => path.startsWith(`${dir}/`))
+            .map((path) => path.slice(dir.length + 1)),
+        ),
   );
-  return {
-    fs: { readdir, readFile } as unknown as FileSystem,
-    readFile,
-  };
+  return { fs: { readdir, readFile }, readFile };
+}
+
+/** An error with a Node error code, as the file system raises it. */
+function withCode(code: string): Error {
+  return Object.assign(new Error(`${code}: test`), { code });
 }
 
 describe("offlineRender", () => {
@@ -97,7 +102,7 @@ describe("offlineRender", () => {
   });
 });
 
-describe("offlineRender when the render fails or cleans up", () => {
+describe("offlineRender when the render fails, cleans up, or cannot be listed", () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
@@ -141,5 +146,33 @@ describe("offlineRender when the render fails or cleans up", () => {
     expect(commands).not.toContain("kubectl");
     expect(commands).not.toContain("k3d");
     expect(commands).not.toContain("tofu");
+  });
+
+  it("reports no chart when the output directory does not exist, since the render wrote nothing", async () => {
+    const { runner } = runnerReturning(OK, OK);
+    const { fs } = filesOf({}, withCode("ENOENT"));
+    const result = await offlineRender(
+      { runner, fs },
+      { checkout: CHECKOUT, kore: KORE, outDir: OUT },
+    );
+
+    expect(result).toMatchObject({
+      ok: false,
+      reason: expect.stringMatching(/wrote no chart/),
+    });
+  });
+
+  it("raises a read failure that is not a missing directory, rather than reporting it as no chart", async () => {
+    const { runner, run } = runnerReturning(OK, OK);
+    const denied = withCode("EACCES");
+    const { fs } = filesOf({}, denied);
+
+    await expect(
+      offlineRender(
+        { runner, fs },
+        { checkout: CHECKOUT, kore: KORE, outDir: OUT },
+      ),
+    ).rejects.toBe(denied);
+    expect(run).toHaveBeenLastCalledWith("rm", ["-rf", OUT]);
   });
 });

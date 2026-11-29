@@ -106,11 +106,11 @@ describe("rehearseFlag: a passing rehearsal", () => {
       { runner, fs },
       expect.objectContaining({ checkout: MAIN_DIR, kore: KORE }),
     );
-    expect(run).toHaveBeenCalledWith(
+    expect(vi.mocked(run).mock.calls).toContainEqual([
       "git",
       ["worktree", "remove", "--force", MAIN_DIR],
       { cwd: ROOT },
-    );
+    ]);
   });
 });
 

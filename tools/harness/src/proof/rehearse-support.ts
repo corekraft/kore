@@ -31,7 +31,7 @@ export interface Options {
 
 /** A runner that answers git from the options, and every other command with success. Its mock is returned beside it. */
 export function runnerFor(options: Options = {}) {
-  const run = vi.fn((command: string, args: readonly string[]) => {
+  const run = vi.fn<Runner["run"]>((command, args) => {
     if (command !== "git") {
       return Promise.resolve(OK);
     }
@@ -51,19 +51,31 @@ export function runnerFor(options: Options = {}) {
     }
     return Promise.resolve(OK);
   });
-  return { run, runner: { run } as unknown as Runner };
+  const runner: Runner = { run };
+  return { run, runner };
 }
 
-/** A file system whose three mocks are returned beside it, so a spec asserts on them directly. */
+/** A file system whose every method is a typed mock; the ones a spec asserts on are returned beside it. */
 export function fsFor() {
-  const exists = vi.fn(() => Promise.resolve(true));
-  const readFile = vi.fn(() => Promise.resolve("{}"));
-  const writeFile = vi.fn(() => Promise.resolve());
-  return {
-    fs: { exists, readFile, writeFile } as unknown as FileSystem,
-    exists,
+  const exists = vi.fn<FileSystem["exists"]>(() => Promise.resolve(true));
+  const readFile = vi.fn<FileSystem["readFile"]>(() => Promise.resolve("{}"));
+  const writeFile = vi.fn<FileSystem["writeFile"]>(() => Promise.resolve());
+  const fs: FileSystem = {
+    readFile,
     writeFile,
+    createFile: vi.fn<FileSystem["createFile"]>(),
+    appendFile: vi.fn<FileSystem["appendFile"]>(),
+    exists,
+    readdir: vi.fn<FileSystem["readdir"]>(),
+    remove: vi.fn<FileSystem["remove"]>(),
+    readlink: vi.fn<FileSystem["readlink"]>(),
+    mtimeMs: vi.fn<FileSystem["mtimeMs"]>(),
+    isDirectory: vi.fn<FileSystem["isDirectory"]>(),
+    readHead: vi.fn<FileSystem["readHead"]>(),
+    readFrom: vi.fn<FileSystem["readFrom"]>(),
+    hasGlobMatch: vi.fn<FileSystem["hasGlobMatch"]>(),
   };
+  return { fs, exists, writeFile };
 }
 
 /** Each collaborator answers for a rehearsal that passes, unless a spec changes its answer. */
