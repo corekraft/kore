@@ -16,7 +16,10 @@ const lanes = vi.hoisted(() => ({
   resolveBdDatabase: vi.fn(),
 }));
 
-const graph = vi.hoisted(() => ({ graphReportOf: vi.fn() }));
+const graph = vi.hoisted(() => ({
+  graphReportOf: vi.fn(),
+  renderGraph: vi.fn(),
+}));
 
 // The reader, planner and applier are mocked (ADR 0098); the error class stays real so `instanceof` holds.
 vi.mock("../lanes/index.js", async (importOriginal) => ({
@@ -24,10 +27,12 @@ vi.mock("../lanes/index.js", async (importOriginal) => ({
   ...lanes,
 }));
 
-// The graph report reads GitHub and checks the graph; its own spec covers both (#2202). Here it is mocked.
+// The graph report reads GitHub, checks the graph and prints it as text; lanes-graph.spec.ts covers all three (#2202).
+// Here both are mocked, so this spec checks only where the command puts the report, not what the text says.
 vi.mock("./lanes-graph.js", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   graphReportOf: graph.graphReportOf,
+  renderGraph: graph.renderGraph,
 }));
 
 const INPUT: LanesSyncInput = { issues: [], prs: [], bd: [] };
@@ -46,9 +51,8 @@ const NAMED = `bd database: ${DB}\n`;
 /** The database line under --json: one JSON object on stderr, like the error object. */
 const NAMED_JSON = `${JSON.stringify({ database: DB })}\n`;
 const CLEAN: GraphReport = { findings: 0, legacy: 0, top: [] };
-/** The clean graph report as text: the last thing every pass prints. */
-const CLEAN_TEXT =
-  "Graph check, whole open graph (report only, the sync is unaffected): no findings; 0 open tickets with no shape (legacy).\n";
+/** What the stubbed renderGraph returns: the text every pass ends with. */
+const GRAPH_TEXT = "graph text\n";
 /** The graph report under --json: one JSON object on stderr, after the database line. */
 const graphJson = (report: GraphReport) =>
   `${JSON.stringify({ graph: report })}\n`;
@@ -81,13 +85,14 @@ beforeEach(() => {
   lanes.applyWrites.mockResolvedValue(undefined);
   lanes.resolveBdDatabase.mockResolvedValue(DB);
   graph.graphReportOf.mockResolvedValue(CLEAN);
+  graph.renderGraph.mockReturnValue(GRAPH_TEXT);
 });
 
 describe("lanes sync --dry-run", () => {
   it("names the bd database, then prints each planned write as its text line, and applies nothing", async () => {
     const { run, runner, out } = harness({ "dry-run": true });
     expect(await run()).toBe(0);
-    expect(out()).toBe(`${NAMED}create line\nclose line\n${CLEAN_TEXT}`);
+    expect(out()).toBe(`${NAMED}create line\nclose line\n${GRAPH_TEXT}`);
     expect(lanes.applyWrites).not.toHaveBeenCalled();
     expect(runner.run).not.toHaveBeenCalled();
     expect(lanes.readLanesInput).toHaveBeenCalledWith(runner, "/repo", DB);
@@ -105,7 +110,7 @@ describe("lanes sync --dry-run", () => {
     lanes.planSync.mockReturnValue([]);
     const text = harness({ "dry-run": true });
     await text.run();
-    expect(text.out()).toBe(`${NAMED}no writes\n${CLEAN_TEXT}`);
+    expect(text.out()).toBe(`${NAMED}no writes\n${GRAPH_TEXT}`);
     const json = harness({ "dry-run": true }, true);
     await json.run();
     expect(json.out()).toBe("[]\n");
@@ -145,7 +150,7 @@ describe("lanes sync", () => {
       },
     );
     expect(await run()).toBe(0);
-    expect(out()).toBe(`${NAMED}create line\nclose line\n${CLEAN_TEXT}`);
+    expect(out()).toBe(`${NAMED}create line\nclose line\n${GRAPH_TEXT}`);
   });
 
   it("prints the applied writes as one JSON array under --json, once they all land, with the database on stderr", async () => {
@@ -170,26 +175,13 @@ describe("lanes sync's graph report", () => {
     );
   });
 
-  it("prints the findings and the legacy count as the last text lines", async () => {
-    const found: GraphReport = {
-      findings: 2,
-      legacy: 1,
-      top: [
-        {
-          rule: "owner-action",
-          severity: "error",
-          issue: 14,
-          message: "#14 is an owner action with #15 waiting on it.",
-          fix: "Close #14 or unblock #15 from it.",
-        },
-      ],
-    };
+  it("hands the report to renderGraph and prints what it returns as the last text", async () => {
+    const found: GraphReport = { findings: 2, legacy: 1, top: [] };
     graph.graphReportOf.mockResolvedValue(found);
     const { run, out } = harness({ "dry-run": true });
     expect(await run()).toBe(0);
-    expect(out()).toMatch(
-      /2 findings; 1 open ticket with no shape \(legacy\)\.\n.*owner-action #14/s,
-    );
+    expect(graph.renderGraph).toHaveBeenCalledWith(found);
+    expect(out()).toBe(`${NAMED}create line\nclose line\n${GRAPH_TEXT}`);
   });
 
   it("prints the report under --json as one JSON object on stderr, after the database line", async () => {
@@ -200,11 +192,12 @@ describe("lanes sync's graph report", () => {
     expect(err()).toBe(`${NAMED_JSON}${graphJson(found)}`);
   });
 
-  it("says the check could not run, and still exits 0", async () => {
+  it("hands a check that could not run to renderGraph, prints its text, and still exits 0", async () => {
     graph.graphReportOf.mockResolvedValue({ error: "gh failed." });
     const { run, out } = harness({});
     expect(await run()).toBe(0);
-    expect(out()).toMatch(/could not run: gh failed\.\n$/);
+    expect(graph.renderGraph).toHaveBeenCalledWith({ error: "gh failed." });
+    expect(out()).toMatch(new RegExp(`${GRAPH_TEXT}$`));
   });
 
   it("reports a check that could not run under --json, and still exits 0", async () => {
