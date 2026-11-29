@@ -6,12 +6,14 @@ import { beforeEach, expect, test, vi } from "vitest";
 import { CommandError } from "../runtime/index.js";
 import { domainWarnings } from "./domain-checks.js";
 import { adrMarkerFindings } from "./adr-markers.js";
+import { decidedByFindings } from "./decided-by-check.js";
 import { findings } from "./findings.js";
 import { format, run, type KbDeps } from "./report.js";
 import { staleDocuments } from "./stale.js";
 
 vi.mock("./domain-checks.js", () => ({ domainWarnings: vi.fn() }));
 vi.mock("./adr-markers.js", () => ({ adrMarkerFindings: vi.fn() }));
+vi.mock("./decided-by-check.js", () => ({ decidedByFindings: vi.fn() }));
 vi.mock("./findings.js", () => ({ findings: vi.fn() }));
 vi.mock("./stale.js", () => ({ staleDocuments: vi.fn() }));
 
@@ -46,6 +48,7 @@ async function runWith(argv: string[], overrides: Partial<KbDeps> = {}) {
 beforeEach(() => {
   vi.mocked(findings).mockReturnValue([]);
   vi.mocked(adrMarkerFindings).mockResolvedValue([]);
+  vi.mocked(decidedByFindings).mockResolvedValue([]);
   vi.mocked(domainWarnings).mockReturnValue({ warnings: [], details: [] });
   vi.mocked(staleDocuments).mockResolvedValue([]);
 });
@@ -106,6 +109,30 @@ test("an ADR number is looked up through the run's adrPath", async () => {
   const lookup = vi.mocked(adrMarkerFindings).mock.calls.at(0)?.[1];
   expect(await lookup?.("0155")).toBe("docs/decisions/0155-a.md");
   expect(adrPath).toHaveBeenCalledWith("0155");
+});
+
+test("a decided-by ADR that does not exist prints with the other findings and fails --strict", async () => {
+  const missing = {
+    file: "docs/domains/knowledge/CAPABILITIES.md",
+    line: 6,
+    message:
+      "capability kb-check decided-by names ADR 999, which does not exist",
+    fix: "name an ADR that exists under docs/decisions or docs/domains/<domain>/decisions, or remove it",
+  };
+  vi.mocked(findings).mockReturnValue([broken]);
+  vi.mocked(decidedByFindings).mockResolvedValue([missing]);
+  expect(await runWith(["--strict"])).toEqual({
+    status: 1,
+    lines: [format(broken), format(missing), "kb-check: 2 findings"],
+  });
+});
+
+test("a decided-by ADR number is looked up through the run's adrPath", async () => {
+  const adrPath = vi.fn(() => Promise.resolve("docs/decisions/0193-a.md"));
+  await runWith([], { adrPath });
+  const lookup = vi.mocked(decidedByFindings).mock.calls.at(0)?.[1];
+  expect(await lookup?.("0193")).toBe("docs/decisions/0193-a.md");
+  expect(adrPath).toHaveBeenCalledWith("0193");
 });
 
 test("repository problems are printed and counted with the findings", async () => {

@@ -11,11 +11,13 @@ import { admit, type Admitted } from "./spawn-hc-admit.js";
 import { spawnHc } from "./spawn-hc.js";
 import { startSession } from "./spawn-hc-start.js";
 import { startLedgerWatch } from "./spawn-hc-watch.js";
+import { recordHostSample } from "./spawn-sample.js";
 import { FAILED, fail } from "./output.js";
 
 vi.mock("./spawn-hc-admit.js");
 vi.mock("./spawn-hc-start.js");
 vi.mock("./spawn-hc-watch.js");
+vi.mock("./spawn-sample.js");
 vi.mock("./output.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./output.js")>()),
   fail: vi.fn(),
@@ -82,6 +84,24 @@ describe("spawnHc refuses what admission refuses, and starts nothing", () => {
       "hc did not start image-trust-reader: no.",
     );
     expect(startLedgerWatch).not.toHaveBeenCalled();
+    expect(recordHostSample).not.toHaveBeenCalled();
+  });
+});
+
+describe("spawnHc takes one host sample for the session it started", () => {
+  it("samples the host for the started terminal, after the session starts and before the ledger watch", async () => {
+    await spawnHc(contextOf(deps));
+
+    expect(recordHostSample).toHaveBeenCalledExactlyOnceWith(
+      deps,
+      admitted.terminals,
+      { name: "image-trust-reader", terminal: "t2" },
+    );
+    expect(
+      vi.mocked(recordHostSample).mock.invocationCallOrder[0],
+    ).toBeLessThan(
+      vi.mocked(startLedgerWatch).mock.invocationCallOrder[0] ?? 0,
+    );
   });
 });
 

@@ -94,3 +94,50 @@ Settled while building the domain documents' front matter (#2278). The
 
 The checks and the status command that read these fields land with their own
 tickets; this entry fixes the shape only.
+
+## Refinements (2026-11-29, capability status command, #2281)
+
+Settled while building `harness capability status` (#2281), from the advisor's
+decisions on the issue and from the repository:
+
+- **`decided-by` names the ADRs that decide a capability.** It is an optional
+  flow list of ADR numbers, such as `decided-by: [193]`, read like `items`:
+  whole positive numbers. The kb parser reads only the numbers, so a reader
+  whose tree holds no ADRs, such as measure's ladder, keeps the capability.
+  Whether each number names one ADR, in `docs/decisions` or in a domain's
+  `decisions`, is kb-check's decided-by check, through the ADR lookup. The
+  status command resolves each ADR and its status the same way, and refuses a
+  number that names none. A capability is decided when any listed ADR is
+  `accepted`, or when any of its items is a closed `shape:decision` issue.
+- **No decided evidence, no status.** A capability whose decision is not
+  evidenced is not written with a rung. Every mode refuses the run with exit 1
+  and writes nothing, naming the capability. A capability enters a
+  `CAPABILITIES.md` only once it is decided.
+- **The ladder reads the highest rung whose evidence holds, through one rung
+  function.** The rung function is `capabilityRung` in `flow/ladder-rungs.ts`
+  (#2379). The status command and measure's ladder (#2156) both read it, so the
+  file and the ladder never disagree (spec #2157, grilling Q7). `decided` is the
+  gate the status command checks before it asks for a rung. The command shapes
+  its evidence for that function in `capability/evidence.ts`: one closed
+  `shape:decision` item is enough, and an accepted `decided-by` ADR counts as
+  accepted as of now.
+- **`built` for each kind of flag.** A `flag: none` capability is built when it
+  has at least one `shape:impl` item and every such item is closed as completed
+  by a merged pull request. A flag capability's `built` is the shared function's
+  rule on its `shape:impl` items, so the declared-flag rule the advisor set
+  (`infra/catalog/flags.yaml`) is not applied yet. The shared function cannot
+  express it; the gap is listed for measure's lane in PR #2374. A flag
+  capability's `proven` and `live` read its own flag's live run and activation.
+- **`contract` follows the same rule as `built` for `flag: none`.** Its items
+  labelled `shape:contract`, at least one, all closed as completed by a merged
+  pull request. This is the status command's rule, not one the advisor decided.
+- **`proven` and `live` read vps only.** The environment named `vps` is the
+  overlay of the kubectl context `kore-vps` (`infra/environments/vps`).
+  `proven` is a confirmed live run in `vps` that `findProof` returns as
+  `live-run`, and never an owner waiver. `live` is a `flag.activated` record
+  labelled `<flag>@vps`. Local evidence never counts above `built` (ADR 0188).
+- **The command** is `harness capability status`. Read-only by default;
+  `--write` rewrites only each differing status token; `--check` exits 1 on any
+  difference; `--json` prints the report as one object. Any problem in a
+  `CAPABILITIES.md`, a `decided-by` number that names no single ADR, or a
+  capability with no decided evidence, refuses every mode with nothing written.

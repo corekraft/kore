@@ -29,6 +29,12 @@ const DOCUMENT = [
   "",
 ].join("\n");
 
+/** The same capability, decided by ADR 193, which the tree the ladder reads does not hold. */
+const DECIDED_BY_DOCUMENT = DOCUMENT.replace(
+  '"items":',
+  '"decided-by":[193],"items":',
+);
+
 /** The ledger: one revert on main, which the ladder reads by its id's commit. */
 const LEDGER = `${JSON.stringify({
   schema: 1,
@@ -106,10 +112,10 @@ const responses = [
 ];
 
 /** The harness with the documents, the ledger and a clock after every event, so the ladder reads them as of ASOF. */
-function harnessWithLadderFiles() {
+function harnessWithLadderFiles(document = DOCUMENT) {
   const h = testHarness({
     responses,
-    files: { "/repo/ledger.jsonl": LEDGER, [`/repo/${DOC}`]: DOCUMENT },
+    files: { "/repo/ledger.jsonl": LEDGER, [`/repo/${DOC}`]: document },
   });
   h.deps.clock = {
     now: () => new Date(ASOF),
@@ -179,5 +185,27 @@ describe("harness flow ladder through command dispatch", () => {
     expect(h.out()).toContain(
       "  kb-check (knowledge): rung decided, status built, MISMATCH\n",
     );
+  });
+});
+
+describe("harness flow ladder with a decided-by capability", () => {
+  it("keeps a decided-by capability on the ladder when the tree it reads holds no ADR", async () => {
+    const h = harnessWithLadderFiles(DECIDED_BY_DOCUMENT);
+
+    expect(
+      await run(
+        ["flow", "ladder", "--json", "--ledger", "/repo/ledger.jsonl"],
+        h.deps,
+      ),
+    ).toBe(0);
+
+    const printed = JSON.parse(h.out());
+    expect(
+      printed.capabilities.map((c: { id: string; rung: string }) => [
+        c.id,
+        c.rung,
+      ]),
+    ).toEqual([["kb-check", "decided"]]);
+    expect(JSON.stringify(printed.problems)).not.toContain("decided-by");
   });
 });
