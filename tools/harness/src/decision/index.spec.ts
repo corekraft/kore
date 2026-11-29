@@ -8,6 +8,7 @@ import * as issueBlocks from "./issue-blocks.js";
 import * as issueBlocksWrite from "./issue-blocks-write.js";
 import * as brief from "./brief.js";
 import * as twoWayDigest from "./two-way-digest-render.js";
+import * as inboxRender from "./inbox-render.js";
 
 vi.mock("./decision.js", () => ({
   CATEGORY_NAME: /^x$/,
@@ -42,6 +43,7 @@ describe("the decision barrel", () => {
       "parseVerdict",
       "parseWriterMarker",
       "renderBrief",
+      "renderInbox",
       "renderTwoWayDigest",
       "renderVerdict",
       "renderWriterMarker",
@@ -63,5 +65,6 @@ describe("the decision barrel", () => {
     expect(barrel.parseBrief).toBe(brief.parseBrief);
     expect(barrel.renderTwoWayDigest).toBe(twoWayDigest.renderTwoWayDigest);
     expect(barrel.DIGEST_LINE_CAP).toBe(twoWayDigest.DIGEST_LINE_CAP);
+    expect(barrel.renderInbox).toBe(inboxRender.renderInbox);
   });
 });
