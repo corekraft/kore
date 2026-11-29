@@ -1,41 +1,52 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { splitObjects, type RenderObject } from "./objects.js";
 import { compareRenders } from "./render-compare.js";
 
-/** One rendered Kubernetes object, as a document separated by `---`. */
-function config(name: string, data: string): string {
-  return [
-    "---",
-    "kind: ConfigMap",
-    "metadata:",
-    `  name: ${name}`,
-    "  namespace: kore",
-    "data:",
-    `  value: ${data}`,
-    "",
-  ].join("\n");
+vi.mock("./objects.js", () => ({
+  splitObjects: vi.fn(),
+}));
+
+/** The render labels are opaque here: the mocked parser decides what each one holds. */
+const OFF = "flag-off render";
+const MAIN = "main render";
+
+/** One fixed object, so each test states the objects a render holds and nothing is parsed. */
+function object(kind: string, name: string, text: string): RenderObject {
+  return { kind, namespace: "kore", name, text };
 }
 
-const SERVICE = [
-  "---",
-  "kind: Service",
-  "metadata:",
-  "  name: web",
-  "  namespace: kore",
-  "",
-].join("\n");
+const APP_ONE = object("ConfigMap", "app", "app one");
+const APP_TWO = object("ConfigMap", "app", "app two");
+const CACHE_ONE = object("ConfigMap", "cache", "cache one");
+const CACHE_TWO = object("ConfigMap", "cache", "cache two");
+const WEB = object("Service", "web", "web service");
+
+/** Makes the mocked parser return the given objects for each render, and fail on any other input. */
+function rendersHold(off: RenderObject[], main: RenderObject[]): void {
+  vi.mocked(splitObjects).mockImplementation((render) => {
+    if (render === OFF) {
+      return off;
+    }
+    if (render === MAIN) {
+      return main;
+    }
+    throw new Error(`The spec parsed an unexpected render: ${render}`);
+  });
+}
 
 describe("compareRenders", () => {
-  it("reports identical when the flag-off render matches main byte for byte", () => {
-    const main = config("app", "one") + SERVICE;
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
 
-    expect(compareRenders(main, main)).toEqual({ identical: true });
+  it("reports identical when the flag-off render matches main byte for byte", () => {
+    expect(compareRenders(MAIN, MAIN)).toEqual({ identical: true });
   });
 
   it("names the changed object by kind, namespace and name", () => {
-    const main = config("app", "one") + SERVICE;
-    const off = config("app", "two") + SERVICE;
+    rendersHold([APP_TWO, WEB], [APP_ONE, WEB]);
 
-    expect(compareRenders(off, main)).toEqual({
+    expect(compareRenders(OFF, MAIN)).toEqual({
       identical: false,
       change: "changed",
       object: { kind: "ConfigMap", namespace: "kore", name: "app" },
@@ -43,10 +54,9 @@ describe("compareRenders", () => {
   });
 
   it("names an object that main renders and the flag-off render lacks as missing", () => {
-    const main = config("app", "one") + SERVICE;
-    const off = config("app", "one");
+    rendersHold([APP_ONE], [APP_ONE, WEB]);
 
-    expect(compareRenders(off, main)).toEqual({
+    expect(compareRenders(OFF, MAIN)).toEqual({
       identical: false,
       change: "missing",
       object: { kind: "Service", namespace: "kore", name: "web" },
@@ -54,10 +64,9 @@ describe("compareRenders", () => {
   });
 
   it("names an object the flag-off render adds beyond main as added", () => {
-    const main = config("app", "one");
-    const off = config("app", "one") + SERVICE;
+    rendersHold([APP_ONE, WEB], [APP_ONE]);
 
-    expect(compareRenders(off, main)).toEqual({
+    expect(compareRenders(OFF, MAIN)).toEqual({
       identical: false,
       change: "added",
       object: { kind: "Service", namespace: "kore", name: "web" },
@@ -65,10 +74,9 @@ describe("compareRenders", () => {
   });
 
   it("names the first object out of order when the same objects come in another order", () => {
-    const main = config("app", "one") + SERVICE;
-    const off = SERVICE + config("app", "one");
+    rendersHold([WEB, APP_ONE], [APP_ONE, WEB]);
 
-    expect(compareRenders(off, main)).toEqual({
+    expect(compareRenders(OFF, MAIN)).toEqual({
       identical: false,
       change: "moved",
       object: { kind: "Service", namespace: "kore", name: "web" },
@@ -76,10 +84,9 @@ describe("compareRenders", () => {
   });
 
   it("names the first changed object when several differ, in the flag-off render's order", () => {
-    const main = config("app", "one") + config("cache", "one");
-    const off = config("app", "two") + config("cache", "two");
+    rendersHold([APP_TWO, CACHE_TWO], [APP_ONE, CACHE_ONE]);
 
-    expect(compareRenders(off, main)).toMatchObject({
+    expect(compareRenders(OFF, MAIN)).toMatchObject({
       change: "changed",
       object: { name: "app" },
     });
