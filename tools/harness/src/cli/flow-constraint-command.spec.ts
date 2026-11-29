@@ -242,9 +242,8 @@ describe("flow constraint: the PR wait (#2321)", () => {
     vi.mocked(constraintOf).mockReturnValue(constraintFixture);
     const { context, stdout } = contextOf({ since: SINCE }, true);
     await run(context);
-    const printed = JSON.parse(String(stdout.mock.calls[0]?.[0])) as {
-      prWait: unknown;
-    };
-    expect(printed.prWait).toEqual(constraintFixture.prWait);
+    expect(JSON.parse(String(stdout.mock.calls[0]?.[0]))).toEqual(
+      expect.objectContaining({ prWait: constraintFixture.prWait }),
+    );
   });
 });

@@ -64,9 +64,10 @@ export interface PrWait {
   openPulls: OpenFigures;
 }
 
+const TWO_WAY = new Set<string>(TWO_WAY_PATTERNS);
+
 const isTwoWay = (pattern: string | undefined): boolean =>
-  pattern !== undefined &&
-  (TWO_WAY_PATTERNS as readonly string[]).includes(pattern);
+  pattern !== undefined && TWO_WAY.has(pattern);
 
 /** The nearest-rank percentile of sorted values: the one at rank ceil(q × n); null for none. */
 function percentile(sorted: number[], q: number): number | null {
@@ -74,7 +75,8 @@ function percentile(sorted: number[], q: number): number | null {
     return null;
   }
   const rank = Math.max(Math.ceil(q * sorted.length), 1);
-  return sorted[rank - 1] as number;
+  const value = sorted[rank - 1];
+  return value === undefined ? null : value;
 }
 
 /** The count and the p50, p75 and p90 of a group's hours. */
