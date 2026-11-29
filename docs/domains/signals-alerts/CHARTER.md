@@ -166,8 +166,8 @@ nothing else from this domain:
 - **Names and certificates** owns the domain expiry check (#1622) and its
   route to the contact point (#2067). Its exporter design follows the
   contract; #2544 would offer it a way without one.
-- **Mesh and network security** owns every scrape past ztunnel's capture. This
-  domain files a request there only when an alert needs a signal past the mesh
+- **Mesh and network security** owns the scrape bypass (#2118). This domain
+  files a request there only when an alert needs a signal past the mesh
   that Telemetry cannot provide (plan 18's domain map decisions).
 - **Operator portal and GitOps** owns Grafana's release and the
   `platform-portal` flag that the path rides on. This domain owns the Helm
