@@ -104,10 +104,14 @@ function textOf(
 ): Outcome<string> {
   const found = sections.get(heading) ?? [];
   if (found.length === 0) {
-    return { reason: `its heading "${heading}" is absent from the body` };
+    return {
+      reason: `its heading "${heading}" is absent from the body; add the "### ${heading}" section from the decision brief form`,
+    };
   }
   if (found.length > 1) {
-    return { reason: `its heading "${heading}" appears more than once` };
+    return {
+      reason: `its heading "${heading}" appears more than once; keep one "### ${heading}" section and merge the others into it`,
+    };
   }
   const text = (found[0] ?? []).join("\n").trim();
   if (text === "") {

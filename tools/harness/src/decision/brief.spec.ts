@@ -166,7 +166,15 @@ describe("parseBrief reports each missing field", () => {
   it("reports a field whose heading appears twice, since the brief is then ambiguous", () => {
     const body = `${render(COMPLETE)}\n${render([["Question", "A second one?"]])}`;
     expect(missingOf(body)).toEqual(["question"]);
-    expect(reasonOf(body, "question")).toMatch(/more than once/);
+    expect(reasonOf(body, "question")).toBe(
+      'its heading "Question" appears more than once; keep one "### Question" section and merge the others into it',
+    );
+  });
+
+  it("tells the author to add the missing heading from the form, not only that it is absent", () => {
+    expect(reasonOf(withoutSection("question"), "question")).toBe(
+      'its heading "Question" is absent from the body; add the "### Question" section from the decision brief form',
+    );
   });
 
   it("gives a reason for every missing field", () => {
