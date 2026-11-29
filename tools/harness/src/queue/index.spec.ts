@@ -22,6 +22,7 @@ describe("the queue barrel", () => {
       "countSendBacks",
       "readReadyIssues",
       "ticketQueueOn",
+      "unblockOf",
       "writerTier",
     ]);
   });
