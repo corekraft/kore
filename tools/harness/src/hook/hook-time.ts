@@ -1,8 +1,15 @@
-// The hook.time event: one per hook run, with the CPU the run used, so `flow hooks` can report what hooks cost a host (#2354).
-import type { CliDeps } from "../runtime/index.js";
-import { recordEvent, type EventCall } from "./ledger-event.js";
+// A hook run's CPU, written to the hook-times file beside the ledger so `flow hooks` can report what hooks cost a host (#2354).
+// Only while hook-server is on in the local overlay: with it off, a hook run measures, resolves and writes nothing, so the
+// hooks behave exactly as before. The flag is read from this checkout's overlay, the one the launcher reads.
+import { join } from "node:path";
+import { mainRoot, type CliDeps } from "../runtime/index.js";
+import { localFlagOn } from "./guard-local-flag.js";
+import { HOOK_TIMES_FILE, hookTimeLine } from "./hook-time-file.js";
 
-/** A hook's name in the ledger: its name, and its operand after a colon when it has one. */
+/** The flag that routes the hooks through the resident server, and turns their timing on. */
+export const HOOK_SERVER_FLAG = "hook-server";
+
+/** A hook's name in the file: its name, and its operand after a colon when it has one. */
 export function hookTimeName(
   name: string,
   operand: string | undefined,
@@ -10,23 +17,46 @@ export function hookTimeName(
   return operand === undefined ? name : `${name}:${operand}`;
 }
 
-/** The host's stdin payload as the call the ledger reads its session from; none when the host sent no object. */
-const callOf = (payload: unknown): EventCall =>
-  typeof payload === "object" && payload !== null ? (payload as EventCall) : {};
+/** The session the host's payload names, when it names one. */
+function sessionOf(payload: unknown): string | undefined {
+  if (typeof payload !== "object" || payload === null) {
+    return undefined;
+  }
+  const session = (payload as { session_id?: unknown }).session_id;
+  return typeof session === "string" && session !== "" ? session : undefined;
+}
 
 /**
- * Records the CPU one hook run used. Best effort, like every hook event: recordEvent swallows a
- * failed write, so the hook's verdict never depends on it.
+ * Records the CPU one hook run used, read from `meter`, while hook-server is on. Best effort: a
+ * failed read or write is swallowed, so the hook's verdict never depends on it.
  */
 export async function recordHookTime(
   deps: CliDeps,
   name: string,
   operand: string | undefined,
   payload: unknown,
-  cpuMs: number,
+  meter: () => number,
 ): Promise<void> {
-  await recordEvent(deps, "hook.time", callOf(payload), undefined, {
-    hook: hookTimeName(name, operand),
-    cpuMs: Math.round(cpuMs * 10) / 10,
-  });
+  try {
+    if (!(await localFlagOn(deps.fs, await deps.root(), HOOK_SERVER_FLAG))) {
+      return;
+    }
+    const cpuMs = Math.round(meter() * 10) / 10;
+    const main = await mainRoot(deps);
+    if (main === undefined) {
+      return;
+    }
+    const session = sessionOf(payload);
+    await deps.fs.appendFile(
+      join(main, HOOK_TIMES_FILE),
+      hookTimeLine({
+        at: deps.clock.now().toISOString(),
+        hook: hookTimeName(name, operand),
+        cpuMs,
+        ...(session === undefined ? {} : { session }),
+      }),
+    );
+  } catch {
+    // A timing is never worth a hook's verdict.
+  }
 }

@@ -7,19 +7,25 @@ describe("flow hooks help", () => {
     expect(Object.keys(hooksHelp.flags ?? {})).toEqual([
       "since",
       "until",
-      "ledger",
+      "file",
     ]);
     expect(hooksHelp.flags?.["since"]).toContain("an hour before now");
     expect(hooksHelp.flags?.["until"]).toContain("Default: now");
   });
 
-  it("gives the exit codes it can return: 0 printed, 1 no ledger, 2 a bad window", () => {
+  it("gives the exit codes it can return: 0 printed, 1 no main checkout root, 2 a bad window", () => {
     expect(hooksHelp.exits.map((exit) => exit.code)).toEqual([0, 1, 2]);
   });
 
   it("is read-only, and says so", () => {
     expect(hooksHelp.effects.kind).toBe("read-only");
     expect(hooksHelp.effects.detail).toContain("writes nothing");
+  });
+
+  it("names the hook-times file it reads, and that only a hook-server run writes it", () => {
+    expect(hooksHelp.flags?.["file"]).toContain(".kore/state/hook-times.jsonl");
+    expect(hooksHelp.purpose).toContain("hook-server");
+    expect(hooksHelp.purpose).not.toContain("hook.time");
   });
 
   it("gives a worked example for the default window and one for a bounded window", () => {

@@ -108,10 +108,6 @@ export interface EventInput
   sessions?: number;
   /** host-sample: whether the local platform was up. */
   platform?: boolean;
-  /** hook.time: the hook that ran, its name and operand joined by a colon, such as guard or feedback:post-edit. */
-  hook?: string;
-  /** hook.time: the CPU milliseconds the hook run used, the whole process when it started cold. */
-  cpuMs?: number;
   /** session.result and pane.finished: the outcome word on a RESULT line, and nothing else. */
   result?: "done" | "blocked";
   /** tool.start: true when the command runs in the background; absent on every foreground call (#854). */

@@ -40,7 +40,6 @@ export const KINDS = [
   "owner.action",
   "owner.replied",
   "host-sample",
-  "hook.time",
   "kore.retry",
   "pane.interrupted",
   "retro-triggered",

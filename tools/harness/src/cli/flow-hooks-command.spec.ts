@@ -1,20 +1,30 @@
-// `flow hooks`: reads the hook.time events of a window and prints their calls and CPU per minute. The ledger, and the figures, are mocks.
+// `flow hooks`: reads the hook-times file for a window and prints its calls and CPU per minute. The main root, the file's
+// parser and the figures are mocks (ADR 0098); the file system is the harness's fake.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { hookCpu } from "../flow/index.js";
-import type { CommandContext, CliDeps } from "../runtime/index.js";
+import { parseHookTimes } from "../hook/index.js";
+import {
+  mainRoot,
+  type CommandContext,
+  type CliDeps,
+} from "../runtime/index.js";
 import { testHarness } from "../testing/index.js";
-import { openLedger } from "./ledger-commands.js";
 import { hooks } from "./flow-hooks-command.js";
 
-vi.mock("./ledger-commands.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./ledger-commands.js")>()),
-  openLedger: vi.fn(),
+vi.mock("../runtime/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../runtime/index.js")>()),
+  mainRoot: vi.fn(),
+}));
+vi.mock("../hook/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../hook/index.js")>()),
+  parseHookTimes: vi.fn(),
 }));
 vi.mock("../flow/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../flow/index.js")>()),
   hookCpu: vi.fn(),
 }));
 
+const FILE = "/main/.kore/state/hook-times.jsonl";
 const NOW = new Date("2026-11-29T11:00:00.000Z");
 
 const FIGURES = {
@@ -33,19 +43,20 @@ const FIGURES = {
 function contextOf(
   options: Record<string, string | boolean> = {},
   json = false,
+  files: Record<string, string> = { [FILE]: "TEXT" },
 ) {
-  const h = testHarness();
+  const h = testHarness({ files });
   h.deps.clock = { now: () => NOW } as unknown as CliDeps["clock"];
   const context: CommandContext = { json, options, deps: h.deps };
   return { context, out: () => h.out(), err: () => h.err() };
 }
 
-function ledgerReturning(events: unknown[], skipped = 0) {
-  const list = vi.fn().mockResolvedValue({ events, skipped });
-  vi.mocked(openLedger).mockResolvedValue({
-    ledger: { list } as never,
+function fileHolding(times: unknown[], skipped = 0) {
+  vi.mocked(mainRoot).mockResolvedValue("/main");
+  vi.mocked(parseHookTimes).mockReturnValue({
+    times: times as never,
+    skipped,
   });
-  return list;
 }
 
 describe("flow hooks window", () => {
@@ -53,46 +64,46 @@ describe("flow hooks window", () => {
     vi.mocked(hookCpu).mockReturnValue(FIGURES);
   });
 
-  it("reads the last hour, ending now, when no window is given", async () => {
-    const list = ledgerReturning([]);
+  it("reads the hook-times file under the main checkout for the last hour, ending now, when no window is given", async () => {
+    const runs = [{ hook: "guard", cpuMs: 1 }];
+    fileHolding(runs);
     const { context } = contextOf();
     expect(await hooks.run(context)).toBe(0);
-    expect(list).toHaveBeenCalledWith({
-      kind: "hook.time",
-      since: "2026-11-29T10:00:00.000Z",
-      until: "2026-11-29T11:00:00.000Z",
+    expect(parseHookTimes).toHaveBeenCalledWith("TEXT", {
+      since: new Date("2026-11-29T10:00:00.000Z"),
+      until: new Date("2026-11-29T11:00:00.000Z"),
     });
-    expect(hookCpu).toHaveBeenCalledWith([], 60);
+    expect(hookCpu).toHaveBeenCalledWith(runs, 60);
   });
 
   it("reads the window it is given, and divides by its minutes", async () => {
-    const list = ledgerReturning([]);
+    fileHolding([]);
     const { context } = contextOf({
       since: "2026-11-29T10:50:00Z",
       until: "2026-11-29T11:00:00Z",
     });
     await hooks.run(context);
-    expect(list).toHaveBeenCalledWith({
-      kind: "hook.time",
-      since: "2026-11-29T10:50:00.000Z",
-      until: "2026-11-29T11:00:00.000Z",
+    expect(parseHookTimes).toHaveBeenCalledWith("TEXT", {
+      since: new Date("2026-11-29T10:50:00.000Z"),
+      until: new Date("2026-11-29T11:00:00.000Z"),
     });
     expect(hookCpu).toHaveBeenCalledWith([], 10);
   });
 
-  it("refuses a window that ends before it starts, with exit 2", async () => {
-    ledgerReturning([]);
+  it("refuses a window that ends before it starts, with exit 2, and reads nothing", async () => {
+    fileHolding([]);
     const { context, err } = contextOf({
       since: "2026-11-29T11:00:00Z",
       until: "2026-11-29T10:00:00Z",
     });
     expect(await hooks.run(context)).toBe(2);
     expect(err()).toContain("--since");
-    expect(openLedger).not.toHaveBeenCalled();
+    expect(mainRoot).not.toHaveBeenCalled();
+    expect(parseHookTimes).not.toHaveBeenCalled();
   });
 
   it("refuses a window that has no length, with exit 2", async () => {
-    ledgerReturning([]);
+    fileHolding([]);
     const { context } = contextOf({
       since: "2026-11-29T11:00:00Z",
       until: "2026-11-29T11:00:00Z",
@@ -101,17 +112,44 @@ describe("flow hooks window", () => {
   });
 
   it("refuses an unreadable time, naming the flag, with exit 2", async () => {
-    ledgerReturning([]);
+    fileHolding([]);
     const { context, err } = contextOf({ since: "yesterday" });
     expect(await hooks.run(context)).toBe(2);
     expect(err()).toContain("--since");
   });
+});
 
-  it("reads no ledger and exits 1 when the shared ledger cannot be found", async () => {
-    vi.mocked(openLedger).mockResolvedValue({ error: "no ledger root" });
+describe("flow hooks file", () => {
+  beforeEach(() => {
+    vi.mocked(hookCpu).mockReturnValue(FIGURES);
+  });
+
+  it("reads the file --file names, relative to the working directory, and resolves no main root", async () => {
+    fileHolding([]);
+    const { context } = contextOf({ file: "times.jsonl" }, false, {
+      "/work/tree/times.jsonl": "GIVEN",
+    });
+    expect(await hooks.run(context)).toBe(0);
+    expect(parseHookTimes).toHaveBeenCalledWith("GIVEN", expect.anything());
+    expect(mainRoot).not.toHaveBeenCalled();
+  });
+
+  it("reads an absent file as no hook runs, and says hook timings are written only while hook-server is on", async () => {
+    fileHolding([]);
+    const { context, out } = contextOf({}, false, {});
+    expect(await hooks.run(context)).toBe(0);
+    expect(parseHookTimes).toHaveBeenCalledWith("", expect.anything());
+    expect(out()).toContain(
+      `No hook-times file at ${FILE}: hook runs are timed only while hook-server is on in the local overlay.`,
+    );
+  });
+
+  it("reads nothing and exits 1, naming the fix, when no main checkout root can be found", async () => {
+    vi.mocked(mainRoot).mockResolvedValue(undefined);
     const { context, err } = contextOf();
     expect(await hooks.run(context)).toBe(1);
-    expect(err()).toBe("no ledger root\n");
+    expect(err()).toContain("--file <path>");
+    expect(parseHookTimes).not.toHaveBeenCalled();
   });
 });
 
@@ -121,7 +159,7 @@ describe("flow hooks output", () => {
   });
 
   it("prints the window's totals, its share of one CPU, and each hook", async () => {
-    ledgerReturning([]);
+    fileHolding([]);
     const { context, out } = contextOf();
     await hooks.run(context);
     const text = out();
@@ -134,6 +172,7 @@ describe("flow hooks output", () => {
     );
     expect(text).toContain("  guard: 60 runs, 900 CPU-s");
     expect(text).toContain("  feedback:post-edit: 60 runs, 300 CPU-s");
+    expect(text).not.toContain("No hook-times file");
   });
 
   it("says no hook ran when the window holds none", async () => {
@@ -142,27 +181,29 @@ describe("flow hooks output", () => {
       calls: 0,
       byHook: [],
     });
-    ledgerReturning([]);
+    fileHolding([]);
     const { context, out } = contextOf();
     await hooks.run(context);
     expect(out()).toContain("By hook: no hook ran in the window");
   });
 
-  it("counts the malformed ledger lines it skipped", async () => {
-    ledgerReturning([], 4);
+  it("counts the malformed lines it skipped", async () => {
+    fileHolding([], 4);
     const { context, out } = contextOf();
     await hooks.run(context);
-    expect(out()).toContain("skipped 4 malformed ledger line(s)");
+    expect(out()).toContain("skipped 4 malformed line(s)");
   });
 
-  it("prints the figures as one JSON object with the window and the skipped count", async () => {
-    ledgerReturning([], 2);
+  it("prints the figures as one JSON object with the window, the file it read and the skipped count", async () => {
+    fileHolding([], 2);
     const { context, out } = contextOf({}, true);
     await hooks.run(context);
     expect(JSON.parse(out())).toEqual({
       ...FIGURES,
       since: "2026-11-29T10:00:00.000Z",
       until: "2026-11-29T11:00:00.000Z",
+      file: FILE,
+      fileFound: true,
       skippedLines: 2,
     });
   });

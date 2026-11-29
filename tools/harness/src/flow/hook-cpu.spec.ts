@@ -1,20 +1,12 @@
-// The flow hooks figures: hook calls and CPU seconds per minute, from hook.time events. Pure: the events are given.
+// The flow hooks figures: hook calls and CPU seconds per minute, from the hook-times file's runs. Pure: the runs are given.
 import { describe, expect, it } from "vitest";
-import type { LedgerEvent } from "../ledger/index.js";
-import { hookCpu } from "./hook-cpu.js";
+import { hookCpu, type HookRun } from "./hook-cpu.js";
 
-const timing = (hook: string, cpuMs: number, session = "s1"): LedgerEvent =>
-  ({
-    schema: 1,
-    id: `${hook}-${cpuMs}-${session}`,
-    source: "claude",
-    kind: "hook.time",
-    occurredAt: "2026-11-29T10:00:00.000Z",
-    recordedAt: "2026-11-29T10:00:00.000Z",
-    session,
-    hook,
-    cpuMs,
-  }) as LedgerEvent;
+const timing = (hook: string, cpuMs: number, session = "s1"): HookRun => ({
+  hook,
+  cpuMs,
+  session,
+});
 
 describe("hook CPU figures", () => {
   it("counts the calls and sums their CPU seconds", () => {
@@ -50,6 +42,15 @@ describe("hook CPU figures", () => {
       1,
     );
     expect(figures.sessions).toBe(2);
+  });
+
+  it("counts a run that names no session as a call, but not as a session", () => {
+    const figures = hookCpu(
+      [{ hook: "guard", cpuMs: 1 }, timing("guard", 1, "a")],
+      1,
+    );
+    expect(figures.calls).toBe(2);
+    expect(figures.sessions).toBe(1);
   });
 
   it("breaks the totals down by hook, the most CPU first, then by name", () => {

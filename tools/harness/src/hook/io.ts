@@ -119,9 +119,10 @@ export function hookCommand(
       } catch (error) {
         code = failed(deps, name, error, options, faultCode);
       }
-      // Every run, a fault included, records the CPU it used, once (#2354).
-      if (deps.cpuMs !== undefined) {
-        await recordHookTime(deps, name, given, seen.payload, deps.cpuMs());
+      // Every run, a fault included, hands its CPU meter over once; it is read only while hook-server is on (#2354).
+      const meter = deps.cpuMs;
+      if (meter !== undefined) {
+        await recordHookTime(deps, name, given, seen.payload, meter);
       }
       return code;
     },

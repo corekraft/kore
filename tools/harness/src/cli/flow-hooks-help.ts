@@ -3,17 +3,16 @@ import type { CommandHelp } from "../runtime/index.js";
 
 export const hooksHelp: CommandHelp = {
   purpose:
-    "Prints what the hooks cost the host in a window: how many hook runs happened, how many CPU seconds they used, and the same per minute, with the share of one CPU and each hook's part. The figures come from the hook.time events every hook run appends to the ledger, so a window before those events existed reads as no hook runs.",
-  when: "To judge whether the hooks are worth a resident process: read the CPU per minute over an hour at the current agent count, or compare two windows, before and after a change to how the hooks run.",
+    "Prints what the hooks cost the host in a window: how many hook runs happened, how many CPU seconds they used, and the same per minute, with the share of one CPU and each hook's part. The figures come from the hook-times file beside the ledger (.kore/state/hook-times.jsonl under the main checkout), which a hook run appends to only while hook-server is on in the local overlay; with it off the file is not written, and a window with no runs reads as none.",
+  when: "To compare the hooks' CPU before and after a change to how they run, such as a rehearsal of hook-server in a throwaway copy: read the CPU per minute over two windows at the same agent count.",
   whenNot:
-    "To see the host's load and memory rather than the hooks: use flow report, which reads host-sample events. To add an event, use ledger record.",
+    "To see the host's load and memory rather than the hooks: use flow report, which reads host-sample events.",
   flags: {
     since:
       "The window's start, inclusive, as an ISO 8601 UTC time such as 2026-11-29T10:00:00Z. Default: an hour before now.",
     until:
       "The window's end, exclusive, in the same form. Default: now. It must come after --since.",
-    ledger:
-      "The ledger file to read, relative to the working directory. Default: the shared ledger under the main checkout root.",
+    file: "The hook-times file to read, relative to the working directory. Default: .kore/state/hook-times.jsonl under the main checkout root.",
   },
   examples: [
     {
@@ -25,7 +24,7 @@ export const hooksHelp: CommandHelp = {
       command:
         "harness flow hooks --since 2026-11-29T10:00:00Z --until 2026-11-29T10:30:00Z --json",
       shows:
-        "the same figures for a half hour as one JSON object, with the window and the malformed lines skipped",
+        "the same figures for a half hour as one JSON object, with the window, the file read and the malformed lines skipped",
     },
   ],
   exits: [
@@ -33,7 +32,7 @@ export const hooksHelp: CommandHelp = {
     {
       code: 1,
       meaning:
-        "no shared ledger root can be found, so nothing is read; the message names the fix",
+        "no main checkout root can be found, so nothing is read; the message names the fix",
     },
     {
       code: 2,
@@ -43,7 +42,7 @@ export const hooksHelp: CommandHelp = {
   ],
   effects: {
     kind: "read-only",
-    detail: "reads the ledger's hook.time events and prints; it writes nothing",
+    detail: "reads the hook-times file and prints; it writes nothing",
   },
-  seeAlso: ["flow report", "ledger list"],
+  seeAlso: ["flow report"],
 };

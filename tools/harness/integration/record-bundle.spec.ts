@@ -44,28 +44,20 @@ function record(source: string) {
   return { result, events };
 }
 
-// Every hook run also appends one hook.time event with its CPU (#2354); the session recorder's own
-// events are what these specs assert, so hook.time is set apart and checked on its own.
-const recorderEvents = (events: Record<string, unknown>[]) =>
-  events.filter((e) => e["kind"] !== "hook.time");
-const hookTimes = (events: Record<string, unknown>[]) =>
-  events.filter((e) => e["kind"] === "hook.time").map((e) => e["hook"]);
-
 it("cli: a startup records a session start, with session, before it exits", () => {
   const { result, events } = record("startup");
   assert.equal(result.status, 0);
   assert.equal(result.stdout, "");
   assert.equal(result.stderr, "");
   assert.deepEqual(
-    recorderEvents(events).map((e) => [e["kind"], e["session"]]),
+    events.map((e) => [e["kind"], e["session"]]),
     [["session.start", "s1"]],
   );
-  assert.deepEqual(hookTimes(events), ["record:session-start"]);
 });
 
 it("cli: a compaction records nothing and exits quietly", () => {
   const { result, events } = record("compact");
   assert.equal(result.status, 0);
   assert.equal(result.stderr, "");
-  assert.deepEqual(recorderEvents(events), []);
+  assert.deepEqual(events, []);
 });

@@ -1,15 +1,32 @@
-// Records one hook.time event per hook run: the hook's name and the CPU it used. recordEvent is mocked; the ledger is never read.
+// Records one hook run's CPU in the hook-times file, and only while hook-server is on in the local overlay: with it off,
+// nothing is measured, resolved or written (#2354). The flag read, the main root and the line format are mocks (ADR 0098).
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { CliDeps } from "../runtime/index.js";
-import { recordEvent } from "./ledger-event.js";
-import { hookTimeName, recordHookTime } from "./hook-time.js";
+import { mainRoot, type CliDeps } from "../runtime/index.js";
+import { localFlagOn } from "./guard-local-flag.js";
+import { hookTimeLine } from "./hook-time-file.js";
+import { HOOK_SERVER_FLAG, hookTimeName, recordHookTime } from "./hook-time.js";
 
-vi.mock("./ledger-event.js", () => ({ recordEvent: vi.fn() }));
+vi.mock("./guard-local-flag.js", () => ({ localFlagOn: vi.fn() }));
+vi.mock("../runtime/index.js", () => ({ mainRoot: vi.fn() }));
+vi.mock("./hook-time-file.js", () => ({
+  HOOK_TIMES_FILE: ".kore/state/hook-times.jsonl",
+  hookTimeLine: vi.fn(),
+}));
 
-const deps = {} as CliDeps;
+const NOW = new Date("2026-11-29T10:30:00.000Z");
 const payload = { session_id: "s1", tool_name: "Bash" };
 
-describe("hook.time name", () => {
+function depsOf() {
+  const appendFile = vi.fn().mockResolvedValue(undefined);
+  const deps = {
+    fs: { appendFile },
+    root: () => Promise.resolve("/work/tree"),
+    clock: { now: () => NOW },
+  } as unknown as CliDeps;
+  return { deps, appendFile };
+}
+
+describe("hook time name", () => {
   it("names a hook by its name alone when it has no operand", () => {
     expect(hookTimeName("guard", undefined)).toBe("guard");
   });
@@ -19,38 +36,73 @@ describe("hook.time name", () => {
   });
 });
 
-describe("recording a hook run's CPU", () => {
+describe("recording a hook run's CPU with hook-server off", () => {
   beforeEach(() => {
-    vi.mocked(recordEvent).mockResolvedValue(undefined);
+    vi.mocked(localFlagOn).mockResolvedValue(false);
   });
 
-  it("records the hook.time event with the hook's name and its CPU in milliseconds", async () => {
-    await recordHookTime(deps, "guard", undefined, payload, 412.34);
-    expect(recordEvent).toHaveBeenCalledWith(
-      deps,
-      "hook.time",
-      payload,
-      undefined,
-      { hook: "guard", cpuMs: 412.3 },
+  it("writes nothing, reads no CPU and resolves no main root, so the hooks behave as before", async () => {
+    const { deps, appendFile } = depsOf();
+    const meter = vi.fn(() => 412);
+    await recordHookTime(deps, "guard", undefined, payload, meter);
+    expect(localFlagOn).toHaveBeenCalledWith(
+      deps.fs,
+      "/work/tree",
+      HOOK_SERVER_FLAG,
+    );
+    expect(HOOK_SERVER_FLAG).toBe("hook-server");
+    expect(appendFile).not.toHaveBeenCalled();
+    expect(meter).not.toHaveBeenCalled();
+    expect(mainRoot).not.toHaveBeenCalled();
+  });
+});
+
+describe("recording a hook run's CPU with hook-server on", () => {
+  beforeEach(() => {
+    vi.mocked(localFlagOn).mockResolvedValue(true);
+    vi.mocked(mainRoot).mockResolvedValue("/main");
+    vi.mocked(hookTimeLine).mockReturnValue("LINE\n");
+  });
+
+  it("appends one line to the hook-times file under the main checkout, never to the ledger", async () => {
+    const { deps, appendFile } = depsOf();
+    await recordHookTime(deps, "feedback", "post-edit", payload, () => 412.34);
+    expect(hookTimeLine).toHaveBeenCalledWith({
+      at: "2026-11-29T10:30:00.000Z",
+      hook: "feedback:post-edit",
+      cpuMs: 412.3,
+      session: "s1",
+    });
+    expect(appendFile).toHaveBeenCalledTimes(1);
+    expect(appendFile).toHaveBeenCalledWith(
+      "/main/.kore/state/hook-times.jsonl",
+      "LINE\n",
     );
   });
 
-  it("hands the ledger no call when the host sent no payload, so the event names no session", async () => {
-    await recordHookTime(deps, "context", undefined, undefined, 5);
-    expect(recordEvent).toHaveBeenCalledWith(deps, "hook.time", {}, undefined, {
+  it("names no session when the host sent no payload, and still records the run", async () => {
+    const { deps, appendFile } = depsOf();
+    await recordHookTime(deps, "context", undefined, undefined, () => 5);
+    expect(hookTimeLine).toHaveBeenCalledWith({
+      at: "2026-11-29T10:30:00.000Z",
       hook: "context",
       cpuMs: 5,
     });
+    expect(appendFile).toHaveBeenCalledTimes(1);
   });
 
-  it("rounds the CPU to a tenth of a millisecond, so the ledger line stays short", async () => {
-    await recordHookTime(deps, "feedback", "stop", payload, 0.04);
-    expect(recordEvent).toHaveBeenCalledWith(
-      deps,
-      "hook.time",
-      payload,
-      undefined,
-      { hook: "feedback:stop", cpuMs: 0 },
-    );
+  it("writes nothing when no main checkout root can be found", async () => {
+    vi.mocked(mainRoot).mockResolvedValue(undefined);
+    const { deps, appendFile } = depsOf();
+    await recordHookTime(deps, "guard", undefined, payload, () => 1);
+    expect(appendFile).not.toHaveBeenCalled();
+  });
+
+  it("swallows a failed write, so a timing never changes a hook's verdict", async () => {
+    const { deps, appendFile } = depsOf();
+    appendFile.mockRejectedValue(new Error("disk full"));
+    await expect(
+      recordHookTime(deps, "guard", undefined, payload, () => 1),
+    ).resolves.toBeUndefined();
   });
 });

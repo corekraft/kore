@@ -1,10 +1,20 @@
 // The `flow hooks` command: the hook runs of a window, their calls and CPU per minute, and each hook's share (#2354). Read-only.
+// It reads the hook-times file beside the ledger, which a hook run writes only while hook-server is on.
+import { resolve } from "node:path";
 import { hookCpu, type HookCpu, type HookCpuRow } from "../flow/index.js";
-import type { Command, CommandContext } from "../runtime/index.js";
+import { HOOK_TIMES_FILE, parseHookTimes } from "../hook/index.js";
+import {
+  mainRoot,
+  type Command,
+  type CommandContext,
+  type FileSystem,
+} from "../runtime/index.js";
 import { hooksHelp } from "./flow-hooks-help.js";
-import { openLedger } from "./ledger-commands.js";
 
 const HOUR_MS = 3_600_000;
+
+const NO_ROOT =
+  "Cannot find the main checkout root for the hook-times file. Run inside the repository, set KORE_ROOT to its root, or pass --file <path>.";
 const MINUTE_MS = 60_000;
 
 interface Window {
@@ -58,8 +68,42 @@ function windowOf(
 const rowLine = (row: HookCpuRow) =>
   `  ${row.hook}: ${row.calls} runs, ${row.cpuSeconds} CPU-s`;
 
+/** The file to read: --file from the working directory, else the hook-times file under the main checkout root. */
+async function timesPath({
+  deps,
+  options,
+}: CommandContext): Promise<string | undefined> {
+  const given = options["file"];
+  if (typeof given === "string") {
+    return resolve(deps.cwd, given);
+  }
+  const main = await mainRoot(deps);
+  return main === undefined ? undefined : resolve(main, HOOK_TIMES_FILE);
+}
+
+/** The file's text, or undefined when there is no file yet: no hook has run with hook-server on. */
+async function textOf(
+  fs: FileSystem,
+  path: string,
+): Promise<string | undefined> {
+  try {
+    return await fs.readFile(path);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+      return undefined;
+    }
+    throw error;
+  }
+}
+
+interface Read {
+  path: string;
+  found: boolean;
+  skipped: number;
+}
+
 /** The human report: the window, the runs, the CPU per minute and its share of one CPU, then each hook. */
-function text(figures: HookCpu, window: Window, skipped: number): string {
+function text(figures: HookCpu, window: Window, read: Read): string {
   const lines = [
     `Hook CPU from ${window.since.toISOString()} to ${window.until.toISOString()} (${figures.minutes} minutes)`,
     `Hook runs: ${figures.calls}, ${figures.perMinute.calls} per minute, from ${figures.sessions} sessions`,
@@ -68,8 +112,13 @@ function text(figures: HookCpu, window: Window, skipped: number): string {
       ? ["By hook: no hook ran in the window"]
       : ["By hook:", ...figures.byHook.map(rowLine)]),
   ];
-  if (skipped > 0) {
-    lines.push(`skipped ${skipped} malformed ledger line(s)`);
+  if (!read.found) {
+    lines.push(
+      `No hook-times file at ${read.path}: hook runs are timed only while hook-server is on in the local overlay.`,
+    );
+  }
+  if (read.skipped > 0) {
+    lines.push(`skipped ${read.skipped} malformed line(s)`);
   }
   return `${lines.join("\n")}\n`;
 }
@@ -89,7 +138,7 @@ export const hooks: Command = {
   options: {
     since: "string",
     until: "string",
-    ledger: "string",
+    file: "string",
   },
   async run(context) {
     const { deps, json } = context;
@@ -97,27 +146,31 @@ export const hooks: Command = {
     if ("error" in window) {
       return fail(context, window.error, 2);
     }
-    const opened = await openLedger(context);
-    if ("error" in opened) {
-      return fail(context, opened.error, 1);
+    const path = await timesPath(context);
+    if (path === undefined) {
+      return fail(context, NO_ROOT, 1);
     }
-    const listed = await opened.ledger.list({
-      kind: "hook.time",
-      since: window.since.toISOString(),
-      until: window.until.toISOString(),
-    });
+    const found = await textOf(deps.fs, path);
+    const parsed = parseHookTimes(found ?? "", window);
     const minutes =
       (window.until.getTime() - window.since.getTime()) / MINUTE_MS;
-    const figures = hookCpu(listed.events, minutes);
+    const figures = hookCpu(parsed.times, minutes);
+    const read = {
+      path,
+      found: found !== undefined,
+      skipped: parsed.skipped,
+    };
     deps.stdout(
       json
         ? `${JSON.stringify({
             ...figures,
             since: window.since.toISOString(),
             until: window.until.toISOString(),
-            skippedLines: listed.skipped,
+            file: read.path,
+            fileFound: read.found,
+            skippedLines: read.skipped,
           })}\n`
-        : text(figures, window, listed.skipped),
+        : text(figures, window, read),
     );
     return 0;
   },

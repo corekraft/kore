@@ -1,4 +1,5 @@
-// hookCommand records each run's CPU through recordHookTime, once per run, including a faulting run; hook-time is mocked.
+// hookCommand hands each run's CPU meter to recordHookTime, once per run, including a faulting run, and reads no CPU itself:
+// recordHookTime decides whether to measure (#2354). hook-time is mocked.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { stubHelp, testHarness } from "../testing/index.js";
 import { hookCommand } from "./io.js";
@@ -13,10 +14,11 @@ describe("hook run timing", () => {
     vi.mocked(recordHookTime).mockResolvedValue(undefined);
   });
 
-  it("records the run's CPU with the hook's name, its operand and the payload", async () => {
+  it("hands recordHookTime the hook's name, its operand, the payload and the meter, unread", async () => {
     const h = testHarness();
     h.deps.stdin = () => Promise.resolve(HOOK_JSON);
-    h.deps.cpuMs = () => 12.5;
+    const meter = vi.fn(() => 12.5);
+    h.deps.cpuMs = meter;
     const command = hookCommand(
       "feedback",
       "feedback",
@@ -35,14 +37,16 @@ describe("hook run timing", () => {
       "feedback",
       "post-edit",
       { session_id: "s1", tool_name: "Bash" },
-      12.5,
+      meter,
     );
+    expect(meter).not.toHaveBeenCalled();
   });
 
-  it("records the CPU of a run that faulted, and still returns its fail-open code", async () => {
+  it("hands over the meter of a run that faulted, and still returns its fail-open code", async () => {
     const h = testHarness();
     h.deps.stdin = () => Promise.resolve("");
-    h.deps.cpuMs = () => 3;
+    const meter = () => 3;
+    h.deps.cpuMs = meter;
     const command = hookCommand(
       "kb-check",
       "kb-check",
@@ -60,7 +64,7 @@ describe("hook run timing", () => {
       "kb-check",
       undefined,
       undefined,
-      3,
+      meter,
     );
   });
 
