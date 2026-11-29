@@ -10,6 +10,7 @@ import {
 } from "../flag/index.js";
 import { IdeaRepository } from "../idea/index.js";
 import type { CommandContext } from "../runtime/index.js";
+import { contextWith } from "./command-support.js";
 import { releaseLock, root } from "./flag-command-helpers.js";
 import { verificationProofs } from "./flow-constraint-proofs.js";
 
@@ -28,10 +29,15 @@ const BASE = "/repo";
 const RELEASE: ReleaseLock = {
   cilium: { version: "1.0.0", digest: "sha256:aa" },
 };
-const context = { deps: { fs: {}, clock: {} } } as unknown as CommandContext;
+const context: CommandContext = contextWith({});
 
-const overlay = (environment: string, production: boolean): Overlay =>
-  ({ environment, production }) as Overlay;
+const overlay = (environment: string, production: boolean): Overlay => ({
+  environment,
+  path: `environments/${environment}/environment.yaml`,
+  text: "",
+  features: {},
+  production,
+});
 
 const PROOF: DatedProof = {
   idea: "0012",
