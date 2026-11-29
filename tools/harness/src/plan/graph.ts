@@ -25,6 +25,10 @@ export interface IssueInput {
   readonly body: string;
   /** The numbers of the issues this one is blocked by (GitHub blocked-by links). */
   readonly blockedBy: readonly number[];
+  /** The logins assigned to the issue, when the caller read them from GitHub. */
+  readonly assignees?: readonly string[];
+  /** When the issue was created, as GitHub reports it (ISO 8601), when the caller read it. */
+  readonly createdAt?: string;
 }
 
 export interface GraphNode {
