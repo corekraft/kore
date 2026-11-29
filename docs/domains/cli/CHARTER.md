@@ -178,7 +178,9 @@ the decision that records them. Each is listed in
   (`runtime/host-*`); a cluster shared by worktrees shares this domain's
   environment lock
   ([ADR 0094](../../decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md#decision)).
-  It is the one product that names `cli` in Who asks whom.
+  It also owns the rules behind doctor's k3d tool and k3d-cluster checks; this
+  domain only reports them read-only, each with its fix. It is the one product
+  that names `cli` in Who asks whom.
 - **Host and node** owns each overlay's declared `nodeCount`, the one node's
   capacity budget
   ([ADR 0152](../../decisions/0152-one-node-capacity-is-a-declared-budget-that-quotas-enforce-and-memory-favours-the-cluster.md#decision));
