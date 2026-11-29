@@ -24,6 +24,11 @@ const KEYWORD = /^(approve|reject|hold)[.!]?$/i;
 const OPTION = /^option\s+([^\s.!]+)[.!]?$/i;
 const APPROVE_ALL = /^approve\s+all[.!]?$/i;
 
+/** Whether a comment body was written by a session, by its sender line or its hc tag, rather than typed by the owner. */
+export function isTaggedComment(body: string): boolean {
+  return readSender(body) !== undefined || HC_TAG.test(body.trimStart());
+}
+
 /**
  * Classifies one comment body the owner wrote, untagged, on a decision issue. A tagged comment
  * (a sender line or an hc tag) and an empty one, such as a reaction, are not an answer, so they
@@ -36,7 +41,7 @@ export function classifyDecisionReply(
   issue: number,
   at: string,
 ): DecisionReply | undefined {
-  if (readSender(body) !== undefined || HC_TAG.test(body.trimStart())) {
+  if (isTaggedComment(body)) {
     return undefined;
   }
   const text = body.trim();
