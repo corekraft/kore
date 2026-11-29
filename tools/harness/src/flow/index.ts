@@ -70,3 +70,9 @@ export {
 } from "./proof-activation.js";
 export type { Wip } from "./wip.js";
 export type { ArmRow, ArmSide, WriterArms } from "./writer-arms.js";
+export {
+  capabilityRung,
+  type CapabilityFacts,
+  type EnvironmentRecord,
+  type LadderItem,
+} from "./ladder-rungs.js";
