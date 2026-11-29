@@ -28,6 +28,11 @@ export {
   type MissingField,
 } from "./brief.js";
 export {
+  renderInbox,
+  type InboxInput,
+  type InboxItem,
+} from "./inbox-render.js";
+export {
   DIGEST_LINE_CAP,
   renderTwoWayDigest,
   type DigestCount,

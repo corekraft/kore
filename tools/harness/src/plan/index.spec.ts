@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import * as active from "./active.js";
 import * as graph from "./graph.js";
 import * as graphGh from "./graph-gh.js";
+import * as graphRules from "./graph-rules/index.js";
 import * as next from "./next.js";
 import * as parser from "./parser.js";
 import * as ranking from "./ranking.js";
@@ -13,6 +14,7 @@ import * as plan from "./index.js";
 vi.mock("./active.js");
 vi.mock("./graph.js");
 vi.mock("./graph-gh.js");
+vi.mock("./graph-rules/index.js");
 vi.mock("./next.js");
 vi.mock("./parser.js");
 vi.mock("./ranking.js");
@@ -29,6 +31,7 @@ describe("plan barrel", () => {
       "activePlans",
       "buildWorkGraph",
       "capabilityRank",
+      "checkGraph",
       "listItemSpans",
       "listItems",
       "nextBlocks",
@@ -68,6 +71,7 @@ describe("plan barrel", () => {
     expect(plan.readGraphIssues).toBe(graphGh.readGraphIssues);
     expect(plan.GraphReadError).toBe(graphGh.GraphReadError);
     expect(plan.GraphBuildError).toBe(graph.GraphBuildError);
+    expect(plan.checkGraph).toBe(graphRules.checkGraph);
   });
 
   it("re-exports the parser helpers unchanged", () => {

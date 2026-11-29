@@ -25,6 +25,11 @@ export {
   type Rank,
   type Ranking,
 } from "./ranking.js";
+export {
+  checkGraph,
+  type Finding,
+  type RuleName,
+} from "./graph-rules/index.js";
 export { planNext } from "./next.js";
 export { planTick } from "./tick.js";
 export { readPlans } from "./store.js";

@@ -62,6 +62,14 @@ export {
   type ProofActivationWaits,
   type ProofStart,
 } from "./proof-activation.js";
+export {
+  constraintOf,
+  type Constraint,
+  type ConstraintInput,
+  type WaitName,
+  type WaitRow,
+} from "./constraint.js";
+export type { Span } from "./intervals.js";
 export type { Wip } from "./wip.js";
 export type { ArmRow, ArmSide, WriterArms } from "./writer-arms.js";
 export {
@@ -70,3 +78,12 @@ export {
   type EnvironmentRecord,
   type LadderItem,
 } from "./ladder-rungs.js";
+export {
+  STARTING_POSITION,
+  ladderClimbs,
+  type FactsObservation,
+  type LadderClimbs,
+  type LadderWeek,
+  type RungCount,
+  type RungHistory,
+} from "./ladder-climbs.js";
