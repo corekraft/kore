@@ -433,7 +433,7 @@ the rest once the form and the role definitions merge.
       `architecture`; `decision make` refuses both. Its pull request opens
       right after the form, because the owner reviews it (ADR 0120 reserves
       the list) and until it is active such briefs route as one-way doors. This is #2240. Its pull request #2357 merged on 2026-11-29 at its pinned head 92733291 with a kore-judge approval, and #2240 closed. The owner's approval is on GitHub only as a comment signed by the main session that relays the owner's reply "approve" (#2357, 2026-11-29T08:36Z), not as an owner review or an untagged owner comment, and the owner listed this item for ticking on 2026-11-29 once closed and proven. Its merge left a stale two-way-check spec that turned main red until #2485 (#2482) fixed the spec; the check itself was unchanged.
-- [ ] Two read-only role definitions: a researcher (Haiku, effort high) and a
+- [x] Two read-only role definitions: a researcher (Haiku, effort high) and a
       challenger (Sonnet, effort high). The rule is a different model: a
       researcher escalated to Sonnet gets Haiku challengers. Both post only
       through a harness command that writes the sender line and records the
@@ -447,7 +447,7 @@ the rest once the form and the role definitions merge.
       challenger runs on Sonnet; the role guard holds both read-only (#2383,
       #2377), and the verified-model report is #2242. Session spawn verifies a
       researcher's or challenger's model before its brief (#2393, #2242).
-      `decision post brief` files a brief issue under its sender line and model (#2587, #2251), and `session exec` stamps the pane's role, agent and model into its environment (#2580, #2576); `decision post verdict` is #2252.
+      `decision post brief` files a brief issue under its sender line and model (#2587, #2251), and `session exec` stamps the pane's role, agent and model into its environment (#2580, #2576); `decision post verdict` records a challenger's verdict and refuses the same model or the author's session (#2593, #2252).
 - [x] One unblock counter, `queue/unblock.ts`, returns the set of transitive
       dependents of an item (each once, open items only, cycle-safe), with the
       directly-ready ones apart. It stops at `edge:hot-file` edges and counts
