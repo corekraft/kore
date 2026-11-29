@@ -54,7 +54,7 @@ describe("agent definitions match the ADR 0078 tier table", () => {
     );
   });
 
-  it.each(["reader", "writer", "judge"])(
+  it.each(["reader", "writer", "judge", "challenger"])(
     "%s has a definition whose model and effort are the table's",
     (role) => {
       const markdown = definitions().get(role);
@@ -117,10 +117,12 @@ describe("every agent definition runs on Haiku or Sonnet", () => {
   it("lists the definitions, so an empty folder cannot pass vacuously", () => {
     expect([...definitions().keys()].sort()).toEqual([
       "advisor",
+      "challenger",
       "judge",
       "judgment",
       "principles-review",
       "reader",
+      "researcher",
       "writer",
     ]);
   });
@@ -139,9 +141,8 @@ describe("every agent definition runs on Haiku or Sonnet", () => {
 });
 
 describe("no agent fills a role the loop retired", () => {
-  it("has no definition for the refiner or the challenger, which no session launches", () => {
+  it("has no definition for the refiner, which no session launches", () => {
     expect([...definitions().keys()]).not.toContain("refiner");
-    expect([...definitions().keys()]).not.toContain("challenger");
   });
 });
 
@@ -167,16 +168,11 @@ describe("the judge states which safety patterns merge without the owner", () =>
   });
 });
 
-/** Opus is allowed only until the challenger's own removal ticket deletes its definition. */
-const OPUS_UNTIL_REMOVED = new Set(["challenger"]);
-
 describe("every agent definition", () => {
   it("runs on Haiku or Sonnet, so no spawned pane picks a free model", () => {
     const offenders = [...definitions()]
       .map(([role, body]) => [role, parseDefinition(body).model] as const)
-      .filter(
-        ([role, model]) => model !== undefined && !OPUS_UNTIL_REMOVED.has(role),
-      )
+      .filter(([, model]) => model !== undefined)
       .filter(
         ([, model]) =>
           !/^(Haiku|Sonnet) /.test(displayName(model as string) ?? ""),
@@ -231,6 +227,64 @@ describe("the advisor definition", () => {
   it("never downgrades a reserved question, and links ADR 0120 instead of copying its list", () => {
     expect(body()).toMatch(/escalate/);
     expect(body()).toMatch(/\(\.\.\/\.\.\/docs\/decisions\/0120-/);
+  });
+});
+
+describe("the decision-brief definitions (ADR 0191, plan 18)", () => {
+  const body = (role: string) => definitions().get(role) ?? "";
+  const found = (role: string) => parseDefinition(body(role));
+
+  it("declares the researcher on Haiku at high", () => {
+    expect(found("researcher").model).toBe("claude-haiku-5-5");
+    expect(found("researcher").effort).toBe("high");
+  });
+
+  it("declares the challenger on Sonnet at high, never Opus", () => {
+    expect(found("challenger").model).toBe("claude-sonnet-5-5");
+    expect(found("challenger").effort).toBe("high");
+  });
+
+  it.each(["researcher", "challenger"])(
+    "%s is read-only: its tools are Read, Grep, Glob and Bash",
+    (role) => {
+      expect(found(role).tools).toEqual(["Read", "Grep", "Glob", "Bash"]);
+    },
+  );
+
+  it.each(["researcher", "challenger"])(
+    "%s posts only through decision post, never a bare gh comment",
+    (role) => {
+      expect(body(role)).toContain("The `decision post` command");
+      expect(body(role)).toMatch(/never a bare `gh`/);
+    },
+  );
+
+  it.each(["researcher", "challenger"])(
+    "%s states its context and the different-model rule",
+    (role) => {
+      expect(body(role)).toMatch(/GLOSSARY\.md/);
+      expect(body(role)).toMatch(/different model/);
+    },
+  );
+
+  it.each(["researcher", "challenger"])(
+    "%s escalates a door, never downgrades one",
+    (role) => {
+      expect(body(role)).toMatch(/escalate/);
+      expect(body(role)).toMatch(/never downgrade/);
+    },
+  );
+
+  it("researcher tries a flag, a split, a staged step or a reversible alternative before a one-way question", () => {
+    for (const word of ["flag", "split", "staged", "reversible", "tried"]) {
+      expect(body("researcher")).toContain(word);
+    }
+  });
+
+  it("challenger gives a route, which test each part passes, and its strongest counter-argument", () => {
+    for (const word of ["route", "counter-argument", "four"]) {
+      expect(body("challenger")).toContain(word);
+    }
   });
 });
 

@@ -70,14 +70,18 @@ definitions.
 Medium matches the judge. A writer that escalates after two judge send-backs
 keeps this effort and changes only its model.
 
-## Refinement: the challenger's effort is explicit
+## Refinement: the challenger is the decision-brief challenger, on Sonnet
+
+The table's challenger, which attacked ideas, ADRs and plans on Opus, was
+retired by #776. [ADR 0191](0191-product-scope-and-architecture-reach-the-owner-as-researched-challenged-briefs.md)
+brings the role back for decision briefs only: it tests a researcher's brief
+on a different model, so it is never the researcher's model. Its definition
+pins Sonnet and high, and the row below overrides the table's tier. Opus is
+no longer the challenger's tier, because the challenger tests one brief
+against four fixed tests and a context map, which Sonnet at high does; the
+different-model rule already keeps it apart from the researcher.
+
+- Challenger: Sonnet, high.
 
 The table gives the challenger only a model, which would make `session spawn`
-refuse it for the same reason as the writer. Issue #192 added its definition
-and pinned the effort here, leaving the table as accepted.
-
-- Challenger: Opus, high.
-
-High, because the challenger exists to find what a cheaper pass misses in an
-idea, ADR or plan, and it runs once or twice per idea, so the extra cost is
-small next to a flawed idea reaching a writer.
+refuse it for the same reason as the writer, so the effort stays explicit.

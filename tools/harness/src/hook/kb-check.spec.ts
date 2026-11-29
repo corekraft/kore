@@ -272,6 +272,28 @@ describe("kbCheck: the repository's own git config", () => {
   });
 });
 
+describe("kbCheck: the flags it passes to the knowledge run", () => {
+  it("passes --list-unowned beside --strict, so the per-file unowned lines are asked for", async () => {
+    await kbCheck(true, deps, { listUnowned: true });
+
+    expect(run).toHaveBeenCalledWith(
+      ["--strict", "--list-unowned"],
+      expect.any(Object),
+      expect.any(Function),
+    );
+  });
+
+  it("passes no flag when neither option is set, so the unowned files stay one summary line", async () => {
+    await kbCheck(false, deps);
+
+    expect(run).toHaveBeenCalledWith(
+      [],
+      expect.any(Object),
+      expect.any(Function),
+    );
+  });
+});
+
 describe("kbCheck: the harness commands a document may name", () => {
   it("hands the command table to the knowledge check, so it can resolve each command a document names", async () => {
     const commands = { plan: { tick: {} } };

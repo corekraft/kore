@@ -1,4 +1,4 @@
-// A domain's CHARTER.md and CAPABILITIES.md front matter, read into typed records. Each malformed field is a finding that names its file and its fix.
+// A domain's CHARTER.md and CAPABILITIES.md front matter, and the context map's owns list (the platform charter), read into typed records. Each malformed field is a finding that names its file and its fix.
 // Docs: docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md
 
 import type { TreeDeps } from "./findings.js";
@@ -19,7 +19,7 @@ export {
   type CapabilityStatus,
 } from "./domain-capabilities.js";
 
-/** A charter: the domain's `owns:` globs over tracked paths. */
+/** A charter: the domain's `owns:` globs over tracked paths. The platform charter is the context map's owns list. */
 export interface Charter {
   file: string;
   domain: string;
@@ -35,6 +35,9 @@ export interface DomainDocuments {
 
 const CHARTER = /^docs\/domains\/([^/]+)\/CHARTER\.md$/;
 const CAPABILITY_LIST = /^docs\/domains\/([^/]+)\/CAPABILITIES\.md$/;
+/** The context map: its owns list is the platform charter, and it holds no capabilities. */
+const CONTEXT_MAP = "docs/domains/context-map.md";
+const PLATFORM = "platform";
 const FIX_OWNS =
   'write owns as a flow list of globs over tracked paths, e.g. owns: ["tools/harness/src/kb/**"]';
 const FIX_CAPABILITIES =
@@ -149,7 +152,8 @@ function readDocument(
     return;
   }
   result.problems.push(...documentProblems(file, entries));
-  const charterDomain = CHARTER.exec(file)?.[1];
+  const charterDomain =
+    file === CONTEXT_MAP ? PLATFORM : CHARTER.exec(file)?.[1];
   if (charterDomain !== undefined) {
     const charter = charterOf(file, charterDomain, entries, result.problems);
     if (charter !== null) {
@@ -178,7 +182,11 @@ export function readDomainDocuments(deps: TreeDeps): DomainDocuments {
   };
   const definedIn = new Map<string, string>();
   for (const file of [...deps.files()].sort()) {
-    if (!CHARTER.test(file) && !CAPABILITY_LIST.test(file)) {
+    if (
+      file !== CONTEXT_MAP &&
+      !CHARTER.test(file) &&
+      !CAPABILITY_LIST.test(file)
+    ) {
       continue;
     }
     const text = deps.read(file);

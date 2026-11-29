@@ -16,7 +16,7 @@ vi.mock("./output.js", () => ({
 
 const HEAD = "0123456789abcdef0123456789abcdef01234567";
 const SKIPS =
-  "### Diagram\n\nSkipped: harness pr evidence does not draw the diagram yet (ADR 0195).\n\n### Proof\n\nSkipped: harness pr evidence does not write the proof yet (ADR 0195).\n";
+  "### Diagram\n\nSkipped: harness pr evidence does not draw the diagram yet (ADR 0195).\n\n### Proof\n\nSkipped: no `--test` was given, so harness pr evidence ran no test at the merge base (ADR 0195).\n";
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -53,6 +53,85 @@ describe("renderSection writes the Evidence section of a pull request", () => {
     );
     expect(renderOutput).toHaveBeenCalledTimes(2);
     expect(renderOutput).toHaveBeenLastCalledWith("");
+  });
+});
+
+describe("renderSection writes the Proof part from the named tests at the merge base", () => {
+  const BASE = "fedcba9876543210fedcba9876543210fedcba98";
+  const RUN = { command: "npm test", code: 0, output: "ok\n" };
+  const DIAGRAM =
+    "### Diagram\n\nSkipped: harness pr evidence does not draw the diagram yet (ADR 0195).\n\n";
+
+  it("shows the test files applied, and each named test's verdict and output in place of the skip", () => {
+    expect(
+      renderSection({
+        head: HEAD,
+        runs: [RUN],
+        proof: {
+          base: BASE,
+          applied: ["src/a.spec.ts"],
+          runs: [
+            {
+              command: "npx vitest run a",
+              code: 1,
+              output: "AssertionError\n",
+              verdict: "proves",
+            },
+            {
+              command: "npx vitest run b",
+              code: 0,
+              output: "passes\n",
+              verdict: "passes",
+            },
+            {
+              command: "npx vitest run c",
+              code: 1,
+              output: "Cannot find module\n",
+              verdict: "not-enough",
+            },
+          ],
+        },
+      }),
+    ).toBe(
+      `## Evidence\n\nHead: <code ${HEAD}>\n\n### Run\n\n<code npm test> exits 0\n\n<output ok\n>\n\n${DIAGRAM}### Proof\n\nTest files applied at the merge base <code ${BASE}>: <code src/a.spec.ts>.\n\n<code npx vitest run a> exits 1 at the merge base <code ${BASE}>, so it proves the change.\n\n<output AssertionError\n>\n\n<code npx vitest run b> exits 0 at the merge base <code ${BASE}>, so it does not prove the change.\n\n<output passes\n>\n\n<code npx vitest run c> exits 1 at the merge base <code ${BASE}> only on a missing import or module, which is not enough to prove the change.\n\n<output Cannot find module\n>\n`,
+    );
+  });
+
+  it("says no test file changed when none is applied, so each test ran unchanged", () => {
+    expect(
+      renderSection({
+        head: HEAD,
+        runs: [RUN],
+        proof: { base: BASE, applied: [], runs: [] },
+      }),
+    ).toBe(
+      `## Evidence\n\nHead: <code ${HEAD}>\n\n### Run\n\n<code npm test> exits 0\n\n<output ok\n>\n\n${DIAGRAM}### Proof\n\nNo test file changed, so each named test runs unchanged at the merge base <code ${BASE}>.\n`,
+    );
+  });
+});
+
+describe("renderSection says a named test that matched no test does not prove the change", () => {
+  it("says the test matched no test, and shows its output, in place of a proof", () => {
+    expect(
+      renderSection({
+        head: HEAD,
+        runs: [{ command: "npm test", code: 0, output: "ok\n" }],
+        proof: {
+          base: "fedcba9876543210fedcba9876543210fedcba98",
+          applied: [],
+          runs: [
+            {
+              command: "npx vitest run typo",
+              code: 1,
+              output: "No test files found, exiting with code 1\n",
+              verdict: "no-match",
+            },
+          ],
+        },
+      }),
+    ).toBe(
+      `## Evidence\n\nHead: <code ${HEAD}>\n\n### Run\n\n<code npm test> exits 0\n\n<output ok\n>\n\n### Diagram\n\nSkipped: harness pr evidence does not draw the diagram yet (ADR 0195).\n\n### Proof\n\nNo test file changed, so each named test runs unchanged at the merge base <code fedcba9876543210fedcba9876543210fedcba98>.\n\n<code npx vitest run typo> exits 1 at the merge base <code fedcba9876543210fedcba9876543210fedcba98> and matched no test, so it does not prove the change.\n\n<output No test files found, exiting with code 1\n>\n`,
+    );
   });
 });
 
