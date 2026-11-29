@@ -106,7 +106,7 @@ export const escalateHelp: CommandHelp = {
 
 export const lanesReadyHelp: CommandHelp = {
   purpose:
-    "Lists the ready items of one lane, in the order to take them: open issues the lane places, with no assignee and no open dependency. Without a product ranking (docs/domains/ranking.yaml) they sort by bd priority, then unblock count, then age. With one, each item's computed class (expedite first) sorts them, then its score (the value of the ranked products it unblocks), then unblock count, then age. The class and score are computed on read and never written to bd. Reads GitHub, bd and the ranking; writes nothing.",
+    "Lists the ready items of one lane, in the order to take them: open issues the lane places, with no assignee and no open dependency. Without a product ranking (docs/domains/ranking.yaml) they sort by bd priority, then unblock count, then age. With one, each item's computed class (expedite first) sorts them, then its score (the value of the ranked products it unblocks), then unblock count, then age. The class and score are computed on read and never written to bd. Then it reports the flow limits (plan 18): each figure under, at or over its limit, with the unblocking advice once one is at a limit. The limits are audit (the guardrail flow-limits in .claude/guardrails.yaml): audit reports and never refuses, and enforce exits 1 at a limit or when a limit cannot be read. Reads GitHub, bd, the ranking, the flag manifest and the counted proofs; writes nothing.",
   when: "When a lane's writer needs its next ticket, or to see what a lane can start now.",
   whenNot:
     "When you need the approved ideas and send-backs the orchestrator takes: use queue next. To mirror GitHub into bd, use lanes sync.",
@@ -116,23 +116,24 @@ export const lanesReadyHelp: CommandHelp = {
     {
       command: "harness queue lanes-ready plan18-graph",
       shows:
-        "the lane's ready items with bd priority, unblock count and creation time, or the line that none is ready",
+        "the lane's ready items with bd priority, unblock count and creation time, or the line that none is ready, then the flow limits",
     },
     {
       command: "harness queue lanes-ready plan18-graph --json",
       shows:
-        "the lane and its ready items as one object, each with its computed class and score",
+        "the lane, its ready items, each with its computed class and score, and the flow limits as one object",
     },
   ],
   exits: [
     {
       code: 0,
-      meaning: "the lane was listed, even when no item is ready",
+      meaning:
+        "the lane was listed, even when no item is ready; in audit (the default) this holds even when a flow limit is at or over its limit",
     },
     {
       code: 1,
       meaning:
-        "refused: no lane given, a GitHub read failed or returned what the graph cannot use, the planner cannot build the graph from the issues, or bd could not be read",
+        "refused: no lane given, a GitHub read failed or returned what the graph cannot use, the planner cannot build the graph from the issues, bd could not be read, the guardrail inventory cannot be read, or, in enforce, a flow limit is at or over its limit or cannot be read",
     },
   ],
   effects: {
