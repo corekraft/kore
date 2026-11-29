@@ -637,7 +637,7 @@ No step here needs a live run; every check runs locally.
       item or argues for a permanent "never" goes to the owner, in one batched
       brief. Moving owned code between two merged charters is architecture.
       One charter ticket per domain, 24 with the dormant ones (#2287 to #2302,
-      #2332 to #2339). Charters merged so far: App flags (#2497, #2289), App release pipeline (#2501, #2288), Database change safety (#2507, #2291), Mesh and network security (#2510, #2302), Kore CLI (#2523, #2338), Platform releases (#2530, #2295), Signals and alerts (#2546, #2300), Name serving (#2552, #2298) and Evidence and activation (#2562, #2296). The batched owner brief is #2306.
+      #2332 to #2339). Charters merged so far: App flags (#2497, #2289), App release pipeline (#2501, #2288), Database change safety (#2507, #2291), Mesh and network security (#2510, #2302), Kore CLI (#2523, #2338), Platform releases (#2530, #2295), Signals and alerts (#2546, #2300), Name serving (#2552, #2298), Evidence and activation (#2562, #2296) and Data protection and recovery (#2574, #2297). The batched owner brief is #2306.
 - [x] `CAPABILITIES.md` front matter is JSON-compatible YAML: a
       `capabilities:` list of `id` (unique across domains), `title`, `status`
       (`decided`, `contract`, `built`, `proven`, `live`), `flag` (or `none`
@@ -652,12 +652,12 @@ No step here needs a live run; every check runs locally.
 - [x] Every open issue carries exactly one `product-<slug>` label, applied by
       script from the context map, then by the domain researcher. Ideas and
       paused items are labelled; specs and plan rollups are exempt.
-      `product-none` with a reason is a temporary audit finding (#1566,
-      #1546); owner actions such as #2115 are `shape:decision` items. #1501
+      `product-none` with a reason is a temporary audit finding: #1566 and
+      #1546 both started with it, and only #1546 keeps it; owner actions such as #2115 are `shape:decision` items. #1501
       and #1585 close as decided. The labelling script merged (#2456, #2283), the remaining placements were
       applied (#2285), and the audit merged (#2475, #2284): `products check`
       reported 0 findings over 357 open issues, 52 exempt, on 2026-11-29. #1501
-      and #1585 are closed. #1566 and #1546 (`product-none` with reasons) and #2115 (an owner decision) are recorded exceptions the audit allows, not open work for this item.
+      and #1585 are closed. #1546 keeps `product-none` with a reason, the one recorded exception; #1566 now carries `product-evidence-activation`, and #2115, an owner decision (`shape:decision`), carries `product-data-protection`.
 - [ ] A cross-domain ticket is split by keeping the original as the
       integration ticket and filing each domain's part as a capability request
       that blocks it. Open pull requests that say `Closes` the original switch
