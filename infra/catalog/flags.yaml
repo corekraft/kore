@@ -367,6 +367,7 @@
         "name": "writer-token-budget",
         "kind": "harness",
         "applies": ["local"]
-      }
+      },
+      { "name": "poll-schedule", "kind": "harness", "applies": ["local"] }
     ]
 }
