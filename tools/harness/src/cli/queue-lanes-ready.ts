@@ -1,11 +1,15 @@
 // `queue lanes-ready <lane>`: the lane's ready items, in queue order. Reads GitHub's open
-// issues and their blocked-by links, and bd's priorities; writes nothing.
+// issues and their blocked-by links, bd's priorities and the product ranking; writes nothing.
 import {
   GraphBuildError,
   GraphReadError,
+  RankingError,
   buildWorkGraph,
   readGraphIssues,
+  readRanking,
   type IssueInput,
+  type Ranking,
+  type WorkGraph,
 } from "../plan/index.js";
 import { lanesReady, type ReadyItem } from "../queue/index.js";
 import type { Command, CommandContext } from "../runtime/index.js";
@@ -40,12 +44,35 @@ async function openIssues(
   }
 }
 
-/** The blocked-by edges the work graph builds from the issues; one it cannot build is named with its fix. */
-function edgesOf(issues: IssueInput[]) {
+/** The work graph the planner builds from the issues; one it cannot build is named with its fix. */
+function graphOf(issues: IssueInput[]): WorkGraph {
   try {
-    return buildWorkGraph(issues).edges;
+    return buildWorkGraph(issues);
   } catch (error) {
     if (error instanceof GraphBuildError) {
+      throw new QueueError(error.message);
+    }
+    throw error;
+  }
+}
+
+/** Each graph issue's product slug; an issue with no product label is left out. */
+function productsOf(graph: WorkGraph): ReadonlyMap<number, string> {
+  const products = new Map<number, string>();
+  for (const node of graph.nodes.values()) {
+    if (node.product !== undefined) {
+      products.set(node.number, node.product);
+    }
+  }
+  return products;
+}
+
+/** The product ranking, or null when the repository has none yet; an invalid file is named with its fix. */
+async function rankingOf(context: CommandContext): Promise<Ranking | null> {
+  try {
+    return await readRanking(context.deps);
+  } catch (error) {
+    if (error instanceof RankingError) {
       throw new QueueError(error.message);
     }
     throw error;
@@ -70,11 +97,15 @@ async function lanesReadyRun(context: CommandContext): Promise<void> {
   const lane = laneOperand(context);
   const root = await context.deps.root();
   const issues = await openIssues(context, root);
+  const graph = graphOf(issues);
   const priorities = await bdPriorities(context.deps.runner, root);
+  const ranking = await rankingOf(context);
   const ready = lanesReady(lane, {
     issues,
-    edges: edgesOf(issues),
+    edges: graph.edges,
     priorities,
+    ranking,
+    products: productsOf(graph),
   });
   context.deps.stdout(render(lane, ready, context.json));
 }
@@ -101,7 +132,7 @@ async function guarded(
 
 export const lanesReadyCommand = {
   summary:
-    "Lists a lane's ready items: open, in the lane, unassigned, with no open dependency, in bd priority, unblock count, then age order.",
+    "Lists a lane's ready items: open, in the lane, unassigned, with no open dependency, in bd priority, unblock count, then age order; by computed class, score, unblock count, then age once the repository has a product ranking.",
   operand: "lane",
   run: (context: CommandContext) =>
     guarded(context, () => lanesReadyRun(context)),

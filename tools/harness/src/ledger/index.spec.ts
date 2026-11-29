@@ -29,6 +29,7 @@ describe("the ledger barrel", () => {
       "RULE_LABEL_LENGTH",
       "SEND_BACK_CATEGORIES",
       "SOURCES",
+      "classifyDecisionReply",
       "firstIdeaStateChange",
       "followTerminals",
       "formatCharts",

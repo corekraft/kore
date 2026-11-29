@@ -82,7 +82,11 @@ test("each scanner has its own task and the aggregate scan runs them all", async
 test("the secret scan covers history and the working tree but never reads .kore", async () => {
   const mise = await read(".mise.toml");
   const block = taskBlock(mise, "scan-secrets");
-  assert.match(block, /trufflehog git/);
+  assert.match(block, /tools\/kore\/scripts\/secret-history\.sh/);
+  assert.match(
+    await read("tools/kore/scripts/secret-history.sh"),
+    /trufflehog git/,
+  );
   assert.match(block, /trufflehog filesystem/);
   assert.match(block, /--results=verified,unknown,unverified/);
   assert.match(block, /--exclude-paths/);
@@ -100,7 +104,9 @@ test("the secret scan covers history and the working tree but never reads .kore"
 test("only the working-tree pass skips release-please's CHANGELOG.md, so the history pass still reads every committed version of it", async () => {
   const mise = await read(".mise.toml");
   const block = taskBlock(mise, "scan-secrets");
-  const gitPass = block.match(/"(trufflehog git [^"]*)"/)?.[1] ?? "";
+  const gitPass =
+    block.match(/"(tools\/kore\/scripts\/secret-history\.sh [^"]*)"/)?.[1] ??
+    "";
   const treePass = block.match(/"(git ls-files [^"]*)"/)?.[1] ?? "";
   assert.match(gitPass, /--exclude-paths=\.trufflehog-exclude\b(?!-)/);
   assert.match(treePass, /--exclude-paths=\.trufflehog-exclude-tree\b/);
@@ -144,6 +150,14 @@ test("CI runs the scans through mise without publishing or signing", async () =>
   for (const [, ref] of workflow.matchAll(/uses:\s*\S+@(\S+)/g)) {
     assert.match(ref ?? "", /^[0-9a-f]{40}$/, "actions are pinned by SHA");
   }
+});
+
+test("the scan step hands the secret scan a pull request's base and head commit ids", async () => {
+  const workflow = await read(".github/workflows/check.yml");
+  assert.match(
+    workflow,
+    /SCAN_PR_BASE_SHA: \$\{\{ github\.event\.pull_request\.base\.sha \}\}\n\s+SCAN_PR_HEAD_SHA: \$\{\{ github\.event\.pull_request\.head\.sha \}\}\n\s+run: mise run scan\n/,
+  );
 });
 
 test("the workflow scan lists every committed workflow by hand", async () => {

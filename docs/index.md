@@ -275,6 +275,7 @@ repository root; `mise run kb-check` keeps this list complete.
 - [`docs/decisions/0194-live-proofs-run-on-kore-vps-top-outcomes-first.md`](decisions/0194-live-proofs-run-on-kore-vps-top-outcomes-first.md) — Refines ADR 0188: live proofs run on kore-vps away from the agents' load, rehearsed locally first (never live), two or three flags per bring-up, with proof slots and activation going first to the top-ranked cross-domain products.
 - [`docs/decisions/0195-every-pull-request-carries-evidence-tied-to-its-head-commit.md`](decisions/0195-every-pull-request-carries-evidence-tied-to-its-head-commit.md) — A pull request shows its change run, a diagram of what changed and the proofs of its guarantee, produced by a tool run locally for the head commit, and the judge refuses one without it; this evidence is what lets a two-way door merge without the owner.
 - [`docs/decisions/0196-the-judge-precheck-treats-issue-forms-as-developer-tooling.md`](decisions/0196-the-judge-precheck-treats-issue-forms-as-developer-tooling.md) — A GitHub issue form under .github/ISSUE_TEMPLATE runs nothing in a cluster or for a user, it only shapes the tracker, so the judge precheck counts a form at the issue-template root as developer tooling; this refines ADR 0099.
+- [`docs/decisions/0197-a-pull-request-secret-scan-reads-only-the-commits-it-adds.md`](decisions/0197-a-pull-request-secret-scan-reads-only-the-commits-it-adds.md) — Refines ADR 0030: a pull request's TruffleHog history pass reads only the commits between its merge base and its head, and a push or a local run reads the checked-out commit's history, so no run reads every branch on origin.
 
 ## Proposed Decisions
 
@@ -391,6 +392,7 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0096-agentgateway-data-plane-scrape-bypass.md`](ideas/0096-agentgateway-data-plane-scrape-bypass.md) — Bypass ambient inbound capture on the agentgateway data-plane pods, behind agentgateway-data-plane-scrape-bypass
 - [`docs/ideas/0097-platform-sync-window.md`](ideas/0097-platform-sync-window.md) — Deny Argo CD syncs during a maintenance hold, behind the platform-sync-window flag
 - [`docs/ideas/0098-release-recovery-argocd-refusal.md`](ideas/0098-release-recovery-argocd-refusal.md) — Refuse a Helm rollback of an Argo CD-owned release, behind the release-recovery-argocd-refusal flag
+- [`docs/ideas/0099-judge-evidence.md`](ideas/0099-judge-evidence.md) — Audit each PR's evidence against its head and profile, listing misses for the judge without sending any PR back
 
 ## Operations and Guides
 
@@ -415,6 +417,7 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/operations/agentgateway-listener-probe.md`](operations/agentgateway-listener-probe.md) — the opt-in probe for a passthrough and an HTTPS listener on one port, and listener sets, and how to read its result. Read before running it or deciding the registry and database routes.
 - [`docs/operations/agentgateway-data-plane-series.md`](operations/agentgateway-data-plane-series.md) — which agentgateway data-plane series carry request count, errors and latency, what carries the service key, the candidate names (unverified), the data-plane scrape, and the live query the coordinator runs. Read before writing an evidence window that reads request series, or before changing the agentgateway scrape.
 - [`docs/agents/lanes.md`](agents/lanes.md) — the lane and coordinator protocol kore-agents runs: the bd work graph, a lane lead's loop, the coordinator's merges, live proofs and owner needs in the `lanes-status` block of #1923. Read before running a lane or the coordinator; `harness lanes sync` replaces `bd-sync.py` after the cutover.
+- [`docs/agents/contract-tests.md`](agents/contract-tests.md) — the contract-test convention between products: the requester writes and owns the test under `tools/<pkg>/integration/contracts/<requester>/` (render-only and byte-identical for charts), the provider runs it locally and never edits it, it is not a CI gate, and the request closes once it passes in the provider. Read before writing a request between products or its test.
 
 ## Reference
 

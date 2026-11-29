@@ -1,12 +1,18 @@
 import type { WorkGraph } from "../graph.js";
 import type { Finding } from "./finding.js";
 
+/** The critical path: its tickets in order, and how many of its trailing links are needed-to-prove. */
+export interface CriticalPath {
+  readonly tickets: readonly number[];
+  readonly proofTail: number;
+}
+
 /**
- * The critical path (ADR 0192): the longest chain of open tickets, by how many tickets it holds,
- * and the proof tail at its end (the trailing needed-to-prove links). Information only. Where the
- * open tickets hold a loop there is no longest chain, so the cycle rule names the loop instead.
+ * The critical path of the open tickets (ADR 0192): the longest chain, by how many tickets it
+ * holds, with the proof tail at its end. Undefined where the open tickets hold a loop (the cycle
+ * rule names the loop instead) or none is open.
  */
-export function criticalPathFindings(graph: WorkGraph): Finding[] {
+export function criticalPathOf(graph: WorkGraph): CriticalPath | undefined {
   const open = new Set(
     [...graph.nodes.values()]
       .filter((node) => node.state === "open")
@@ -14,16 +20,25 @@ export function criticalPathFindings(graph: WorkGraph): Finding[] {
   );
   const path = longestChain(open, successorsOf(graph, open));
   if (path === undefined) {
+    return undefined;
+  }
+  return { tickets: path, proofTail: proofTailOf(graph, path) };
+}
+
+/** The critical path as information only: the chain and its proof tail, in one finding. */
+export function criticalPathFindings(graph: WorkGraph): Finding[] {
+  const path = criticalPathOf(graph);
+  if (path === undefined) {
     return [];
   }
-  const tail = proofTailOf(graph, path);
-  const depth = path.length;
+  const { tickets, proofTail: tail } = path;
+  const depth = tickets.length;
   return [
     {
       rule: "critical-path",
       severity: "info",
-      issue: path[0] ?? 0,
-      message: `The critical path is ${depth} ${depth === 1 ? "ticket" : "tickets"} deep: ${path.map((number) => `#${number}`).join(" blocks ")}; its proof tail is ${tail} ${tail === 1 ? "link" : "links"}.`,
+      issue: tickets[0] ?? 0,
+      message: `The critical path is ${depth} ${depth === 1 ? "ticket" : "tickets"} deep: ${tickets.map((number) => `#${number}`).join(" blocks ")}; its proof tail is ${tail} ${tail === 1 ? "link" : "links"}.`,
       fix: "Nothing to fix; this is the chain the rest of the work waits on. To shorten it, remove a blocked-by link that is not a real dependency, or let a build run against a stub behind a flag (ADR 0192).",
     },
   ];
@@ -53,7 +68,7 @@ function successorsOf(
  * The longest chain, as its tickets in order, or undefined when the links hold a loop. Ties go to
  * the chain that starts at the lowest issue number, then to the lowest next ticket at each step.
  */
-function longestChain(
+export function longestChain(
   open: ReadonlySet<number>,
   successors: ReadonlyMap<number, readonly number[]>,
 ): number[] | undefined {
