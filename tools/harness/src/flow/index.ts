@@ -78,3 +78,12 @@ export {
   type EnvironmentRecord,
   type LadderItem,
 } from "./ladder-rungs.js";
+export {
+  STARTING_POSITION,
+  ladderClimbs,
+  type FactsObservation,
+  type LadderClimbs,
+  type LadderWeek,
+  type RungCount,
+  type RungHistory,
+} from "./ladder-climbs.js";
