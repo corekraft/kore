@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 summary: Every capability is planned as a fixed chain of shaped tickets with explicit blocked-by edges, including edges for shared files, so most tickets merge on unit proof and the ready queue sorts by what each item unblocks.
 date: 2026-11-28
 last-verified: 2026-11-28

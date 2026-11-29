@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 summary: A pull request shows its change run, a diagram of what changed and the proofs of its guarantee, produced by a tool run locally for the head commit, and the judge refuses one without it; this evidence is what lets a two-way door merge without the owner.
 date: 2026-11-28
 last-verified: 2026-11-28
