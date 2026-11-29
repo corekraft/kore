@@ -1,6 +1,6 @@
 ---
 status: active
-summary: Accepted 2026-11-28. Reorganise the factory into one lane per product built on capabilities, competing by computed priority; two-way-door changes merge without the owner and gather outcomes, and only one-way doors reach the owner as researched, challenged briefs; live proofs run on kore-vps, top outcomes first; every pull request carries evidence; each domain carries its own charter, glossary and ADRs.
+summary: Accepted 2026-11-28. Reorganise the factory into one lane per product built on capabilities, competing by computed priority; two-way-door changes merge without the owner and gather outcomes, and only one-way doors reach the owner as researched, challenged briefs; live proofs run on kore-vps, top cross-domain products first; every pull request carries evidence; each domain carries its own charter, glossary and ADRs.
 last-verified: 2026-11-28
 ---
 
@@ -92,17 +92,17 @@ proof.
 
 ### Priority and competition
 
-- **The owner ranks capabilities and outcomes only,** each with a rough value
+- **The owner ranks products and capabilities only,** each with a rough value
   and time-criticality. That is the owner's one recurring product decision.
 - **Priority is computed, never set by a lane:** cost of delay (the value of
   everything an item transitively unblocks, weighted by time-criticality)
-  divided by its remaining size. Items on the critical chain of the top outcome,
+  divided by its remaining size. Items on the critical chain of the top cross-domain product,
   or gating three or more others, are _expedite_; the rest are _standard_.
 - **Products compete** for writers, reviews and merge slots by that computed
   priority, and each product chooses what to spend its share on within its
   own backlog.
 - **The end of the chain is focused:** live-proof slots and activation go
-  first to the one or two top-ranked outcomes, so something finishes while the
+  first to the one or two top-ranked cross-domain products, so something finishes while the
   other products keep building behind flags.
 
 ### Flow limits
@@ -209,7 +209,7 @@ progress is measured in two parts:
 - [ ] **The capability ladder:** every capability moves decided → contract
       merged → built behind a flag → proven on kore-vps → live. Steps
       climbed per week are counted overall and per product.
-- [ ] **Time to first live capability** of the first outcome, "ship an app from
+- [ ] **Time to first live capability** of the first cross-domain product, "ship an app from
       push to flag-on", counted in days.
 - [ ] The share of changes merged as two-way doors, the share of decisions
       closed by default, and how many of each were later reverted.
@@ -299,7 +299,7 @@ the rest once the form and the role definitions merge.
       any later overturned or reverted, each linking its evidence (the pull
       request until Step 7). It keeps to about 50 lines with counts by product
       and pattern; a read-only `decision two-way-digest --since <date>
-  [--json]` renders any window. It never truncates silently and sends no
+[--json]` renders any window. It never truncates silently and sends no
       notification.
 - [ ] A new `decision default` harness command closes each two-way decision
       whose date passed with no owner reply, after re-checking it against
@@ -354,55 +354,106 @@ the rest once the form and the role definitions merge.
 
 ### Step 4: Product Map and Domain Charters
 
+Grilled with the owner's answerer on 2026-11-28; refinements are in
+[ADR 0193](../../docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md).
+No step here needs a live run; every check runs locally.
+
 - [x] The owner settles the domain map decisions (2026-11-28).
-- [ ] `docs/domains/context-map.md`: the domains, the cross-domain products,
-      how they depend on each other, and terms that mean different things in
-      different domains.
+- [ ] `docs/domains/context-map.md`: the domains with their slugs, the
+      cross-domain products and the glue and end-to-end specs each owns, how
+      they depend on each other, shared terms, and terms that mean different
+      things in different domains. It adds **dormant domains**: areas with
+      accepted ADRs but no open work (telemetry, identity, policy, the local
+      environment, the CLI and others), found by grouping capabilities and
+      checked by a challenger. A dormant domain that claims code or a
+      capability one of the 16 owns goes to the owner as a brief.
 - [ ] One agent per domain drafts `docs/domains/<domain>/CHARTER.md` (what it
-      offers and refuses, invariants, owned code), `CAPABILITIES.md` (each
-      capability with status, flag, the products it supports and its items)
-      and `GLOSSARY.md`.
-- [ ] Every open item carries a `product-<name>` label; the cross-domain
-      tickets above are split; the unfiled capabilities are filed.
-- [ ] Checks: every capability names its flag and the products it supports;
-      every term is defined once per domain; a PR touching code outside its
-      product's owned paths is flagged.
+      offers and refuses, invariants, owned code as `owns:` globs in its front
+      matter), `CAPABILITIES.md` and `GLOSSARY.md`. A charter that only
+      describes merges as a two-way door: every invariant cites an accepted
+      ADR or AGENTS.md rule, every capability is covered by its offer or is a
+      filed request, and a challenger from another product signs off.
+      Refusals read "does not offer X today"; only a line that drops a filed
+      item or argues for a permanent "never" goes to the owner, in one batched
+      brief. Moving owned code between two merged charters is architecture.
+- [ ] `CAPABILITIES.md` front matter is JSON-compatible YAML: a
+      `capabilities:` list of `id` (unique across domains), `title`, `status`
+      (`decided`, `contract`, `built`, `proven`, `live`), `flag` (or `none`
+      with a reason), `products`, `items` and `environments`. A harness command
+      writes `status` from evidence, never by hand; `proven` and `live` come
+      only from a kore-vps outcome or `flag.activated`, so a capability working
+      only in local starts as `built`.
+- [ ] Every open issue carries exactly one `product-<slug>` label, applied by
+      script from the context map, then by the domain researcher. Ideas and
+      paused items are labelled; specs and plan rollups are exempt.
+      `product-none` with a reason is a temporary audit finding (#1566,
+      #1546); owner actions such as #2115 are `shape:decision` items. #1501
+      and #1585 close as decided.
+- [ ] A cross-domain ticket is split by keeping the original as the
+      integration ticket and filing each domain's part as a capability request
+      that blocks it. Open pull requests that say `Closes` the original switch
+      to `Refs` first; PR #2126 is split or narrowed by its lane.
+- [ ] Checks, run locally: two charters owning one file fails; an unowned
+      tracked file, a code domain straddling two domains, an unlabelled open
+      issue and a pull request touching paths outside its product are audit
+      findings; every capability names its flag and products; every term is
+      defined once per domain; `CAPABILITIES.md` matches the status command.
 
 ### Step 5: Domain Documents Move
 
 [ADR 0193](../../docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md)
 moves each domain's ADRs into `docs/domains/<domain>/decisions/`. There are
-178 ADRs and 1,148 links in 661 files, and the harness `adr` domain, flag
-verdict code, `write-adr` and four agent definitions hard-code
-`docs/decisions`, so the move is expand, move, contract:
+189 ADR files, 644 source files with a `// Docs: docs/decisions/…` header,
+and the harness `adr` domain, flag verdict code, `write-adr` and four agent
+definitions hard-code `docs/decisions`, so the move is expand, move, contract.
+Each move rewrites many files, so the steps form one chain of `edge:hot-file`
+links and run one at a time; a conflicting move pull request is regenerated
+from main by its script, never rebased by hand, and lands through
+`harness judge merge` until the merge queue exists.
 
-- [ ] **Expand:** the harness and `write-adr` find ADR `NNNN` by number in
-      `docs/decisions/` or `docs/domains/*/decisions/`. Nothing moves.
-- [ ] `write-adr` takes a domain and writes there. Numbers stay global.
-- [ ] **Move,** one domain at a time, by a script: `git mv` the ADRs, rewrite
-      every link, regenerate `docs/index.md`. A check fails on any link that no
-      longer resolves.
-- [ ] `docs/decisions/moved.md` maps each moved number to its new home, for
-      links in GitHub issues and comments the repository cannot rewrite.
+- [ ] **Expand, first:** a script turns every code header that links an ADR
+      into `// ADR: NNNN`, and the kb upward-link finding resolves the number
+      in either folder and fails on an unknown one. `Docs:` and `Plan:` keep
+      paths.
+- [ ] **Expand:** the harness, `write-adr`, the flag verdict code and the agent
+      definitions find ADR `NNNN` by number in `docs/decisions/` or
+      `docs/domains/*/decisions/`, and a command prints an ADR's path from its
+      number. Nothing moves.
+- [ ] `write-adr` takes a domain and writes into its folder once that domain's
+      charter has merged, else at the root. Numbers stay global.
+- [ ] **Classify:** one list maps every ADR number to a domain or to
+      platform, checked by a challenger, after the context map. Platform-wide
+      means it sets a rule for the whole repository or factory or binds three
+      or more domains; otherwise the ADR goes to the domain that owns the
+      resource it decides. Superseded ADRs move with their domain. The list
+      becomes `docs/decisions/moved.md`.
+- [ ] **Move,** one domain at a time, by an idempotent script, after that
+      domain's charter merges: `git mv` the ADRs, rewrite every Markdown link,
+      regenerate `docs/index.md`. The tracer is the domain with the fewest
+      ADRs and links; the largest goes last. The script fails on an ADR missing
+      from the list, and a check fails on any link that no longer resolves.
 - [ ] The root `GLOSSARY.md` becomes the context map's term index; domain
-      terms move to their domain glossary, and a term defined in two domains
-      goes to the owner rather than being merged.
-- [ ] **Contract:** the fallback is removed, and a check refuses a domain ADR
-      filed at the root. `docs/agents/domain.md` describes the multi-context
-      layout.
+      terms move to their domain glossary. A term with one meaning used by
+      several domains is defined once as a shared term; one with different
+      meanings is listed as a pair. Only a recommended merge of two
+      definitions goes to the owner, batched per move.
+- [ ] **Contract:** the link rewrite runs on main, no open pull request still
+      links an old path, then the fallback is removed. Every ADR left at the
+      root carries `scope: platform`, and a check refuses one without it.
+      `docs/agents/domain.md` describes the multi-context layout.
 
 ### Step 6: Product Lanes Run
 
 - [x] [ADR 0190](../../docs/decisions/0190-lanes-are-products-built-from-capabilities.md)
       and [ADR 0194](../../docs/decisions/0194-live-proofs-run-on-kore-vps-top-outcomes-first.md)
       are accepted by the owner (accepted with #2130's merge).
-- [ ] The owner ranks the outcomes and capabilities once; computed priority,
+- [ ] The owner ranks the products and capabilities once; computed priority,
       expedite and standard classes follow from it (see Coordination).
 - [ ] Each product has a standing lead only while it has ready work. Its
       researcher, challenger and judge are spawned on demand and load the
       domain's documents; expertise lives in the documents.
 - [ ] The flow limits are enforced, and landing goes through a merge queue.
-- [ ] Live proofs move to kore-vps, rehearsed locally first, top outcomes first,
+- [ ] Live proofs move to kore-vps, rehearsed locally first, top cross-domain products first,
       two or three flags per bring-up.
 - [ ] Working ahead and resume state, as in Coordination.
 - [ ] The lanes relaunch as product lanes from the context map, staggered.
@@ -437,8 +488,17 @@ makes evidence the reason a two-way door can merge without the owner.
   two-way door take their default on silence. This reverses the earlier
   proposal of no consent by silence.
 - Products compete for resources by computed priority.
+- "Outcome" keeps its glossary meaning, the observed result that closes an
+  idea. A ranked end-to-end result is a cross-domain product, never an
+  outcome (owner, 2026-11-28, from the graph grilling).
+- The CI `check` stays a required check: it is the one gate that runs the
+  full suites and coverage on the head commit independently of the author,
+  which the two-way-door test needs. It runs less often instead: a fast
+  required check (typecheck and related tests) on each pull request, and the
+  full suites and coverage once per landing in the merge queue (owner,
+  2026-11-28, from the graph grilling).
 - The end of the chain is focused: proof slots and activation go to the top
-  one or two outcomes first.
+  one or two cross-domain products first.
 - Live proofs run on kore-vps.
 - Dependencies split into needed-to-build and needed-to-prove, with contract
   tests between products.
@@ -512,17 +572,17 @@ grounding, is the graph grilling record.
   requests, in audit mode first. Enforcing them is a guardrail mode change,
   so it goes through `guardrail request` and `guardrail activate` with the
   owner's approval and the audit data.
-- **The ranking** is a repository file in JSON-compatible YAML: each outcome
-  and capability with a value of 1, 2, 3, 5, 8 or 13 and a time-criticality of
-  normal (×1) or urgent (×2). It is asked once as a decision item in the
-  owner-items inbox, the owner ranks the five outcomes and capabilities
-  inherit their outcome's value unless overridden, and a harness command
-  writes the file only from the owner's untagged reply. It never defaults on
-  silence.
+- **The ranking** is a repository file in JSON-compatible YAML: each
+  cross-domain product and capability with a value of 1, 2, 3, 5, 8 or 13 and a
+  time-criticality of normal (×1) or urgent (×2). It is asked once as a decision
+  item in the owner-items inbox, the owner ranks the five cross-domain products
+  and capabilities, capabilities inherit their product's value unless
+  overridden, and a harness command writes the file only from the owner's
+  untagged reply. It never defaults on silence.
 - **Computed priority** is the sum of value × time-criticality over every
-  ranked outcome or capability an item transitively unblocks, divided by its
-  own size, which is 1 for every ticket. `lanes-ready` sorts by class
-  (expedite, standard), then that score, then unblock count, then age,
+  ranked cross-domain product or capability an item transitively unblocks,
+  divided by its own size, which is 1 for every ticket. `lanes-ready` sorts by
+  class (expedite, standard), then that score, then unblock count, then age,
   computed on read and never written to bd; before a ranking exists it falls
   back to bd priority.
 - **The backup trial** reshapes the backup tickets in place (shapes, `## Files`,
@@ -545,16 +605,16 @@ grounding, is the graph grilling record.
   ahead is re-checked against main when it enters the inbox. Work prepared
   ahead opens no pull request, so it counts toward no limit.
 - **The relaunch** starts leads for products with ready work in
-  computed-priority order, the top outcome's chain and factory first, one per
-  sync pass, each with its own saved Herdr space. A load of 8 only pauses
-  between starts; load that stays high is a capacity item (writers move off
-  kore-agents), never a standing governor. A topic lane stops once every
+  computed-priority order, the top cross-domain product's chain and factory
+  first, one per sync pass, each with its own saved Herdr space. A load of 8
+  only pauses between starts; load that stays high is a capacity item (writers
+  move off kore-agents), never a standing governor. A topic lane stops once every
   item it held is labelled and picked up by its product.
 - **Live runs:** only the first proof through the kore-vps path, the top
-  outcome's first flag, which carries the AGENTS.md wording change. Everything
-  else in Steps 3 and 6 is developer tooling and merges on local unit proof
-  and evidence; the `agents` role cutover is a kore-agents host change after
-  the shadow diff.
+  cross-domain product's first flag, which carries the AGENTS.md wording
+  change. Everything else in Steps 3 and 6 is developer tooling and merges on
+  local unit proof and evidence; the `agents` role cutover is a kore-agents
+  host change after the shadow diff.
 
 ## Next
 
@@ -564,7 +624,7 @@ domains (Steps 4 and 5, #2157) and decide (Step 2).
 
 ## Done When
 
-Every open item belongs to one product; the first outcome has a live
+Every open item belongs to one product; the first cross-domain product has a live
 capability; two-way doors merge on their evidence without the owner, and only
 one-way doors reach the owner as researched, challenged briefs; and the
 capability ladder climbs every week against the Step 1 baseline.
