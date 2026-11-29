@@ -142,6 +142,36 @@ A change to the layout is a change to this contract and to both scripts at once.
   script first and then by each domain researcher. Specs and plan rollups get
   no label.
 
+## Exempt from the product label
+
+The product label check (`harness products check`, #2284) does not report the
+open containers that span products. A container carries no single
+`product-<slug>` label, and the check recognises one in one of three ways:
+
+- A **spec** carries the `spec` label.
+- A **concept** rollup carries the `concept` label.
+- Any other container has neither a label nor a body marker, so the table below
+  names it, with its kind and why. The check never guesses from a title or a
+  body. A row whose issue is no longer open is itself a finding, so remove the
+  row when its issue closes, or when it gains its `concept` label.
+
+The kinds are `grilling-source` (filed for a grilling session), `delivery-rollup`
+(a ticket that lists gaps across products) and `concept` (a concept rollup that
+lacks its label).
+
+<!-- exempt:begin -->
+
+| Issue | Kind            | Reason                                                                                                                                                          |
+| ----- | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| #1122 | grilling-source | Filed for a grilling session: its body opens "Filed by the main session at the owner's request, for a grilling session"; it spans products and specs specify it |
+| #1146 | grilling-source | Filed for a grilling session, as #1122: spans products and specs specify it                                                                                     |
+| #1171 | grilling-source | Filed for a grilling session, as #1122: spans products and specs specify it                                                                                     |
+| #1221 | grilling-source | Filed for a grilling session, as #1122: spans products and specs specify it                                                                                     |
+| #1404 | delivery-rollup | Delivery rollup of three gaps across Names and certificates, Host and node, and Images; no body marker                                                          |
+| #1483 | concept         | Platform v1 concept 5; lacks the concept label, so it is listed here until #2285 adds the label                                                                 |
+
+<!-- exempt:end -->
+
 ## Domain products
 
 The 16 domains the owner settled. Each has one lane. Capabilities in short come
