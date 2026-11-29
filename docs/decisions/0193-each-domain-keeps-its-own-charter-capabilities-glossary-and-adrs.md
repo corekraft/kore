@@ -39,3 +39,25 @@ progressive disclosure over tagging ADRs in place.
   `docs/decisions/moved.md` maps each moved number to its new home.
 - A term defined in two domains goes to the owner rather than being merged.
 - `docs/agents/domain.md` and the `write-adr` skill change with the move.
+
+## Refinements (2026-11-28, domains grilling)
+
+Settled while turning Steps 4 and 5 of plan 18 into specs:
+
+- **Dormant domains.** Areas with accepted ADRs but no open work (telemetry,
+  identity, policy and others) are domains too, with a charter and no lane
+  until work arrives, so every ADR has a home.
+- **The folder is the domain.** ADRs carry no per-file domain field. One
+  classification list, number to domain, drives the move and becomes
+  `docs/decisions/moved.md`. Only an ADR that stays at the root carries
+  `scope: platform`; the contract check refuses a root ADR without it.
+- **Code points at ADRs by number.** Code headers change once, during expand,
+  from `// Docs: docs/decisions/NNNN-….md` to `// ADR: NNNN`, resolved by
+  number in either folder, so a move never rewrites code another domain owns.
+  This refines plan 4's path-only upward links for ADRs.
+- **Owned code is declared** as `owns:` globs in each charter's front matter.
+  Two charters claiming one file is an error; unowned files and a pull request
+  outside its product's paths are audit findings first.
+- **A term two domains share** is defined once in the context map when it means
+  one thing, and listed as a pair when it means two. Only a recommended merge
+  of two definitions goes to the owner, batched per move.

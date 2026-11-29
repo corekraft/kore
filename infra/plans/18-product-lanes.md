@@ -292,42 +292,93 @@ progress is measured in two parts:
 
 ### Step 4: Product Map and Domain Charters
 
+Grilled with the owner's answerer on 2026-11-28; refinements are in
+[ADR 0193](../../docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md).
+No step here needs a live run; every check runs locally.
+
 - [x] The owner settles the domain map decisions (2026-11-28).
-- [ ] `docs/domains/context-map.md`: the domains, the cross-domain products,
-      how they depend on each other, and terms that mean different things in
-      different domains.
+- [ ] `docs/domains/context-map.md`: the domains with their slugs, the
+      cross-domain products and the glue and end-to-end specs each owns, how
+      they depend on each other, shared terms, and terms that mean different
+      things in different domains. It adds **dormant domains**: areas with
+      accepted ADRs but no open work (telemetry, identity, policy, the local
+      environment, the CLI and others), found by grouping capabilities and
+      checked by a challenger. A dormant domain that claims code or a
+      capability one of the 16 owns goes to the owner as a brief.
 - [ ] One agent per domain drafts `docs/domains/<domain>/CHARTER.md` (what it
-      offers and refuses, invariants, owned code), `CAPABILITIES.md` (each
-      capability with status, flag, the products it supports and its items)
-      and `GLOSSARY.md`.
-- [ ] Every open item carries a `product-<name>` label; the cross-domain
-      tickets above are split; the unfiled capabilities are filed.
-- [ ] Checks: every capability names its flag and the products it supports;
-      every term is defined once per domain; a PR touching code outside its
-      product's owned paths is flagged.
+      offers and refuses, invariants, owned code as `owns:` globs in its front
+      matter), `CAPABILITIES.md` and `GLOSSARY.md`. A charter that only
+      describes merges as a two-way door: every invariant cites an accepted
+      ADR or AGENTS.md rule, every capability is covered by its offer or is a
+      filed request, and a challenger from another product signs off.
+      Refusals read "does not offer X today"; only a line that drops a filed
+      item or argues for a permanent "never" goes to the owner, in one batched
+      brief. Moving owned code between two merged charters is architecture.
+- [ ] `CAPABILITIES.md` front matter is JSON-compatible YAML: a
+      `capabilities:` list of `id` (unique across domains), `title`, `status`
+      (`decided`, `contract`, `built`, `proven`, `live`), `flag` (or `none`
+      with a reason), `products`, `items` and `environments`. A harness command
+      writes `status` from evidence, never by hand; `proven` and `live` come
+      only from a kore-vps outcome or `flag.activated`, so a capability working
+      only in local starts as `built`.
+- [ ] Every open issue carries exactly one `product-<slug>` label, applied by
+      script from the context map, then by the domain researcher. Ideas and
+      paused items are labelled; specs and plan rollups are exempt.
+      `product-none` with a reason is a temporary audit finding (#1566,
+      #1546); owner actions such as #2115 are `shape:decision` items. #1501
+      and #1585 close as decided.
+- [ ] A cross-domain ticket is split by keeping the original as the
+      integration ticket and filing each domain's part as a capability request
+      that blocks it. Open pull requests that say `Closes` the original switch
+      to `Refs` first; PR #2126 is split or narrowed by its lane.
+- [ ] Checks, run locally: two charters owning one file fails; an unowned
+      tracked file, a code domain straddling two domains, an unlabelled open
+      issue and a pull request touching paths outside its product are audit
+      findings; every capability names its flag and products; every term is
+      defined once per domain; `CAPABILITIES.md` matches the status command.
 
 ### Step 5: Domain Documents Move
 
 [ADR 0193](../../docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md)
 moves each domain's ADRs into `docs/domains/<domain>/decisions/`. There are
-178 ADRs and 1,148 links in 661 files, and the harness `adr` domain, flag
-verdict code, `write-adr` and four agent definitions hard-code
-`docs/decisions`, so the move is expand, move, contract:
+189 ADR files, 644 source files with a `// Docs: docs/decisions/…` header,
+and the harness `adr` domain, flag verdict code, `write-adr` and four agent
+definitions hard-code `docs/decisions`, so the move is expand, move, contract.
+Each move rewrites many files, so the steps form one chain of `edge:hot-file`
+links and run one at a time; a conflicting move pull request is regenerated
+from main by its script, never rebased by hand, and lands through
+`harness judge merge` until the merge queue exists.
 
-- [ ] **Expand:** the harness and `write-adr` find ADR `NNNN` by number in
-      `docs/decisions/` or `docs/domains/*/decisions/`. Nothing moves.
-- [ ] `write-adr` takes a domain and writes there. Numbers stay global.
-- [ ] **Move,** one domain at a time, by a script: `git mv` the ADRs, rewrite
-      every link, regenerate `docs/index.md`. A check fails on any link that no
-      longer resolves.
-- [ ] `docs/decisions/moved.md` maps each moved number to its new home, for
-      links in GitHub issues and comments the repository cannot rewrite.
+- [ ] **Expand, first:** a script turns every code header that links an ADR
+      into `// ADR: NNNN`, and the kb upward-link finding resolves the number
+      in either folder and fails on an unknown one. `Docs:` and `Plan:` keep
+      paths.
+- [ ] **Expand:** the harness, `write-adr`, the flag verdict code and the agent
+      definitions find ADR `NNNN` by number in `docs/decisions/` or
+      `docs/domains/*/decisions/`, and a command prints an ADR's path from its
+      number. Nothing moves.
+- [ ] `write-adr` takes a domain and writes into its folder once that domain's
+      charter has merged, else at the root. Numbers stay global.
+- [ ] **Classify:** one list maps every ADR number to a domain or to
+      platform, checked by a challenger, after the context map. Platform-wide
+      means it sets a rule for the whole repository or factory or binds three
+      or more domains; otherwise the ADR goes to the domain that owns the
+      resource it decides. Superseded ADRs move with their domain. The list
+      becomes `docs/decisions/moved.md`.
+- [ ] **Move,** one domain at a time, by an idempotent script, after that
+      domain's charter merges: `git mv` the ADRs, rewrite every Markdown link,
+      regenerate `docs/index.md`. The tracer is the domain with the fewest
+      ADRs and links; the largest goes last. The script fails on an ADR missing
+      from the list, and a check fails on any link that no longer resolves.
 - [ ] The root `GLOSSARY.md` becomes the context map's term index; domain
-      terms move to their domain glossary, and a term defined in two domains
-      goes to the owner rather than being merged.
-- [ ] **Contract:** the fallback is removed, and a check refuses a domain ADR
-      filed at the root. `docs/agents/domain.md` describes the multi-context
-      layout.
+      terms move to their domain glossary. A term with one meaning used by
+      several domains is defined once as a shared term; one with different
+      meanings is listed as a pair. Only a recommended merge of two
+      definitions goes to the owner, batched per move.
+- [ ] **Contract:** the link rewrite runs on main, no open pull request still
+      links an old path, then the fallback is removed. Every ADR left at the
+      root carries `scope: platform`, and a check refuses one without it.
+      `docs/agents/domain.md` describes the multi-context layout.
 
 ### Step 6: Product Lanes Run
 
