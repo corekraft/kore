@@ -364,12 +364,20 @@ report --json --since 2026-11-20T00:00:00Z --until 2026-11-28T00:00:00Z
       status is checked against the computed rung. Each domain's capability
       items and status are read through the kb reader (#2369, #2177), and a
       capability's rung is computed from its GitHub facts as of a time (#2379).
+      `harness flow ladder [--json] [--ledger] [--chart-lock]` merged (#2398,
+      #2179). By the advisor decision on #2179, the accepted-ADR path to decided
+      is not read yet: the output states it as a limit, and that path moved to
+      #2414.
 - [ ] Rungs a capability held on 2026-11-28 are its starting position, not
       climbs. After that a skipped rung counts once when crossed. A rung lost
       later (a revert, a flag turned off) is a **fall**, reported beside the
       climbs and never netted against them. The owner's digest embeds it.
-      Climbs and falls per week merged (#2389, #2175); the flow ladder
-      command is #2179.
+      Climbs and falls per week merged (#2389, #2175). The flow ladder command
+      merged in #2398 (#2179), and by the advisor decision on #2179 its falls
+      are rungs lost between two observations plus reverts on main tied to a
+      listed item. Falls from a reopened issue or a flag turned off moved to
+      #2413, which adds those ledger events; the owner's digest embedding the
+      falls is #2351.
 - [ ] **Time to first live capability** of the first cross-domain product, "ship an app from
       push to flag-on", counted in days from 2026-11-28 (#2130 merged), with
       no target.
@@ -437,7 +445,8 @@ the rest once the form and the role definitions merge.
       one that research makes a two-way door gets a default and a date; the
       rest never default. The brief parser merged (#2363, #2246).
       The pure routing check merged (#2391, #2253); recording its route
-      behind the off flag `decision-two-way-check` is #2254.
+      behind the off flag `decision-two-way-check` is #2254. A brief with no
+      default or no default date routes one-way (#2416, #2410).
 - [ ] A decision that fails the two-way-door test goes back to the researcher
       first, to find a flag, a split, a staged step or a reversible
       alternative that makes it pass. Only what still fails reaches the owner,
@@ -519,8 +528,10 @@ the rest once the form and the role definitions merge.
       difference is #2349, which blocks the cutover #2182; the protocol move is
       #2170 and the `agents` role install #2180. The lane protocol moved to
       `docs/agents/lanes.md` (#2371, #2170). Update: the shadow diff's one
-      difference was fixed in #2382 (#2349), so the cutover #2182 waits only on
-      the `agents` role install #2180.
+      difference was fixed in #2382 (#2349), so the cutover #2182 waited only
+      on the `agents` role install #2180. Update: #2180 is closed, and #2419
+      (merged) installs the lanes' tooling from the agents role, so the cutover
+      #2182 remains open.
 - [ ] Shape labels (`shape:decision`, `shape:contract`, `shape:impl`,
       `shape:live-proof`, `shape:activation`, `shape:dev-tooling`), a
       `## Files` section in every ticket, and `edge:hot-file` on blocked-by
@@ -532,14 +543,14 @@ the rest once the form and the role definitions merge.
       then unblock count, then age, without rewriting bd priorities. Built in
       #2361 (#2207): it places items by `lanes sync`'s lane rule and reads the
       unblock count from the #2344 stub until #2248 lands.
-- [ ] A new `plan graph-check` harness command (per feature) reports the critical path and
+- [x] A new `plan graph-check` harness command (per feature) reports the critical path and
       cycles, and fails on a decision without a brief, an owner action with
       dependents, a ticket without a shape, an activation without a live-proof
       blocker, and two unblocked tickets sharing a file with no edge. The work
       graph model and its GitHub reader merged (#2329, #2342); the first rules
       (cycles, critical path, shape, activation, decision and owner action)
       merged in #2385 (#2191). The shared-file and cross-product build-edge
-      rules merged (#2395, #2194); the command #2196 remains.
+      rules merged (#2395, #2194); the command merged in #2411 (#2196).
 - [ ] Every dependency edge says whether it is **needed to build** or **needed
       to prove**. A build that only needs a contract proceeds against a stub
       behind a flag; only its proof waits. #2115's eight dependents are the
