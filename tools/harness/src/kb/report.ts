@@ -4,7 +4,6 @@
 // Plan: infra/plans/8-harness-measurement.md#step-2-skill-budget-audit
 
 import { CommandError } from "../runtime/index.js";
-import { adrMarkerFindings } from "./adr-markers.js";
 import { domainWarnings } from "./domain-checks.js";
 import { findings } from "./findings.js";
 import type { Finding } from "./markdown.js";
@@ -82,6 +81,9 @@ async function printProblems(
   log: (line: string) => void,
   listDetails: boolean,
 ): Promise<{ total: number; warnings: Finding[] }> {
+  // Loaded on demand: adr-markers imports the adr barrel, which loads kb's
+  // barrel back through classification.ts, so a static import is a load cycle.
+  const { adrMarkerFindings } = await import("./adr-markers.js");
   const problems = [
     ...findings(deps),
     ...(await adrMarkerFindings(deps, (number) => deps.adrPath(number))),
