@@ -12,7 +12,7 @@ import {
 } from "./admission-probe.js";
 import { withReferenceSigned } from "./reference-restore.live.js";
 
-// Docs: docs/decisions/0028-image-trust-authority.md
+// ADR: 0028
 // Live and opt-in: needs a running local profile with the `reference`
 // application up. It replaces the local signing key through
 // `swapLocalSigningKey` (kore's own code path; no key material is read or

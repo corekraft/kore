@@ -10,7 +10,7 @@ import {
   viaGateway,
 } from "./identity-live.js";
 
-// Docs: docs/decisions/0059-identity-policy-evidence.md
+// ADR: 0059
 // Live and opt-in; see identity-live.ts. Run: npm run test:live:identity
 
 test(

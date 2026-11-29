@@ -1,6 +1,6 @@
 import { isReleaseAutomationSigner } from "../images/index.js";
 
-// Docs: docs/decisions/0147-vps-v1-is-every-applicable-flag-proven-live-one-per-run-from-release-locks.md
+// ADR: 0147
 
 /** The signers a lock declares, or none when it declares no list. */
 function declaredSigners(lock: unknown): unknown[] {

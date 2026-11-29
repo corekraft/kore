@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0128-forward-fired-service-alerts-from-the-metrics-store-to-grafana-s-alert-manager.md
+// ADR: 0128
 import { alertName } from "./alert-delivery-api.live.js";
 import type { DeliveryReport } from "./alert-delivery-types.live.js";
 

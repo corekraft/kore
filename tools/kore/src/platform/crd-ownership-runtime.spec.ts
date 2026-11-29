@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { test } from "vitest";
 import { crdGroupErrors, crdOwners, loadRepository } from "../config/index.js";
 
-// Docs: docs/decisions/0057-runtime-crd-ownership.md
+// ADR: 0057
 
 test("the catalog's group claims do not overlap and every Gatekeeper template CRD has one owner", async () => {
   const repository = await loadRepository("local");

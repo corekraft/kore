@@ -2,7 +2,7 @@ import type { Repository } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 import { scope, verdictOf, type AdmissionVerdict } from "./admission-probe.js";
 
-// Docs: docs/decisions/0072-constraint-promotion-procedure.md
+// ADR: 0072
 
 /**
  * Server dry-runs a Deployment whose pods run `image` as `serviceAccountName`.
