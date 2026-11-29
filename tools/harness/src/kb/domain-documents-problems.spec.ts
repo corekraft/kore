@@ -128,6 +128,7 @@ test("a document with no front matter reports that problem and nothing else is r
     charters: [],
     capabilities: [],
     problems: [missing],
+    adrs: new Map(),
   });
   expect(listOf).not.toHaveBeenCalled();
   expect(documentProblems).not.toHaveBeenCalled();

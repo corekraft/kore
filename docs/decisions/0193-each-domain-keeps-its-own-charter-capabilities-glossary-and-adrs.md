@@ -94,3 +94,43 @@ Settled while building the domain documents' front matter (#2278). The
 
 The checks and the status command that read these fields land with their own
 tickets; this entry fixes the shape only.
+
+## Refinements (2026-11-29, capability status command, #2281)
+
+Settled while building `harness capability status` (#2281), from the advisor's
+decisions on the issue and from the repository:
+
+- **`decided-by` names the ADRs that decide a capability.** It is an optional
+  flow list of ADR numbers, such as `decided-by: [193]`, read like `items`:
+  whole positive numbers, and each must name an ADR the tree holds, in
+  `docs/decisions` or in its domain's `decisions`. A capability is decided when
+  any listed ADR is `accepted`, or when any of its items is a closed
+  `shape:decision` issue.
+- **No decided evidence, no status.** A capability whose decision is not
+  evidenced is not written with a rung. Every mode refuses the run with exit 1
+  and writes nothing, naming the capability. A capability enters a
+  `CAPABILITIES.md` only once it is decided.
+- **The ladder reads the highest rung whose evidence holds.** `decided` is the
+  gate. A rung does not need the rungs below it, so a flag declared in code is
+  `built` whether or not a contract was recorded for it. The rung function is
+  `capabilityRung` in the flow domain; measure's ladder (#2156) consumes it, and
+  the status command defines it because measure's computation is not on main
+  (spec #2157).
+- **`built` for each kind of flag.** A flag capability is built when its flag is
+  declared in `infra/catalog/flags.yaml`, the manifest that declares the flags in
+  code. A `flag: none` capability is built when it has at least one `shape:impl`
+  item and every such item is closed as completed by a merged pull request. Its
+  `proven` and `live` never come from a flag, since it has none.
+- **`contract` follows the same rule as `built` for `flag: none`.** Its items
+  labelled `shape:contract`, at least one, all closed as completed by a merged
+  pull request. This is the status command's rule, not one the advisor decided.
+- **`proven` and `live` read vps only.** The environment named `vps` is the
+  overlay of the kubectl context `kore-vps` (`infra/environments/vps`).
+  `proven` is a confirmed live run in `vps` that `findProof` returns as
+  `live-run`, and never an owner waiver. `live` is a `flag.activated` record
+  labelled `<flag>@vps`. Local evidence never counts above `built` (ADR 0188).
+- **The command** is `harness capability status`. Read-only by default;
+  `--write` rewrites only each differing status token; `--check` exits 1 on any
+  difference; `--json` prints the report as one object. Any problem in a
+  `CAPABILITIES.md`, or a capability with no decided evidence, refuses every
+  mode with nothing written.

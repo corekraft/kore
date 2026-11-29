@@ -5,6 +5,7 @@ const fakes = vi.hoisted(() => ({
   planTick: { name: "tick" },
   planNext: { name: "next" },
   lanesCommands: { sync: { name: "sync" } },
+  capabilityCommands: { status: { name: "status" } },
 }));
 
 vi.mock("../plan/index.js", () => ({
@@ -13,6 +14,9 @@ vi.mock("../plan/index.js", () => ({
   planNext: fakes.planNext,
 }));
 vi.mock("./lanes-commands.js", () => ({ lanesCommands: fakes.lanesCommands }));
+vi.mock("./capability-commands.js", () => ({
+  capabilityCommands: fakes.capabilityCommands,
+}));
 
 import { planning } from "./planning.js";
 
@@ -29,7 +33,15 @@ describe("the planning domains", () => {
     expect(planning.lanes).toBe(fakes.lanesCommands);
   });
 
-  it("names exactly the two planning domains", () => {
-    expect(Object.keys(planning).sort()).toEqual(["lanes", "plan"]);
+  it("routes capability to the capability domain's status command, so `harness capability status` resolves", () => {
+    expect(planning.capability).toBe(fakes.capabilityCommands);
+  });
+
+  it("names exactly the three planning domains", () => {
+    expect(Object.keys(planning).sort()).toEqual([
+      "capability",
+      "lanes",
+      "plan",
+    ]);
   });
 });

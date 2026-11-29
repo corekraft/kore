@@ -1,0 +1,82 @@
+// Fixtures shared by the status run's specs: capabilities, findings, a recording file system, and the documents the kb reader returns. A support file is not a unit, so it needs no spec of its own (ADR 0098). The specs that import it mock the reader and the planner themselves.
+import { vi } from "vitest";
+import {
+  readDomainDocuments,
+  type Capability,
+  type Finding,
+} from "../kb/index.js";
+import type { FileSystem } from "../runtime/index.js";
+import type { EvidenceSource, GatheredFacts } from "./gather.js";
+import { planStatuses, type Plan } from "./plan.js";
+import type { StatusDeps } from "./command.js";
+
+export const FILE = "docs/domains/knowledge/CAPABILITIES.md";
+export const OTHER = "docs/domains/platform/CAPABILITIES.md";
+export const ROOT = "/repo";
+export const FACTS: GatheredFacts = { items: new Map(), flags: new Map() };
+
+export function capability(
+  id: string,
+  status: Capability["status"],
+  file = FILE,
+): Capability {
+  return {
+    file,
+    domain: file.split("/")[2] ?? "",
+    line: 6,
+    id,
+    title: id,
+    status,
+    flag: { kind: "flag", name: `${id}.flag` },
+    products: ["kore-local"],
+    items: [],
+    decidedBy: [],
+    environments: new Map(),
+  };
+}
+
+export const finding = (file: string, message: string): Finding => ({
+  file,
+  line: 1,
+  message,
+  fix: "fix it",
+});
+
+/** The file system: each file's text by path; writes are recorded. */
+export function filesystem(files: Record<string, string>) {
+  return {
+    readFile: vi.fn((path: string) => Promise.resolve(files[path] ?? "")),
+    writeFile: vi.fn(() => Promise.resolve()),
+  };
+}
+
+/** The deps a run reads, with the tree and source faked and the file system given. */
+export function depsWith(fs: ReturnType<typeof filesystem>): StatusDeps {
+  return {
+    root: ROOT,
+    fs: fs as unknown as FileSystem,
+    tree: { files: () => [], read: () => null },
+    source: {} as EvidenceSource,
+  };
+}
+
+/** Sets the documents the kb reader returns, and the plan the planner returns for the capabilities. */
+export function documents(
+  capabilities: Capability[],
+  options: { problems?: Finding[]; plan?: Partial<Plan> } = {},
+): void {
+  vi.mocked(readDomainDocuments).mockReturnValue({
+    charters: [],
+    capabilities,
+    problems: options.problems ?? [],
+    adrs: new Map(),
+  });
+  vi.mocked(planStatuses).mockReturnValue({
+    statuses: capabilities.map((item) => ({
+      capability: item,
+      computed: "proven",
+    })),
+    problems: [],
+    ...options.plan,
+  });
+}

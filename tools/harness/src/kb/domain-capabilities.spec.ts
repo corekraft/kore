@@ -31,8 +31,20 @@ function fields(overrides: Record<string, Flow> = {}): Map<string, Flow> {
   ]);
 }
 
+/** The ADRs the tree holds, by number, with each one's status. */
+const ADRS: ReadonlyMap<number, string> = new Map([
+  [193, "accepted"],
+  [190, "superseded"],
+]);
+
 const read = (map: Map<string, Flow>) =>
-  readCapability("docs/domains/knowledge/CAPABILITIES.md", "knowledge", 5, map);
+  readCapability(
+    "docs/domains/knowledge/CAPABILITIES.md",
+    "knowledge",
+    5,
+    map,
+    ADRS,
+  );
 
 test("a complete capability reads into a record for its domain and file", () => {
   const result = read(fields());
@@ -40,14 +52,44 @@ test("a complete capability reads into a record for its domain and file", () => 
   expect(result.capability).toEqual({
     file: "docs/domains/knowledge/CAPABILITIES.md",
     domain: "knowledge",
+    line: 5,
     id: "kb-check",
     title: "Knowledge health check",
     status: "built",
     flag: { kind: "flag", name: "kb.health" },
     products: ["kore-local"],
     items: [2278],
+    decidedBy: [],
     environments: new Map([["local", "outcome 12"]]),
   });
+});
+
+test("decided-by lists the ADR numbers that decide a capability, and is optional", () => {
+  const result = read(fields({ "decided-by": ["193", "190"] }));
+  expect(result.problems).toEqual([]);
+  expect(result.capability?.decidedBy).toEqual([193, 190]);
+  expect(read(fields({ "decided-by": [] })).capability?.decidedBy).toEqual([]);
+});
+
+test("decided-by is a flow list of whole positive ADR numbers that exist", () => {
+  expect(read(fields({ "decided-by": "193" })).problems).toEqual([
+    expect.objectContaining({
+      message: "decided-by is not a list of ADR numbers",
+      fix: "list the ADR numbers that decide the capability, e.g. decided-by: [193]",
+    }),
+  ]);
+  expect(read(fields({ "decided-by": ["0193"] })).problems).toEqual([
+    expect.objectContaining({
+      message: "decided-by is not a list of ADR numbers",
+    }),
+  ]);
+  expect(read(fields({ "decided-by": ["999"] })).problems).toEqual([
+    expect.objectContaining({
+      message: "decided-by names ADR 999, which does not exist",
+      fix: "name an ADR that exists under docs/decisions or docs/domains/<domain>/decisions, or remove it",
+    }),
+  ]);
+  expect(read(fields({ "decided-by": ["999"] })).capability).toBeNull();
 });
 
 test("every rung of the ladder is accepted, and an off-ladder status is refused with the ladder", () => {

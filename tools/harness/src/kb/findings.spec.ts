@@ -16,7 +16,8 @@ import {
 } from "./markdown.js";
 
 vi.mock("./document-checks.js", () => ({ checkFrontmatter: vi.fn() }));
-vi.mock("../flow/index.js", () => ({
+vi.mock("../flow/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../flow/index.js")>()),
   flowMetricNames: vi.fn(() => ["friction.total"]),
 }));
 vi.mock("./command-checks.js", () => ({ commandFindings: vi.fn(() => []) }));
