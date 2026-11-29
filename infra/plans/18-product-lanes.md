@@ -227,11 +227,13 @@ baseline table needs only the wait functions; `flow constraint` needs both.
 - [x] The terminal spawn path writes `host-sample` again; it stopped on
       2026-11-22. Restored on the hc spawn path in #2452 (#2161); terminal
       `host-sample` events are recorded again from 2026-11-29T12:30Z.
-- [ ] One scheduled GitHub poll on kore-agents instead of one per session
+- [x] One scheduled GitHub poll on kore-agents instead of one per session
       start, behind the off flag `poll-schedule` (owner, 2026-11-29; #2408).
       `ledger poll-github --every <seconds>` and the stamp that lets a session
-      start skip its poll merged in #2420; the `ledger-poll` terminal,
-      retiring the stand-in hold script and the kore-agents rehearsal remain.
+      start skip its poll merged in #2420; the kore-agents rehearsal passed
+      and its confirmed outcome is recorded on #2408 (the outcome file merged in
+      #2578); running the `ledger-poll` terminal and retiring the stand-in hold
+      script come with activation, which is the owner's act.
       Follow-ups merged: the ready-for-agent search pages past 100 issues
       (#2412, #2407), and only the scheduled poll writes the freshness stamp,
       so session starts elsewhere keep their poll (#2469, #2459); paging the
@@ -254,7 +256,7 @@ baseline table needs only the wait functions; `flow constraint` needs both.
       wait. WIP is shown against the flow limits: open pull requests per
       product (per topic lane until product labels exist) against 2, approved
       but unlanded against about 4, dark unproven flags against 1.5 times the
-      weekly proof capacity; shape stages join in Step 1b (#2171). It writes nothing
+      weekly proof capacity; shape stages join in Step 1b as a follow-up (#2171, open). It writes nothing
       and leaves `flow/report.ts` alone. The owner added a fourth wait on
       2026-11-28: PR wait, the hours from a pull request opening to merging, as
       `flow/pr-wait.ts` (p50, p75, p90, open pull requests by age, split by
@@ -363,7 +365,7 @@ report --json --since 2026-11-20T00:00:00Z --until 2026-11-28T00:00:00Z
 
 **Step 1b: the capability ladder**
 
-- [ ] **The capability ladder:** a read-only `flow ladder` command (with
+- [x] **The capability ladder:** a read-only `flow ladder` command (with
       `--json`, leaving `flow/report.ts` alone) prints each capability's rung
       and the rungs climbed per week, overall and per product. A rung is
       computed from GitHub for the items `CAPABILITIES.md` lists, never kept by
@@ -378,8 +380,8 @@ report --json --since 2026-11-20T00:00:00Z --until 2026-11-28T00:00:00Z
       capability's rung is computed from its GitHub facts as of a time (#2379).
       `harness flow ladder [--json] [--ledger] [--chart-lock]` merged (#2398,
       #2179). By the advisor decision on #2179, the accepted-ADR path to decided
-      is not read yet: the output states it as a limit, and that path moved to
-      #2414.
+      was not read at first; that path moved to #2414, which merged: the ladder reads
+      the accepted-ADR path to decided from `decided-by` (#2564, #2414).
 - [ ] Rungs a capability held on 2026-11-28 are its starting position, not
       climbs. After that a skipped rung counts once when crossed. A rung lost
       later (a revert, a flag turned off) is a **fall**, reported beside the
@@ -427,10 +429,10 @@ the rest once the form and the role definitions merge.
       `.github/ISSUE_TEMPLATE/decision-brief.yml` (#2326), which also asks a
       declared category; the judge reads issue forms as developer tooling
       (ADR 0196, #2327); the glossary terms landed with #2183.
-- [ ] `reserved.ts` and `matcher.ts` gain `product-scope` and
+- [x] `reserved.ts` and `matcher.ts` gain `product-scope` and
       `architecture`; `decision make` refuses both. Its pull request opens
       right after the form, because the owner reviews it (ADR 0120 reserves
-      the list) and until it is active such briefs route as one-way doors. This is #2240. Its pull request #2357 merged on 2026-11-29 at its pinned head 92733291 with a kore-judge approval, and #2240 closed. The owner's approval is on GitHub only as a comment signed by the main session that relays the owner's reply "approve" (#2357, 2026-11-29T08:36Z), not as an owner review or an untagged owner comment, so this item stays open until the owner confirms on GitHub. Its merge left a stale two-way-check spec that turned main red until #2485 (#2482) fixed the spec; the check itself was unchanged.
+      the list) and until it is active such briefs route as one-way doors. This is #2240. Its pull request #2357 merged on 2026-11-29 at its pinned head 92733291 with a kore-judge approval, and #2240 closed. The owner's approval is on GitHub only as a comment signed by the main session that relays the owner's reply "approve" (#2357, 2026-11-29T08:36Z), not as an owner review or an untagged owner comment, and the owner listed this item for ticking on 2026-11-29 once closed and proven. Its merge left a stale two-way-check spec that turned main red until #2485 (#2482) fixed the spec; the check itself was unchanged.
 - [ ] Two read-only role definitions: a researcher (Haiku, effort high) and a
       challenger (Sonnet, effort high). The rule is a different model: a
       researcher escalated to Sonnet gets Haiku challengers. Both post only
@@ -579,7 +581,7 @@ the rest once the form and the role definitions merge.
       merged in #2385 (#2191). The shared-file and cross-product build-edge
       rules merged (#2395, #2194); the command merged in #2411 (#2196). Over the whole open graph it runs in
       audit mode with `graph-check --all` (#2447, #2200); registering that
-      guardrail in the inventory in audit is #2455.
+      guardrail in the inventory in audit is a follow-up (#2455, open).
 - [ ] Every dependency edge says whether it is **needed to build** or **needed
       to prove**. A build that only needs a contract proceeds against a stub
       behind a flag; only its proof waits. #2115's eight dependents are the
@@ -624,7 +626,7 @@ No step here needs a live run; every check runs locally.
       portal, data-services, local-environment, cli, catalog-engine) and 5
       cross-domain products; the challenger's sign-off is in #2328. No dormant
       domain claims code or a capability of the 16, so there is no owner brief;
-      the dormant charter tickets are #2332 to #2339.
+      the dormant domains' charters are follow-ups under the charter item below (#2332 to #2339).
 - [ ] One agent per domain drafts `docs/domains/<domain>/CHARTER.md` (what it
       offers and refuses, invariants, owned code as `owns:` globs in its front
       matter), `CAPABILITIES.md` and `GLOSSARY.md`. A charter that only
@@ -635,7 +637,7 @@ No step here needs a live run; every check runs locally.
       item or argues for a permanent "never" goes to the owner, in one batched
       brief. Moving owned code between two merged charters is architecture.
       One charter ticket per domain, 24 with the dormant ones (#2287 to #2302,
-      #2332 to #2339). Charters merged so far: App flags (#2497, #2289), App release pipeline (#2501, #2288), Database change safety (#2507, #2291), Mesh and network security (#2510, #2302), Kore CLI (#2523, #2338), Platform releases (#2530, #2295), Signals and alerts (#2546, #2300) and Name serving (#2552, #2298). The batched owner brief is #2306.
+      #2332 to #2339). Charters merged so far: App flags (#2497, #2289), App release pipeline (#2501, #2288), Database change safety (#2507, #2291), Mesh and network security (#2510, #2302), Kore CLI (#2523, #2338), Platform releases (#2530, #2295), Signals and alerts (#2546, #2300), Name serving (#2552, #2298), Evidence and activation (#2562, #2296) and Data protection and recovery (#2574, #2297). The batched owner brief is #2306.
 - [x] `CAPABILITIES.md` front matter is JSON-compatible YAML: a
       `capabilities:` list of `id` (unique across domains), `title`, `status`
       (`decided`, `contract`, `built`, `proven`, `live`), `flag` (or `none`
@@ -646,16 +648,16 @@ No step here needs a live run; every check runs locally.
       `flag-reason`, and `environments` is a flow map from environment name to
       its activation evidence (ADR 0193 Refinements, 2026-11-29; parser in
       #2343, #2278); the status command merged in #2374 (#2281); the check that `CAPABILITIES.md`
-      matches it is #2282, under Checks below.
+      matches it is a follow-up under Checks below (#2282, open).
 - [x] Every open issue carries exactly one `product-<slug>` label, applied by
       script from the context map, then by the domain researcher. Ideas and
       paused items are labelled; specs and plan rollups are exempt.
-      `product-none` with a reason is a temporary audit finding (#1566,
-      #1546); owner actions such as #2115 are `shape:decision` items. #1501
+      `product-none` with a reason is a temporary audit finding: #1566 and
+      #1546 both started with it, and only #1546 keeps it; owner actions such as #2115 are `shape:decision` items. #1501
       and #1585 close as decided. The labelling script merged (#2456, #2283), the remaining placements were
       applied (#2285), and the audit merged (#2475, #2284): `products check`
       reported 0 findings over 357 open issues, 52 exempt, on 2026-11-29. #1501
-      and #1585 are closed.
+      and #1585 are closed. #1546 keeps `product-none` with a reason, the one recorded exception; #1566 now carries `product-evidence-activation`, and #2115, an owner decision (`shape:decision`), carries `product-data-protection`.
 - [ ] A cross-domain ticket is split by keeping the original as the
       integration ticket and filing each domain's part as a capability request
       that blocks it. Open pull requests that say `Closes` the original switch
@@ -739,7 +741,7 @@ from main by its script, never rebased by hand, and lands through
       normal, and capabilities take their product's value. `plan ranking record`
       writes the file once #2224 posts the item.
       The ranking file contract and schema check merged (#2387, #2223);
-      `plan ranking-ask` merged (#2525, #2224), named with a hyphen where the plan said `plan ranking ask`; `plan ranking record` is #2225.
+      `plan ranking-ask` merged (#2525, #2224), named with a hyphen where the plan said `plan ranking ask`; `plan ranking record` merged (#2561, #2225).
       `lanes-ready` computes class and score from the product ranking, merged
       (#2402, #2227).
 - [ ] Each product has a standing lead only while it has ready work. Its
@@ -780,14 +782,14 @@ that needs no kore-vps run. The owner's only touch is the last item.
     unparsed, since a parser would be a new dependency.
   - **Proof:** the tests that assert the guarantee (named, and failing without
     the change), and for a live-proof ticket the recorded outcome on kore-vps.
-- [ ] By profile (the shape label, else the safety pattern): a contract shows
+- [x] By profile (the shape label, else the safety pattern): a contract shows
       a byte-identical render (every environment overlay it touches rendered
       at the merge base and at the head by the existing render path, the Run
       showing an empty diff); an implementation shows its tests and a run with
       the flag on as rendered output or an integration test, never a cluster; a
       live proof shows its recorded outcome; a decision links its brief; a
       docs-only change shows `kb-check` and states its diagram skip unless it
-      changes a structure or a flow. Profile selection merged in #2380. The docs-only profile, a `kb-check` Run and a stated Diagram skip, merged (#2477, #2405).
+      changes a structure or a flow. Profile selection merged in #2380. The docs-only profile, a `kb-check` Run and a stated Diagram skip, merged (#2477, #2405); the contract render (#2491, #2198) and the live-proof Proof (#2519, #2199) merged with `pr evidence`.
 - [x] A new `pr evidence` harness command makes the section locally for the head commit. It
       runs the commands the writer names (`--run`, repeatable) itself in a
       clean checkout of the head, refusing any that reaches a cluster or that

@@ -90,10 +90,14 @@ export {
   type FlagFacts,
   type FlowLimits,
   type Figure,
+  type GroupFigure,
   type LaneFigure,
   type LimitsInput,
   type PullRequestFacts,
   type ReviewFact,
+  type ShapeStage,
+  type StageFigure,
+  type WipGroups,
 } from "./flow-limits.js";
 export type { Span } from "./intervals.js";
 export type { Wip } from "./wip.js";
