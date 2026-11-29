@@ -56,5 +56,6 @@ export type {
   TierViolations,
   ViolationsByRule,
 } from "./violation-rules.js";
+export { slotWaits, type SlotWaits } from "./slot-wait.js";
 export type { Wip } from "./wip.js";
 export type { ArmRow, ArmSide, WriterArms } from "./writer-arms.js";
