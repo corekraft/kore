@@ -1347,13 +1347,15 @@ main checkout. `--chart-lock <platform-charts.lock.json>` names the release lock
 main-lock live run counts as a proof only when its charts equal that lock, as
 activation requires; without it no main-lock live run counts.
 
-Two limits are printed every time, so a bare zero is never shown:
+A limit is printed every time, so a bare zero is never shown:
 
 - A fall is booked only for a revert on main of a listed item's pull request. Falls
   from a reopened issue or from a flag turned off are not measured, because the ledger
   has no `issue.reopened` or flag-off event.
-- The accepted-ADR path to decided is not read yet: `CAPABILITIES.md` links no ADR, so
-  no accepted ADR counts toward decided.
+
+A capability reaches decided from the day an ADR it lists in `decided-by` is accepted,
+read from that ADR's `date:`. A listed number that names no single ADR counts for
+nothing; `kb-check` reports it.
 
 Its options and exits are in `harness flow ladder --help`. The flow waits and the
 bottleneck are in `flow constraint` and `flow report`.

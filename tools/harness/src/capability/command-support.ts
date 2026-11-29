@@ -81,7 +81,11 @@ export function depsWith(fs: unknown): StatusDeps {
 }
 
 /** The decided-by ADR statuses the run resolves when a spec gives none: no ADR and no problem. */
-export const NO_ADRS: AdrStatuses = { statuses: new Map(), problems: [] };
+export const NO_ADRS: AdrStatuses = {
+  statuses: new Map(),
+  dates: new Map(),
+  problems: [],
+};
 
 /** Sets the documents the kb reader returns, the decided-by ADR statuses the run resolves, and the plan the planner returns for the capabilities. */
 export function documents(
