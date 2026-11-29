@@ -416,13 +416,14 @@ the rest once the form and the role definitions merge.
       high) definitions merged in #2368 (#2247), which refines ADR 0078 so the
       challenger runs on Sonnet; the role guard holds both read-only (#2383,
       #2377), and the verified-model report is #2242.
-- [ ] One unblock counter, `queue/unblock.ts`, returns the set of transitive
+- [x] One unblock counter, `queue/unblock.ts`, returns the set of transitive
       dependents of an item (each once, open items only, cycle-safe), with the
       directly-ready ones apart. It stops at `edge:hot-file` edges and counts
       across products. The GitHub blocked-by reader is a separate unit. Step 3
       reuses it and adds edge kinds and weighting through its input. The
-      contract and stub merged (#2344, #2186); the real counter merged
-      (#2373, #2248), and the edge list from the graph reader is #2255.
+      contract and stub (#2344, #2186), the real counter (#2373, #2248) and
+      its edge list from the graph reader, `queue/unblock-edges.ts` (#2396,
+      #2255), are merged.
 - [ ] The two-way-door test is a check, not the author's claim, behind an off
       flag. Two layers must both pass: every test ticked and the reserved
       matcher (used as a library) matching nothing but product scope or
