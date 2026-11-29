@@ -1,4 +1,12 @@
-import { authorCheck, JudgeError, type AuthorCheck } from "../judge/index.js";
+import {
+  authorCheck,
+  JudgeError,
+  readPr,
+  type AuditFinding,
+  type AuthorCheck,
+  type Report,
+} from "../judge/index.js";
+import { evidenceAudits } from "../evidence/index.js";
 import type { Command, CommandContext, CommandHelp } from "../runtime/index.js";
 import {
   checkedPrecheck,
@@ -68,9 +76,34 @@ async function recordChecked(
 }
 
 /**
+ * The change-evidence warnings (ADR 0195): read from the PR's head and body now, since the report
+ * does not carry the body. None when the declaration does not read, since the writer fixes that first.
+ */
+async function evidenceOf(
+  context: CommandContext,
+  root: string,
+  repo: string,
+  pr: number,
+  report: Report,
+): Promise<AuditFinding[]> {
+  if (!report.declaration.ok) {
+    return [];
+  }
+  const view = await readPr(context, root, repo, pr);
+  return evidenceAudits(context.deps.runner, {
+    pr,
+    repo,
+    root,
+    head: view.headSha,
+    body: view.body,
+  });
+}
+
+/**
  * `harness pr check <pr>`: the judge's precheck, read the way the writer must act on it. Exits 0
  * when no failure the writer owns remains (pending CI or review is listed, not failed) and 1 when
- * one does. Reads the same report the judge reads; records one pr.checked event.
+ * one does. Reads the same report the judge reads, and warns about missing or stale evidence as an
+ * audit item; records one pr.checked event.
  */
 export async function prCheckRun(context: CommandContext): Promise<number> {
   const { deps, json } = context;
@@ -85,7 +118,12 @@ export async function prCheckRun(context: CommandContext): Promise<number> {
       pr,
       await reviewersOf(context, repo),
     );
-    const view = authorCheck(report);
+    const judged = authorCheck(report);
+    const audits = [
+      ...(judged.audits ?? []),
+      ...(await evidenceOf(context, root, repo, pr, report)),
+    ];
+    const view = audits.length === 0 ? judged : { ...judged, audits };
     await recordChecked(context, report.idea, view);
     deps.stdout(json ? `${JSON.stringify(view)}\n` : render(view));
     return view.ok ? 0 : FAILED;
@@ -96,7 +134,7 @@ export async function prCheckRun(context: CommandContext): Promise<number> {
 
 const checkHelp: CommandHelp = {
   purpose:
-    "Checks a pull request the way its writer must act on the judge's precheck: prints the failures the writer owns to fix and the pending items the judge waits on, and records one pr.checked event.",
+    "Checks a pull request the way its writer must act on the judge's precheck: prints the failures the writer owns to fix and the pending items the judge waits on, and records one pr.checked event. It also warns, as an audit item that never fails the check, when the head has no kore/evidence status, when the status is on an earlier commit, or when its digest does not match the body's Evidence section, and names the pr evidence rerun.",
   when: "After a push to a PR you opened, once its checks have run, to see which failures are yours to fix.",
   whenNot:
     "When you only need the CI state: use pr checks. This check never sends a change back.",
