@@ -51,7 +51,11 @@ function setup(gh: ReadyGh) {
   vi.mocked(json).mockReset();
   vi.mocked(json).mockResolvedValue(gh.search ?? readySearch([]));
   vi.mocked(list).mockImplementation(listAnswer(gh));
-  const read = () => readyEvents(runner, refresh, REPO);
+  // The events of one full lap; the lap's own shape is asserted in github-poll-ready-lap.spec.ts.
+  const read = async () => {
+    const got = await readyEvents(runner, refresh, REPO);
+    return typeof got === "string" ? got : got.events;
+  };
   return { runner, refresh, read };
 }
 

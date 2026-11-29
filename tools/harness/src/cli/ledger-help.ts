@@ -131,13 +131,13 @@ export const listHelp: CommandHelp = {
 
 export const pollGithubHelp: CommandHelp = {
   purpose:
-    "Reads GitHub through gh and appends what it finds: issue.opened, issue.labelled, issue.unlabelled (a label removed), issue.ready (an open ready-for-agent issue with no open blocker, once per readiness), pr.opened and pr.merged from the issues and pull requests; then the outcome signals agents cannot write: ci.main and ci.nightly from workflow runs, main.revert from commits on main, and advisor.overturned, owner.action and owner.replied from the owner login's comments, events and reviews. It records numbers, labels, conclusions and GitHub times only, never titles, bodies, messages or logins. A run counts by its first attempt, so a failure later re-run to success still shows.",
+    "Reads GitHub through gh and appends what it finds: issue.opened, issue.labelled, issue.unlabelled (a label removed), issue.ready (an open ready-for-agent issue with no open blocker, once per readiness), pr.opened and pr.merged from the issues and pull requests; then the outcome signals agents cannot write: ci.main and ci.nightly from workflow runs, main.revert from commits on main, and advisor.overturned, owner.action and owner.replied from the owner login's comments, events and reviews. It records numbers, labels, conclusions and GitHub times only, never titles, bodies, messages or logins. A run counts by its first attempt, so a failure later re-run to success still shows. Every lane shares one login's GitHub quota (#2517): a poll first checks gh api rate_limit and, with fewer than RATE_RESERVE (1500) core or GraphQL requests left, records nothing and warns with the reset time. Otherwise it makes at most POLL_REQUEST_BUDGET (150) gh calls, in fixed shares for the listings, the ready issues and the decided issues; what does not fit goes on at the next poll.",
   when: "When the ledger needs GitHub's records, such as a merged pull request for evaluate or an owner's reply to a reserved question. A session start already runs it in the background.",
   whenNot:
     "When you need one pull request's checks: use pr checks. This command only reads GitHub: it never comments, labels or merges.",
   flags: {
     since:
-      "The earliest time gh is asked for, as an ISO 8601 UTC time. It bounds only what gh is asked for, since recorded ids decide what is new. Default: the latest recorded GitHub event, and for the outcome signals a day before the latest recorded signal. A record, run or commit listing that reaches its limit fails the poll; for the GitHub records, pass a later --since. The owner's comment and issue-event listings record what they read up to their limit and print a `warning:` line naming the stretch they did not reach, or under --json add it to the payload's warnings list (#2481).",
+      "The earliest time gh is asked for, as an ISO 8601 UTC time. It bounds only what gh is asked for, since recorded ids decide what is new. Default: the latest recorded GitHub event, and for the outcome signals a day before the latest recorded signal. A record, run or commit listing that reaches its limit fails the poll; for the GitHub records, pass a later --since. The owner's comment and issue-event listings record what they read up to their limit and print a `warning:` line naming the stretch they did not reach, or under --json add it to the payload's warnings list (#2481). A window of runs and commits longer than two days is read a day at a time, oldest first, so a catch-up larger than one poll's budget advances poll by poll (#2517).",
     repo: "The repository to poll, as owner/name. Default: corekraft/kore. A value that is not owner/name is refused with exit 2.",
     every:
       "Polls again every this many seconds, a whole number, until the process is stopped (#2408): each poll prints one line, a `warning:` line follows a poll for each listing it read only in part (#2481), and a failed poll prints `poll failed:` with its reason without stopping the loop. Refused with --json, since the loop prints plain lines. Default: one poll, then exit. One scheduled poller on a shared checkout lets session starts skip their own poll under the poll-schedule flag.",
@@ -160,7 +160,7 @@ export const pollGithubHelp: CommandHelp = {
     {
       code: 0,
       meaning:
-        "the poll ran; the number of GitHub events recorded is printed, possibly 0, or under --json {recorded, events, warnings}, where warnings names each listing read only in part",
+        "the poll ran; the number of GitHub events recorded is printed, possibly 0, or under --json {recorded, events, warnings}, where warnings names each listing read only in part, each pass that spent its share of the request budget and where it resumes, or the rate reserve that kept the poll from listing anything",
     },
     {
       code: 1,
@@ -176,7 +176,7 @@ export const pollGithubHelp: CommandHelp = {
   effects: {
     kind: "mutates",
     detail:
-      "reads issues, pull requests, workflow runs, commits and the owner's events through gh, and appends the new events to the ledger, which is append-only and written only here. It holds a lock file beside the ledger while it runs. After each poll under --every that succeeds it writes the time it finished to a freshness stamp beside the ledger (ledger.jsonl.polled), which a session start reads under the poll-schedule flag; a one-shot poll writes no stamp (#2459). It writes nothing on GitHub.",
+      "reads issues, pull requests, workflow runs, commits and the owner's events through gh, and appends the new events to the ledger, which is append-only and written only here. It holds a lock file beside the ledger while it runs. After each poll under --every that succeeds it writes the time it finished to a freshness stamp beside the ledger (ledger.jsonl.polled), which a session start reads under the poll-schedule flag; a one-shot poll writes no stamp (#2459). A pass that spends its share of the request budget keeps where the next poll resumes in a cursor file beside the ledger (ledger.jsonl.cursor), removed once every pass has caught up (#2517). It writes nothing on GitHub.",
   },
   seeAlso: ["ledger list", "harness wait"],
 };

@@ -31,6 +31,12 @@ export type {
   HostPressure,
 } from "./host-pressure.js";
 export {
+  hookCpu,
+  type HookCpu,
+  type HookCpuRow,
+  type HookRun,
+} from "./hook-cpu.js";
+export {
   ownerDecisionWaits,
   type OwnerDecisionWait,
 } from "./owner-decision-wait.js";

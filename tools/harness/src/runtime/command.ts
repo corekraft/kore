@@ -29,6 +29,12 @@ export interface CliDeps {
   /** Resolves links to real locations; absent in fakes that resolve none, so a command that needs one fails closed. */
   links?: Links;
   /**
+   * The CPU milliseconds this process, or one served request, has used so far. A cold run reads
+   * its whole life, start-up included; a served request reads its own work. Absent in fakes, which
+   * measure none, so a hook run records no CPU (#2354).
+   */
+  cpuMs?: () => number;
+  /**
    * `import.meta.url` of the running bundle. A command that must not be steered by the
    * environment finds the checkout from it instead of from KORE_ROOT or CLAUDE_PROJECT_DIR.
    */

@@ -1,5 +1,6 @@
 import type { Runner } from "../runtime/index.js";
 import { asRecord, count, json, list, when, type Raw } from "./github-gh.js";
+import { BudgetSpent } from "./github-rate.js";
 import type { EventInput } from "./schema.js";
 
 const READY_LABEL = "ready-for-agent";
@@ -236,34 +237,121 @@ function readyEvent(
   };
 }
 
+/** One lap of the ready pass, or as much of it as the ready share of the poll's budget held (#2517). */
+export interface ReadyLap {
+  events: EventInput[];
+  /** The last issue the lap finished, when it stopped short; unset once the lap finished, or when none finished and none had. */
+  resume?: number;
+  /** Why the lap stopped short, and where the next poll resumes. */
+  warning?: string;
+}
+
+/** The issues of one lap: those after `after`, lowest number first, then round to `after` itself. */
+function lapOf(issues: Unblocked[], after: number | undefined): Unblocked[] {
+  const ordered = [...issues].sort((a, b) => a.number - b.number);
+  if (after === undefined) {
+    return ordered;
+  }
+  return [
+    ...ordered.filter((issue) => issue.number > after),
+    ...ordered.filter((issue) => issue.number <= after),
+  ];
+}
+
+/** The lap cut short by a spent share: what it finished, where it resumes, and the warning that says so. */
+function stopped(
+  spent: BudgetSpent,
+  where: string,
+  events: EventInput[],
+  resume: number | undefined,
+): ReadyLap {
+  const next =
+    resume === undefined
+      ? "The next poll starts the lap again"
+      : `The next poll resumes after #${resume}`;
+  return {
+    events,
+    ...(resume === undefined ? {} : { resume }),
+    warning: `The ready pass spent its share of the poll's gh request budget (${spent.limit} calls) ${where}. ${next}, so each issue's readiness is read once a lap of a few polls.`,
+  };
+}
+
+/** The readiness of one issue: its event, none, or the message of what failed. */
+async function readinessOf(
+  runner: Runner,
+  refresh: () => Promise<void>,
+  repo: string,
+  issue: Unblocked,
+): Promise<EventInput | undefined | string> {
+  const timeline = await timelineOf(runner, refresh, repo, issue.number);
+  if (typeof timeline === "string") {
+    return timeline;
+  }
+  const blockers = await blockersOf(runner, refresh, repo, issue.number);
+  if (typeof blockers === "string") {
+    return blockers;
+  }
+  return readyEvent(issue.number, issue.createdAt, timeline, blockers);
+}
+
 /**
  * The issue.ready events for the open ready-for-agent issues that have no open
  * blocker, or the message of what failed. The poll filters out those the ledger
- * already holds.
+ * already holds. The issues are read in one lap, lowest number first, resuming
+ * after `after`: when the runner refuses a call because the ready share of the
+ * poll's budget is spent, the lap stops, keeps each issue it finished whole, and
+ * names the last as where the next poll resumes (#2517).
  */
 export async function readyEvents(
   runner: Runner,
   refresh: () => Promise<void>,
   repo: string,
-): Promise<EventInput[] | string> {
-  const issues = await unblockedIssues(runner, refresh, repo);
+  after?: number,
+): Promise<ReadyLap | string> {
+  let issues: Unblocked[] | string;
+  try {
+    issues = await unblockedIssues(runner, refresh, repo);
+  } catch (error) {
+    if (!(error instanceof BudgetSpent)) {
+      throw error;
+    }
+    const where = "before its search of the ready-for-agent issues finished";
+    return stopped(error, where, [], after);
+  }
   if (typeof issues === "string") {
     return issues;
   }
+  return readLap(runner, refresh, repo, lapOf(issues, after), after);
+}
+
+/** The readiness of each issue of the lap in turn, until the lap ends or the ready share is spent. */
+async function readLap(
+  runner: Runner,
+  refresh: () => Promise<void>,
+  repo: string,
+  lap: Unblocked[],
+  after: number | undefined,
+): Promise<ReadyLap | string> {
   const out: EventInput[] = [];
-  for (const issue of issues) {
-    const timeline = await timelineOf(runner, refresh, repo, issue.number);
-    if (typeof timeline === "string") {
-      return timeline;
+  let resume = after;
+  for (const [done, issue] of lap.entries()) {
+    let event: EventInput | undefined | string;
+    try {
+      event = await readinessOf(runner, refresh, repo, issue);
+    } catch (error) {
+      if (!(error instanceof BudgetSpent)) {
+        throw error;
+      }
+      const where = `after ${done} of ${lap.length} unblocked ready-for-agent issues`;
+      return stopped(error, where, out, resume);
     }
-    const blockers = await blockersOf(runner, refresh, repo, issue.number);
-    if (typeof blockers === "string") {
-      return blockers;
+    if (typeof event === "string") {
+      return event;
     }
-    const event = readyEvent(issue.number, issue.createdAt, timeline, blockers);
     if (event !== undefined) {
       out.push(event);
     }
+    resume = issue.number;
   }
-  return out;
+  return { events: out };
 }

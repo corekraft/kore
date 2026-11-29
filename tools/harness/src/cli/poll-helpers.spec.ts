@@ -129,6 +129,17 @@ describe("pollOutcomeSignals", () => {
     );
   });
 
+  it("hands the signals the poll's request budget when it is given one", async () => {
+    const f = fakes();
+    const { ledger } = fakeLedger();
+    vi.mocked(pollSignals).mockResolvedValue(polled);
+    const budget = { runner: vi.fn(), spent: vi.fn() };
+    await pollOutcomeSignals(contextWith(f), ledger, "acme/app", budget);
+    expect(pollSignals).toHaveBeenCalledWith(
+      expect.objectContaining({ budget, owner: "acme" }),
+    );
+  });
+
   it("tags a failed signal poll as a github failure, keeping its message", async () => {
     const f = fakes();
     const { ledger } = fakeLedger();
