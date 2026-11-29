@@ -116,5 +116,6 @@ export {
   type LadderProblem,
   type LadderReport,
   type LadderRole,
+  type Reopen,
   type Revert,
 } from "./ladder-report.js";

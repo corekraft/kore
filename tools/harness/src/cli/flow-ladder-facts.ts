@@ -4,6 +4,7 @@ import type {
   ItemFacts,
   LadderRole,
   ProofStart,
+  Reopen,
   Revert,
 } from "../flow/index.js";
 import {
@@ -15,14 +16,17 @@ import {
 import type { LedgerEvent } from "../ledger/index.js";
 import type { CommandContext, Runner } from "../runtime/index.js";
 import { verificationProofs } from "./flow-constraint-proofs.js";
+import { closesOf, reopensOf } from "./ladder-reads.js";
 import { openLedger } from "./ledger-commands.js";
 
-/** What the ladder reads: the capabilities and the kb problems, each listed item's facts, the reverts on main, the proofs and activations by flag, and the ledger lines left out. */
+/** What the ladder reads: the capabilities and the kb problems, each listed item's facts, the reverts on main, the reopens of listed issues and the first close the ledger recorded for each, the proofs and activations by flag, and the ledger lines left out. */
 export interface LadderRead {
   capabilities: Capability[];
   problems: Finding[];
   items: Map<number, ItemFacts>;
   reverts: Revert[];
+  reopens: Reopen[];
+  closes: Map<number, Date>;
   proofs: Map<string, EnvironmentRecord[]>;
   activations: Map<string, EnvironmentRecord[]>;
   skipped: number;
@@ -304,11 +308,14 @@ export async function readLadder(
       repo,
       events.filter((event) => event.kind === "main.revert"),
     );
+    const listed = new Set(numbers);
     return {
       capabilities: documents.capabilities,
       problems: documents.problems,
       items,
       reverts,
+      reopens: reopensOf(events, listed),
+      closes: closesOf(events, listed),
       proofs: proofsOf(proofs),
       activations: activationsOf(events),
       skipped,
