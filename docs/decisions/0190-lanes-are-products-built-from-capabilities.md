@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 summary: The factory runs one lane per product: a domain product is a domain found by grouping capabilities, and a cross-domain product owns only the integration of the domains it needs.
 date: 2026-11-28
 last-verified: 2026-11-28
@@ -38,7 +38,9 @@ split between `config/` and `delivery/`.
   Products compete for writers, reviews and merge slots by that priority.
 - **Limits sit on the slow stages,** not on the number of agents: open pull
   requests per product, approved but unlanded pull requests, and unproven
-  dark flags. Landing goes through a merge queue.
+  dark flags. Landing goes through a merge queue: the harness's, serialized
+  through the coordinator's `judge merge`, not GitHub's, whose merge groups
+  re-run paid CI and would need a ruleset change.
 - **Parallelism comes from the plan.** The dependency graph sets how much can
   run at once, and compute is provisioned to fit.
 
