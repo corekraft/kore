@@ -243,3 +243,35 @@ describe("decision post brief: refusals", () => {
     );
   });
 });
+
+describe("decision post brief: the edges of filing and recording", () => {
+  it("refuses, naming what gh printed, when its output is not an issue URL", async () => {
+    const run = runnerReplying({ code: 0, stdout: "created\n", stderr: "" });
+    const { ctx, deps } = context({ run });
+
+    expect(await post()?.run(ctx)).toBe(1);
+    expect(deps.stderr).toHaveBeenCalledWith(
+      expect.stringMatching(/printed "created", not an issue URL/),
+    );
+  });
+
+  it("says the issue was filed but not recorded, with its URL, and not to file it again", async () => {
+    vi.mocked(openLedger).mockResolvedValueOnce({
+      ledger: fakeLedger([], {
+        ok: false,
+        field: "number",
+        message: "the ledger is full.",
+      }).ledger,
+    });
+    const { ctx, deps } = context();
+
+    expect(await post()?.run(ctx)).toBe(1);
+    expect(deps.stderr).toHaveBeenCalledWith(
+      expect.stringMatching(
+        new RegExp(
+          `${ISSUE_URL}[\\s\\S]*not recorded[\\s\\S]*Do not file it again`,
+        ),
+      ),
+    );
+  });
+});
