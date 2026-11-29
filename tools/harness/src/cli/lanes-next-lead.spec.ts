@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { LeadInput } from "../lanes/index.js";
+import type { LeadInput, LeadProposal } from "../lanes/index.js";
 import type { CommandContext } from "../runtime/index.js";
 import type { OpenGraph } from "./lanes-graph.js";
 import { contextWith } from "./command-support.js";
@@ -15,7 +15,7 @@ const mocks = vi.hoisted(() => ({
   readyLanesOf: vi.fn(),
   terminalsFor: vi.fn(),
   laneOf: vi.fn(),
-  proposeLead: vi.fn(),
+  proposeLead: vi.fn<(input: LeadInput) => LeadProposal>(),
 }));
 
 vi.mock("./lanes-next-lead-ready.js", () => ({
@@ -47,7 +47,7 @@ function proposedAt(call: number): LeadInput {
   if (input === undefined) {
     throw new Error(`proposeLead was not called ${call + 1} time(s)`);
   }
-  return input as LeadInput;
+  return input;
 }
 
 /** Live hc terminals by name, as hc's listing reports them. */
