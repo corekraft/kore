@@ -295,7 +295,7 @@ describe("pr evidence takes named tests the way it takes commands", () => {
     expect(writeEvidence).not.toHaveBeenCalled();
   });
 
-  it("hands each named test to the writer, in the order given, and declares the flag", async () => {
+  it("hands each named test to the writer, in the order given", async () => {
     vi.mocked(writeEvidence).mockResolvedValue({
       head: HEAD,
       runs: [],

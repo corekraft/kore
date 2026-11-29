@@ -10,6 +10,7 @@ import {
 } from "./section.js";
 import { postEvidenceStatus, stateOf } from "./status.js";
 import { mergeBaseOf, runAtMergeBase } from "./merge-base.js";
+import { missingPartsOf, profileOf } from "./profile.js";
 
 // The status binding of writeEvidence, split from write.spec.ts to keep both under the line budget.
 vi.mock("./section.js", () => ({
@@ -25,6 +26,11 @@ vi.mock("./status.js", () => ({
 vi.mock("./merge-base.js", () => ({
   mergeBaseOf: vi.fn(),
   runAtMergeBase: vi.fn(),
+}));
+vi.mock("./profile.js", () => ({
+  briefOf: vi.fn(),
+  missingPartsOf: vi.fn(),
+  profileOf: vi.fn(),
 }));
 
 const PR = 2192;
@@ -50,7 +56,7 @@ const bash = (command: string, stdout: string, code = 0): FakeResponse => ({
   result: { stdout, code },
 });
 
-// The code profile, which the body's no-behaviour-change pattern gives, needs a diagram and a named test.
+// A diagram and a named test, the parts the stubbed code profile needs.
 const input = (commands: string[]): EvidenceInput => ({
   pr: PR,
   repo: REPO,
@@ -69,6 +75,13 @@ const postedBodies = (runner: FakeRunner) =>
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(hasDeclaration).mockReturnValue(true);
+  vi.mocked(profileOf).mockReturnValue({
+    name: "code",
+    from: "safety pattern no-behaviour-change",
+    diagram: true,
+    proof: "tests",
+  });
+  vi.mocked(missingPartsOf).mockReturnValue([]);
   vi.mocked(renderSection).mockReturnValue(SECTION);
   vi.mocked(spliceSection).mockReturnValue({ body: SPLICED });
   vi.mocked(digestOf).mockReturnValue(DIGEST);

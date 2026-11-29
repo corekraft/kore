@@ -17,6 +17,7 @@ import {
   type Proof,
 } from "./section.js";
 import { postEvidenceStatus, stateOf } from "./status.js";
+import { briefOf, missingPartsOf, profileOf, type Profile } from "./profile.js";
 
 vi.mock("./checkout.js", () => ({
   addCheckout: vi.fn(),
@@ -38,6 +39,18 @@ vi.mock("./status.js", () => ({
   postEvidenceStatus: vi.fn(),
   stateOf: vi.fn(),
 }));
+vi.mock("./profile.js", () => ({
+  briefOf: vi.fn(),
+  missingPartsOf: vi.fn(),
+  profileOf: vi.fn(),
+}));
+
+const CODE: Profile = {
+  name: "code",
+  from: "safety pattern no-behaviour-change",
+  diagram: true,
+  proof: "tests",
+};
 
 const DIGEST = `sha256:${"b".repeat(64)}`;
 const PR = 2192;
@@ -90,7 +103,7 @@ const view = (labels: string[] = []): FakeResponse => ({
   },
 });
 
-// The code profile, which BODY's no-behaviour-change pattern gives, needs a diagram and a named test.
+// A diagram and a named test, the parts the stubbed code profile needs.
 const MERMAID = "graph TD\n  A --> B\n";
 const input = (
   commands: string[],
@@ -127,6 +140,9 @@ beforeEach(() => {
   ]);
   vi.mocked(mergeBaseOf).mockResolvedValue(MERGE_BASE);
   vi.mocked(runAtMergeBase).mockResolvedValue(VERDICT_PROOF);
+  vi.mocked(profileOf).mockReturnValue(CODE);
+  vi.mocked(missingPartsOf).mockReturnValue([]);
+  vi.mocked(briefOf).mockReturnValue(undefined);
 });
 
 describe("writeEvidence takes the merge base of the head and the PR's base", () => {
@@ -205,8 +221,17 @@ describe("writeEvidence hands each named test's verdict to the section", () => {
     vi.mocked(runCommands).mockResolvedValue([
       { command: "npm test", code: 0, output: "ok\n" },
     ]);
+    vi.mocked(profileOf).mockReturnValue({
+      name: "decision",
+      from: "shape:decision",
+      diagram: false,
+      proof: "brief",
+    });
+    vi.mocked(briefOf).mockReturnValue(2192);
     const runner = new FakeRunner([view(["shape:decision"])]);
     const result = await writeEvidence(runner, input(["npm test"], []));
+    expect(vi.mocked(profileOf)).toHaveBeenCalledWith(["shape:decision"], BODY);
+    expect(vi.mocked(briefOf)).toHaveBeenCalledWith(BODY);
     expect(vi.mocked(mergeBaseOf)).not.toHaveBeenCalled();
     expect(vi.mocked(runAtMergeBase)).not.toHaveBeenCalled();
     expect(result.proof).toBeUndefined();
@@ -217,12 +242,75 @@ describe("writeEvidence hands each named test's verdict to the section", () => {
       brief: 2192,
     });
   });
+});
 
-  it("refuses a code PR that names no test, before any command runs", async () => {
+describe("writeEvidence writes the Proof part its profile gives", () => {
+  it("refuses a part the profile finds missing, naming it, before any command runs", async () => {
+    vi.mocked(missingPartsOf).mockReturnValue(["MISSING PROOF."]);
     const runner = new FakeRunner([view()]);
     await expect(
       writeEvidence(runner, input(["npm test"], [])),
-    ).rejects.toThrow(/needs a Proof part, and no --test was given/);
+    ).rejects.toThrow(
+      "harness pr evidence refuses to write the Evidence section of PR #2192, so nothing ran or was posted. MISSING PROOF.",
+    );
+    expect(vi.mocked(missingPartsOf)).toHaveBeenCalledWith(CODE, {
+      diagram: true,
+      tests: [],
+      body: BODY,
+    });
+    expect(vi.mocked(runCommands)).not.toHaveBeenCalled();
+    expect(postedEdits(runner)).toEqual([]);
+  });
+
+  it("states that a live proof's outcome is recorded on kore-vps, in place of a Proof part", async () => {
+    vi.mocked(profileOf).mockReturnValue({
+      name: "live-proof",
+      from: "shape:live-proof",
+      diagram: false,
+      proof: "outcome",
+    });
+    const runner = new FakeRunner([view(["shape:live-proof"])]);
+    await writeEvidence(runner, input(["npm test"], []));
+    expect(vi.mocked(renderSection)).toHaveBeenCalledWith({
+      head: HEAD,
+      runs: [{ command: "npm test", code: 0, output: "" }],
+      diagram: MERMAID,
+      proofSkip:
+        "Skipped: the live-proof outcome this change is gated on is recorded on kore-vps, not in this section (ADR 0194).",
+    });
+  });
+});
+
+describe("writeEvidence refuses a --diagram file that holds no diagram", () => {
+  const withDiagram = (read: (path: string) => Promise<string>) => ({
+    ...input(["npm test"]),
+    diagram: { path: "diagram.mmd", read },
+  });
+
+  it("names the file and why it could not be read, and runs nothing", async () => {
+    const runner = new FakeRunner([view()]);
+    await expect(
+      writeEvidence(
+        runner,
+        withDiagram(() => Promise.reject(new Error("ENOENT: no such file"))),
+      ),
+    ).rejects.toThrow(
+      "harness pr evidence could not read the --diagram file diagram.mmd: ENOENT: no such file. Write the Mermaid diagram into that file, then rerun.",
+    );
+    expect(vi.mocked(runCommands)).not.toHaveBeenCalled();
+    expect(postedEdits(runner)).toEqual([]);
+  });
+
+  it("refuses a file that holds only whitespace, and runs nothing", async () => {
+    const runner = new FakeRunner([view()]);
+    await expect(
+      writeEvidence(
+        runner,
+        withDiagram(() => Promise.resolve("  \n")),
+      ),
+    ).rejects.toThrow(
+      "The --diagram file diagram.mmd is empty, so it holds no diagram. Write the Mermaid diagram into it, then rerun harness pr evidence.",
+    );
     expect(vi.mocked(runCommands)).not.toHaveBeenCalled();
     expect(postedEdits(runner)).toEqual([]);
   });

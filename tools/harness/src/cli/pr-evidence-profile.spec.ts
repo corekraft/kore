@@ -120,7 +120,7 @@ describe("pr evidence reads the --diagram file and hands it to the writer", () =
     );
   });
 
-  it("gives pr open no diagram, so its evidence refuses a code profile that needs one", async () => {
+  it("hands the writer no diagram when pr open writes the evidence, since pr open takes no --diagram", async () => {
     vi.mocked(writeEvidence).mockResolvedValue({
       head: HEAD,
       runs: [],
