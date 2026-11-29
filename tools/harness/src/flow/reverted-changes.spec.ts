@@ -173,7 +173,7 @@ describe("revertedChanges: what does not count (plan 18, measure)", () => {
   it("does not mark a pull request reverted by a commit titled Revert that is not a revert", () => {
     const changes = revertedChanges(
       [pull(12, MERGED)],
-      [commit("m1", LATER, "docs: a note on how to revert (#12)")],
+      [commit("m1", LATER, "Revert the probe timeout to 30s (#12)")],
     );
     expect(changes).toEqual([]);
   });
