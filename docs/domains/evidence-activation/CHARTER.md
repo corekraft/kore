@@ -241,6 +241,18 @@ Evidence and activation files requests against:
 
 - **App flags:** #1571, the per-app flag state that #1524 changes. This corrects
   the context map's row, which names #1524 itself.
+
+Two more corrections to the context map, which a context map follow-up makes:
+
+- **#2023 is Factory delivery loop's,** not this domain's. It is goal check
+  ([ADR 0189](../../decisions/0189-goal-check-decides-an-idea-s-outcome-from-observed-evidence.md)),
+  which records an idea's outcome, and it is labelled `product-factory`. The
+  products table still lists it in this domain's row.
+- **This domain owns clearances and what a verification outcome proves, not
+  outcomes.** Outcomes are Factory delivery loop's
+  ([ADR 0079](../../decisions/0079-idea-and-outcome-records.md)). The
+  Admission policy section's "Next to the 16, on evidence" line says Evidence
+  and activation "owns clearances and outcomes".
 - **Signals and alerts:** #2544, raising an alert from an event that is not a
   series, for #1530.
 - **Telemetry:** the evidence set's series. The request series come with #2145
