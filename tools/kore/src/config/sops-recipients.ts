@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md
+// ADR: 0155
 // Reads the age recipients `.sops.yaml` names for an environment's secrets. The
 // parse is pure; loadSopsRecipients reads the one file and no key material.
 import { readFile } from "node:fs/promises";

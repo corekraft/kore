@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0177-service-alert-rules-are-grafana-managed-rules-over-the-prometheus-datasource.md
+// ADR: 0177
 import { expect, test, vi } from "vitest";
 import { alertContactPoint } from "./alert-email.js";
 import { alertForwardingHelmArgs } from "./alert-forwarding.js";

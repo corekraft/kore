@@ -6,8 +6,8 @@ import {
   platformHelmArgs,
 } from "./platform-domain.js";
 
-// Docs: docs/decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md
-// Docs: docs/decisions/0133-the-platform-owns-the-gateway-its-listeners-and-its-certificate-charts-own-routes-only.md
+// ADR: 0113
+// ADR: 0133
 
 const sharedGateway = {
   platform: { domain: "kore.internal", organizationId: "platform" },

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { queryOf, setup } from "./github-signals-support.js";
+import { prSearch, queryOf, setup } from "./github-signals-support.js";
 
 const A = "a".repeat(40);
 const B = "b".repeat(40);
@@ -98,24 +98,28 @@ describe("pollSignals owner actions", () => {
         issueEvent(5, "junners", "2026-01-05T10:02:00Z"),
         issueEvent(6, "claude[bot]", "2026-01-05T10:03:00Z"),
       ],
-      "pr list --repo corekraft/kore --state all": [
+      "is:pr": prSearch([
         {
           number: 12,
-          reviews: [
-            {
-              id: "PRR_a",
-              author: { login: "junners" },
-              submittedAt: "2026-01-05T10:04:00Z",
-              body: "secret",
-            },
-            {
-              id: "PRR_b",
-              author: { login: "other" },
-              submittedAt: "2026-01-05T10:05:00Z",
-            },
-          ],
+          updatedAt: "2026-01-05T10:05:00Z",
+          reviews: {
+            totalCount: 2,
+            nodes: [
+              {
+                id: "PRR_a",
+                author: { login: "junners" },
+                submittedAt: "2026-01-05T10:04:00Z",
+                body: "secret",
+              },
+              {
+                id: "PRR_b",
+                author: { login: "other" },
+                submittedAt: "2026-01-05T10:05:00Z",
+              },
+            ],
+          },
         },
-      ],
+      ]),
     });
     await t.poll();
     const events = (await t.stored()).filter((e) => e.kind === "owner.action");
