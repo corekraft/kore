@@ -114,23 +114,13 @@ beforeEach(() => {
 });
 
 describe("queue merge, the full suites for a landing", () => {
-  it("dispatches check.yml's full job on the head, and lands only when that run is green", async () => {
+  it("dispatches full.yml on the branch with no ref input, and lands only when that run is green", async () => {
     const { scope } = setup(GREEN);
     expect(await runFullSuites(scope, 7, HEAD)).toEqual({ ok: true });
     expect(dispatches()).toEqual([
       [
         expect.anything(),
-        [
-          "workflow",
-          "run",
-          "check.yml",
-          "--repo",
-          "o/r",
-          "--ref",
-          BRANCH,
-          "-f",
-          `ref=${HEAD}`,
-        ],
+        ["workflow", "run", "full.yml", "--repo", "o/r", "--ref", BRANCH],
         "/repo",
       ],
     ]);
@@ -147,7 +137,7 @@ describe("queue merge, the full suites for a landing", () => {
         "run",
         "list",
         "--workflow",
-        "check.yml",
+        "full.yml",
         "--branch",
         BRANCH,
         "--event",

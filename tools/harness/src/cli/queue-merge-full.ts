@@ -1,5 +1,5 @@
 // The full suites for a landing (#2238): before `queue merge` lands a pull request, it dispatches
-// check.yml's full job on the head the plan read, and waits for that run. The landing is refused
+// full.yml's full job on the head the plan read, and waits for that run. The landing is refused
 // unless a run of its own, for that head, has settled with its full job green. Every call goes
 // through gh and the injected clock; nothing here merges.
 import { FULL_JOB, FULL_WORKFLOW } from "../judge/index.js";
@@ -138,25 +138,18 @@ async function viewOf(
   };
 }
 
-/** Dispatches the full workflow for the head, from the pull request's branch, with the head as its ref input. */
+/**
+ * Dispatches the full workflow from the pull request's branch. It takes no inputs: it runs the
+ * branch's head, which is the head the plan read, and a dispatch that finds the branch moved is
+ * refused by findNewRun.
+ */
 async function dispatch(
   { context, root, repo }: FullScope,
   branch: string,
-  head: string,
 ): Promise<void> {
   await gh(
     context,
-    [
-      "workflow",
-      "run",
-      FULL_WORKFLOW,
-      "--repo",
-      repo,
-      "--ref",
-      branch,
-      "-f",
-      `ref=${head}`,
-    ],
+    ["workflow", "run", FULL_WORKFLOW, "--repo", repo, "--ref", branch],
     root,
   );
 }
@@ -272,7 +265,7 @@ async function dispatchAndWait(
     );
   }
   const before = new Set((await runsOf(scope, branch)).map((run) => run.id));
-  await dispatch(scope, branch, head);
+  await dispatch(scope, branch);
   const run = await findNewRun(scope, branch, before, head, pr);
   return verdictOf(await settledView(scope, run.id, pr), pr, head);
 }

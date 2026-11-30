@@ -23,7 +23,7 @@ const LIST = [
   "--repo",
   "corekraft/kore",
   "--workflow",
-  "check.yml",
+  "full.yml",
   "--event",
   "workflow_dispatch",
   "--limit",
@@ -97,7 +97,7 @@ describe("gatherChecks reads coverage from the full job of a dispatched run for 
     expect((await gather(view())).coverage).toEqual({
       result: "missing",
       detail:
-        "no full run for abc1234: land it through harness queue merge, which dispatches check.yml's full job for the head",
+        "no full run for abc1234: land it through harness queue merge, which dispatches full.yml's full job for the head",
     });
     expect(runner.run).toHaveBeenCalledExactlyOnceWith("gh", LIST, {
       cwd: "/repo",
@@ -111,7 +111,7 @@ describe("gatherChecks reads coverage from the full job of a dispatched run for 
     expect((await gather(view())).coverage).toEqual({
       result: "missing",
       detail:
-        "no full run for abc1234: land it through harness queue merge, which dispatches check.yml's full job for the head",
+        "no full run for abc1234: land it through harness queue merge, which dispatches full.yml's full job for the head",
     });
     expect(runner.run).toHaveBeenCalledTimes(1);
   });
@@ -133,11 +133,25 @@ describe("gatherChecks reads coverage from the full job of a dispatched run for 
 });
 
 describe("gatherChecks reads the full run's answers from gh", () => {
-  it("is missing when gh run list fails", async () => {
-    runner.run.mockResolvedValueOnce({ stdout: "", stderr: "boom", code: 1 });
+  it("is missing, and names gh's error and the next step, when gh run list fails", async () => {
+    runner.run.mockResolvedValueOnce({
+      stdout: "",
+      stderr: "HTTP 403: Resource not accessible\n",
+      code: 1,
+    });
     expect((await gather(view())).coverage).toEqual({
       result: "missing",
-      detail: "gh run list failed",
+      detail:
+        "gh run list failed: HTTP 403: Resource not accessible. Check `gh auth status`, then rerun the precheck.",
+    });
+  });
+
+  it("says gh printed no error text when gh run list fails silently", async () => {
+    runner.run.mockResolvedValueOnce({ stdout: "", stderr: "  ", code: 1 });
+    expect((await gather(view())).coverage).toEqual({
+      result: "missing",
+      detail:
+        "gh run list failed: gh printed no error text. Check `gh auth status`, then rerun the precheck.",
     });
   });
 
@@ -148,7 +162,9 @@ describe("gatherChecks reads the full run's answers from gh", () => {
       detail: "gh run list returned unreadable output",
     });
   });
+});
 
+describe("gatherChecks reads the full job's conclusion from the run", () => {
   it("is missing when gh run view fails", async () => {
     runner.run
       .mockResolvedValueOnce(runList([{ id: 777, headSha: HEAD }]))

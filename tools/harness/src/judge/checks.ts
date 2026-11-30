@@ -83,11 +83,12 @@ export interface PrView {
 const CI_JOB = "check";
 const SCAN_JOB = "scan";
 /**
- * The workflow and job that run the full suites and coverage, once per landing (#2238). A landing
+ * The dispatch-only workflow file and job that run the full suites and coverage, once per landing
+ * (#2238). The file is its own workflow, so a dispatch never posts a check on the PR head; a landing
  * is judged on a green full job for its exact head, whichever path lands it: `queue merge` dispatches
  * it, and a hand `judge merge` refuses without one.
  */
-export const FULL_WORKFLOW = "check.yml";
+export const FULL_WORKFLOW = "full.yml";
 export const FULL_JOB = "full";
 /** How many of the workflow's newest dispatched runs are read for the head. */
 const FULL_RUNS = 100;
@@ -248,7 +249,11 @@ async function coverage(
     { cwd: root },
   );
   if (listed.code !== 0) {
-    return { result: "missing", detail: "gh run list failed" };
+    const cause = listed.stderr.trim() || "gh printed no error text";
+    return {
+      result: "missing",
+      detail: `gh run list failed: ${cause}. Check \`gh auth status\`, then rerun the precheck.`,
+    };
   }
   const rows = arrayOf(listed.stdout);
   if (rows === undefined) {

@@ -4,28 +4,19 @@ on:
   pull_request:
   push:
     branches: [main]
-  workflow_dispatch:
-    inputs:
-      ref:
-        description: "The commit to run the full suites on (a full SHA). harness queue merge sets it to the pull request head it is about to land; blank runs the dispatched ref."
-        required: false
-        default: ""
-        type: string
 
 permissions:
   contents: read
 
-# Two sets of jobs share this file. On each pull request and each push to main, `fast` typechecks,
-# lints and runs the unit tests related to the files the change touches. A manual dispatch runs the
-# full suites (the kore and harness unit suites with their coverage thresholds, and the static checks)
-# as parallel jobs that `full` gates; harness queue merge dispatches it for the head it is about to
-# land. The required check `check` is the last job: it needs `fast` and `full`, always runs, and fails
-# unless each of them passed (#2572, #2238).
+# On each pull request and each push to main, `fast` typechecks, lints and runs the unit tests related
+# to the files the change touches, and `scan` runs the security and quality scans. The required check
+# `check` is the last job: it needs `fast`, always runs, and fails unless `fast` passed (#2572, #2238).
+# The full suites and their coverage run in full.yml, a dispatch-only workflow, once per landing; this
+# file has no dispatch, so a dispatch never posts a check on a pull request head.
 jobs:
   # The fast set, required on every pull request through `check`: typecheck, lint and the unit tests
   # related to the files the change touches. The full suites run once per landing (AGENTS.md, Changes).
   fast:
-    if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -60,152 +51,7 @@ jobs:
           fi
           printf '%s\n' "$files" | xargs -d '\n' mise run test-related
 
-  # The full suites and coverage, once per landing: only a workflow_dispatch runs these three jobs,
-  # in parallel, and `full` gates them. They are not pull request checks.
-  unit-kore:
-    if: github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    permissions:
-      contents: read
-    env:
-      MISE_TASK_RUN_AUTO_INSTALL: "false"
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          ref: ${{ inputs.ref }}
-      - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b # v5.2.7
-        with:
-          install: true
-          install_args: node npm
-          cache: true
-      - name: Install CLI dependencies
-        run: npm ci --prefix tools/kore
-      - name: Install harness dependencies
-        run: npm ci --prefix tools/harness
-      - name: Build harness bundle
-        run: mise run harness-build
-      - name: Kore and reference app unit tests
-        run: mise run test-kore
-
-  unit-harness:
-    if: github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    permissions:
-      contents: read
-    env:
-      MISE_TASK_RUN_AUTO_INSTALL: "false"
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          ref: ${{ inputs.ref }}
-      - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b # v5.2.7
-        with:
-          install: true
-          install_args: node npm
-          cache: true
-      - name: Install CLI dependencies
-        run: npm ci --prefix tools/kore
-      - name: Install harness dependencies
-        run: npm ci --prefix tools/harness
-      - name: Build harness bundle
-        run: mise run harness-build
-      - name: Harness unit tests
-        run: mise run harness-test
-
-  static-checks:
-    if: github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    permissions:
-      contents: read
-    env:
-      MISE_TASK_RUN_AUTO_INSTALL: "false"
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-          ref: ${{ inputs.ref }}
-      - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b # v5.2.7
-        with:
-          install: true
-          install_args: node npm opa gator helm promtool opentofu
-          cache: true
-      - name: Install CLI dependencies
-        run: npm ci --prefix tools/kore
-      - name: Install harness dependencies
-        run: npm ci --prefix tools/harness
-      - name: Build harness bundle
-        run: mise run harness-build
-      - name: Typecheck
-        run: npm --prefix tools/kore run check
-      - name: Harness tests
-        run: mise run test-hooks
-      - name: Harness typecheck and lint
-        run: mise run harness-check
-      - name: Policy tests
-        run: mise run test-opa
-      - name: Gatekeeper policy tests
-        run: mise run test-gatekeeper
-      - name: Test Prometheus rules
-        run: mise run test-promtool
-      - name: Validate catalogs
-        run: mise run validate
-      - name: Validate OpenTofu stacks
-        run: mise run validate-tofu
-      - name: Knowledge base
-        run: mise run kb-check -- --strict
-
-  # The full-suite gate: the dispatched run is green only when every full-suite job passed on the ref.
-  # harness queue merge reads this job's conclusion for the head it is about to land.
-  full:
-    needs: [unit-kore, unit-harness, static-checks]
-    if: always() && github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read
-    steps:
-      - name: Fail unless every full-suite job passed
-        env:
-          NEEDS: ${{ toJSON(needs) }}
-        run: |
-          failed="$(jq -r 'to_entries[] | select(.value.result != "success" and .value.result != "skipped") | "\(.key): \(.value.result)"' <<<"$NEEDS")"
-          if [ -n "$failed" ]; then
-            echo "These jobs did not pass; open each one for its failing step:"
-            echo "$failed"
-            exit 1
-          fi
-          echo "Every full-suite job passed."
-
-  # The required check: an always-run aggregator. It fails unless `fast` passed on a pull request, and
-  # `full` passed on a dispatch; a job skipped for the event counts as passed.
-  check:
-    needs: [fast, full]
-    if: always()
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read
-    steps:
-      - name: Fail unless every check job passed
-        env:
-          NEEDS: ${{ toJSON(needs) }}
-        run: |
-          failed="$(jq -r 'to_entries[] | select(.value.result != "success" and .value.result != "skipped") | "\(.key): \(.value.result)"' <<<"$NEEDS")"
-          if [ -n "$failed" ]; then
-            echo "These jobs did not pass; open each one for its failing step:"
-            echo "$failed"
-            exit 1
-          fi
-          echo "Every check job passed."
-
   scan:
-    if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -227,3 +73,24 @@ jobs:
           SCAN_PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           SCAN_PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: mise run scan
+
+  # The required check: an always-run aggregator. It fails unless `fast` passed.
+  check:
+    needs: [fast]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Fail unless every check job passed
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          failed="$(jq -r 'to_entries[] | select(.value.result != "success" and .value.result != "skipped") | "\(.key): \(.value.result)"' <<<"$NEEDS")"
+          if [ -n "$failed" ]; then
+            echo "These jobs did not pass; open each one for its failing step:"
+            echo "$failed"
+            exit 1
+          fi
+          echo "Every check job passed."
