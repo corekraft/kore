@@ -1,5 +1,5 @@
 import type { Links, Runner } from "../runtime/index.js";
-import type { TerminalError, Terminals } from "../terminal/index.js";
+import type { Terminals } from "../terminal/index.js";
 import { describeFailure } from "./describe-failure.js";
 import type { Worktree } from "./worktree.js";
 import type { WorktreeEntry } from "./worktree-list.js";
@@ -142,50 +142,94 @@ export type WorktreeVerdict =
 
 const kept = (reason: string): WorktreeVerdict => ({ verdict: "kept", reason });
 
-/** A live hc terminal, with the real path of its cwd; undefined when that path cannot be resolved, which matches nothing. */
+/** A live hc terminal, with the real path of its cwd. */
 interface LiveAt {
   id: string;
-  real: string | undefined;
+  real: string;
 }
 
-/** The live hc terminals, or the failure to list them. */
-type Live = { terminals: LiveAt[] } | { error: TerminalError["error"] };
+/**
+ * The live hc terminals, or why none can be checked: hc could not list them,
+ * or a live terminal's cwd could not be resolved, so it could be at any worktree.
+ */
+type Live = { terminals: LiveAt[] } | { blind: { cause: string; fix: string } };
 
-/** The real path of `path`, or undefined when it cannot be resolved. */
-async function realOf(links: Links, path: string): Promise<string | undefined> {
-  return links.realpath(path).catch(() => undefined);
+/**
+ * A path's real path; `"missing"` when it does not exist (ENOENT), which
+ * matches nothing; or the failure to resolve it, which keeps what it blocks.
+ */
+type Resolved = { real: string } | "missing" | { failure: string };
+
+async function resolvedOf(links: Links, path: string): Promise<Resolved> {
+  try {
+    return { real: await links.realpath(path) };
+  } catch (error) {
+    if (error instanceof Error && "code" in error && error.code === "ENOENT") {
+      return "missing";
+    }
+    return { failure: error instanceof Error ? error.message : "unknown" };
+  }
 }
 
-/** Every live hc terminal with its cwd's real path, from one unfiltered list; or the listing's failure. */
+/** The hint as the fix, with a full stop, or the concrete fix when hc gave none. */
+function fixFrom(hint: string | undefined, fallback: string): string {
+  if (hint === undefined) {
+    return fallback;
+  }
+  return hint.endsWith(".") ? hint : `${hint}.`;
+}
+
+/** Every live hc terminal with its cwd's real path, from one unfiltered list; or why the list cannot be checked. */
 async function liveTerminals(
   terminals: Pick<Terminals, "list">,
   links: Links,
 ): Promise<Live> {
   const listed = await terminals.list();
   if ("error" in listed) {
-    return { error: listed.error };
+    return {
+      blind: {
+        cause: `could not list the hc terminals: ${listed.error.message}.`,
+        fix: fixFrom(
+          listed.error.hint,
+          "Fix hc (for example with `hc --version`).",
+        ),
+      },
+    };
   }
   const running = listed.filter((terminal) => terminal.state === "live");
-  return {
-    terminals: await Promise.all(
-      running.map(async (terminal) => ({
-        id: terminal.id,
-        real: await realOf(links, terminal.cwd),
-      })),
-    ),
-  };
+  const resolved = await Promise.all(
+    running.map(async (terminal) => ({
+      id: terminal.id,
+      resolved: await resolvedOf(links, terminal.cwd),
+    })),
+  );
+  const found: LiveAt[] = [];
+  for (const { id, resolved: at } of resolved) {
+    if (at === "missing") {
+      continue;
+    }
+    if ("failure" in at) {
+      return {
+        blind: {
+          cause: `could not resolve the cwd of hc terminal ${id}: ${at.failure}.`,
+          fix: "Fix that terminal's cwd or its permissions.",
+        },
+      };
+    }
+    found.push({ id, real: at.real });
+  }
+  return { terminals: found };
 }
 
-/** The id of the live terminal at `path`, compared by real path; undefined when none is there. */
-async function liveTerminalAt(
-  path: string,
+/** The id of the live terminal whose cwd is `real` or inside it, by real path; undefined when none is. */
+function liveTerminalAt(
+  real: string,
   live: readonly LiveAt[],
-  links: Links,
-): Promise<string | undefined> {
-  const real = await realOf(links, path);
-  return real === undefined
-    ? undefined
-    : live.find((terminal) => terminal.real === real)?.id;
+): string | undefined {
+  return live.find(
+    (terminal) =>
+      terminal.real === real || terminal.real.startsWith(`${real}/`),
+  )?.id;
 }
 
 /** One entry's verdict: only an in-folder branch can be removed, and only when no live terminal is at it and its merge check is mergeable. */
@@ -215,12 +259,21 @@ async function classifyWorktree(
   if (entry.branch === undefined) {
     return kept(`${entry.path} has no branch, so no merged PR can name it.`);
   }
-  if ("error" in live) {
+  if ("blind" in live) {
     return kept(
-      `could not list the hc terminals, so ${entry.path} cannot be checked for a live one: ${live.error.message}. Fix hc (for example with \`hc --version\`).`,
+      `${entry.path} cannot be checked for a live hc terminal: ${live.blind.cause} ${live.blind.fix}`,
     );
   }
-  const liveId = await liveTerminalAt(entry.path, live.terminals, links);
+  const at = await resolvedOf(links, entry.path);
+  if (typeof at === "object" && "failure" in at) {
+    return kept(
+      `${entry.path} cannot be checked for a live hc terminal: its path could not be resolved: ${at.failure}. Fix the worktree at ${entry.path} or its permissions.`,
+    );
+  }
+  const liveId =
+    typeof at === "object"
+      ? liveTerminalAt(at.real, live.terminals)
+      : undefined;
   if (liveId !== undefined) {
     return kept(
       `${entry.path} has a live hc terminal ${liveId} at it, so a prune keeps it.`,
@@ -240,9 +293,11 @@ async function classifyWorktree(
  * Classifies each `git worktree list` entry, in order, for a prune: an agent
  * worktree under `<mainRoot>/.claude/worktrees/` is "would remove" when no live
  * hc terminal is at it and its merge check is mergeable, else kept with that
- * check's cause and fix. A worktree a live hc terminal is at, by real path, is
- * kept with that terminal's id; if hc cannot list its terminals, each agent
- * worktree is kept, since none can be checked. The main checkout, detached or
+ * check's cause and fix. A worktree that a live hc terminal is at, or inside,
+ * by real path, is kept with that terminal's id. A missing path (ENOENT)
+ * matches nothing; any other realpath failure keeps what it blocks, and if hc
+ * cannot list its terminals, or a live terminal's cwd cannot be resolved, each
+ * agent worktree is kept, since none can be checked. The main checkout, detached or
  * branchless entries and paths outside the folder are kept with a reason. It
  * only reads: it runs no `git worktree remove` and no `git branch -D`.
  */

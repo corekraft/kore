@@ -35,16 +35,21 @@ function mergeable() {
   });
 }
 
-/** Links where each alias resolves to its real path, and each path in `missing` rejects as ENOENT. */
+/** Links where each alias resolves to its real path, each path in `failures` rejects with its errno code, and any other path is its own real path. */
 function linksWith(
   aliases: Record<string, string> = {},
-  missing: string[] = [],
+  failures: Record<string, string> = {},
 ): Links {
   return {
-    realpath: (path) =>
-      missing.includes(path)
-        ? Promise.reject(new Error(`ENOENT: no such file ${path}`))
-        : Promise.resolve(aliases[path] ?? path),
+    realpath: (path) => {
+      const code = failures[path];
+      if (code !== undefined) {
+        return Promise.reject(
+          Object.assign(new Error(`${code}: realpath '${path}'`), { code }),
+        );
+      }
+      return Promise.resolve(aliases[path] ?? path);
+    },
   };
 }
 
@@ -64,15 +69,17 @@ const classify = (
   links: Links = linksWith(),
 ) => classifyWorktrees(fake.runner, entries, MAIN_ROOT, terminals, links);
 
+const keptByTerminal = (id: string, path: string) => ({
+  verdict: "kept",
+  reason: `${path} has a live hc terminal ${id} at it, so a prune keeps it.`,
+});
+
 describe("classifyWorktrees keeps a worktree that a live hc terminal is at, with the terminal's id as its reason", () => {
   it("keeps the worktree a live terminal is at, naming the terminal, though its branch is mergeable", async () => {
     const terminals = new FakeTerminals();
     const id = await startAt(terminals, X);
     expect(await classify(mergeable(), [IN_FOLDER], terminals)).toEqual([
-      {
-        verdict: "kept",
-        reason: `${X} has a live hc terminal ${id} at it, so a prune keeps it.`,
-      },
+      keptByTerminal(id, X),
     ]);
   });
 
@@ -81,10 +88,7 @@ describe("classifyWorktrees keeps a worktree that a live hc terminal is at, with
     const id = await startAt(terminals, "/alias/x");
     const links = linksWith({ "/alias/x": X });
     expect(await classify(mergeable(), [IN_FOLDER], terminals, links)).toEqual([
-      {
-        verdict: "kept",
-        reason: `${X} has a live hc terminal ${id} at it, so a prune keeps it.`,
-      },
+      keptByTerminal(id, X),
     ]);
   });
 
@@ -93,10 +97,15 @@ describe("classifyWorktrees keeps a worktree that a live hc terminal is at, with
     const id = await startAt(terminals, "/real/x");
     const links = linksWith({ [X]: "/real/x" });
     expect(await classify(mergeable(), [IN_FOLDER], terminals, links)).toEqual([
-      {
-        verdict: "kept",
-        reason: `${X} has a live hc terminal ${id} at it, so a prune keeps it.`,
-      },
+      keptByTerminal(id, X),
+    ]);
+  });
+
+  it("keeps the worktree when a live terminal's cwd is inside it, in a subfolder", async () => {
+    const terminals = new FakeTerminals();
+    const id = await startAt(terminals, `${X}/src/deep`);
+    expect(await classify(mergeable(), [IN_FOLDER], terminals)).toEqual([
+      keptByTerminal(id, X),
     ]);
   });
 
@@ -127,21 +136,52 @@ describe("classifyWorktrees keeps a worktree only for a live terminal at it", ()
     ]);
   });
 
-  it("counts a terminal whose cwd cannot be resolved as no match, so the worktree would be removed", async () => {
+  it("would remove a worktree when the only live terminal is in a sibling whose name starts with its name", async () => {
+    const terminals = new FakeTerminals();
+    await startAt(terminals, AGENT("x-old"));
+    expect(await classify(mergeable(), [IN_FOLDER], terminals)).toEqual([
+      { verdict: "would remove" },
+    ]);
+  });
+
+  it("counts a terminal whose cwd is missing (ENOENT) as no match, so the worktree would be removed", async () => {
     const terminals = new FakeTerminals();
     await startAt(terminals, "/gone/x");
-    const links = linksWith({}, ["/gone/x"]);
+    const links = linksWith({}, { "/gone/x": "ENOENT" });
     expect(await classify(mergeable(), [IN_FOLDER], terminals, links)).toEqual([
       { verdict: "would remove" },
     ]);
   });
 
-  it("counts a worktree whose own path cannot be resolved as no match, so the worktree would be removed", async () => {
+  it("counts a worktree whose own path is missing (ENOENT) as no match, so the worktree would be removed", async () => {
     const terminals = new FakeTerminals();
     await startAt(terminals, X);
-    const links = linksWith({}, [X]);
+    const links = linksWith({}, { [X]: "ENOENT" });
     expect(await classify(mergeable(), [IN_FOLDER], terminals, links)).toEqual([
       { verdict: "would remove" },
+    ]);
+  });
+
+  it("keeps the worktree, naming the terminal, when a live terminal's cwd fails with EACCES, and never says would remove", async () => {
+    const terminals = new FakeTerminals();
+    const id = await startAt(terminals, "/denied/x");
+    const links = linksWith({}, { "/denied/x": "EACCES" });
+    expect(await classify(mergeable(), [IN_FOLDER], terminals, links)).toEqual([
+      {
+        verdict: "kept",
+        reason: `${X} cannot be checked for a live hc terminal: could not resolve the cwd of hc terminal ${id}: EACCES: realpath '/denied/x'. Fix that terminal's cwd or its permissions.`,
+      },
+    ]);
+  });
+
+  it("keeps the worktree when its own path fails with EACCES, and never says would remove", async () => {
+    const terminals = new FakeTerminals();
+    const links = linksWith({}, { [X]: "EACCES" });
+    expect(await classify(mergeable(), [IN_FOLDER], terminals, links)).toEqual([
+      {
+        verdict: "kept",
+        reason: `${X} cannot be checked for a live hc terminal: its path could not be resolved: EACCES: realpath '${X}'. Fix the worktree at ${X} or its permissions.`,
+      },
     ]);
   });
 });
@@ -156,10 +196,29 @@ describe("classifyWorktrees keeps every in-folder worktree when hc cannot list i
     expect(await classify(fake, [IN_FOLDER], unlistable)).toEqual([
       {
         verdict: "kept",
-        reason: `could not list the hc terminals, so ${X} cannot be checked for a live one: hc is not installed. Fix hc (for example with \`hc --version\`).`,
+        reason: `${X} cannot be checked for a live hc terminal: could not list the hc terminals: hc is not installed. Fix hc (for example with \`hc --version\`).`,
       },
     ]);
     expect(fake.run).not.toHaveBeenCalled();
+  });
+
+  it("uses the listing error's own hint as the fix when it has one", async () => {
+    const unlistable: Pick<Terminals, "list"> = {
+      list: () =>
+        Promise.resolve(
+          terminalError(
+            "unavailable",
+            "hc is not installed",
+            "install hc, then rerun",
+          ),
+        ),
+    };
+    expect(await classify(mergeable(), [IN_FOLDER], unlistable)).toEqual([
+      {
+        verdict: "kept",
+        reason: `${X} cannot be checked for a live hc terminal: could not list the hc terminals: hc is not installed. install hc, then rerun.`,
+      },
+    ]);
   });
 
   it("reads the terminals once, unfiltered, however many worktrees it classifies", async () => {
