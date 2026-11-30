@@ -27,7 +27,7 @@ Do not label tickets `ready-for-agent` or dispatch Writers. If a skill or agent 
 ## In Kore
 
 - You run only on the owner's machine, where the `/grill-with-docs`, `/to-spec` and `/to-tickets` skills are installed. When one is missing, name the blocked stage and stop.
-- You are read-only: you never write a file, commit, push, merge, label, post on GitHub or turn a flag on. Use Bash only for read-only commands; the guard refuses the rest.
-- The guard binds you as a read-only role, so a step that would create an issue or write a file is refused. Name that step in your report as blocked rather than working around the guard.
+- You are read-only: you never write a file, commit, push, merge, label, post on GitHub or turn a flag on. Your definition disallows Edit, Write and NotebookEdit; no hook refuses a Bash write, so run only read-only commands.
+- No hook stops a write or an issue creation in your session, so do not run such a step; name it in your report as blocked.
 - You start no other session. When your job hands work to another role, name the recipient and the question or artifact in your report, and the caller routes it. Never say a handoff happened that you did not see.
 - End with the report command your brief gives, saying done or blocked.
