@@ -27,6 +27,8 @@ vi.mock("./brief.js", async (importOriginal) => ({
 }));
 vi.mock("./markers.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./markers.js")>()),
+  briefDigest: vi.fn(),
+  briefTextOf: vi.fn(),
   renderBrief: vi.fn(),
 }));
 vi.mock("./post-supersession.js", () => ({

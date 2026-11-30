@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { senderFrom, withoutSender, type Sender } from "../sender/index.js";
 import { parseBrief, type DecisionBrief } from "./brief.js";
-import { briefTextOf, renderBrief } from "./markers.js";
+import { briefDigest, briefTextOf, renderBrief } from "./markers.js";
 import { BRIEF_LABEL, postBrief, type BriefPorts } from "./post-brief.js";
 import { recordSupersession } from "./post-supersession.js";
 
@@ -21,6 +21,7 @@ vi.mock("./brief.js", async (importOriginal) => ({
 }));
 vi.mock("./markers.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./markers.js")>()),
+  briefDigest: vi.fn(),
   briefTextOf: vi.fn(),
   renderBrief: vi.fn(),
 }));
@@ -101,6 +102,8 @@ beforeEach(() => {
   vi.mocked(briefTextOf).mockImplementation((body) =>
     body === FILED_BODY ? BODY : body,
   );
+  // The digest is the text itself, so two briefs match exactly when their texts do.
+  vi.mocked(briefDigest).mockImplementation((text) => text);
   vi.mocked(recordSupersession).mockResolvedValue(undefined);
 });
 

@@ -7,7 +7,7 @@ import {
 } from "../sender/index.js";
 import { parseBrief, type DecisionBrief } from "./brief.js";
 import { DecisionError } from "./decision.js";
-import { renderBrief } from "./markers.js";
+import { briefDigest, briefTextOf, renderBrief } from "./markers.js";
 import { BRIEF_LABEL, postBrief, type BriefPorts } from "./post-brief.js";
 import { checkSuperseded, recordSupersession } from "./post-supersession.js";
 
@@ -28,6 +28,8 @@ vi.mock("./brief.js", async (importOriginal) => ({
 }));
 vi.mock("./markers.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./markers.js")>()),
+  briefDigest: vi.fn(),
+  briefTextOf: vi.fn(),
   renderBrief: vi.fn(),
 }));
 vi.mock("./post-supersession.js", () => ({
@@ -102,6 +104,9 @@ beforeEach(() => {
   vi.mocked(renderBrief).mockReturnValue("RENDERED BRIEF BODY");
   vi.mocked(checkSuperseded).mockResolvedValue(undefined);
   vi.mocked(recordSupersession).mockResolvedValue(undefined);
+  // The digest is the text itself, and the filed body's text is the body: two briefs match exactly when their texts do.
+  vi.mocked(briefDigest).mockImplementation((text) => text);
+  vi.mocked(briefTextOf).mockImplementation((body) => body);
 });
 
 describe("postBrief: a brief that names the decision it supersedes", () => {
