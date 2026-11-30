@@ -44,6 +44,9 @@ export const BRIEF_LABEL = "shape:decision";
 /** The command a brief's sender line names. */
 export const POST_COMMAND = "decision post brief";
 
+/** The only role that writes a decision brief once decision-research-first is on (#2471). */
+const RESEARCHER = "researcher";
+
 /** A model name the writer marker and the ledger can carry: the same rule the ledger checks. */
 const MODEL = /^[a-z0-9][a-z0-9._-]{0,99}$/;
 
@@ -138,8 +141,8 @@ export interface BriefPostOptions {
 
 /**
  * Files one brief. Refused with nothing filed or recorded when the body is an incomplete brief, the
- * session cannot be named, its model is missing or not a model name, or the body carries guardrail
- * approval syntax. When the issue is filed but its event is not recorded, the refusal gives its URL
+ * session cannot be named, its model is missing or not a model name, the body carries guardrail
+ * approval syntax, or, with decision-research-first on, the session's role is not researcher. When the issue is filed but its event is not recorded, the refusal gives its URL
  * and says not to file it again.
  */
 export async function postBrief(
@@ -158,6 +161,11 @@ export async function postBrief(
     throw new DecisionError(APPROVAL_REFUSAL);
   }
   const { sender, writer } = writerOf(ports.env);
+  if (options.researchFirst === true && writer.role !== RESEARCHER) {
+    throw new DecisionError(
+      `Only a researcher session posts a brief, and this session's role is ${writer.role}. Post the brief from a researcher spawned with \`harness session spawn\`, then rerun.`,
+    );
+  }
   const text = withoutSender(body.replace(/\r\n/g, "\n")).trim();
   const title = titleOf(brief);
   const filed = await ports.file({
