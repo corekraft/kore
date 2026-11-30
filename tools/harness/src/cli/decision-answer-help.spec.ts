@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { decisionAnswerHelp } from "./decision-answer-help.js";
 
 // The decision answer help record is data. These tests pin what it must say: that the command mutates
-// (it closes an issue), that --dry-run writes nothing, its exits, and that its examples name the command.
+// (it closes an issue, and labels a hold or a question), that --dry-run writes nothing, its exits, and
+// that its examples name the command.
 
 describe("the decision answer help record", () => {
   it("states its purpose, when and whenNot as text", () => {
@@ -29,9 +30,17 @@ describe("the decision answer help record", () => {
     expect(decisionAnswerHelp.when).not.toMatch(/tick/);
   });
 
-  it("says it mutates, and that --dry-run writes nothing", () => {
+  it("says in its when line that a hold labels a decision a one-way wait and a question pauses its default", () => {
+    expect(decisionAnswerHelp.when).toMatch(
+      /hold labels the decision a one-way wait/,
+    );
+    expect(decisionAnswerHelp.when).toMatch(/question pauses its default/);
+  });
+
+  it("says it mutates, and that --dry-run writes nothing and sets no label", () => {
     expect(decisionAnswerHelp.effects.kind).toBe("mutates");
     expect(decisionAnswerHelp.flags["dry-run"]).toMatch(/closing no issue/);
+    expect(decisionAnswerHelp.flags["dry-run"]).toMatch(/setting no label/);
   });
 
   it("names the gh label list read that a hold or question makes, and no sentence runs into the next", () => {
@@ -39,6 +48,14 @@ describe("the decision answer help record", () => {
     expect(decisionAnswerHelp.effects.detail).not.toMatch(/[a-z]\.[A-Z]/);
   });
 
+  it("says in its effects that an approve, option or reject closes the open shape:decision issue, a reject as not planned", () => {
+    expect(decisionAnswerHelp.effects.detail).toMatch(
+      /approve, option or reject closes the open shape:decision issue, a reject as not planned/,
+    );
+  });
+});
+
+describe("the decision answer help examples and exits", () => {
   it("gives examples that start with harness decision answer and say what they show", () => {
     expect(decisionAnswerHelp.examples.length).toBeGreaterThan(0);
     for (const example of decisionAnswerHelp.examples) {
@@ -47,12 +64,32 @@ describe("the decision answer help record", () => {
     }
   });
 
+  it("says the dry-run example prints a would-label line for a hold or question, and the JSON one names the labels it would add and remove", () => {
+    const text = decisionAnswerHelp.examples.find(
+      (example) => example.command === "harness decision answer --dry-run",
+    );
+    const json = decisionAnswerHelp.examples.find(
+      (example) =>
+        example.command === "harness decision answer --dry-run --json",
+    );
+    expect(text?.shows).toMatch(/a would-label line for a hold or question/);
+    expect(json?.shows).toMatch(/the labels it would add and remove/);
+  });
+
   it("lists exits 0 and 1, each code once, with a meaning", () => {
     const codes = decisionAnswerHelp.exits.map((exit) => exit.code);
     expect(codes).toEqual([0, 1]);
     for (const exit of decisionAnswerHelp.exits) {
       expect(exit.meaning.trim()).not.toBe("");
     }
+  });
+
+  it("says exit 0 covers a hold or question that is labelled, and lists only the other replies as not handled yet", () => {
+    const zero = decisionAnswerHelp.exits.find((exit) => exit.code === 0);
+    expect(zero?.meaning).toMatch(/each hold or question is labelled/);
+    expect(zero?.meaning).toMatch(
+      /each other reply is listed as not handled yet/,
+    );
   });
 
   it("names only related commands that exist, each as decision <command>", () => {
