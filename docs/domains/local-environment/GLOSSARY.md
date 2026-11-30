@@ -1,6 +1,6 @@
 ---
 status: active
-summary: The terms Local environment uses in its own sense, from the local cluster and its overlay to the cluster lock and the host lease; shared terms link to the context map.
+summary: The terms Local environment uses in its own sense, from the local cluster and its overlay to the environment lock and the host lease; shared terms link to the context map.
 last-verified: 2026-11-30
 ---
 
@@ -15,8 +15,8 @@ delivery loop terms (two-way door, safety pattern) and the app model terms
 bound what a local run counts for: a local run never counts above _built_. A
 word with another meaning elsewhere is listed as a pair under
 [Terms with two meanings](../context-map.md#terms-with-two-meanings).
-**Local environment**, **Local overlay**, **Profile** and **Host lease** are
-used the same way by other domains, so the
+**Local environment**, **Local overlay**, **Profile**, **Host lease** and
+**Environment lock** are used the same way by other domains, so the
 [context map](../context-map.md#shared-domain-terms) defines them once; this
 glossary's terms link there rather than repeat them.
 
@@ -32,16 +32,16 @@ profile and resumes a partial run, so a rerun is safe
 ([AGENTS.md](../../../AGENTS.md#platform), It just works).
 _Avoid_: Local start, boot
 
-**Cluster lock**:
-The host file `~/.kore/locks/<cluster>.lock` that serializes mutations of one
-local cluster across every worktree that shares it. A mutation waits for a live
-holder, names the holder, then is refused if the wait runs out
+**Environment lock**:
+The shared term, [defined in the context map](../context-map.md#shared-domain-terms).
+In a local environment it is the host file `~/.kore/locks/<cluster>.lock`, one
+per local cluster, shared by every worktree that points at that cluster
 ([ADR 0094](decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md#decision)).
-_Avoid_: Lease, cluster mutex
+_Avoid_: Cluster lock, lease, cluster mutex
 
 **Shared cluster**:
 A local cluster that more than one worktree points at. The worktrees share its
-cluster lock and host lease, so they share its mutations
+environment lock and host lease, so they share its mutations
 ([ADR 0094](decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md#decision)).
 _Avoid_: Shared environment, multi-worktree cluster
 
