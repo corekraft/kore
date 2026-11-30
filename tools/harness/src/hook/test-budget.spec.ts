@@ -4,7 +4,7 @@
 
 import { describe, expect, it, vi } from "vitest";
 import { hookCommand } from "./io.js";
-import "./test-budget.js";
+import { specBudgetMs } from "./test-budget.js";
 import {
   REPO,
   ROOT,
@@ -31,8 +31,8 @@ const run = (
   world: World,
   specs: Spec[],
   options: Record<string, string | boolean> = {},
-  runMs?: number,
-) => runHook(handler, world, specs, options, runMs);
+  timing: { runMs?: number; workers?: number } = {},
+) => runHook(handler, world, specs, options, timing);
 
 describe("harness hook test-budget: registration", () => {
   it("registers as test-budget with its flags, ignoring stdin, and failing the run when the check itself breaks", () => {
@@ -102,6 +102,67 @@ describe("harness hook test-budget: spec files", () => {
       one("security/old.spec.ts", "walks", 5, 4000),
     ]);
     expect(code).toBe(0);
+  });
+
+  it("passes a spec file over one second when the run used four workers, since its budget there is two seconds (#2584)", async () => {
+    const { code, err } = await run(
+      REPO,
+      [one("security/scan.spec.ts", "scans", 5, 1250)],
+      {},
+      { workers: 4 },
+    );
+    expect(code).toBe(0);
+    expect(err).toBe("");
+  });
+
+  it("fails a spec file over the four-worker budget, naming that budget", async () => {
+    const { code, err } = await run(
+      REPO,
+      [one("security/scan.spec.ts", "scans", 5, 2100)],
+      {},
+      { workers: 4 },
+    );
+    expect(code).toBe(1);
+    expect(err).toBe(
+      "test-budget: tools/kore/src/security/scan.spec.ts took 2100 ms, 100 ms over the 2000 ms spec file budget, import and collection included; mock what the file imports, or split the spec (ADR 0098)\n",
+    );
+  });
+
+  it("keeps the one-second spec file budget for a report with no worker count, as an older run wrote", async () => {
+    const { code, err } = await run(REPO, [
+      one("security/scan.spec.ts", "scans", 5, 1250),
+    ]);
+    expect(code).toBe(1);
+    expect(err).toContain("over the 1000 ms spec file budget");
+  });
+
+  it("keeps the per-test budget at 100 ms whatever the worker count", async () => {
+    const { code, err } = await run(
+      REPO,
+      [one("security/scan.spec.ts", "scans", 154)],
+      {},
+      { workers: 4 },
+    );
+    expect(code).toBe(1);
+    expect(err).toBe(
+      "test-budget: tools/kore/src/security/scan.spec.ts > scans took 154 ms, 54 ms over the 100 ms test budget; mock what it imports and drop real timers and processes, so it tests one unit alone (ADR 0098)\n",
+    );
+  });
+});
+
+describe("harness hook test-budget: worker scaling (#2584)", () => {
+  it("keeps the spec file budget at one second with one or two workers", () => {
+    expect(specBudgetMs(1)).toBe(1000);
+    expect(specBudgetMs(2)).toBe(1000);
+  });
+
+  it("makes the spec file budget at four workers twice the budget at two", () => {
+    expect(specBudgetMs(4)).toBe(2 * specBudgetMs(2));
+    expect(specBudgetMs(4)).toBe(2000);
+  });
+
+  it("scales the spec file budget in proportion to the workers above two", () => {
+    expect(specBudgetMs(3)).toBe(1500);
   });
 });
 

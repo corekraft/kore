@@ -1,9 +1,11 @@
 // The test budget as a hook: `harness hook test-budget --package tools/kore --report <report>`, the report the BudgetReporter writes.
-// A unit test over 100 ms, a unit spec file over 1 s, or a package unit run
-// over 120 s fails, naming what was slow. Only converted code is budgeted: each
-// domain's `unconverted.txt` lists the source files not yet converted, one per
-// line relative to the domain directory, and a file is converted unless a list
-// names it. The 120 s limit applies once every list is empty (ADR 0098).
+// A unit test over 100 ms, a unit spec file over its budget, or a package unit
+// run over 120 s fails, naming what was slow. The spec file budget is 1 s at two
+// workers and scales up with the workers the run used (#2584). Only converted
+// code is budgeted: each domain's `unconverted.txt` lists the source files not
+// yet converted, one per line relative to the domain directory, and a file is
+// converted unless a list names it. The 120 s limit applies once every list is
+// empty (ADR 0098).
 // Docs: infra/plans/14-test-tiers.md#step-1-foundations
 
 import type { CliDeps, CommandHelp } from "../runtime/index.js";
@@ -13,11 +15,22 @@ import type { BudgetReport } from "./test-budget-reporter.js";
 
 const TEST_MS = 100;
 const SPEC_MS = 1000;
+/** The worker count the spec file budget is stated for; ADR 0098 and 0106 set it at two. */
+const BASE_WORKERS = 2;
 const PACKAGE_MS = 120_000;
 const SLOWEST = 10;
 const LIST = "unconverted.txt";
 
 type SpecResult = BudgetReport["files"][number];
+
+/**
+ * The spec file budget for a run of this many vitest workers: SPEC_MS at two
+ * workers or fewer, and in proportion to the workers above that. Contention
+ * from more workers slows a file's import, so the budget grows with them (#2584).
+ */
+export function specBudgetMs(workers: number): number {
+  return SPEC_MS * Math.max(1, workers / BASE_WORKERS);
+}
 
 /** The part of a spec's path that picks its list and its source file. */
 interface Placement {
@@ -150,7 +163,11 @@ function slowestLines(
     : `slowest tests:\n${top.map((t) => `${whole(t.ms).padStart(5)} ms  ${t.label}`).join("\n")}\n`;
 }
 
-function specProblems(spec: SpecResult, file: string): string[] {
+function specProblems(
+  spec: SpecResult,
+  file: string,
+  specMs: number,
+): string[] {
   const problems: string[] = [];
   for (const test of spec.tests) {
     if (test.ms > TEST_MS) {
@@ -159,9 +176,9 @@ function specProblems(spec: SpecResult, file: string): string[] {
       );
     }
   }
-  if (spec.ms > SPEC_MS) {
+  if (spec.ms > specMs) {
     problems.push(
-      `test-budget: ${file} took ${whole(spec.ms)} ms, ${whole(spec.ms - SPEC_MS)} ms over the ${SPEC_MS} ms spec file budget, import and collection included; mock what the file imports, or split the spec (ADR 0098)`,
+      `test-budget: ${file} took ${whole(spec.ms)} ms, ${whole(spec.ms - specMs)} ms over the ${specMs} ms spec file budget, import and collection included; mock what the file imports, or split the spec (ADR 0098)`,
     );
   }
   return problems;
@@ -214,9 +231,11 @@ async function check(
   }
   const lists = await readLists(deps, srcDir);
   const problems = await staleEntries(deps, lists, relative);
+  // A report with no worker count is an older run's: judged at the base budget.
+  const specMs = specBudgetMs(report.workers ?? BASE_WORKERS);
   for (const spec of results) {
     if (await isConverted(deps, lists, spec.name, srcDir)) {
-      problems.push(...specProblems(spec, relative(spec.name)));
+      problems.push(...specProblems(spec, relative(spec.name), specMs));
     }
   }
   problems.push(...packageProblems(report, lists, packageDir));
@@ -229,7 +248,7 @@ async function check(
 
 const testBudgetHelp: CommandHelp = {
   purpose:
-    "Checks the speed budget of a unit run. A converted test over 100 ms, a converted spec file over 1 s, or the package's unit run over 120 s (once every unconverted list is empty) fails and names what was slow. It prints the ten slowest tests on stdout whether it passes or fails.",
+    "Checks the speed budget of a unit run. A converted test over 100 ms, a converted spec file over its budget (1 s at two workers, scaled up with the workers the run used), or the package's unit run over 120 s (once every unconverted list is empty) fails and names what was slow. It prints the ten slowest tests on stdout whether it passes or fails.",
   when: "The package's test:budget script runs it after npm run test:unit writes the report; run it by hand after a unit run to see the slowest tests.",
   whenNot:
     "To check that each converted source file has its spec, use harness hook unit-specs; to run the tests, use the package's npm run test:unit.",

@@ -35,13 +35,18 @@ const timings = (collect: number, tests: number) => ({
   duration: tests,
 });
 
-function run(modules: ModuleLike[], clock: [number, number] = [1000, 1500]) {
+function run(
+  modules: ModuleLike[],
+  clock: [number, number] = [1000, 1500],
+  workers = 2,
+) {
   const write = vi.fn<(path: string, text: string) => void>();
   const remove = vi.fn<(path: string) => void>();
   const now = vi.fn<() => number>();
   now.mockReturnValueOnce(clock[0]).mockReturnValueOnce(clock[1]);
   const reporter = new BudgetReporter({
     outputFile: "out/unit.json",
+    workers,
     write,
     remove,
     now,
@@ -81,6 +86,11 @@ describe("BudgetReporter", () => {
       ),
     ]);
     expect(report.files[0].ms).toBe(31);
+  });
+
+  it("records the worker count the run used, so the hook scales the spec file budget to the run that wrote it (#2584)", () => {
+    const { report } = run([], [1000, 1500], 4);
+    expect(report.workers).toBe(4);
   });
 
   it("measures the run from reporter start to run end, so startup and global setup count", () => {
