@@ -16,12 +16,19 @@ const PANE_OR_TAB = /\b(panes?|tabs?)\b/i;
 /** The two ledger event names that keep "pane" in their dotted name. */
 const LEDGER_EVENT_NAMES = /`pane\.(finished|stalled)`/g;
 
+/** A markdown link target. Accepted ADR file names are not renamed, so they are not prose. */
+const LINK_TARGET = /\]\([^)]*\)/g;
+
 describe("the session terms in the glossary", () => {
-  const glossary = read("GLOSSARY.md");
+  // Session terms moved to the factory glossary; Terminal, Report, Group and
+  // the follow-up provenance stayed in the root glossary.
+  const glossary = read("docs/domains/factory/GLOSSARY.md");
+  const rootGlossary = read("GLOSSARY.md");
 
   it("defines Terminal, Report, Delivery terminal and Group", () => {
+    const defined = `${rootGlossary}\n${glossary}`;
     for (const term of ["Terminal", "Report", "Delivery terminal", "Group"]) {
-      expect(glossary).toContain(`**${term}**:`);
+      expect(defined).toContain(`**${term}**:`);
     }
   });
 
@@ -37,8 +44,19 @@ describe("the session terms in the glossary", () => {
   it("names no pane or tab for a session, except Pane result under Avoid", () => {
     const named = "_Avoid_: Finish line, notification, Pane result";
     expect(glossary).toContain(named);
-    const rest = glossary.replace(named, "").replace(LEDGER_EVENT_NAMES, "");
+    const rest = glossary
+      .replace(named, "")
+      .replace(LEDGER_EVENT_NAMES, "")
+      .replace(LINK_TARGET, "]");
     expect(rest).not.toMatch(PANE_OR_TAB);
+  });
+
+  it("still flags a pane word in prose once link targets are stripped", () => {
+    const prose =
+      "The writer pane runs under [ADR 0095](decisions/0095-writer-panes.md).";
+    const stripped = prose.replace(LINK_TARGET, "]");
+    expect(stripped).toBe("The writer pane runs under [ADR 0095].");
+    expect(stripped).toMatch(PANE_OR_TAB);
   });
 
   it("keeps the ledger event names pane.finished and pane.stalled, as event names", () => {
@@ -55,8 +73,8 @@ describe("the session terms in the glossary", () => {
   });
 
   it("takes follow-up's provenance from hc's tag, not a sender line on every message", () => {
-    expect(glossary).not.toContain("always carrying a sender line");
-    expect(glossary).toContain("hc's tag");
+    expect(rootGlossary).not.toContain("always carrying a sender line");
+    expect(rootGlossary).toContain("hc's tag");
   });
 
   it("says the read of a term changes with its source", () => {

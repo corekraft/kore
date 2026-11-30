@@ -52,13 +52,13 @@ _Avoid_: Adapter (alone), driver
 ## Writers and the advisor
 
 **Writer sandbox**:
-The OS sandbox a writer pane runs under. It confines the pane's writes to its
-worktree
+The OS sandbox a writer session runs under. It confines the session's writes to
+its worktree
 ([ADR 0095](decisions/0095-writer-panes-run-under-macos-sandbox-exec-with-a-writer-token-over-https.md#decision)).
 _Avoid_: Container, jail
 
 **Writer token**:
-The token a writer pane uses over HTTPS, made in its launch wrapper. It is not
+The token a writer session uses over HTTPS, made in its launch wrapper. It is not
 the judge's identity, and no other role holds it
 ([ADR 0095](decisions/0095-writer-panes-run-under-macos-sandbox-exec-with-a-writer-token-over-https.md#decision);
 [ADR 0091](decisions/0091-containment-comes-from-identities-and-a-sandbox-not-role-guards.md#decision)).
@@ -67,7 +67,7 @@ _Avoid_: Password, personal access token
 **Advisor**:
 The read-only role that takes a recommended decision
 ([ADR 0120](decisions/0120-recommended-decisions-go-to-an-advisor-reserved-decisions-to-the-owner.md#decision)).
-Its decision grants no permission, and the asking pane's guards and consent gates
+Its decision grants no permission, and the asking session's guards and consent gates
 still apply.
 _Avoid_: Reviewer, approver
 
