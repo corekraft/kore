@@ -317,17 +317,15 @@ describe("applyAnswer's spawn lifts a paused decision's pause first, and refuses
     });
   });
 
-  it("refuses a spawn when no researcher port is wired, and runs no gh command", async () => {
+  it("throws a spawn with no researcher port, as a programming error, and runs no gh command", async () => {
     const run = vi.fn<Runner["run"]>();
     const runner: Runner = { run };
 
-    const result = await applyAnswer(runner, { repo: REPO, cwd: CWD }, SPAWN);
-
+    await expect(
+      applyAnswer(runner, { repo: REPO, cwd: CWD }, SPAWN),
+    ).rejects.toThrow(
+      "No researcher port is wired for the spawn on #2300: applyAnswer was called without one, a programming error in decision answer.",
+    );
     expect(run).not.toHaveBeenCalled();
-    expect(result).toEqual({
-      ok: false,
-      error:
-        "No researcher port is wired, so no researcher was started for #2300. Wire the researcher port into decision answer, then rerun.",
-    });
   });
 });

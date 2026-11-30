@@ -1,13 +1,16 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { applyAnswer, type AnswerSpawn } from "../decision/index.js";
-import type { Runner } from "../runtime/index.js";
+import type { CliDeps, Runner } from "../runtime/index.js";
+import type { SessionRecord, SessionRegistry } from "../session/index.js";
 import { researcherPortOf } from "./decision-answer-researcher.js";
 import { spawnedOf } from "./decision-answer-spawned.js";
 
-// spawnedOf is the unit (#2259, slice 3): applyAnswer, the step that performs the spawn, and the researcher port
-// the runner gives are its siblings, so both are mocked. What is asserted: a live run starts the researcher once,
-// through applyAnswer with the port, and reports it spawned; a dry run calls nothing and reports the spawn it
-// would make; and a failed start is the error the command reports.
+// spawnedOf is the unit (#2259, slice 3): applyAnswer, the step that performs the spawn, the researcher port the
+// runner gives, and the session registry a rerun reads are its siblings, so all are mocked. What is asserted: a
+// live run starts the researcher once, through applyAnswer with the port, and reports it spawned; a dry run calls
+// nothing and reports the spawn it would make; a failed start is the error the command reports; and a rerun whose
+// reply already has an open researcher session starts nothing and reports it already spawned, while a rerun whose
+// researcher closed without a reading spawns it again.
 
 vi.mock("../decision/index.js", () => ({
   applyAnswer: vi.fn(),
@@ -15,8 +18,14 @@ vi.mock("../decision/index.js", () => ({
 vi.mock("./decision-answer-researcher.js", () => ({
   researcherPortOf: vi.fn(),
 }));
+const { openRegistry } = vi.hoisted(() => ({ openRegistry: vi.fn() }));
+vi.mock("../session/index.js", () => ({
+  SessionRegistry: { open: openRegistry },
+}));
 
 const TARGET = { repo: "corekraft/kore", cwd: "/repo" };
+const RUNNER: Runner = { run: vi.fn() };
+const DEPS = { runner: RUNNER } as unknown as CliDeps;
 const RESEARCHER = { spawn: vi.fn() };
 const SPAWN: AnswerSpawn = {
   outcome: "spawn",
@@ -32,29 +41,56 @@ const REPORT = {
   reason: SPAWN.reason,
 };
 
+/** A session record under the reply's name: open when closedAt is undefined, closed otherwise. */
+function recordOf(closedAt?: string): SessionRecord {
+  return {
+    name: SPAWN.name,
+    paneId: "pane-1",
+    terminal: "term-1",
+    model: "haiku",
+    role: "researcher",
+    effort: "medium",
+    createdAt: "2026-11-29T10:00:05.000Z",
+    ...(closedAt === undefined ? {} : { closedAt }),
+  };
+}
+
+/** Makes the registry open to one whose read finds `record` under the reply's name, or nothing when undefined. */
+function registryHolding(record: SessionRecord | undefined) {
+  const read = vi.fn().mockResolvedValue(record);
+  openRegistry.mockResolvedValue({
+    read,
+  } as unknown as SessionRegistry);
+  return read;
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+});
+
 describe("spawnedOf starts the reply's researcher once through applyAnswer, and reports it", () => {
   it("hands the spawn and the researcher port to applyAnswer once, and reports the researcher spawned", async () => {
-    const runner: Runner = { run: vi.fn() };
+    registryHolding(undefined);
     vi.mocked(researcherPortOf).mockReturnValue(RESEARCHER);
     vi.mocked(applyAnswer).mockResolvedValueOnce({
       ok: true,
       commentUrl: undefined,
     });
 
-    const result = await spawnedOf(runner, TARGET, false, SPAWN);
+    const result = await spawnedOf(DEPS, TARGET, false, SPAWN);
 
-    expect(researcherPortOf).toHaveBeenCalledWith(runner, "/repo");
+    expect(researcherPortOf).toHaveBeenCalledWith(RUNNER, "/repo");
     expect(applyAnswer).toHaveBeenCalledTimes(1);
-    expect(applyAnswer).toHaveBeenCalledWith(runner, TARGET, SPAWN, RESEARCHER);
+    expect(applyAnswer).toHaveBeenCalledWith(RUNNER, TARGET, SPAWN, RESEARCHER);
     expect(result).toEqual({
       value: { ...REPORT, outcome: "spawned" },
     });
   });
 
   it("a dry run reports the spawn it would make and starts nothing", async () => {
-    const runner: Runner = { run: vi.fn() };
+    registryHolding(undefined);
 
-    const result = await spawnedOf(runner, TARGET, true, SPAWN);
+    const result = await spawnedOf(DEPS, TARGET, true, SPAWN);
 
     expect(applyAnswer).not.toHaveBeenCalled();
     expect(result).toEqual({
@@ -63,14 +99,57 @@ describe("spawnedOf starts the reply's researcher once through applyAnswer, and 
   });
 
   it("a failed start is the error the command reports, and the rerun spawns it again", async () => {
-    const runner: Runner = { run: vi.fn() };
     const message =
       "session spawn failed for reading-2300-1764410405: no hc terminal. Nothing was posted on #2300; rerun the answer to spawn its researcher again.";
+    registryHolding(undefined);
     vi.mocked(researcherPortOf).mockReturnValue(RESEARCHER);
     vi.mocked(applyAnswer).mockResolvedValueOnce({ ok: false, error: message });
 
-    const result = await spawnedOf(runner, TARGET, false, SPAWN);
+    const result = await spawnedOf(DEPS, TARGET, false, SPAWN);
 
     expect(result).toEqual({ error: message });
+  });
+});
+
+describe("spawnedOf on a rerun: one researcher per reply, found by its session name", () => {
+  it("a rerun while the reply's researcher session is still open starts nothing and reports it already spawned", async () => {
+    const read = registryHolding(recordOf(undefined));
+
+    const result = await spawnedOf(DEPS, TARGET, false, SPAWN);
+
+    expect(openRegistry).toHaveBeenCalledWith(DEPS);
+    expect(read).toHaveBeenCalledWith(SPAWN.name);
+    expect(applyAnswer).not.toHaveBeenCalled();
+    expect(researcherPortOf).not.toHaveBeenCalled();
+    expect(result).toEqual({
+      value: { ...REPORT, outcome: "already-spawned" },
+    });
+  });
+
+  it("a dry run of that rerun also reports it already spawned, and starts nothing", async () => {
+    registryHolding(recordOf(undefined));
+
+    const result = await spawnedOf(DEPS, TARGET, true, SPAWN);
+
+    expect(applyAnswer).not.toHaveBeenCalled();
+    expect(result).toEqual({
+      value: { ...REPORT, outcome: "already-spawned" },
+    });
+  });
+
+  it("a rerun whose researcher closed without posting a reading spawns it again under the same name", async () => {
+    registryHolding(recordOf("2026-11-29T10:30:00.000Z"));
+    vi.mocked(researcherPortOf).mockReturnValue(RESEARCHER);
+    vi.mocked(applyAnswer).mockResolvedValueOnce({
+      ok: true,
+      commentUrl: undefined,
+    });
+
+    const result = await spawnedOf(DEPS, TARGET, false, SPAWN);
+
+    expect(applyAnswer).toHaveBeenCalledWith(RUNNER, TARGET, SPAWN, RESEARCHER);
+    expect(result).toEqual({
+      value: { ...REPORT, outcome: "spawned" },
+    });
   });
 });

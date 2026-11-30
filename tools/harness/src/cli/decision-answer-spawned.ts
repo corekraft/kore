@@ -6,18 +6,21 @@ import {
   type AnswerSpawn,
   type AnswerTarget,
 } from "../decision/index.js";
-import type { Runner } from "../runtime/index.js";
+import type { CliDeps } from "../runtime/index.js";
+import { SessionRegistry } from "../session/index.js";
 import type { Result } from "./decision-answer-decide.js";
 import type { Reported } from "./decision-answer-lines.js";
 import { researcherPortOf } from "./decision-answer-researcher.js";
 
 /**
  * Starts the researcher the spawn names, through applyAnswer and the researcher port the runner gives: one spawn
- * for the reply. Under a dry run it reports the spawn it would make and calls nothing. A failed start is an error
- * the command reports.
+ * for the reply. A rerun finds the reply's researcher by its session name in the session registry: while that
+ * session is still open it starts nothing and reports it already spawned, under a dry run too; once it has closed,
+ * the rerun spawns it again. Under a dry run it otherwise reports the spawn it would make and calls nothing. A
+ * failed start is an error the command reports.
  */
 export async function spawnedOf(
-  runner: Runner,
+  deps: CliDeps,
   target: AnswerTarget,
   dryRun: boolean,
   action: AnswerSpawn,
@@ -27,11 +30,16 @@ export async function spawnedOf(
     name: action.name,
     reason: action.reason,
   };
+  const sessions = await SessionRegistry.open(deps);
+  const existing = await sessions.read(action.name);
+  if (existing !== undefined && existing.closedAt === undefined) {
+    return { value: { ...named, outcome: "already-spawned" } };
+  }
   if (dryRun) {
     return { value: { ...named, outcome: "would-spawn" } };
   }
-  const researcher = researcherPortOf(runner, target.cwd);
-  const done = await applyAnswer(runner, target, action, researcher);
+  const researcher = researcherPortOf(deps.runner, target.cwd);
+  const done = await applyAnswer(deps.runner, target, action, researcher);
   if (!done.ok) {
     return { error: done.error };
   }

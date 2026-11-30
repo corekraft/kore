@@ -94,9 +94,9 @@ describe("the decision answer help examples and exits", () => {
     expect(json?.shows).toMatch(/the labels it would add and remove/);
   });
 
-  it("says an approve-all reply, or free text with no reading after it, closes nothing, and on a paused decision lifts the pause as well as being not handled yet", () => {
+  it("says an approve-all reply, or free text with no reading after it while the flag is off, closes nothing, and on a paused decision lifts the pause as well as being not handled yet", () => {
     expect(decisionAnswerHelp.purpose).toMatch(
-      /Any other reply \(approve all, or free text with no reading after it\) closes nothing: it is reported as not handled yet, and on a paused decision it also lifts the pause/,
+      /Any other reply \(approve all, or free text with no reading after it while decision-two-way-check is off\) closes nothing: it is reported as not handled yet, and on a paused decision it also lifts the pause/,
     );
   });
 
@@ -172,5 +172,34 @@ describe("the decision answer help's reading and overlay rules (#2259)", () => {
     expect(decisionAnswerHelp.effects.detail).toMatch(
       /with decision-two-way-check off a reading changes nothing, as on main/,
     );
+  });
+});
+
+describe("decisionAnswerHelp says what a free-text reply's researcher does, and what a rerun does", () => {
+  it("says a free-text reply with no reading starts one researcher, lifts a paused pause at that spawn, and a rerun finds it already spawned", () => {
+    expect(decisionAnswerHelp.purpose).toMatch(/starts one researcher/);
+    expect(decisionAnswerHelp.purpose).toMatch(
+      /pause is lifted first, since the owner's reply is not a question/,
+    );
+    expect(decisionAnswerHelp.purpose).toMatch(
+      /reports it already spawned and starts no second researcher/,
+    );
+    expect(decisionAnswerHelp.purpose).toMatch(
+      /once it has closed without a reading, the rerun spawns it again/,
+    );
+  });
+
+  it("says a researcher that cannot be spawned exits 1, and a spawned or already spawned researcher exits 0", () => {
+    expect(decisionAnswerHelp.exits[0]?.meaning).toMatch(
+      /listed as spawned, or as already spawned on a rerun/,
+    );
+    expect(decisionAnswerHelp.exits[1]?.meaning).toMatch(
+      /a researcher session cannot be spawned/,
+    );
+  });
+
+  it("says its effects include the researcher's session spawn and the session registry a rerun reads", () => {
+    expect(decisionAnswerHelp.effects.detail).toMatch(/session spawn/);
+    expect(decisionAnswerHelp.effects.detail).toMatch(/session registry/);
   });
 });

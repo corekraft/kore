@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { applyAnswer, decisionTwoWayCheckOn } from "../decision/index.js";
 import { FlagError } from "../flag/index.js";
 import { readGraphIssues } from "../plan/index.js";
-import { decideOne } from "./decision-answer-decide.js";
+import { decideOne, repoName } from "./decision-answer-decide.js";
 import { lineOf } from "./decision-answer-lines.js";
 import {
   REPO,
@@ -29,9 +29,13 @@ vi.mock("../plan/index.js", async (importOriginal) => ({
 vi.mock("./decision-answer-decide.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./decision-answer-decide.js")>()),
   decideOne: vi.fn(),
+  repoName: vi.fn(),
 }));
 vi.mock("./decision-answer-lines.js", () => ({
   lineOf: vi.fn(),
+}));
+vi.mock("./decision-answer-spawned.js", () => ({
+  spawnedOf: vi.fn(),
 }));
 
 const LINE = "the line lineOf prints for the report";
@@ -45,10 +49,18 @@ describe("decision answer's usage summary names every reply it acts on, with its
     );
     expect(summary).toMatch(/question pauses its default \(decision:paused\)/);
   });
+
+  it("names the researcher a free-text reply with no reading starts, and that a rerun finds it already started", () => {
+    const summary = run()?.summary ?? "";
+
+    expect(summary).toMatch(/free text with no reading starts one researcher/);
+    expect(summary).toMatch(/a rerun starts no second one while it is open/);
+  });
 });
 
 beforeEach(() => {
   setUpDecisions();
+  vi.mocked(repoName).mockResolvedValue({ value: REPO });
   vi.mocked(decideOne).mockResolvedValue({
     value: { outcome: "none", reason: "no owner reply" },
   });

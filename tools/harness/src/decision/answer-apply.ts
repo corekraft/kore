@@ -81,10 +81,9 @@ async function startResearcher(
   action: AnswerSpawn,
 ): Promise<ApplyResult> {
   if (researcher === undefined) {
-    return {
-      ok: false,
-      error: `No researcher port is wired, so no researcher was started for #${action.issue}. Wire the researcher port into decision answer, then rerun.`,
-    };
+    throw new Error(
+      `No researcher port is wired for the spawn on #${action.issue}: applyAnswer was called without one, a programming error in decision answer.`,
+    );
   }
   if (action.resume === true) {
     const lifted = await liftPause(runner, target, action.issue);

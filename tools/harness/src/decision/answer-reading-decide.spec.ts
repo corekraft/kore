@@ -50,7 +50,9 @@ vi.mock("./answer-reading.js", async (importOriginal) => ({
   labelOf: vi.fn(),
   namedOptionOf: vi.fn(),
   readingOf: vi.fn(),
+  spawnOf: vi.fn(() => ({ outcome: "spawn", issue: 2300 })),
 }));
+vi.mock("./answer-researcher.js");
 vi.mock("./post.js", () => ({
   READING_COMMAND: "decision post reading",
 }));

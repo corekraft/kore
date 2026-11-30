@@ -60,13 +60,13 @@ describe("decision answer hands a free-text reply's spawn on once per reply", ()
     vi.mocked(spawnedOf).mockResolvedValue({
       value: { ...REPORT, outcome: "spawned" },
     });
-    const { ctx, runner } = harness();
+    const { ctx } = harness();
 
     await run()?.run(ctx);
 
     expect(spawnedOf).toHaveBeenCalledTimes(1);
     expect(spawnedOf).toHaveBeenCalledWith(
-      runner,
+      ctx.deps,
       { repo: REPO, cwd: "/repo" },
       false,
       SPAWN,

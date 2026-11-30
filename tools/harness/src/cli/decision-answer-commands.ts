@@ -131,7 +131,7 @@ async function act(
   }
   if (action.outcome === "spawn") {
     const cwd = await context.deps.root();
-    return spawnedOf(context.deps.runner, { repo, cwd }, dryRun, action);
+    return spawnedOf(context.deps, { repo, cwd }, dryRun, action);
   }
   // A reject closes as not planned and reports the direct dependents it sent to triage; an approve or option closes as completed.
   const closedAs: ClosedAs =
@@ -230,7 +230,7 @@ function printAnswers(
 
 const answer: Command = {
   summary:
-    "act on the owner's latest reply on each open shape:decision issue: approve or option <X> closes it with a sender-lined comment naming what it unblocks; reject closes it as not planned and sends its direct dependents to triage; hold makes it a one-way wait (decision:one-way-wait) and question pauses its default (decision:paused), both left open; --dry-run decides and prints, writing nothing",
+    "act on the owner's latest reply on each open shape:decision issue: approve or option <X> closes it with a sender-lined comment naming what it unblocks; reject closes it as not planned and sends its direct dependents to triage; hold makes it a one-way wait (decision:one-way-wait) and question pauses its default (decision:paused), both left open; free text with no reading starts one researcher to read it back, and a rerun starts no second one while it is open; --dry-run decides and prints, writing nothing",
   options: { "dry-run": "boolean" },
   help: decisionAnswerHelp,
   async run(context) {

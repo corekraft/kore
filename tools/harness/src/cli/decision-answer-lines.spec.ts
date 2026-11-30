@@ -14,6 +14,21 @@ const TRIAGE = {
 };
 const NO_TRIAGE = { triageAdd: [], triageRemove: [] };
 
+describe("lineOf says a rerun found its researcher already running, and starts none", () => {
+  it("names the researcher and the decision, and says no second researcher was started", () => {
+    const report: Reported = {
+      issue: 2300,
+      outcome: "already-spawned",
+      name: "reading-2300-1764410405",
+      reason: "one researcher reads the owner's reply back",
+    };
+
+    expect(lineOf(report)).toBe(
+      "Already spawned reading-2300-1764410405 for #2300: its session is still open, so no second researcher was started. Nothing closes until its reading is posted.",
+    );
+  });
+});
+
 describe("lineOf prints an approve or option close as completed", () => {
   it("names the comment's URL after the closed issue", () => {
     const report: Reported = {
