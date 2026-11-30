@@ -87,12 +87,12 @@ A change to the layout is a change to this contract and to both scripts at once.
 | secrets             | domain       | Secrets                          | #1594, #1595, #1599, #1601, #1998, #1605                                                                              |
 | host-node           | domain       | Host and node                    | #1537, #1538, #1500, #1506, #1628, #1632, #1668, #1501                                                                |
 | platform-releases   | domain       | Platform releases                | #1597, #1600, #1602, #1541, #2122                                                                                     |
-| evidence-activation | domain       | Evidence and activation          | #1524, #1530, #1562, #2022, #1989, #2023                                                                              |
+| evidence-activation | domain       | Evidence and activation          | #1524, #1530, #1562, #1566, #2022, #1989                                                                              |
 | data-protection     | domain       | Data protection and recovery     | #1644, #1647, #1649, #1650, #1652, #1654, #1655, #1657, #1658, #1659, #1660, #1663, #1664, #1665, #1670, #1671, #2115 |
-| name-serving        | domain       | Name serving                     | #1626, #1634, #1636, #1642, #1646, #1653, #1673, #1675                                                                |
+| name-serving        | domain       | Name serving                     | #1626, #1634, #1636, #1642, #1653, #1673, #1675                                                                       |
 | names-certificates  | domain       | Names and certificates           | #1622, #1623, #1624, #1625, #1640, #1645, #1678                                                                       |
 | signals-alerts      | domain       | Signals and alerts               | #1516                                                                                                                 |
-| factory             | domain       | Factory delivery loop            | #1988, #2019, #2020, #2021, #1978, #2100, #2101, #2102, #2103, #2104, #2105, #2106, #2107, #2108                      |
+| factory             | domain       | Factory delivery loop            | #1988, #2019, #2020, #2021, #2023, #1978, #2100, #2101, #2102, #2103, #2104, #2105, #2106, #2107, #2108               |
 | mesh-security       | domain       | Mesh and network security        | none                                                                                                                  |
 | telemetry           | dormant      | Telemetry                        | #1134, #1135, #1136, #1137, #1179, #1180, #1181, #1182                                                                |
 | identity            | dormant      | Identity and access              | #1138, #1139, #1140, #1141, #1142, #1143                                                                              |
@@ -106,8 +106,8 @@ A change to the layout is a change to this contract and to both scripts at once.
 | suborg-sandbox      | cross-domain | A suborg is a safe sandbox       | #1559, #1603                                                                                                          |
 | host-maintenance    | cross-domain | Host maintenance with no hand    | #1545, #1539                                                                                                          |
 | rebuild-the-box     | cross-domain | Rebuild the box                  | #1662, #1672                                                                                                          |
-| names-on-vps        | cross-domain | Names serve on vps               | #1648, #1651                                                                                                          |
-| none                | none         | No product yet                   | #1566, #1546                                                                                                          |
+| names-on-vps        | cross-domain | Names serve on vps               | #1646, #1648, #1651                                                                                                   |
+| none                | none         | No product yet                   | #1546                                                                                                                 |
 
 <!-- products:end -->
 
@@ -115,7 +115,7 @@ A change to the layout is a change to this contract and to both scripts at once.
 
 - Each item sits in the row plan 18's map gives it. Domain 11's range
   "1644–1665" is resolved to the open issues in it that no other row claims:
-  #1645 is Names and certificates', #1646 and #1653 Name serving's, #1648 and
+  #1645 is Names and certificates', #1653 Name serving's, #1646, #1648 and
   #1651 Names serve on vps', #1661 Images' and #1662 Rebuild the box's.
 - Items the map names outside its rows: #1605 spans Secrets and Database change
   safety and sits with Secrets, whose OpenBao it moves the credential into;
@@ -125,8 +125,9 @@ A change to the layout is a change to this contract and to both scripts at once.
 - #2115, the owner's purchases, sits with Data protection and recovery: the
   map's only unfiled capability it blocks is the off-host backup target. It
   stays a `shape:decision` item and also blocks Names and certificates.
-- #1566 and #1546 carry `product-none` with a reason, a temporary audit
-  finding; the labelling pass (#2285) gives each a product once one is clear.
+- #1546 carries `product-none` with a reason, a temporary audit finding; the
+  labelling pass (#2285) gives it a product once one is clear. #1566 carries
+  `product-evidence-activation` and sits in that row.
 - #1501 and #1585 close as decided (one maintenance window owned by Host and
   node; #1585 duplicates #1524). They stay listed until #2285 closes them.
 - Items the map names that have since closed are left out: #1556, #1540,
@@ -278,7 +279,8 @@ only when the platform generation is ready.
   owns the hostname constraint (#1642). Policy owns the engine, the
   audit-first promotion procedure, the shared workload defaults and the gate.
 - Next to the 16, on evidence: Evidence and activation owns clearances and
-  outcomes, including the evidence a promotion reads. Policy owns only the
+  what a verification outcome proves; outcomes are Factory delivery loop's
+  (ADR 0079), including the evidence a promotion reads. Policy owns only the
   constraint promotion procedure (ADRs 0059, 0072), which consumes that
   evidence. The readiness manifest that decides when the gate opens is the
   catalog engine's.
@@ -456,32 +458,33 @@ capability, and its ticket is blocked by that request. The cross-domain rows
 come from the map; the domain rows are read from the map's items and the ADRs,
 and each charter corrects them.
 
-| Product             | Files capability requests against                                                                  |
-| ------------------- | -------------------------------------------------------------------------------------------------- |
-| ship-an-app         | images, app-release, app-flags, golden-path, database-change, evidence-activation, data-protection |
-| suborg-sandbox      | images, suborgs, secrets, name-serving                                                             |
-| host-maintenance    | host-node, platform-releases                                                                       |
-| rebuild-the-box     | images, host-node, data-protection                                                                 |
-| names-on-vps        | host-node, name-serving, names-certificates                                                        |
-| app-release         | images (#1565), app-flags (#1578), database-change (ADR 0171), portal (#1577)                      |
-| golden-path         | app-flags (#1572, #1573), identity (#1841), telemetry (ADR 0046), data-services (ADR 0024)         |
-| database-change     | data-protection (#1579), data-services (ADR 0171), secrets (#1605)                                 |
-| suborgs             | secrets (ADR 0167), name-serving (#1634), images (ADR 0181), mesh-security (#1583)                 |
-| secrets             | host-node (ADR 0168)                                                                               |
-| platform-releases   | host-node (ADR 0152), portal (#1541, #2122), catalog-engine (ADR 0150)                             |
-| evidence-activation | app-flags (#1524), signals-alerts (#1530), telemetry (the evidence set)                            |
-| data-protection     | host-node (#1668), secrets (#1659), signals-alerts (#1665), data-services (ADR 0155)               |
-| name-serving        | names-certificates (#1634, #1636), host-node (#1628)                                               |
-| names-certificates  | secrets (#1998), signals-alerts (#1622)                                                            |
-| signals-alerts      | mesh-security (owner decision), telemetry (the signals alerts read)                                |
-| telemetry           | mesh-security (ADR 0062)                                                                           |
-| identity            | mesh-security (ADR 0066)                                                                           |
-| portal              | identity (ADR 0180)                                                                                |
-| data-services       | name-serving (ADR 0139)                                                                            |
-| local-environment   | images (ADR 0015), names-certificates (ADR 0132), cli, catalog-engine (ADR 0065)                   |
+| Product             | Files capability requests against                                                                                                                  |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ship-an-app         | images, app-release, app-flags, golden-path, database-change, evidence-activation, data-protection                                                 |
+| suborg-sandbox      | images, suborgs, secrets, name-serving                                                                                                             |
+| host-maintenance    | host-node, platform-releases                                                                                                                       |
+| rebuild-the-box     | images, host-node, data-protection                                                                                                                 |
+| names-on-vps        | host-node, name-serving, names-certificates                                                                                                        |
+| app-release         | images (#1565, #1568, #2502), app-flags (#1578), database-change (ADR 0171), portal (#1577), factory (ADR 0187)                                    |
+| app-flags           | golden-path (#2494), app-release (#2495)                                                                                                           |
+| golden-path         | app-flags (#1572, #1573), identity (#1841), telemetry (ADR 0046), data-services (ADR 0024)                                                         |
+| database-change     | data-protection (#1579, #1652, #1657, #1658), secrets (#1605), golden-path (#2506), app-release (#1577)                                            |
+| suborgs             | secrets (ADR 0167), name-serving (#1634), images (ADR 0181), mesh-security (#1583)                                                                 |
+| secrets             | host-node (ADR 0168)                                                                                                                               |
+| platform-releases   | host-node (ADR 0152), portal (#1541, #2122), catalog-engine (ADR 0150), images (the release image lock), factory (the signer guard's per-job gate) |
+| evidence-activation | app-flags (#1524), signals-alerts (#1530), telemetry (the evidence set)                                                                            |
+| data-protection     | host-node (#1668), secrets (#1659), signals-alerts (#1665), data-services (ADR 0155)                                                               |
+| name-serving        | names-certificates (#1634, #1636), host-node (#1628)                                                                                               |
+| names-certificates  | secrets (#1998), signals-alerts (#1622)                                                                                                            |
+| signals-alerts      | mesh-security (owner decision; only for a signal past the mesh that Telemetry cannot provide), telemetry (the signals alerts read)                 |
+| telemetry           | mesh-security (ADR 0062)                                                                                                                           |
+| identity            | mesh-security (ADR 0066)                                                                                                                           |
+| portal              | identity (ADR 0180)                                                                                                                                |
+| data-services       | name-serving (ADR 0139)                                                                                                                            |
+| local-environment   | images (ADR 0015), names-certificates (ADR 0132), cli, catalog-engine (ADR 0065)                                                                   |
 
-App flags, Host and node, Factory delivery loop, Mesh and network security,
-Admission policy, the Kore CLI and the catalog engine file no requests yet.
+Host and node, Factory delivery loop, Mesh and network security, Admission
+policy, the Kore CLI and the catalog engine file no requests yet.
 
 ## The platform owner
 
@@ -736,9 +739,10 @@ these is a recommended merge.
 - **Contract:** the render-only step of a capability's chain (Factory delivery
   loop, _shape_); a schema change that removes what an earlier release stopped
   using (Database change safety, _contract migration_ and _contract release_).
-- **Outcome:** the observed result that closes an idea (Factory delivery loop);
-  one activation window's verdict for an app flag (Evidence and activation,
-  _app flag outcome_).
+- **Outcome:** the observed result that closes an idea. Outcomes are Factory
+  delivery loop's (ADR 0079); what a verification outcome proves is Evidence
+  and activation's, such as one activation window's verdict for an app flag
+  (_app flag outcome_).
 - **Window:** the time a host may take its one outage (Host and node,
   _maintenance window_); the period the platform reads an app flag's evidence
   (Evidence and activation, _activation window_).
