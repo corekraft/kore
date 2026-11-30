@@ -1,5 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { parseBrief, type TriedReversibility } from "./brief.js";
+import {
+  parseBrief,
+  type DecisionBrief,
+  type TriedReversibility,
+} from "./brief.js";
 import type { IssueRead } from "./ask-outside.js";
 import { parseWriterMarker } from "./markers.js";
 import { researchRefusal, triedQuoteOf } from "./ask-research.js";
@@ -36,11 +40,28 @@ const WRITER = {
   model: "claude-haiku-5-5",
 };
 
+const BASE: Omit<DecisionBrief, "tried"> = {
+  question: "Which store holds the backups?",
+  category: "product-scope",
+  options: ["A", "B"],
+  evidence: [],
+  recommendation: "A",
+  tests: {
+    flagOrNoChange: true,
+    revertable: true,
+    noExternalEffect: true,
+    destroysNothing: true,
+  },
+  reversibility: "none tried: the decision is one-way",
+  unblocks: [],
+  default: { kind: "none" },
+};
+const RESEARCHED: DecisionBrief = { ...BASE, tried: TRIED };
+const UNRESEARCHED: DecisionBrief = BASE;
+
 beforeEach(() => {
   vi.mocked(parseWriterMarker).mockReturnValue(RESEARCHER);
-  vi.mocked(parseBrief).mockReturnValue({
-    brief: { tried: TRIED } as never,
-  });
+  vi.mocked(parseBrief).mockReturnValue({ brief: RESEARCHED });
 });
 
 describe("researchRefusal", () => {
@@ -112,9 +133,7 @@ describe("triedQuoteOf", () => {
   });
 
   it("returns nothing when the brief parser finds no tried lines to quote", () => {
-    vi.mocked(parseBrief).mockReturnValue({
-      brief: { tried: undefined } as never,
-    });
+    vi.mocked(parseBrief).mockReturnValue({ brief: UNRESEARCHED });
 
     expect(triedQuoteOf(BRIEF)).toBeUndefined();
   });
