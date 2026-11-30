@@ -121,6 +121,7 @@ describe("every agent definition runs on Haiku or Sonnet", () => {
       "judge",
       "judgment",
       "principles-review",
+      "product-lead",
       "reader",
       "researcher",
       "writer",
@@ -237,6 +238,14 @@ describe("the decision-brief definitions (ADR 0191, plan 18)", () => {
   it("declares the researcher on Haiku at high", () => {
     expect(found("researcher").model).toBe("claude-haiku-5-5");
     expect(found("researcher").effort).toBe("high");
+  });
+
+  it("declares the product lead on Sonnet at high, starting roles through hc and judges through session spawn", () => {
+    expect(found("product-lead").model).toBe("claude-sonnet-5-5");
+    expect(found("product-lead").effort).toBe("high");
+    expect(body("product-lead")).toContain("hc run --bg");
+    expect(body("product-lead")).toContain("session spawn --role judge");
+    expect(body("product-lead")).toContain("Never edit a file yourself");
   });
 
   it("declares the challenger on Sonnet at high, never Opus", () => {

@@ -24,7 +24,7 @@ is avoided by convention, not by the graph. On 2026-11-28 only 12 to 18 of
   then one or more implementations behind a flag, which run in parallel once
   the contract merges, then a live proof, then activation.
 - **One live proof per flag and environment,** not one per ticket, consistent
-  with [ADR 0188](0188-local-proof-clears-a-flag-for-every-non-local-environment.md).
+  with [ADR 0188](../domains/evidence-activation/decisions/0188-local-proof-clears-a-flag-for-every-non-local-environment.md).
 - **Every dependency edge is needed-to-build or needed-to-prove.** A build
   that needs only a contract proceeds against a stub behind a flag; only its
   proof waits. An edge's kind follows from the shape of the ticket it blocks:

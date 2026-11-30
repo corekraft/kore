@@ -7,7 +7,7 @@ last-verified: 2026-11-24
 
 # ADR 0182: Platform alerts for external-dns and certificates are Grafana-managed rules
 
-Source: [`infra/plans/15-next-horizon.md` § Parked Owner Questions](../../infra/plans/15-next-horizon.md#parked-owner-questions)
+Source: [`infra/plans/15-next-horizon.md` § Parked Owner Questions](../../../../infra/plans/15-next-horizon.md#parked-owner-questions)
 
 Refines: ADR 0177
 

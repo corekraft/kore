@@ -88,7 +88,7 @@ malformed recipient before it contacts the cluster. It also refuses while a
 retained volume exists that the dump does not cover.
 
 - **Decided by**
-  [ADR 0029](../../decisions/0029-local-export-and-restore.md#decision)
+  [ADR 0029](decisions/0029-local-export-and-restore.md#decision)
   (accepted), with its note of 2026-11-20 on one recipient per machine.
 - **Flag:** none. It is older than flags, and it is a controller command an
   operator runs by name.
@@ -109,7 +109,7 @@ refused unless `--overwrite-data --yes` is given, which drops and recreates
 schema `public` in the same transaction as the load.
 
 - **Decided by**
-  [ADR 0029](../../decisions/0029-local-export-and-restore.md#decision)
+  [ADR 0029](decisions/0029-local-export-and-restore.md#decision)
   (accepted).
 - **Flag:** none. It is older than flags, and its overwrite stays behind the
   data-destruction second opt-in.
@@ -130,7 +130,7 @@ destroy` is refused, and `app down` reports the data, while anything retained
 survives.
 
 - **Decided by**
-  [ADR 0061](../../decisions/0061-retained-volumes-are-discovered-by-storage-class.md#decision)
+  [ADR 0061](decisions/0061-retained-volumes-are-discovered-by-storage-class.md#decision)
   (accepted), which refines Data services' ADR 0020 and the platform's ADR 0003.
 - **Flag:** none. It is older than flags, and it only adds refusals.
 - **Products:** Data protection and recovery itself; Local environment, whose
@@ -151,7 +151,7 @@ and a local export objective whose restore test is not a `*.live.spec.ts`.
 objective stays `planned` until a live restore proves it.
 
 - **Decided by**
-  [ADR 0070](../../decisions/0070-recovery-objectives-and-offline-ops-checks.md#decision)
+  [ADR 0070](decisions/0070-recovery-objectives-and-offline-ops-checks.md#decision)
   (accepted), refined by ADR 0098 on the live spec suffix.
 - **Flag:** none. It is catalog data and a read-only check.
 - **Products:** Data protection and recovery itself; Rebuild the box, whose
@@ -171,7 +171,7 @@ reads manifest metadata and `kubectl get` only, never decrypts, and neither
 the status exit code nor the admission gate reads it.
 
 - **Decided by**
-  [ADR 0074](../../decisions/0074-backup-freshness-row.md#decision)
+  [ADR 0074](decisions/0074-backup-freshness-row.md#decision)
   (accepted).
 - **Flag:** none. It is a read-only, audit-only row.
 - **Products:** Data protection and recovery itself; Local environment, where
@@ -183,7 +183,7 @@ the status exit code nor the admission gate reads it.
 ## Not yet a capability
 
 These capabilities rest on
-[ADR 0155](../../decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md),
+[ADR 0155](decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md),
 which is `proposed`. A capability enters the list above only once an accepted
 ADR or a closed `shape:decision` item decides it. #2568 asks for that
 decision; once it closes, each entry below is added with `decided-by: [155]`,

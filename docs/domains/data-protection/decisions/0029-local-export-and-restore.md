@@ -7,9 +7,9 @@ last-verified: 2026-11-16
 
 # ADR 0029: Local export and restore of retained data
 
-Source: [`infra/plans/2-implementation.md` § Step 10](../../infra/plans/2-implementation.md)
+Source: [`infra/plans/2-implementation.md` § Step 10](../../../../infra/plans/2-implementation.md)
 
-Refines: [ADR 0003](0003-separate-claims-and-retain-data.md) (retained data needs a recoverable path before destroy is safe).
+Refines: [ADR 0003](../../../decisions/0003-separate-claims-and-retain-data.md) (retained data needs a recoverable path before destroy is safe).
 
 ## Context
 

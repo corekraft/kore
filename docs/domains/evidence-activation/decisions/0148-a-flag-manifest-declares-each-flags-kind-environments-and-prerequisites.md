@@ -9,7 +9,7 @@ last-verified: 2026-11-20
 
 Source: [issue #1479](https://github.com/corekraft/kore/issues/1479), grilled against the owner interview record in [issue #1478](https://github.com/corekraft/kore/issues/1478) (decisions 1 and 2).
 
-Refines: [ADR 0077](0077-live-proof-gates-activation-not-merge.md), which makes the overlay's `features:` map the whole flag system, and [ADR 0142](0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md), which lists every flag, all off, in the vps overlay.
+Refines: [ADR 0077](../../../decisions/0077-live-proof-gates-activation-not-merge.md), which makes the overlay's `features:` map the whole flag system, and [ADR 0142](../../../decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md), which lists every flag, all off, in the vps overlay.
 
 ## Context
 
@@ -49,7 +49,7 @@ Settled by the owner on 2026-11-20:
 
 ## Refinement: not-applicable marks and a reason (#1676)
 
-Refines the seed classification above, decided on [issue #1676](https://github.com/corekraft/kore/issues/1676) from the owner's #1590 record (2026-11-23) and [ADR 0160](0160-vps-has-an-internal-gateway-on-the-tailnet-and-an-external-gateway-on-public-443.md).
+Refines the seed classification above, decided on [issue #1676](https://github.com/corekraft/kore/issues/1676) from the owner's #1590 record (2026-11-23) and [ADR 0160](../../name-serving/decisions/0160-vps-has-an-internal-gateway-on-the-tailnet-and-an-external-gateway-on-public-443.md).
 
 - **A not-applicable mark.** An entry may list `notApplicable`: the environments of its `applies` where the flag does not apply in v1. Such an environment is left out of what applies there, so it stays out of the "all on" count. The overlay keeps the flag false, and turning it on there fails validation, naming the manifest and the reason.
 - **A one-line reason.** Each not-applicable entry carries `reason`, one non-empty line that the progress report ([#1494](https://github.com/corekraft/kore/issues/1494)) prints. A missing or multi-line reason fails validation.

@@ -224,7 +224,7 @@ profile only when such an export still matches its manifest.
 digest, decrypts through `age --identity` (or `SOPS_AGE_KEY_FILE`; Kore never
 reads the key), and refuses a database that already holds tables unless
 `--overwrite-data --yes` replaces it. See
-[ADR 0029](docs/decisions/0029-local-export-and-restore.md).
+[ADR 0029](docs/domains/data-protection/decisions/0029-local-export-and-restore.md).
 
 ### Rotating registry credentials
 

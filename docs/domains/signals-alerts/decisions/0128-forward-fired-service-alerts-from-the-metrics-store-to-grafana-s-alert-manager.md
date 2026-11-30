@@ -7,7 +7,7 @@ last-verified: 2026-11-18
 
 # ADR 0128: Forward fired Service alerts from the metrics store to Grafana's alert manager
 
-Source: [`infra/plans/15-next-horizon.md` § Parked Owner Questions](../../infra/plans/15-next-horizon.md#parked-owner-questions)
+Source: [`infra/plans/15-next-horizon.md` § Parked Owner Questions](../../../../infra/plans/15-next-horizon.md#parked-owner-questions)
 
 Refines: [ADR 0114](0114-give-the-platform-organization-default-dashboards-notify-only-alerts-and-default-retention.md)
 

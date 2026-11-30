@@ -11,8 +11,8 @@ shared term in the [context map](../context-map.md#shared-terms): from it this
 domain uses the flag terms (feature flag, environment flag, flag manifest,
 proof run), the app model's service, and the delivery loop's outcome. The
 signals the rules read, and the evidence set an activation window reads
-([root glossary](../../../GLOSSARY.md#app-flag-activation)), are other
-domains' terms. A word with another meaning elsewhere is listed as a pair under
+([Evidence and activation's glossary](../evidence-activation/GLOSSARY.md)), are
+other domains' terms. A word with another meaning elsewhere is listed as a pair under
 [Terms with two meanings](../context-map.md#terms-with-two-meanings).
 
 **Notify-only alert**:

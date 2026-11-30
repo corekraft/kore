@@ -9,7 +9,7 @@ last-verified: 2026-11-20
 
 Source: [issue #1479](https://github.com/corekraft/kore/issues/1479), grilled against the owner interview record in [issue #1478](https://github.com/corekraft/kore/issues/1478) (decisions 1, 2, 3 and 12).
 
-Refines: [ADR 0077](0077-live-proof-gates-activation-not-merge.md), [ADR 0127](0127-an-owner-waiver-recorded-in-an-outcome-counts-as-proof-for-a-flag.md) (narrowed for production), [ADR 0138](../domains/platform-releases/decisions/0138-publish-signed-configuration-charts-from-main-for-local-proofs.md) (by-convention made enforced) and [ADR 0142](0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md).
+Refines: [ADR 0077](0077-live-proof-gates-activation-not-merge.md), [ADR 0127](../domains/evidence-activation/decisions/0127-an-owner-waiver-recorded-in-an-outcome-counts-as-proof-for-a-flag.md) (narrowed for production), [ADR 0138](../domains/platform-releases/decisions/0138-publish-signed-configuration-charts-from-main-for-local-proofs.md) (by-convention made enforced) and [ADR 0142](0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md).
 
 ## Context
 
@@ -17,7 +17,7 @@ The owner wants vps to be production: apps delivered safely and never taken down
 
 ## Decision
 
-- **v1 is the manifest's computation** ([ADR 0148](0148-a-flag-manifest-declares-each-flags-kind-environments-and-prerequisites.md)): every feature flag that applies to vps is on with its own recorded live-run outcome and `harness flag activate`, plus the environment flags vps needs (`in-cluster-ca`, `k3s-registry-trust`, `registry-tailnet-forward`) on with their own outcomes.
+- **v1 is the manifest's computation** ([ADR 0148](../domains/evidence-activation/decisions/0148-a-flag-manifest-declares-each-flags-kind-environments-and-prerequisites.md)): every feature flag that applies to vps is on with its own recorded live-run outcome and `harness flag activate`, plus the environment flags vps needs (`in-cluster-ca`, `k3s-registry-trust`, `registry-tailnet-forward`) on with their own outcomes.
 - **One new flag per proof run,** in the computed prerequisite order. A red run names its cause, and each flag gets its own outcome from its own run. A flag and the flag it requires are never turned on in one run.
 - **Two kinds of run.** A proof run uses kore code and the overlay from the pinned pull request head, with the flag on, and takes every chart and image only from the release chart and image locks (`flag activate` already compares recorded charts with the release lock). The activation pull request then merges unchanged and the cluster stays as the proof left it. A rollout run (every other change) is `kore platform up` from a release tag. Neither uses a main chart lock.
 - **Release locks only, enforced.** `kore platform up` for a managed environment refuses a main chart lock until a chart-signature check exists, closing the by-convention gap in ADR 0138.

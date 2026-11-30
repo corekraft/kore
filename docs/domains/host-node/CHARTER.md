@@ -133,11 +133,11 @@ items.
   from one table, drops every other node port that arrives off the tailnet,
   and publishes its addresses to the cluster without writing them to the
   repository, behind `host-published-ports`
-  ([ADR 0160](../../decisions/0160-vps-has-an-internal-gateway-on-the-tailnet-and-an-external-gateway-on-public-443.md),
+  ([ADR 0160](../name-serving/decisions/0160-vps-has-an-internal-gateway-on-the-tailnet-and-an-external-gateway-on-public-443.md),
   `proposed`, Name serving's; #1628, #1632).
 - **The interim backup target.** A pinned SeaweedFS in its own Incus
   container on the host, outside k3s
-  ([ADR 0155](../../decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md),
+  ([ADR 0155](../data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md),
   `proposed`, Data protection and recovery's; #1668).
 
 ## What it does not offer
