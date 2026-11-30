@@ -17,30 +17,28 @@ domain reads _domain_ as a bought DNS domain (the _platform domain_ or a
 _foreign domain_), not as a group of capabilities or a code domain, and
 _Gateway_ in Name serving's sense.
 
-Name serving uses the _internal zone_ with this domain's meaning, so it belongs
-in the context map's [Shared terms](../context-map.md#shared-terms); until that
-move it stays defined below. The terms below that the root
-[glossary](../../../GLOSSARY.md#dns-and-the-domain) already holds keep its
-meaning; #2443 moves them here.
+Name serving and Suborg tenancy read the _internal zone_ and the _default zone_
+with this domain's meaning. They are shared-term candidates for #2573 and stay
+defined below until it decides (see [Open questions](#open-questions)). The
+terms below that the root [glossary](../../../GLOSSARY.md#dns-and-the-domain)
+already holds link to it and keep its meaning, without a second definition.
 
 **Platform domain**:
-The one bought domain the platform serves apps under, held as a single zone at
-the DNS provider and named by the environment's `platform.domain` field. Every
-suborg's default names derive from it. Locally it is `kore.internal` (ADR
-0175). Its real value on vps is a **Run-time value**; the repository holds only
-the **Placeholder domain**.
+As defined in the root [glossary](../../../GLOSSARY.md#dns-and-the-domain); this
+domain keeps that meaning. The environment's `platform.domain` field names it,
+and locally it is `kore.internal` (ADR 0175).
 _Avoid_: Root domain, base domain
 
 **Placeholder domain**:
-The non-resolving domain a managed environment's overlay declares in place of
-the **Platform domain**, so validation and every test run without a real name.
+As defined in the root [glossary](../../../GLOSSARY.md#dns-and-the-domain); this
+domain keeps that meaning. A managed environment's overlay declares it in place
+of the **Platform domain**.
 _Avoid_: Fake domain, dummy domain
 
 **Run-time value**:
-A setting supplied by the environment of the machine that runs Kore and never
-committed, for a fact that is public but kept out of the repository, such as
-the **Platform domain** or the host's public address. It is not a secret, so it
-is not encrypted.
+As defined in the root [glossary](../../../GLOSSARY.md#dns-and-the-domain); this
+domain keeps that meaning. The **Platform domain** is one on vps (ADR 0164,
+`proposed`).
 _Avoid_: Local config, env override
 
 **Default zone**:
@@ -72,16 +70,15 @@ where the domains differ.
 _Avoid_: Private zone, tailnet zone
 
 **Foreign domain**:
-Any domain other than the **Platform domain**, including one the owner owns.
-The platform serves a name under it once a certificate challenge proves its
-DNS points here, and never writes its DNS or holds a credential for it (ADRs
-0157 and 0163, `proposed`).
+As defined in the root [glossary](../../../GLOSSARY.md#dns-and-the-domain); this
+domain keeps that meaning. The platform never writes its DNS or holds a
+credential for it (ADRs 0157 and 0163, `proposed`).
 _Avoid_: Custom domain, external domain
 
 **Foreign name**:
-A claimed hostname under a **Foreign domain**. It is served only on the
-External Gateway, and only after an **HTTP-01 challenge** has proved that its
-public DNS points at the platform.
+As defined in the root [glossary](../../../GLOSSARY.md#ingress); this domain
+keeps that meaning. Its proof is an **HTTP-01 challenge** (ADR 0157,
+`proposed`).
 _Avoid_: External domain, custom domain
 
 **Local CA**:
@@ -182,21 +179,30 @@ listener port is a different number no host reaches.
 _Avoid_: Gateway port, host port
 
 **Fixed record**:
-A DNS record the infrastructure code owns, such as the apex, the certificate
-authority restriction or the mail records. The route controller never edits it.
+As defined in the root [glossary](../../../GLOSSARY.md#dns-and-the-domain); this
+domain keeps that meaning.
 _Avoid_: Static record, manual record
 
 **Route record**:
-A DNS record the route controller creates from a route's hostname and
-withdraws only by its own **Ownership record**.
+As defined in the root [glossary](../../../GLOSSARY.md#dns-and-the-domain); this
+domain keeps that meaning. external-dns writes them (ADR 0162, `proposed`).
 _Avoid_: App record, dynamic record
 
 **Ownership record**:
-The TXT record that marks a **Route record** as the route controller's. A
-record without one is never edited by it.
+As defined in the root [glossary](../../../GLOSSARY.md#dns-and-the-domain); this
+domain keeps that meaning.
 _Avoid_: Registry record, marker record
 
 **Registration expiry**:
 The date the **Platform domain**'s registration lapses, read by RDAP; a notify
 goes out under 30 days (#1622, behind `domain-expiry-alert`).
 _Avoid_: Domain expiry, renewal date
+
+## Open questions
+
+- **Internal zone and Default zone** are shared-term candidates for #2573.
+  Name serving and Suborg tenancy read both with this domain's meaning, so they
+  are not moved to the context map's
+  [Shared terms](../context-map.md#shared-terms) here. The root glossary's
+  [Internal zone](../../../GLOSSARY.md#ingress) says "public zone" where this
+  domain says "Default zone"; #2573 decides the word and the move.
