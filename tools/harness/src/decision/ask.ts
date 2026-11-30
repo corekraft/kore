@@ -15,6 +15,11 @@ import {
   type IssueRead,
   type Quote,
 } from "./ask-outside.js";
+import {
+  researchRefusal,
+  triedQuoteOf,
+  type TriedQuote,
+} from "./ask-research.js";
 import { classify } from "./classify.js";
 import { reservedCategory } from "./reserved.js";
 
@@ -36,6 +41,8 @@ export interface AskPorts {
   readonly env: Readonly<Record<string, string | undefined>>;
   readonly flagOn: () => Promise<boolean>;
   readonly target: (idea: string) => Promise<DecisionTarget>;
+  /** Whether decision-research-first is on; off, the brief's research is not checked and nothing is quoted from it. */
+  readonly researchFirstOn: () => Promise<boolean>;
   /** Whether decision-ask-outside-product is on; off, the issue is not read and the question posts as before. */
   readonly outsideProductOn: () => Promise<boolean>;
   /** Reads the target issue's body and each comment's body and URL, which hold a brief and its verdicts. Read only while the check is on. */
@@ -81,39 +88,75 @@ function checked(input: AskInput): void {
   }
 }
 
+/** What the comment quotes from the brief: its five tried lines, and its counter-arguments. */
+interface BriefQuotes {
+  readonly tried: TriedQuote | undefined;
+  readonly quotes: readonly Quote[];
+}
+
 /**
- * The counter-arguments the comment quotes, read from the brief while decision-ask-outside-product is on; none
- * while it is off, when the issue is not read. Refused, with nothing posted, when the brief has no counted
- * outside-product verdict.
+ * What the comment quotes from the brief. The brief is read once, and only while a check is on: with
+ * decision-research-first on, a brief with no research is refused, and its five tried lines are quoted; with
+ * decision-ask-outside-product on, a brief with no counted outside-product verdict is refused, and its
+ * counter-arguments are quoted. With both off nothing is read, and nothing is quoted.
  */
-async function quotesFor(
+async function briefQuotesFor(
   ports: AskPorts,
   target: DecisionTarget,
-): Promise<readonly Quote[]> {
-  if (!(await ports.outsideProductOn())) {
-    return [];
+): Promise<BriefQuotes> {
+  const researchOn = await ports.researchFirstOn();
+  const outsideOn = await ports.outsideProductOn();
+  if (!researchOn && !outsideOn) {
+    return { tried: undefined, quotes: [] };
   }
   const brief = await ports.read(target);
   const number = Number(target.number);
+  let tried: TriedQuote | undefined;
+  if (researchOn) {
+    const refusal = researchRefusal(brief, number);
+    if (refusal !== undefined) {
+      throw new DecisionError(refusal);
+    }
+    tried = triedQuoteOf(brief);
+  }
+  if (!outsideOn) {
+    return { tried, quotes: [] };
+  }
   const refusal = outsideProductRefusal(brief, number);
   if (refusal !== undefined) {
     throw new DecisionError(refusal);
   }
-  return counterArgumentsOf(brief, number);
+  return { tried, quotes: counterArgumentsOf(brief, number) };
 }
 
 /**
- * The comment's text: the question and the proposed action, then each counter-argument quoted under the verdict
- * it came from (its challenger session and verdict link), then the line asking for a plain comment. With no
- * counter-argument to quote, it is the question as it was posted before.
+ * The comment's text: the question and the proposed action, then the five tried lines under What was tried (with
+ * decision-research-first on), then each counter-argument quoted under the verdict it came from (its challenger
+ * session and verdict link), then the line asking for a plain comment. With nothing to quote, it is the question
+ * as it was posted before.
  */
-function questionText(input: AskInput, quotes: readonly Quote[]): string {
+function questionText(input: AskInput, brief: BriefQuotes): string {
   return [
     `Question for the owner (${input.category}): ${input.question}`,
     `Proposed action: ${input.action}`,
-    ...quotes.map(quoteBlock),
+    ...(brief.tried === undefined ? [] : [triedBlock(brief.tried)]),
+    ...brief.quotes.map(quoteBlock),
     "Answer with a plain comment on this issue.",
   ].join("\n\n");
+}
+
+/** The five tried lines as the researcher wrote them, each after `> `, under a heading that names the researcher's session. */
+function triedBlock(quote: TriedQuote): string {
+  const { tried } = quote;
+  const lines = [
+    `flag: ${tried.flag}`,
+    `split: ${tried.split}`,
+    `staged: ${tried.staged}`,
+    `alternative: ${tried.alternative}`,
+    `first step: ${tried.firstStep}`,
+  ];
+  const heading = `What was tried to make it reversible (researcher session ${quote.session}):`;
+  return [heading, ...lines.map((line) => `> ${line}`)].join("\n");
 }
 
 /** One counter-argument as a heading naming its verdict, then the text quoted line by line, blank lines included. */
@@ -131,7 +174,8 @@ function quoteBlock(quote: Quote): string {
  * Posts one reserved question on the idea's issue and records decision.routed to the owner.
  * Refused with nothing posted while the flag is off, for an invalid input, for a consent prompt
  * (a destructive action), for a question the advisor decides, for a brief with no counted
- * outside-product verdict while decision-ask-outside-product is on, and when the sender line cannot
+ * outside-product verdict while decision-ask-outside-product is on, for a brief no researcher wrote or whose
+ * reversibility lacks its five lines while decision-research-first is on, and when the sender line cannot
  * be written. The label goes on before the comment, so a refused comment leaves no label behind.
  */
 export async function askOwner(
@@ -160,11 +204,11 @@ export async function askOwner(
     );
   }
   const target = await ports.target(input.idea);
-  const quotes = await quotesFor(ports, target);
+  const brief = await briefQuotesFor(ports, target);
   const signed = signedBody(
     ports.env,
     "decision ask",
-    questionText(input, quotes),
+    questionText(input, brief),
   );
   if ("error" in signed) {
     throw new DecisionError(signed.error);
