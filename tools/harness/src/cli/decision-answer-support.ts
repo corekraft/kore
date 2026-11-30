@@ -6,6 +6,7 @@ import {
   decideAnswer,
   parseBrief,
   type AnswerClose,
+  type AnswerReject,
   type DecisionBrief,
 } from "../decision/index.js";
 import { ghJson } from "../ledger/index.js";
@@ -61,6 +62,24 @@ export function close(
     comment: `sender: the main session (decision answer)\nAnswered: approve.`,
     dependents: [13],
     ready: [14],
+    ...fields,
+  };
+}
+
+/** A reject the decision makes: closed as not planned, its transitive dependents affected, and its direct one sent to triage. */
+export function reject(
+  issueNumber: number,
+  fields: Partial<AnswerReject> = {},
+): AnswerReject {
+  return {
+    outcome: "reject",
+    issue: issueNumber,
+    comment:
+      "sender: the main session (decision answer)\nRejected: the decision closes as not planned.\nAffected, not unblocked: 2 open issues transitively: #13, #14.\nSent to triage: #13.",
+    dependents: [13, 14],
+    direct: [13],
+    notice:
+      "sender: the main session (decision answer)\nRejected: #12 (Which store does the ledger use?) closed as not planned, so this issue is affected, not unblocked. It is sent to triage so the researcher re-plans it.",
     ...fields,
   };
 }

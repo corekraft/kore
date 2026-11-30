@@ -1,6 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Runner } from "../runtime/index.js";
 import { ANSWER_COMMAND, applyAnswer, type AnswerClose } from "./answer.js";
+import { applyReject, type AnswerReject } from "./answer-reject.js";
+
+vi.mock("./answer-reject.js", () => ({
+  applyReject: vi.fn(),
+  isRejectAnswer: vi.fn(),
+  rejectOf: vi.fn(),
+}));
 
 const DECISION = 2300;
 const REPO = "corekraft/kore";
@@ -15,6 +22,33 @@ const CLOSE: AnswerClose = {
   dependents: [],
   ready: [],
 };
+
+const REJECT: AnswerReject = {
+  outcome: "reject",
+  issue: DECISION,
+  comment: undefined,
+  dependents: [],
+  direct: [],
+  notice: "notice",
+};
+
+describe("applyAnswer hands a reject to applyReject", () => {
+  it("performs a reject through applyReject with the same runner and target, and runs no gh call itself", async () => {
+    const run = vi.fn<Runner["run"]>();
+    const runner: Runner = { run };
+    vi.mocked(applyReject).mockResolvedValueOnce({ ok: true, commentUrl: URL });
+
+    const result = await applyAnswer(runner, { repo: REPO, cwd: CWD }, REJECT);
+
+    expect(applyReject).toHaveBeenCalledWith(
+      runner,
+      { repo: REPO, cwd: CWD },
+      REJECT,
+    );
+    expect(run).not.toHaveBeenCalled();
+    expect(result).toEqual({ ok: true, commentUrl: URL });
+  });
+});
 
 describe("applyAnswer performs the action through the injected runner", () => {
   it("posts the sender-lined comment through gh, then closes the issue", async () => {
