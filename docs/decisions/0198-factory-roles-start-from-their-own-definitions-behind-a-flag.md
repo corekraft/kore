@@ -57,3 +57,7 @@ writer of the same name.
   the factory eval passing.
 - The griller's issue writes in `/to-spec` and `/to-tickets` are refused by
   its read-only group. Letting it file tickets needs its own guard case first.
+
+## Refinement, 2026-11-30: the factory-roles flag is decommissioned
+
+At the owner's request the factory roles went live and the flag went away. The six factory-only roles moved into `.claude/agents/` (#2666), where both `session spawn` and `hc run claude --agent <role>` read them. The dark `.claude/factory/<role>/agent.md` copies were deleted (#2669), and `.claude/factory/` keeps only the lab expectations. `definitionPath` reads `.claude/agents/` for every role, and the guard binds the advisor as a read-only role at all times. `factory-roles` is gone from `infra/catalog/flags.yaml` and the local overlay. Its activation rested on the owner's waiver on #2019, not a live run.
