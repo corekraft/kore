@@ -36,7 +36,7 @@ export const tierHelp: CommandHelp = {
     "To run a session at a different tier, pass --model or --effort to session spawn. This command reads the definition only and overrides nothing.",
   flags: {},
   operand:
-    "The role whose agent definition is read, such as writer. A role whose definition does not declare a model or effort is refused.",
+    "The role whose agent definition is read, such as writer. A role with no definition, or whose definition does not declare a model or effort, is refused.",
   examples: [
     {
       command: "harness session tier writer",
@@ -54,7 +54,7 @@ export const tierHelp: CommandHelp = {
     {
       code: 2,
       meaning:
-        "a usage error: no role is given, or the role's definition does not declare a model or effort (a role with no definition declares none)",
+        "a usage error: no role is given, the role has no definition, or its definition does not declare a model or effort",
     },
   ],
   effects: {

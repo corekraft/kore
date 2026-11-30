@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CliDeps, FileSystem } from "../runtime/index.js";
 import {
   parseDefinition,
@@ -7,8 +7,20 @@ import {
   resolveTier,
   undefinedRoleError,
 } from "./agent-definition.js";
+import { definitionPath } from "./role-source.js";
 
 vi.mock("node:path");
+vi.mock("./role-source.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./role-source.js")>()),
+  definitionPath: vi.fn(),
+}));
+
+beforeEach(() => {
+  // Every role reads .claude/agents.
+  vi.mocked(definitionPath).mockImplementation(
+    (role) => `.claude/agents/${role}.md`,
+  );
+});
 
 const WRITER = "/repo/.claude/agents/writer.md";
 const DEFINITION = [
@@ -87,7 +99,7 @@ describe("readTier reads a role's definition from the agents directory", () => {
       effort: "high",
       tools: ["Read", "Edit", "Bash"],
     });
-    expect(join).toHaveBeenCalledWith("/repo", ".claude/agents", "writer.md");
+    expect(join).toHaveBeenCalledWith("/repo", ".claude/agents/writer.md");
     expect(readFile).toHaveBeenCalledWith(WRITER);
   });
 

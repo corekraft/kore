@@ -947,4 +947,9 @@
       "home": "factory",
       "why": "Sets how CI's secret scan reads a pull request's commits (factory item #1978); refines platform's 0030 without a repository-wide rule.",
     },
+  "0198":
+    {
+      "home": "factory",
+      "why": "Factory roles start from their own definitions behind the factory-roles flag; refines 0078 (role panes) for the factory alone.",
+    },
 }

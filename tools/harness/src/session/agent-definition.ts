@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import type { CliDeps } from "../runtime/index.js";
+import { definitionPath } from "./role-source.js";
 
 /** The launch settings an agent definition's frontmatter declares. */
 export interface Definition {
@@ -35,6 +36,11 @@ export function parseDefinition(markdown: string): Definition {
 
 const ROLE = /^[a-z][a-z0-9-]*$/;
 
+/** The definition file a role is read from, relative to the root (role-source.ts). */
+function sourceOf(role: string): string {
+  return definitionPath(role);
+}
+
 /**
  * The tier a role's definition declares, the one place a role's model and
  * effort live (ADR 0078). Empty when the role has no definition file or its
@@ -47,7 +53,8 @@ export async function readTier(
   if (!ROLE.test(role)) {
     return {};
   }
-  const path = join(await deps.root(), ".claude/agents", `${role}.md`);
+  const root = await deps.root();
+  const path = join(root, sourceOf(role));
   try {
     return parseDefinition(await deps.fs.readFile(path));
   } catch (error) {
@@ -69,6 +76,7 @@ export async function resolveTier(
   flags: { model?: string | undefined; effort?: string | undefined },
 ): Promise<{ model: string; effort: string } | { error: string }> {
   const declared = await readTier(deps, role);
+  const source = sourceOf(role);
   const model = flags.model ?? declared.model;
   const effort = flags.effort ?? declared.effort;
   for (const [flag, value] of [
@@ -77,7 +85,7 @@ export async function resolveTier(
   ] as const) {
     if (value === undefined) {
       return {
-        error: `Missing --${flag}, and .claude/agents/${role}.md does not declare it. Pass --${flag} or add \`${flag}:\` to that definition's frontmatter.`,
+        error: `Missing --${flag}, and ${source} does not declare it. Pass --${flag} or add \`${flag}:\` to that definition's frontmatter.`,
       };
     }
   }
@@ -93,14 +101,14 @@ export async function undefinedRoleError(
   deps: CliDeps,
   role: string,
 ): Promise<string | undefined> {
-  const files = await deps.fs.readdir(
-    join(await deps.root(), ".claude/agents"),
-  );
-  const roles = files
+  const root = await deps.root();
+  const files = await deps.fs.readdir(join(root, ".claude/agents"));
+  const live = files
     .filter((file) => file.endsWith(".md"))
-    .map((file) => file.slice(0, -3))
-    .sort();
-  return roles.includes(role)
-    ? undefined
-    : `Role ${role} has no agent definition, so no session starts. The defined roles are ${roles.join(", ")}; brief a verifier or fixer as a reader or a writer.`;
+    .map((file) => file.slice(0, -3));
+  const roles = [...live].sort();
+  if (roles.includes(role)) {
+    return undefined;
+  }
+  return `Role ${role} has no agent definition, so no session starts. The defined roles are ${roles.join(", ")}; brief a verifier or fixer as a reader or a writer.`;
 }
