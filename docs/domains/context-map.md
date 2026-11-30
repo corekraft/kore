@@ -646,13 +646,13 @@ _Avoid_: Database request, database resource, database object
 **Reference app**:
 The sample app in `apps/reference`, which shows the platform's database access: the
 client, the password reference and the readiness check
-([ADR 0024](../decisions/0024-reference-app-database-access.md#decision)).
+([ADR 0024](data-services/decisions/0024-reference-app-database-access.md#decision)).
 _Avoid_: Demo app, example app
 
 **Retention label**:
 The `platform.kore.dev/retention` label the composition puts on the composed database's
 volumes, matching the claim's retention policy. Retained-data discovery reads it
-([ADR 0020](../decisions/0020-postgresql-api-scoped-rbac-status-and-retention.md#decision)).
+([ADR 0020](data-services/decisions/0020-postgresql-api-scoped-rbac-status-and-retention.md#decision)).
 _Avoid_: Retention tag, retention annotation
 
 #### From Local environment
