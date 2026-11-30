@@ -381,6 +381,11 @@
         "applies": ["local"]
       },
       {
+        "name": "decision-inbox-recheck",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      {
         "name": "decision-free-text-readback",
         "kind": "harness",
         "applies": ["local"]

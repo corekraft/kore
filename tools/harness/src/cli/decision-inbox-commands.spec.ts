@@ -1,5 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { decisionTwoWayCheckOn, runDecisionInbox } from "../decision/index.js";
+import {
+  decisionInboxRecheckOn,
+  decisionTwoWayCheckOn,
+  heldLines,
+  runDecisionInbox,
+} from "../decision/index.js";
 import { FlagError } from "../flag/index.js";
 import { ghJson } from "../ledger/index.js";
 import { decisionInboxCommands } from "./decision-inbox-commands.js";
@@ -36,7 +41,7 @@ const run = () => decisionInboxCommands["inbox"];
 
 const ok = (written: boolean) => ({
   ok: true as const,
-  run: { since: SINCE, inbox: INBOX, digest: DIGEST, written },
+  run: { since: SINCE, inbox: INBOX, digest: DIGEST, held: [], written },
 });
 
 beforeEach(() => {
@@ -45,6 +50,8 @@ beforeEach(() => {
   vi.mocked(openLedger).mockResolvedValue({ ledger: LEDGER } as never);
   vi.mocked(ghJson).mockResolvedValue({ nameWithOwner: REPO });
   vi.mocked(decisionTwoWayCheckOn).mockResolvedValue(true);
+  vi.mocked(decisionInboxRecheckOn).mockResolvedValue(false);
+  vi.mocked(heldLines).mockReturnValue("");
   vi.mocked(runDecisionInbox).mockResolvedValue(ok(true));
 });
 
@@ -60,6 +67,7 @@ describe("decision inbox hands the run what it reads", () => {
       owner: OWNER,
       now: NOW.toISOString(),
       twoWayOn: true,
+      recheckOn: false,
       dryRun: false,
       readDigest: expect.any(Function),
     });
@@ -193,7 +201,7 @@ describe("decision inbox prints what the run rendered", () => {
 });
 
 describe("decision inbox prints one JSON object under --json", () => {
-  it("prints the dry-run flag, whether it was written, the window, the inbox and the digest's model", async () => {
+  it("with the re-check off, prints main's exact object: the dry-run flag, whether it was written, the window, the inbox and the digest's model, and no held key", async () => {
     const { ctx, deps } = context({}, true);
 
     await run()?.run(ctx);

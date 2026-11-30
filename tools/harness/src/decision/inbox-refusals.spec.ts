@@ -1,24 +1,27 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { GraphReadError, readGraphIssues } from "../plan/index.js";
-import { unblockInputOf, unblockOf } from "../queue/index.js";
-import type { Runner, RunResult } from "../runtime/index.js";
+import type { Runner } from "../runtime/index.js";
 import { digestWindowStart, windowDigest } from "./inbox-digest.js";
+import { openDecisions, readIssue } from "./inbox-open.js";
 import { inboxItemOf } from "./inbox-route.js";
 import { renderInbox } from "./inbox-render.js";
 import { runDecisionInbox } from "./inbox.js";
 import { writeIssueBlocks } from "./issue-blocks-write.js";
-import { digestOf, graph, input, issueJson } from "./inbox-support.js";
+import { digestOf, graph, input } from "./inbox-support.js";
+
+// The run is the unit, as in inbox.spec.ts: its reads are mocked, so each test asserts what the run returns and
+// writes when a read refuses. The reads' own messages are their specs' (inbox-open.spec.ts).
 
 vi.mock("../plan/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../plan/index.js")>()),
   readGraphIssues: vi.fn(),
 }));
-vi.mock("../queue/index.js", () => ({
-  unblockInputOf: vi.fn(),
-  unblockOf: vi.fn(),
+vi.mock("./inbox-open.js", () => ({
+  openDecisions: vi.fn(),
+  readIssue: vi.fn(),
 }));
-vi.mock("./post.js", () => ({
-  BRIEF_LABEL: "shape:decision",
+vi.mock("./inbox-recheck.js", () => ({
+  mainHeadOf: vi.fn(),
 }));
 vi.mock("./inbox-render.js", () => ({
   renderInbox: vi.fn(),
@@ -38,26 +41,16 @@ vi.mock("./issue-blocks-write.js", () => ({
 const run = vi.fn<Runner["run"]>();
 const runner: Runner = { run };
 
-const OK_READ: RunResult = {
-  stdout: issueJson("Title", []),
-  stderr: "",
-  code: 0,
-};
-
 beforeEach(() => {
   run.mockReset();
-  run.mockResolvedValue(OK_READ);
   vi.mocked(readGraphIssues).mockReset();
   vi.mocked(readGraphIssues).mockResolvedValue(graph());
-  vi.mocked(unblockInputOf).mockReset();
-  vi.mocked(unblockInputOf).mockReturnValue({
-    edges: [],
-    open: new Set<number>(),
-  });
-  vi.mocked(unblockOf).mockReset();
-  vi.mocked(unblockOf).mockReturnValue({
-    dependents: new Set<number>(),
-    ready: new Set<number>(),
+  vi.mocked(openDecisions).mockReset();
+  vi.mocked(openDecisions).mockResolvedValue({ open: [], held: [] });
+  vi.mocked(readIssue).mockReset();
+  vi.mocked(readIssue).mockResolvedValue({
+    title: "Owner items",
+    comments: [],
   });
   vi.mocked(inboxItemOf).mockReset();
   vi.mocked(inboxItemOf).mockReturnValue(undefined);
@@ -114,49 +107,26 @@ describe("runDecisionInbox stops at a read it cannot finish, and names the next 
     );
   });
 
-  it("names the issue and the next step when a read fails, and writes nothing", async () => {
-    run.mockResolvedValueOnce({ stdout: "", stderr: "boom\n", code: 1 });
+  it("returns the open-decisions read's refusal as its message, and writes nothing", async () => {
+    const refusal =
+      "Issue #2301 has no creation time from GitHub, so its age cannot be shown. Rerun the decision inbox; if it repeats, check the issue with gh issue view 2301.";
+    vi.mocked(openDecisions).mockResolvedValue(refusal);
 
     const outcome = await runDecisionInbox(runner, input());
 
-    expect(outcome).toEqual({
-      ok: false,
-      error:
-        "gh issue view failed for issue #2300: boom. Check gh auth status and the issue number, then rerun the decision inbox.",
-    });
+    expect(outcome).toEqual({ ok: false, error: refusal });
+    expect(renderInbox).not.toHaveBeenCalled();
     expect(writeIssueBlocks).not.toHaveBeenCalled();
   });
 
-  it("names the issue when a read returns output it cannot read", async () => {
-    run.mockResolvedValueOnce({ stdout: "not json", stderr: "", code: 0 });
+  it("returns the owner-items read's refusal, which names the issue and the fix, and writes nothing", async () => {
+    const refusal =
+      "gh issue view failed for issue #1923: boom. Check gh auth status and the issue number, then rerun the decision inbox.";
+    vi.mocked(readIssue).mockResolvedValue(refusal);
 
     const outcome = await runDecisionInbox(runner, input());
 
-    expect(outcome).toEqual({
-      ok: false,
-      error:
-        "gh returned output for issue #2300 that the decision inbox cannot read as its title and comments; rerun the decision inbox, and if it repeats, check the issue with gh issue view 2300.",
-    });
-  });
-
-  it("names the issue when an open decision has no creation time, since its age cannot be shown", async () => {
-    vi.mocked(readGraphIssues).mockResolvedValue([
-      {
-        number: 2301,
-        state: "open",
-        labels: ["shape:decision"],
-        body: "HOLD-2301",
-        blockedBy: [],
-      },
-    ]);
-
-    const outcome = await runDecisionInbox(runner, input());
-
-    expect(outcome).toEqual({
-      ok: false,
-      error:
-        "Issue #2301 has no creation time from GitHub, so its age cannot be shown. Rerun the decision inbox; if it repeats, check the issue with gh issue view 2301.",
-    });
+    expect(outcome).toEqual({ ok: false, error: refusal });
     expect(writeIssueBlocks).not.toHaveBeenCalled();
   });
 });
