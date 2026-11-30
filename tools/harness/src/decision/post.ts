@@ -128,6 +128,14 @@ function titleOf(brief: DecisionBrief): string {
   return `Decision: ${brief.question.replace(/\s+/g, " ").trim()}`;
 }
 
+export interface BriefPostOptions {
+  /**
+   * Whether decision-research-first is on (#2471). On, the brief's reversibility section must carry its five
+   * lines; off, which is the default and main's, the brief is parsed without them.
+   */
+  readonly researchFirst?: boolean;
+}
+
 /**
  * Files one brief. Refused with nothing filed or recorded when the body is an incomplete brief, the
  * session cannot be named, its model is missing or not a model name, or the body carries guardrail
@@ -137,8 +145,11 @@ function titleOf(brief: DecisionBrief): string {
 export async function postBrief(
   ports: BriefPorts,
   body: string,
+  options: BriefPostOptions = {},
 ): Promise<PostedBrief> {
-  const parsed = parseBrief(body);
+  const parsed = parseBrief(body, {
+    researchFirst: options.researchFirst === true,
+  });
   if ("missing" in parsed) {
     throw new DecisionError(incomplete(parsed.missing));
   }
