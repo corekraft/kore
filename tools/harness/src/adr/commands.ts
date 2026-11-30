@@ -216,7 +216,7 @@ const show: Command = {
   operand: "number",
   help: {
     purpose:
-      "Prints the repository-relative path of the one ADR with the given number, whichever folder holds it: docs/decisions for a platform-wide ADR, or docs/domains/<domain>/decisions for a domain's. It reads the folders and writes nothing.",
+      "Prints the repository-relative path of the one ADR with the given number, in the folder docs/decisions/classification.yaml gives its home: docs/decisions for a platform-wide ADR, or docs/domains/<domain>/decisions for a domain's. A file in any other folder is refused, with the fix. It reads the folders and writes nothing.",
     when: "When a plan, an issue, a code header or a commit names an ADR by its number and you need its file to read.",
     whenNot:
       "When you need the ADR's text or status: open the path it prints. To find an ADR by its subject, read docs/index.md or the domain's glossary instead. A number that names more than one file is refused, since the number then names no single ADR.",
@@ -242,7 +242,7 @@ const show: Command = {
       {
         code: 1,
         meaning:
-          "the operand is missing or is not an ADR number, no ADR carries the number, or more than one file does; stderr names the fix",
+          "the operand is missing or is not an ADR number, no ADR carries the number, more than one file does, or the one file is not in the folder its classification gives; stderr names the fix",
       },
       {
         code: 2,
@@ -253,7 +253,7 @@ const show: Command = {
     effects: {
       kind: "read-only",
       detail:
-        "reads docs/decisions and each docs/domains/<domain>/decisions and prints one path; no file is written",
+        "reads docs/decisions/classification.yaml and the decisions folders and prints one path; no file is written",
     },
     seeAlso: ["adr new", "adr supersede"],
   },

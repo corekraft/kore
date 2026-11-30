@@ -127,7 +127,7 @@ export class Supersession {
     return { path, lines, statusLine };
   }
 
-  /** The repository path of the one ADR with the number, in either decisions folder, found through the lookup. */
+  /** The repository path of the one ADR with the number, in the folder its classification gives, found through the lookup. */
   private async locate(number: string, replacement: boolean): Promise<string> {
     try {
       return await adrPathByNumber(this.fs, this.root, number);
