@@ -65,6 +65,8 @@ export {
   type CorpusCase,
   type OrdinaryCase,
 } from "../hook/guard-corpus.js";
+// The advisor's refused calls, which the guard binds only while factory-roles is on (idea 0090).
+export { FACTORY_FLAGGED_REFUSED } from "../hook/guard-corpus-factory.js";
 // The help-request corpus (#973): refused while gated-help-exempt is off, allowed or still refused with it on.
 export {
   HELP_ALLOWED,

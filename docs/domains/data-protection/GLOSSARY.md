@@ -10,16 +10,16 @@ The terms this domain defines. A term every domain uses with one meaning is a
 shared term in the [context map](../context-map.md#shared-terms). From it this
 domain uses the flag terms (feature flag, flag manifest, proof run), the
 delivery loop's safety pattern and outcome, and the app model's service and
-app record. No term here is listed under the context map's
-[Terms with two meanings](../context-map.md#terms-with-two-meanings).
+app record. Three of its terms are listed under the context map's
+[Terms with two meanings](../context-map.md#terms-with-two-meanings): **Freshness
+record**, **Drill-only identity** and **Manifest**.
 
 **Restorable backup** is defined here, and every other domain reads it from
 here. Database change safety's contract release gate is one of them
-([its glossary](../database-change/GLOSSARY.md)). The root
-[glossary](../../../GLOSSARY.md#backup-and-recovery) holds the same meaning
-until #2431 moves this domain's terms here. **Protection class** and
-**Recovery hold** stay in the root glossary: ADR 0156 is platform-wide, and
-Rebuild the box, a cross-domain product, has no glossary of its own.
+([its glossary](../database-change/GLOSSARY.md)). **Protection class**,
+**Recovery kit** and **Recovery hold** stay in the root glossary: ADR 0156 is
+platform-wide, and Rebuild the box, a cross-domain product, has no glossary of
+its own.
 
 **Retained data**:
 Data whose claim has `retentionPolicy: Retain`, so it outlives the claim:

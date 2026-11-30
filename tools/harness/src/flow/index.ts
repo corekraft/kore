@@ -129,3 +129,9 @@ export {
   type Reopen,
   type Revert,
 } from "./ladder-report.js";
+export {
+  revertedChanges,
+  type MainCommit,
+  type MergedPull,
+  type RevertedChange,
+} from "./reverted-changes.js";

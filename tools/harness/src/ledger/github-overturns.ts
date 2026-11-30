@@ -1,11 +1,13 @@
 // The owner's replies to advisor decisions (ADR 0120). An untagged comment by the owner's login,
 // the first after an advisor decision on the same issue, records advisor.overturned. Only ids,
-// issue numbers and times are kept: never a body or a login.
+// issue numbers and times are kept: never a body or a login. The same comments carry the
+// advisor's verdicts on evidence would-refuses, read in github-verdicts.ts.
 import type { Runner } from "../runtime/index.js";
 import { readSender } from "../sender/index.js";
 import { pages, when, type Raw } from "./github-gh.js";
 import { APPROVED_MARKER, REFUSED_MARKER } from "./github-owner-actions.js";
 import { BudgetSpent } from "./github-rate.js";
+import { verdictEvents } from "./github-verdicts.js";
 import type { EventInput } from "./schema.js";
 
 /**
@@ -104,7 +106,8 @@ function lapOf(issues: number[], after: number | undefined): number[] {
 }
 
 /**
- * The overturns recorded on each decided issue, read from its comments. Each issue is listed
+ * The overturns recorded on each decided issue, read from its comments, and the advisor's
+ * evidence verdicts the same comments carry (#2406). Each issue is listed
  * whole, not since a time, because the decision may be older than the poll's window; a listing
  * that fails returns its message, so the poll fails with its cause. The issues are read in one
  * lap, lowest number first, resuming after `after`: when the runner refuses a call because the
@@ -146,7 +149,10 @@ export async function fromOverturns(
     if (typeof comments === "string") {
       return comments;
     }
-    out.push(...overturnEvents(issue, comments, owner, ADVISOR_DECISION));
+    out.push(
+      ...overturnEvents(issue, comments, owner, ADVISOR_DECISION),
+      ...verdictEvents(comments),
+    );
     resume = issue;
   }
   return { events: out };

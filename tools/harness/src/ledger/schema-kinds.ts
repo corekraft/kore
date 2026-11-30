@@ -77,6 +77,7 @@ export const KINDS = [
   "ticket.waiting",
   "evidence.would-refuse",
   "evidence.would-pass-missing",
+  "evidence.verdict",
 ] as const;
 export type Kind = (typeof KINDS)[number];
 
@@ -114,6 +115,7 @@ export const NUMBER_KINDS: readonly Kind[] = [
   "tick.plan",
   "evidence.would-refuse",
   "evidence.would-pass-missing",
+  "evidence.verdict",
 ];
 
 /** Kinds only `ledger poll-github` writes, from GitHub's own records; `ledger record` refuses them. */
@@ -133,6 +135,7 @@ export const POLLER_KINDS: readonly Kind[] = [
   "owner.replied",
   "advisor.overturned",
   "decision.overturned",
+  "evidence.verdict",
 ];
 
 /** The kinds that link a pull request to its writer: the writer's session and agent are required on them. */
@@ -195,6 +198,7 @@ export const LABEL_KINDS: readonly Kind[] = [
   "spawn.unstamped",
   "evidence.would-refuse",
   "evidence.would-pass-missing",
+  "evidence.verdict",
 ];
 
 export {

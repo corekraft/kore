@@ -685,7 +685,7 @@ moves each domain's ADRs into `docs/domains/<domain>/decisions/`. There are
 and the harness `adr` domain, flag verdict code, `write-adr` and four agent
 definitions hard-code `docs/decisions`, so the move is expand, move, contract.
 Each move rewrites many files, so the steps form one chain of `edge:hot-file`
-links and run one at a time; a conflicting move pull request is regenerated
+links and run one batch at a time; a conflicting move pull request is regenerated
 from main by its script, never rebased by hand, and lands through
 `harness judge merge` until the merge queue exists.
 
@@ -710,12 +710,20 @@ from main by its script, never rebased by hand, and lands through
       ADR number maps to a domain or to platform (#2372, #2314); the
       move chain is filed as #2421 to #2445 (the tracer is App flags, #2421;
       Factory delivery loop goes last, #2445), and #2314 is still open.
-- [ ] **Move,** one domain at a time, by an idempotent script, after that
-      domain's charter merges: `git mv` the ADRs, rewrite every Markdown link,
-      regenerate `docs/index.md`. The tracer is the domain with the fewest
-      ADRs and links; the largest goes last. The script fails on an ADR missing
-      from the list, and a check fails on any link that no longer resolves. The move script merged (#2565, #2315);
-      the per-domain moves are #2421 to #2445, and the tracer, App flags, moved its ADR into its domain and split its terms (#2600, #2421), followed by App release pipeline (#2626, #2422).
+- [ ] **Move,** in batches of up to five domains per pull request, each domain
+      by an idempotent script (`harness adr move <slug>`), after that domain's
+      charter merges: `git mv` the ADRs, rewrite every Markdown link, regenerate
+      `docs/index.md`. A second run of the script changes nothing. The batch
+      order is the chain order, the tracer first and the largest last. The
+      script fails on an ADR missing from the list, and a check fails on any link
+      that no longer resolves. This batching is the owner's decision of
+      2026-11-30. The move script merged (#2565, #2315); the tracer, App flags,
+      moved its ADR into its domain and split its terms (#2600, #2421), followed by
+      App release pipeline (#2626, #2422). The batch of Database change safety,
+      Mesh and network security, Kore CLI and Platform releases is one pull
+      request for #2423, #2424, #2426 and #2427. The batch of Signals and
+      alerts, Name serving, Evidence and activation and Data protection and
+      recovery is one pull request for #2428, #2429, #2430 and #2431.
 - [ ] The root `GLOSSARY.md` becomes the context map's term index; domain
       terms move to their domain glossary. A term with one meaning used by
       several domains is defined once as a shared term; one with different

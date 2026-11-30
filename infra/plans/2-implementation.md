@@ -176,7 +176,7 @@ controllers.
 
 - [x] Record an architectural decision for the initial `kore` implementation
       language and packaging model
-      ([ADR 0001](../../docs/decisions/0001-kore-typescript-cli.md)).
+      ([ADR 0001](../../docs/domains/cli/decisions/0001-kore-typescript-cli.md)).
 - [x] Create the planned `apps`, `infra`, and `tools` directory structure without
       placeholder files that have no declared purpose.
 - [x] Define and validate the schemas for `infra/catalog/components.yaml`,
@@ -552,7 +552,7 @@ OPA into an identity issuer or a signature verifier.
       `kore app up` is the only owner of an application namespace: it applies the
       namespace with `istio.io/dataplane-mode: ambient`, and Helm no longer
       creates it. The Gatekeeper mesh-enrollment constraint audits the label
-      ([ADR 0025](../../docs/decisions/0025-application-namespace-ambient-enrollment.md)).
+      ([ADR 0025](../../docs/domains/mesh-security/decisions/0025-application-namespace-ambient-enrollment.md)).
       Live-verified 2026-11-08 (mesh-enrollment audit 0). _`kore app down` still
       leaves the namespace._
 - [x] Require every workload to use a dedicated Kubernetes ServiceAccount.
@@ -677,7 +677,7 @@ PostgreSQL claim backed locally by CloudNativePG.
 - [x] Define and test an explicit purge path.
 - [x] Implement a local export and restore proof before treating platform destroy as
       recoverable. `kore data export` and `kore data restore`
-      ([ADR 0029](../../docs/decisions/0029-local-export-and-restore.md)) cover the
+      ([ADR 0029](../../docs/domains/data-protection/decisions/0029-local-export-and-restore.md)) cover the
       CloudNativePG database only; export refuses while other retained volumes exist.
       Live round trip 2026-11-08, recorded in the third fresh-profile entry below.
 

@@ -3,7 +3,7 @@ import type { CommandHelp } from "../runtime/index.js";
 /** Help for `idea new`: what it records, every flag, the two shapes of idea it makes, and its exits. */
 export const createHelp: CommandHelp = {
   purpose:
-    "Creates the next numbered idea record under docs/ideas from its title, hypothesis, expected outcome, measurement and safety pattern, and adds its entry to the Ideas section of docs/index.md. With --kind harness it also records the flow report metric the idea expects to move; with --tier-change it records an edit to an agent definition's model or effort.",
+    "Creates the next numbered idea record under docs/ideas from its title, hypothesis, expected outcome, measurement and safety pattern, and adds its entry to the Ideas section of docs/index.md. With --kind harness it also records the flow report metric the idea expects to move; with --guard-metric a second metric to watch beside it, and with --tier-change an edit to an agent definition's model or effort.",
   when: "When a change is worth tracking before anyone works on it: its hypothesis, how it is measured and the safety pattern it runs under. Give --kind harness with the metric, direction and window when the flow report should judge it.",
   whenNot:
     "When the idea is already recorded: a slug that exists returns the existing record and creates no file, so read it with idea show. To mirror an idea to GitHub, use idea sync.",
@@ -32,7 +32,7 @@ export const createHelp: CommandHelp = {
     "tier-change":
       "model, effort or model,effort: the agent-definition fields a tier idea edits. It needs --kind harness, --metric metrics.tokensPerIdea and --direction down.",
     "guard-metric":
-      "The metric a tier change must not worsen: rework.sendBacksPerIdea. Required with --tier-change.",
+      "A flow report metric that must not worsen, which harness evaluate prints beside the hypothesis metric in the outcome summary; it decides nothing. Needs --kind harness and must differ from --metric. With --tier-change it is required and must be rework.sendBacksPerIdea, which the tier judgement holds the cost against.",
   },
   examples: [
     {

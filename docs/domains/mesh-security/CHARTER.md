@@ -44,7 +44,7 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   gateway's listener port is let in (the database listener's port, behind
   `database-routes`, is undecided; see Open questions). Decided by
   [ADR 0006](../../decisions/0006-istio-ambient-gateway-api.md) and kept by
-  [ADR 0081](../../decisions/0081-agentgateway-replaces-istio-ingress.md#decision),
+  [ADR 0081](../name-serving/decisions/0081-agentgateway-replaces-istio-ingress.md#decision),
   which replaced Istio as the ingress but kept ztunnel "for workload identity,
   mTLS, tenant isolation, and the peer identity OPA receives".
 - **Application namespaces enrolled in the mesh**
@@ -53,7 +53,7 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   and the `KoreMeshEnrollment` rule audits every Namespace for the label.
   Database pods opt out with `istio.io/dataplane-mode: none`, because their
   operator is not meshed. Decided by
-  [ADR 0025](../../decisions/0025-application-namespace-ambient-enrollment.md).
+  [ADR 0025](decisions/0025-application-namespace-ambient-enrollment.md).
 - **The gateway data plane enrolled in the mesh**
   (capability `gateway-mesh-enrollment`). Only the agentgateway data-plane pod
   joins the mesh, not `kore-system`, so the gateway reaches STRICT workloads
@@ -61,7 +61,7 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   `spiffe://cluster.local/ns/kore-system/sa/kore-gateway`. A second
   PeerAuthentication keeps the pod STRICT except on its listener port, which is
   PERMISSIVE for the load balancer's plaintext connection. Decided by
-  [ADR 0081](../../decisions/0081-agentgateway-replaces-istio-ingress.md)'s
+  [ADR 0081](../name-serving/decisions/0081-agentgateway-replaces-istio-ingress.md)'s
   addendum of 2026-11-15, behind the `agentgateway-mesh-enrollment` flag.
 
 ## Built, not yet offered
@@ -83,7 +83,7 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   security does not offer it today: `kore-system`, `kore-registry`,
   `observability` and `opa-system` stay exempt from `KoreMeshEnrollment`
   until each is enrolled deliberately with live evidence
-  ([ADR 0025](../../decisions/0025-application-namespace-ambient-enrollment.md#decision)).
+  ([ADR 0025](decisions/0025-application-namespace-ambient-enrollment.md#decision)).
   Each would come as a filed capability request.
 - **Waypoint proxies, or layer-7 policy inside the mesh.** Mesh and network
   security does not offer it today; it would come as a filed capability
@@ -96,7 +96,7 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
 - **A second mesh, or replacing ztunnel.** Mesh and network security does not
   offer it today. Replacing the mesh is a separate idea, raised only with
   evidence
-  ([ADR 0081](../../decisions/0081-agentgateway-replaces-istio-ingress.md#decision)).
+  ([ADR 0081](../name-serving/decisions/0081-agentgateway-replaces-istio-ingress.md#decision)).
 
 ## Next to other domains
 
@@ -136,12 +136,12 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
 - **One owner for the enrollment label.** Each application namespace is created
   and labelled by one owner, idempotently, and no Helm release passes
   `--create-namespace`
-  ([ADR 0025](../../decisions/0025-application-namespace-ambient-enrollment.md#decision);
+  ([ADR 0025](decisions/0025-application-namespace-ambient-enrollment.md#decision);
   [AGENTS.md](../../../AGENTS.md#platform), One owner per resource).
 - **STRICT by default.** Workload-to-workload traffic stays STRICT mutual TLS,
   and the enrolled gateway pod stays STRICT except on its listener port, which
   is PERMISSIVE
-  ([ADR 0081](../../decisions/0081-agentgateway-replaces-istio-ingress.md)
+  ([ADR 0081](../name-serving/decisions/0081-agentgateway-replaces-istio-ingress.md)
   addendum of 2026-11-15: "stays STRICT and sets `PERMISSIVE` for the listener
   port only"). The database listener's port is the one exception the chart
   renders today, and no accepted ADR decides it yet (see Open questions).
@@ -153,7 +153,7 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   provider-neutral).
 - **Enrollment is audited before it is enforced.** `KoreMeshEnrollment` stays
   in `dryrun` until promotion follows recorded zero-violation evidence
-  ([ADR 0025](../../decisions/0025-application-namespace-ambient-enrollment.md#decision),
+  ([ADR 0025](decisions/0025-application-namespace-ambient-enrollment.md#decision),
   [ADR 0017](../../decisions/0017-gatekeeper-policy-families-audit-first.md);
   [AGENTS.md](../../../AGENTS.md#platform), Audit before enforce).
 - **A change to the mesh ships dark and turns on from proof.** A change to
@@ -216,7 +216,7 @@ are filed as requests against this domain:
   `mesh-policy.yaml` also sets the database listener's port to PERMISSIVE on
   the gateway pod, and admits it in `gateway-allow-https` (PR #1477). ADR 0081's
   addendum names the listener port only, and
-  [ADR 0136](../../decisions/0136-the-shared-gateway-serves-database-routes-on-a-loopback-5432-passthrough-listener-behind-database-routes.md),
+  [ADR 0136](../name-serving/decisions/0136-the-shared-gateway-serves-database-routes-on-a-loopback-5432-passthrough-listener-behind-database-routes.md),
   Name serving's decision for the database listener, is `proposed` and does not
   name the mesh port. When ADR 0136 is decided, it should state this port, or a
   refinement of ADR 0081 should.
@@ -225,6 +225,6 @@ are filed as requests against this domain:
 
 This domain's ADRs, from
 [`docs/decisions/classification.yaml`](../../decisions/classification.yaml):
-[ADR 0025](../../decisions/0025-application-namespace-ambient-enrollment.md)
+[ADR 0025](decisions/0025-application-namespace-ambient-enrollment.md)
 (`accepted`). It moves into `decisions/` here with #2424. ADR 0006, which
 binds four domains, stays platform-wide; ADR 0081 is Name serving's.

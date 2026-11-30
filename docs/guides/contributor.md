@@ -270,12 +270,12 @@ Dark launch means on only in `local`.
    `node skills/bin/harness.mjs outcome record`, with the idea, the verification kind, the live-run source, the result, the flag, its environment, the evidence and a summary (`harness outcome record --help` names each option).
    When the owner has waived the live run in a GitHub comment, record the waiver
    instead, with the owner-waiver source and the comment as evidence (verification
-   only, [ADR 0127](../decisions/0127-an-owner-waiver-recorded-in-an-outcome-counts-as-proof-for-a-flag.md));
+   only, [ADR 0127](../domains/evidence-activation/decisions/0127-an-owner-waiver-recorded-in-an-outcome-counts-as-proof-for-a-flag.md));
    a waiver never stands in for the live run a cluster-facing
    `no-behaviour-change` needs before merge, and a production environment such
    as vps does not accept one ([ADR 0147](../decisions/0147-vps-v1-is-every-applicable-flag-proven-live-one-per-run-from-release-locks.md)): only a live run turns a flag on there.
    A proof that ran on a main chart lock also names the main lock and each
-   handed-over chart with its version and digest, copied from that lock (`harness outcome record --help` gives the form; [ADR 0138](../decisions/0138-publish-signed-configuration-charts-from-main-for-local-proofs.md)).
+   handed-over chart with its version and digest, copied from that lock (`harness outcome record --help` gives the form; [ADR 0138](../domains/platform-releases/decisions/0138-publish-signed-configuration-charts-from-main-for-local-proofs.md)).
 3. `node skills/bin/harness.mjs flag activate <name>` for one environment, which `harness flag activate --help` names, edits
    the overlay only when that confirmed outcome exists, and records a
    `flag.activated` ledger event. Without proof it refuses and changes nothing.
@@ -294,7 +294,7 @@ Dark launch means on only in `local`.
    (`node skills/bin/harness.mjs flag retire <name>`, which `harness flag retire --help`
    names): the command refuses until then, removes the flag from the overlays and the
    manifest, records a `flag.retired` event, and prints each reference to delete
-   ([ADR 0149](../decisions/0149-a-feature-flag-retires-after-it-soaks-on-in-every-environment-it-applies-to.md)).
+   ([ADR 0149](../domains/evidence-activation/decisions/0149-a-feature-flag-retires-after-it-soaks-on-in-every-environment-it-applies-to.md)).
 
 ## Evaluating a harness idea
 
@@ -359,7 +359,7 @@ than the scan counted, it is `insufficient`. The terminal reading of both is `in
 terminal reads and no raw terminal sends, and the ledger records no terminal read. Merged-change figures, tokens and the other figures are not split. A
 terminal's finish is noticed almost at once and its stall is a blocked or error event, so compare each source
 with its own history. The `terminal` key is not a hypothesis metric until an idea names one. Report version 41
-added `terminal`.
+added `terminal`, and version 42 `evidenceAudit`.
 
 `tierShares` in the JSON form (report version 9) gives, per role, the launches by
 `tierSource`, with launches from before it was recorded as their own `unknown`
@@ -1120,6 +1120,8 @@ its gate and is never routed. It is refused while the `decision-advisor` flag is
 
 `decision post brief` (`harness decision post brief --help` gives its form) files a decision brief read from stdin as a `shape:decision` issue, titled `Decision:` and the question. The brief parser checks it first: an incomplete brief is refused, naming each missing field, with nothing filed. The sender line and the writer marker that names the model are read from the spawn environment (`KORE_ROLE`, `KORE_AGENT` and `KORE_MODEL`, which `session exec` stamps), never from the text. It records `decision.brief-posted` with the issue number, the category and the writer's role, session and model ([ADR 0191](../decisions/0191-product-scope-and-architecture-reach-the-owner-as-researched-challenged-briefs.md)).
 
+`decision two-way-digest --since <date> [--json]` (`harness decision two-way-digest --help` gives its form) lists, from 00:00 UTC of that day, every two-way decision that defaulted (a `decision.defaulted` event that was not an audit-mode would-default) and every pull request merged without the owner's approval. An approval is an `APPROVED` review by the owner's login, or a bare `approve` comment by it, both before the merge; a comment that carries a sender line never counts. Each line shows its pattern (the pull request's declared safety pattern, or `two-way` for a default), its product, and its evidence, which is none recorded until the digest links evidence. An overturn or a revert is marked on its line. The digest is read-only and writes nothing. A window whose merged pull requests or whose commits on main reach what one listing reads (1000 each) is refused rather than cut short; pass a later `--since`. It is the plan 18 two-way digest (#2261), rendered by the renderer that #2250 merged.
+
 `decision post verdict --issue <n>` (`harness decision post verdict --help` gives its form) posts a challenger's verdict on brief `<n>`, read from stdin, as a comment on that issue under the sender line and the challenger's recorded model. The stdin carries the route (`two-way` or `one-way`), the four two-way-door tests as checkboxes (all ticked for a two-way route), the strongest counter-argument and the escalation (`yes` or `no`). `--outside-product` records that the challenger tested the brief from outside the product. The verdict carries the brief's digest. It is refused, with nothing posted, when the brief carries no writer marker, when the verdict's model equals the brief's, when the verdict comes from the brief author's session, or when the sender is not a challenger. It records `decision.verdict` with the door, the two flags and the challenger's role, session and model. It reads the `decision-two-way-check` flag from the local overlay first, and refuses, with nothing posted, when that overlay is malformed. With the flag off, which is the default, the verdict is posted and recorded as above: no route is checked, no comment on the issue is read, nothing is resumed, and `--json` prints the number and URL. With it on, `decision.verdict` also names the brief's digest, and once the verdict is on record the brief's route is checked against the verdicts on record and `decision.route-checked` records the check's door beside the challenger's, under the challenger's session and the digest; the check is an audit and changes no route. Rerunning the same verdict (the same session, brief digest and text) with the flag on posts nothing: it records only the `decision.verdict` or `decision.route-checked` event a failed run left out, prints that the verdict was already posted, and `--json` adds `"reused": true`. A different verdict from the same session on the same digest is refused.
 
 `harness status` lists the open reserved questions after the idea counts, blocking
@@ -1469,6 +1471,14 @@ guard-metric: rework.sendBacksPerIdea
 cost metric other than tokens per idea falling, a guard other than judge
 send-backs, and a `tier-change` field beyond `model` or `effort`.
 
+Any other harness idea may declare a `guard-metric` too (#2406): a flow report
+metric, other than its hypothesis metric, that must not worsen. `harness
+evaluate` measures it over the same windows and prints its figures after the
+hypothesis metric's in the outcome summary; the hypothesis metric alone decides
+the result. `kb-check` refuses a guard on an idea that is not `kind: harness`,
+one that is not a flow report metric, and one that is the hypothesis metric. An
+idea with no `guard-metric` reads and evaluates as before.
+
 `harness approve` classes a tier idea as reversible only when the declared
 change is a frontmatter edit of `model` or `effort` and send-backs have a
 trailing average to compare against; a change touching anything else is left
@@ -1563,6 +1573,20 @@ verdict that passes with the evidence missing is also an
 `evidence.would-pass-missing` event; a rerun at the same head writes neither
 again. A failed evidence read is an `evidence-unreadable` reason, never an
 error that stops the judge. `pr check` shows the same findings as audit items.
+
+The advisor judges each would-refuse real or false with `harness decision make`
+under the `evidence-verdict` category: the question names the pull request and
+head of one `evidence.would-refuse` event, and the decision starts with `REAL:`
+or `FALSE:`. `ledger poll-github` reads those comments on each decided issue and
+records an `evidence.verdict` event with the pull request, the head and `real` or
+`false`, never the text (#2406). `evidenceAudit` in the flow report's JSON form,
+and one line of its text, gives the would-refuse events in the range,
+`falseRefusals` and `realRefusals` among them, and `unjudged`: a would-refuse is
+paired with the latest verdict on the same pull request and head (an
+abbreviated head matches), and one with no verdict is unjudged, never false.
+`wouldPassMissing` counts the `evidence.would-pass-missing` events in the range.
+They are judge-evidence's primary metric, `evidenceAudit.falseRefusals`, and its
+guard metric, `evidenceAudit.wouldPassMissing`.
 
 ## Guard replay
 

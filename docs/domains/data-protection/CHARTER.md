@@ -61,7 +61,7 @@ Decided by accepted ADRs and working in local, each with its capability id:
   to the gitignored `.kore/exports/<environment>/`. The manifest is the proof:
   `cluster destroy` accepts an unreachable profile only when an export still
   matches its manifest
-  ([ADR 0029](../../decisions/0029-local-export-and-restore.md#decision)).
+  ([ADR 0029](decisions/0029-local-export-and-restore.md#decision)).
 - **A restore into a fresh profile** (`fresh-profile-restore`).
   `kore data restore` checks the digest, lets `age` read the identity, loads
   the dump in one transaction, and refuses a database that holds tables unless
@@ -70,21 +70,21 @@ Decided by accepted ADRs and working in local, each with its capability id:
   Retained claims, labelled volume claims and every `kore-retained` volume,
   including a `Released` one whose claim is gone, block `cluster destroy` and
   are reported by `app down`. A list that cannot be read refuses
-  ([ADR 0061](../../decisions/0061-retained-volumes-are-discovered-by-storage-class.md#decision)).
+  ([ADR 0061](decisions/0061-retained-volumes-are-discovered-by-storage-class.md#decision)).
 - **A recovery objective for every stateful component**
   (`recovery-objectives`). `infra/catalog/recovery.yaml` declares each kind of
   data's protection, schedule, recovery point, recovery time and restore test;
   validation refuses a stateful component with none, and `kore ops recovery`
   checks the file read-only
-  ([ADR 0070](../../decisions/0070-recovery-objectives-and-offline-ops-checks.md#decision)).
+  ([ADR 0070](decisions/0070-recovery-objectives-and-offline-ops-checks.md#decision)).
 - **A backup freshness row** (`backup-freshness-row`). `kore platform status`
   reports an export older than the recovery point as `degraded` and names the
   command that fixes it. The row is audit-only: it never changes the exit code
   or the admission gate
-  ([ADR 0074](../../decisions/0074-backup-freshness-row.md#decision)).
+  ([ADR 0074](decisions/0074-backup-freshness-row.md#decision)).
 
 Decided in
-[ADR 0155](../../decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md),
+[ADR 0155](decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md),
 which is still `proposed`, so none of these is a capability yet: a capability
 enters `CAPABILITIES.md` only once it is decided (ADR 0193, Refinements of
 2026-11-29). #2568 asks for the decision. Much of it is built behind
@@ -143,15 +143,15 @@ export is not a restorable backup; it counts for no gate (ADR 0155, Commands).
 - **Backups of volumes that are not databases.** Not offered today; each kind
   would come as a filed capability request. A retained volume the dump cannot
   cover makes the export refuse, and destroying it stays behind `--purge-data`
-  ([ADR 0029](../../decisions/0029-local-export-and-restore.md#consequences)).
+  ([ADR 0029](decisions/0029-local-export-and-restore.md#consequences)).
   Velero stays a paused watch item (#1231).
 - **A local backup schedule.** Not offered today; it would come as a filed
   capability request. The local schedule is an objective an operator keeps by
   running `kore data export`, not a cron
-  ([ADR 0074](../../decisions/0074-backup-freshness-row.md#decision)).
+  ([ADR 0074](decisions/0074-backup-freshness-row.md#decision)).
 - **Restoring across PostgreSQL major versions.** Not offered today; it would
   come as a filed capability request. A plain dump restores to the same major
-  line ([ADR 0029](../../decisions/0029-local-export-and-restore.md#consequences)),
+  line ([ADR 0029](decisions/0029-local-export-and-restore.md#consequences)),
   and a restore from the target refuses a mismatched major before it
   decrypts.
 - **Backups of cluster state or images.** Not offered today. The k3s datastore
@@ -217,14 +217,14 @@ export is not a restorable backup; it counts for no gate (ADR 0155, Commands).
   before anything is written; only ciphertext and its manifest reach a disk
   ([AGENTS.md](../../../AGENTS.md#platform), Secrets never touch disk or git in
   plaintext;
-  [ADR 0029](../../decisions/0029-local-export-and-restore.md#decision)).
+  [ADR 0029](decisions/0029-local-export-and-restore.md#decision)).
 - **Kore never reads a key.** A restore hands `age` the identity file, and
   `age` reads it
-  ([ADR 0029](../../decisions/0029-local-export-and-restore.md#decision),
+  ([ADR 0029](decisions/0029-local-export-and-restore.md#decision),
   Restore never reads keys).
 - **A manifest proves a backup.** An export counts only while its artifact
   still matches the manifest's digest; a bare checksum file never counts
-  ([ADR 0029](../../decisions/0029-local-export-and-restore.md#decision)).
+  ([ADR 0029](decisions/0029-local-export-and-restore.md#decision)).
 - **Overwriting data takes a second opt-in.** A restore over a database that
   holds tables needs `--overwrite-data --yes`
   ([AGENTS.md](../../../AGENTS.md#safety), Destruction requires consent, data
@@ -233,18 +233,18 @@ export is not a restorable backup; it counts for no gate (ADR 0155, Commands).
 - **Unknown is never "no data".** A retained list that cannot be read refuses,
   and an export refuses while a retained volume exists that it cannot cover
   ([AGENTS.md](../../../AGENTS.md#platform), Fail closed;
-  [ADR 0061](../../decisions/0061-retained-volumes-are-discovered-by-storage-class.md#decision)).
+  [ADR 0061](decisions/0061-retained-volumes-are-discovered-by-storage-class.md#decision)).
 - **Checked before any cluster.** A missing or placeholder recipient and a
   stateful component with no recovery objective are refused before any
   cluster contact
   ([AGENTS.md](../../../AGENTS.md#safety), Validate before touching a cluster;
-  [ADR 0070](../../decisions/0070-recovery-objectives-and-offline-ops-checks.md#decision)).
+  [ADR 0070](decisions/0070-recovery-objectives-and-offline-ops-checks.md#decision)).
 - **Reporting is read-only and gates nothing.** The freshness row reads
   manifest metadata and `kubectl get` only, never decrypts, and changes neither
   the exit code nor the admission gate
   ([AGENTS.md](../../../AGENTS.md#safety), Read-only by default, explicit to
   mutate;
-  [ADR 0074](../../decisions/0074-backup-freshness-row.md#decision)).
+  [ADR 0074](decisions/0074-backup-freshness-row.md#decision)).
 - **Every mutation names its environment.** Export and restore take
   `--environment` and run against its configured context, never the current
   one ([AGENTS.md](../../../AGENTS.md#safety), Read-only by default, explicit
@@ -252,17 +252,17 @@ export is not a restorable backup; it counts for no gate (ADR 0155, Commands).
 - **Upstream tools do the work.** `pg_dump`, `psql` and `age` run through the
   one injectable runner; kore streams between them
   ([AGENTS.md](../../../AGENTS.md#code), Side effects behind an interface;
-  [ADR 0029](../../decisions/0029-local-export-and-restore.md#decision)).
+  [ADR 0029](decisions/0029-local-export-and-restore.md#decision)).
 - **One owner for the recipients.** The recipients come from `.sops.yaml`
   alone ([AGENTS.md](../../../AGENTS.md#platform), One owner per resource;
-  [ADR 0029](../../decisions/0029-local-export-and-restore.md#decision)).
+  [ADR 0029](decisions/0029-local-export-and-restore.md#decision)).
 - **What runs a backup is what was verified.** The backup image runs by signed
   digest, never by tag
   ([AGENTS.md](../../../AGENTS.md#platform), Deploy what was verified).
 - **A restore is proven live, when asked.** The restore spec is a
   `*.live.spec.ts` that touches a cluster only when requested
   ([AGENTS.md](../../../AGENTS.md#testing), Live tests are opt-in;
-  [ADR 0070](../../decisions/0070-recovery-objectives-and-offline-ops-checks.md#decision)).
+  [ADR 0070](decisions/0070-recovery-objectives-and-offline-ops-checks.md#decision)).
 - **Dark until proven.** The vps backup jobs ship behind `database-backups`
   and `openbao-snapshots`, off in every overlay; each turns on only through
   `harness flag activate` after a recorded live-run outcome
@@ -348,10 +348,10 @@ flag-on.
 
 This domain's ADRs, from
 [`docs/decisions/classification.yaml`](../../decisions/classification.yaml):
-[ADR 0029](../../decisions/0029-local-export-and-restore.md),
-[ADR 0061](../../decisions/0061-retained-volumes-are-discovered-by-storage-class.md),
-[ADR 0070](../../decisions/0070-recovery-objectives-and-offline-ops-checks.md)
-and [ADR 0074](../../decisions/0074-backup-freshness-row.md) (`accepted`), and
-[ADR 0155](../../decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md)
+[ADR 0029](decisions/0029-local-export-and-restore.md),
+[ADR 0061](decisions/0061-retained-volumes-are-discovered-by-storage-class.md),
+[ADR 0070](decisions/0070-recovery-objectives-and-offline-ops-checks.md)
+and [ADR 0074](decisions/0074-backup-freshness-row.md) (`accepted`), and
+[ADR 0155](decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md)
 (`proposed`). ADR 0156, the rebuild under a recovery hold, binds this domain
 but stays platform-wide. They move into `decisions/` here with #2431.

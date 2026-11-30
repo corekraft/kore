@@ -45,9 +45,12 @@ export const SIGNED_SEND_LINE =
 
 /**
  * The roles that get no plan session brief: their orchestrator-only steps are
- * not theirs (idea 0014). Every other agent type, and a missing one, gets it.
+ * not theirs (idea 0014). Every other agent type, and a missing one, gets it,
+ * the factory orchestrator included, whose steps they are (idea 0090).
  */
-const NO_PLAN_BRIEF = new Set<string>(GUARD_ROLES);
+const NO_PLAN_BRIEF = new Set<string>(
+  GUARD_ROLES.filter((role) => role !== "orchestrator"),
+);
 
 /** One line of an operation journal; only the fields the brief reads. */
 export interface JournalEntry {

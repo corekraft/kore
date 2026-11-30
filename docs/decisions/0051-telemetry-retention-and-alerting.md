@@ -18,7 +18,7 @@ This ADR covers the Then part only: tenant alert routing and per-tenant
 retention overrides need the tenancy model
 ([ADR 0050](0050-tenant-telemetry-isolation.md)). Default dashboards,
 notify-only alerts, default retention and platform alerts, in Next, are
-[ADR 0114](0114-give-the-platform-organization-default-dashboards-notify-only-alerts-and-default-retention.md).
+[ADR 0114](../domains/signals-alerts/decisions/0114-give-the-platform-organization-default-dashboards-notify-only-alerts-and-default-retention.md).
 
 Each organization should get default dashboards and alerts, retention set per
 tenant, and telemetry volume counted toward usage. Loki and Tempo support
@@ -42,4 +42,4 @@ everything. Each tenant has its own Grafana
   and Tempo limits.
 - Alert rules for tenants and for the platform live in two places by design;
   the platform rules stay in the observability configuration chart
-  ([ADR 0114](0114-give-the-platform-organization-default-dashboards-notify-only-alerts-and-default-retention.md)).
+  ([ADR 0114](../domains/signals-alerts/decisions/0114-give-the-platform-organization-default-dashboards-notify-only-alerts-and-default-retention.md)).

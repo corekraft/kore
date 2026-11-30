@@ -568,6 +568,25 @@ these is a recommended merge.
 - **Candidate:** an image digest built and signed but not yet deployed
   (Images and App release pipeline); the ruleset that audit rules sync into
   before promotion (Factory delivery loop, ADR 0090).
+- **Flag:** a command-line option such as `--json` (Kore CLI, _command-line
+  flag_); a feature, environment or harness flag everywhere else
+  ([shared terms](#shared-terms)).
+- **Lock:** the environment lock a mutation holds (Kore CLI, _environment
+  lock_); a file of pinned versions or digests (Platform releases, _chart
+  lock_, _main chart lock_, _release chart lock_; Images, _release lock_).
+- **Enrollment:** putting a namespace or pod in the ambient mesh with its label
+  (Mesh and network security, _mesh enrollment_); Images' inclusion label for
+  Policy Controller image admission (ADR 0056), which is not mesh enrollment.
+- **Freshness:** whether old proof still fits a candidate (Evidence and
+  activation, _evidence freshness_); a backup's last-success record (Data
+  protection and recovery, _freshness record_).
+- **Identity:** a workload's SPIFFE identity on a mutual TLS connection (Mesh
+  and network security, _peer identity_); an age key that decrypts only the
+  canary database's backups (Data protection and recovery, _drill-only
+  identity_).
+- **Manifest:** the record beside an export or a backup (Data protection and
+  recovery, _manifest_); the flag manifest (shared) and an app's `flags.yaml`
+  (App flags, _app flags manifest_); and a rendered Kubernetes manifest.
 
 ## What reaches the owner from this map
 

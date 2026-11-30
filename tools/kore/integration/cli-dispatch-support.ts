@@ -181,6 +181,8 @@ export const platformModule = () => ({
   ),
   composeGoldenPathDelivery: vi.fn(async (given: unknown) => given),
   composeSuborgDelivery: vi.fn(async (given: unknown) => given),
+  // platform up and platform render compose through this; it passes the repository through, as the three above do.
+  composePlatformDelivery: vi.fn(async (given: unknown) => given),
 });
 
 export const securityModule = () => ({

@@ -1,7 +1,7 @@
 // The judge-evidence ledger kinds (ADR 0195, #2206): a would-refuse and a would-pass with evidence
 // missing, each naming the pull request, its head commit and the reason.
 import { describe, expect, it } from "vitest";
-import { KINDS, parseEvent } from "./schema.js";
+import { KINDS, POLLER_KINDS, parseEvent } from "./schema.js";
 
 const HEAD = "0123456789abcdef0123456789abcdef01234567";
 const refuse = {
@@ -16,6 +16,13 @@ const missing = {
   ...refuse,
   kind: "evidence.would-pass-missing",
   label: "evidence-missing",
+};
+
+const verdict = {
+  ...refuse,
+  kind: "evidence.verdict",
+  head: "995ea18e",
+  label: "false",
 };
 
 const fieldOf = (input: unknown): string => {
@@ -69,4 +76,22 @@ describe("ledger event schema, the judge-evidence kinds", () => {
       }),
     ).toBe("head");
   });
+});
+
+describe("ledger event schema, the advisor's verdict on a would-refuse (#2406)", () => {
+  it("is a kind only the poller writes, read from the advisor's decision comment", () => {
+    expect(KINDS).toContain("evidence.verdict");
+    expect(POLLER_KINDS).toContain("evidence.verdict");
+  });
+
+  it("accepts a verdict naming the PR, the head the question names and real or false", () => {
+    expect(parseEvent(verdict, "input")).toEqual({ ok: true, event: verdict });
+  });
+
+  it.each(["number", "head", "label"])(
+    "refuses a verdict with no %s, since it is paired with a would-refuse by PR and head",
+    (field) => {
+      expect(fieldOf({ ...verdict, [field]: undefined })).toBe(field);
+    },
+  );
 });
