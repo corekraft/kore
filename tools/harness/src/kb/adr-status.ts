@@ -1,4 +1,4 @@
-// The ADR lookup behind the vision check: status and replacement by ADR number, in the folder its classification gives.
+// The ADR lookup behind the vision check: status and replacement by ADR number, matching tracked ADR files by number in either decision folder.
 // Docs: infra/plans/4-knowledge.md#step-3-knowledge-health-check
 
 import { ADR } from "./adr-pattern.js";
