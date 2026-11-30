@@ -736,10 +736,14 @@ these is a recommended merge.
 - **Freshness:** whether old proof still fits a candidate (Evidence and
   activation, _evidence freshness_); a backup's last-success record (Data
   protection and recovery, _freshness record_).
+- **Group:** the label `group=<name>` that `session spawn` sets on a session
+  started as part of a pair (the root glossary's _group_); a realm group that
+  mirrors one organization in Keycloak (Identity and access, _realm group_).
 - **Identity:** a workload's SPIFFE identity on a mutual TLS connection (Mesh
   and network security, _peer identity_); an age key that decrypts only the
   canary database's backups (Data protection and recovery, _drill-only
-  identity_).
+  identity_); a workload's principal, the SPIFFE identity an Istio policy
+  names (Identity and access, _principal_).
 - **Manifest:** the record beside an export or a backup (Data protection and
   recovery, _manifest_); the flag manifest (shared) and an app's `flags.yaml`
   (App flags, _app flags manifest_); and a rendered Kubernetes manifest.

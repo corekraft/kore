@@ -3,8 +3,8 @@
 Two policy systems act on a cluster: Gatekeeper constraints
 ([ADR 0017](../domains/policy/decisions/0017-gatekeeper-policy-families-audit-first.md)) and the
 OPA authorizer bundle behind Istio
-([ADR 0014](../decisions/0014-native-identity-before-opa.md),
-[ADR 0018](../decisions/0018-opa-bundle-chart-single-source.md)); image
+([ADR 0014](../domains/identity/decisions/0014-native-identity-before-opa.md),
+[ADR 0018](../domains/identity/decisions/0018-opa-bundle-chart-single-source.md)); image
 admission is a third, owned by Sigstore Policy Controller
 ([ADR 0032](../decisions/0032-application-namespace-image-admission.md)).
 Commands are written as `kore ...` (see the [operator guide](../guides/operator.md)).

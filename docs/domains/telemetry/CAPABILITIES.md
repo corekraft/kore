@@ -65,7 +65,7 @@ and never to a backend. The Collector enriches them and exports metrics to
 Prometheus, logs to Loki and traces to Tempo.
 
 - **Decided by**
-  [ADR 0010](../../decisions/0010-opentelemetry-collector-ingestion.md#decision)
+  [ADR 0010](decisions/0010-opentelemetry-collector-ingestion.md#decision)
   (accepted): "Applications send OTLP logs, metrics, and traces only to the
   OpenTelemetry Collector, never directly to a backend".
 - **Flag:** none. No flag in `infra/catalog/flags.yaml` names the in-cluster
@@ -84,7 +84,7 @@ runs the file and kubelet collection and forwards over OTLP. One local chart own
 the rules and the dashboards, and metric attributes pass an allowlist.
 
 - **Decided by**
-  [ADR 0019](../../decisions/0019-telemetry-pipeline-wiring.md#decision)
+  [ADR 0019](decisions/0019-telemetry-pipeline-wiring.md#decision)
   (accepted): "One owner per file", "Two Collectors, separate pipelines", and
   "Cardinality".
 - **Flag:** none. No flag in `infra/catalog/flags.yaml` names the pipeline.
@@ -103,7 +103,7 @@ source and destination principal, and a dashboard shows them. Tempo links a trac
 to its Loki logs filtered by trace id.
 
 - **Decided by**
-  [ADR 0062](../../decisions/0062-telemetry-proofs-and-mesh-identity.md#decision)
+  [ADR 0062](decisions/0062-telemetry-proofs-and-mesh-identity.md#decision)
   (accepted): "Mesh identity is the one non-OTLP metric source", and "Correlation
   is a datasource link".
 - **Flag:** none. The series ride the chart's default pod scrape, which no flag in
@@ -121,7 +121,7 @@ through the shared Gateway. No host caller starts a port-forward to the Collecto
 and with `otlp-route` off the send is refused, naming the flag.
 
 - **Decided by**
-  [ADR 0146](../../decisions/0146-the-otlp-port-forward-is-retired-host-telemetry-is-sent-by-name.md#decision)
+  [ADR 0146](decisions/0146-the-otlp-port-forward-is-retired-host-telemetry-is-sent-by-name.md#decision)
   (accepted): "Host senders post by name", and "With `otlp-route` off, the send is
   refused". It refines ADR 0062 and ADR 0140.
 - **Flag:** `otlp-route`, declared in `infra/catalog/flags.yaml`. The manifest
@@ -143,15 +143,15 @@ accepted ADR or a closed decision item decides it (ADR 0193, Refinements of
 2026-11-29).
 
 - **Per-tenant telemetry, retention and alerting**
-  ([ADR 0050](../../decisions/0050-tenant-telemetry-isolation.md) and
-  [ADR 0051](../../decisions/0051-telemetry-retention-and-alerting.md), both
+  ([ADR 0050](decisions/0050-tenant-telemetry-isolation.md) and
+  [ADR 0051](decisions/0051-telemetry-retention-and-alerting.md), both
   `proposed`).
 - **Usage metering with OpenCost**
-  ([ADR 0052](../../decisions/0052-usage-metering-with-opencost.md), `proposed`).
+  ([ADR 0052](decisions/0052-usage-metering-with-opencost.md), `proposed`).
 - **The unsampled forensic archive**
-  ([ADR 0053](../../decisions/0053-forensic-telemetry-archive.md), `proposed`).
+  ([ADR 0053](decisions/0053-forensic-telemetry-archive.md), `proposed`).
 - **The HTTPS route to the standard receiver**
-  ([ADR 0140](../../decisions/0140-otlp-is-routed-by-name-to-the-standard-collector-receiver-behind-otlp-route.md),
+  ([ADR 0140](decisions/0140-otlp-is-routed-by-name-to-the-standard-collector-receiver-behind-otlp-route.md),
   `proposed`). It is the mechanism under the host-send capability, and its
   acceptance is an open question in the charter.
 - **The OBI items** (#1134 to #1137, paused): the OBI facts and ADR, a pinned
