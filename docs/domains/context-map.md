@@ -546,7 +546,9 @@ these is a recommended merge.
 - **Soak:** the time a release stays active before a contract step may follow
   (Platform releases, _soak_); the time a flag stays on everywhere before it
   may retire (Evidence and activation, _flag soak_); the time a rollout must
-  hold its criteria (App flags and App release pipeline, _soak window_).
+  hold its criteria (App flags, _soak window_); the time a last-used release
+  must have run before a contract release (Database change safety, _soak
+  window_).
 - **Rollout:** how an app flag is exposed, with its criteria (App flags,
   _rollout_); a run that brings an environment to a release (Platform releases,
   _rollout run_).

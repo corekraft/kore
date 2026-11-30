@@ -9,7 +9,7 @@ last-verified: 2026-11-20
 
 Source: [#1485](https://github.com/corekraft/kore/issues/1485), decisions 6 and 15 of the owner interview record [#1478](https://github.com/corekraft/kore/issues/1478), and the owner's answers on #1485 (2026-11-20)
 
-Refines: [ADR 0077](0077-live-proof-gates-activation-not-merge.md) (flags are an overlay `features:` map; no runtime flag service)
+Refines: [ADR 0077](../../../decisions/0077-live-proof-gates-activation-not-merge.md) (flags are an overlay `features:` map; no runtime flag service)
 
 ## Context
 

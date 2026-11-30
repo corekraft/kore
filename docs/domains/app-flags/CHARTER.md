@@ -34,7 +34,7 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   [ADR 0077](../../decisions/0077-live-proof-gates-activation-not-merge.md#refinement-2026-11-23-an-app-flag-is-proven-by-platform-evidence)'s
   refinement of 2026-11-23; the details (the path, the 30-second re-read, no
   `subPath`) are in
-  [ADR 0169](../../decisions/0169-an-app-declares-its-flags-and-the-platform-holds-their-state.md),
+  [ADR 0169](decisions/0169-an-app-declares-its-flags-and-the-platform-holds-their-state.md),
   which is still `proposed`. It is built by #1571 with the two requests below,
   behind the `app-delivery` flag.
 - **The flags manifest an app declares.** The parser for an app's `flags.yaml`
@@ -153,5 +153,5 @@ and Ship an app from push to flag-on.
 
 This domain's ADRs, from
 [`docs/decisions/classification.yaml`](../../decisions/classification.yaml):
-[ADR 0169](../../decisions/0169-an-app-declares-its-flags-and-the-platform-holds-their-state.md)
+[ADR 0169](decisions/0169-an-app-declares-its-flags-and-the-platform-holds-their-state.md)
 (`proposed`). It moves into `decisions/` here with #2421.
