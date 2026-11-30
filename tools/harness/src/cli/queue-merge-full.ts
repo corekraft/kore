@@ -1,7 +1,7 @@
-// The full suites for a landing (#2238): before `queue merge` lands a pull request, it dispatches
-// full.yml's full job on the head the plan read, and waits for that run. The landing is refused
-// unless a run of its own, for that head, has settled with its full job green. Every call goes
-// through gh and the injected clock; nothing here merges.
+// The full suites for a landing (#2238): before `queue merge` lands a pull request, it waits on the
+// full.yml run already made for the head the plan read, or dispatches one, and waits for that run.
+// The landing is refused unless a run for that head has settled with its full job green. Every call
+// goes through gh and the injected clock; nothing here merges.
 import { FULL_JOB, FULL_WORKFLOW } from "../judge/index.js";
 import type { WriteResult } from "../queue/index.js";
 import type { CommandContext } from "../runtime/index.js";
@@ -208,6 +208,37 @@ async function settledView(
   );
 }
 
+/** Whether a settled run for the head has its full job green; a red or missing one is never reused. */
+function greenOn(view: RunView, head: string): boolean {
+  return (
+    view.status === "completed" &&
+    view.headSha === head &&
+    view.jobs.some(
+      (job) => job.name === FULL_JOB && job.conclusion === "success",
+    )
+  );
+}
+
+/**
+ * The newest run of this head that a landing may wait on instead of dispatching again: one still
+ * going, or one already green on the head. A red run is never reused, so a rerun gets a fresh run.
+ */
+async function reusableRun(
+  scope: FullScope,
+  runs: readonly RunRow[],
+  head: string,
+): Promise<RunRow | undefined> {
+  for (const run of runs) {
+    if (run.headSha === head) {
+      const view = await viewOf(scope, run.id);
+      if (view.status !== "completed" || greenOn(view, head)) {
+        return run;
+      }
+    }
+  }
+  return undefined;
+}
+
 /** The verdict on a settled run: its head must be the planned head, and its full job must have succeeded. */
 function verdictOf(view: RunView, pr: number, head: string): WriteResult {
   if (view.headSha !== head) {
@@ -264,7 +295,12 @@ async function dispatchAndWait(
       `PR #${pr} moved from ${short(head)} to ${short(current)} since the queue planned it, so no full run would test the planned head. Rerun \`harness queue merge\` to plan it again.`,
     );
   }
-  const before = new Set((await runsOf(scope, branch)).map((run) => run.id));
+  const existing = await runsOf(scope, branch);
+  const reused = await reusableRun(scope, existing, head);
+  if (reused !== undefined) {
+    return verdictOf(await settledView(scope, reused.id, pr), pr, head);
+  }
+  const before = new Set(existing.map((run) => run.id));
   await dispatch(scope, branch);
   const run = await findNewRun(scope, branch, before, head, pr);
   return verdictOf(await settledView(scope, run.id, pr), pr, head);

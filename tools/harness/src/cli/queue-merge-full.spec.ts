@@ -1,113 +1,25 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { CommandContext } from "../runtime/index.js";
-import { fakeContext } from "./command-support.js";
 import { QueueError } from "./queue-error.js";
 import { gh, listRows } from "./queue-gh.js";
+import { FULL_POLLS, runFullSuites } from "./queue-merge-full.js";
 import {
-  FULL_POLLS,
-  runFullSuites,
-  type FullScope,
-} from "./queue-merge-full.js";
+  BRANCH,
+  FULL_GREEN,
+  GREEN,
+  HEAD,
+  OTHER,
+  RUN_URL,
+  dispatches,
+  listed,
+  setup,
+  viewed,
+} from "./queue-merge-full-support.js";
 
 // The full-suites step of `queue merge` (#2238). Its reads and writes go through queue-gh, the unit
 // that runs gh and parses its rows (ADR 0098), so this spec replaces gh and listRows with scripted
 // fakes, as queue-merge.spec.ts does. It asserts only what the step does with each answer: the calls
 // it makes, what it waits for, and what it lets land. Nothing here waits on a real timer.
 vi.mock("./queue-gh.js", () => ({ gh: vi.fn(), listRows: vi.fn() }));
-
-const BRANCH = "issue-2238-ci-split";
-const HEAD = "a".repeat(40);
-const OTHER = "b".repeat(40);
-const RUN = 42;
-const RUN_URL = `https://github.com/o/r/actions/runs/${RUN}`;
-
-/** One run row, as listRows returns it for the dispatched branch. */
-const listed = (id: number, headSha: string) => ({
-  databaseId: id,
-  headSha,
-  url: `https://github.com/o/r/actions/runs/${id}`,
-});
-
-/** One run as gh run view returns it: its status, its head and its jobs. */
-const viewed = (
-  headSha: string,
-  jobs: { name: string; conclusion: string | null }[],
-  status = "completed",
-) => ({
-  databaseId: RUN,
-  headSha,
-  status,
-  conclusion: status === "completed" ? "success" : null,
-  url: RUN_URL,
-  jobs,
-});
-
-const FULL_GREEN = [{ name: "full", conclusion: "success" }];
-
-/** What the fakes answer for one landing; the last answer of a list or a view repeats. */
-interface Script {
-  head?: string;
-  dispatch?: Error;
-  listError?: Error;
-  lists: Record<string, unknown>[][];
-  views: unknown[];
-}
-
-/** gh answers the pull request read, the dispatch and the run views; listRows answers the run lists. */
-function answer(script: Script): void {
-  let lists = 0;
-  let views = 0;
-  vi.mocked(gh).mockImplementation(async (_context, args) => {
-    if (args[0] === "pr") {
-      return JSON.stringify({
-        headRefName: BRANCH,
-        headRefOid: script.head ?? HEAD,
-      });
-    }
-    if (args[0] === "workflow") {
-      if (script.dispatch !== undefined) {
-        throw script.dispatch;
-      }
-      return "";
-    }
-    if (args[0] === "run") {
-      const reply = script.views[Math.min(views, script.views.length - 1)];
-      views += 1;
-      return JSON.stringify(reply);
-    }
-    throw new Error(`unexpected gh ${args.join(" ")}`);
-  });
-  vi.mocked(listRows).mockImplementation(async () => {
-    if (script.listError !== undefined) {
-      throw script.listError;
-    }
-    const reply = script.lists[Math.min(lists, script.lists.length - 1)];
-    lists += 1;
-    return reply ?? [];
-  });
-}
-
-/** The step's scope over a fake clock whose sleep only counts its calls. */
-function setup(script: Script) {
-  answer(script);
-  const base = fakeContext();
-  const sleep = vi.fn((_ms: number) => Promise.resolve());
-  const context: CommandContext = {
-    ...base.context,
-    deps: { ...base.deps, clock: { now: () => new Date(0), sleep } },
-  };
-  const scope: FullScope = { context, root: "/repo", repo: "o/r" };
-  return { scope, sleep };
-}
-
-/** The gh calls that dispatch the workflow, if any. */
-const dispatches = () =>
-  vi.mocked(gh).mock.calls.filter(([, args]) => args[0] === "workflow");
-
-const GREEN: Script = {
-  lists: [[], [listed(RUN, HEAD)]],
-  views: [viewed(HEAD, FULL_GREEN)],
-};
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -181,10 +93,10 @@ describe("queue merge, a landing refused before its run settles", () => {
     expect(sleep).toHaveBeenCalledTimes(FULL_POLLS);
   });
 
-  it("does not count a run that was already there before the dispatch", async () => {
+  it("does not count a red run that was already there before the dispatch", async () => {
     const { scope } = setup({
       lists: [[listed(41, HEAD)], [listed(41, HEAD)]],
-      views: [],
+      views: [viewed(HEAD, [{ name: "full", conclusion: "failure" }])],
     });
     expect(await runFullSuites(scope, 7, HEAD)).toMatchObject({
       ok: false,
