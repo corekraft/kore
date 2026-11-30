@@ -92,7 +92,7 @@ database's health onto the claim, and labels the volumes the claim keeps.
   refuses to remove retained data.
 - **Items:** none open. Discovery of what is retained, and what `app down`
   reports, is Data protection's capability
-  ([ADR 0061](../../decisions/0061-retained-volumes-are-discovered-by-storage-class.md#decision),
+  ([ADR 0061](../data-protection/decisions/0061-retained-volumes-are-discovered-by-storage-class.md#decision),
   accepted), which this capability does not decide.
 - **Environments:** none activated; it has no flag of its own.
 

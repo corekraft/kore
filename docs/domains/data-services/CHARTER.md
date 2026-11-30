@@ -55,7 +55,7 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   [ADR 0020](../../decisions/0020-postgresql-api-scoped-rbac-status-and-retention.md#decision)
   (accepted). What is retained and what `app down` reports is Data protection
   and recovery's, under
-  [ADR 0061](../../decisions/0061-retained-volumes-are-discovered-by-storage-class.md#decision).
+  [ADR 0061](../data-protection/decisions/0061-retained-volumes-are-discovered-by-storage-class.md#decision).
 - **The reference app's database access** (capability
   `reference-app-database-access`). The reference app authenticates with
   SCRAM-SHA-256 through a minimal client, takes its password by a Secret
@@ -137,10 +137,10 @@ unless it restates a rule cited beside it.
   proposed). This domain renders the DDL and DML roles in its composition; that
   domain decides what the roles may do.
 - **Data protection and recovery** owns backups and restores of retained
-  databases ([ADR 0155](../../decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md#decision),
+  databases ([ADR 0155](../data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md#decision),
   proposed),
   and the discovery of retained resources
-  ([ADR 0061](../../decisions/0061-retained-volumes-are-discovered-by-storage-class.md#decision)).
+  ([ADR 0061](../data-protection/decisions/0061-retained-volumes-are-discovered-by-storage-class.md#decision)).
   It reads the retention labels this domain renders.
 - **Suborg tenancy** owns the Organization and Service platform APIs
   ([ADR 0115](../../decisions/0115-scope-the-organization-and-service-platform-apis-to-the-cluster.md#decision))
@@ -148,7 +148,7 @@ unless it restates a rule cited beside it.
   ([ADR 0165](../../decisions/0165-a-suborg-is-the-namespace-quota-and-trust-boundary-of-its-services.md),
   proposed).
 - **Name serving** owns the shared Gateway and the `postgres` listener on it
-  ([ADR 0136](../../decisions/0136-the-shared-gateway-serves-database-routes-on-a-loopback-5432-passthrough-listener-behind-database-routes.md),
+  ([ADR 0136](../name-serving/decisions/0136-the-shared-gateway-serves-database-routes-on-a-loopback-5432-passthrough-listener-behind-database-routes.md),
   proposed). This domain owns each database's TLS route on that listener
   ([ADR 0139](../../decisions/0139-each-database-gets-a-tls-route-in-its-own-namespace-for-postgres-17-and-18-behind-database-routes.md),
   proposed).
@@ -257,7 +257,7 @@ negation, so no glob reaches a file another charter owns.
 Data services files requests against:
 
 - **Name serving:** the database listener on the shared Gateway that a database
-  route attaches to ([ADR 0136](../../decisions/0136-the-shared-gateway-serves-database-routes-on-a-loopback-5432-passthrough-listener-behind-database-routes.md),
+  route attaches to ([ADR 0136](../name-serving/decisions/0136-the-shared-gateway-serves-database-routes-on-a-loopback-5432-passthrough-listener-behind-database-routes.md),
   proposed). The map's row is `data-services | name-serving (ADR 0139)`, and
   Name serving's charter owns the listener.
 
