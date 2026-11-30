@@ -2,13 +2,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { classifyDecisionReply, type DecisionReply } from "../ledger/index.js";
 import { unblockInputOf, unblockOf } from "../queue/index.js";
 import { readSender, signedBody } from "../sender/index.js";
-import type { DecisionBrief } from "./brief.js";
 import {
   ANSWER_COMMAND,
   decideAnswer,
   type AnswerComment,
   type AnswerInput,
 } from "./answer.js";
+import { isRejectAnswer, rejectOf } from "./answer-reject.js";
+import type { DecisionBrief } from "./brief.js";
 vi.mock("../ledger/index.js", () => ({
   classifyDecisionReply: vi.fn(),
 }));
@@ -19,6 +20,11 @@ vi.mock("../queue/index.js", () => ({
 vi.mock("../sender/index.js", () => ({
   readSender: vi.fn(),
   signedBody: vi.fn(),
+}));
+vi.mock("./answer-reject.js", () => ({
+  applyReject: vi.fn(),
+  isRejectAnswer: vi.fn(),
+  rejectOf: vi.fn(),
 }));
 
 const DECISION = 2300;
@@ -88,6 +94,9 @@ beforeEach(() => {
   vi.mocked(signedBody).mockImplementation((_env, command, body) => ({
     body: `sender: the main session (${command})\n${body}`,
   }));
+  vi.mocked(isRejectAnswer).mockImplementation((body) =>
+    body.includes("Rejected: the decision closes as not planned."),
+  );
   vi.mocked(unblockInputOf).mockReturnValue(UNBLOCK_INPUT);
   vi.mocked(unblockOf).mockReturnValue({
     dependents: new Set<number>(),
@@ -266,6 +275,7 @@ describe("decideAnswer does not read a reject's notice on a dependent as an answ
       outcome: "none",
       reason: "no owner reply on #2301 yet, so nothing is answered",
     });
+    expect(rejectOf).not.toHaveBeenCalled();
     expect(signedBody).not.toHaveBeenCalled();
   });
 });

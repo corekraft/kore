@@ -19,6 +19,9 @@ vi.mock("../plan/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../plan/index.js")>()),
   readGraphIssues: vi.fn(),
 }));
+vi.mock("./decision-answer-lines.js", () => ({
+  lineOf: vi.fn(),
+}));
 
 beforeEach(() => {
   setUpDecisions();
