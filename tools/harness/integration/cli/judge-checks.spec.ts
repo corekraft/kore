@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { run } from "../../src/cli/index.js";
-import { runJobs } from "./judge-jobs.js";
+import { runJobs } from "./judge-jobs-support.js";
 import {
   REVIEW_OK,
   passing,

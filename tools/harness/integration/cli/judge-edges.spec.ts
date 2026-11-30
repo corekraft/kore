@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { run } from "../../src/cli/index.js";
 import { testHarness } from "../../src/testing/index.js";
-import { runJobs } from "./judge-jobs.js";
+import { runJobs } from "./judge-jobs-support.js";
 import { BUNDLE, INVENTORY, inventoryWith } from "./judge-support.js";
 import type { FakeResponse } from "../../src/testing/index.js";
 

@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { run } from "../../src/cli/index.js";
 import { testHarness } from "../../src/testing/index.js";
 import type { FakeResponse } from "../../src/testing/index.js";
-import { runJobs, type RunJob } from "./judge-jobs.js";
+import { runJobs, type RunJob } from "./judge-jobs-support.js";
 
 /** Where the harness bundle sits in the fake checkout; the judge finds the ledger from here. */
 export const REPO = "corekraft/kore";
