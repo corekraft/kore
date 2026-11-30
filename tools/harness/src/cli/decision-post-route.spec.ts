@@ -12,6 +12,11 @@ vi.mock("../idea/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../idea/index.js")>()),
   numberedIssue: vi.fn(),
 }));
+// The unit takes only the DecisionError class from the decision barrel, an error class that stays real.
+vi.mock("../decision/index.js", async (importOriginal) => ({
+  DecisionError: (await importOriginal<typeof import("../decision/index.js")>())
+    .DecisionError,
+}));
 
 const ROOT = "/repo";
 const ENV = {

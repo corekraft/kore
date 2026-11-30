@@ -31,6 +31,12 @@ vi.mock("./answer-reject.js", () => ({
   isRejectAnswer: vi.fn(),
   rejectOf: vi.fn(),
 }));
+vi.mock("./answer-hold.js", () => ({
+  holdOf: vi.fn(),
+  liftOf: vi.fn(),
+  questionOf: vi.fn(),
+  resumeOf: vi.fn(),
+}));
 
 const DECISION = 2300;
 const T1 = "2026-11-29T10:00:00.000Z";

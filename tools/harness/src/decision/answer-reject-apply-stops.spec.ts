@@ -3,9 +3,19 @@ import type { Runner } from "../runtime/index.js";
 import { ANSWER_COMMAND } from "./answer-command.js";
 import { applyReject, type AnswerReject } from "./answer-reject.js";
 
+vi.mock("../queue/index.js", () => ({
+  unblockInputOf: vi.fn(),
+  unblockOf: vi.fn(),
+}));
 vi.mock("../sender/index.js", () => ({
   readSender: vi.fn(),
   signedBody: vi.fn(),
+}));
+vi.mock("./answer-hold-apply.js", () => ({
+  liftPause: vi.fn(),
+}));
+vi.mock("./answer-hold.js", () => ({
+  resumeOf: vi.fn(),
 }));
 
 const DECISION = 2300;

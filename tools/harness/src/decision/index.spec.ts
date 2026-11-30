@@ -49,6 +49,7 @@ vi.mock("./two-way-flag.js");
 vi.mock("./two-way-route.js");
 vi.mock("./verdict-route-record.js");
 vi.mock("./answer-apply.js");
+vi.mock("./answer.js");
 
 describe("the decision barrel", () => {
   it("exposes the domain's public names, and no file's internals", () => {
