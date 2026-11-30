@@ -20,7 +20,8 @@ import {
   writes,
 } from "./guard-role-writes.js";
 import { splitSegments } from "./guard-shell.js";
-import { shellOutsideBodies } from "./guard-heredoc.js";
+import { shellOutsideBodies, unquotedOpener } from "./guard-heredoc.js";
+import { unquotedTag } from "./guard-heredoc-tag.js";
 import { type Finding } from "./guard-verdict.js";
 
 const SPAWNED_ROLE_SET = new Set<string>(SPAWNED_ROLES);
@@ -61,6 +62,11 @@ const harnessFor = (role: string): readonly string[] => [
 
 /** The finding for a read-only role's Bash command; null when every segment is a read the role may run. */
 export function checkReadOnlyBash(role: string, command: string): Finding {
+  // An unquoted tag on a report or post the role may run: the shell expands its body, so name the quoted form (#2736).
+  const opener = unquotedOpener(command);
+  if (opener !== undefined && harnessFor(role).includes(opener.harness)) {
+    return unquotedTag(opener.command, opener.tag);
+  }
   // A quoted heredoc's body is data, so the shell is read without it; an unquoted body still expands.
   const shell = shellOutsideBodies(command);
   // A substitution runs a command the segment check never sees.
