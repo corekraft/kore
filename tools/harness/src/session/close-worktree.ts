@@ -1,4 +1,5 @@
-import type { Runner } from "../runtime/index.js";
+import type { Links, Runner } from "../runtime/index.js";
+import type { TerminalError, Terminals } from "../terminal/index.js";
 import { describeFailure } from "./describe-failure.js";
 import type { Worktree } from "./worktree.js";
 import type { WorktreeEntry } from "./worktree-list.js";
@@ -141,11 +142,59 @@ export type WorktreeVerdict =
 
 const kept = (reason: string): WorktreeVerdict => ({ verdict: "kept", reason });
 
-/** One entry's verdict: only an in-folder branch can be removed, and only when its merge check is mergeable. */
+/** A live hc terminal, with the real path of its cwd; undefined when that path cannot be resolved, which matches nothing. */
+interface LiveAt {
+  id: string;
+  real: string | undefined;
+}
+
+/** The live hc terminals, or the failure to list them. */
+type Live = { terminals: LiveAt[] } | { error: TerminalError["error"] };
+
+/** The real path of `path`, or undefined when it cannot be resolved. */
+async function realOf(links: Links, path: string): Promise<string | undefined> {
+  return links.realpath(path).catch(() => undefined);
+}
+
+/** Every live hc terminal with its cwd's real path, from one unfiltered list; or the listing's failure. */
+async function liveTerminals(
+  terminals: Pick<Terminals, "list">,
+  links: Links,
+): Promise<Live> {
+  const listed = await terminals.list();
+  if ("error" in listed) {
+    return { error: listed.error };
+  }
+  const running = listed.filter((terminal) => terminal.state === "live");
+  return {
+    terminals: await Promise.all(
+      running.map(async (terminal) => ({
+        id: terminal.id,
+        real: await realOf(links, terminal.cwd),
+      })),
+    ),
+  };
+}
+
+/** The id of the live terminal at `path`, compared by real path; undefined when none is there. */
+async function liveTerminalAt(
+  path: string,
+  live: readonly LiveAt[],
+  links: Links,
+): Promise<string | undefined> {
+  const real = await realOf(links, path);
+  return real === undefined
+    ? undefined
+    : live.find((terminal) => terminal.real === real)?.id;
+}
+
+/** One entry's verdict: only an in-folder branch can be removed, and only when no live terminal is at it and its merge check is mergeable. */
 async function classifyWorktree(
   runner: Runner,
   entry: WorktreeEntry,
   mainRoot: string,
+  live: Live,
+  links: Links,
 ): Promise<WorktreeVerdict> {
   const folder = `${mainRoot}/.claude/worktrees/`;
   if (entry.path === mainRoot) {
@@ -166,6 +215,17 @@ async function classifyWorktree(
   if (entry.branch === undefined) {
     return kept(`${entry.path} has no branch, so no merged PR can name it.`);
   }
+  if ("error" in live) {
+    return kept(
+      `could not list the hc terminals, so ${entry.path} cannot be checked for a live one: ${live.error.message}. Fix hc (for example with \`hc --version\`).`,
+    );
+  }
+  const liveId = await liveTerminalAt(entry.path, live.terminals, links);
+  if (liveId !== undefined) {
+    return kept(
+      `${entry.path} has a live hc terminal ${liveId} at it, so a prune keeps it.`,
+    );
+  }
   const check = await checkMergedWorktree(
     runner,
     { path: entry.path, branch: entry.branch },
@@ -178,20 +238,25 @@ async function classifyWorktree(
 
 /**
  * Classifies each `git worktree list` entry, in order, for a prune: an agent
- * worktree under `<mainRoot>/.claude/worktrees/` is "would remove" when its
- * merge check is mergeable, else kept with that check's cause and fix. The main
- * checkout, detached or branchless entries and paths outside the folder are
- * kept with a reason. It only reads: it runs no `git worktree remove` and no
- * `git branch -D`.
+ * worktree under `<mainRoot>/.claude/worktrees/` is "would remove" when no live
+ * hc terminal is at it and its merge check is mergeable, else kept with that
+ * check's cause and fix. A worktree a live hc terminal is at, by real path, is
+ * kept with that terminal's id; if hc cannot list its terminals, each agent
+ * worktree is kept, since none can be checked. The main checkout, detached or
+ * branchless entries and paths outside the folder are kept with a reason. It
+ * only reads: it runs no `git worktree remove` and no `git branch -D`.
  */
 export async function classifyWorktrees(
   runner: Runner,
   entries: readonly WorktreeEntry[],
   mainRoot: string,
+  terminals: Pick<Terminals, "list">,
+  links: Links,
 ): Promise<WorktreeVerdict[]> {
+  const live = await liveTerminals(terminals, links);
   const verdicts: WorktreeVerdict[] = [];
   for (const entry of entries) {
-    verdicts.push(await classifyWorktree(runner, entry, mainRoot));
+    verdicts.push(await classifyWorktree(runner, entry, mainRoot, live, links));
   }
   return verdicts;
 }
