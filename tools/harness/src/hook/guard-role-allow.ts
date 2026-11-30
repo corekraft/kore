@@ -13,6 +13,9 @@ import {
   harnessAllowed,
 } from "./guard-role-writes.js";
 import { commandOf } from "./guard-shell.js";
+import { shellOutsideBodies, unquotedOpener } from "./guard-heredoc.js";
+import { unquotedTag } from "./guard-heredoc-tag.js";
+import { type Finding } from "./guard-verdict.js";
 
 const PR_READS = ["view", "list", "status", "checks"];
 const ISSUE_READS = ["view", "list", "status"];
@@ -280,4 +283,27 @@ export function readMayRun(
   return (
     !sendsToPane(args) && otherReadMayRun(segment, name, args, harness, hc)
   );
+}
+
+/**
+ * The refusal for a session report or decision post, which a reporting role runs with its heredoc tag unquoted (#2736), when
+ * the role's harness list names that command; undefined otherwise. The shell expands an unquoted body, so the refusal names
+ * the quoted form to retype.
+ */
+export function unquotedReport(
+  command: string,
+  harness: readonly string[],
+): Finding | undefined {
+  const opener = unquotedOpener(command);
+  return opener !== undefined && harness.includes(opener.harness)
+    ? unquotedTag(opener.command, opener.tag)
+    : undefined;
+}
+
+/**
+ * The shell a reporting role's checks read (#2835): a session report or decision post with its heredoc tag quoted has a body
+ * that is data, so the shell is the command outside that body. Any other command is read whole.
+ */
+export function reportShell(command: string): string {
+  return shellOutsideBodies(command);
 }
