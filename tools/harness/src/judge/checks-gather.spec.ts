@@ -1,12 +1,15 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Runner } from "../runtime/index.js";
 import { gatherChecks } from "./checks.js";
 import {
+  HEAD,
+  OTHER_HEAD,
   REVIEWERS,
-  jobs,
   ok,
   review,
   rollupCheck,
+  runList,
+  runView,
   view,
 } from "./checks-support.js";
 
@@ -14,17 +17,42 @@ const runner = { run: vi.fn<Runner["run"]>() };
 const clean = [review("principles-review: No violations.")];
 const gather = (pr: ReturnType<typeof view>) =>
   gatherChecks(runner, "/repo", "corekraft/kore", pr, REVIEWERS);
+const LIST = [
+  "run",
+  "list",
+  "--repo",
+  "corekraft/kore",
+  "--workflow",
+  "check.yml",
+  "--event",
+  "workflow_dispatch",
+  "--limit",
+  "100",
+  "--json",
+  "databaseId,headSha,url",
+];
+const VIEW = [
+  "run",
+  "view",
+  "777",
+  "--repo",
+  "corekraft/kore",
+  "--json",
+  "status,jobs,url",
+];
+
+beforeEach(() => {
+  runner.run.mockReset();
+  runner.run.mockResolvedValue(runList([]));
+});
 
 describe("gatherChecks reads CI, scan and the review", () => {
-  it("passes every check when CI, scan and each coverage step succeeded", async () => {
-    runner.run.mockResolvedValue(
-      ok(
-        jobs([
-          { name: "Unit tests", conclusion: "success" },
-          { name: "Harness tests", conclusion: "success" },
-        ]),
-      ),
-    );
+  it("passes every check when CI, scan and the full job of the head's run succeeded", async () => {
+    runner.run
+      .mockResolvedValueOnce(runList([{ id: 777, headSha: HEAD }]))
+      .mockResolvedValueOnce(
+        runView([{ name: "full", conclusion: "success" }]),
+      );
     const pr = view({
       rollup: [rollupCheck("check"), rollupCheck("scan")],
       comments: clean,
@@ -35,11 +63,6 @@ describe("gatherChecks reads CI, scan and the review", () => {
       coverage: { result: "pass" },
       principlesReview: { result: "pass" },
     });
-    expect(runner.run).toHaveBeenCalledExactlyOnceWith(
-      "gh",
-      ["run", "view", "777", "--repo", "corekraft/kore", "--json", "jobs"],
-      { cwd: "/repo" },
-    );
   });
 
   it("fails CI with its conclusion as the detail", async () => {
@@ -68,77 +91,107 @@ describe("gatherChecks reads CI, scan and the review", () => {
   });
 });
 
-describe("gatherChecks reads coverage from the CI run", () => {
-  it("is missing, and calls no gh, when CI has no run URL", async () => {
-    runner.run.mockClear();
-    const pr = view({
-      rollup: [rollupCheck("check", "COMPLETED", "SUCCESS", "")],
-    });
-    expect((await gather(pr)).coverage).toEqual({
+describe("gatherChecks reads coverage from the full job of a dispatched run for the head", () => {
+  it("is missing, and names the queue, when no full run was dispatched for the head", async () => {
+    runner.run.mockResolvedValueOnce(runList([]));
+    expect((await gather(view())).coverage).toEqual({
       result: "missing",
-      detail: "no CI run on the PR to read coverage out of",
+      detail:
+        "no full run for abc1234: land it through harness queue merge, which dispatches check.yml's full job for the head",
     });
-    expect(runner.run).not.toHaveBeenCalled();
+    expect(runner.run).toHaveBeenCalledExactlyOnceWith("gh", LIST, {
+      cwd: "/repo",
+    });
+  });
+
+  it("ignores a full run for another head, even when it is the newest", async () => {
+    runner.run.mockResolvedValueOnce(
+      runList([{ id: 900, headSha: OTHER_HEAD }]),
+    );
+    expect((await gather(view())).coverage).toEqual({
+      result: "missing",
+      detail:
+        "no full run for abc1234: land it through harness queue merge, which dispatches check.yml's full job for the head",
+    });
+    expect(runner.run).toHaveBeenCalledTimes(1);
+  });
+
+  it("reads the newest run for the head, past runs of other heads", async () => {
+    runner.run
+      .mockResolvedValueOnce(
+        runList([
+          { id: 900, headSha: OTHER_HEAD },
+          { id: 777, headSha: HEAD },
+        ]),
+      )
+      .mockResolvedValueOnce(
+        runView([{ name: "full", conclusion: "success" }]),
+      );
+    expect((await gather(view())).coverage).toEqual({ result: "pass" });
+    expect(runner.run).toHaveBeenNthCalledWith(2, "gh", VIEW, { cwd: "/repo" });
+  });
+});
+
+describe("gatherChecks reads the full run's answers from gh", () => {
+  it("is missing when gh run list fails", async () => {
+    runner.run.mockResolvedValueOnce({ stdout: "", stderr: "boom", code: 1 });
+    expect((await gather(view())).coverage).toEqual({
+      result: "missing",
+      detail: "gh run list failed",
+    });
+  });
+
+  it("is missing when gh run list returns output that is not JSON", async () => {
+    runner.run.mockResolvedValueOnce(ok("not json"));
+    expect((await gather(view())).coverage).toEqual({
+      result: "missing",
+      detail: "gh run list returned unreadable output",
+    });
   });
 
   it("is missing when gh run view fails", async () => {
-    runner.run.mockResolvedValue({ stdout: "", stderr: "boom", code: 1 });
-    const pr = view({ rollup: [rollupCheck("check")] });
-    expect((await gather(pr)).coverage).toEqual({
+    runner.run
+      .mockResolvedValueOnce(runList([{ id: 777, headSha: HEAD }]))
+      .mockResolvedValueOnce({ stdout: "", stderr: "boom", code: 1 });
+    expect((await gather(view())).coverage).toEqual({
       result: "missing",
       detail: "gh run view 777 failed",
     });
   });
 
-  it("is missing when gh returns output that is not JSON", async () => {
-    runner.run.mockResolvedValue(ok("not json"));
-    const pr = view({ rollup: [rollupCheck("check")] });
-    expect((await gather(pr)).coverage).toEqual({
+  it("is missing when the run has no full job, so the full suites did not run", async () => {
+    runner.run
+      .mockResolvedValueOnce(runList([{ id: 777, headSha: HEAD }]))
+      .mockResolvedValueOnce(
+        runView([{ name: "fast", conclusion: "success" }]),
+      );
+    expect((await gather(view())).coverage).toEqual({
       result: "missing",
-      detail: "gh run view 777 returned unreadable output",
+      detail: 'no "full" job in run 777',
     });
   });
 
-  it("is missing when a coverage step is absent from the run", async () => {
-    runner.run.mockResolvedValue(
-      ok(jobs([{ name: "Unit tests", conclusion: "success" }])),
-    );
-    const pr = view({ rollup: [rollupCheck("check")] });
-    expect((await gather(pr)).coverage).toEqual({
-      result: "missing",
-      detail: 'no "Harness tests" step in run 777',
-    });
-  });
-
-  it("fails coverage naming the step whose conclusion is not success", async () => {
-    runner.run.mockResolvedValue(
-      ok(
-        jobs([
-          { name: "Unit tests", conclusion: "failure" },
-          { name: "Harness tests", conclusion: "success" },
-        ]),
-      ),
-    );
-    const pr = view({ rollup: [rollupCheck("check")] });
-    expect((await gather(pr)).coverage).toEqual({
+  it("fails coverage naming the full job when it did not succeed", async () => {
+    runner.run
+      .mockResolvedValueOnce(runList([{ id: 777, headSha: HEAD }]))
+      .mockResolvedValueOnce(
+        runView([{ name: "full", conclusion: "failure" }]),
+      );
+    expect((await gather(view())).coverage).toEqual({
       result: "fail",
-      detail: "Unit tests: failure",
+      detail: "full: failure",
     });
   });
 
-  it("is pending coverage while a step has no conclusion yet", async () => {
-    runner.run.mockResolvedValue(
-      ok(
-        jobs([
-          { name: "Unit tests", conclusion: "" },
-          { name: "Harness tests", conclusion: "success" },
-        ]),
-      ),
-    );
-    const pr = view({ rollup: [rollupCheck("check")] });
-    expect((await gather(pr)).coverage).toEqual({
+  it("is pending coverage while the full job has no conclusion yet", async () => {
+    runner.run
+      .mockResolvedValueOnce(runList([{ id: 777, headSha: HEAD }]))
+      .mockResolvedValueOnce(
+        runView([{ name: "full", conclusion: "" }], "in_progress"),
+      );
+    expect((await gather(view())).coverage).toEqual({
       result: "pending",
-      detail: "Unit tests: not finished",
+      detail: "full: not finished",
     });
   });
 });

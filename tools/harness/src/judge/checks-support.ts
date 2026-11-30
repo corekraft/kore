@@ -2,6 +2,7 @@
 import type { PrComment, PrView } from "./checks.js";
 
 export const HEAD = "abc1234def5678abc1234def5678abc1234def56";
+export const OTHER_HEAD = "fff0000000000000000000000000000000000000";
 export const COMMITTED = "2026-11-14T10:00:00Z";
 export const REVIEWERS = ["reviewer-bot"];
 export const RUN_URL =
@@ -30,8 +31,29 @@ export const rollupCheck = (
   url = RUN_URL,
 ) => ({ name, status, conclusion, url });
 
-/** The `gh run view --json jobs` output for one CI job with these steps. */
-export const jobs = (steps: { name: string; conclusion: string }[]) =>
-  JSON.stringify({ jobs: [{ name: "check", steps }] });
+/** The `gh run list --json databaseId,headSha,url` output: one dispatched run per row, newest first. */
+export const runList = (runs: { id: number; headSha: string }[]) =>
+  ok(
+    JSON.stringify(
+      runs.map((run) => ({
+        databaseId: run.id,
+        headSha: run.headSha,
+        url: `https://github.com/corekraft/kore/actions/runs/${run.id}`,
+      })),
+    ),
+  );
+
+/** The `gh run view --json status,jobs,url` output for one run, with these jobs. */
+export const runView = (
+  jobs: { name: string; conclusion: string }[],
+  status = "completed",
+) =>
+  ok(
+    JSON.stringify({
+      status,
+      url: "https://github.com/corekraft/kore/actions/runs/777",
+      jobs,
+    }),
+  );
 
 export const ok = (stdout: string) => ({ stdout, stderr: "", code: 0 });

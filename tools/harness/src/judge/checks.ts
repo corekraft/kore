@@ -82,11 +82,44 @@ export interface PrView {
 /** The workflow job that holds CI, and the one that holds the scans. */
 const CI_JOB = "check";
 const SCAN_JOB = "scan";
-/** The CI steps that run the suites with the coverage threshold: kore's and the harness's. */
-const COVERAGE_STEPS = ["Unit tests", "Harness tests"];
+/**
+ * The workflow and job that run the full suites and coverage, once per landing (#2238). A landing
+ * is judged on a green full job for its exact head, whichever path lands it: `queue merge` dispatches
+ * it, and a hand `judge merge` refuses without one.
+ */
+export const FULL_WORKFLOW = "check.yml";
+export const FULL_JOB = "full";
+/** How many of the workflow's newest dispatched runs are read for the head. */
+const FULL_RUNS = 100;
+
+type Row = Record<string, unknown>;
+
+function isRow(value: unknown): value is Row {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
 
 function text(value: unknown): string {
   return typeof value === "string" ? value : "";
+}
+
+/** The record gh printed, parsed; undefined when the output is not a JSON object. */
+function recordOf(stdout: string): Row | undefined {
+  try {
+    const value: unknown = JSON.parse(stdout);
+    return isRow(value) ? value : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The list gh printed, parsed; undefined when the output is not a JSON array. */
+function arrayOf(stdout: string): unknown[] | undefined {
+  try {
+    const value: unknown = JSON.parse(stdout);
+    return Array.isArray(value) ? value : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 export function parsePrView(stdout: string): PrView | undefined {
@@ -185,64 +218,91 @@ export function reviewCheck(view: PrView, reviewers: readonly string[]): Check {
     : { result: "fail", detail: verdict };
 }
 
+/**
+ * Coverage is the full job of the head's newest dispatched run of the full workflow: the unit suites
+ * with their coverage thresholds gate it, so a green full job is the coverage gate. A run for another
+ * head does not count, and no run for the head is missing, never a pass.
+ */
 async function coverage(
   runner: Runner,
   root: string,
   repo: string,
   pr: PrView,
 ): Promise<Check> {
-  const url = pr.rollup.find((c) => c.name === CI_JOB)?.url ?? "";
-  const run = /\/actions\/runs\/(\d+)/.exec(url)?.[1];
-  if (run === undefined) {
+  const listed = await runner.run(
+    "gh",
+    [
+      "run",
+      "list",
+      "--repo",
+      repo,
+      "--workflow",
+      FULL_WORKFLOW,
+      "--event",
+      "workflow_dispatch",
+      "--limit",
+      String(FULL_RUNS),
+      "--json",
+      "databaseId,headSha,url",
+    ],
+    { cwd: root },
+  );
+  if (listed.code !== 0) {
+    return { result: "missing", detail: "gh run list failed" };
+  }
+  const rows = arrayOf(listed.stdout);
+  if (rows === undefined) {
     return {
       result: "missing",
-      detail: "no CI run on the PR to read coverage out of",
+      detail: "gh run list returned unreadable output",
     };
   }
+  const own = rows
+    .filter(isRow)
+    .find((row) => text(row["headSha"]) === pr.headSha);
+  if (own === undefined || typeof own["databaseId"] !== "number") {
+    return {
+      result: "missing",
+      detail: `no full run for ${pr.headSha.slice(0, 7)}: land it through harness queue merge, which dispatches ${FULL_WORKFLOW}'s ${FULL_JOB} job for the head`,
+    };
+  }
+  return fullJobCheck(runner, root, repo, own["databaseId"]);
+}
+
+/** The verdict on one dispatched run's full job: green passes, red fails, and no conclusion yet is pending. */
+async function fullJobCheck(
+  runner: Runner,
+  root: string,
+  repo: string,
+  run: number,
+): Promise<Check> {
   const done = await runner.run(
     "gh",
-    ["run", "view", run, "--repo", repo, "--json", "jobs"],
-    {
-      cwd: root,
-    },
+    ["run", "view", String(run), "--repo", repo, "--json", "status,jobs,url"],
+    { cwd: root },
   );
   if (done.code !== 0) {
     return { result: "missing", detail: `gh run view ${run} failed` };
   }
-  try {
-    const parsed = JSON.parse(done.stdout) as { jobs?: unknown };
-    const jobs = Array.isArray(parsed.jobs) ? parsed.jobs : [];
-    const steps = jobs.flatMap((j: { name?: string; steps?: unknown }) =>
-      j.name === CI_JOB && Array.isArray(j.steps)
-        ? (j.steps as { name?: string; conclusion?: string }[])
-        : [],
-    );
-    const found = COVERAGE_STEPS.map((name) => ({
-      name,
-      step: steps.find((s) => s.name === name),
-    }));
-    const absent = found.find((f) => f.step === undefined);
-    if (absent !== undefined) {
-      return {
-        result: "missing",
-        detail: `no "${absent.name}" step in run ${run}`,
-      };
-    }
-    const bad = found.find((f) => f.step?.conclusion !== "success");
-    if (bad === undefined) {
-      return { result: "pass" };
-    }
-    const concluded = bad.step?.conclusion ?? "";
-    return {
-      result: concluded === "" ? "pending" : "fail",
-      detail: `${bad.name}: ${concluded === "" ? "not finished" : concluded}`,
-    };
-  } catch {
+  const view = recordOf(done.stdout);
+  if (view === undefined) {
     return {
       result: "missing",
       detail: `gh run view ${run} returned unreadable output`,
     };
   }
+  const jobs = Array.isArray(view["jobs"]) ? view["jobs"].filter(isRow) : [];
+  const full = jobs.find((entry) => entry["name"] === FULL_JOB);
+  if (full === undefined) {
+    return { result: "missing", detail: `no "${FULL_JOB}" job in run ${run}` };
+  }
+  const concluded = text(full["conclusion"]);
+  if (concluded === "") {
+    return { result: "pending", detail: `${FULL_JOB}: not finished` };
+  }
+  return concluded === "success"
+    ? { result: "pass" }
+    : { result: "fail", detail: `${FULL_JOB}: ${concluded}` };
 }
 
 /** CI, scan, coverage and principles-review results, gathered through read-only gh calls. */

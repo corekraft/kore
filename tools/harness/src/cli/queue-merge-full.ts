@@ -2,15 +2,12 @@
 // check.yml's full job on the head the plan read, and waits for that run. The landing is refused
 // unless a run of its own, for that head, has settled with its full job green. Every call goes
 // through gh and the injected clock; nothing here merges.
+import { FULL_JOB, FULL_WORKFLOW } from "../judge/index.js";
 import type { WriteResult } from "../queue/index.js";
 import type { CommandContext } from "../runtime/index.js";
 import { QueueError } from "./queue-error.js";
 import { gh, listRows } from "./queue-gh.js";
 
-/** The workflow whose full job a landing waits for: the file the pull request's fast checks run from. */
-export const FULL_WORKFLOW = "check.yml";
-/** The job in that workflow that holds the full suites and coverage. */
-export const FULL_JOB = "full";
 /** How long a read waits before the next one, and how many reads a landing makes before it refuses. */
 export const FULL_POLL_MS = 30_000;
 export const FULL_POLLS = 120;
