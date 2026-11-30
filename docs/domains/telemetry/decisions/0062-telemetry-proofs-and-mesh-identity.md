@@ -7,7 +7,7 @@ last-verified: 2026-11-16
 
 # ADR 0062: Prove telemetry offline where possible, scrape ztunnel for mesh identity
 
-Source: [`infra/plans/2-implementation.md` § Step 11: Observability](../../infra/plans/2-implementation.md#step-11-observability)
+Source: [`infra/plans/2-implementation.md` § Step 11: Observability](../../../../infra/plans/2-implementation.md#step-11-observability)
 
 Refines: [ADR 0019](0019-telemetry-pipeline-wiring.md)
 

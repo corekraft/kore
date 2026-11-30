@@ -9,7 +9,7 @@ last-verified: 2026-11-16
 
 Source: [`infra/plans/2-implementation.md` § Step 7](../../infra/plans/2-implementation.md) (exit criterion and 2026-11-08 decision 1)
 
-Refines: [ADR 0004](../domains/policy/decisions/0004-fail-closed-application-admission-gate.md) (phased bootstrap), [ADR 0008](../domains/data-services/decisions/0008-crossplane-postgresql-platform-api.md) (PostgreSQL API), [ADR 0014](0014-native-identity-before-opa.md) (OPA authorizer).
+Refines: [ADR 0004](../domains/policy/decisions/0004-fail-closed-application-admission-gate.md) (phased bootstrap), [ADR 0008](../domains/data-services/decisions/0008-crossplane-postgresql-platform-api.md) (PostgreSQL API), [ADR 0014](../domains/identity/decisions/0014-native-identity-before-opa.md) (OPA authorizer).
 
 ## Context
 

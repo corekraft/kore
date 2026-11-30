@@ -19,7 +19,7 @@ Its platform-organization set needs none: in Next only the platform
 organization exists, and operators still need a portal and git delivery
 ([plan 15](../../../../infra/plans/15-next-horizon.md)). The split lets Next accept
 its part without accepting tenant tooling that has no tenant to serve, as was
-done for [ADR 0113](../../../decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md) and
+done for [ADR 0113](../../identity/decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md) and
 [ADR 0114](../../signals-alerts/decisions/0114-give-the-platform-organization-default-dashboards-notify-only-alerts-and-default-retention.md).
 
 ## Decision
@@ -30,7 +30,7 @@ done for [ADR 0113](../../../decisions/0113-run-a-keycloak-for-the-platform-orga
   still decides what runs.
 - **Backstage reads clusters as the user** (refined by [ADR 0180](0180-backstage-reads-the-argo-cd-view-as-its-own-service-account-gated-by-the-operators-policy.md):
   the Argo CD view reads as the Backstage service account). Its Kubernetes plugin uses the
-  user's OIDC token ([ADR 0113](../../../decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md)), so
+  user's OIDC token ([ADR 0113](../../identity/decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md)), so
   Kubernetes RBAC applies.
 - **Both run like any other service,** with hosts, a claim on the PostgreSQL
   API and telemetry.

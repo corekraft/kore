@@ -53,13 +53,13 @@ Each workload runs under a dedicated ServiceAccount. Istio turns that account
 into a SPIFFE principal, `spiffe://<trust-domain>/ns/<namespace>/sa/<service-account>`,
 and enforces mutual TLS. Native Istio ALLOW and DENY policies check the calling
 workload's principal before the OPA check runs, with default deny
-([ADR 0007](../../decisions/0007-workload-identity-and-layered-authorization.md#decision),
-[ADR 0014](../../decisions/0014-native-identity-before-opa.md#decision)).
+([ADR 0007](decisions/0007-workload-identity-and-layered-authorization.md#decision),
+[ADR 0014](decisions/0014-native-identity-before-opa.md#decision)).
 
 - **Decided by**
-  [ADR 0007](../../decisions/0007-workload-identity-and-layered-authorization.md#decision)
+  [ADR 0007](decisions/0007-workload-identity-and-layered-authorization.md#decision)
   (accepted): "Derive identity from ServiceAccounts and layer authorization";
-  [ADR 0014](../../decisions/0014-native-identity-before-opa.md#decision)
+  [ADR 0014](decisions/0014-native-identity-before-opa.md#decision)
   (accepted): "Enforce workload identity natively before OPA".
 - **Flag:** none. Istio derives the principal from the ServiceAccount, and the
   platform has no flag for that derivation. The per-service ServiceAccount that
@@ -76,23 +76,23 @@ not an injected sidecar. It decides on request context through an Istio CUSTOM
 policy and reads the authenticated principal from the `x-forwarded-client-cert`
 header. It loads the tested bundle that its chart carries, and a missing
 decision denies
-([ADR 0007](../../decisions/0007-workload-identity-and-layered-authorization.md#decision),
-[ADR 0014](../../decisions/0014-native-identity-before-opa.md#decision),
-[ADR 0018](../../decisions/0018-opa-bundle-chart-single-source.md#decision),
+([ADR 0007](decisions/0007-workload-identity-and-layered-authorization.md#decision),
+[ADR 0014](decisions/0014-native-identity-before-opa.md#decision),
+[ADR 0018](decisions/0018-opa-bundle-chart-single-source.md#decision),
 [ADR 0059](../policy/decisions/0059-identity-policy-evidence.md#decision),
-[ADR 0066](../../decisions/0066-opa-receives-peer-identity-via-xfcc.md#decision)).
+[ADR 0066](decisions/0066-opa-receives-peer-identity-via-xfcc.md#decision)).
 
 - **Decided by**
-  [ADR 0007](../../decisions/0007-workload-identity-and-layered-authorization.md#decision)
+  [ADR 0007](decisions/0007-workload-identity-and-layered-authorization.md#decision)
   (accepted): the layered decision, with the OPA-Envoy service and fail closed;
-  [ADR 0014](../../decisions/0014-native-identity-before-opa.md#decision)
+  [ADR 0014](decisions/0014-native-identity-before-opa.md#decision)
   (accepted): OPA decides only on request context;
-  [ADR 0018](../../decisions/0018-opa-bundle-chart-single-source.md#decision)
+  [ADR 0018](decisions/0018-opa-bundle-chart-single-source.md#decision)
   (accepted): the chart carries the tested bundle;
   [ADR 0059](../policy/decisions/0059-identity-policy-evidence.md#decision)
   (accepted): the OPA bundle failure and staleness semantics, which are this
   domain's part of that ADR;
-  [ADR 0066](../../decisions/0066-opa-receives-peer-identity-via-xfcc.md#decision)
+  [ADR 0066](decisions/0066-opa-receives-peer-identity-via-xfcc.md#decision)
   (accepted): the authenticated principal reaches OPA through XFCC.
 - **Flag:** none. The `opa-authorizer` release is in the configuration phase
   with no feature flag in the catalog, and its fail-closed behaviour is proven
@@ -109,10 +109,10 @@ realm, `platform`. Each sub-organization is a nested realm group, and tokens
 carry the user's groups. The Organization API and a Crossplane Keycloak provider
 own the realm's organizations and groups, and Backstage, Argo CD and Grafana
 trust only this one issuer
-([ADR 0113](../../decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md#decision)).
+([ADR 0113](decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md#decision)).
 
 - **Decided by**
-  [ADR 0113](../../decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md#decision)
+  [ADR 0113](decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md#decision)
   (accepted): "Run a Keycloak for the platform organization's operators", with
   its refinements of 2026-11-20, 2026-11-22 and 2026-11-23.
 - **Flag:** `platform-portal`. The `keycloak-operator`, `keycloak-provider` and

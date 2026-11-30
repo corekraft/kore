@@ -7,7 +7,7 @@ last-verified: 2026-11-16
 
 # ADR 0018: Deploy the tested OPA bundle from the chart
 
-Source: [`infra/plans/2-implementation.md` § Step 9](../../infra/plans/2-implementation.md#step-9-workload-identity-application-image-trust-and-policy)
+Source: [`infra/plans/2-implementation.md` § Step 9](../../../../infra/plans/2-implementation.md#step-9-workload-identity-application-image-trust-and-policy)
 
 Refines: [ADR 0014](0014-native-identity-before-opa.md)
 

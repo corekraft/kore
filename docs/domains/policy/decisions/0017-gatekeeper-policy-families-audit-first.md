@@ -10,7 +10,7 @@ last-verified: 2026-11-16
 Source: [`infra/plans/2-implementation.md` § Step 9](../../../../infra/plans/2-implementation.md)
 
 Refines: [ADR 0003](../../../decisions/0003-separate-claims-and-retain-data.md) (retention
-labels and StorageClasses) and [ADR 0007](../../../decisions/0007-workload-identity-and-layered-authorization.md).
+labels and StorageClasses) and [ADR 0007](../../identity/decisions/0007-workload-identity-and-layered-authorization.md).
 
 ## Context
 

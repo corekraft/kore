@@ -214,7 +214,7 @@ items.
 - **Signals and alerts** owns the vps disk and volume alerts
   (`values/prometheus-disk-alerts.yaml`) that watch the node's volume.
 - **Telemetry** owns host telemetry sent by name
-  ([ADR 0146](../../decisions/0146-the-otlp-port-forward-is-retired-host-telemetry-is-sent-by-name.md))
+  ([ADR 0146](../telemetry/decisions/0146-the-otlp-port-forward-is-retired-host-telemetry-is-sent-by-name.md))
   and the vps observability values.
 - **Factory delivery loop** runs its panes on the agents VM and owns the
   harness's host load, pressure and lease modules. This domain provisions the

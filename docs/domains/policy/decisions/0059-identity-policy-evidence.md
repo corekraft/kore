@@ -9,8 +9,8 @@ last-verified: 2026-11-16
 # ADR 0059: Evidence for identity and policy enforcement
 
 Source: [`infra/plans/2-implementation.md` § Step 9](../../../../infra/plans/2-implementation.md#step-9-workload-identity-application-image-trust-and-policy)
-Refines: [ADR 0007](../../../decisions/0007-workload-identity-and-layered-authorization.md),
-[ADR 0014](../../../decisions/0014-native-identity-before-opa.md),
+Refines: [ADR 0007](../../identity/decisions/0007-workload-identity-and-layered-authorization.md),
+[ADR 0014](../../identity/decisions/0014-native-identity-before-opa.md),
 [ADR 0017](0017-gatekeeper-policy-families-audit-first.md),
 [ADR 0028](../../../decisions/0028-image-trust-authority.md)
 

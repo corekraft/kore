@@ -7,7 +7,7 @@ last-verified: 2026-11-08
 
 # ADR 0007: Derive identity from ServiceAccounts and layer authorization
 
-Source: [`infra/plans/1-initialize.md` § Workload Identity and Authorization](../../infra/plans/1-initialize.md#workload-identity-and-authorization)
+Source: [`infra/plans/1-initialize.md` § Workload Identity and Authorization](../../../../infra/plans/1-initialize.md#workload-identity-and-authorization)
 
 ## Context
 

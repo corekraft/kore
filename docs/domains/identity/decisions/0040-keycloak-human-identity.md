@@ -7,7 +7,7 @@ last-verified: 2026-11-14
 
 # ADR 0040: Give each tenant its own Keycloak with groups mirroring organizations
 
-Source: [`docs/vision.md` § The Portal: Backstage and Argo CD Out of the Box](../vision.md#the-portal-backstage-and-argo-cd-out-of-the-box)
+Source: [`docs/vision.md` § The Portal: Backstage and Argo CD Out of the Box](../../../vision.md#the-portal-backstage-and-argo-cd-out-of-the-box)
 
 ## Context
 
@@ -19,9 +19,9 @@ The vision needs an identity provider for people across Backstage, Argo CD,
 Grafana, and the business view, and every tool must agree on which
 organizations a person belongs to. The candidates were Keycloak and Zitadel.
 Neither nests organizations, so Kore's `Organization` model holds the tree
-either way ([ADR 0038](../domains/suborgs/decisions/0038-organization-hierarchy-depth-and-labels.md)), and
+either way ([ADR 0038](../../suborgs/decisions/0038-organization-hierarchy-depth-and-labels.md)), and
 the identity provider only has to carry membership. Backstage and Argo CD run
-per tenant ([ADR 0041](../domains/portal/decisions/0041-backstage-and-argo-cd-per-tenant.md)), and identity
+per tenant ([ADR 0041](../../portal/decisions/0041-backstage-and-argo-cd-per-tenant.md)), and identity
 follows the same boundary.
 
 ## Decision
