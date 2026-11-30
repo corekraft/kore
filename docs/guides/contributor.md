@@ -247,7 +247,7 @@ importOriginal()), fn: vi.fn() }))`.
 ## The harness bundle
 
 `skills/bin/harness.mjs` is generated from `tools/harness/src` and is not
-committed ([ADR 0092](../decisions/0092-the-harness-bundle-is-a-build-output-not-a-committed-file.md)),
+committed ([ADR 0092](../domains/factory/decisions/0092-the-harness-bundle-is-a-build-output-not-a-committed-file.md)),
 so harness PRs conflict only when a source file does. Hooks run it through
 `.claude/hooks/harness.sh`.
 
@@ -383,7 +383,7 @@ deviation). Fewer than three baseline samples give `insufficient history`. A
 reading a host could not give is left out of the figures, and a range with no
 samples says so (`samples` 0, no levels).
 
-The advisor's figures ([ADR 0120](../decisions/0120-recommended-decisions-go-to-an-advisor-reserved-decisions-to-the-owner.md),
+The advisor's figures ([ADR 0120](../domains/factory/decisions/0120-recommended-decisions-go-to-an-advisor-reserved-decisions-to-the-owner.md),
 #862) read `decision.made`, `decision.routed` and `advisor.overturned` events.
 `advisorQuality` in the JSON form gives the decisions made and overturned in the range,
 `perMade` (overturned over made, to four places, `null` when none was made), the
@@ -1103,7 +1103,7 @@ the writer named it (ADR 0126). An idea of `none`, or no idea, writes no `Idea:`
 line and records `none`, so a bug fix or a docs change needs no idea. The tool
 renders the `Idea:` line, never the writer by hand.
 
-`decision make` (`harness decision make --help` names its options) is the advisor's tool, given the idea or, for a plain ticket with no idea record, the issue ([ADR 0120](../decisions/0120-recommended-decisions-go-to-an-advisor-reserved-decisions-to-the-owner.md)).
+`decision make` (`harness decision make --help` names its options) is the advisor's tool, given the idea or, for a plain ticket with no idea record, the issue ([ADR 0120](../domains/factory/decisions/0120-recommended-decisions-go-to-an-advisor-reserved-decisions-to-the-owner.md)).
 It posts the decision on the idea's issue (or the plain ticket's issue) and records
 `decision.made` with the idea (or the issue number) and the category only; the question and the reasoning stay on the issue. It
 does nothing while the `decision-advisor` flag is off in the local overlay, and it
@@ -1114,7 +1114,7 @@ changing the list is itself a reserved decision.
 
 `decision ask` (`harness decision ask --help` names its options) posts a
 reserved question on the idea's issue, under the sender line, with the `needs-info`
-label, and records `decision.routed` to the owner ([ADR 0120](../decisions/0120-recommended-decisions-go-to-an-advisor-reserved-decisions-to-the-owner.md)).
+label, and records `decision.routed` to the owner ([ADR 0120](../domains/factory/decisions/0120-recommended-decisions-go-to-an-advisor-reserved-decisions-to-the-owner.md)).
 The question and the action stay out of the ledger. It posts only a question the
 owner decides: one whose category is reserved, whose question or action matches the
 reserved list or the guard's secret-path pattern, that names the advisor's own files,
@@ -1148,7 +1148,7 @@ label to a harness idea's issue when it creates or edits it, with the flag on, a
 removes one. The tick takes the items in that order; it starts a plain ticket only with the
 `tick-ticket-queue` flag on (see `orchestrate tick`). A ticket labelled `live-proof` is not worked as a plain ticket: with the `tick-live-proofs` flag on too, the tick starts one `live-proof-<issue>` pane for the first such ticket, one at a time on the host. A held host lease or a running live-proof pane starts none and is reported as held (`live-run`, `live-proof`). The pane records a verification outcome and a comment, and never activates a flag.
 
-`orchestrate tick`, scoped to an idea when given (`harness orchestrate tick --help` names the option) ([ADR 0121](../decisions/0121-the-orchestrator-is-a-tick-with-judgment-panes.md))
+`orchestrate tick`, scoped to an idea when given (`harness orchestrate tick --help` names the option) ([ADR 0121](../domains/factory/decisions/0121-the-orchestrator-is-a-tick-with-judgment-panes.md))
 is one pass over the queue that advances each approved idea by at most one step,
 then exits, and calls no model. It does nothing, and exits 0, while the
 `orchestrator-tick` flag is off in the local overlay. It runs under a

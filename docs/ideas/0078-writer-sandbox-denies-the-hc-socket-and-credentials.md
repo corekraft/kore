@@ -13,7 +13,7 @@ date: 2026-11-22
 
 - No writer sandbox is in force, on macOS or on Linux. The only profile is
   `tools/harness/tests/writer-sandbox-support.ts`, and
-  [ADR 0095](../decisions/0095-writer-panes-run-under-macos-sandbox-exec-with-a-writer-token-over-https.md)
+  [ADR 0095](../domains/factory/decisions/0095-writer-panes-run-under-macos-sandbox-exec-with-a-writer-token-over-https.md)
   says wiring it into spawn is pending.
 - [#337](https://github.com/corekraft/kore/issues/337) is the issue that
   tracked the sandbox. It is closed, while ADR 0095 still lists the wiring as

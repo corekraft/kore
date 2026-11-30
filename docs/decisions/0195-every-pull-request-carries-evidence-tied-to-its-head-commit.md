@@ -53,7 +53,7 @@ readiness, and a self-report is not proof.
   does not match its profile. That check, `judge-evidence`, and the guard
   hook both land in audit. Each turns to enforce only through
   `guardrail request` and a person's approval, as
-  [ADR 0080](0080-guardrails-change-freely-activate-with-approval.md)
+  [ADR 0080](../domains/factory/decisions/0080-guardrails-change-freely-activate-with-approval.md)
   requires, after 20 consecutive audited pull requests whose every would-be
   refusal the advisor confirmed as real.
 

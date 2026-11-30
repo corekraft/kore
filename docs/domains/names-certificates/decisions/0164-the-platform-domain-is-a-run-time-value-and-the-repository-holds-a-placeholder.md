@@ -56,7 +56,7 @@ variable override the overlay field and names both in its error.
   A full hostname is allowed only for a foreign domain. Concept 4 owns the claim
   field; this is the rule it follows.
 - **A leak guard, audit first.** A new harness guardrail, in audit mode
-  ([ADR 0080](../../../decisions/0080-guardrails-change-freely-activate-with-approval.md)), warns
+  ([ADR 0080](../../factory/decisions/0080-guardrails-change-freely-activate-with-approval.md)), warns
   when a Write, an Edit, a commit message or a `gh` body contains the value of
   `KORE_PLATFORM_DOMAIN`, and only on a machine where it is set. Outcomes and
   ledger events are written with `example.com`. The guard is a work item and a

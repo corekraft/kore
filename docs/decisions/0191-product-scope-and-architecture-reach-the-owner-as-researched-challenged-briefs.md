@@ -9,7 +9,7 @@ last-verified: 2026-11-28
 
 Source: [`infra/plans/18-product-lanes.md` § Step 2](../../infra/plans/18-product-lanes.md#step-2-decision-pipeline)
 
-Refines: [ADR 0120](0120-recommended-decisions-go-to-an-advisor-reserved-decisions-to-the-owner.md)
+Refines: [ADR 0120](../domains/factory/decisions/0120-recommended-decisions-go-to-an-advisor-reserved-decisions-to-the-owner.md)
 
 ## Context
 
