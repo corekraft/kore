@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { LedgerEvent } from "../ledger/index.js";
 import { ideasWithWritingIn } from "./cost-waiting-ideas-writing.js";
+import { eventsByIdea } from "./cost-waiting-ideas.js";
 import { levelOf, readingOf } from "./cost-waiting-shares.js";
 import { ideaSharesIn } from "./cost-waiting-shares-ideas.js";
 import { ideaSpanSeconds } from "./cost-waiting-shares-span.js";
@@ -13,6 +14,21 @@ vi.mock("./cost-waiting-ideas-writing.js", () => ({
   ideasWithWritingIn: vi.fn(),
 }));
 vi.mock("./cost-waiting-shares-span.js", () => ({ ideaSpanSeconds: vi.fn() }));
+// The grouping is a pure helper of the idea rows' domain; the double groups the same way.
+const grouping = vi.hoisted(() => ({
+  byIdea: (events: LedgerEvent[]) => {
+    const grouped = new Map<string, LedgerEvent[]>();
+    for (const event of events) {
+      if (event.idea) {
+        grouped.set(event.idea, [...(grouped.get(event.idea) ?? []), event]);
+      }
+    }
+    return grouped;
+  },
+}));
+vi.mock("./cost-waiting-ideas.js", () => ({
+  eventsByIdea: vi.fn(grouping.byIdea),
+}));
 vi.mock("./plan-prices.js", () => ({ planPricesOf: vi.fn() }));
 vi.mock("./cost-waiting-shares.js", () => ({
   readingOf: vi.fn(),
@@ -22,7 +38,7 @@ vi.mock("./cost-waiting-shares.js", () => ({
 const PLAN_PRICES = { "plan-model": {} } as never;
 const WINDOW: [number, number] = [0, 10];
 const OPTIONS = { prices: {}, minimum: 1, weeklyTokenCeiling: 100 };
-const EVENTS = [] as LedgerEvent[];
+const EVENTS = [{ idea: "7" } as LedgerEvent];
 const SIZE = "of one week's ceiling";
 
 /** An idea row as the cost figures list it; at the plan prices its dollars are weighted tokens. */
@@ -37,8 +53,8 @@ const row = (idea: string, over: Partial<IdeaFigure> = {}): IdeaFigure => ({
 
 beforeEach(() => {
   vi.mocked(planPricesOf).mockReturnValue(PLAN_PRICES);
-  vi.mocked(ideaSpanSeconds).mockImplementation((_events, idea) =>
-    idea === "7" ? 3600 : null,
+  vi.mocked(ideaSpanSeconds).mockImplementation((own) =>
+    own.length > 0 ? 3600 : null,
   );
   vi.mocked(readingOf).mockImplementation(
     (label, unit, { ceiling }) =>
@@ -131,5 +147,30 @@ describe("idea shares: a model with no plan weight and a missing ceiling are nev
     });
 
     expect(shares.rows[0]?.share).toMatchObject({ share: "not set" });
+  });
+});
+
+describe("idea shares: an idea's span is read from its own events (#2753)", () => {
+  it("passes an idea's span only the events grouped under that idea, never the whole list", () => {
+    const own7 = { idea: "7", kind: "session.launch" } as LedgerEvent;
+    const other = { idea: "8", kind: "session.launch" } as LedgerEvent;
+    vi.mocked(ideasWithWritingIn).mockReturnValue({
+      ideas: [row("7", { dollars: 25 })],
+    } as never);
+
+    ideaSharesIn([own7, other], WINDOW, OPTIONS);
+
+    expect(ideaSpanSeconds).toHaveBeenCalledWith([own7]);
+  });
+
+  it("groups the events by idea once for all the ideas' spans, not once per idea", () => {
+    vi.mocked(eventsByIdea).mockClear();
+    vi.mocked(ideasWithWritingIn).mockReturnValue({
+      ideas: [row("7", { dollars: 25 }), row("9", { dollars: 10 })],
+    } as never);
+
+    ideaSharesIn(EVENTS, WINDOW, OPTIONS);
+
+    expect(eventsByIdea).toHaveBeenCalledTimes(1);
   });
 });

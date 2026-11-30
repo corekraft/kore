@@ -34,21 +34,45 @@ export function ideaRowsIn(
     const name = formOf.get(ideaKey(idea)) ?? idea;
     written.set(name, addSpend(written.get(name) ?? NO_SPEND, spend));
   }
+  const byIdea = eventsByIdea(events);
   return [...new Set([...stamped, ...written.keys()])]
     .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
     .map((idea) =>
-      ideaRow(events, idea, window, options, written.get(idea) ?? NO_SPEND),
+      ideaRow(byIdea, idea, window, options, written.get(idea) ?? NO_SPEND),
     );
 }
 
-function ideaRow(
+/**
+ * The events each idea names, grouped in one pass (#2753): each idea's events in ledger order,
+ * and an event that names no idea in no group.
+ */
+export function eventsByIdea(
   events: LedgerEvent[],
+): Map<string, LedgerEvent[]> {
+  const grouped = new Map<string, LedgerEvent[]>();
+  for (const event of events) {
+    const name = event.idea;
+    if (!name) {
+      continue;
+    }
+    const own = grouped.get(name);
+    if (own) {
+      own.push(event);
+    } else {
+      grouped.set(name, [event]);
+    }
+  }
+  return grouped;
+}
+
+function ideaRow(
+  byIdea: Map<string, LedgerEvent[]>,
   idea: string,
   window: Span,
   options: CostWaitingOptions,
   written: WritingSpend,
 ): IdeaFigure {
-  const own = events.filter((e) => e.idea === idea);
+  const own = byIdea.get(idea) ?? [];
   const spend = addSpend(
     own.length === 0 ? NO_SPEND : cumulativeOf(own, window[1], options.prices),
     written,
