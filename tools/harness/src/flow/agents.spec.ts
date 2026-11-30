@@ -1,7 +1,20 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Kind, LedgerEvent } from "../ledger/index.js";
+import { minOf } from "./fold.js";
 import { time } from "./github-waits.js";
 import { stampLanded, withPaneAgents } from "./agents.js";
+
+// The real fold is spread-free; this double folds the same way, so the site's result is what it passes in.
+const fold = vi.hoisted(() => ({
+  least: (values: Iterable<number>) => {
+    let m = Infinity;
+    for (const v of values) {
+      m = Math.min(m, v);
+    }
+    return m;
+  },
+}));
+vi.mock("./fold.js", () => ({ minOf: vi.fn(fold.least) }));
 
 const T0 = Date.parse("2026-01-02T00:00:00.000Z");
 
@@ -118,5 +131,15 @@ describe("stampLanded", () => {
     });
     const claude = at(20, "tool.end", { agent: "judge" });
     expect(stampLanded([herdr, claude])).toBe(T0 + 20_000);
+  });
+
+  it("takes the earliest stamp through minOf, never spreading the stamps, and reports what it returns", () => {
+    vi.mocked(minOf).mockReturnValueOnce(T0 + 1_000);
+    const events = [
+      at(30, "tool.end", { agent: "writer" }),
+      at(5, "tool.end", { agent: "judge" }),
+    ];
+    expect(stampLanded(events)).toBe(T0 + 1_000);
+    expect(minOf).toHaveBeenCalledWith([T0 + 30_000, T0 + 5_000]);
   });
 });

@@ -3,6 +3,7 @@ import type { ToilKind } from "./toil.js";
 import { widen, wipOf, type Wip } from "./wip.js";
 import type { Span } from "./intervals.js";
 import { clipMs } from "./scope.js";
+import { maxOf, minOf } from "./fold.js";
 
 /** Time an agent spent not advancing work, by kind; it overlaps active and waiting time. */
 export interface Toil {
@@ -90,10 +91,7 @@ export class Tally {
     const held: Span =
       all.length === 0
         ? [0, 0]
-        : [
-            Math.min(...all.map(([from]) => from)),
-            Math.max(...all.map(([, to]) => to)),
-          ];
+        : [minOf(all.map(([from]) => from)), maxOf(all.map(([, to]) => to))];
     return [
       Number.isFinite(lo) ? lo : held[0],
       Number.isFinite(hi) ? hi : held[1],

@@ -1,6 +1,20 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Kind, LedgerEvent } from "../ledger/index.js";
 import { ownerDecisionWaits } from "./owner-decision-wait.js";
+
+// A plain counting stub for the event time, not a spy: a spy records each call, and the 600k case
+// reads 600k stamps. An event's stamp is its time in milliseconds.
+const clock = vi.hoisted(() => ({ calls: 0 }));
+vi.mock("./github-waits.js", () => ({
+  time: (e: { occurredAt: string }) => {
+    clock.calls += 1;
+    return Number(e.occurredAt);
+  },
+}));
+
+beforeEach(() => {
+  clock.calls = 0;
+});
 
 /** The window is [0, 1000000) milliseconds; the as-of time is 900000. */
 const WINDOW: [number, number] = [0, 1_000_000];
@@ -20,8 +34,8 @@ function issue(
     id: `${kind}:${number}:${ms}`,
     source: "github",
     kind,
-    occurredAt: new Date(ms).toISOString(),
-    recordedAt: new Date(ms).toISOString(),
+    occurredAt: String(ms),
+    recordedAt: String(ms),
     number,
     ...(kind === "issue.closed" ? {} : { label }),
   };
@@ -29,6 +43,21 @@ function issue(
 
 afterEach(() => {
   vi.restoreAllMocks();
+});
+
+describe("ownerDecisionWaits over 30k events on one issue", () => {
+  // Copying an issue's list on each append is quadratic: 30k appends take about 5 s, so
+  // this fails at its 2000 ms timeout there, and takes a few milliseconds appending in place.
+  it("reads all 30k events of one issue into its one span, reading each stamp once and without copying the issue's list", () => {
+    const added = issue(1, "issue.labelled");
+    const events = Array<LedgerEvent>(30_000).fill(added);
+    events[29_999] = issue(2, "issue.unlabelled");
+    expect(ownerDecisionWaits(events, WINDOW, ASOF)).toEqual({
+      resolved: [[1, 2]],
+      open: [],
+    });
+    expect(clock.calls).toBe(30_000);
+  }, 2000);
 });
 
 describe("ownerDecisionWaits: resolved and open spans (plan 18)", () => {
