@@ -111,7 +111,7 @@ describe("twoWayDigestItems: the evidence link on each merge", () => {
     ]);
   });
 
-  it("carries no link and the resolver's reason on the item when the merge has none, so the text says none recorded", async () => {
+  it("carries no link and the resolver's reason on each item when its merge has none", async () => {
     vi.mocked(evidenceLinkOf).mockReturnValue({
       link: undefined,
       reason: "the body has no Evidence section",
