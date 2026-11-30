@@ -192,6 +192,32 @@ function bodyOf(s: Scenario): { section: string | undefined; body: string } {
   return { section, body: s.body ?? `${section ?? ""}\n\n${DECLARATION}` };
 }
 
+/** The head's full run as gh answers it: the dispatched run list, and that run's view with a green full job by default. */
+function fullRunResponses(s: Scenario): FakeResponse[] {
+  return [
+    {
+      match: (c, a) => c === "gh" && a[0] === "run" && a[1] === "list",
+      result: {
+        stdout: JSON.stringify(
+          s.runs ?? [
+            { databaseId: 777, headSha: s.headSha ?? HEAD_SHA, url: RUN_URL },
+          ],
+        ),
+      },
+    },
+    {
+      match: (c, a) => c === "gh" && a[0] === "run" && a[1] === "view",
+      result: {
+        stdout: JSON.stringify({
+          status: "completed",
+          url: RUN_URL,
+          jobs: s.fullJobs ?? [{ name: "full", conclusion: "success" }],
+        }),
+      },
+    },
+  ];
+}
+
 export function scenario(s: Scenario = {}) {
   const { section, body } = bodyOf(s);
   const responses: FakeResponse[] = [
@@ -236,24 +262,7 @@ export function scenario(s: Scenario = {}) {
     },
     ...manifestResponses(s.manifest, s.headSha ?? HEAD_SHA),
     ...evidenceResponses(s, section),
-    {
-      match: (c, a) => c === "gh" && a[0] === "run" && a[1] === "list",
-      result: {
-        stdout: JSON.stringify(
-          s.runs ?? [{ databaseId: 777, headSha: s.headSha ?? HEAD_SHA, url: RUN_URL }],
-        ),
-      },
-    },
-    {
-      match: (c, a) => c === "gh" && a[0] === "run" && a[1] === "view",
-      result: {
-        stdout: JSON.stringify({
-          status: "completed",
-          url: RUN_URL,
-          jobs: s.fullJobs ?? [{ name: "full", conclusion: "success" }],
-        }),
-      },
-    },
+    ...fullRunResponses(s),
   ];
   const h = testHarness({
     env: s.env ?? {},

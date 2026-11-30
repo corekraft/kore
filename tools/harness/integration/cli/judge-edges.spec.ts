@@ -54,7 +54,11 @@ function pr(
         result: { stdout: "" },
       },
       ...(list === undefined
-        ? [runList(JSON.stringify([{ databaseId: 9, headSha: HEAD, url: URL }]))]
+        ? [
+            runList(
+              JSON.stringify([{ databaseId: 9, headSha: HEAD, url: URL }]),
+            ),
+          ]
         : [list]),
       ...(runView === undefined ? [] : [runView]),
     ],
