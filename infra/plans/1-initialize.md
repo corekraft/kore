@@ -129,7 +129,7 @@ For Minikube, provisioning the environment substrate means preparing the local
 environment before creating the cluster. For a cloud environment, it may include
 networking, identity, and other dependencies required by a managed cluster.
 
-Decided in [ADR 0004: Gate application admission on complete, fail-closed bootstrap](../../docs/decisions/0004-fail-closed-application-admission-gate.md).
+Decided in [ADR 0004: Gate application admission on complete, fail-closed bootstrap](../../docs/domains/policy/decisions/0004-fail-closed-application-admission-gate.md).
 
 ### Infrastructure Installation Phases
 
@@ -152,7 +152,7 @@ Infrastructure is installed in dependency-aware phases:
    to enforcement, and audits all running platform workloads for internal,
    digest-qualified, authorized signatures.
 
-Completion and gate rules: decided in [ADR 0004: Gate application admission on complete, fail-closed bootstrap](../../docs/decisions/0004-fail-closed-application-admission-gate.md).
+Completion and gate rules: decided in [ADR 0004: Gate application admission on complete, fail-closed bootstrap](../../docs/domains/policy/decisions/0004-fail-closed-application-admission-gate.md).
 
 ## Application Lifecycle
 
@@ -206,7 +206,7 @@ Every mutating command must:
 - Identify the failed component without requiring undocumented manual patching.
 - Support non-interactive execution in CI.
 
-Application mutation commands also check the admission gate; decided in [ADR 0004: Gate application admission on complete, fail-closed bootstrap](../../docs/decisions/0004-fail-closed-application-admission-gate.md).
+Application mutation commands also check the admission gate; decided in [ADR 0004: Gate application admission on complete, fail-closed bootstrap](../../docs/domains/policy/decisions/0004-fail-closed-application-admission-gate.md).
 
 Destructive commands follow [ADR 0003: Separate claims from workloads and retain data by default](../../docs/decisions/0003-separate-claims-and-retain-data.md).
 
@@ -316,7 +316,7 @@ Istio instead of Envoy Gateway: decided in [ADR 0006: Use Istio ambient as the G
 
 ### Platform API and PostgreSQL
 
-Decided in [ADR 0008: Expose PostgreSQL as a namespaced Crossplane platform API](../../docs/decisions/0008-crossplane-postgresql-platform-api.md).
+Decided in [ADR 0008: Expose PostgreSQL as a namespaced Crossplane platform API](../../docs/domains/data-services/decisions/0008-crossplane-postgresql-platform-api.md).
 
 ### Workload Identity and Authorization
 

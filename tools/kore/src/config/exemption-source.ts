@@ -21,6 +21,18 @@ async function reading<T>(path: string, read: () => Promise<T>): Promise<T> {
   }
 }
 
+/** A file's text, or undefined when it does not exist; any other read error is rethrown. */
+async function readIfPresent(path: string): Promise<string | undefined> {
+  try {
+    return await readFile(path, "utf8");
+  } catch (error) {
+    if ((error as { code?: unknown }).code === "ENOENT") {
+      return undefined;
+    }
+    throw error;
+  }
+}
+
 /** The items of a one-line YAML flow list's body. */
 function flowList(body: string | undefined): string[] {
   return (body ?? "")
@@ -67,29 +79,18 @@ export class FileExemptionSource implements ExemptionSource {
       f.startsWith(prefix),
     );
     const path = file ? join(dir, file) : await this.movedPath(prefix);
-    if (!path) {
-      return undefined;
-    }
-    const text = await readFile(path, "utf8");
-    return /^status:\s*(\S+)/m.exec(text)?.[1];
+    // A moved ADR whose file is not in this checkout is missing, as an unlisted one is.
+    const text = path === undefined ? undefined : await readIfPresent(path);
+    return text === undefined ? undefined : /^status:\s*(\S+)/m.exec(text)?.[1];
   }
 
   /** The path docs/decisions/moved.md lists for an ADR moved into its domain (ADR 0193); undefined when none. */
   private async movedPath(prefix: string): Promise<string | undefined> {
-    let index: string;
-    try {
-      index = await readFile(
-        join(this.root, "docs/decisions/moved.md"),
-        "utf8",
-      );
-    } catch (error) {
-      if ((error as { code?: unknown }).code === "ENOENT") {
-        return undefined;
-      }
-      throw error;
-    }
+    const index = await readIfPresent(
+      join(this.root, "docs/decisions/moved.md"),
+    );
     const number = prefix.slice(0, -1);
-    const listed = index
+    const listed = (index ?? "")
       .split("\n")
       .map((line) => /^- ADR (\d{4}) \([\w-]+\): \[`([^`]+)`\]/.exec(line))
       .find((match) => match?.[1] === number)?.[2];

@@ -47,7 +47,7 @@ Decision: write scopes stay forbidden everywhere except `release.yaml`'s tag-gat
 
 ## Amendment: the configuration-phase charts are published by digest at release
 
-Context: [ADR 0043](0043-platform-configuration-through-argo-cd.md) has Argo CD render the configuration-phase releases as Helm charts from the platform OCI registry, under immutable versions with a recorded, signed digest. Nothing published them. Plan 15 Step 5 (behind `platform-argocd-delivery`, off everywhere).
+Context: [ADR 0043](../domains/portal/decisions/0043-platform-configuration-through-argo-cd.md) has Argo CD render the configuration-phase releases as Helm charts from the platform OCI registry, under immutable versions with a recorded, signed digest. Nothing published them. Plan 15 Step 5 (behind `platform-argocd-delivery`, off everywhere).
 
 Decision:
 

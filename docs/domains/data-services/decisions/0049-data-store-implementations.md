@@ -7,7 +7,7 @@ last-verified: 2026-11-09
 
 # ADR 0049: Implement local data services with SeaweedFS, Strimzi, FerretDB, and Valkey
 
-Source: [`docs/vision.md` § Data Services, Scoped to the Organization](../vision.md#data-services-scoped-to-the-organization)
+Source: [`docs/vision.md` § Data Services, Scoped to the Organization](../../../vision.md#data-services-scoped-to-the-organization)
 
 ## Context
 

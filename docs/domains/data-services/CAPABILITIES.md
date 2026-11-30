@@ -60,7 +60,7 @@ compatibility version and retention policy. Crossplane composes the database
 from the claim, and the claim lives in the application's release.
 
 - **Decided by**
-  [ADR 0008](../../decisions/0008-crossplane-postgresql-platform-api.md#decision)
+  [ADR 0008](decisions/0008-crossplane-postgresql-platform-api.md#decision)
   (accepted): "Crossplane v2 defines a namespaced `PostgreSQLInstance`
   API", "The API exposes only portable inputs", and "The composed database is
   owned by Crossplane, not Helm".
@@ -81,7 +81,7 @@ The API gives Crossplane the Secret rights it needs and no more, projects the
 database's health onto the claim, and labels the volumes the claim keeps.
 
 - **Decided by**
-  [ADR 0020](../../decisions/0020-postgresql-api-scoped-rbac-status-and-retention.md#decision)
+  [ADR 0020](decisions/0020-postgresql-api-scoped-rbac-status-and-retention.md#decision)
   (accepted): the Secret rule "drops `update`", the role is bound "per
   namespace", a `DatabaseHealthy` condition surfaces failures, and the
   `Cluster`'s volumes carry the retention label.
@@ -102,7 +102,7 @@ The reference app reaches its database through a minimal client, and its
 readiness is an authenticated query, not a socket being open.
 
 - **Decided by**
-  [ADR 0024](../../decisions/0024-reference-app-database-access.md#decision)
+  [ADR 0024](decisions/0024-reference-app-database-access.md#decision)
   (accepted): "Client: a minimal std-lib PostgreSQL client",
   "only SCRAM-SHA-256 (other methods error)", "`PGPASSWORD` comes from a
   `secretKeyRef`, never a value", and "`databaseReady()` connects,
@@ -110,7 +110,7 @@ readiness is an authenticated query, not a socket being open.
 - **Flag:** none of its own.
 - **Products:** Data services itself; Golden-path app kit, whose BFF claims its
   database under the same rule
-  ([ADR 0024](../../decisions/0024-reference-app-database-access.md#decision)).
+  ([ADR 0024](decisions/0024-reference-app-database-access.md#decision)).
 - **Items:** none open. The migration hook ADR 0024 also describes is Database
   change safety's, under
   [ADR 0171](../database-change/decisions/0171-app-migrations-run-before-the-rollout-expand-first-and-contract-after-the-soak.md),
@@ -123,16 +123,16 @@ These rest on decisions that are not accepted, so they are not on the list above
 A capability enters this list only once an accepted ADR or a closed decision item
 decides it (ADR 0193, Refinements of 2026-11-29).
 
-- **Tenancy tiers** ([ADR 0048](../../decisions/0048-data-service-tenancy-tiers.md),
+- **Tenancy tiers** ([ADR 0048](decisions/0048-data-service-tenancy-tiers.md),
   `proposed`). One instance per claim is what ADR 0008 composes today. Shared
   Kafka and object stores per environment, and a dedicated store for a tenant
   root, are proposed. Once accepted, the capability is `decided-by: [48]`.
 - **The document, key-value, Kafka and object store implementations**
-  ([ADR 0049](../../decisions/0049-data-store-implementations.md), `proposed`).
+  ([ADR 0049](decisions/0049-data-store-implementations.md), `proposed`).
   Once accepted, the capability is `decided-by: [49]`, with a flag only if the
   decision names one.
-- **Database routes** ([ADR 0137](../../decisions/0137-the-postgresql-composition-becomes-a-chart-that-takes-database-routes-behind-database-routes.md)
-  and [ADR 0139](../../decisions/0139-each-database-gets-a-tls-route-in-its-own-namespace-for-postgres-17-and-18-behind-database-routes.md),
+- **Database routes** ([ADR 0137](decisions/0137-the-postgresql-composition-becomes-a-chart-that-takes-database-routes-behind-database-routes.md)
+  and [ADR 0139](decisions/0139-each-database-gets-a-tls-route-in-its-own-namespace-for-postgres-17-and-18-behind-database-routes.md),
   both `proposed`). They ride `database-routes`, which `infra/catalog/flags.yaml`
   declares without an owner. Once accepted, the capability lists both,
   `decided-by: [137, 139]`; the charter's open questions say who owns the flag.

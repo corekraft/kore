@@ -7,10 +7,10 @@ last-verified: 2026-11-14
 
 # ADR 0041: Run one Backstage and one Argo CD per tenant
 
-Source: [`docs/vision.md` § The Portal: Backstage and Argo CD Out of the Box](../vision.md#the-portal-backstage-and-argo-cd-out-of-the-box)
+Source: [`docs/vision.md` § The Portal: Backstage and Argo CD Out of the Box](../../../vision.md#the-portal-backstage-and-argo-cd-out-of-the-box)
 
-Refines: [ADR 0002](0002-tool-responsibility-boundaries.md) and
-[ADR 0011](0011-catalog-owned-releases-and-versions.md), for tenant service
+Refines: [ADR 0002](../../../decisions/0002-tool-responsibility-boundaries.md) and
+[ADR 0011](../../../decisions/0011-catalog-owned-releases-and-versions.md), for tenant service
 workloads only.
 
 ## Context
@@ -31,15 +31,15 @@ GitOps.
 - **One Backstage and one Argo CD per tenant root.** The `Organization` API
   composes both when it creates a tenant root, in a platform namespace for that
   tenant, alongside the tenant's own Keycloak
-  ([ADR 0040](0040-keycloak-human-identity.md)).
+  ([ADR 0040](../../../decisions/0040-keycloak-human-identity.md)).
 - **Scoped inside by organization.** Backstage permission policies and Argo CD
   RBAC key on the sub-organization groups in the token
-  ([ADR 0040](0040-keycloak-human-identity.md)). Argo CD has an AppProject per
+  ([ADR 0040](../../../decisions/0040-keycloak-human-identity.md)). Argo CD has an AppProject per
   organization that limits source repositories, destination namespaces, and
   resource kinds.
 - **Argo CD is namespace-scoped.** Each instance can deploy only into its
   tenant's service namespaces and cannot touch another tenant or cluster-scoped
-  resources ([ADR 0037](../domains/suborgs/decisions/0037-tenant-isolation-by-namespace.md)).
+  resources ([ADR 0037](../../suborgs/decisions/0037-tenant-isolation-by-namespace.md)).
 - **Argo CD owns tenant service workloads.** It syncs each service
   environment's workload from git, by digest; image admission still decides
   what runs. Platform components stay with bootstrap, Helm, and the catalog.

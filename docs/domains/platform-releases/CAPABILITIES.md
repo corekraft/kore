@@ -110,7 +110,7 @@ by default; `--require-fresh-lock`, which a proof passes, makes the drift a
 refusal. A release missing from the lock or the packaging fails closed.
 
 - **Decided by**
-  [ADR 0043](../../decisions/0043-platform-configuration-through-argo-cd.md)'s
+  [ADR 0043](../portal/decisions/0043-platform-configuration-through-argo-cd.md)'s
   lock-drift amendment (accepted, #1349, #1354, #1355), and kept as the gate a
   main lock passes by
   [ADR 0138](decisions/0138-publish-signed-configuration-charts-from-main-for-local-proofs.md)
