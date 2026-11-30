@@ -1,0 +1,270 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { classifyDecisionReply, type DecisionReply } from "../ledger/index.js";
+import { unblockInputOf, unblockOf } from "../queue/index.js";
+import { readSender, signedBody } from "../sender/index.js";
+import type { DecisionBrief } from "./brief.js";
+import {
+  ANSWER_COMMAND,
+  decideAnswer,
+  type AnswerComment,
+  type AnswerInput,
+} from "./answer.js";
+
+vi.mock("../ledger/index.js", () => ({
+  classifyDecisionReply: vi.fn(),
+}));
+vi.mock("../queue/index.js", () => ({
+  unblockInputOf: vi.fn(),
+  unblockOf: vi.fn(),
+}));
+vi.mock("../sender/index.js", () => ({
+  readSender: vi.fn(),
+  signedBody: vi.fn(),
+}));
+
+const DECISION = 2300;
+const T1 = "2026-11-29T10:00:00.000Z";
+const T2 = "2026-11-29T11:00:00.000Z";
+const SENDER = `sender: the main session (${ANSWER_COMMAND})`;
+const UNBLOCK_INPUT = { edges: [], open: new Set<number>() };
+
+const TWO_WAY_TESTS = {
+  flagOrNoChange: true,
+  revertable: true,
+  noExternalEffect: true,
+  destroysNothing: true,
+};
+
+const BRIEF: DecisionBrief = {
+  question: "Which store holds the backups?",
+  category: "product-scope",
+  options: ["A: the object store, costs more", "B: the local disk, costs less"],
+  evidence: ["#2222"],
+  recommendation: "A",
+  tests: TWO_WAY_TESTS,
+  reversibility: "Behind an off flag.",
+  unblocks: [2301],
+  default: { kind: "none" },
+};
+
+/** The owner's replies the classifier reads, keyed by the trimmed body. */
+const REPLIES: Record<string, DecisionReply> = {
+  approve: { kind: "approve" },
+  reject: { kind: "reject" },
+  hold: { kind: "hold" },
+  "option B": { kind: "option", option: "B" },
+  "option b": { kind: "option", option: "b" },
+  "option C": { kind: "option", option: "C" },
+  "approve all": { kind: "approve-all", at: T1 },
+  "is it safe?": { kind: "question" },
+  "maybe, check the flag": { kind: "free-text" },
+};
+
+function owner(body: string, at: string): AnswerComment {
+  return { body, at };
+}
+
+function input(overrides: Partial<AnswerInput> = {}): AnswerInput {
+  return {
+    issue: DECISION,
+    state: "open",
+    brief: BRIEF,
+    comments: [owner("approve", T1)],
+    graph: [],
+    env: {},
+    ...overrides,
+  };
+}
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.mocked(readSender).mockImplementation((body) => {
+    const match = /^sender: [^\n(]*\(([^)\n]+)\)/.exec(body);
+    return match === null ? undefined : { command: match[1] ?? "" };
+  });
+  vi.mocked(classifyDecisionReply).mockImplementation(
+    (body) => REPLIES[body.trim()],
+  );
+  vi.mocked(signedBody).mockImplementation((_env, command, body) => ({
+    body: `sender: the main session (${command})\n${body}`,
+  }));
+  vi.mocked(unblockInputOf).mockReturnValue(UNBLOCK_INPUT);
+  vi.mocked(unblockOf).mockReturnValue({
+    dependents: new Set<number>(),
+    ready: new Set<number>(),
+  });
+});
+
+describe("decideAnswer closes the decision on approve or option X", () => {
+  it("approve closes the decision on its recommendation, naming it in the comment", () => {
+    const action = decideAnswer(input());
+
+    expect(action).toEqual({
+      outcome: "close",
+      issue: DECISION,
+      comment: `${SENDER}\nAnswered: approve, so the decision closes on its recommendation, A.\nUnblocks no open issue.\nDirectly ready: none.`,
+      dependents: [],
+      ready: [],
+    });
+  });
+
+  it("option B closes the decision naming B and its text", () => {
+    const action = decideAnswer(input({ comments: [owner("option B", T1)] }));
+
+    expect(action).toMatchObject({
+      outcome: "close",
+      comment: `${SENDER}\nAnswered: option B, so the decision closes on B: the local disk, costs less.\nUnblocks no open issue.\nDirectly ready: none.`,
+    });
+  });
+
+  it("an option letter in any case closes on the brief's own letter", () => {
+    const action = decideAnswer(input({ comments: [owner("option b", T1)] }));
+
+    expect(action).toMatchObject({
+      outcome: "close",
+      comment: `${SENDER}\nAnswered: option B, so the decision closes on B: the local disk, costs less.\nUnblocks no open issue.\nDirectly ready: none.`,
+    });
+  });
+
+  it("the comment lists every transitive dependent and the directly ready ones from the unblock counter", () => {
+    vi.mocked(unblockOf).mockReturnValue({
+      dependents: new Set([7, 5, 6]),
+      ready: new Set([5]),
+    });
+
+    const action = decideAnswer(input());
+
+    expect(unblockOf).toHaveBeenCalledWith(DECISION, UNBLOCK_INPUT);
+    expect(action).toEqual({
+      outcome: "close",
+      issue: DECISION,
+      comment: `${SENDER}\nAnswered: approve, so the decision closes on its recommendation, A.\nUnblocks 3 open issues transitively: #5, #6, #7.\nDirectly ready: #5.`,
+      dependents: [5, 6, 7],
+      ready: [5],
+    });
+  });
+
+  it("the latest owner reply decides, so an earlier approve does not close over a later reject", () => {
+    const action = decideAnswer(
+      input({
+        comments: [owner("approve", T1), owner("reject", T2)],
+      }),
+    );
+
+    expect(action).toEqual({
+      outcome: "not-handled",
+      issue: DECISION,
+      message:
+        "Not handled yet: the owner's reject reply on #2300 closes nothing; only approve and option <X> close a decision.",
+    });
+  });
+});
+
+describe("decideAnswer reports the other reply classes as not handled yet", () => {
+  it.each([
+    ["reject", "reject"],
+    ["hold", "hold"],
+    ["is it safe?", "question"],
+    ["maybe, check the flag", "free-text"],
+    ["approve all", "approve-all"],
+  ])("a %s reply is not handled yet and closes nothing", (body, label) => {
+    const action = decideAnswer(input({ comments: [owner(body, T1)] }));
+
+    expect(action).toEqual({
+      outcome: "not-handled",
+      issue: DECISION,
+      message: `Not handled yet: the owner's ${label} reply on #2300 closes nothing; only approve and option <X> close a decision.`,
+    });
+  });
+});
+
+describe("decideAnswer yields nothing for a comment it must not act on", () => {
+  it("a tagged comment with approval syntax yields nothing and is never read as a reply", () => {
+    const tagged = `${SENDER.replace("decision answer", "decision make")}\napprove flag: on`;
+
+    const action = decideAnswer(input({ comments: [owner(tagged, T1)] }));
+
+    expect(action).toEqual({
+      outcome: "none",
+      reason: "no owner reply on #2300 yet, so nothing is answered",
+    });
+    expect(classifyDecisionReply).not.toHaveBeenCalledWith(
+      tagged,
+      DECISION,
+      T1,
+    );
+  });
+
+  it("no owner reply yields nothing and closes nothing", () => {
+    const action = decideAnswer(input({ comments: [] }));
+
+    expect(action).toEqual({
+      outcome: "none",
+      reason: "no owner reply on #2300 yet, so nothing is answered",
+    });
+  });
+
+  it("a closed decision yields nothing, so a rerun after the close posts nothing", () => {
+    const action = decideAnswer(input({ state: "closed" }));
+
+    expect(action).toEqual({
+      outcome: "none",
+      reason: "#2300 is already closed, so there is no reply to act on",
+    });
+    expect(signedBody).not.toHaveBeenCalled();
+  });
+
+  it("a body that is no decision brief yields nothing", () => {
+    const action = decideAnswer(input({ brief: undefined }));
+
+    expect(action).toEqual({
+      outcome: "none",
+      reason: "#2300 carries no decision brief, so no reply closes it",
+    });
+  });
+});
+
+describe("decideAnswer is idempotent and refuses what it cannot sign", () => {
+  it("an already-posted answer posts nothing new and only closes the issue still open", () => {
+    const posted = owner(
+      `${SENDER}\nAnswered: approve, so the decision closes on its recommendation, A.`,
+      T2,
+    );
+
+    const action = decideAnswer(
+      input({ comments: [owner("approve", T1), posted] }),
+    );
+
+    expect(action).toEqual({
+      outcome: "close",
+      issue: DECISION,
+      comment: undefined,
+      dependents: [],
+      ready: [],
+    });
+    expect(signedBody).not.toHaveBeenCalled();
+  });
+
+  it("an option the brief does not name is refused, naming the options it has", () => {
+    const action = decideAnswer(input({ comments: [owner("option C", T1)] }));
+
+    expect(action).toEqual({
+      outcome: "refused",
+      reason:
+        "The reply names option C, which is not one of #2300's options (A, B): reply with one of them.",
+    });
+  });
+
+  it("a sender line the environment cannot name refuses the answer, with the reason", () => {
+    vi.mocked(signedBody).mockReturnValueOnce({
+      error: "KORE_ROLE is set but KORE_AGENT is not.",
+    });
+
+    const action = decideAnswer(input());
+
+    expect(action).toEqual({
+      outcome: "refused",
+      reason: "KORE_ROLE is set but KORE_AGENT is not.",
+    });
+  });
+});
