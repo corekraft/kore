@@ -543,7 +543,8 @@ request brings its shared terms here (#2314). The shared terms today:
   Operator portal, Backstage, Platform organization, Constraint, Dryrun, Deny,
   Admission gate, Namespace activation, Platform namespace, Composition, Database
   claim, Reference app, Retention label, Local environment, Local overlay,
-  Profile and Host lease, Platform domain, Run-time value, Foreign name and
+  Profile, Host lease and Environment lock, Platform domain, Run-time value,
+  Foreign name and
   Distroless runtime image, Internal zone, defined once below under
   [Shared domain terms](#shared-domain-terms).
 
@@ -690,10 +691,20 @@ _Avoid_: Cluster state, dev state
 
 **Host lease**:
 The host file `~/.kore/locks/host-lease.lock`. `kore local up` and the live
-integration specs take it before their cluster lock, and `session spawn`
+integration specs take it before their environment lock, and `session spawn`
 refuses a new writer while it is held
 ([ADR 0094](local-environment/decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md#decision)).
 _Avoid_: Host lock, machine lock
+
+#### From Kore CLI
+
+**Environment lock**:
+The lock file a **Mutating action** holds for its environment, so mutations of
+one environment run one at a time. A live holder is waited for and then named;
+a lock whose owner is provably dead is recovered; a nested kore call run by the
+holder passes through. Not a chart lock or the release lock, which pin
+versions and digests.
+_Avoid_: Mutex, lock (alone)
 
 #### From Name serving
 
@@ -786,11 +797,10 @@ these is a recommended merge.
 - **Flag:** a command-line option such as `--json` (Kore CLI, _command-line
   flag_); a feature, environment or harness flag everywhere else
   ([shared terms](#shared-terms)).
-- **Lock:** the environment lock a mutation holds (Kore CLI, _environment
-  lock_), which is the same lock file as the cluster lock a local mutation holds
-  (Local environment, _cluster lock_), kept as a pair; a file of pinned versions
-  or digests (Platform releases, _chart lock_, _main chart lock_, _release chart
-  lock_; Images, _release lock_).
+- **Lock:** the environment lock a mutation holds, the
+  [shared term](#shared-domain-terms) of the Kore CLI and Local environment,
+  against a file of pinned versions or digests (Platform releases, _chart lock_,
+  _main chart lock_, _release chart lock_; Images, _release lock_).
 - **Activation:** the label bootstrap puts on an application namespace (Admission
   policy, _namespace activation_); turning one flag on in one named environment
   (Evidence and activation, _activation_).
@@ -828,10 +838,9 @@ these is a recommended merge.
 ## What reaches the owner from this map
 
 Nothing blocks. No dormant domain claims code or a capability one of the 16
-owns. One term merge is recommended: Environment lock (Kore CLI) and Cluster
-lock (Local environment) name the same lock file. It is kept as a pair by
-default, and it goes to the owner as an ADR 0191 brief on the pull request that
-moved the local-environment ADRs; it does not hold this map. If a challenger or
+owns. The Environment lock and Cluster lock pair named one lock file; the shared
+term Environment lock now defines it and Cluster lock is avoided, so no term
+merge goes to the owner from this map. If a challenger or
 a charter finds such a claim, or recommends merging two definitions, that
 question goes to the owner as an ADR 0191 brief. The same holds if Platform
 releases later asks to absorb the catalog engine: that moves a capability into
