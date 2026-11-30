@@ -9,7 +9,12 @@ import {
   DecisionError,
   type DecisionTarget,
 } from "./decision.js";
-import { outsideProductRefusal, type IssueRead } from "./ask-outside.js";
+import {
+  counterArgumentsOf,
+  outsideProductRefusal,
+  type IssueRead,
+  type Quote,
+} from "./ask-outside.js";
 import { classify } from "./classify.js";
 import { reservedCategory } from "./reserved.js";
 
@@ -33,7 +38,7 @@ export interface AskPorts {
   readonly target: (idea: string) => Promise<DecisionTarget>;
   /** Whether decision-ask-outside-product is on; off, the issue is not read and the question posts as before. */
   readonly outsideProductOn: () => Promise<boolean>;
-  /** Reads the target issue's body and comments, which hold a brief and its verdicts. Read only while the check is on. */
+  /** Reads the target issue's body and each comment's body and URL, which hold a brief and its verdicts. Read only while the check is on. */
   readonly read: (target: DecisionTarget) => Promise<IssueRead>;
   /** Adds the label to the issue. */
   readonly label: (target: DecisionTarget, label: string) => Promise<void>;
@@ -77,6 +82,52 @@ function checked(input: AskInput): void {
 }
 
 /**
+ * The counter-arguments the comment quotes, read from the brief while decision-ask-outside-product is on; none
+ * while it is off, when the issue is not read. Refused, with nothing posted, when the brief has no counted
+ * outside-product verdict.
+ */
+async function quotesFor(
+  ports: AskPorts,
+  target: DecisionTarget,
+): Promise<readonly Quote[]> {
+  if (!(await ports.outsideProductOn())) {
+    return [];
+  }
+  const brief = await ports.read(target);
+  const number = Number(target.number);
+  const refusal = outsideProductRefusal(brief, number);
+  if (refusal !== undefined) {
+    throw new DecisionError(refusal);
+  }
+  return counterArgumentsOf(brief, number);
+}
+
+/**
+ * The comment's text: the question and the proposed action, then each counter-argument quoted under the verdict
+ * it came from (its challenger session and verdict link), then the line asking for a plain comment. With no
+ * counter-argument to quote, it is the question as it was posted before.
+ */
+function questionText(input: AskInput, quotes: readonly Quote[]): string {
+  return [
+    `Question for the owner (${input.category}): ${input.question}`,
+    `Proposed action: ${input.action}`,
+    ...quotes.map(quoteBlock),
+    "Answer with a plain comment on this issue.",
+  ].join("\n\n");
+}
+
+/** One counter-argument as a heading naming its verdict, then the text quoted line by line, blank lines included. */
+function quoteBlock(quote: Quote): string {
+  const verdict =
+    quote.perspective === "outside-product" ? "outside-product" : "in-product";
+  const heading = `Strongest counter-argument from the ${verdict} verdict (challenger session ${quote.session}, ${quote.url}):`;
+  const lines = quote.counterArgument
+    .split("\n")
+    .map((line) => (line === "" ? ">" : `> ${line}`));
+  return [heading, ...lines].join("\n");
+}
+
+/**
  * Posts one reserved question on the idea's issue and records decision.routed to the owner.
  * Refused with nothing posted while the flag is off, for an invalid input, for a consent prompt
  * (a destructive action), for a question the advisor decides, for a brief with no counted
@@ -108,23 +159,15 @@ export async function askOwner(
       `The question is the advisor's, so it is not posted (signal: ${routed.signal}). Record its decision with \`harness decision make\` instead.`,
     );
   }
+  const target = await ports.target(input.idea);
+  const quotes = await quotesFor(ports, target);
   const signed = signedBody(
     ports.env,
     "decision ask",
-    `Question for the owner (${input.category}): ${input.question}\n\nProposed action: ${input.action}\n\nAnswer with a plain comment on this issue.`,
+    questionText(input, quotes),
   );
   if ("error" in signed) {
     throw new DecisionError(signed.error);
-  }
-  const target = await ports.target(input.idea);
-  if (await ports.outsideProductOn()) {
-    const refusal = outsideProductRefusal(
-      await ports.read(target),
-      Number(target.number),
-    );
-    if (refusal !== undefined) {
-      throw new DecisionError(refusal);
-    }
   }
   await ports.label(target, ASK_LABEL);
   const commentUrl = await ports.post(target, signed.body);
