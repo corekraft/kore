@@ -107,15 +107,26 @@ describe("parseWorktreeList: the flags a worktree can carry", () => {
       "branch refs/heads/gone",
       "prunable gitdir file points to non-existent location",
       "",
+      "worktree /repo/.claude/worktrees/gone-bare-reason",
+      "HEAD 6767676767676767676767676767676767676767",
+      "branch refs/heads/gone-bare-reason",
+      "prunable",
+      "",
     );
 
-    const [entry] = parseWorktreeList(stdout);
+    const [withReason, noReason] = parseWorktreeList(stdout);
 
-    expect(entry).toMatchObject({
+    expect(withReason).toMatchObject({
       branch: "gone",
       prunable: true,
       locked: false,
     });
+    expect(noReason).toMatchObject({
+      branch: "gone-bare-reason",
+      prunable: true,
+      locked: false,
+    });
+    expect(noReason).not.toHaveProperty("reason");
   });
 
   it("ignores keys it does not know, and does not read HEAD as a flag", () => {
