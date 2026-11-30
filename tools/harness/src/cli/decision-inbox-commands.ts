@@ -1,0 +1,116 @@
+// `decision inbox [--dry-run] [--json]` (plan 18, #2262; ADR 0191): the decision inbox, run by the tick. It
+// writes the open owner decisions (the inbox block) and the two-way digest (the digest block) into the
+// owner-items issue (#1923) in one block write. It posts no comment, so it sends no notification. --dry-run
+// renders both and writes nothing. The run itself is decision/inbox.ts; this file reads what the run needs
+// and prints what it returns.
+import {
+  decisionTwoWayCheckOn,
+  runDecisionInbox,
+  type InboxOutcome,
+} from "../decision/index.js";
+import { ghJson } from "../ledger/index.js";
+import type { Command, CommandContext } from "../runtime/index.js";
+import { decisionInboxHelp } from "./decision-inbox-help.js";
+import { readDigestSource } from "./decision-two-way-digest-reads.js";
+import { openLedger } from "./ledger-commands.js";
+import { ownerLogin } from "./poll-helpers.js";
+
+const FAILED = 1;
+const WRITTEN =
+  "Wrote the decision inbox and the two-way digest into the owner-items issue.\n";
+const DRY_RUN = "Dry run: nothing written.\n";
+
+/** Prints a refusal as the command's message, plus a JSON object first under --json. */
+function fail(
+  { json, deps }: CommandContext,
+  message: string,
+  code: number,
+): number {
+  deps.stderr(
+    `${json ? `${JSON.stringify({ error: message })}\n` : ""}${message}\n`,
+  );
+  return code;
+}
+
+/** The repository's owner/name as gh repo view prints it, or the empty text when it is not there. */
+function nameWithOwnerOf(view: unknown): string {
+  if (typeof view !== "object" || view === null || !("nameWithOwner" in view)) {
+    return "";
+  }
+  return typeof view.nameWithOwner === "string" ? view.nameWithOwner : "";
+}
+
+/** Prints what the run returned: one JSON object under --json, else the inbox, the digest and whether it was written. */
+function printOutcome(
+  context: CommandContext,
+  dryRun: boolean,
+  outcome: InboxOutcome,
+): number {
+  if (!outcome.ok) {
+    return fail(context, outcome.error, FAILED);
+  }
+  const { deps, json } = context;
+  const { run } = outcome;
+  if (json) {
+    deps.stdout(
+      `${JSON.stringify({ dryRun, written: run.written, since: run.since, inbox: run.inbox, digest: run.digest.model })}\n`,
+    );
+    return 0;
+  }
+  const status = run.written ? WRITTEN : DRY_RUN;
+  deps.stdout(`${run.inbox}\n${run.digest.text}\n${status}`);
+  return 0;
+}
+
+const decisionInbox: Command = {
+  summary:
+    "write the open owner decisions and the two-way digest into the owner-items issue (#1923) in one block write, posting no comment; --dry-run renders and prints without writing",
+  options: { "dry-run": "boolean" },
+  help: decisionInboxHelp,
+  async run(context) {
+    const { deps, options } = context;
+    const dryRun = options["dry-run"] === true;
+    const opened = await openLedger(context);
+    if ("error" in opened) {
+      return fail(context, opened.error, FAILED);
+    }
+    const ledger = opened.ledger;
+    const view = await ghJson(deps.runner, "repo view", [
+      "repo",
+      "view",
+      "--json",
+      "nameWithOwner",
+    ]);
+    if (typeof view === "string") {
+      return fail(context, view, FAILED);
+    }
+    const repo = nameWithOwnerOf(view);
+    if (repo === "") {
+      return fail(
+        context,
+        "gh repo view printed no nameWithOwner for this checkout, so the decision inbox cannot name its repository. Check gh auth status and the checkout's remote, then rerun.",
+        FAILED,
+      );
+    }
+    const owner = await ownerLogin(context, repo);
+    if (typeof owner !== "string") {
+      return fail(context, owner.error, FAILED);
+    }
+    const root = await deps.root();
+    const outcome = await runDecisionInbox(deps.runner, {
+      repo,
+      cwd: root,
+      owner,
+      now: deps.clock.now().toISOString(),
+      twoWayOn: await decisionTwoWayCheckOn(deps.fs, root),
+      dryRun,
+      readDigest: (since) => readDigestSource(context, ledger, repo, since),
+    });
+    return printOutcome(context, dryRun, outcome);
+  },
+};
+
+/** The decision inbox command, merged into the owner-facing decision group. */
+export const decisionInboxCommands: Record<string, Command> = {
+  inbox: decisionInbox,
+};
