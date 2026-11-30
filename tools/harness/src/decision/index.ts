@@ -50,6 +50,11 @@ export {
   type AskInput,
   type AskPorts,
 } from "./ask.js";
+export {
+  ASK_OUTSIDE_FLAG,
+  askOutsideProductOn,
+  type IssueRead,
+} from "./ask-outside.js";
 export { openOwnerQuestions, type OwnerQuestion } from "./owner-queue.js";
 export {
   parseBrief,

@@ -113,6 +113,7 @@
       "workload-defaults-admission": false,
       "pvc-ownership-admission": false,
       "decision-two-way-check": true,
+      "decision-ask-outside-product": false,
       "decision-default-on-silence": false,
       "decision-advisor": true
     },
