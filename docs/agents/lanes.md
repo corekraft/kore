@@ -240,8 +240,23 @@ writer --worktree --model claude-sonnet-5-5 --idea N --name live-proof-N
    The "Needs the owner" list retires, and the current items stay inside
    `lanes-status` until each is filed as a decision. The former "Lane run: owner
    items" issue is closed and is not written to again.
-6. **Docker.** After every 3 live runs, run `kore local stop` (data kept) before
+6. **Decisions.** After step 5's write to #1923, run the three decision commands
+   from the main checkout, in this order, each with no flags: `H decision answer`,
+   then `H decision inbox`, then `H decision default` (read each command's
+   `--help` for its flags before you change how it runs). Append each command's
+   output to the coordinator's lane log, and name that log's path at the head of
+   the block. The path is kept on kore-agents; this repository does not hold it.
+   - **A command fails** (exit 1): log the command name, its exit code and the
+     message it printed, which is its cause. Then the loop continues with the next
+     command, then step 7 and the rest of the pass. One failure never stops it.
+   - **`decision default` audits until the owner activates
+     `decision-default-on-silence`.** With that flag or `decision-two-way-check`
+     off, it posts one sender-lined comment per due decision, records
+     `decision.defaulted` with the audit flag, and closes and relabels nothing.
+     Only `harness flag activate` turns a flag on, after the owner's act; the
+     coordinator never does.
+7. **Docker.** After every 3 live runs, run `kore local stop` (data kept) before
    the next one.
-7. **End.** When all ten lanes have reported DONE and no `live-proof` ticket is
+8. **End.** When all ten lanes have reported DONE and no `live-proof` ticket is
    runnable: post the final summary in the `lanes-status` block of #1923, close
    your own panes, and stop.
