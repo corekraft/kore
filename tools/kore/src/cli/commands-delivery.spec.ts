@@ -37,6 +37,7 @@ beforeEach(() => {
   vi.mocked(gitAppSource).mockReturnValue({
     flagsText: async () => undefined,
     baseFlagsText: async () => undefined,
+    trackedPaths: async () => [],
     changedPaths: async () => [],
     changes: async () => [],
     headText: async () => "",
@@ -135,6 +136,28 @@ test("the candidate's version, digest and --today date are passed to the evaluat
       digest,
       published: undefined,
       today: "2026-11-23",
+    }),
+  );
+});
+
+test("an eval without --plaintext-scan passes no scan input, so the scan does not run", async () => {
+  await evalCommand(
+    fakeContext({ parsed: parsedArgs(flags, ["/work/leads"]) }),
+  );
+  expect(
+    vi.mocked(evaluateApp).mock.calls[0]?.[1].plaintextScan,
+  ).toBeUndefined();
+});
+
+test("--plaintext-scan passes the command's runner and the app directory to the scan", async () => {
+  const context = fakeContext({
+    parsed: parsedArgs({ ...flags, "plaintext-scan": true }, ["/work/leads"]),
+  });
+  await evalCommand(context);
+  expect(evaluateApp).toHaveBeenCalledWith(
+    expect.anything(),
+    expect.objectContaining({
+      plaintextScan: { runner: context.runner, dir: "/work/leads" },
     }),
   );
 });

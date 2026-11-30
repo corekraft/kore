@@ -59,6 +59,10 @@ export async function evalCommand(context: CommandContext): Promise<number> {
       published,
       today,
       carriesPlan: boolFlag(parsed, "carries-plan"),
+      // Passed only with --plaintext-scan, the flag app-repository-plaintext-scan, which is off.
+      plaintextScan: boolFlag(parsed, "plaintext-scan")
+        ? { runner: context.runner, dir }
+        : undefined,
       n1: {
         runner: context.runner,
         dir,

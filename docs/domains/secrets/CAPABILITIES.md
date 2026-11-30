@@ -143,8 +143,8 @@ capabilities:
       id: app-repository-plaintext-scan,
       title: "A deterministic eval of the platform workflow fails a candidate whose application repository holds a secret value, plaintext or encrypted",
       status: decided,
-      flag: none,
-      flag-reason: "It is an eval of the platform workflow: it reads an application repository and changes no cluster-facing behaviour, so no flag guards it",
+      flag: app-repository-plaintext-scan,
+      flag-reason: "A new failing check in an eval of the platform workflow can fail an existing candidate, so the scan is off behind its flag until the platform workflow passes --plaintext-scan",
       products: [secrets, app-release, ship-an-app],
       items: [2589],
       decided-by: [167],
@@ -414,10 +414,11 @@ application repository holds a secret value, plaintext or encrypted.
 - **Decided by**
   [ADR 0167](decisions/0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md#decision)
   (accepted on #2588, 2026-11-30).
-- **Flag:** none. It is an eval of the platform workflow and changes no
-  cluster-facing behaviour.
+- **Flag:** `app-repository-plaintext-scan`, off. A failing check can fail an
+  existing candidate, so the scan runs only with `kore eval --plaintext-scan`;
+  the platform workflow hook that passes it is a follow-up request.
 - **Products:** Secrets itself; App release; Ship an app.
-- **Items:** #2589, still open. Nothing is built yet.
+- **Items:** #2589. Built behind its flag; the workflow hook is still to come.
 - **Environments:** none activated.
 
 ## Not yet a capability

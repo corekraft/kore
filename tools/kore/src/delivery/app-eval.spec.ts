@@ -10,6 +10,7 @@ import {
   type FlagsManifest,
 } from "./flags-manifest.js";
 import { migrationCarrier } from "./migration-carrier.js";
+import { plaintextFailures } from "./plaintext-scan.js";
 import { patternFailures, safetyTrailer } from "./safety-pattern.js";
 
 // The orchestration is the unit: every rule it calls is mocked, so these tests observe what it
@@ -19,6 +20,7 @@ vi.mock("./candidate.js");
 vi.mock("./flag-expiry.js");
 vi.mock("./flags-manifest.js");
 vi.mock("./migration-carrier.js");
+vi.mock("./plaintext-scan.js");
 vi.mock("./safety-pattern.js");
 
 const EMPTY_PLAN = {
@@ -53,6 +55,7 @@ const base: FlagsManifest = { service: "leads", flags: [flag("leads.kept")] };
 const source: AppSource = {
   flagsText: async () => HEAD_TEXT,
   baseFlagsText: async () => BASE_TEXT,
+  trackedPaths: async () => ["flags.yaml", "src/app.ts"],
   changedPaths: async () => ["src/app.ts", "flags.yaml"],
   // The carrier reads these; a non-carrier run never calls them, and the carrier is mocked here.
   changes: async () => [],
@@ -84,12 +87,14 @@ beforeEach(() => {
     failures: [],
     plan: EMPTY_PLAN as never,
   });
+  vi.mocked(plaintextFailures).mockResolvedValue([]);
 });
 
 test("a candidate that passes every rule gets a pass verdict, with both statements built from the head manifest", async () => {
   const report = await evaluateApp(source, input);
   expect(report.verdict).toBe("pass");
   expect(report.failures).toEqual([]);
+  expect(plaintextFailures).not.toHaveBeenCalled();
   expect(statement).toHaveBeenCalledWith({
     predicateType: PREDICATE_TYPES.flagsManifest,
     version,

@@ -33,7 +33,7 @@ Usage:
   kore ops upgrade-check|crd-check [--from <release-tag>] [--environment local] [--json]
   kore policy record <constraint> --environment <name> --audit <file|-> [--json]
   kore policy promote|rollback <constraint> --environment <name> [--json]
-  kore eval <dir> --base <ref> --version <semver>+<sha> --digest sha256:<hex> [--published <file>] [--today <YYYY-MM-DD>] [--carries-plan --n1-apply <exe> --n1-previous-suite <exe>]   (runs the deterministic evals on one application repository and prints a JSON report; exits 1 on a failing verdict; see "eval" below)
+  kore eval <dir> --base <ref> --version <semver>+<sha> --digest sha256:<hex> [--published <file>] [--today <YYYY-MM-DD>] [--carries-plan --n1-apply <exe> --n1-previous-suite <exe>] [--plaintext-scan]   (runs the deterministic evals on one application repository and prints a JSON report; exits 1 on a failing verdict; see "eval" below)
 
 "cluster destroy" refuses while data labeled platform.kore.dev/retention=Retain
 (databases) exists; --purge-data deletes it.
@@ -170,6 +170,13 @@ DATABASE_URL set to the scratch database URL, which is read from
 KORE_EVAL_SCRATCH_DATABASE_URL, never from argv, and is redacted from every
 failure. The caller provisions and drops the scratch database; the eval creates
 and destroys nothing. Missing N-1 inputs fail the release and name the three.
+
+With --plaintext-scan the eval scans every tracked file for a plaintext secret
+value, encrypted or not, since an application repository holds none (ADR 0167).
+TruffleHog 3.99.7, pinned and on PATH, finds literal tokens, and a detector
+finds private-key headers and SOPS documents. Each finding fails the candidate
+as <path>:<line>: <rule>, and no value is ever printed. The scan runs only with
+the flag, which is off, so an eval without --plaintext-scan is unchanged.
 
 The report is JSON: verdict (pass or fail), failures, warnings, and on a pass
 only attestations, three in-toto v1 statements whose subject is the image digest
