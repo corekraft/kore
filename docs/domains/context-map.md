@@ -433,7 +433,7 @@ one adds its path to `Owns`.
 | suborg-sandbox   | Two suborgs isolated in network, secrets and images; clean teardown       | images, suborgs, secrets, name-serving                                                             | `tools/*/integration/contracts/suborg-sandbox/**`   |
 | host-maintenance | A reboot in the window brings every release back to Ready                 | host-node, platform-releases                                                                       | `tools/*/integration/contracts/host-maintenance/**` |
 | rebuild-the-box  | The box is rebuilt from git, GHCR and backups (ADR 0156)                  | images, host-node, data-protection                                                                 | `tools/*/integration/contracts/rebuild-the-box/**`  |
-| names-on-vps     | Internal and public names served end to end                               | host-node, name-serving, names-certificates                                                        | `tools/*/integration/contracts/names-on-vps/**`     |
+| names-on-vps     | Internal and public names served end to end                               | host-node, name-serving, names-certificates, signals-alerts (#2709)                                | `tools/*/integration/contracts/names-on-vps/**`     |
 
 <!-- cross-domain:end -->
 
