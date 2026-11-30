@@ -18,8 +18,10 @@ describe("the decision post help record", () => {
     expect(postHelp.purpose).toMatch(/never from the text/);
   });
 
-  it("names its one operand, brief, and says any other is refused", () => {
+  it("names its operands, brief, verdict and reading, and says any other is refused", () => {
     expect(postHelp.operand).toContain("brief");
+    expect(postHelp.operand).toContain("verdict");
+    expect(postHelp.operand).toContain("reading");
     expect(postHelp.operand).toMatch(/refused/);
   });
 
@@ -75,5 +77,33 @@ describe("the decision post help record", () => {
     for (const related of postHelp.seeAlso) {
       expect(related.startsWith("decision ")).toBe(true);
     }
+  });
+});
+
+describe("the decision post help record: the reading operand (#2259)", () => {
+  it("says the reading operand posts one sender-lined comment on the issue named by --issue, under a model marker, and records no ledger event", () => {
+    expect(postHelp.purpose).toContain(
+      "A reading (operand reading, with --issue <n>) read from stdin is posted as one sender-lined comment on the issue named by --issue, under a model marker that names the writing session and its recorded model",
+    );
+    expect(postHelp.effects.detail).toContain(
+      "for reading, posts one comment on the decision's issue through gh and writes no ledger event",
+    );
+  });
+
+  it("says a reading is refused, with nothing posted, when it is empty or carries a guardrail approval line", () => {
+    expect(postHelp.whenNot).toContain(
+      "A reading is refused, with nothing posted, when it is empty or carries a guardrail approval line",
+    );
+  });
+
+  it("names --issue as the decision's issue for the reading operand, as well as the verdict's", () => {
+    expect(postHelp.flags["issue"]).toContain("reading");
+    expect(postHelp.flags["issue"]).toContain("verdict");
+  });
+
+  it("shows the reading operand's form, read from a file on stdin", () => {
+    expect(postHelp.examples.map((example) => example.command)).toContain(
+      "harness decision post reading --issue 2259 < reading.md",
+    );
   });
 });

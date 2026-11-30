@@ -120,6 +120,18 @@ describe("decision post brief: the operand", () => {
     expect(postBrief).not.toHaveBeenCalled();
     expect(run).not.toHaveBeenCalled();
   });
+
+  it("names brief, verdict and reading in the usage line, so the reading operand is discoverable", async () => {
+    const { ctx, deps } = context({}, false, "approve");
+
+    expect(await post()?.run(ctx)).toBe(2);
+    expect(deps.stderr).toHaveBeenCalledWith(
+      expect.stringContaining("brief, verdict or reading"),
+    );
+    expect(deps.stderr).toHaveBeenCalledWith(
+      expect.stringContaining("harness decision post reading --issue <n>"),
+    );
+  });
 });
 
 describe("decision post brief: what it hands postBrief", () => {

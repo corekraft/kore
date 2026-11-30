@@ -12,7 +12,7 @@ import { decisionInboxCommands } from "./decision-inbox-commands.js";
 import { postCommands } from "./decision-post-commands.js";
 import { twoWayDigestCommands } from "./decision-two-way-digest-commands.js";
 
-/** The answer, ask, inbox, post and two-way-digest commands, merged into the `decision` group. */
+/** The answer, ask, inbox, post (brief, verdict and reading) and two-way-digest commands, merged into the `decision` group. */
 export const ownerCommands: Record<string, Command> = {
   ...decisionAnswerCommands,
   ...decisionApproveAllCommands,
