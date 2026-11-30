@@ -1,8 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { renderTwoWayDigest, twoWayDigestItems } from "../decision/index.js";
+import {
+  renderTwoWayDigest,
+  twoWayDigestFalls,
+  twoWayDigestItems,
+} from "../decision/index.js";
 import { ghJson, ghList, ghPagesUpTo } from "../ledger/index.js";
 import { revertedChanges } from "../flow/index.js";
 import { twoWayDigestCommands } from "./decision-two-way-digest-commands.js";
+import { readFalls } from "./decision-two-way-digest-falls.js";
 import {
   DIGEST,
   REPO,
@@ -25,6 +30,7 @@ vi.mock("../ledger/index.js");
 vi.mock("../flow/index.js");
 vi.mock("./ledger-commands.js");
 vi.mock("./poll-helpers.js");
+vi.mock("./decision-two-way-digest-falls.js");
 
 const run = () => twoWayDigestCommands["two-way-digest"];
 
@@ -38,6 +44,54 @@ beforeEach(() => {
   vi.mocked(twoWayDigestItems).mockReturnValue([]);
   vi.mocked(renderTwoWayDigest).mockReturnValue(DIGEST);
   vi.mocked(openLedger).mockResolvedValue({ ledger: ledgerWith([]).ledger });
+  vi.mocked(readFalls).mockResolvedValue([]);
+  vi.mocked(twoWayDigestFalls).mockReturnValue([]);
+});
+
+describe("decision two-way-digest: the falls of the ladder", () => {
+  it("hands the digest the falls the window holds, as the digest reads them", async () => {
+    const falls = [
+      {
+        capability: "kore-x",
+        product: "kore",
+        rung: "built",
+        at: "2026-11-23T09:00:00.000Z",
+      },
+    ];
+    const windowFalls = [
+      {
+        date: "2026-11-23",
+        capability: "kore-x",
+        product: "kore",
+        rung: "built",
+      },
+    ];
+    vi.mocked(readFalls).mockResolvedValue(falls);
+    vi.mocked(twoWayDigestFalls).mockReturnValue(windowFalls);
+    const { ctx } = context();
+
+    await run()?.run(ctx);
+
+    expect(vi.mocked(twoWayDigestFalls).mock.calls[0]?.[0]).toEqual({
+      since: SINCE,
+      falls,
+    });
+    expect(vi.mocked(renderTwoWayDigest).mock.calls[0]?.[0].falls).toBe(
+      windowFalls,
+    );
+  });
+
+  it("refuses the digest with the ladder's own message and exit 1 when the ladder cannot be read, and prints no digest", async () => {
+    const message =
+      "gh returned an unreadable answer for issue 2264; rerun the command.";
+    vi.mocked(readFalls).mockResolvedValue(message);
+    const { ctx, deps } = context();
+
+    expect(await run()?.run(ctx)).toBe(1);
+    expect(deps.stderr).toHaveBeenCalledWith(`${message}\n`);
+    expect(deps.stdout).not.toHaveBeenCalled();
+    expect(renderTwoWayDigest).not.toHaveBeenCalled();
+  });
 });
 
 describe("decision two-way-digest: the window", () => {

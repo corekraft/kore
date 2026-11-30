@@ -3,7 +3,7 @@
 // requests and the reverts come in; nothing is read from the ledger, GitHub or the clock.
 import { parseDeclaration } from "../judge/index.js";
 import { readSender } from "../sender/index.js";
-import type { DigestItem } from "./two-way-digest-render.js";
+import type { DigestFall, DigestItem } from "./two-way-digest-render.js";
 
 /** A defaulted decision: the issue, its labels, when its default took effect, and whether an owner action overturned it. */
 export interface DigestDefault {
@@ -136,4 +136,31 @@ export function twoWayDigestItems(input: TwoWayDigestInput): DigestItem[] {
       mark: input.reverted.has(pull.number) ? "reverted" : "none",
     }));
   return [...defaults, ...merged];
+}
+
+/** A rung a capability lost, as the flow ladder reports it: the capability, its first listed product, the rung lost, and when. */
+export interface DigestFallInput {
+  capability: string;
+  product: string;
+  rung: string;
+  /** When the rung was lost, as an ISO time. */
+  at: string;
+}
+
+/**
+ * The falls of one window: each fall lost from `since` on, dated by its day, in the order the ladder gave them. A fall before the window's first day is not in it; no fall is subtracted from any count.
+ */
+export function twoWayDigestFalls(input: {
+  since: string;
+  falls: readonly DigestFallInput[];
+}): DigestFall[] {
+  const start = Date.parse(`${input.since}T00:00:00Z`);
+  return input.falls
+    .filter((fall) => Date.parse(fall.at) >= start)
+    .map((fall) => ({
+      date: dayOf(fall.at),
+      capability: fall.capability,
+      product: fall.product,
+      rung: fall.rung,
+    }));
 }

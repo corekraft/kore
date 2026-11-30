@@ -10,7 +10,10 @@ vi.mock("./ladder-rungs.js", () => ({
   capabilityRung: vi.fn(),
   firstLiveAt: vi.fn(),
 }));
-vi.mock("./ladder-climbs.js", () => ({ ladderClimbs: vi.fn() }));
+vi.mock("./ladder-climbs.js", () => ({
+  ladderClimbs: vi.fn(),
+  ladderFalls: vi.fn(),
+}));
 vi.mock("./ladder-first-live.js", () => ({ firstLiveOf: vi.fn() }));
 
 const ASOF = new Date("2026-12-10T00:00:00Z");
