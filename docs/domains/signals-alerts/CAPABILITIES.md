@@ -143,7 +143,7 @@ holds `KoreCollectorDown`, `KoreCollectorQueueNearCapacity`,
 `KoreCollectorExporterFailure`, over the OpenTelemetry Collector's own metrics.
 Prometheus evaluates them.
 
-- **Decided by** [ADR 0019](../../decisions/0019-telemetry-pipeline-wiring.md)
+- **Decided by** [ADR 0019](../telemetry/decisions/0019-telemetry-pipeline-wiring.md)
   (accepted), which put the rules in a plain rule file and kept Alertmanager
   disabled until routing was designed, and ADR 0114 (accepted), whose operator
   alerts come from the platform rule files.

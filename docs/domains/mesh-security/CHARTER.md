@@ -88,7 +88,7 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
 - **Waypoint proxies, or layer-7 policy inside the mesh.** Mesh and network
   security does not offer it today; it would come as a filed capability
   request. Request-level authorization is Identity and access's OPA
-  authorizer ([ADR 0007](../../decisions/0007-workload-identity-and-layered-authorization.md)).
+  authorizer ([ADR 0007](../identity/decisions/0007-workload-identity-and-layered-authorization.md)).
 - **Enforcing an app's declared egress.** Mesh and network security does not
   offer it today. #1583, Suborg tenancy's item, first writes the ADR that picks
   the mechanism. If that ADR picks the mesh, the enforcement comes as a filed

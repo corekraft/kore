@@ -29,7 +29,7 @@ and the tenant root is the isolation boundary
   service or data in another tenant.
 - **Grants compose into native policy.** A grant becomes an Istio authorization
   rule admitting the grantee's workload identity
-  ([ADR 0007](../../../decisions/0007-workload-identity-and-layered-authorization.md)), plus access
+  ([ADR 0007](../../identity/decisions/0007-workload-identity-and-layered-authorization.md)), plus access
   in the data store when the shared resource is a topic, bucket, or database.
 
 ## Consequences

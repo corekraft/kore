@@ -13,7 +13,7 @@ Refines: ADR 0051
 
 ## Context
 
-[ADR 0051](../../../decisions/0051-telemetry-retention-and-alerting.md) mixes two horizons. Tenant
+[ADR 0051](../../telemetry/decisions/0051-telemetry-retention-and-alerting.md) mixes two horizons. Tenant
 alert routing and per-tenant retention overrides need the tenancy model, so
 they arrive in Then. Default dashboards, notify-only alerts, default retention
 and platform alerts need none, and services in the platform organization need
@@ -21,7 +21,7 @@ them in Next ([plan 15](../../../../infra/plans/15-next-horizon.md)). The split 
 Next accept its part without accepting tenant tooling that has no tenant to
 serve, as was done for
 [ADR 0111](../../portal/decisions/0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md)
-and [ADR 0113](../../../decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md).
+and [ADR 0113](../../identity/decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md).
 
 ## Decision
 

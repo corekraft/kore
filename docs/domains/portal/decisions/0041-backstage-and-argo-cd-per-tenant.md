@@ -31,10 +31,10 @@ GitOps.
 - **One Backstage and one Argo CD per tenant root.** The `Organization` API
   composes both when it creates a tenant root, in a platform namespace for that
   tenant, alongside the tenant's own Keycloak
-  ([ADR 0040](../../../decisions/0040-keycloak-human-identity.md)).
+  ([ADR 0040](../../identity/decisions/0040-keycloak-human-identity.md)).
 - **Scoped inside by organization.** Backstage permission policies and Argo CD
   RBAC key on the sub-organization groups in the token
-  ([ADR 0040](../../../decisions/0040-keycloak-human-identity.md)). Argo CD has an AppProject per
+  ([ADR 0040](../../identity/decisions/0040-keycloak-human-identity.md)). Argo CD has an AppProject per
   organization that limits source repositories, destination namespaces, and
   resource kinds.
 - **Argo CD is namespace-scoped.** Each instance can deploy only into its

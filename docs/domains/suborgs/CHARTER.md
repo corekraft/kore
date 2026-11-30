@@ -175,7 +175,7 @@ items.
   Organization composition, and its readiness check
   (`platform/readiness-organization*`, ADR 0113). It owns the workload
   identity a grant names
-  ([ADR 0007](../../decisions/0007-workload-identity-and-layered-authorization.md)).
+  ([ADR 0007](../identity/decisions/0007-workload-identity-and-layered-authorization.md)).
   This domain owns the composition the realm step sits in.
 - **Secrets** owns the per-suborg store's contract: its name, the namespace
   it serves and the source it reads (ADR 0183, `proposed`). This domain
