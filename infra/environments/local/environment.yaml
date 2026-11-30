@@ -94,7 +94,7 @@
       "main-session-wait": true,
       "writer-token-budget": false,
       "poll-schedule": false,
-      "hook-server": false,
+      "hook-server": true,
       "golden-path-signin": true,
       "golden-path-template-admission": false,
       "golden-path-signin-after-portal": true,
@@ -112,6 +112,7 @@
       "app-sizing": false,
       "workload-defaults-admission": false,
       "pvc-ownership-admission": false,
+      "decision-two-way-check": false,
       "decision-advisor": true
     },
   "imageInventory": "audit",

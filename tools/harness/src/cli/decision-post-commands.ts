@@ -3,15 +3,21 @@
 // The ledger opens before anything is filed, so a missing ledger files nothing.
 import {
   DecisionError,
+  decisionTwoWayCheckOn,
   postBrief,
   postVerdict,
+  recordVerdictRoute,
   type BriefPorts,
+  type PostedVerdict,
+  type RoutePorts,
   type VerdictPorts,
 } from "../decision/index.js";
+import { FlagError } from "../flag/index.js";
 import { IdeaError, numberedIssue } from "../idea/index.js";
 import type { Ledger } from "../ledger/index.js";
 import type { Command, CommandContext } from "../runtime/index.js";
 import * as help from "./decision-post-help.js";
+import { routePorts } from "./decision-post-route.js";
 import { openLedger } from "./ledger-commands.js";
 
 const FAILED = 1;
@@ -86,7 +92,7 @@ function verdictPorts(
   context: CommandContext,
   root: string,
   ledger: Ledger,
-): VerdictPorts {
+): VerdictPorts & RoutePorts {
   const { deps } = context;
   return {
     env: deps.env,
@@ -103,13 +109,13 @@ function verdictPorts(
       );
       if (done.code !== 0) {
         throw new DecisionError(
-          `gh issue view failed for issue #${issue}: ${done.stderr.trim()}. Check \`gh auth status\` and that the issue exists, then rerun the same command.`,
+          `gh issue view failed for issue #${issue}: ${done.stderr.trim()}. Check \`gh auth status\` and that the issue exists.`,
         );
       }
       const body = briefBodyOf(done.stdout);
       if (body === undefined) {
         throw new DecisionError(
-          `gh issue view printed no body for issue #${issue}, so its brief cannot be read. Check the issue on GitHub, then rerun the same command.`,
+          `gh issue view printed no body for issue #${issue}, so its brief cannot be read. Check the issue on GitHub.`,
         );
       }
       return body;
@@ -133,23 +139,32 @@ function verdictPorts(
       }
       return done.stdout.trim();
     },
-    async record(event) {
-      const written = await ledger.record({
-        source: "claude",
-        kind: "decision.verdict",
-        occurredAt: deps.clock.now().toISOString(),
-        number: event.number,
-        door: event.door,
-        escalates: event.escalates,
-        outsideProduct: event.outsideProduct,
-        role: event.role,
-        session: event.session,
-        writerModel: event.writerModel,
-      });
-      return written.ok
-        ? { ok: true }
-        : { ok: false, message: written.message };
-    },
+    record: verdictRecord(context, ledger),
+    ...routePorts(context, root, ledger),
+  };
+}
+
+/** Records decision.verdict: the door and flags, and the challenger's session, model and brief digest. */
+function verdictRecord(
+  context: CommandContext,
+  ledger: Ledger,
+): VerdictPorts["record"] {
+  const { deps } = context;
+  return async (event) => {
+    const written = await ledger.record({
+      source: "claude",
+      kind: "decision.verdict",
+      occurredAt: deps.clock.now().toISOString(),
+      number: event.number,
+      door: event.door,
+      escalates: event.escalates,
+      outsideProduct: event.outsideProduct,
+      role: event.role,
+      session: event.session,
+      writerModel: event.writerModel,
+      digest: event.digest,
+    });
+    return written.ok ? { ok: true } : { ok: false, message: written.message };
   };
 }
 
@@ -168,11 +183,35 @@ function briefBodyOf(stdout: string): string | undefined {
 }
 
 /**
+ * Prints the posted verdict: one object under --json, else one line. With decision-two-way-check off both are
+ * main's; on, the object also names whether a rerun found the verdict on the issue and posted nothing.
+ */
+function printVerdict(
+  context: CommandContext,
+  posted: PostedVerdict,
+  twoWayCheck: boolean,
+): void {
+  const { deps, json } = context;
+  if (json) {
+    const shown = twoWayCheck
+      ? { number: posted.number, url: posted.url, reused: posted.reused }
+      : { number: posted.number, url: posted.url };
+    deps.stdout(`${JSON.stringify(shown)}\n`);
+  } else if (posted.reused) {
+    deps.stdout(
+      `Verdict on brief #${posted.number} was already posted: ${posted.url}. Nothing was posted; its route is recorded.\n`,
+    );
+  } else {
+    deps.stdout(`Posted verdict on brief #${posted.number}: ${posted.url}\n`);
+  }
+}
+
+/**
  * `decision post verdict --issue <n>`: a challenger's verdict on brief <n>, read from stdin, posted as a
  * comment under the sender line and the recorded model, then decision.verdict is recorded.
  */
 async function postOneVerdict(context: CommandContext) {
-  const { options, deps, json } = context;
+  const { options, deps } = context;
   const issue =
     typeof options["issue"] === "string" ? options["issue"].trim() : "";
   if (issue === "") {
@@ -195,22 +234,33 @@ async function postOneVerdict(context: CommandContext) {
     if ("error" in opened) {
       return fail(context, opened.error, FAILED);
     }
-    const posted = await postVerdict(
-      verdictPorts(context, await deps.root(), opened.ledger),
-      await deps.stdin(),
-      {
-        issue: Number(issue),
-        outsideProduct: options["outside-product"] === true,
-      },
-    );
-    deps.stdout(
-      json
-        ? `${JSON.stringify({ number: posted.number, url: posted.url })}\n`
-        : `Posted verdict on brief #${posted.number}: ${posted.url}\n`,
-    );
+    const root = await deps.root();
+    // With decision-two-way-check off the post is main's: no route is checked and no comment is read (#2254).
+    const twoWayCheck = await decisionTwoWayCheckOn(deps.fs, root);
+    const links = verdictPorts(context, root, opened.ledger);
+    const posted = await postVerdict(links, await deps.stdin(), {
+      issue: Number(issue),
+      outsideProduct: options["outside-product"] === true,
+      twoWayCheck,
+    });
+    if (twoWayCheck) {
+      // The route is checked once the verdict is on record, so the check reads it back from the issue.
+      await recordVerdictRoute(links, {
+        issue: posted.number,
+        url: posted.url,
+        door: posted.door,
+        session: posted.session,
+        digest: posted.digest,
+      });
+    }
+    printVerdict(context, posted, twoWayCheck);
     return 0;
   } catch (error) {
-    if (error instanceof DecisionError || error instanceof IdeaError) {
+    if (
+      error instanceof DecisionError ||
+      error instanceof IdeaError ||
+      error instanceof FlagError
+    ) {
       return fail(context, error.message, FAILED);
     }
     throw error;
