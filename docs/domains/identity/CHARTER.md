@@ -54,10 +54,10 @@ Each line below is decided by an accepted ADR and names its capability id in
   `spiffe://<trust-domain>/ns/<namespace>/sa/<service-account>` and enforces
   mutual TLS, and native Istio ALLOW and DENY policies decide the common rules,
   with default deny and an explicit allow
-  ([ADR 0007](../../decisions/0007-workload-identity-and-layered-authorization.md#decision)).
+  ([ADR 0007](decisions/0007-workload-identity-and-layered-authorization.md#decision)).
   The native ALLOW checks the calling workload's principal before the OPA check
   runs, and direct Pod-IP access that bypasses the waypoint is rejected
-  ([ADR 0014](../../decisions/0014-native-identity-before-opa.md#decision)).
+  ([ADR 0014](decisions/0014-native-identity-before-opa.md#decision)).
   The rule that names a route's caller is rendered by the chart that renders
   the route; this domain owns the principal's form
   (`tools/kore/src/config/identity.ts`).
@@ -65,25 +65,25 @@ Each line below is decided by an accepted ADR and names its capability id in
   (`contextual-authorizer`). A platform-operated OPA-Envoy service, the
   `opa-authorizer` in `opa-system`, decides on request context through an
   Istio CUSTOM policy, and it does so with no sidecar
-  ([ADR 0007](../../decisions/0007-workload-identity-and-layered-authorization.md#decision)).
+  ([ADR 0007](decisions/0007-workload-identity-and-layered-authorization.md#decision)).
   It decides only on request context: a caller-supplied `x-kore-role` header
-  grants nothing ([ADR 0014](../../decisions/0014-native-identity-before-opa.md#decision)).
+  grants nothing ([ADR 0014](decisions/0014-native-identity-before-opa.md#decision)).
   The Rego it runs is a tested bundle that its chart carries, copied byte for
   byte and loaded with `opa --bundle`
-  ([ADR 0018](../../decisions/0018-opa-bundle-chart-single-source.md#decision)).
+  ([ADR 0018](decisions/0018-opa-bundle-chart-single-source.md#decision)).
   A request with no authenticated principal is denied, so a missing
   `x-forwarded-client-cert` annotation fails closed
-  ([ADR 0066](../../decisions/0066-opa-receives-peer-identity-via-xfcc.md#decision)).
+  ([ADR 0066](decisions/0066-opa-receives-peer-identity-via-xfcc.md#decision)).
 - **Operators sign in through the platform's own Keycloak**
   (`operator-sign-in`). The platform organization runs a Keycloak for its
   operators, with one realm, `platform`. Each sub-organization is a nested
   group in that realm, and tokens carry the user's groups
-  ([ADR 0113](../../decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md#decision)).
+  ([ADR 0113](decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md#decision)).
   The Organization API and a Crossplane Keycloak provider own the realm's
   organizations and groups, so membership has one owner. Backstage, Argo CD
   and Grafana sign users in through OIDC against this one issuer and scope
   access by the groups claim
-  ([ADR 0113](../../decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md#decision)).
+  ([ADR 0113](decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md#decision)).
 
 ### Not yet a capability
 
@@ -99,7 +99,7 @@ Refinements of 2026-11-29).
   accepted ADR decides it yet, so it is not a capability. It takes its record
   when #1138 is decided.
 - **Per-tenant Keycloak and tenants' brokered logins**
-  ([ADR 0040](../../decisions/0040-keycloak-human-identity.md), `proposed`). Each
+  ([ADR 0040](decisions/0040-keycloak-human-identity.md), `proposed`). Each
   tenant root would get its own realm, its own issuer and its own brokered
   identity providers. ADR 0113 keeps those clauses in the Then horizon, and ADR
   0040 is not accepted, so none of it is a capability. It takes its record when
@@ -112,28 +112,28 @@ it, or it would come as a filed capability request.
 
 - **Editing a realm's organizations or groups in the Keycloak console.** Not
   offered: the Organization API and the Keycloak provider own them, so membership
-  has one owner ([ADR 0113](../../decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md#decision);
+  has one owner ([ADR 0113](decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md#decision);
   [AGENTS.md](../../../AGENTS.md#platform), One owner per resource).
 - **Trust in any identity issuer but the platform's.** Not offered: the
   platform's tools trust only this one issuer
-  ([ADR 0113](../../decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md#decision)).
+  ([ADR 0113](decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md#decision)).
 - **Access granted by a caller's own header, or to a request with no
   principal.** Not offered: a caller-supplied `x-kore-role` header grants nothing
-  ([ADR 0014](../../decisions/0014-native-identity-before-opa.md#decision)), and a
+  ([ADR 0014](decisions/0014-native-identity-before-opa.md#decision)), and a
   request with no authenticated principal is denied
-  ([ADR 0066](../../decisions/0066-opa-receives-peer-identity-via-xfcc.md#decision)).
+  ([ADR 0066](decisions/0066-opa-receives-peer-identity-via-xfcc.md#decision)).
 - **OPA issuing identities, or running as an injected sidecar.** Not offered:
   OPA is not an identity issuer, and the authorizer is a platform-operated
   service, not a sidecar
-  ([ADR 0007](../../decisions/0007-workload-identity-and-layered-authorization.md#decision)).
+  ([ADR 0007](decisions/0007-workload-identity-and-layered-authorization.md#decision)).
 - **Serving the policy bundle over HTTP or OCI.** Not offered today: no bundle
   server is deployed, and a served, signed bundle is a later option once release
   automation exists. It would come as a filed capability request
-  ([ADR 0018](../../decisions/0018-opa-bundle-chart-single-source.md#decision)).
+  ([ADR 0018](decisions/0018-opa-bundle-chart-single-source.md#decision)).
 - **Realm deletion as a side effect of removing the Keycloak chart.** Not
   offered: the realm's management policies leave out Delete, so uninstalling the
   chart deletes the Organization but keeps the realm and its users
-  ([ADR 0113](../../decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md),
+  ([ADR 0113](decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md),
   Refinement 2026-11-20).
 
 ## Next to other domains
@@ -142,7 +142,7 @@ it, or it would come as a filed capability request.
   wire, STRICT peer authentication, the `kore-system` default deny in
   `mesh-policy.yaml`, and the istiod values that name the authorizer as an
   extension provider. This domain owns the policies that decide by principal and
-  the authorizer ([ADR 0066](../../decisions/0066-opa-receives-peer-identity-via-xfcc.md#decision);
+  the authorizer ([ADR 0066](decisions/0066-opa-receives-peer-identity-via-xfcc.md#decision);
   [mesh charter](../mesh-security/CHARTER.md)). The peer identity this domain
   consumes is Mesh's, and [Mesh's glossary](../mesh-security/GLOSSARY.md) defines
   it. The map's row for this domain files its request against Mesh; the request
@@ -160,11 +160,11 @@ it, or it would come as a filed capability request.
   (see [Open questions](#open-questions) for `signin-check*`).
 - **Suborg tenancy** owns the Organization composition that the platform
   organization's realm step sits in. Its charter names this domain for the realm
-  step ([ADR 0113](../../decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md#decision))
+  step ([ADR 0113](decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md#decision))
   and for the workload identity a grant names
-  ([ADR 0007](../../decisions/0007-workload-identity-and-layered-authorization.md#decision)).
+  ([ADR 0007](decisions/0007-workload-identity-and-layered-authorization.md#decision)).
 - **Data services** owns the PostgreSQL platform API that claims the Keycloak
-  database ([ADR 0113](../../decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md#decision));
+  database ([ADR 0113](decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md#decision));
   this domain's `database.yaml` template is a claim against it.
 - **Name serving** owns the Gateway the Keycloak route attaches to and its
   listeners. **Names and certificates** owns the platform name Keycloak is served
@@ -187,45 +187,45 @@ it, or it would come as a filed capability request.
 
 - **A workload's principal is its ServiceAccount.** Each workload runs under a
   dedicated ServiceAccount, and Istio derives its SPIFFE principal from it
-  ([ADR 0007](../../decisions/0007-workload-identity-and-layered-authorization.md#decision)).
+  ([ADR 0007](decisions/0007-workload-identity-and-layered-authorization.md#decision)).
 - **Native policy checks the caller before OPA decides.** The native ALLOW
   checks the principal, and direct Pod-IP access that bypasses the waypoint is
-  rejected ([ADR 0014](../../decisions/0014-native-identity-before-opa.md#decision)).
+  rejected ([ADR 0014](decisions/0014-native-identity-before-opa.md#decision)).
 - **OPA decides on request context only.** A caller-supplied `x-kore-role` header
-  grants nothing ([ADR 0014](../../decisions/0014-native-identity-before-opa.md#decision)).
+  grants nothing ([ADR 0014](decisions/0014-native-identity-before-opa.md#decision)).
 - **OPA is not an identity issuer and runs without sidecars**
-  ([ADR 0007](../../decisions/0007-workload-identity-and-layered-authorization.md#decision)).
+  ([ADR 0007](decisions/0007-workload-identity-and-layered-authorization.md#decision)).
 - **A request with no authenticated principal is denied.** A missing annotation
-  fails closed ([ADR 0066](../../decisions/0066-opa-receives-peer-identity-via-xfcc.md#decision);
+  fails closed ([ADR 0066](decisions/0066-opa-receives-peer-identity-via-xfcc.md#decision);
   [AGENTS.md](../../../AGENTS.md#platform), Fail closed).
 - **An invalid bundle never serves.** An invalid bundle, or one outside its
   manifest roots, fails to load, so the authorizer never becomes ready and the
   provider stays `failOpen: false`
-  ([ADR 0018](../../decisions/0018-opa-bundle-chart-single-source.md#decision);
+  ([ADR 0018](decisions/0018-opa-bundle-chart-single-source.md#decision);
   [AGENTS.md](../../../AGENTS.md#platform), Fail closed).
 - **The chart's bundle is the tested bundle.** A spec compares the chart's copy
   with `infra/policies/opa/bundles/v1` byte for byte and fails on drift; a changed
-  bundle rolls the pods ([ADR 0018](../../decisions/0018-opa-bundle-chart-single-source.md#decision)).
+  bundle rolls the pods ([ADR 0018](decisions/0018-opa-bundle-chart-single-source.md#decision)).
 - **Decision logs erase credentials.** The masking policy erases credential
   headers and bodies before any log is exported
-  ([ADR 0018](../../decisions/0018-opa-bundle-chart-single-source.md#decision)).
+  ([ADR 0018](decisions/0018-opa-bundle-chart-single-source.md#decision)).
 - **The authorizer and the Keycloak charts are pinned.** Bundles, charts and
   providers use exact versions ([AGENTS.md](../../../AGENTS.md#platform), Pin
   everything).
 - **Only the Organization API writes realm membership.** Each sub-organization is
   one realm group, and tokens carry the user's groups
-  ([ADR 0113](../../decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md#decision);
+  ([ADR 0113](decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md#decision);
   [AGENTS.md](../../../AGENTS.md#platform), One owner per resource).
 - **The platform's tools trust one issuer and scope access by groups.** Backstage,
   Argo CD and Grafana sign users in against the platform realm, and access is
-  scoped by the groups claim ([ADR 0113](../../decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md#decision)).
+  scoped by the groups claim ([ADR 0113](decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md#decision)).
 - **The Keycloak release is ready only when its platform Organization reads
   Ready.** A missing or failing realm ends the wait with the reason named
-  ([ADR 0113](../../decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md),
+  ([ADR 0113](decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md),
   Refinement 2026-11-20).
 - **The Backstage client's secret never touches git.** The client reads its
   secret by reference from a Secret that kore streams
-  ([ADR 0113](../../decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md),
+  ([ADR 0113](decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md),
   Refinement 2026-11-22; [AGENTS.md](../../../AGENTS.md#platform), Secrets never touch
   disk or git in plaintext).
 
@@ -329,7 +329,7 @@ unowned until #2573 places it.
   #2573 decides whether to list them as pairs.
 - **The Keycloak database claim.** Data services owns the PostgreSQL platform API
   that claims the Keycloak database
-  ([ADR 0113](../../decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md#decision)),
+  ([ADR 0113](decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md#decision)),
   and this domain's `database.yaml` is a claim against it. The map's row for this
   domain files only mesh-security (ADR 0066), while golden-path's row lists
   data-services (ADR 0024) for a like use. Data services' section does not name
@@ -343,12 +343,12 @@ unowned until #2573 places it.
 
 This domain's ADRs, from
 [`docs/decisions/classification.yaml`](../../decisions/classification.yaml):
-[ADR 0007](../../decisions/0007-workload-identity-and-layered-authorization.md),
-[ADR 0014](../../decisions/0014-native-identity-before-opa.md),
-[ADR 0018](../../decisions/0018-opa-bundle-chart-single-source.md),
-[ADR 0066](../../decisions/0066-opa-receives-peer-identity-via-xfcc.md) and
-[ADR 0113](../../decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md),
-all `accepted`. [ADR 0040](../../decisions/0040-keycloak-human-identity.md) is
+[ADR 0007](decisions/0007-workload-identity-and-layered-authorization.md),
+[ADR 0014](decisions/0014-native-identity-before-opa.md),
+[ADR 0018](decisions/0018-opa-bundle-chart-single-source.md),
+[ADR 0066](decisions/0066-opa-receives-peer-identity-via-xfcc.md) and
+[ADR 0113](decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md),
+all `accepted`. [ADR 0040](decisions/0040-keycloak-human-identity.md) is
 classified here and is `proposed`: its per-tenant clauses are not a capability
 until it is accepted. [ADR 0059](../policy/decisions/0059-identity-policy-evidence.md)
 is classified to Admission policy, and its OPA bundle part is this domain's, as

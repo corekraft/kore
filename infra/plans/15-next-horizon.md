@@ -81,7 +81,7 @@ and is not part of Next.
      change on the ticket.
   3. Only after that second breach, open the revisit of
      [ADR 0111](../../docs/domains/portal/decisions/0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md),
-     [ADR 0113](../../docs/decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md) and
+     [ADR 0113](../../docs/domains/identity/decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md) and
      [ADR 0043](../../docs/domains/portal/decisions/0043-platform-configuration-through-argo-cd.md),
      which stay `proposed` meanwhile. A cloud runner is a separate decision.
      This replaces the 2026-11-14 threshold, which was set from the plan 2
@@ -131,7 +131,7 @@ changes no cluster resource.
 - [x] **Check the footprint** (estimate recorded, measured baseline recorded
       in [plan 2](2-implementation.md)). Weigh each component-adding ADR against the
       recorded Now baseline (#614): the platform Keycloak of
-      [ADR 0113](../../docs/decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md), the
+      [ADR 0113](../../docs/domains/identity/decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md), the
       platform Backstage of ADR 0111, and the platform Argo CD of
       [ADR 0043](../../docs/domains/portal/decisions/0043-platform-configuration-through-argo-cd.md).
       Record the result in this plan. A breach is revisited while the ADR is
@@ -141,7 +141,7 @@ changes no cluster resource.
       estimate, not a measurement: no breach is found and no pass is claimed.
       - **The additions are unsized.** No chart, values file or catalog entry
         exists yet for the platform Keycloak
-        ([ADR 0113](../../docs/decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md)), the
+        ([ADR 0113](../../docs/domains/identity/decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md)), the
         platform Backstage or Argo CD
         ([ADR 0111](../../docs/domains/portal/decisions/0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md)),
         so their requests and limits are unknown. A Keycloak figure of 1 to
@@ -164,7 +164,7 @@ changes no cluster resource.
 
 - [x] **Accept the Next ADRs** through write-adr: 0037, 0038, 0042 (the default
       zone), 0043, 0045, 0046, 0047, and the Next ADRs split out of 0040 and 0051
-      ([ADR 0113](../../docs/decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md),
+      ([ADR 0113](../../docs/domains/identity/decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md),
       [ADR 0114](../../docs/domains/signals-alerts/decisions/0114-give-the-platform-organization-default-dashboards-notify-only-alerts-and-default-retention.md)),
       and the new Next ADR from the first item (ADR 0111). Accept nothing
       outside Next. #609 marked the Next clauses in place; ADR 0113 and 0114
@@ -298,7 +298,7 @@ ready.
 
 - [x] Install the Keycloak operator and the platform organization's Keycloak,
       with one realm and groups mirroring the organization
-      ([ADR 0040](../../docs/decisions/0040-keycloak-human-identity.md)). Pin
+      ([ADR 0040](../../docs/domains/identity/decisions/0040-keycloak-human-identity.md)). Pin
       and evaluate the Crossplane Keycloak provider first.
 
       - 2026-11-22 owner approved on the recorded live proof of [#1111](https://github.com/corekraft/kore/issues/1111) run j on main `cdb6be38` (idea 0072, confirmed): provider-keycloak Installed and Healthy under Gatekeeper, Realm `platform` and Groups `platform` and `platform-operators` Synced and Ready, no OOMKilled pod.

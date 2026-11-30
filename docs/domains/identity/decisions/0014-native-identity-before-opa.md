@@ -7,8 +7,8 @@ last-verified: 2026-11-16
 
 # ADR 0014: Enforce workload identity natively before OPA
 
-Source: [`infra/plans/2-implementation.md` § Step 9](../../infra/plans/2-implementation.md#step-9-workload-identity-application-image-trust-and-policy)
-and [§ Progress Record](../../infra/plans/2-implementation.md#progress-record)
+Source: [`infra/plans/2-implementation.md` § Step 9](../../../../infra/plans/2-implementation.md#step-9-workload-identity-application-image-trust-and-policy)
+and [§ Progress Record](../../../../infra/plans/2-implementation.md#progress-record)
 
 Refines: [ADR 0007](0007-workload-identity-and-layered-authorization.md)
 

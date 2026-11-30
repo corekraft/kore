@@ -7,10 +7,10 @@ last-verified: 2026-11-16
 
 # ADR 0066: Peer identity reaches OPA through XFCC; platform namespaces are exempt from container security
 
-Source: [`infra/plans/2-implementation.md` § Step 9](../../infra/plans/2-implementation.md#step-9-workload-identity-application-image-trust-and-policy)
+Source: [`infra/plans/2-implementation.md` § Step 9](../../../../infra/plans/2-implementation.md#step-9-workload-identity-application-image-trust-and-policy)
 
 Refines: [ADR 0014](0014-native-identity-before-opa.md),
-[ADR 0059](../domains/policy/decisions/0059-identity-policy-evidence.md)
+[ADR 0059](../../policy/decisions/0059-identity-policy-evidence.md)
 
 ## Context
 

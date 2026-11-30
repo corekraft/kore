@@ -32,7 +32,7 @@ Markdown file is the source; update both together.
 | **A developer portal out of the box**            | Every tenant gets its own Backstage, Argo CD, and Keycloak (the platform Keycloak first, tenant Keycloaks later), wired to the tenancy model: each organization sees its own catalog and delivers its services from git. | New: portal, GitOps delivery                                                                                                                                                                                         |
 | **Business and developer platform**              | Business users manage companies, members, domains, and usage. Developers ship, observe, and operate services. Both views read the same model.                                                                            | New: human identity, usage                                                                                                                                                                                           |
 | **Observed from the first request**              | Logs, metrics, and traces from every service, data store, and platform component reach org-scoped backends with no setup. Dashboards and alerts come with each service.                                                  | [ADR 0010](decisions/0010-opentelemetry-collector-ingestion.md), [ADR 0019](decisions/0019-telemetry-pipeline-wiring.md)                                                                                             |
-| **Secure and verified by default**               | Signed digests only, mesh identity, mutual TLS, policy, and encrypted secrets come with every service. A tenant cannot opt out.                                                                                          | [ADR 0005](decisions/0005-release-automation-signed-image-trust.md), [ADR 0007](decisions/0007-workload-identity-and-layered-authorization.md), [ADR 0017](domains/policy/decisions/0017-gatekeeper-policy-families-audit-first.md) |
+| **Secure and verified by default**               | Signed digests only, mesh identity, mutual TLS, policy, and encrypted secrets come with every service. A tenant cannot opt out.                                                                                          | [ADR 0005](decisions/0005-release-automation-signed-image-trust.md), [ADR 0007](domains/identity/decisions/0007-workload-identity-and-layered-authorization.md), [ADR 0017](domains/policy/decisions/0017-gatekeeper-policy-families-audit-first.md) |
 | **Provider-neutral, local first**                | A service moves from the local k3d cluster to a managed cloud by changing environment configuration, never service code.                                                                                                 | [ADR 0012](decisions/0012-environment-overlays-hold-provider-specifics.md)                                                                                                                                           |
 
 ## Who It Serves
@@ -387,7 +387,7 @@ Every tenant root gets its own Backstage and its own Argo CD, composed by the
 `Organization` API, and the platform organization gets a pair for operators
 ([ADR 0041](domains/portal/decisions/0041-backstage-and-argo-cd-per-tenant.md)). Each tenant
 root also gets its own Keycloak, whose groups mirror the organization tree
-([ADR 0040](decisions/0040-keycloak-human-identity.md)). The platform
+([ADR 0040](domains/identity/decisions/0040-keycloak-human-identity.md)). The platform
 organization's Keycloak arrives in Next, so the portal has a sign-in from the
 start; per-tenant Keycloaks arrive later, with Then. Organizations use Kore
 through them without a terminal, and each user sees only their own
@@ -532,7 +532,7 @@ What exists or is in flight today, and what the vision adds.
   of the VM free at the median (50.4% at peak); no threshold is set
   ([plan 2](../infra/plans/2-implementation.md)). If a horizon exceeds it, the platform organization's component ADRs
   ([0111](domains/portal/decisions/0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md),
-  [0113](decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md),
+  [0113](domains/identity/decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md),
   [0043](domains/portal/decisions/0043-platform-configuration-through-argo-cd.md)) are
   revisited.
 - On the golden-path service, a browser test finds no access or refresh token
@@ -579,7 +579,7 @@ numbers stay stable so earlier references still resolve.
    policy ([ADR 0043](domains/portal/decisions/0043-platform-configuration-through-argo-cd.md)).
 5. **Human identity.** Chosen, proposed (ADR 0040): a Keycloak per tenant root with one realm and
    nested groups per sub-organization, owned by the `Organization` API
-   ([ADR 0040](decisions/0040-keycloak-human-identity.md)).
+   ([ADR 0040](domains/identity/decisions/0040-keycloak-human-identity.md)).
 6. **Backstage tenancy.** Chosen, proposed (ADR 0041): one Backstage and one namespace-scoped Argo
    CD per tenant root, scoped inside by organization
    ([ADR 0041](domains/portal/decisions/0041-backstage-and-argo-cd-per-tenant.md)).

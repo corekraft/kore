@@ -17,7 +17,7 @@ Refines: [ADR 0010](0010-opentelemetry-collector-ingestion.md) and
 The Collector stamps tenant and organization attributes from namespace labels,
 and each tenant must query only its own telemetry. Loki and Tempo separate
 tenants natively through a tenant header; Prometheus does not. Each tenant has
-its own Keycloak ([ADR 0040](0040-keycloak-human-identity.md)), so a single
+its own Keycloak ([ADR 0040](../domains/identity/decisions/0040-keycloak-human-identity.md)), so a single
 shared Grafana would have to trust many identity providers.
 
 ## Decision

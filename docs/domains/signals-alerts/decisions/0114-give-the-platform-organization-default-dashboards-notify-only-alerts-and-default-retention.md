@@ -21,7 +21,7 @@ them in Next ([plan 15](../../../../infra/plans/15-next-horizon.md)). The split 
 Next accept its part without accepting tenant tooling that has no tenant to
 serve, as was done for
 [ADR 0111](../../portal/decisions/0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md)
-and [ADR 0113](../../../decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md).
+and [ADR 0113](../../identity/decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md).
 
 ## Decision
 

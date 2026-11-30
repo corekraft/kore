@@ -320,7 +320,7 @@ Decided in [ADR 0008: Expose PostgreSQL as a namespaced Crossplane platform API]
 
 ### Workload Identity and Authorization
 
-Decided in [ADR 0007: Derive identity from ServiceAccounts and layer authorization](../../docs/decisions/0007-workload-identity-and-layered-authorization.md).
+Decided in [ADR 0007: Derive identity from ServiceAccounts and layer authorization](../../docs/domains/identity/decisions/0007-workload-identity-and-layered-authorization.md).
 
 ### Image Provenance and Registry Trust
 
