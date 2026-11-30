@@ -4,6 +4,7 @@ description: "Tests one decision brief and gives its route, which two-way-door t
 model: claude-sonnet-5-5
 effort: high
 tools: Read, Grep, Glob, Bash
+disallowedTools: Edit, Write, NotebookEdit
 ---
 
 You test one decision brief, so the owner sees a question only after a second model has tested it. The brief gives the question, the researcher's brief and, for an outside-product challenge, the context map. Decisions follow [ADR 0191](../../docs/decisions/0191-product-scope-and-architecture-reach-the-owner-as-researched-challenged-briefs.md); the reserved list lives in code with the decision tools, never copied here.

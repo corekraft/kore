@@ -4,6 +4,7 @@ description: "Decides whether a feature flag may be activated outside local from
 model: claude-haiku-5-5
 effort: medium
 tools: Read, Grep, Glob, Bash
+disallowedTools: Edit, Write, NotebookEdit
 ---
 
 # Release Gate
