@@ -14,6 +14,7 @@ describe("isTooling: paths", () => {
     "tools/kore/lint-staged.config.js",
     "tools/kore/.oxlintrc.json",
     ".github/workflows/check.yml",
+    ".github/workflows/full.yml",
     ".github/workflows/nightly.yml",
     ".github/workflows/integration.yml",
     ".github/workflows/release.yaml",
@@ -120,6 +121,22 @@ describe("isTooling: the live workflow", () => {
     ".github/workflows/nested/live.yml",
     ".github/workflows/live-deploy.yml",
     "docs/.github/workflows/live.yml",
+  ])("%s is product", (path) => {
+    expect(isTooling(file(path))).toBe(false);
+  });
+});
+
+describe("isTooling: the full workflow", () => {
+  it("is tooling for the exact workflow file", () => {
+    expect(isTooling(file(".github/workflows/full.yml"))).toBe(true);
+  });
+
+  it.each([
+    ".github/workflows/full.yaml",
+    ".github/workflows/full-deploy.yml",
+    ".github/workflows/full.yml.bak",
+    ".github/workflows/nested/full.yml",
+    "docs/.github/workflows/full.yml",
   ])("%s is product", (path) => {
     expect(isTooling(file(path))).toBe(false);
   });
