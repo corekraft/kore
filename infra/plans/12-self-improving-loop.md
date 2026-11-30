@@ -12,7 +12,7 @@ The delivery loop should get cheaper and faster on its own evidence, without a
 person remembering to run a retrospective. This plan closes that loop on top of
 the plan 8 ledger and the plan 11 idea records, while keeping the loop unable to
 weaken its own guardrails
-([ADR 0080](../../docs/decisions/0080-guardrails-change-freely-activate-with-approval.md)).
+([ADR 0080](../../docs/domains/factory/decisions/0080-guardrails-change-freely-activate-with-approval.md)).
 
 ## Step 1: Harness Metrics
 
@@ -61,7 +61,7 @@ Next: #225, the closed-loop live proof, is paused by the owner: the orchestrator
 - [ ] `orchestrate tick --idea <n> --loop` starts retro on Sonnet at high effort after every five
       closed ideas, or as soon as a metric worsens past its threshold against
       its trailing average. The retro pane proposes, and `orchestrate tick --idea <n> --loop` files
-      the proposals as ideas ([ADR 0117](../../docs/decisions/0117-the-delivery-loop-s-role-set.md)). Paused with #225 while the tick is off (#1921).
+      the proposals as ideas ([ADR 0117](../../docs/domains/factory/decisions/0117-the-delivery-loop-s-role-set.md)). Paused with #225 while the tick is off (#1921).
 - [x] Retro findings become harness ideas, each with a hypothesis tied to a
       metric.
 
@@ -77,7 +77,7 @@ Next: #225, the closed-loop live proof, is paused by the owner: the orchestrator
 > it reads. Each harness idea names a primary metric that only it moves, read
 > from events the changed code does not write; metrics several ideas move are
 > guard metrics that must not worsen, and no outcome is read until idea attribution
-> holds ([ADR 0119](../../docs/decisions/0119-each-harness-idea-is-measured-on-a-primary-metric-only-it-moves.md)).
+> holds ([ADR 0119](../../docs/domains/factory/decisions/0119-each-harness-idea-is-measured-on-a-primary-metric-only-it-moves.md)).
 
 ### Work
 

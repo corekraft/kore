@@ -504,7 +504,7 @@ charter's; the front-matter parser (#2278) reads it.
   `infra/catalog/images.lock.json` is not a dependency lockfile; Images'
   charter places it.
 - **How its files change:** only with the principles review, and
-  [ADR 0120](../decisions/0120-recommended-decisions-go-to-an-advisor-reserved-decisions-to-the-owner.md)'s
+  [ADR 0120](factory/decisions/0120-recommended-decisions-go-to-an-advisor-reserved-decisions-to-the-owner.md)'s
   reserved list still routes to the owner.
 - **Handing a file to a domain:** a charter that needs one of these files (for
   example `.sops.yaml` for Secrets) asks for it before its charter merges; once

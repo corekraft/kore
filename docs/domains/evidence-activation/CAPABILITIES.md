@@ -115,7 +115,7 @@ kb-check reports it (AGENTS.md, It just works: _Audited: `flag-activation`_).
 - **Flag:** none, a read-only audit.
 - **Items:** #1493, the vps-limited audit and the guardrail request to enforce
   it. Its mode stays audit until the owner approves that request
-  ([ADR 0080](../../decisions/0080-guardrails-change-freely-activate-with-approval.md)).
+  ([ADR 0080](../factory/decisions/0080-guardrails-change-freely-activate-with-approval.md)).
 - **Environments:** local: the audit passes, with three harness flags on under
   an owner waiver. kore-vps: the audit passes, with no flag on.
 

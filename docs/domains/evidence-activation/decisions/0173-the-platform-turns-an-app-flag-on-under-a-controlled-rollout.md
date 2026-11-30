@@ -11,7 +11,7 @@ Source: [#1485](https://github.com/corekraft/kore/issues/1485), decision 15 of t
 
 Refines: [ADR 0077](../../../decisions/0077-live-proof-gates-activation-not-merge.md) (live proof gates activation)
 
-Revises: [ADR 0120](../../../decisions/0120-recommended-decisions-go-to-an-advisor-reserved-decisions-to-the-owner.md) (its reserved list names "turning a flag on"), and the AGENTS.md rule that only `harness flag activate` turns a flag on
+Revises: [ADR 0120](../../factory/decisions/0120-recommended-decisions-go-to-an-advisor-reserved-decisions-to-the-owner.md) (its reserved list names "turning a flag on"), and the AGENTS.md rule that only `harness flag activate` turns a flag on
 
 ## Context
 
