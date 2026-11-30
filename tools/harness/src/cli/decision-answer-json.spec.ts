@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { applyAnswer, decideAnswer } from "../decision/index.js";
+import { applyAnswer } from "../decision/index.js";
 import { readGraphIssues } from "../plan/index.js";
+import { decideOne } from "./decision-answer-decide.js";
 import {
   URL,
   close,
@@ -19,12 +20,18 @@ vi.mock("../plan/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../plan/index.js")>()),
   readGraphIssues: vi.fn(),
 }));
+vi.mock("./decision-answer-decide.js", () => ({
+  decideOne: vi.fn(),
+}));
 vi.mock("./decision-answer-lines.js", () => ({
   lineOf: vi.fn(),
 }));
 
 beforeEach(() => {
   setUpDecisions();
+  vi.mocked(decideOne).mockResolvedValue({
+    value: { outcome: "none", reason: "no owner reply" },
+  });
 });
 
 /** The report an approve close makes under --json: it closes as completed and triages nothing. */
@@ -49,20 +56,24 @@ describe("decision answer --json", () => {
       issue(15),
       issue(16),
     ]);
-    vi.mocked(decideAnswer).mockImplementation((input) => {
-      if (input.issue === 12) {
-        return close(12);
-      }
-      if (input.issue === 15) {
-        return {
-          outcome: "not-handled",
-          issue: 15,
-          message:
-            "Not handled yet: the owner's question reply on #15 closes nothing.",
-        };
-      }
-      return { outcome: "none", reason: "no owner reply" };
-    });
+    vi.mocked(decideOne).mockImplementation(
+      async (_context, _repo, _graph, decision) => {
+        if (decision.number === 12) {
+          return { value: close(12) };
+        }
+        if (decision.number === 15) {
+          return {
+            value: {
+              outcome: "not-handled",
+              issue: 15,
+              message:
+                "Not handled yet: the owner's question reply on #15 closes nothing.",
+            },
+          };
+        }
+        return { value: { outcome: "none", reason: "no owner reply" } };
+      },
+    );
     const { ctx, out } = harness({}, true);
 
     expect(await run()?.run(ctx)).toBe(0);
@@ -84,7 +95,7 @@ describe("decision answer --json", () => {
   });
 
   it("marks a dry run as would-close with no comment URL, and posts nothing", async () => {
-    vi.mocked(decideAnswer).mockReturnValue(close(12));
+    vi.mocked(decideOne).mockResolvedValue({ value: close(12) });
     const { ctx, out } = harness({ "dry-run": true }, true);
 
     expect(await run()?.run(ctx)).toBe(0);

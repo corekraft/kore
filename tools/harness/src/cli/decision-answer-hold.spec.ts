@@ -1,9 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  applyAnswer,
-  decideAnswer,
-  type AnswerAction,
-} from "../decision/index.js";
+import { applyAnswer, type AnswerAction } from "../decision/index.js";
+import { decideOne } from "./decision-answer-decide.js";
 import { lineOf } from "./decision-answer-lines.js";
 import {
   URL,
@@ -20,6 +17,9 @@ vi.mock("../ledger/index.js");
 vi.mock("../plan/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../plan/index.js")>()),
   readGraphIssues: vi.fn(),
+}));
+vi.mock("./decision-answer-decide.js", () => ({
+  decideOne: vi.fn(),
 }));
 vi.mock("./decision-answer-lines.js", () => ({
   lineOf: vi.fn(),
@@ -41,12 +41,15 @@ const HOLD: AnswerAction = {
 
 beforeEach(() => {
   setUpDecisions();
+  vi.mocked(decideOne).mockResolvedValue({
+    value: { outcome: "none", reason: "no owner reply" },
+  });
   vi.mocked(lineOf).mockReturnValue(LINE);
 });
 
 describe("decision answer on a hold", () => {
   it("labels a held decision through applyAnswer, and reports it labelled with the comment it posted", async () => {
-    vi.mocked(decideAnswer).mockReturnValue(HOLD);
+    vi.mocked(decideOne).mockResolvedValue({ value: HOLD });
     vi.mocked(applyAnswer).mockResolvedValue({ ok: true, commentUrl: URL });
     const { ctx, out } = harness();
 
@@ -69,7 +72,7 @@ describe("decision answer on a hold", () => {
   });
 
   it("a dry run reports the hold as would-label with the comment it would post, and writes nothing", async () => {
-    vi.mocked(decideAnswer).mockReturnValue(HOLD);
+    vi.mocked(decideOne).mockResolvedValue({ value: HOLD });
     const { ctx } = harness({ "dry-run": true });
 
     expect(await run()?.run(ctx)).toBe(0);
@@ -86,7 +89,7 @@ describe("decision answer on a hold", () => {
   });
 
   it("a label that fails exits 1 and prints the message the gh step named", async () => {
-    vi.mocked(decideAnswer).mockReturnValue(HOLD);
+    vi.mocked(decideOne).mockResolvedValue({ value: HOLD });
     vi.mocked(applyAnswer).mockResolvedValue({
       ok: false,
       error: "gh issue edit failed for #12: nope.",

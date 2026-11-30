@@ -1,10 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  applyAnswer,
-  decideAnswer,
-  type AnswerAction,
-} from "../decision/index.js";
+import { applyAnswer, type AnswerAction } from "../decision/index.js";
 import { readGraphIssues } from "../plan/index.js";
+import { decideOne } from "./decision-answer-decide.js";
 import {
   URL,
   close,
@@ -25,6 +22,9 @@ vi.mock("../plan/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../plan/index.js")>()),
   readGraphIssues: vi.fn(),
 }));
+vi.mock("./decision-answer-decide.js", () => ({
+  decideOne: vi.fn(),
+}));
 vi.mock("./decision-answer-lines.js", () => ({
   lineOf: vi.fn(),
 }));
@@ -37,11 +37,14 @@ const QUESTION_MESSAGE =
 beforeEach(() => {
   setUpDecisions();
   vi.mocked(readGraphIssues).mockResolvedValue([issue(12)]);
+  vi.mocked(decideOne).mockResolvedValue({
+    value: { outcome: "none", reason: "no owner reply" },
+  });
 });
 
 /** The one answer --json printed, decided by the action given, with the dry-run flag set when asked. */
 async function answerJson(action: AnswerAction, dryRun = false) {
-  vi.mocked(decideAnswer).mockReturnValue(action);
+  vi.mocked(decideOne).mockResolvedValue({ value: action });
   const { ctx, out } = harness(dryRun ? { "dry-run": true } : {}, true);
   expect(await run()?.run(ctx)).toBe(0);
   return JSON.parse(out()).answers[0];
