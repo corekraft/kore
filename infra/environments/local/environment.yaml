@@ -112,6 +112,7 @@
       "app-sizing": false,
       "workload-defaults-admission": false,
       "pvc-ownership-admission": false,
+      "factory-roles": true,
       "decision-two-way-check": false,
       "decision-advisor": true
     },

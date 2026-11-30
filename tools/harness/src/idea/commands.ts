@@ -1,6 +1,7 @@
 import { flowMetricNames } from "../flow/index.js";
 import type { Command, CommandContext } from "../runtime/index.js";
 import { createHelp, listHelp, showHelp, syncHelp } from "./commands-help.js";
+import { attachGuard } from "./guard.js";
 import {
   IdeaError,
   harnessHypothesis,
@@ -82,6 +83,9 @@ function describe(record: IdeaRecord): string {
         `Tier change: ${fields.join(", ")}, guarded by ${guardMetric}`,
       );
     }
+    if (record.harness.guardMetric !== undefined) {
+      lines.push(`Guard metric: ${record.harness.guardMetric}`);
+    }
   }
   lines.push(`File: ${record.path}`);
   return `${lines.join("\n")}\n`;
@@ -115,6 +119,7 @@ function parseNewIdea(options: CommandContext["options"]): {
       idea[key] = scalar(key, value);
     }
   }
+  const metrics = flowMetricNames();
   const harness = harnessHypothesis(
     {
       kind: text(options, "kind"),
@@ -122,17 +127,16 @@ function parseNewIdea(options: CommandContext["options"]): {
       direction: text(options, "direction"),
       window: text(options, "window"),
     },
-    flowMetricNames(),
+    metrics,
   );
-  const tiered = attachTier(
-    harness,
-    tierFromFlags({
-      tierChange: text(options, "tier-change"),
-      guardMetric: text(options, "guard-metric"),
-    }),
+  const tierChange = text(options, "tier-change");
+  const guardMetric = text(options, "guard-metric");
+  const hypothesis = attachGuard(
+    attachTier(harness, tierFromFlags({ tierChange, guardMetric })),
+    { guardMetric, tierChange, metrics },
   );
-  if (tiered !== undefined) {
-    idea.harness = tiered;
+  if (hypothesis !== undefined) {
+    idea.harness = hypothesis;
   }
   return { slug, idea };
 }

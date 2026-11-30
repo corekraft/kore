@@ -76,7 +76,7 @@ Each offer below that an accepted ADR decides is a capability in
   JSON-compatible YAML with Node's own JSON parser, and it composes k3d, Helm,
   kubectl, OpenTofu and the controllers without taking over what any of them
   reconciles
-  ([ADR 0001](../../decisions/0001-kore-typescript-cli.md#decision),
+  ([ADR 0001](decisions/0001-kore-typescript-cli.md#decision),
   [ADR 0002](../../decisions/0002-tool-responsibility-boundaries.md#decision)).
 - **The portability check** (`portability-check`). `kore validate` renders each
   application chart with an environment's values and flags a provider name (k3d,
@@ -91,11 +91,11 @@ Each offer below that an accepted ADR decides is a capability in
   workload whose peak pod count cannot fit the overlay's declared node count
   while its pods need their own node, and a disruption budget that covers every
   replica
-  ([ADR 0036](../../decisions/0036-rollout-feasibility-and-container-smoke.md#decision)).
+  ([ADR 0036](decisions/0036-rollout-feasibility-and-container-smoke.md#decision)).
 - **The container smoke check** (`container-smoke-check`). An opt-in spec runs
   each container of a kore-owned local chart under docker by digest, read-only,
   and requires it to stay up with no bind error or fatal log line
-  ([ADR 0036](../../decisions/0036-rollout-feasibility-and-container-smoke.md#decision)).
+  ([ADR 0036](decisions/0036-rollout-feasibility-and-container-smoke.md#decision)).
 
 Built, and grounded in AGENTS.md rules and plans rather than an accepted ADR,
 so not yet a capability (ADR 0193, Refinements of 2026-11-29): #2522 asks for
@@ -133,10 +133,10 @@ the decision that records them. Each is listed in
 - **A runtime dependency.** The CLI does not take one today: a parser, a
   framework or a client library would be an architectural decision, recorded as
   an ADR ([AGENTS.md](../../../AGENTS.md#code), Minimal dependencies;
-  [ADR 0001](../../decisions/0001-kore-typescript-cli.md#consequences)).
+  [ADR 0001](decisions/0001-kore-typescript-cli.md#consequences)).
 - **YAML outside the JSON-compatible subset.** Not offered today; it needs a
   parser dependency and a change to the schema contract
-  ([ADR 0001](../../decisions/0001-kore-typescript-cli.md#consequences);
+  ([ADR 0001](decisions/0001-kore-typescript-cli.md#consequences);
   [AGENTS.md](../../../AGENTS.md#safety), Validate before touching a cluster).
 - **Its own reconciliation.** The CLI does not reconcile what Helm, OpenTofu,
   k3d or a controller owns; it calls them and waits on their readiness
@@ -207,16 +207,16 @@ the decision that records them. Each is listed in
 
 - **Coordinate, never reimplement.** The CLI composes upstream tools and never
   takes over their reconciliation
-  ([ADR 0001](../../decisions/0001-kore-typescript-cli.md#decision),
+  ([ADR 0001](decisions/0001-kore-typescript-cli.md#decision),
   [ADR 0002](../../decisions/0002-tool-responsibility-boundaries.md#decision);
   [AGENTS.md](../../../AGENTS.md#platform), Desired state lives in the
   repository).
 - **The Node standard library only.** No runtime dependency
   ([AGENTS.md](../../../AGENTS.md#code), Minimal dependencies;
-  [ADR 0001](../../decisions/0001-kore-typescript-cli.md#decision)).
+  [ADR 0001](decisions/0001-kore-typescript-cli.md#decision)).
 - **Config parses as JSON.** Catalogs, overlays and records are JSON-compatible
   YAML, read with the built-in parser
-  ([ADR 0001](../../decisions/0001-kore-typescript-cli.md#decision);
+  ([ADR 0001](decisions/0001-kore-typescript-cli.md#decision);
   [AGENTS.md](../../../AGENTS.md#safety), Validate before touching a cluster).
 - **Validate before touching a cluster.** Every command validates the
   repository's configuration before it runs, so a failure is deterministic and
@@ -258,7 +258,7 @@ the decision that records them. Each is listed in
   ([AGENTS.md](../../../AGENTS.md#code), Structured output).
 - **Opt-in checks stay opt-in.** The rollout-feasibility and container smoke
   specs need helm, yq or docker and run only when asked, never in ordinary test
-  runs ([ADR 0036](../../decisions/0036-rollout-feasibility-and-container-smoke.md#decision)).
+  runs ([ADR 0036](decisions/0036-rollout-feasibility-and-container-smoke.md#decision)).
 
 ## Owned code
 
@@ -289,7 +289,7 @@ start from the context map's Code line for `cli`.
   straddles, an audit warning: the context map names both as code domains that
   serve many domains.
 - `tools/kore/src/platform/rollout-feasibility*` and `container-smoke*`: the
-  two checks [ADR 0036](../../decisions/0036-rollout-feasibility-and-container-smoke.md)
+  two checks [ADR 0036](decisions/0036-rollout-feasibility-and-container-smoke.md)
   decides, whose home is this domain. Their opt-in specs,
   `integration/platform/rollout-upstream.spec.ts` and
   `container-smoke.docker.spec.ts`, come with them.
@@ -320,8 +320,8 @@ accepted ADR covers yet.
 
 This domain's ADRs, from
 [`docs/decisions/classification.yaml`](../../decisions/classification.yaml):
-[ADR 0001](../../decisions/0001-kore-typescript-cli.md) and
-[ADR 0036](../../decisions/0036-rollout-feasibility-and-container-smoke.md),
+[ADR 0001](decisions/0001-kore-typescript-cli.md) and
+[ADR 0036](decisions/0036-rollout-feasibility-and-container-smoke.md),
 both `accepted`. They move into `decisions/` here with #2426. It also leans on
 [ADR 0002](../../decisions/0002-tool-responsibility-boundaries.md) and
 [ADR 0012](../../decisions/0012-environment-overlays-hold-provider-specifics.md)

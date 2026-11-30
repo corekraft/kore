@@ -69,4 +69,32 @@ describe("reading bd from the named database", () => {
       /bd list returned an item with no id from bd database \/repo\/\.beads\/embeddeddolt.*bd doctor/,
     );
   });
+
+  it("reads a bd-native id as the item's own id, with its blocks edges, and refuses nothing", async () => {
+    answerRowsFrom({
+      ...FULL_ROWS,
+      "bd list": [
+        {
+          id: "kore-m7eh",
+          status: "open",
+          priority: 2,
+          labels: [],
+          dependencies: [
+            { issue_id: "kore-m7eh", depends_on_id: "kore-12", type: "blocks" },
+          ],
+        },
+      ],
+    });
+    const { runner } = runnerAnswering(FULL);
+    const input = await readLanesInput(runner, "/repo", DB);
+    expect(input.bd).toEqual([
+      {
+        id: "kore-m7eh",
+        status: "open",
+        priority: 2,
+        labels: [],
+        dependsOn: ["kore-12"],
+      },
+    ]);
+  });
 });

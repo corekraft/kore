@@ -9,7 +9,7 @@ last-verified: 2026-11-12
 ## Purpose
 
 agentgateway replaces Istio as Kore's Gateway API ingress
-([ADR 0081](../../docs/decisions/0081-agentgateway-replaces-istio-ingress.md)),
+([ADR 0081](../../docs/domains/name-serving/decisions/0081-agentgateway-replaces-istio-ingress.md)),
 adding first-class routes for agent and LLM traffic. Istio ambient ztunnel
 stays for workload identity and mTLS. This plan starts after plan 9, because
 the outcome is measured on k3d.

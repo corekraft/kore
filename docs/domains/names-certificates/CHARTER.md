@@ -7,13 +7,12 @@ owns:
     "docs/domains/names-certificates/**",
     "infra/charts/platform-certificate/**",
     "infra/charts/platform-dns/**",
-    "infra/charts/platform-config/templates/wildcard-certificate.yaml",
-    "infra/environments/*/values/cert-manager.yaml",
-    "infra/environments/*/values/mirror/cert-manager.yaml",
-    "infra/environments/*/values/external-dns.yaml",
-    "infra/environments/*/values/mirror/external-dns.yaml",
-    "infra/environments/*/values/platform-dns.yaml",
-    "infra/environments/*/values/mirror/platform-dns.yaml",
+    "infra/environments/{common,managed-example,vps}/values/cert-manager.yaml",
+    "infra/environments/{common,managed-example,vps}/values/mirror/cert-manager.yaml",
+    "infra/environments/{common,managed-example,vps}/values/external-dns.yaml",
+    "infra/environments/{common,managed-example,vps}/values/mirror/external-dns.yaml",
+    "infra/environments/{common,managed-example,vps}/values/platform-dns.yaml",
+    "infra/environments/{common,managed-example,vps}/values/mirror/platform-dns.yaml",
     "infra/tofu/stacks/cloudflare/**",
     "tools/harness/wizards/cloudflare.sh",
     "tools/harness/integration/cloudflare-wizard.spec.ts",
@@ -41,11 +40,6 @@ owns:
     "tools/kore/src/platform/external-dns.live.spec.ts",
     "tools/kore/src/platform/external-dns-proof*",
     "tools/kore/src/platform/foreign-certificate*",
-    "tools/kore/src/platform/gateway-proof*",
-    "tools/kore/src/platform/gateway-cluster*",
-    "tools/kore/src/platform/gateway.live.spec.ts",
-    "tools/kore/src/platform/readiness-certificate*",
-    "tools/kore/src/platform/readiness-issuer*",
     "tools/kore/src/platform/fixtures/platform-certificate.local.yaml",
     "tools/kore/integration/local-platform-names.spec.ts",
     "tools/kore/integration/config/acme-*",
@@ -231,8 +225,10 @@ unless it restates a rule cited beside it.
   (`hostname-ownership-audit`) read this domain's organization zones, decided
   by this domain's ADR 0042, so both list `names-certificates` among their
   products (#2554). The default-host certificate sits in Name serving's
-  `ingress.yaml` until #2553 splits it out. Its `readiness-gateway*` imports
-  the route check of this domain's opt-in Gateway proof (`gateway-proof*`).
+  `ingress.yaml` until #2553 splits it out. The opt-in Gateway proof
+  (`gateway-proof*`), whose route check the catalog engine's
+  `readiness-gateway*` imports, is not claimed here; an open question below
+  asks who holds it.
 - **Host and node** owns the vps host, its port table, the node ports it
   publishes on the tailnet, and the agents VM's platform DNS link. It writes
   the host-address ConfigMap the platform DNS reads on vps (#1645). Its ADR
@@ -241,7 +237,9 @@ unless it restates a rule cited beside it.
   mappings, `infra/environments/local/**` and the `trust` command's module
   (`cli/commands-local.ts`); this domain owns what `kore trust install` and
   `kore dns install` do. Its `local/host-resolver.ts` calls this domain's
-  resolver code.
+  resolver code. Its `infra/environments/local/values/external-dns.yaml` and
+  `platform-dns.yaml` set this domain's charts in local; those two files are
+  not claimed here.
 - **Images** owns the registry, its serving CA (ADR 0058) and the registry
   name derivation (`registry-name*`, ADR 0145), which derives from this
   domain's platform domain. The release lock's registry reference stays as ADR
@@ -259,13 +257,16 @@ unless it restates a rule cited beside it.
   each suborg's internal wildcard certificate (#1634).
 - **Golden-path app kit** and **App release pipeline** own the workload chart
   and the delivery ApplicationSet that hands it the host and issuer.
-- **Operator portal and GitOps** owns `kore-platform-config`, where this
-  domain's `wildcard-certificate.yaml` sits, and mounts the `kore-local-ca`
-  ConfigMap (ADR 0135). **Identity and access** serves Keycloak by a platform
-  name.
+- **Operator portal and GitOps** owns `kore-platform-config`, including its
+  `wildcard-certificate.yaml` template, which renders the platform wildcard and
+  Keycloak's certificate. This domain does not claim that template; a change to
+  what it issues is asked of Operator portal and GitOps. It also mounts the
+  `kore-local-ca` ConfigMap (ADR 0135). **Identity and access** serves Keycloak
+  by a platform name.
 - **Catalog engine** owns the `readiness*` family in `tools/kore/src/platform/`,
-  and runs `kore-local-tls` before `kore-platform-config`. This domain owns
-  `readiness-certificate*` and `readiness-issuer*` inside it.
+  including `readiness-certificate*` and `readiness-issuer*`, the checks for
+  this domain's certificates and issuer, which are not claimed here. It also
+  runs `kore-local-tls` before `kore-platform-config`.
 - **Kore CLI** owns `kore doctor`; this domain owns the rules behind its
   run-time value and token Secret checks (ADRs 0163 and 0164).
 - **Admission policy** owns the Gatekeeper suites, including the cert-manager
@@ -347,11 +348,9 @@ The `owns:` globs above are the claim; the ownership check reads them.
   suborg wildcards and foreign certificates.
 - `infra/charts/platform-dns/**`: the platform DNS and its `coredns-custom`
   rewrite.
-- `infra/charts/platform-config/templates/wildcard-certificate.yaml`: the
-  platform wildcard certificate the shared listener serves, and Keycloak's
-  certificate for its platform name, which Identity and access's route uses.
-- The cert-manager, external-dns and platform-dns values in every overlay and
-  mirror.
+- The cert-manager, external-dns and platform-dns values in the common,
+  managed-example and vps overlays and their mirrors. Local's overlay values
+  are Local environment's.
 - `infra/tofu/stacks/cloudflare/**` and the owner's Cloudflare wizard
   (`tools/harness/wizards/cloudflare.sh`) with its spec.
 - `tools/kore/src/resolver/**` and `cli/commands-dns*`: `kore dns install`.
@@ -362,11 +361,9 @@ The `owns:` globs above are the claim; the ownership check reads them.
   `platform-cluster-resolution*`, `acme-*`, `dns-helm-args*`, `external-dns*`
   and `foreign-certificates*`. `platform-domain.fixtures.ts` holds the domain
   the fixtures default to.
-- `tools/kore/src/platform/`: `readiness-certificate*`, `readiness-issuer*`,
-  `acme-dns01-token*`, `foreign-certificate*`, `domain-expiry*`, the
-  external-dns proof and its live spec, and the opt-in Gateway, TLS and Secret
-  proof of ADR 0013 (`gateway-proof*`, `gateway-cluster*`,
-  `gateway.live.spec.ts`) with its certificate fixture.
+- `tools/kore/src/platform/`: `acme-dns01-token*`, `foreign-certificate*`,
+  `domain-expiry*`, the external-dns proof and its live spec, and the
+  certificate fixture `fixtures/platform-certificate.local.yaml`.
 - The integration specs named in `owns:`, and
   `tools/*/integration/contracts/names-certificates/**`, the contract tests
   this domain writes as a requester
@@ -392,19 +389,25 @@ The `owns:` globs above are the claim; the ownership check reads them.
     which serve every stack.
   - The cert-manager objects in the Gatekeeper suites: Admission policy's.
   - `docs/operations/trust-and-rotation.md`, which several domains share.
-- Straddling: each glob below sits in a wider path that the context map starts
-  another domain from. Each is a carve-out for that path's owner, listed as a
-  follow-up on this charter's pull request:
-  - `platform-config/templates/wildcard-certificate.yaml` in Operator portal
-    and GitOps' `infra/charts/platform-config/**`, as Name serving's
-    `gateway*.yaml` is.
-  - `infra/environments/local/values/{external-dns,platform-dns}.yaml` in
-    Local environment's `infra/environments/local/**`.
-  - `readiness-certificate*` and `readiness-issuer*` in the catalog engine's
-    `readiness*` family.
+  - `infra/charts/platform-config/templates/wildcard-certificate.yaml`:
+    Operator portal and GitOps' `platform-config/**` (context map).
+  - `infra/environments/local/**`, including its `external-dns.yaml` and
+    `platform-dns.yaml`: Local environment's (context map).
+  - `readiness-certificate*` and `readiness-issuer*`, and the rest of the
+    `readiness*` family: the catalog engine's (context map).
+  - `gateway-proof*`, `gateway-cluster*` and `gateway.live.spec.ts`: no
+    charter claims them today; see the open questions.
+- Straddling: the glob below sits in a wider path that other domains own in
+  part. It is a carve-out for them, listed as a follow-up on this charter's
+  pull request:
   - `security/trust*`, `local-ca-trust*` and `cloudflare-token*`: the
     `security` code domain already straddles Secrets, Data protection and
     recovery, and Signals and alerts.
+- Dropped from the globs above and kept as next-to lines, not claimed here:
+  `wildcard-certificate.yaml` (Operator portal and GitOps), the local
+  `external-dns.yaml` and `platform-dns.yaml` (Local environment),
+  `readiness-certificate*` and `readiness-issuer*` (catalog engine), and the
+  opt-in Gateway proof (open question below).
 
 ## Capability requests
 
@@ -448,6 +451,12 @@ this domain:
 - **Are ADRs 0132, 0135, 0157, 0158 and 0161 to 0164 accepted?** The platform
   DNS is on in local after a confirmed live run (idea 0051), yet its ADRs are
   `proposed`. #2633 asks.
+- **Who owns the opt-in Gateway proof?** `gateway-proof*`, `gateway-cluster*`
+  and `gateway.live.spec.ts` check this domain's Gateway certificate and Secret
+  together with the Gateway. The context map gives Gateways to Name serving,
+  and Name serving's charter leaves the proof unclaimed until its route check
+  is split out. This charter no longer claims it either, so no charter owns it
+  today. It is not claimed here; it goes to the owner as an ADR 0191 brief.
 
 ## Decisions
 

@@ -4,7 +4,7 @@ A PostgreSQL claim can be reached from the host by name, on port 5432, with the
 database's own certificate checked against the local CA. This guide is the
 client side. It applies only while the `database-routes` flag is on, and that
 flag is off in every environment today: until a recorded live run turns it on
-for an environment ([ADR 0136](../decisions/0136-the-shared-gateway-serves-database-routes-on-a-loopback-5432-passthrough-listener-behind-database-routes.md),
+for an environment ([ADR 0136](../domains/name-serving/decisions/0136-the-shared-gateway-serves-database-routes-on-a-loopback-5432-passthrough-listener-behind-database-routes.md),
 [ADR 0137](../decisions/0137-the-postgresql-composition-becomes-a-chart-that-takes-database-routes-behind-database-routes.md)),
 the commands below do not reach a database.
 

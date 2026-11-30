@@ -6,6 +6,19 @@ measurement: Run the guard corpus and the eval suite with the flag on in local, 
 safety-pattern: feature-flagged
 date: 2026-11-24
 issue: https://github.com/corekraft/kore/issues/2019
+outcome: confirmed
 ---
 
 # Idea 0090: The factory roles start through session spawn with their own guards
+
+## Outcome
+
+- Result: confirmed
+- Kind: verification
+- Source: owner-waiver
+- Flag: factory-roles
+- Environment: local
+- Evidence: https://github.com/corekraft/kore/issues/2019#issuecomment-7269431230
+- Recorded: 2026-11-30
+
+The owner waived the local run proof for factory-roles on 2026-11-30 and asked for it to be activated.

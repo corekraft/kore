@@ -59,7 +59,7 @@ questions.
 
 - **Decided by** [ADR 0006](../../decisions/0006-istio-ambient-gateway-api.md)
   (accepted), which chose Istio ambient for the mesh, mutual TLS and workload
-  identity, and [ADR 0081](../../decisions/0081-agentgateway-replaces-istio-ingress.md#decision)
+  identity, and [ADR 0081](../name-serving/decisions/0081-agentgateway-replaces-istio-ingress.md#decision)
   (accepted), which kept ztunnel "for workload identity, mTLS, tenant isolation,
   and the peer identity OPA receives" when agentgateway took over ingress.
 - **Flag:** none. The mesh is older than flags: it has run since ADR 0006,
@@ -81,7 +81,7 @@ idempotently by its one owner, and the `KoreMeshEnrollment` Gatekeeper rule
 audits every Namespace for it in `dryrun`. Database pods opt out with
 `istio.io/dataplane-mode: none`, which a pod label sets over the namespace's.
 
-- **Decided by** [ADR 0025](../../decisions/0025-application-namespace-ambient-enrollment.md)
+- **Decided by** [ADR 0025](decisions/0025-application-namespace-ambient-enrollment.md)
   (accepted). ADR 0165 (proposed) moves a suborg's namespace and its label to
   the Organization composition, which Suborg tenancy owns; the label's meaning
   and its audit stay here.
@@ -100,7 +100,7 @@ gateway reaches STRICT workloads over mutual TLS as
 PeerAuthentication, `kore-gateway-listener`, keeps the pod STRICT except on its
 listener port, which is PERMISSIVE for the load balancer's plaintext connection.
 
-- **Decided by** [ADR 0081](../../decisions/0081-agentgateway-replaces-istio-ingress.md)'s
+- **Decided by** [ADR 0081](../name-serving/decisions/0081-agentgateway-replaces-istio-ingress.md)'s
   addendum of 2026-11-15 (accepted).
 - **Flag:** `agentgateway-mesh-enrollment`, declared in
   `infra/catalog/flags.yaml`. It is on in local and off on vps and in

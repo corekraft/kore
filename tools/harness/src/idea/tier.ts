@@ -41,18 +41,14 @@ export function renderTier(tier: Tier | undefined): string[] {
   ];
 }
 
-/** The tier a new idea is created with; undefined without a tier flag, an IdeaError naming what is missing or wrong otherwise. */
+/** The tier a new idea is created with; undefined without --tier-change, an IdeaError naming what is missing or wrong otherwise. */
 export function tierFromFlags(flags: {
   tierChange?: string | undefined;
   guardMetric?: string | undefined;
 }): Tier | undefined {
   const { tierChange, guardMetric } = flags;
   if (tierChange === undefined) {
-    if (guardMetric !== undefined) {
-      throw new IdeaError(
-        "--guard-metric needs --tier-change; add it, or leave the guard flag out.",
-      );
-    }
+    // A guard metric with no tier change is any harness idea's own guard (guard.ts).
     return undefined;
   }
   if (guardMetric === undefined) {

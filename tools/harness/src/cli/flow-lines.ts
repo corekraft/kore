@@ -1,4 +1,5 @@
 import { HANDOVER_REASONS } from "../ledger/index.js";
+import { evidenceAuditLine } from "./flow-lines-evidence.js";
 import { setupLines } from "./flow-lines-setups.js";
 import { writerArmLines } from "./flow-lines-writer-arms.js";
 import {
@@ -120,6 +121,7 @@ export function routeLines(r: FlowReport["ownerRoutes"]): string[] {
 export function advisorFigureLines(report: FlowReport): string[] {
   return [
     ...advisorLines(report.advisorQuality),
+    evidenceAuditLine(report.evidenceAudit),
     ...routeLines(report.ownerRoutes),
     ...waitLines(report.waitingOnPerson),
     handoverLine(report.handovers),

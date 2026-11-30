@@ -94,7 +94,7 @@ How it maps onto what Kore already does:
 | Concept      | Platform API (proposed)                                                                                            | Composes into                                                                                                                                                                                                                                                              |
 | ------------ | ------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Organization | `Organization.platform.kore.dev`, with a `parent` field and its domains                                            | RBAC groups, ResourceQuota and LimitRange defaults, delegated zones, a default zone, and a service base, Gatekeeper parameters                                                                                                                                             |
-| Service      | `Service.platform.kore.dev`, owned by one organization, with its hostnames                                         | A namespace per environment with ambient enrollment and image admission ([ADR 0025](decisions/0025-application-namespace-ambient-enrollment.md), [ADR 0032](decisions/0032-application-namespace-image-admission.md)); routes, certificates, and DNS records for its hosts |
+| Service      | `Service.platform.kore.dev`, owned by one organization, with its hostnames                                         | A namespace per environment with ambient enrollment and image admission ([ADR 0025](domains/mesh-security/decisions/0025-application-namespace-ambient-enrollment.md), [ADR 0032](decisions/0032-application-namespace-image-admission.md)); routes, certificates, and DNS records for its hosts |
 | Capability   | Data claims such as `PostgreSQLInstance`, and the other [data services](#data-services-scoped-to-the-organization) | Unchanged: services claim capabilities, and environments choose the implementation                                                                                                                                                                                         |
 
 These follow the pattern of the PostgreSQL API ([ADR
@@ -293,7 +293,7 @@ Rules every data service keeps:
   ([ADR 0048](decisions/0048-data-service-tenancy-tiers.md)).
 - **Retained and recoverable.** Data is retained by default, and each
   capability gets export and restore, as PostgreSQL has
-  ([ADR 0029](decisions/0029-local-export-and-restore.md)).
+  ([ADR 0029](domains/data-protection/decisions/0029-local-export-and-restore.md)).
 - **Open source locally.** The MongoDB server is licensed under the SSPL and
   Redis under RSALv2, SSPL, or AGPLv3, so the local implementations are open
   implementations of the same protocols, FerretDB and Valkey, and no image

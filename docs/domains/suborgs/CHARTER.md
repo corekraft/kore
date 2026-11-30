@@ -167,7 +167,7 @@ items.
 
 - **Mesh and network security** owns what the ambient label means, the mTLS
   and the identity on the wire, and the rule that audits enrollment
-  ([ADR 0025](../../decisions/0025-application-namespace-ambient-enrollment.md)).
+  ([ADR 0025](../mesh-security/decisions/0025-application-namespace-ambient-enrollment.md)).
   This domain owns the composition that puts the label on a tenant namespace,
   the NetworkPolicies and the grant policies. Declared egress (#1583) files a
   request against it only if its ADR picks the mesh.

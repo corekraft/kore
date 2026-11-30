@@ -59,7 +59,26 @@ describe("evaluate: the help exemption reaches the role bounds", () => {
       "Bash",
       { command: "node skills/bin/harness.mjs flag activate --help" },
       ROOT,
-      { cwd: ROOT, helpExempt: true },
+      { cwd: ROOT, helpExempt: true, factoryRoles: false },
+    );
+  });
+});
+
+describe("evaluate: the factory-roles flag reaches the role bounds", () => {
+  it("hands factory-roles to the role bounds, so a flagged role is bound only with the flag on", async () => {
+    vi.mocked(checkRole).mockReturnValue(null);
+    const payload = {
+      tool_name: "Write",
+      agent_type: "advisor",
+      tool_input: { file_path: "a.md" },
+    };
+    await evaluate(payload, { ...ctx, factoryRoles: true });
+    expect(checkRole).toHaveBeenCalledWith(
+      "advisor",
+      "Write",
+      { file_path: "a.md" },
+      ROOT,
+      { cwd: ROOT, helpExempt: false, factoryRoles: true },
     );
   });
 });
@@ -79,7 +98,7 @@ describe("evaluate", () => {
       "Bash",
       { command: "ls" },
       ROOT,
-      { cwd: `${ROOT}/tools/harness`, helpExempt: false },
+      { cwd: `${ROOT}/tools/harness`, helpExempt: false, factoryRoles: false },
     );
     expect(evaluateBash).not.toHaveBeenCalled();
   });
