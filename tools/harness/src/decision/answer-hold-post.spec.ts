@@ -33,7 +33,8 @@ function runnerWith(...results: ReturnType<typeof ok>[]) {
   for (const result of results) {
     run.mockResolvedValueOnce(result);
   }
-  return { runner: { run } as Runner, run };
+  const runner: Runner = { run };
+  return { runner, run };
 }
 
 function labelOf(outcome: Partial<AnswerLabels>): AnswerLabels {

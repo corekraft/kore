@@ -43,7 +43,8 @@ function runnerWith(...results: ReturnType<typeof ok>[]) {
   for (const result of results) {
     run.mockResolvedValueOnce(result);
   }
-  return { runner: { run } as Runner, run };
+  const runner: Runner = { run };
+  return { runner, run };
 }
 
 /** The gh call that creates one decision label with its description and colour. */
