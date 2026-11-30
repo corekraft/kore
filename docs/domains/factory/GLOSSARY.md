@@ -152,6 +152,248 @@ and the main ruleset stays active
 ([ADR 0090](decisions/0090-the-main-ruleset-stays-active-and-audit-rules-sync-into-a-candidate-ruleset.md#decision)).
 _Avoid_: Candidate (alone), staging ruleset
 
+## Sessions, reviews and send-backs
+
+**Session result**:
+What a finished session leaves its caller: an outcome word, done or blocked, and
+a short summary, recorded in its [Report](../../../GLOSSARY.md#agent-roles).
+_Avoid_: Finish line, notification, Pane result
+
+**Delivery terminal**:
+The plain shell terminal labelled `kore-delivery=1` on a machine that runs the
+delivery loop. It runs the tick and is the parent of the sessions the loop
+starts; a crash of it ends them, and their worktrees survive. The Mac main
+session reaches the one on kore-agents with `hc send kore-agents/<id>`, as
+`docs/operations/hc-pin.md` describes.
+_Avoid_: Delivery host, loop terminal
+
+**Branch update notice**:
+The one follow-up the tick sends a writer session when its PR conflicts with
+main or is ready but for being behind: it tells the writer to merge origin/main
+and never pushes the branch itself.
+_Avoid_: Rebase request, branch update
+
+**Reviewer**:
+The role that checks a change against the judgement rules in `AGENTS.md`. A
+tool posts its verdict, and the judge reads it.
+_Avoid_: Judge, critic
+
+**Researcher**:
+The role that investigates a product's decision, tries to make a one-way door
+a two-way door, and writes its decision brief.
+_Avoid_: Analyst, planner
+
+**Send-back**:
+The judge's return of a pull request to its writer, with the reason. The list
+of categories a send-back can take lives in code, not here.
+_Avoid_: Rejection, bounce
+
+**Send-back category**:
+The required reason class on a judge send-back, from a fixed list, set when the
+send-back is recorded. A send-back with no category, or one outside the list, is
+refused before anything is posted or recorded.
+_Avoid_: Reason code, send-back type
+
+**Legacy send-back**:
+A judge send-back recorded before 2026-11-16, when the send-back command began
+to require a category. The flow report counts it apart as `legacy`, never as
+uncategorised or `other`, and leaves it out of the share of `other`; it is not
+back-filled.
+_Avoid_: Uncategorised send-back (that is one from after the requirement with no category)
+
+**Rework**:
+A follow-up sent to a writer session after a judge send-back of the pull request
+that writer session started. Any other follow-up is not rework.
+Rework is a subset of [Follow-up](../../../GLOSSARY.md#agent-roles).
+_Avoid_: Retry, resend
+
+**Review round**:
+One pass by the [Judge](../../../GLOSSARY.md#agent-roles) or by a principles review over one head of a pull
+request, clean or failed. The judge's pass and the reviewer's pass are separate
+rounds by separate roles; a round names neither role's verdict.
+_Avoid_: Review cycle, iteration
+
+**Failed review round**:
+A review round that found fault: a "Sent back by the judge" comment, or a
+principles-review verdict with one or more violations. It differs from
+**Rework**: a failure the writer fixes without a send is a failed review round
+but not rework.
+_Avoid_: Rejection, failed review
+
+**Review coverage**:
+The share of **Merged changes** with a principles-review verdict for their
+head. A verdict on an older head does not count for a later one.
+_Avoid_: Review rate, reviewed share
+
+## Autopilot and the digest
+
+**Autopilot**:
+The delivery loop running from idea to outcome without a person driving each
+step. It applies to how Kore is built, not to what Kore does for its users.
+_Avoid_: Auto-merge, CI/CD
+
+**Two-way digest**:
+The record of decisions that took their default and changes that merged
+without the owner, for the owner to read when they choose. It is not the
+advisor's digest.
+_Avoid_: Changelog, advisor digest
+
+## Cost and tokens
+
+**Main-session cost**:
+The priced model usage of the main session over a window, divided by the merged
+changes that merged in that window. It is a window ratio and is never assigned
+to a pull request.
+_Avoid_: Orchestrator cost, per-PR cost
+
+**Compaction cap**:
+The context size, in tokens, past which the main session's history is
+compacted.
+_Avoid_: Context limit, compaction threshold
+
+**Main-session setup**:
+The label a stretch of main-session work gets from recorded facts when the flow
+report reads: control (today's main-session model, largest prompt above the
+compaction cap), early compaction (the same model, at or under the cap) or Haiku.
+With no cap set a stretch with a reading reads "not set", whatever its model. It
+is never written or typed.
+_Avoid_: Experiment arm, variant
+
+**Weekly token ceiling**:
+The limit, in plan-weighted tokens, on one week's token use. The owner sets its
+value; it is not read from the plan.
+_Avoid_: Token budget, plan limit
+
+**Share of the weekly ceiling**:
+A role's plan-weighted tokens in the trailing 7 days as a fraction of the weekly
+token ceiling: a rate, read per agent. The flow report labels it "of the weekly
+ceiling"; the rows of a level sum, and the sum may pass 100% because agents
+overlap in time.
+_Avoid_: Plan percentage, usage percentage
+
+**Share of one week's ceiling**:
+A merged change's or an idea's total plan-weighted tokens as a fraction of one
+week's weekly token ceiling: a size, never a rate, printed with its span. The
+flow report labels it "of one week's ceiling" and never puts it in a column with
+a **Share of the weekly ceiling**. With no ceiling set it reads "not set", never
+zero.
+_Avoid_: Plan percentage, usage percentage
+
+**Merged-change cost**:
+The all-in dollars of one **Merged change**: its writer's, its reviewer's, and
+its share of the judge's and the main session's spend. It is attributed to the
+tier of the writer that started the change. The flow report's text prints, for the
+merged changes, one summary line in the window (joined count, median and
+p90 of all-in dollars and tokens, or "not read" with the joined count below the
+minimum, or "insufficient prices" naming the models when one is not in the price table). Per-change rows, and their seconds from first
+writer launch to merge, appear only in the JSON form (`costWaiting.mergedChanges.changes`). Each
+role's and each idea's figures are session totals and idea spend, not this term.
+The headline names no winner.
+_Avoid_: Cost per PR, per-PR cost
+
+**Unattributed writer tokens**:
+The tokens (and dollars) of writer sessions that no idea's figure holds: a session
+whose linked pull request carries no idea (`none`, or none from the poll), or that
+has no `pr.linked` event. The flow report's `costWaiting.writing` names them as the
+`noIdea` and `noPullRequest` buckets beside the per-idea figures and never adds them
+to an idea. Its share, the attributed tokens over all writer tokens in the window, is
+a reported reading, not an idea's metric.
+_Avoid_: Lost tokens, orphan tokens
+
+**Break-even**:
+The **Rework** rounds per **Merged change** at which Haiku's median
+**Merged-change cost** reaches Sonnet's. The cost of one round is read from
+Haiku's own changes, and a tier with too few merged changes has none.
+_Avoid_: Savings point, parity
+
+## Flow and measurement
+
+**Flow**:
+How ideas move through the delivery loop's stages, from idea to outcome,
+measured from the ledger as active time, waiting time, toil and event count
+per stage.
+The flow report maps stage events to stages and names the bottleneck. It can
+be limited to a time range and to named ideas, and states which in its scope.
+_Avoid_: Pipeline, throughput
+
+**Stage event**:
+A timestamped fact about one idea's journey through the delivery loop, such as
+a session starting, a terminal going idle, or a pull request merging. It records
+that something happened, never what was said or changed.
+_Avoid_: Log line, telemetry, trace
+
+**Finish detection**:
+The share of a flow report's session results that a finish recorded on the same
+terminal noticed within the detection window, a placeholder of 300 seconds. A
+result is noticed only when its finish was recorded: for a herdr result, a
+`pane.finished` ledger event, recorded when `session wait` saw it; for a
+terminal result, when the terminal watch did. A
+terminal read or a message to the session records nothing, so it counts as not
+noticed. The undetected results split into never noticed (no finish was ever
+recorded on the terminal) and late (one was recorded outside the window, or
+already used). Lag is how late a finish was recorded, never a merge delay.
+Meanings change with the source: a terminal's finish is noticed almost at once,
+so the share is read per ledger source and never blended.
+_Avoid_: Stop detection, finish rate
+
+**Silent session**:
+A session whose last `token.usage` is more than 900 seconds before the flow
+report's measuring point, with no report since, and with no background command or
+open reserved question on its terminal. The flow report counts silent sessions
+beside the recorded stall count, the `pane.stalled` ledger events, which is read per
+ledger source: a terminal's stall is a blocked or error event. It is a token-usage reading, not a stalled
+terminal.
+_Avoid_: Stalled terminal, stall count
+
+**Unmapped event**:
+A stage event the flow report cannot place in a stage or attribute to an idea,
+such as a label that is not the approval label or a terminal with no role label.
+It is counted but left out of every stage.
+
+**Completed idea**:
+An idea whose issue has closed, which is its outcome. The flow report names a
+bottleneck only once enough ideas have completed.
+
+**Merged change**:
+One pull request merged to `main`, the unit a per-merge metric counts. It
+measures delivering a change, never an idea reaching its outcome.
+_Avoid_: Shipped, delivered idea
+
+**Bottleneck**:
+The stage of the delivery loop with the largest share of waiting time, waiting
+on a person included, and so the one that limits how fast ideas reach
+outcomes.
+_Avoid_: Slow step
+
+**Toil**:
+Time a person or an agent spends not advancing work: waiting, starting up,
+stopping, retrying.
+_Avoid_: Overhead, idle time
+
+**Window effort**:
+The one effort, part of a Tier, at which both arms of the writer-tier window
+launch. The owner sets it when opening the window.
+
+**Randomized launch**:
+A writer launch that the window's draw assigned to an arm: the drawn Sonnet or
+the control Haiku. A writer launch chosen by hand is not randomized.
+
+**Arm**:
+One of the groups of writers a window compares, defined by the Tier of each
+writer's first launch.
+
+**Guard metric**:
+A flow-report metric several ideas move, which each of them must not worsen
+and none of them claims.
+_Avoid_: Guardrail (a rule that blocks), shared metric, counter-metric
+
+## Proposals
+
+**Proposal**:
+A retro finding in a fixed form that a tool files as an idea. It is not an idea
+until filed.
+_Avoid_: Suggestion, recommendation
+
 ## Terms with two meanings
 
 These words mean something else elsewhere. The context map's

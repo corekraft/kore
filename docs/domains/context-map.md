@@ -790,6 +790,10 @@ these is a recommended merge.
   _host_, _host playbook_), and the developer's machine in Local environment
   (_host lease_, _host port mapping_); against a served hostname, the name a
   service is reached at (Name serving, _default host_, _hostname owner_).
+- **Handover:** a message from a cheap session to the stronger one that passes
+  on a case (Factory delivery loop, the root glossary's _handover_); the one-time
+  move of a configuration release from Helm to Argo CD (Portal, _configuration
+  handover_).
 
 ## What reaches the owner from this map
 
