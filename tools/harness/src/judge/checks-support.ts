@@ -30,8 +30,14 @@ export const rollupCheck = (
   url = RUN_URL,
 ) => ({ name, status, conclusion, url });
 
-/** The `gh run view --json jobs` output for one CI job with these steps. */
-export const jobs = (steps: { name: string; conclusion: string }[]) =>
-  JSON.stringify({ jobs: [{ name: "check", steps }] });
+/** One CI job with the steps it ran, as `gh run view --json jobs` lists it. */
+export const ciJob = (
+  name: string,
+  steps: { name: string; conclusion: string }[],
+) => ({ name, steps });
+
+/** The `gh run view --json jobs` output for these CI jobs. */
+export const jobs = (...list: ReturnType<typeof ciJob>[]) =>
+  JSON.stringify({ jobs: list });
 
 export const ok = (stdout: string) => ({ stdout, stderr: "", code: 0 });

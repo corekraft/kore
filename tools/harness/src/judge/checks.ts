@@ -82,8 +82,15 @@ export interface PrView {
 /** The workflow job that holds CI, and the one that holds the scans. */
 const CI_JOB = "check";
 const SCAN_JOB = "scan";
-/** The CI steps that run the suites with the coverage threshold: kore's and the harness's. */
-const COVERAGE_STEPS = ["Unit tests", "Harness tests"];
+/**
+ * The suites that run with the coverage threshold: each is one step in the CI job that runs it
+ * (check.yml split them into parallel jobs, #2581). static-checks' "Harness tests" step runs the
+ * hook checks, which have no threshold, so it is not a coverage step.
+ */
+const COVERAGE_STEPS = [
+  { job: "unit-kore", step: "Kore and reference app unit tests" },
+  { job: "unit-harness", step: "Harness unit tests" },
+];
 
 function text(value: unknown): string {
   return typeof value === "string" ? value : "";
@@ -211,31 +218,43 @@ async function coverage(
   }
   try {
     const parsed = JSON.parse(done.stdout) as { jobs?: unknown };
-    const jobs = Array.isArray(parsed.jobs) ? parsed.jobs : [];
-    const steps = jobs.flatMap((j: { name?: string; steps?: unknown }) =>
-      j.name === CI_JOB && Array.isArray(j.steps)
-        ? (j.steps as { name?: string; conclusion?: string }[])
-        : [],
-    );
-    const found = COVERAGE_STEPS.map((name) => ({
-      name,
-      step: steps.find((s) => s.name === name),
-    }));
-    const absent = found.find((f) => f.step === undefined);
+    const jobs = Array.isArray(parsed.jobs)
+      ? (parsed.jobs as { name?: string; steps?: unknown }[])
+      : [];
+    // Each suite's step is read from the job that runs it, never from another job's steps.
+    const found = COVERAGE_STEPS.map((suite) => {
+      const ciJob = jobs.find((j) => j.name === suite.job);
+      const steps = Array.isArray(ciJob?.steps)
+        ? (ciJob.steps as { name?: string; conclusion?: string }[])
+        : [];
+      return {
+        ...suite,
+        ran: ciJob !== undefined,
+        stepRun: steps.find((s) => s.name === suite.step),
+      };
+    });
+    const noJob = found.find((f) => !f.ran);
+    if (noJob !== undefined) {
+      return {
+        result: "missing",
+        detail: `no "${noJob.job}" job in run ${run}`,
+      };
+    }
+    const absent = found.find((f) => f.stepRun === undefined);
     if (absent !== undefined) {
       return {
         result: "missing",
-        detail: `no "${absent.name}" step in run ${run}`,
+        detail: `no "${absent.step}" step in the "${absent.job}" job of run ${run}`,
       };
     }
-    const bad = found.find((f) => f.step?.conclusion !== "success");
+    const bad = found.find((f) => f.stepRun?.conclusion !== "success");
     if (bad === undefined) {
       return { result: "pass" };
     }
-    const concluded = bad.step?.conclusion ?? "";
+    const concluded = bad.stepRun?.conclusion ?? "";
     return {
       result: concluded === "" ? "pending" : "fail",
-      detail: `${bad.name}: ${concluded === "" ? "not finished" : concluded}`,
+      detail: `${bad.step}: ${concluded === "" ? "not finished" : concluded}`,
     };
   } catch {
     return {

@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { run } from "../../src/cli/index.js";
 import { testHarness } from "../../src/testing/index.js";
 import type { FakeResponse } from "../../src/testing/index.js";
+import { runJobs, type RunJob } from "./judge-jobs.js";
 
 /** Where the harness bundle sits in the fake checkout; the judge finds the ledger from here. */
 export const REPO = "corekraft/kore";
@@ -53,7 +54,8 @@ export interface Scenario {
   /** The manifest at the merge base and at the head, for a diff that touches tools/kore/package.json. */
   manifest?: ManifestSides;
   env?: Record<string, string>;
-  steps?: { name: string; conclusion: string }[];
+  /** The CI run's jobs; defaults to a green run, see runJobs. */
+  jobs?: RunJob[];
   diff?: string;
   git?: boolean;
   /** The origin remote of the main checkout. */
@@ -237,15 +239,7 @@ export function scenario(s: Scenario = {}) {
       match: (c, a) => c === "gh" && a[0] === "run" && a[1] === "view",
       result: {
         stdout: JSON.stringify({
-          jobs: [
-            {
-              name: "check",
-              steps: s.steps ?? [
-                { name: "Unit tests", conclusion: "success" },
-                { name: "Harness tests", conclusion: "success" },
-              ],
-            },
-          ],
+          jobs: s.jobs ?? runJobs(),
         }),
       },
     },

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { run } from "../../src/cli/index.js";
 import { testHarness } from "../../src/testing/index.js";
+import { runJobs } from "./judge-jobs.js";
 import { BUNDLE, INVENTORY, inventoryWith } from "./judge-support.js";
 import type { FakeResponse } from "../../src/testing/index.js";
 
@@ -67,14 +68,10 @@ describe("judge precheck edge cases", () => {
     expect(JSON.parse(h.out()).checks.coverage.detail).toContain("unreadable");
   });
 
-  it("reports coverage pending while a step has no conclusion", async () => {
-    const steps = ["Unit tests", "Harness tests"].map((name) => ({
-      name,
-      conclusion: "",
-    }));
+  it("reports coverage pending while a suite's step has no conclusion", async () => {
     const h = pr(
       {},
-      view({ stdout: JSON.stringify({ jobs: [{ name: "check", steps }] }) }),
+      view({ stdout: JSON.stringify({ jobs: runJobs({ harness: "" }) }) }),
     );
     await run(["judge", "precheck", "7", "--json"], h.deps);
     expect(JSON.parse(h.out()).checks.coverage.result).toBe("pending");

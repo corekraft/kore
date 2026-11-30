@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { run } from "../../src/cli/index.js";
+import { runJobs } from "./judge-jobs.js";
 import {
   REVIEW_OK,
   passing,
@@ -30,15 +31,10 @@ describe("judge precheck check results", () => {
     expect(report(h)).toMatchObject({ checks: { scan: { result: "fail" } } });
   });
 
-  it.each(["Harness tests", "Unit tests"])(
-    "fails when the %s step failed even though the other passed",
-    async (failed) => {
-      const h = scenario({
-        steps: ["Unit tests", "Harness tests"].map((name) => ({
-          name,
-          conclusion: name === failed ? "failure" : "success",
-        })),
-      });
+  it.each([{ kore: "failure" }, { harness: "failure" }])(
+    "fails when a coverage suite failed even though the other passed (%o)",
+    async (conclusions) => {
+      const h = scenario({ jobs: runJobs(conclusions) });
       expect(await precheck(h)).toBe(1);
       expect(report(h)).toMatchObject({
         checks: { coverage: { result: "fail" } },
@@ -46,9 +42,14 @@ describe("judge precheck check results", () => {
     },
   );
 
-  it("does not pass coverage when a step is absent from the run", async () => {
+  it("does not pass coverage when the static checks' Harness tests step is the only one", async () => {
     const h = scenario({
-      steps: [{ name: "Harness tests", conclusion: "success" }],
+      jobs: [
+        {
+          name: "static-checks",
+          steps: [{ name: "Harness tests", conclusion: "success" }],
+        },
+      ],
     });
     expect(await precheck(h)).toBe(1);
     expect(report(h)).toMatchObject({
