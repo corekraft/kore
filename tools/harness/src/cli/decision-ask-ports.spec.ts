@@ -1,5 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { askOutsideProductOn, decisionFlagOn } from "../decision/index.js";
+import {
+  askOutsideProductOn,
+  decisionFlagOn,
+  decisionResearchFirstOn,
+} from "../decision/index.js";
 import { IdeaRepository, issueTarget } from "../idea/index.js";
 import type { Runner } from "../runtime/index.js";
 import { contextWith, fakeLedger } from "./command-support.js";
@@ -14,6 +18,7 @@ vi.mock("../decision/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../decision/index.js")>()),
   askOutsideProductOn: vi.fn(),
   decisionFlagOn: vi.fn(),
+  decisionResearchFirstOn: vi.fn(),
 }));
 vi.mock("../idea/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../idea/index.js")>()),
@@ -53,6 +58,7 @@ function portsWith(runner: Runner, ledger = fakeLedger()) {
 beforeEach(() => {
   vi.mocked(decisionFlagOn).mockResolvedValue(true);
   vi.mocked(askOutsideProductOn).mockResolvedValue(false);
+  vi.mocked(decisionResearchFirstOn).mockResolvedValue(false);
   vi.mocked(readIssue).mockResolvedValue({ body: "BRIEF", comments: [] });
   // A constructor mock: askPorts calls `new IdeaRepository`, so the implementation must be a function.
   vi.mocked(IdeaRepository).mockImplementation(function FakeRepository() {
@@ -81,6 +87,15 @@ describe("askPorts flags", () => {
 
     expect(await ports.outsideProductOn()).toBe(false);
     expect(askOutsideProductOn).toHaveBeenCalledWith(FS, ROOT);
+  });
+
+  it("reads the research-first flag under the checkout root", async () => {
+    vi.mocked(decisionResearchFirstOn).mockResolvedValue(true);
+    const { runner } = runnerReplying({ code: 0, stdout: "", stderr: "" });
+    const { ports } = portsWith(runner);
+
+    expect(await ports.researchFirstOn()).toBe(true);
+    expect(decisionResearchFirstOn).toHaveBeenCalledWith(FS, ROOT);
   });
 });
 

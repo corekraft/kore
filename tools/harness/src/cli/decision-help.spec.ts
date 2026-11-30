@@ -95,3 +95,24 @@ describe("the ask record's outside-product text", () => {
     );
   });
 });
+
+describe("the ask record's research-first text", () => {
+  it("says the research check refuses a brief no researcher wrote or whose reversibility lacks a line, and that it is off by default", () => {
+    expect(help.askHelp.purpose).toContain(
+      "While decision-research-first is also on in the local overlay (off by default), a brief issue that no researcher wrote, or whose reversibility section lacks one of its five lines (flag, split, staged, alternative, first step), is refused the same way, sending it back to the researcher and naming what is missing;",
+    );
+  });
+
+  it("says a researched brief's question quotes its five tried lines under What was tried, each line after `> `", () => {
+    expect(help.askHelp.purpose).toContain(
+      "a brief with them is asked with the five lines quoted under `What was tried to make it reversible (researcher session <session>):`, each line after `> `, above any counter-argument.",
+    );
+  });
+
+  it("names the research refusal under exit 1, with nothing posted", () => {
+    const refusal = help.askHelp.exits.find((exit) => exit.code === 1);
+    expect(refusal?.meaning).toContain(
+      "a brief no researcher wrote or whose reversibility lacks a line while decision-research-first is on",
+    );
+  });
+});
