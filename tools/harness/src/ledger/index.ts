@@ -1,5 +1,6 @@
 export { pollGithub, type GithubPollResult } from "./github-poll.js";
 export { APPROVED_MARKER, REFUSED_MARKER } from "./github-owner-actions.js";
+export { decisionOverturnEvents } from "./github-decision-overturns.js";
 export { pollSignals } from "./github-signals.js";
 export { pollBudget, type PollBudget } from "./github-gh.js";
 export {
