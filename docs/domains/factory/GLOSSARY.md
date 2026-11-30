@@ -12,8 +12,8 @@ domain uses the delivery loop terms (idea, safety pattern, two-way door, decisio
 brief, default on silence, owner inbox), the flag terms (feature flag, environment
 flag, harness flag) and _shape_ from the work graph. The root glossary defines
 these terms this domain uses in its own sense, and this glossary links them
-rather than repeating them: [idea](../../../GLOSSARY.md#delivery-loop) and
-[outcome](../../../GLOSSARY.md#delivery-loop) (delivery loop),
+rather than repeating them: [outcome](../../../GLOSSARY.md#delivery-loop)
+(delivery loop),
 [writer](../../../GLOSSARY.md#agent-roles),
 [orchestrator](../../../GLOSSARY.md#agent-roles),
 [precheck](../../../GLOSSARY.md#agent-roles),
@@ -395,46 +395,23 @@ _Avoid_: Suggestion, recommendation
 
 ## Delivery loop
 
-**Idea**:
-A proposed change, stated with the outcome it is expected to produce. The
-start of the delivery loop.
-_Avoid_: Feature request, task
+- [Idea](../context-map.md#delivery-loop): shared (context map)
 
 **Safe delivery**:
 A change that can land on trunk without exposing users to unproven behaviour.
 _Avoid_: Safe to deploy
 
-**Safety pattern**:
-The declared reason a change is safe to land on trunk: no behaviour change,
-feature flagged, dark launched, branch by abstraction, or expand and contract.
-_Avoid_: Merge strategy
+- [Safety pattern](../context-map.md#delivery-loop): shared (context map)
 
-**Two-way door**:
-A change or decision that is behind an off flag or changes no behaviour, is
-undone completely by a revert, has no external effect and destroys or
-supersedes nothing. Something other than its author judges it so.
-_Avoid_: Low-risk, safe decision
+- [Two-way door](../context-map.md#delivery-loop): shared (context map)
 
-**One-way door**:
-A change or decision that fails any part of the two-way-door test. It never
-takes a default and waits for the owner.
-_Avoid_: Risky change
+- [One-way door](../context-map.md#delivery-loop): shared (context map)
 
-**Decision brief**:
-The one-page form in which a decision reaches the owner: question, options,
-evidence, recommendation, reversibility and what was tried to make it
-reversible, what it unblocks, and its default if it is a two-way door.
-_Avoid_: Proposal, RFC
+- [Decision brief](../context-map.md#delivery-loop): shared (context map)
 
-**Default on silence**:
-A two-way-door decision taking its recommended option when the owner has not
-answered by its stated date.
-_Avoid_: Auto-approval, lazy consensus
+- [Default on silence](../context-map.md#delivery-loop): shared (context map)
 
-**Owner inbox**:
-The one place the owner reads decisions waiting for them, sorted by how many
-items each unblocks.
-_Avoid_: Owner queue, needs-the-owner list
+- [Owner inbox](../context-map.md#delivery-loop): shared (context map)
 
 **Friction**:
 Anything that makes Kore fail to just work for its user; treated as a breaking

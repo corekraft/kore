@@ -11,7 +11,7 @@ holding a decision, the context behind it and its consequences, listed in
 `docs/index.md`.
 _Avoid_: Design doc, decision log
 
-- [Idea](docs/domains/factory/GLOSSARY.md#delivery-loop): Factory delivery loop
+- [Idea](docs/domains/context-map.md#delivery-loop): shared (context map)
 
 **Outcome**:
 The observed result that closes an idea: an experiment result, a usage result,
@@ -22,17 +22,17 @@ _Avoid_: Done, shipped
 
 - [Safe delivery](docs/domains/factory/GLOSSARY.md#delivery-loop): Factory delivery loop
 
-- [Safety pattern](docs/domains/factory/GLOSSARY.md#delivery-loop): Factory delivery loop
+- [Safety pattern](docs/domains/context-map.md#delivery-loop): shared (context map)
 
-- [Two-way door](docs/domains/factory/GLOSSARY.md#delivery-loop): Factory delivery loop
+- [Two-way door](docs/domains/context-map.md#delivery-loop): shared (context map)
 
-- [One-way door](docs/domains/factory/GLOSSARY.md#delivery-loop): Factory delivery loop
+- [One-way door](docs/domains/context-map.md#delivery-loop): shared (context map)
 
-- [Decision brief](docs/domains/factory/GLOSSARY.md#delivery-loop): Factory delivery loop
+- [Decision brief](docs/domains/context-map.md#delivery-loop): shared (context map)
 
-- [Default on silence](docs/domains/factory/GLOSSARY.md#delivery-loop): Factory delivery loop
+- [Default on silence](docs/domains/context-map.md#delivery-loop): shared (context map)
 
-- [Owner inbox](docs/domains/factory/GLOSSARY.md#delivery-loop): Factory delivery loop
+- [Owner inbox](docs/domains/context-map.md#delivery-loop): shared (context map)
 
 - [Friction](docs/domains/factory/GLOSSARY.md#delivery-loop): Factory delivery loop
 
