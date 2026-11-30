@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { readSender, type Sender } from "../sender/index.js";
 import {
   decisionOverturnEvents,
+  defaultedAt,
   type DecisionRead,
 } from "./github-decision-overturns.js";
 import type { Raw } from "./github-gh.js";
@@ -22,6 +23,9 @@ const DEFAULTED_AT = "2026-12-02T00:00:00Z";
 const BEFORE = "2026-12-01T12:00:00Z";
 const AFTER = "2026-12-03T10:00:00Z";
 const LATER = "2026-12-04T10:00:00Z";
+/** A second and ten seconds after a role's comment: the reopen `gh issue reopen --comment` makes lands a second after it. */
+const PLUS_ONE_SECOND = "2026-12-03T10:00:01Z";
+const PLUS_TEN_SECONDS = "2026-12-03T10:00:10Z";
 
 /** The comment `decision default` posts when it closes a decision: its sender line, then the Defaulted line. */
 const DEFAULT_BODY =
@@ -148,6 +152,57 @@ describe("decisionOverturnEvents records nothing for a role or another login", (
         edits: [edit("someone-else", AFTER)],
       }),
     ).toEqual([]);
+  });
+});
+
+describe("decisionOverturnEvents tells a role's action from the owner's by a few seconds", () => {
+  it("records nothing for a role's reopen one second after its sender-lined comment, as gh issue reopen --comment writes them", () => {
+    expect(
+      overturnsOf({
+        comments: [...DEFAULTED, comment(ROLE_BODY, AFTER)],
+        events: [reopen(OWNER, PLUS_ONE_SECOND)],
+      }),
+    ).toEqual([]);
+  });
+
+  it("records nothing for a role's body edit one second after its sender-lined comment", () => {
+    expect(
+      overturnsOf({
+        comments: [...DEFAULTED, comment(ROLE_BODY, AFTER)],
+        edits: [edit(OWNER, PLUS_ONE_SECOND)],
+      }),
+    ).toEqual([]);
+  });
+
+  it("records the owner's reopen ten seconds after a role's comment, since the window is a few seconds", () => {
+    expect(
+      overturnsOf({
+        comments: [...DEFAULTED, comment(ROLE_BODY, AFTER)],
+        events: [reopen(OWNER, PLUS_TEN_SECONDS)],
+      }),
+    ).toEqual([
+      {
+        id: "github:decision.overturned:event:9",
+        source: "github",
+        kind: "decision.overturned",
+        occurredAt: PLUS_TEN_SECONDS,
+        number: ISSUE,
+      },
+    ]);
+  });
+});
+
+describe("defaultedAt: when a decision default closed the decision", () => {
+  it("names the time of the default comment", () => {
+    expect(defaultedAt(DEFAULTED)).toBe(DEFAULTED_AT);
+  });
+
+  it("names nothing when the only default comment is an audit, which closes nothing", () => {
+    expect(defaultedAt([comment(AUDIT_BODY, DEFAULTED_AT)])).toBeUndefined();
+  });
+
+  it("names nothing when no default comment is on the decision", () => {
+    expect(defaultedAt([comment(ROLE_BODY, AFTER)])).toBeUndefined();
   });
 });
 

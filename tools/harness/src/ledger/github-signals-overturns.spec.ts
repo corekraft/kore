@@ -136,6 +136,27 @@ describe("pollSignals: the owner's replies to advisor decisions", () => {
   });
 });
 
+describe("pollSignals: the owner's reopens of a decision the default closed (#2265)", () => {
+  it("records the decision.overturned the overturns pass finds on a decided issue, under its own id", async () => {
+    const reopened: EventInput = {
+      id: "github:decision.overturned:event:9",
+      source: "github",
+      kind: "decision.overturned",
+      occurredAt: T,
+      number: 862,
+    };
+    const { fake, poll } = setup([DECISION]);
+    vi.mocked(decisionIssues).mockReturnValue([862]);
+    vi.mocked(fromOverturns).mockResolvedValue({ events: [reopened] });
+
+    const result = await poll();
+
+    expect(fake.record).toHaveBeenCalledTimes(1);
+    expect(fake.record).toHaveBeenCalledWith(reopened);
+    expect(result).toEqual({ ok: true, recorded: 1, events: [reopened] });
+  });
+});
+
 describe("pollSignals: the overturns pass under its share of the budget (#2517)", () => {
   it("reads the decided issues on the overturns share, resuming after the issue the cursor names", async () => {
     vi.mocked(readPollCursor).mockResolvedValue({ overturns: 40 });

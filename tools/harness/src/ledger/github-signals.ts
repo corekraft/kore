@@ -29,8 +29,8 @@ interface SignalsDeps {
 }
 
 /**
- * Appends ci.main, ci.nightly, main.revert, owner.action, advisor.overturned
- * and evidence.verdict events that the ledger does not hold. Ids come from GitHub's own run, commit,
+ * Appends ci.main, ci.nightly, main.revert, owner.action, advisor.overturned,
+ * decision.overturned and evidence.verdict events that the ledger does not hold. Ids come from GitHub's own run, commit,
  * comment, event and review ids, so re-polling appends nothing. `since` bounds
  * what is fetched, but never later than a day before the latest recorded
  * signal. A run or commit listing that cannot reach back that far fails the
