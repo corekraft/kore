@@ -9,7 +9,7 @@ capabilities:
       title: "A workload runs only from a digest that protected release automation signed",
       status: decided,
       flag: none,
-      flag-reason: "No feature flag guards it; how strictly an environment enforces it is the trust mode its overlay declares (ADR 0032)",
+      flag-reason: "No feature flag guards it; how strictly an environment enforces it is the trust mode its overlay declares today (ADR 0032). Whether warn to enforce should be a flag is the open question at the end of this file",
       products: [images],
       items: [],
       decided-by: [5, 73],
@@ -21,7 +21,7 @@ capabilities:
       status: decided,
       flag: none,
       flag-reason: "It acts only on the developer's own local cluster, which kore local up converges; no shared environment is touched, so no feature flag guards it",
-      products: [images],
+      products: [images, local-environment],
       items: [],
       decided-by: [15, 83, 84, 87, 145],
       environments: {},
@@ -64,8 +64,8 @@ capabilities:
       title: "Each environment's trust authority renders the image policy, and every application namespace is enrolled warn first, then enforce",
       status: decided,
       flag: none,
-      flag-reason: "The environment's trust authority and trust mode, declared in its overlay and rendered into the policy, decide admission; no feature flag guards them",
-      products: [images],
+      flag-reason: "The environment's trust authority and trust mode, declared in its overlay and rendered into the policy, decide admission; no feature flag guards them today. Whether warn to enforce should be a flag is the open question at the end of this file",
+      products: [images, suborgs],
       items: [],
       decided-by: [28, 32, 181],
       environments: {},
@@ -85,6 +85,8 @@ None of the six has a flag. Each is a trust, delivery or configuration rule that
 an environment's overlay or the release job already decides, and none switches
 on a behaviour a flag would hold back. None has a `shape:impl` item, so the
 status command does not count any as `built` yet, though each is in force today.
+The one contested point is how an environment moves from warn to enforce, which
+the open question at the end of this file sets out.
 
 ## signed-digest-admission
 
@@ -96,9 +98,10 @@ only a digest-qualified image that the signature covers.
   (accepted) and
   [ADR 0073](../../decisions/0073-digest-required-admission.md#decision)
   (accepted).
-- **Flag:** none. No feature flag guards it; the environment's trust mode sets
-  how strictly admission enforces it
+- **Flag:** none. No feature flag guards it today; the environment's trust mode
+  sets how strictly admission enforces it
   ([ADR 0032](../../decisions/0032-application-namespace-image-admission.md#decision)).
+  Whether warn to enforce should be a flag is the open question at the end of this file.
 - **Products:** Images itself.
 - **Items:** none filed against it.
 - **Environments:** none; a `flag: none` capability has no activation.
@@ -120,7 +123,9 @@ registry CA from a mounted directory, and the local registry is reached by name.
   all accepted.
 - **Flag:** none. It acts only on the developer's own local cluster, which
   `kore local up` converges. No shared environment is touched.
-- **Products:** Images itself.
+- **Products:** Images itself, and Local environment, which files against it
+  ([ADR 0015](../../decisions/0015-local-signed-image-delivery.md#decision); the
+  [context map](../context-map.md#who-asks-whom)).
 - **Items:** none filed against it.
 - **Environments:** none.
 
@@ -193,9 +198,12 @@ creates it. Mandatory enrollment has no flag to skip it.
   [ADR 0181](../../decisions/0181-namespaces-delivered-from-git-are-enrolled-in-image-admission-by-their-creator.md#decision),
   all accepted.
 - **Flag:** none. The trust authority and trust mode are declared in the
-  overlay and rendered into the policy.
-- **Products:** Images itself. Admission policy owns the engine and the gate
-  that run this policy
+  overlay and rendered into the policy, and no feature flag guards them today.
+  Whether warn to enforce should be a flag is the open question at the end of this file.
+- **Products:** Images itself, and Suborg tenancy, which files against it for
+  enrollment ([ADR 0181](../../decisions/0181-namespaces-delivered-from-git-are-enrolled-in-image-admission-by-their-creator.md#decision);
+  the [context map](../context-map.md#who-asks-whom)). Admission policy owns the
+  engine and the gate that run this policy
   ([charter, next to other domains](CHARTER.md#next-to-other-domains)).
 - **Items:** none filed against it.
 - **Environments:** none.
@@ -217,3 +225,18 @@ accepted ADR decides it. The status command would refuse each one.
 - **ADR 0116**, which makes runtime images distroless. It is accepted and the
   charter states it as an invariant, but no offer in the charter covers it, so
   it is not a capability here. The charter's offers need a line for it first.
+
+## Open questions
+
+1. **How warn to enforce is turned on and proven.** Today an environment moves
+   from warn to enforce by a trust-mode value in its overlay. The schema validates
+   it, and it is rendered into the image policy
+   ([ADR 0032](../../decisions/0032-application-namespace-image-admission.md#decision)).
+   No flag gates it, and no recorded live-run outcome is needed before it takes
+   effect. The counter-argument: enforce starts refusing workloads, the same kind of
+   change AGENTS.md lets only `harness flag activate` turn on, after a recorded
+   live proof. Calling it overlay configuration takes the strictest switch in this
+   domain out of the flag gate and out of the owner's view. ADR 0170's filed work
+   (#1568, already behind a flag) tightens the same admission path. The owner
+   decides whether the switch becomes a flag activated after a live proof, or stays
+   overlay configuration with its proof recorded alongside the overlay change.

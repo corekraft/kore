@@ -12,8 +12,9 @@ domain uses the product-lane terms (capability, domain, charter, platform-wide
 ADR) and _code domain_. The domain terms it shares with another domain are
 listed at the end, linked to the map and not repeated here. Two words here have
 another meaning elsewhere, and the map lists each as a pair under
-[Terms with two meanings](../context-map.md#terms-with-two-meanings): **Candidate**
-and **Lock**, whose Images sense is the release image lock defined below.
+[Terms with two meanings](../context-map.md#terms-with-two-meanings): **Candidate**,
+**Lock** and **Enrollment**. Lock's Images sense is the release image lock defined
+below, and Enrollment's is image admission enrollment.
 
 **Candidate**:
 An image digest that release automation built and signed but that is not yet
@@ -96,8 +97,8 @@ It is the first of the two approved lists.
 _Avoid_: Seed list (alone), bootstrap image list
 
 **Platform image inventory**:
-The record of every running platform image, taken before the admission gate
-opens ([ADR 0056](../../decisions/0056-platform-image-inventory.md#decision)).
+The record of every running platform image, taken before the
+[admission gate](../context-map.md#shared-domain-terms) opens ([ADR 0056](../../decisions/0056-platform-image-inventory.md#decision)).
 _Avoid_: Image scan, SBOM
 
 **Platform image mirror**:
@@ -111,7 +112,9 @@ The file `infra/catalog/images.lock.json`, which the release attaches and which
 pins each platform image by digest. A local build never alters it
 ([AGENTS.md](../../../AGENTS.md#platform), Deploy what was verified;
 [ADR 0044](../../decisions/0044-managed-platform-images-from-the-mirror.md#decision)).
-Not the chart lock, which the Platform releases domain owns.
+Not the chart lock, which the Platform releases domain owns. The map's Lock entry
+calls this file the release lock; the name stays Release image lock until the
+naming pass (#2573) decides ([CHARTER.md](CHARTER.md#open-questions)).
 _Avoid_: Image pin file, digest file
 
 **Image trust authority**:
@@ -151,12 +154,15 @@ and used here in the same sense:
 
 - **Constraint**, **Dryrun** and **Deny**, the Admission policy terms the image
   constraint runs under.
+- **Admission gate**, the application admission gate Admission policy owns, which
+  the platform image inventory is taken before.
 - **Local environment** and **Local overlay**, the environment this domain's local
   registry and local signing run in.
 
-Two of the map's [Terms with two meanings](../context-map.md#terms-with-two-meanings)
-also apply here: **Candidate**, defined above, and **Lock**, whose Images sense is
-the release image lock.
+Three of the map's [Terms with two meanings](../context-map.md#terms-with-two-meanings)
+also apply here: **Candidate**, defined above, **Lock**, whose Images sense is
+the release image lock, and **Enrollment**, whose Images sense is image admission
+enrollment.
 
 ## Open for the naming pass
 

@@ -141,7 +141,9 @@ none goes to the batched refusal brief #2306.
   each environment's image authority renders
   ([Admission policy](../policy/CHARTER.md#next-to-other-domains)). The
   constraint's files sit inside Admission policy's `infra/policies/gatekeeper/`
-  glob; see the open questions.
+  glob; see the open questions. The gate's fail-closed rule, that admission stays
+  closed until its prerequisites prove ready, is Admission policy's; image
+  admission is one of those prerequisites.
 - **Local environment** owns `kore local`, `infra/environments/local/**` and the
   host locks. Images owns the local registry, local signing and publishing into
   k3d, and the local image modules in `tools/kore/src/images/`
@@ -166,7 +168,13 @@ none goes to the batched refusal brief #2306.
 - **Secrets** owns the OpenBao paths and the token rotation that reaches its
   users. The registry's credentials are Images', as ADR 0034 and ADR 0055 decide.
 - **Kore CLI** owns the command table, the mutation wrapper, the lock and the
-  journal that every `kore` command runs in. Images' commands run through them.
+  journal that every `kore` command runs in, and the rules those commands keep:
+  consent before destruction, the named environment and context on each
+  mutation, and validation before any mutation
+  ([Kore CLI](../cli/CHARTER.md#next-to-other-domains);
+  [AGENTS.md](../../../AGENTS.md#safety), Safety). Images' commands run through
+  them: pruning an image or a tag asks first, and the overlay and the catalog
+  validate before any image is pushed or admitted.
 - **Mesh and network security** owns mesh enrollment. Images' inclusion label for
   Policy Controller image admission is not mesh enrollment
   ([context map, terms with two meanings](../context-map.md#terms-with-two-meanings)).
@@ -202,23 +210,11 @@ none goes to the batched refusal brief #2306.
   environment's trust mode, warn or enforce, is schema-validated and rendered into
   every policy ([ADR 0032](../../decisions/0032-application-namespace-image-admission.md#decision);
   [AGENTS.md](../../../AGENTS.md#platform), Audit before enforce).
-- **Fail closed.** Admission stays closed until its prerequisites prove ready;
-  image admission is one of them ([AGENTS.md](../../../AGENTS.md#platform), Fail
-  closed).
+- **Image admission is a gate prerequisite.** The admission gate stays closed
+  until image admission proves ready ([Admission policy](../policy/CHARTER.md#next-to-other-domains)).
 - **Runtime images are distroless.** Every runtime image Kore builds or templates
   has no shell and no package manager
   ([ADR 0116](../../decisions/0116-application-runtime-images-are-distroless-builder-stages-can-be-anything.md#decision)).
-- **Destruction asks for consent.** Pruning an image or a tag is a destructive
-  action and asks first ([AGENTS.md](../../../AGENTS.md#safety), Destruction
-  requires consent, data destruction requires more).
-- **Mutations name their environment and context.** Every registry or cluster
-  mutation names the environment and its configured context, never the current
-  one ([AGENTS.md](../../../AGENTS.md#safety), Read-only by default, explicit to
-  mutate).
-- **Validate before touching a cluster.** The overlay and the catalog validate
-  before any image is pushed or admitted
-  ([AGENTS.md](../../../AGENTS.md#safety), Validate before touching a cluster).
-
 ## Owned code
 
 The context map gives Images no Code line: only the dormant domains carry one,
@@ -234,9 +230,11 @@ each one. The open questions list the globs that a charter or the map contests.
   registry's forward, TLS, rotation, pruning and service; the local image build,
   publish, signer, reuse and tags; the k3d registry trust; the release image,
   the image lock and its digests; the platform image lock; the rendered-image
-  check. Map: "image modules in `tools/kore/src/images/` stay with Images". Local
-  environment names its local modules Images'; Platform releases names
-  `lock-digests.ts` Images'.
+  check. The map says "The k3d registry trust and local image modules in
+  `tools/kore/src/images/` stay with Images" (Local environment's Code line). The
+  map does not name the rest of this glob. Local environment names its local
+  modules Images'; Platform releases names `lock-digests.ts` Images'. The rest of
+  the glob is this draft's claim beyond the map, open question 1.
 - `tools/kore/integration/images/local-*`, `registry-*`, `approved-images-*`,
   `cosign-*`, `image-lock*` and `managed-lock*`: the integration specs of those
   modules. `kore-backup-*` in that folder is Data protection's, not Images'
@@ -344,6 +342,10 @@ For the owner and the challenger:
    owns globs list six prefixes, and the owns matcher has no exclusion syntax. A
    new spec file whose name starts with none of them is owned by no domain until
    a glob is added here or in its domain's charter.
+8. **The release lock's name.** The map's Lock entry calls
+   `infra/catalog/images.lock.json` the release lock, beside Platform releases'
+   chart lock. This charter and its glossary keep Release image lock until the
+   naming pass (#2573) decides whether to align the name or rename it.
 
 For the naming pass (#2573), homonym and shared-term candidates the map does not
 list, and unowned files:
