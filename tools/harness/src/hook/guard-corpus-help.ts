@@ -105,7 +105,7 @@ export const HELP_LEVELS_ORDINARY: readonly OrdinaryCase[] = [
   ...ordinaryFor(READ_ONLY_HELP_ROLES, ...GATED_PAIR_HELP),
 ];
 
-/** Help followed by a second command, or a pipe or redirect after it: refused for the read-only roles and the judge (#1802). */
+/** Help followed by a second command, or a pipe or redirect after it: refused for the judge as role-read-only (#1802, #2676 G1b). */
 const HELP_NEAR_MISSES = [
   "node skills/bin/harness.mjs --help flag activate",
   "node skills/bin/harness.mjs flow --help report",
@@ -117,8 +117,9 @@ const HELP_NEAR_MISSES = [
   "node skills/bin/harness.mjs --help --json >> help.json",
 ];
 
+/** The judge alone keeps the near-miss refusal: a read-only role's role definition bounds it (#2763 b). */
 export const HELP_NEAR_MISS_REFUSED: readonly CorpusCase[] = forRoles(
-  READ_ONLY_HELP_ROLES,
+  ["judge"],
   "role-read-only",
   ...HELP_NEAR_MISSES,
 );
