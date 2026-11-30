@@ -145,6 +145,7 @@ export {
   type ApplyResult,
 } from "./answer.js";
 export { applyAnswer } from "./answer-apply.js";
+export { twoWayOf } from "./answer-route.js";
 export type { AnswerReject } from "./answer-reject.js";
 export { READY_LABEL, TRIAGE_LABEL } from "./answer-reject.js";
 export type { AnswerLabels } from "./answer-hold.js";

@@ -20,6 +20,7 @@ import * as answer from "./answer.js";
 import * as answerApply from "./answer-apply.js";
 import * as answerLabels from "./answer-labels.js";
 import * as answerReject from "./answer-reject.js";
+import * as answerRoute from "./answer-route.js";
 import * as approveAll from "./approve-all.js";
 
 vi.mock("./decision.js", () => ({
@@ -55,6 +56,7 @@ vi.mock("./two-way-flag.js");
 vi.mock("./two-way-route.js");
 vi.mock("./verdict-route-record.js");
 vi.mock("./answer-apply.js");
+vi.mock("./answer-route.js");
 vi.mock("./answer.js");
 vi.mock("./approve-all.js");
 
@@ -120,6 +122,7 @@ describe("the decision barrel", () => {
       "targetsOf",
       "twoWayDigestFalls",
       "twoWayDigestItems",
+      "twoWayOf",
       "writeIssueBlocks",
     ]);
   });
@@ -151,6 +154,7 @@ describe("the decision barrel's re-exports", () => {
     expect(barrel.DEFAULT_PERIOD_HOURS).toBe(defaultRule.DEFAULT_PERIOD_HOURS);
     expect(barrel.decideAnswer).toBe(answer.decideAnswer);
     expect(barrel.applyAnswer).toBe(answerApply.applyAnswer);
+    expect(barrel.twoWayOf).toBe(answerRoute.twoWayOf);
     expect(barrel.ANSWER_COMMAND).toBe(answer.ANSWER_COMMAND);
     expect(barrel.ONE_WAY_WAIT_LABEL).toBe(answerLabels.ONE_WAY_WAIT_LABEL);
     expect(barrel.PAUSED_DECISION_LABEL).toBe(

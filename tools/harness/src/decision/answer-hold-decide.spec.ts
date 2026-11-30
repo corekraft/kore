@@ -16,7 +16,9 @@ import {
   type AnswerInput,
 } from "./answer.js";
 import { isRejectAnswer } from "./answer-reject.js";
+import { labelOf, namedOptionOf, readingOf } from "./answer-reading.js";
 import type { DecisionBrief } from "./brief.js";
+import { READING_COMMAND } from "./post.js";
 
 // decideAnswer dispatches a hold, a question and a pause lift to answer-hold.ts, so those are mocked here
 // with the rest of the answer's collaborators: this spec tests only what decideAnswer hands over and returns.
@@ -42,6 +44,14 @@ vi.mock("./answer-hold.js", () => ({
   liftOf: vi.fn(),
   questionOf: vi.fn(),
   resumeOf: vi.fn(),
+}));
+vi.mock("./answer-reading.js", () => ({
+  labelOf: vi.fn(),
+  namedOptionOf: vi.fn(),
+  readingOf: vi.fn(),
+}));
+vi.mock("./post.js", () => ({
+  READING_COMMAND: "decision post reading",
 }));
 
 const DECISION = 2300;
@@ -79,6 +89,12 @@ const REPLIES: Record<string, DecisionReply> = {
   "maybe, check the flag": { kind: "free-text" },
 };
 
+/** The option letters labelOf reads from the brief's options. */
+const LETTERS: Record<string, string> = {
+  "A: the object store, costs more": "A",
+  "B: the local disk, costs less": "B",
+};
+
 function owner(body: string, at: string): AnswerComment {
   return { body, at };
 }
@@ -91,6 +107,7 @@ function input(overrides: Partial<AnswerInput> = {}): AnswerInput {
     comments: [owner("approve", T1)],
     graph: [],
     env: {},
+    readingRules: true,
     ...overrides,
   };
 }
@@ -110,6 +127,7 @@ beforeEach(() => {
   vi.mocked(isRejectAnswer).mockImplementation((body) =>
     body.includes("Rejected: the decision closes as not planned."),
   );
+  vi.mocked(labelOf).mockImplementation((option) => LETTERS[option] ?? "");
   vi.mocked(unblockInputOf).mockReturnValue(UNBLOCK_INPUT);
   vi.mocked(unblockOf).mockReturnValue({
     dependents: new Set<number>(),
@@ -226,6 +244,80 @@ describe("decideAnswer resumes a paused decision's close, so the pause is lifted
     expect(
       decideAnswer(input({ comments: [owner("approve", T1), posted] })),
     ).toMatchObject({ outcome: "close", comment: undefined, resume: true });
+  });
+});
+
+describe("decideAnswer lifts a paused one-way decision's pause on its reading, and closes a paused decision on its approve or two-way reading (#2259)", () => {
+  const READING = owner(
+    `sender: the main session (${READING_COMMAND})\nread as option B with X capped; acting on it`,
+    T2,
+  );
+  const FREE = owner("maybe, check the flag", T1);
+  const FOUND = { body: READING.body, at: Date.parse(T2) };
+
+  it("a two-way reading on a paused decision closes with resume, and liftOf is not used", () => {
+    vi.mocked(resumeOf).mockReturnValue({ resume: true });
+    vi.mocked(readingOf).mockReturnValue(FOUND);
+    vi.mocked(namedOptionOf).mockReturnValue("B");
+
+    expect(
+      decideAnswer(input({ twoWay: true, comments: [FREE, READING] })),
+    ).toMatchObject({ outcome: "close", resume: true });
+    expect(liftOf).not.toHaveBeenCalled();
+  });
+
+  it("a one-way reading on a paused decision closes nothing, but lifts the pause now, since the owner's reply is not a question", () => {
+    const WAITING =
+      "#2300 is one-way, so its reading waits for an untagged approve that follows it";
+    const lift: AnswerLabels = {
+      outcome: "labels",
+      issue: DECISION,
+      comment: undefined,
+      add: [],
+      remove: ["decision:paused"],
+      message: `${WAITING}. Its pause is lifted: decision:paused is removed.`,
+    };
+    vi.mocked(readingOf).mockReturnValue(FOUND);
+    vi.mocked(namedOptionOf).mockReturnValue("B");
+    vi.mocked(liftOf).mockReturnValueOnce(lift);
+
+    const action = decideAnswer(
+      input({ twoWay: false, comments: [FREE, READING] }),
+    );
+
+    expect(liftOf).toHaveBeenCalledWith(expect.anything(), lift.message);
+    expect(action).toEqual({ ...lift, note: WAITING });
+    expect(signedBody).not.toHaveBeenCalled();
+    expect(resumeOf).not.toHaveBeenCalled();
+  });
+
+  it("a one-way reading on an unpaused decision still does nothing: liftOf names no pause to lift", () => {
+    vi.mocked(readingOf).mockReturnValue(FOUND);
+    vi.mocked(namedOptionOf).mockReturnValue("B");
+    vi.mocked(liftOf).mockReturnValueOnce(undefined);
+
+    expect(
+      decideAnswer(input({ twoWay: false, comments: [FREE, READING] })),
+    ).toEqual({
+      outcome: "none",
+      reason:
+        "#2300 is one-way, so its reading waits for an untagged approve that follows it",
+    });
+  });
+
+  it("an untagged approve after a one-way reading on a paused decision closes with resume", () => {
+    vi.mocked(resumeOf).mockReturnValue({ resume: true });
+    vi.mocked(readingOf).mockReturnValue(FOUND);
+    vi.mocked(namedOptionOf).mockReturnValue("B");
+
+    expect(
+      decideAnswer(
+        input({
+          twoWay: false,
+          comments: [FREE, READING, owner("approve", T3)],
+        }),
+      ),
+    ).toMatchObject({ outcome: "close", resume: true });
   });
 });
 

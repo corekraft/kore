@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { applyAnswer, decideAnswer } from "../decision/index.js";
+import { applyAnswer } from "../decision/index.js";
 import { ghJson } from "../ledger/index.js";
 import { GraphReadError, readGraphIssues } from "../plan/index.js";
+import { decideOne } from "./decision-answer-decide.js";
 import { lineOf } from "./decision-answer-lines.js";
 import {
   close,
@@ -21,6 +22,9 @@ vi.mock("../plan/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../plan/index.js")>()),
   readGraphIssues: vi.fn(),
 }));
+vi.mock("./decision-answer-decide.js", () => ({
+  decideOne: vi.fn(),
+}));
 vi.mock("./decision-answer-lines.js", () => ({
   lineOf: vi.fn(),
 }));
@@ -29,6 +33,9 @@ const LINE = "the line lineOf prints for the report";
 
 beforeEach(() => {
   setUpDecisions();
+  vi.mocked(decideOne).mockResolvedValue({
+    value: { outcome: "none", reason: "no owner reply" },
+  });
   vi.mocked(lineOf).mockReturnValue(LINE);
 });
 
@@ -36,7 +43,9 @@ describe("decision answer: refusals", () => {
   it("refuses a reply the brief does not answer: it closes nothing, prints its line on stderr, and exits 1", async () => {
     const reason =
       "The reply names option C, which is not one of #12's options (A, B): reply with one of them.";
-    vi.mocked(decideAnswer).mockReturnValue({ outcome: "refused", reason });
+    vi.mocked(decideOne).mockResolvedValue({
+      value: { outcome: "refused", reason },
+    });
     const { ctx, out, err } = harness();
 
     expect(await run()?.run(ctx)).toBe(1);
@@ -64,7 +73,11 @@ describe("decision answer: refusals", () => {
 
   it("stops at the first close that fails, exits 1 with its message, and leaves the later decision open", async () => {
     vi.mocked(readGraphIssues).mockResolvedValue([issue(12), issue(13)]);
-    vi.mocked(decideAnswer).mockImplementation((input) => close(input.issue));
+    vi.mocked(decideOne).mockImplementation(
+      async (_context, _repo, _graph, decision) => ({
+        value: close(decision.number),
+      }),
+    );
     vi.mocked(applyAnswer).mockResolvedValue({
       ok: false,
       error:
@@ -110,16 +123,13 @@ describe("decision answer: failed reads close nothing", () => {
   });
 
   it("exits 1 with gh's message when a decision's comments cannot be read, and closes nothing", async () => {
-    vi.mocked(ghJson).mockImplementation(async (_runner, label) =>
-      label === "repo view"
-        ? { nameWithOwner: "corekraft/kore" }
-        : "gh issue view failed for #12: HTTP 500.",
-    );
+    vi.mocked(decideOne).mockResolvedValue({
+      error: "gh issue view failed for #12: HTTP 500.",
+    });
     const { ctx, err } = harness();
 
     expect(await run()?.run(ctx)).toBe(1);
 
-    expect(decideAnswer).not.toHaveBeenCalled();
     expect(applyAnswer).not.toHaveBeenCalled();
     expect(err()).toBe("gh issue view failed for #12: HTTP 500.\n");
   });

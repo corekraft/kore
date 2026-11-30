@@ -10,9 +10,15 @@ import {
 } from "./answer.js";
 import { isRejectAnswer, rejectOf } from "./answer-reject.js";
 import { resumeOf } from "./answer-hold.js";
+import { labelOf } from "./answer-reading.js";
 import type { DecisionBrief } from "./brief.js";
 vi.mock("../ledger/index.js", () => ({
   classifyDecisionReply: vi.fn(),
+}));
+vi.mock("./answer-reading.js", () => ({
+  labelOf: vi.fn(),
+  namedOptionOf: vi.fn(),
+  readingOf: vi.fn(),
 }));
 vi.mock("../queue/index.js", () => ({
   unblockInputOf: vi.fn(),
@@ -89,8 +95,16 @@ function input(overrides: Partial<AnswerInput> = {}): AnswerInput {
   };
 }
 
+// The option letters of the brief above, which decideAnswer reads through labelOf. The reading rules are
+// answer-reading-decide.spec.ts's, so readingOf is left unset: it yields no reading here.
+const LABELS: Record<string, string> = {
+  "A: the object store, costs more": "A",
+  "B: the local disk, costs less": "B",
+};
+
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.mocked(labelOf).mockImplementation((option) => LABELS[option] ?? "");
   vi.mocked(readSender).mockImplementation((body) => {
     const match = /^sender: [^\n(]*\(([^)\n]+)\)/.exec(body);
     return match === null ? undefined : { command: match[1] ?? "" };
