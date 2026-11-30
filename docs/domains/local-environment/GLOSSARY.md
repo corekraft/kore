@@ -11,7 +11,7 @@ shared term in the [context map](../context-map.md#shared-terms): from it this
 domain uses the flag terms (feature flag, environment flag, proof run), the
 delivery loop terms (two-way door, safety pattern) and the app model terms
 (service, app record). The progress terms of the
-[root glossary](../../../GLOSSARY.md#progress-and-evidence), _live_ and _built_,
+[factory glossary](../factory/GLOSSARY.md#progress-and-evidence), _live_ and _built_,
 bound what a local run counts for: a local run never counts above _built_. A
 word with another meaning elsewhere is listed as a pair under
 [Terms with two meanings](../context-map.md#terms-with-two-meanings).

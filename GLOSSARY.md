@@ -121,25 +121,9 @@ _Avoid_: Escalation, transfer
 
 ## Self-improvement
 
-**Harness**:
-The agents, skills, tools, hooks and rules that run the delivery loop, as
-opposed to Kore itself.
-_Avoid_: Tooling, scaffolding
+- [Harness](docs/domains/factory/GLOSSARY.md#self-improvement): Factory delivery loop
 
-**Guardrail**:
-A harness rule that blocks or gates an unsafe action. Changing one may be
-automatic, but turning a changed one on needs a person's approval. The
-guardrail inventory (`.claude/guardrails.yaml`) lists each guard rule with its
-kind, mode (`audit` warns and records a ledger event; `enforce` blocks) and
-owner. A deny rule is a guardrail too: its permission patterns are generated
-into the settings deny list when it enforces, and the guard warns on a match
-when it audits, since a settings deny cannot warn. The `main` ruleset is a
-guardrail too, one inventory entry per rule (`main-ruleset-<rule>`): `main`
-stays active, an audit rule syncs into the `main-candidate` ruleset in GitHub's
-`evaluate` enforcement, and promoting it moves it into `main`
-(`harness ruleset sync`, ADR 0090). `harness ruleset insights` summarizes what
-the candidate would have blocked.
-_Avoid_: Check, policy
+- [Guardrail](docs/domains/factory/GLOSSARY.md#self-improvement): Factory delivery loop
 
 **Tier**:
 The model and effort a role runs at. Its definition declares it, and only an
@@ -147,53 +131,23 @@ escalation or a recorded override changes it. A launch's tier has one origin:
 the definition, an escalation, or a recorded override.
 _Avoid_: Level, size
 
-**Primary metric**:
-The one flow-report metric a harness idea claims to move, which no other idea
-open in the same window claims, read from events the changed code does not
-write.
-_Avoid_: Hypothesis metric (the frontmatter field that holds it), KPI
+- [Primary metric](docs/domains/factory/GLOSSARY.md#self-improvement): Factory delivery loop
 
-**Ledger**:
-The append-only record of every stage event, shared by all work in progress on
-a machine. It is written only through its tool and never edited by hand.
-_Avoid_: Log, journal, history
+- [Ledger](docs/domains/factory/GLOSSARY.md#self-improvement): Factory delivery loop
 
 ## Progress and evidence
 
-**Capability ladder**:
-The five rungs a capability climbs on its way to users: decided, contract
-merged, built behind a flag, proven on kore-vps, live. A rung is read from what
-has happened to the capability's items, never kept by hand. Progress is the
-rungs climbed per week, while no capability is live yet.
-_Avoid_: Status, maturity level
+- [Capability ladder](docs/domains/factory/GLOSSARY.md#progress-and-evidence): Factory delivery loop
 
-**Live (capability)**:
-A capability whose flag is activated on kore-vps. Activation in local counts
-for no rung above built.
-_Avoid_: Done, shipped, enabled
+- [Live (capability)](docs/domains/factory/GLOSSARY.md#progress-and-evidence): Factory delivery loop
 
-**Fall**:
-A rung a capability loses after climbing it, such as a reverted contract or a
-flag turned back off. Reported beside the climbs, never subtracted from them.
-_Avoid_: Regression, rollback
+- [Fall](docs/domains/factory/GLOSSARY.md#progress-and-evidence): Factory delivery loop
 
-**Flow baseline**:
-The waits, work in progress and shares measured over the 14 days to
-2026-11-28, frozen in plan 18, against which each later step's effect is an
-outcome.
-_Avoid_: Benchmark, before-state
+- [Flow baseline](docs/domains/factory/GLOSSARY.md#progress-and-evidence): Factory delivery loop
 
-**Change evidence**:
-What a pull request shows of itself: the change run with its real output, a
-diagram of what changed, and the proofs of its guarantee, made by a tool for
-its head commit. A part is present or skipped by a stated reason, never
-silently absent.
-_Avoid_: Evidence set (an app flag's activation signals), PR description, proof
+- [Change evidence](docs/domains/factory/GLOSSARY.md#progress-and-evidence): Factory delivery loop
 
-**Stale change evidence**:
-Change evidence made for a commit that is no longer the pull request's head.
-It counts as missing.
-_Avoid_: Outdated, old evidence
+- [Stale change evidence](docs/domains/factory/GLOSSARY.md#progress-and-evidence): Factory delivery loop
 
 ## Harness commands
 
@@ -315,8 +269,4 @@ The single ordered line in which approved pull requests land, one at a time,
 each brought up to date with main and re-proven before it merges.
 _Avoid_: Auto-merge, merge train
 
-**Resume state**:
-The written note a parked piece of work keeps on its issue: what was done,
-what comes next and the main commit it was checked against, so a returning
-agent neither repeats nor contradicts it.
-_Avoid_: Handoff, checkpoint
+- [Resume state](docs/domains/factory/GLOSSARY.md#work-graph): Factory delivery loop
