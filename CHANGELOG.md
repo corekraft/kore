@@ -1,5 +1,57 @@
 # Changelog
 
+## [0.38.0](https://github.com/corekraft/kore/compare/v0.37.0...v0.38.0) (2026-11-30)
+
+
+### Features
+
+* **adr:** resolve an adr only at its classified home ([#2729](https://github.com/corekraft/kore/issues/2729)) ([664e410](https://github.com/corekraft/kore/commit/664e410091d3e11fc37c8c4e6bed04ec952bd5f0))
+* **decision:** add decision answer to close a decision on approve or option X ([#2691](https://github.com/corekraft/kore/issues/2691)) ([fe17c2d](https://github.com/corekraft/kore/commit/fe17c2d80282ee3999ae3c4eff01f0adc90a2cbc))
+* **decision:** add decision inbox to write the inbox and digest into [#1923](https://github.com/corekraft/kore/issues/1923) ([#2745](https://github.com/corekraft/kore/issues/2745)) ([1123422](https://github.com/corekraft/kore/commit/11234228d3df6288b8ad3d7dd5f34b070bc60423))
+* **decision:** add the decision default command, audited behind its flags ([#2751](https://github.com/corekraft/kore/issues/2751)) ([2029c75](https://github.com/corekraft/kore/commit/2029c75903d50a58b1d02a7ec2e67834058b271a))
+* **decision:** embed the capability ladder's falls in the two-way digest ([#2699](https://github.com/corekraft/kore/issues/2699)) ([ab9e146](https://github.com/corekraft/kore/commit/ab9e146616315b1f6803fccef2822bfcced95d67))
+* **decision:** hold makes a one-way wait and a question pauses the default ([#2711](https://github.com/corekraft/kore/issues/2711)) ([01ea2ba](https://github.com/corekraft/kore/commit/01ea2baf808e4100d6efe0671d36576abab086ac))
+* **decision:** link each unasked merge's evidence in the two-way digest ([#2721](https://github.com/corekraft/kore/issues/2721)) ([0e1fade](https://github.com/corekraft/kore/commit/0e1fade994b73089e496a2a3d2b7a64c228abb71))
+* **decision:** reject closes a decision and sends its dependents to triage ([#2696](https://github.com/corekraft/kore/issues/2696)) ([9893205](https://github.com/corekraft/kore/commit/9893205a37f14bca812186b149fb11668fb1f6c6))
+* **flow:** report the declared two-way door share by week of merge ([#2663](https://github.com/corekraft/kore/issues/2663)) ([72f1b00](https://github.com/corekraft/kore/commit/72f1b0071189c053e4d532788dc4d5913f7fcba9))
+* **harness:** scale the spec file budget with the vitest worker count ([#2672](https://github.com/corekraft/kore/issues/2672)) ([548635d](https://github.com/corekraft/kore/commit/548635d2d403aaa72a5326e3c59ae35d5ec5c9ee))
+* **kb:** require scope platform on root adrs ([#2743](https://github.com/corekraft/kore/issues/2743)) ([7745506](https://github.com/corekraft/kore/commit/77455069fb6acf36545ad2e6d9e26229d2ce4637))
+* **plan:** add the plan-feature skill that checks a feature's chain before filing ([#2448](https://github.com/corekraft/kore/issues/2448)) ([431272d](https://github.com/corekraft/kore/commit/431272d6356a58a8390af661ccd64bb328052512))
+* **products:** audit that pull request paths stay inside their product ([#2748](https://github.com/corekraft/kore/issues/2748)) ([a0598fd](https://github.com/corekraft/kore/commit/a0598fd968c348fa2c9b05423f0dbf87b01765b8))
+
+
+### Bug fixes
+
+* **harness:** fold min and max and append in place in the flow report ([#2693](https://github.com/corekraft/kore/issues/2693)) ([7b3b82e](https://github.com/corekraft/kore/commit/7b3b82ed8cce1470ead83af5083b00f093a47a3c))
+* **harness:** group flow events by idea once in the cost-waiting rows ([#2758](https://github.com/corekraft/kore/issues/2758)) ([1d60385](https://github.com/corekraft/kore/commit/1d603857ecf5b1b4edab373069d797cfa2ebeae9))
+* **harness:** judge precheck reads the newest check run on a head ([#2686](https://github.com/corekraft/kore/issues/2686)) ([3a1d900](https://github.com/corekraft/kore/commit/3a1d900d764c70de4c0b421841f8582afdc9d46e)), closes [#2685](https://github.com/corekraft/kore/issues/2685)
+* **harness:** read each idea's merge time once in the flow attribution ([#2755](https://github.com/corekraft/kore/issues/2755)) ([63929c7](https://github.com/corekraft/kore/commit/63929c7147aee71a673ac9e140a4115b5ddc11b3))
+* **session:** settle a new session only on a report newer than the checkout's leftover ([#2730](https://github.com/corekraft/kore/issues/2730)) ([4882b82](https://github.com/corekraft/kore/commit/4882b8226c780234d13e22cf0d01eec0375e0c9e)), closes [#2132](https://github.com/corekraft/kore/issues/2132)
+
+
+### Documentation
+
+* **adr:** move the catalog-engine and names-certificates ADRs ([#2694](https://github.com/corekraft/kore/issues/2694)) ([e9650b5](https://github.com/corekraft/kore/commit/e9650b51bae4f1dc3d479e2332c151f754a6948d))
+* **adr:** move the factory ADRs and split its glossary terms ([#2710](https://github.com/corekraft/kore/issues/2710)) ([929914d](https://github.com/corekraft/kore/commit/929914d985b8cf9df3b37b446d046c2aa67eaf79))
+* **adr:** move the identity and telemetry ADRs ([#2690](https://github.com/corekraft/kore/issues/2690)) ([34e2b12](https://github.com/corekraft/kore/commit/34e2b12fb1ef40a3aec75e5e26d80da1e06b9354))
+* **adr:** move the images ADRs ([#2698](https://github.com/corekraft/kore/issues/2698)) ([48bb7dc](https://github.com/corekraft/kore/commit/48bb7dc1a62c77a298ebd7e91c58a3935881ef99)), closes [#2444](https://github.com/corekraft/kore/issues/2444)
+* **adr:** repoint the last old ADR paths ([#2727](https://github.com/corekraft/kore/issues/2727)) ([7afcfc7](https://github.com/corekraft/kore/commit/7afcfc722e2fd5d699d6bdb3ac6dded1a1852dce))
+* **agents:** describe the domain layout and reading order ([#2747](https://github.com/corekraft/kore/issues/2747)) ([43b83a7](https://github.com/corekraft/kore/commit/43b83a74bffb472034097839cdb05e80047c450c))
+* **agents:** name ADRs by number, not by file path ([#2752](https://github.com/corekraft/kore/issues/2752)) ([6f03076](https://github.com/corekraft/kore/commit/6f030767f57f9f5e9f7f29e9da42c8648c8f7ba2))
+* **catalog-engine:** add the capabilities and glossary ([#2689](https://github.com/corekraft/kore/issues/2689)) ([1049ba0](https://github.com/corekraft/kore/commit/1049ba07a5ab61335d713850883ba61cd1ee4415))
+* **domains:** add the shared and two-meaning terms the charters found ([#2732](https://github.com/corekraft/kore/issues/2732)) ([27e30e0](https://github.com/corekraft/kore/commit/27e30e0a2e26463924091eda7637b02ee5231a4e))
+* **domains:** add the telemetry charter, capabilities and glossary ([#2687](https://github.com/corekraft/kore/issues/2687)) ([7691c2d](https://github.com/corekraft/kore/commit/7691c2d348ed42fe64e5265fba15897ac7ca72a3))
+* **domains:** apply the who-asks-whom and products-table follow-ups ([#2728](https://github.com/corekraft/kore/issues/2728)) ([ee21b0d](https://github.com/corekraft/kore/commit/ee21b0d18af8c788db9226e0798b46cfdd365153))
+* **domains:** claim the unowned files and cite the name-serving carve-outs ([#2742](https://github.com/corekraft/kore/issues/2742)) ([3496c15](https://github.com/corekraft/kore/commit/3496c153456f732705ce5eae80e689f7b21181fb))
+* **domains:** share the environment lock and align the candidate entry ([#2733](https://github.com/corekraft/kore/issues/2733)) ([ce617fd](https://github.com/corekraft/kore/commit/ce617fd8b0c7a2064f0014dd747bf670eca33a00))
+* **factory:** add the capabilities and glossary ([#2697](https://github.com/corekraft/kore/issues/2697)) ([f2c0062](https://github.com/corekraft/kore/commit/f2c0062210f19376a1e75af0af9773a958edbf43))
+* **glossary:** define the shared lane, testing and work graph terms in the context map ([#2757](https://github.com/corekraft/kore/issues/2757)) ([4c17b7b](https://github.com/corekraft/kore/commit/4c17b7bfb723fed0b03d2c0e54aadbcd78d8e5a3)), closes [#2318](https://github.com/corekraft/kore/issues/2318)
+* **glossary:** move the delivery loop and role terms to the factory glossary ([#2749](https://github.com/corekraft/kore/issues/2749)) ([54aa2b6](https://github.com/corekraft/kore/commit/54aa2b63095eb576bbc1a1d44790965193192770))
+* **glossary:** move the flag, backup, app and image terms to their domains ([#2750](https://github.com/corekraft/kore/issues/2750)) ([a05c1ab](https://github.com/corekraft/kore/commit/a05c1abc426fe0bb6962da65d2ca73f119c8b410))
+* **glossary:** move the self-improvement and progress terms to the factory glossary ([#2754](https://github.com/corekraft/kore/issues/2754)) ([d80c74e](https://github.com/corekraft/kore/commit/d80c74e45574618955921cb773d851c732834f7a))
+* **identity:** draft the identity and access charter, capabilities and glossary ([#2682](https://github.com/corekraft/kore/issues/2682)) ([f76271f](https://github.com/corekraft/kore/commit/f76271fbf326785120d0dcf32411201da8683965))
+* **images:** add the capabilities and glossary ([#2692](https://github.com/corekraft/kore/issues/2692)) ([d537d16](https://github.com/corekraft/kore/commit/d537d1603dbea2b3748a7b31550008f8c055c412))
+
 ## [0.37.0](https://github.com/corekraft/kore/compare/v0.36.0...v0.37.0) (2026-11-30)
 
 
