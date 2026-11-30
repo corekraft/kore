@@ -4,6 +4,7 @@ import { vi } from "vitest";
 import {
   applyAnswer,
   decideAnswer,
+  decisionFreeTextReadbackOn,
   decisionTwoWayCheckOn,
   parseBrief,
   twoWayOf,
@@ -110,6 +111,7 @@ export function setUpDecisions(): void {
   });
   vi.mocked(applyAnswer).mockResolvedValue({ ok: true, commentUrl: URL });
   vi.mocked(decisionTwoWayCheckOn).mockResolvedValue(false);
+  vi.mocked(decisionFreeTextReadbackOn).mockResolvedValue(false);
   vi.mocked(twoWayOf).mockReturnValue(false);
   stubReads();
 }

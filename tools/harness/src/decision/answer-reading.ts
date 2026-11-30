@@ -3,6 +3,8 @@
 import { classifyDecisionReply, type DecisionReply } from "../ledger/index.js";
 import { readSender } from "../sender/index.js";
 import { READING_COMMAND } from "./post.js";
+import type { DecisionBrief } from "./brief.js";
+import { researcherBriefOf, researcherNameOf } from "./answer-researcher.js";
 
 /** One comment on the decision's issue, as the reading rules read it: its body and its time as GitHub holds it. */
 export interface TimedComment {
@@ -91,4 +93,53 @@ export function namedOptionOf(body: string): string | undefined {
 export function labelOf(option: string): string {
   const colon = option.indexOf(":");
   return (colon === -1 ? option : option.slice(0, colon)).trim();
+}
+
+/** Each reply class that is not approve or an option, as the message names it. */
+export const REPLY_LABELS: Record<
+  Exclude<DecisionReply["kind"], "approve" | "option">,
+  string
+> = {
+  reject: "reject",
+  hold: "hold",
+  question: "question",
+  "free-text": "free-text",
+  "approve-all": "approve-all",
+};
+
+/**
+ * The spawn for the owner's free-text reply at `at` (#2259, slice 3): one researcher, named for this reply, is
+ * started with the brief that reads the reply back. Nothing closes on it; its reading is what the next run acts on.
+ */
+export interface AnswerSpawn {
+  readonly outcome: "spawn";
+  readonly issue: number;
+  /** The session name, one per reply: the same reply names the same session. */
+  readonly name: string;
+  /** The brief the researcher is given, quoting the reply. */
+  readonly brief: string;
+  readonly reason: string;
+  /** Set when the decision is paused: decision:paused is lifted before the researcher starts, since the reply is not a question. */
+  readonly resume?: true;
+}
+
+/**
+ * The spawn for the owner's free-text reply at `at`, which quotes that comment's body. The session is named for the
+ * reply's time, so a rerun names the same one.
+ */
+export function spawnOf(
+  input: { readonly issue: number; readonly comments: readonly TimedComment[] },
+  at: number,
+  brief: DecisionBrief,
+): AnswerSpawn {
+  const { issue } = input;
+  const reply =
+    input.comments.find((comment) => Date.parse(comment.at) === at)?.body ?? "";
+  return {
+    outcome: "spawn",
+    issue,
+    name: researcherNameOf(issue, at),
+    brief: researcherBriefOf(issue, reply, brief),
+    reason: `one researcher reads the owner's reply on #${issue} back; nothing closes until its reading is posted`,
+  };
 }

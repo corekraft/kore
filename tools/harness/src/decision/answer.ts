@@ -28,6 +28,9 @@ import {
   labelOf,
   namedOptionOf,
   readingOf,
+  REPLY_LABELS,
+  spawnOf,
+  type AnswerSpawn,
   type LatestReply,
 } from "./answer-reading.js";
 
@@ -56,8 +59,8 @@ export interface AnswerInput {
    */
   readonly twoWay?: boolean;
   /**
-   * Whether the reading rules act (#2259): decision-two-way-check is on. Off, which is main's answer, a reading is
-   * ignored: an approve closes on the recommendation and free text is not handled yet. Undefined reads as off.
+   * Whether the reading rules act (#2259): decision-free-text-readback is on. Off, main's answer, a reading is ignored
+   * and free text is not handled yet. Undefined reads as off.
    */
   readonly readingRules?: boolean;
   /** The issues graph read, which the unblock counter walks to find each dependent and ready issue. */
@@ -85,6 +88,7 @@ export type AnswerAction =
   | AnswerClose
   | AnswerReject
   | AnswerLabels
+  | AnswerSpawn
   | {
       readonly outcome: "not-handled";
       readonly issue: number;
@@ -103,18 +107,6 @@ export interface AnswerTarget {
 export type ApplyResult =
   | { readonly ok: true; readonly commentUrl: string | undefined }
   | { readonly ok: false; readonly error: string };
-
-/** Each reply class that is not approve or an option, as the message names it. */
-const REPLY_LABELS: Record<
-  Exclude<DecisionReply["kind"], "approve" | "option">,
-  string
-> = {
-  reject: "reject",
-  hold: "hold",
-  question: "question",
-  "free-text": "free-text",
-  "approve-all": "approve-all",
-};
 
 const none = (reason: string): AnswerAction => ({ outcome: "none", reason });
 const refused = (reason: string): AnswerAction => ({
@@ -300,9 +292,8 @@ function otherReplyOf(
 }
 
 /**
- * The action for a reading (#2259). A one-way decision's free-text reading does nothing until an untagged approve
- * follows it, and a two-way decision closes at once. An approve after a reading closes on the option the reading
- * names, not on the recommendation. A reading that names no option of the brief is refused, naming the options.
+ * The action for a reading (#2259): a one-way decision's free-text reading waits for an untagged approve, a two-way
+ * one closes at once, and an approve after a reading closes on the option it names. A reading naming no option is refused.
  */
 function readingActionOf(
   input: AnswerInput,
@@ -310,9 +301,14 @@ function readingActionOf(
   latest: LatestReply,
   by: "free-text" | "approve",
 ): AnswerAction | undefined {
-  const reading = readingOf(input.issue, input.comments, latest);
-  if (input.readingRules !== true || reading === undefined) {
+  if (input.readingRules !== true) {
     return undefined;
+  }
+  const reading = readingOf(input.issue, input.comments, latest);
+  if (reading === undefined) {
+    return by === "free-text"
+      ? { ...spawnOf(input, latest.at, brief), ...resumeOf(input) }
+      : undefined;
   }
   if (by === "free-text" && input.twoWay !== true) {
     return none(

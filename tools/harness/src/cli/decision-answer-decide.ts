@@ -24,6 +24,22 @@ const text = (value: unknown): string =>
 const entries = (value: unknown): Obj[] =>
   Array.isArray(value) ? value.map(obj) : [];
 
+/** The repository's name, read from gh. */
+export async function repoName(
+  context: CommandContext,
+): Promise<Result<string>> {
+  const view = await ghJson(context.deps.runner, "repo view", [
+    "repo",
+    "view",
+    "--json",
+    "nameWithOwner",
+  ]);
+  if (typeof view === "string") {
+    return { error: view };
+  }
+  return { value: text(obj(view)["nameWithOwner"]) };
+}
+
 /** The comments on one decision, as decideAnswer reads them. */
 async function readComments(
   context: CommandContext,
@@ -50,13 +66,22 @@ async function readComments(
   };
 }
 
+/**
+ * The two harness flags the answer reads. twoWayOn is decision-two-way-check, which gives each decision's route;
+ * readingOn is decision-free-text-readback, which alone turns the reading rules and the researcher spawn on.
+ */
+export interface AnswerFlags {
+  readonly twoWayOn: boolean;
+  readonly readingOn: boolean;
+}
+
 /** What decideAnswer decides for one decision: its brief, its comments, its two-way route, and the graph it unblocks through. */
 export async function decideOne(
   context: CommandContext,
   repo: string,
   graph: readonly IssueInput[],
   decision: IssueInput,
-  twoWayOn: boolean,
+  flags: AnswerFlags,
 ): Promise<Result<AnswerAction>> {
   const comments = await readComments(context, repo, decision.number);
   if ("error" in comments) {
@@ -69,7 +94,7 @@ export async function decideOne(
       body: decision.body,
       comments: comments.value.map((comment) => comment.body),
     },
-    twoWayOn,
+    flags.twoWayOn,
   );
   return {
     value: decideAnswer({
@@ -78,7 +103,7 @@ export async function decideOne(
       brief: "brief" in parsed ? parsed.brief : undefined,
       comments: comments.value,
       twoWay: route,
-      readingRules: twoWayOn,
+      readingRules: flags.readingOn,
       graph,
       env: context.deps.env,
     }),
