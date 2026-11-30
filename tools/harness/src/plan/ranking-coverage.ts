@@ -16,9 +16,15 @@ import {
   type Ranking,
 } from "./ranking.js";
 
+/** What the rule reads of a capability: its id, the products it serves and the charter line that declares it. */
+export type RankedCapability = Pick<
+  Capability,
+  "id" | "products" | "file" | "line"
+>;
+
 /** The one ranked product a capability serves and that product's rank, or undefined when it serves none or several. */
 export function singleProductRank(
-  capability: Pick<Capability, "products">,
+  capability: Pick<RankedCapability, "products">,
   ranking: Ranking,
 ): { product: string; rank: Rank } | undefined {
   const ranked = capability.products.filter((name) =>
@@ -34,7 +40,7 @@ export function singleProductRank(
 
 /** The ranking with each single-product capability's entry added from its product, where the ranking holds none; an entry already there is kept as it is. */
 export function prefillRanking(
-  capabilities: readonly Capability[],
+  capabilities: readonly RankedCapability[],
   ranking: Ranking,
 ): Ranking {
   const entries = new Map(ranking.capabilities);
@@ -49,7 +55,7 @@ export function prefillRanking(
 
 /** Each single-product capability whose ranking entry is missing or differs from its product's rank, at the line its charter declares it on. */
 export function rankingCoverageFindings(
-  capabilities: readonly Capability[],
+  capabilities: readonly RankedCapability[],
   ranking: Ranking,
 ): Finding[] {
   const findings: Finding[] = [];

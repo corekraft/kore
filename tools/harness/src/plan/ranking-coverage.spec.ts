@@ -2,11 +2,11 @@
 // Docs: infra/plans/18-product-lanes.md (Step 6), ADR 0190
 
 import { describe, expect, it } from "vitest";
-import type { Capability } from "../kb/index.js";
 import {
   prefillRanking,
   rankingCoverageFindings,
   singleProductRank,
+  type RankedCapability,
 } from "./ranking-coverage.js";
 import { RANKING_PATH, type Rank, type Ranking } from "./ranking.js";
 
@@ -25,14 +25,14 @@ const RANKING: Ranking = {
 
 const FILE = "docs/domains/app-flags/CAPABILITIES.md";
 
-/** A capability record as the domain loader reads it; the rule reads only its id, its products and where it is declared. */
+/** A capability as the rule reads it: its id, the products it serves and the charter line that declares it. */
 function capability(
   id: string,
   products: string[],
   file = FILE,
   line = 6,
-): Capability {
-  return { id, products, file, line } as Capability;
+): RankedCapability {
+  return { id, products, file, line };
 }
 
 describe("singleProductRank: the one ranked product a capability serves", () => {
