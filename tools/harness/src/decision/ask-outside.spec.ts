@@ -38,23 +38,20 @@ const CHALLENGER: Writer = {
 const BRIEF: IssueRead = { body: "BRIEF BODY", comments: ["VERDICT COMMENT"] };
 const NO_VERDICT = `Brief #878 has no counted outside-product verdict, so the question is not posted. Have a challenger outside the product give its verdict with \`harness decision post verdict --outside-product --issue 878 < verdict.md\`, naming its strongest counter-argument, then rerun this ask.`;
 
-/** A readable verdict on brief 878 from the given writer; a test varies only the fields it names. */
+/** A readable one-way verdict on brief 878 from the given writer; a test varies only the brief and the outside-product flag. */
 function verdictOf(
   writer: Writer,
-  overrides: Partial<Verdict> = {},
+  overrides: { brief?: number; outsideProduct?: boolean } = {},
 ): { writer: Writer; verdict: Verdict } {
-  return {
-    writer,
-    verdict: {
-      brief: 878,
-      counterArgument: "The token is shared with the release bot.",
-      escalates: false,
-      outsideProduct: true,
-      digest: "a".repeat(64),
-      door: "one-way",
-      ...overrides,
-    } as Verdict,
+  const verdict: Verdict = {
+    brief: overrides.brief ?? 878,
+    counterArgument: "The token is shared with the release bot.",
+    escalates: false,
+    outsideProduct: overrides.outsideProduct ?? true,
+    digest: "a".repeat(64),
+    door: "one-way",
   };
+  return { writer, verdict };
 }
 
 // The file system is read only through the mocked overlay, so each method throws: a read that reached
