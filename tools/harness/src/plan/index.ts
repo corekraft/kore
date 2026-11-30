@@ -32,8 +32,8 @@ export {
   prefillRanking,
   rankingCoverage,
   rankingCoverageFindings,
-  singleProductRank,
 } from "./ranking-coverage.js";
+export { singleProductRank } from "./single-product-rank.js";
 export {
   RANKING_PATH,
   RankingError,

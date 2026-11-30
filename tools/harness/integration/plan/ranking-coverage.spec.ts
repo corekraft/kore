@@ -2,8 +2,14 @@
 // Docs: infra/plans/18-product-lanes.md (Step 6), ADR 0190
 
 import { describe, expect, it } from "vitest";
-import type { TreeDeps } from "../../src/kb/index.js";
-import { RANKING_PATH, rankingCoverage } from "../../src/plan/index.js";
+import { readDomainDocuments, type TreeDeps } from "../../src/kb/index.js";
+import {
+  RANKING_PATH,
+  parseRanking,
+  prefillRanking,
+  rankingCoverage,
+  rankingText,
+} from "../../src/plan/index.js";
 
 const CAPABILITIES = "docs/domains/host-node/CAPABILITIES.md";
 const RANKING_HEAD = `{
@@ -116,5 +122,48 @@ ${RANKING_TAIL}`,
     );
 
     expect(findings).toEqual([]);
+  });
+});
+
+describe("the pre-fill and the check agree on a charter (#2613)", () => {
+  it("passes once the charter's entry is pre-filled through the rule and written as the ranking file", () => {
+    const before = treeOf({
+      [CAPABILITIES]: charterWith("ship-an-app"),
+      [RANKING_PATH]: `${RANKING_HEAD}${RANKING_TAIL}`,
+    });
+    expect(rankingCoverage(before)).toHaveLength(1);
+
+    const ranking = parseRanking(
+      `${RANKING_HEAD}${RANKING_TAIL}`,
+      RANKING_PATH,
+    );
+    const filled = prefillRanking(
+      readDomainDocuments(before).capabilities,
+      ranking,
+    );
+    const after = treeOf({
+      [CAPABILITIES]: charterWith("ship-an-app"),
+      [RANKING_PATH]: rankingText(filled),
+    });
+
+    expect(filled.capabilities.get("node-registry-ca-trust")).toEqual({
+      value: 13,
+      timeCriticality: "urgent",
+    });
+    expect(rankingCoverage(after)).toEqual([]);
+  });
+
+  it("passes an owner's override of a single-product capability's value, since the check reads only a missing entry", () => {
+    const override = `${RANKING_HEAD}      "node-registry-ca-trust": { "value": 2, "timeCriticality": "normal" }
+${RANKING_TAIL}`;
+
+    expect(
+      rankingCoverage(
+        treeOf({
+          [CAPABILITIES]: charterWith("ship-an-app"),
+          [RANKING_PATH]: override,
+        }),
+      ),
+    ).toEqual([]);
   });
 });

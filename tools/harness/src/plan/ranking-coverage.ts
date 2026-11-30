@@ -1,4 +1,4 @@
-// The pre-fill rule and its coverage check (#2613): a capability that serves exactly one ranked cross-domain product takes that product's value and time-criticality. prefillRanking adds those entries to a ranking, the way #2601 pre-filled the first one, and rankingCoverage reads the charters and the ranking file for kb-check, so a charter PR that adds such a capability without its entry fails before merge. The rule is one function, so the pre-fill and the check cannot disagree.
+// The pre-fill and the coverage check (#2613): a capability that serves exactly one ranked cross-domain product takes that product's value and time-criticality. prefillRanking adds the missing entries to a ranking, the way #2601 pre-filled the first one, and rankingCoverage reads the charters and the ranking file for kb-check, so a charter PR that adds such a capability without its entry fails before merge. The check reports only a missing entry: an entry that differs from its product is an owner's override (plan 18), and kb-check never fails it.
 // Docs: infra/plans/18-product-lanes.md (Step 6), ADR 0190
 
 import {
@@ -7,12 +7,11 @@ import {
   type Finding,
   type TreeDeps,
 } from "../kb/index.js";
+import { singleProductRank } from "./single-product-rank.js";
 import {
   RANKING_PATH,
   RankingError,
   parseRanking,
-  productRank,
-  type Rank,
   type Ranking,
 } from "./ranking.js";
 
@@ -22,23 +21,7 @@ export type RankedCapability = Pick<
   "id" | "products" | "file" | "line"
 >;
 
-/** The one ranked product a capability serves and that product's rank, or undefined when it serves none or several. */
-export function singleProductRank(
-  capability: Pick<RankedCapability, "products">,
-  ranking: Ranking,
-): { product: string; rank: Rank } | undefined {
-  const ranked = capability.products.filter((name) =>
-    ranking.products.has(name),
-  );
-  const [product] = ranked;
-  if (ranked.length !== 1 || product === undefined) {
-    return undefined;
-  }
-  const rank = productRank(ranking, product);
-  return rank === undefined ? undefined : { product, rank };
-}
-
-/** The ranking with each single-product capability's entry added from its product, where the ranking holds none; an entry already there is kept as it is. */
+/** The ranking with each single-product capability's entry added from its product, where the ranking holds none; an entry already there, even an override, is kept as it is. */
 export function prefillRanking(
   capabilities: readonly RankedCapability[],
   ranking: Ranking,
@@ -53,7 +36,7 @@ export function prefillRanking(
   return { products: ranking.products, capabilities: entries };
 }
 
-/** Each single-product capability whose ranking entry is missing or differs from its product's rank, at the line its charter declares it on. */
+/** Each single-product capability with no ranking entry, at the line its charter declares it on. An entry that differs from its product's rank is an override and is not a finding. */
 export function rankingCoverageFindings(
   capabilities: readonly RankedCapability[],
   ranking: Ranking,
@@ -61,30 +44,17 @@ export function rankingCoverageFindings(
   const findings: Finding[] = [];
   for (const cap of capabilities) {
     const single = singleProductRank(cap, ranking);
-    if (single === undefined) {
+    if (single === undefined || ranking.capabilities.has(cap.id)) {
       continue;
     }
     const { product, rank } = single;
     const entry = `{ "value": ${rank.value}, "timeCriticality": "${rank.timeCriticality}" }`;
-    const own = ranking.capabilities.get(cap.id);
-    if (own === undefined) {
-      findings.push({
-        file: cap.file,
-        line: cap.line,
-        message: `capability ${cap.id} serves one ranked product, ${product}, and has no entry in ${RANKING_PATH}`,
-        fix: `add "${cap.id}": ${entry} to capabilities in ${RANKING_PATH}`,
-      });
-    } else if (
-      own.value !== rank.value ||
-      own.timeCriticality !== rank.timeCriticality
-    ) {
-      findings.push({
-        file: cap.file,
-        line: cap.line,
-        message: `capability ${cap.id} serves one ranked product, ${product}, but its entry in ${RANKING_PATH} differs from that product's rank`,
-        fix: `set "${cap.id}" in capabilities of ${RANKING_PATH} to ${entry}, the product's rank`,
-      });
-    }
+    findings.push({
+      file: cap.file,
+      line: cap.line,
+      message: `capability ${cap.id} serves one ranked product, ${product}, and has no entry in ${RANKING_PATH}`,
+      fix: `add "${cap.id}": ${entry} to capabilities in ${RANKING_PATH}`,
+    });
   }
   return findings;
 }
