@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { senderFrom, withoutSender, type Sender } from "../sender/index.js";
 import { parseBrief, type DecisionBrief } from "./brief.js";
-import { renderBrief } from "./markers.js";
+import { briefTextOf, renderBrief } from "./markers.js";
 import { BRIEF_LABEL, postBrief, type BriefPorts } from "./post-brief.js";
 import { recordSupersession } from "./post-supersession.js";
 
@@ -21,6 +21,7 @@ vi.mock("./brief.js", async (importOriginal) => ({
 }));
 vi.mock("./markers.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./markers.js")>()),
+  briefTextOf: vi.fn(),
   renderBrief: vi.fn(),
 }));
 vi.mock("./post-supersession.js", () => ({
@@ -96,6 +97,10 @@ beforeEach(() => {
   vi.mocked(senderFrom).mockReturnValue(SENDER);
   vi.mocked(withoutSender).mockImplementation((body) => body);
   vi.mocked(renderBrief).mockReturnValue(RENDERED);
+  // The filed body's text is the brief's text, BODY; any other filed body keeps its own text, so it is a different brief.
+  vi.mocked(briefTextOf).mockImplementation((body) =>
+    body === FILED_BODY ? BODY : body,
+  );
   vi.mocked(recordSupersession).mockResolvedValue(undefined);
 });
 
