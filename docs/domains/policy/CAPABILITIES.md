@@ -60,17 +60,17 @@ gate-check` can only close it. The `kore app up` check reads it before anything
 is verified, staged or applied.
 
 - **Decided by**
-  [ADR 0004](../../decisions/0004-fail-closed-application-admission-gate.md#decision)
+  [ADR 0004](decisions/0004-fail-closed-application-admission-gate.md#decision)
   (accepted): "The application admission gate is platform-owned, generation-specific
   readiness state. Only bootstrap automation opens it";
-  [ADR 0054](../../decisions/0054-application-admission-gate-closed-at-foundation.md#decision)
+  [ADR 0054](decisions/0054-application-admission-gate-closed-at-foundation.md#decision)
   (accepted): "Closed first, opened only when ready"; and
   [ADR 0067](../../decisions/0067-platform-readiness-manifest-and-evidence.md#decision)
   (accepted, the catalog engine's by classification): "Closing, never opening".
 - **Flag:** none. It is older than flags, and the `kore-admission-gate` chart has
   no feature flag. The constraint ships in dryrun, so the cluster refuses nothing
   from it until promotion to deny; that promotion waits for a live run that
-  admits an application ([ADR 0054](../../decisions/0054-application-admission-gate-closed-at-foundation.md#decision)).
+  admits an application ([ADR 0054](decisions/0054-application-admission-gate-closed-at-foundation.md#decision)).
 - **Products:** Admission policy itself; the catalog engine, whose readiness
   opens it; the golden-path app kit and App release pipeline, whose workloads
   and namespaces it admits or refuses.
@@ -86,7 +86,7 @@ each family's suite runs offline in `mise run test-gatekeeper` with the pinned
 `gator`.
 
 - **Decided by**
-  [ADR 0017](../../decisions/0017-gatekeeper-policy-families-audit-first.md#decision)
+  [ADR 0017](decisions/0017-gatekeeper-policy-families-audit-first.md#decision)
   (accepted): "Every constraint is `dryrun` with the same minimal system-namespace
   exemptions", and "Suites run offline with `gator verify`".
 - **Flag:** none. It is older than flags, and the two catalog components carry no
@@ -109,15 +109,15 @@ dryrun and keeps its evidence. `kore validate` applies the same checks
 (`tools/kore/src/config/policy-promotion.ts`). The commands call no cluster.
 
 - **Decided by**
-  [ADR 0059](../../decisions/0059-identity-policy-evidence.md#decision)
+  [ADR 0059](decisions/0059-identity-policy-evidence.md#decision)
   (accepted): "A constraint leaves dryrun only through its own promotion record";
-  [ADR 0072](../../decisions/0072-constraint-promotion-procedure.md#decision)
+  [ADR 0072](decisions/0072-constraint-promotion-procedure.md#decision)
   (accepted): "One constraint is promoted from dryrun to deny, or rolled back, by
   `kore policy record|promote|rollback`".
 - **Flag:** none. It is older than flags. The commands edit repository files, and
   `kore platform up` applies the change. No committed constraint is promoted yet,
   and the opt-in live round trip (`test:live:policy`) has not run
-  ([ADR 0072](../../decisions/0072-constraint-promotion-procedure.md#consequences)).
+  ([ADR 0072](decisions/0072-constraint-promotion-procedure.md#consequences)).
 - **Products:** Admission policy itself; Evidence and activation, whose evidence a
   promotion reads; Images, Mesh and network security and Secrets, whose constraints
   the procedure moves.

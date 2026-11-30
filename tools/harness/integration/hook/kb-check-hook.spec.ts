@@ -97,7 +97,7 @@ describe("harness hook kb-check", () => {
     });
     await run(["hook", "kb-check"], h.deps);
     expect(
-      h.runner.calls.some((call) => call.args.includes("--format=%cs")),
+      h.runner.calls.some((call) => call.args.includes("--format=%x00%cs")),
     ).toBe(true);
   });
 

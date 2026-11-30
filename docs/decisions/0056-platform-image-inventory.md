@@ -11,7 +11,7 @@ Source: [`infra/plans/2-implementation.md` § Step 7](../../infra/plans/2-implem
 
 Refines: [ADR 0033](0033-platform-image-mirror.md) (seed
 exceptions must be empty before success) and
-[ADR 0054](0054-application-admission-gate-closed-at-foundation.md) (what must
+[ADR 0054](../domains/policy/decisions/0054-application-admission-gate-closed-at-foundation.md) (what must
 hold before the gate opens).
 
 ## Context

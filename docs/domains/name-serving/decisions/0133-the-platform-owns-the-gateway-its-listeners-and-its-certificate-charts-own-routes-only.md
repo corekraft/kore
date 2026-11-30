@@ -9,7 +9,7 @@ last-verified: 2026-11-19
 
 Source: [`infra/plans/15-next-horizon.md` § Step 5](../../../../infra/plans/15-next-horizon.md#step-5-platform-argo-cd-delivery-from-git)
 
-Refines: [ADR 0085](../../../decisions/0085-k3d-gateway-answers-through-a-node-port.md).
+Refines: [ADR 0085](../../local-environment/decisions/0085-k3d-gateway-answers-through-a-node-port.md).
 
 ## Context
 
@@ -20,7 +20,7 @@ puts behind `*.platform.<domain>`. The shared Gateway needs one owner for its
 listeners and its certificate, and the service charts need to attach routes to
 it without creating a Gateway each.
 
-[ADR 0085](../../../decisions/0085-k3d-gateway-answers-through-a-node-port.md) fixes the Gateway's
+[ADR 0085](../../local-environment/decisions/0085-k3d-gateway-answers-through-a-node-port.md) fixes the Gateway's
 Service port and node port in the platform chart's overlay, and the platform
 chart already owns the Gateway resource. Nothing yet says who owns the listeners
 added to it or its wildcard certificate.

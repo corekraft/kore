@@ -80,9 +80,9 @@ and is not part of Next.
   2. Retry once with agent panes paused, recording the pause and any limit
      change on the ticket.
   3. Only after that second breach, open the revisit of
-     [ADR 0111](../../docs/decisions/0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md),
+     [ADR 0111](../../docs/domains/portal/decisions/0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md),
      [ADR 0113](../../docs/decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md) and
-     [ADR 0043](../../docs/decisions/0043-platform-configuration-through-argo-cd.md),
+     [ADR 0043](../../docs/domains/portal/decisions/0043-platform-configuration-through-argo-cd.md),
      which stay `proposed` meanwhile. A cloud runner is a separate decision.
      This replaces the 2026-11-14 threshold, which was set from the plan 2
      baseline; the revisit list is the three Next ADRs above.
@@ -123,17 +123,17 @@ changes no cluster resource.
 
 - [x] **Split ADR 0041 first.** Write a new ADR through write-adr for the Next
       part of
-      [ADR 0041](../../docs/decisions/0041-backstage-and-argo-cd-per-tenant.md),
+      [ADR 0041](../../docs/domains/portal/decisions/0041-backstage-and-argo-cd-per-tenant.md),
       and have ADR 0041 keep the rest, as #609 did for 0040 and 0051. Nothing in
       0041 belongs to Now. The Next part is
-      [ADR 0111](../../docs/decisions/0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md);
+      [ADR 0111](../../docs/domains/portal/decisions/0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md);
       0041 keeps the Then part.
 - [x] **Check the footprint** (estimate recorded, measured baseline recorded
       in [plan 2](2-implementation.md)). Weigh each component-adding ADR against the
       recorded Now baseline (#614): the platform Keycloak of
       [ADR 0113](../../docs/decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md), the
       platform Backstage of ADR 0111, and the platform Argo CD of
-      [ADR 0043](../../docs/decisions/0043-platform-configuration-through-argo-cd.md).
+      [ADR 0043](../../docs/domains/portal/decisions/0043-platform-configuration-through-argo-cd.md).
       Record the result in this plan. A breach is revisited while the ADR is
       still `proposed`.
 
@@ -143,7 +143,7 @@ changes no cluster resource.
         exists yet for the platform Keycloak
         ([ADR 0113](../../docs/decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md)), the
         platform Backstage or Argo CD
-        ([ADR 0111](../../docs/decisions/0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md)),
+        ([ADR 0111](../../docs/domains/portal/decisions/0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md)),
         so their requests and limits are unknown. A Keycloak figure of 1 to
         1.25 GiB is an unverified assumption.
       - **The Now components' declared requests** total 470m CPU and 1184Mi:
@@ -188,7 +188,7 @@ dark launched. With the flag off the render adds nothing to a cluster.
 
 - [x] Define `Organization` and `Service` as Crossplane platform APIs for the
       platform organization only, following the PostgreSQL API's layout
-      ([ADR 0008](../../docs/decisions/0008-crossplane-postgresql-platform-api.md)).
+      ([ADR 0008](../../docs/domains/data-services/decisions/0008-crossplane-postgresql-platform-api.md)).
 - [x] Compose a namespace per service environment with tenant and organization
       labels
       ([ADR 0037](../../docs/domains/suborgs/decisions/0037-tenant-isolation-by-namespace.md),
@@ -261,7 +261,7 @@ owners.
 - [x] Install the platform organization's Argo CD in the core phase, and hand
       the configuration-phase releases except the image policy to it as Helm
       charts from the platform OCI registry
-      ([ADR 0043](../../docs/decisions/0043-platform-configuration-through-argo-cd.md)).
+      ([ADR 0043](../../docs/domains/portal/decisions/0043-platform-configuration-through-argo-cd.md)).
 - [x] Gate application admission on its health, failing closed and naming the
       cause.
 - [x] Deliver the golden-path BFF and static frontend from git by digest with

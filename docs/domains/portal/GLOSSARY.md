@@ -16,39 +16,17 @@ also mean other things elsewhere, and each is read in this domain's sense:
 _application_ (an Argo CD Application here, not an app record) and _operator_
 (a platform operator here, not a Kubernetes operator).
 
-**Operator portal**:
-The platform organization's Backstage, which its operators sign in to and read
-through: the services, their Argo CD view and the clusters, as the operator.
-_Avoid_: Developer portal, dashboard, console
-
-**Platform organization**:
-The organization the platform runs for itself. Its Backstage and Argo CD live in
-it, apart from the tenant organizations' services (ADR 0111).
-_Avoid_: Platform tenant, root tenant
-
 **Platform operator**:
 A person in the `platform-operators` Keycloak group. They may ask the operator
 portal for the Argo CD view and may change the platform Argo CD (ADRs 0043 and
 0180). The word means this here, not a Kubernetes operator.
 _Avoid_: Admin, tenant admin, operator (alone)
 
-**Backstage**:
-The developer and operator portal the platform runs, with the Kubernetes plugin
-that reads the clusters and the Argo CD view. This domain runs it; each service's
-entry in its catalog is a **Catalog entity**.
-_Avoid_: Portal UI, service catalog app
-
 **Catalog entity**:
 A Backstage component for one delivered **Service**, found by its label
 `app.kubernetes.io/part-of=<service>` (ADR 0180). It is Backstage's record, not
 the **App record**.
 _Avoid_: Service record, catalog item
-
-**Argo CD**:
-The GitOps controller that syncs an Application's chart into its namespace. The
-platform runs one for the platform organization, installed in the core phase
-(ADR 0043).
-_Avoid_: Flux, deployer, pipeline
 
 **Argo CD Application**:
 The Argo CD object that binds one release to its chart digest and namespace. `kore`
@@ -115,6 +93,9 @@ _Avoid_: Platform config (alone), base config
 ## Terms this domain shares
 
 The shared terms are linked from the [context map](../context-map.md#shared-terms);
-this domain uses them in their shared sense. See the root glossary's
+this domain uses them in their shared sense. Four terms this domain defines are
+used the same way by other domains, so the [context map](../context-map.md#shared-domain-terms)
+defines them once: **Operator portal**, **Platform organization**, **Backstage**
+and **Argo CD**. See the root glossary's
 [app model](../../../GLOSSARY.md#app-model) for **Service** and
 [flags and production](../../../GLOSSARY.md#flags-and-production) for the flag terms.

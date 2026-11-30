@@ -11,7 +11,7 @@ last-verified: 2026-11-19
 
 Source: [`infra/plans/15-next-horizon.md` § Step 1](../../../../infra/plans/15-next-horizon.md#step-1-accept-the-next-adrs), under [GitHub issue #1356](https://github.com/corekraft/kore/issues/1356) (ticket #1368).
 
-Refines: [ADR 0043](../../../decisions/0043-platform-configuration-through-argo-cd.md) (a main chart lock may feed a local proof), [ADR 0044](../../../decisions/0044-managed-platform-images-from-the-mirror.md) (where the lock comes from, and how long it is kept), [ADR 0028](../../../decisions/0028-image-trust-authority.md) (a second signing identity, local only, and a per-job gate), [ADR 0077](../../../decisions/0077-live-proof-gates-activation-not-merge.md) (only the release chart lock counts for activation, with digests compared).
+Refines: [ADR 0043](../../portal/decisions/0043-platform-configuration-through-argo-cd.md) (a main chart lock may feed a local proof), [ADR 0044](../../../decisions/0044-managed-platform-images-from-the-mirror.md) (where the lock comes from, and how long it is kept), [ADR 0028](../../../decisions/0028-image-trust-authority.md) (a second signing identity, local only, and a per-job gate), [ADR 0077](../../../decisions/0077-live-proof-gates-activation-not-merge.md) (only the release chart lock counts for activation, with digests compared).
 
 ## Context
 

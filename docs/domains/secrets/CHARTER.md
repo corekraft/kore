@@ -67,7 +67,7 @@ Decided by accepted ADRs and working in local, each with its capability id:
 - **The plaintext audit** (`plaintext-secret-audit`). `KoreSecrets` flags a
   literal value in a credential-named environment variable and an Opaque
   Secret no `ExternalSecret` owns, in `dryrun`
-  ([ADR 0017](../../decisions/0017-gatekeeper-policy-families-audit-first.md#decision)).
+  ([ADR 0017](../policy/decisions/0017-gatekeeper-policy-families-audit-first.md#decision)).
 - **One owner for the token source** (`token-source-one-owner`). The reference
   API token source is created once and never overwritten by another checkout;
   only `kore secrets sync --rotate --yes` replaces it
@@ -233,7 +233,7 @@ items.
 - **The guard starts in audit.** `KoreSecrets` ships `dryrun` and reaches
   `deny` only through the promotion procedure
   ([AGENTS.md](../../../AGENTS.md#platform), Audit before enforce;
-  [ADR 0017](../../decisions/0017-gatekeeper-policy-families-audit-first.md#decision)).
+  [ADR 0017](../policy/decisions/0017-gatekeeper-policy-families-audit-first.md#decision)).
 - **Upstream tools do the work.** `sops`, `kubectl` and External Secrets
   Operator decrypt, apply and materialise, through the one injectable runner;
   kore streams between them

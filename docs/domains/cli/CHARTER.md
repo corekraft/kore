@@ -177,7 +177,7 @@ the decision that records them. Each is listed in
 - **Local environment** owns `kore local` and the host locks and lease
   (`runtime/host-*`); a cluster shared by worktrees shares this domain's
   environment lock
-  ([ADR 0094](../../decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md#decision)).
+  ([ADR 0094](../local-environment/decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md#decision)).
   It also owns the rules behind doctor's k3d tool and k3d-cluster checks; this
   domain only reports them read-only, each with its fix. It is the one product
   that names `cli` in Who asks whom.

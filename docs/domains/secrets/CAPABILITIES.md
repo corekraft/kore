@@ -134,7 +134,7 @@ certificates and the registry's credentials. It is `dryrun`, so it reports
 violations and admits everything. Its suite runs offline with `gator verify`.
 
 - **Decided by**
-  [ADR 0017](../../decisions/0017-gatekeeper-policy-families-audit-first.md#decision)
+  [ADR 0017](../policy/decisions/0017-gatekeeper-policy-families-audit-first.md#decision)
   (accepted, Admission policy's), which adds `KoreSecrets`, and
   [ADR 0009](decisions/0009-encrypted-secrets-through-external-secrets.md#decision),
   the rule it audits.

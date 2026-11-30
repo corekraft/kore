@@ -10,7 +10,7 @@ last-verified: 2026-11-12
 
 Minikube makes the development machine lag badly. This plan moves the local
 environment to k3d
-([ADR 0076](../../docs/decisions/0076-k3d-replaces-minikube.md)) and removes
+([ADR 0076](../../docs/domains/local-environment/decisions/0076-k3d-replaces-minikube.md)) and removes
 the parts that existed only because of Minikube. It can run in parallel with
 plan 8.
 
@@ -80,7 +80,7 @@ plan 8.
 - [x] Route Gateway traffic through the k3d load balancer.
       Progress: the overlay publishes the Gateway Service as a NodePort the
       load balancer maps from host 8443, and `platform up` starts no tunnel on
-      k3d (#146, [ADR 0085](../../docs/decisions/0085-k3d-gateway-answers-through-a-node-port.md));
+      k3d (#146, [ADR 0085](../../docs/domains/local-environment/decisions/0085-k3d-gateway-answers-through-a-node-port.md));
       #149 proved it live: the Gateway answered after a stop/start with no
       tunnel process.
 - [x] Mark ADR 0060 superseded by ADR 0076.

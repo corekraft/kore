@@ -223,7 +223,7 @@ importOriginal()), fn: vi.fn() }))`.
   memory only, so the runner needs no stored credential; the job summary records
   duration and peak memory. Its run conclusion is the status on main. It runs on the hosted `ubuntu-latest` runner and needs GNU
   `timeout` (`gtimeout` from coreutils on macOS); a self-hosted runner is the
-  fallback ([ADR 0093](../decisions/0093-the-nightly-live-proof-runs-on-a-hosted-linux-runner-under-bounded-timeouts.md)).
+  fallback ([ADR 0093](../domains/local-environment/decisions/0093-the-nightly-live-proof-runs-on-a-hosted-linux-runner-under-bounded-timeouts.md)).
   `ProcessRunner` kills a command past its timeout (helm mutations get twice
   their timeout plus a margin) and names it; kubectl reads carry
   `--request-timeout`.
