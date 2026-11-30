@@ -5,8 +5,9 @@ import {
   HC_ORDINARY,
   HC_REFUSED,
 } from "./guard-corpus-hc.js";
+import { READ_ONLY_ROLES } from "./guard-roles.js";
 
-const NO_TERMINAL = ["reader", "principles-review", "judgment", "judge"];
+const NO_TERMINAL = ["judge"];
 
 describe("hc corpus data", () => {
   it.each(NO_TERMINAL)(
@@ -36,13 +37,16 @@ describe("hc corpus data", () => {
     });
   });
 
-  it("refuses a claude launch in hc's form for the read-only roles under role-read-only, not under the launch rule", () => {
-    expect(HC_REFUSED).toContainEqual({
-      role: "reader",
-      tool: "Bash",
-      input: "hc run --bg -- claude --agent reader brief",
-      rule: "role-read-only",
-    });
+  it("holds no role-read-only refusal for a read-only role: its role definition bounds it (#2763 b)", () => {
+    expect(
+      HC_REFUSED.filter(
+        (c) =>
+          c.rule === "role-read-only" && READ_ONLY_ROLES.includes(c.role ?? ""),
+      ),
+    ).toEqual([]);
+  });
+
+  it("never refuses a claude launch in hc's form under the launch rule, which audits it instead", () => {
     expect(HC_REFUSED.some((c) => c.rule === "bare-agent-start-hc")).toBe(
       false,
     );
