@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   DecisionError,
+  decisionTwoWayCheckOn,
   postVerdict,
   recordVerdictRoute,
   type VerdictPorts,
@@ -18,6 +19,7 @@ vi.mock("../decision/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../decision/index.js")>()),
   postVerdict: vi.fn(),
   recordVerdictRoute: vi.fn(),
+  decisionTwoWayCheckOn: vi.fn(),
 }));
 vi.mock("../idea/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../idea/index.js")>()),
@@ -114,6 +116,7 @@ beforeEach(() => {
     digest: DIGEST,
   });
   vi.mocked(recordVerdictRoute).mockResolvedValue(undefined);
+  vi.mocked(decisionTwoWayCheckOn).mockResolvedValue(false);
 });
 
 describe("decision post verdict: the operand and --issue", () => {
@@ -159,7 +162,7 @@ describe("decision post verdict: what it hands postVerdict", () => {
         recordRoute: expect.any(Function),
       },
       TEXT,
-      { issue: 2241, outsideProduct: true },
+      { issue: 2241, outsideProduct: true, twoWayCheck: false },
     );
   });
 
@@ -171,6 +174,7 @@ describe("decision post verdict: what it hands postVerdict", () => {
     expect(postVerdict).toHaveBeenCalledWith(expect.any(Object), TEXT, {
       issue: 2241,
       outsideProduct: false,
+      twoWayCheck: false,
     });
   });
 });

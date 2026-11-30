@@ -7,6 +7,7 @@ import {
   type Writer,
 } from "./markers.js";
 import {
+  postedVerdictOf,
   resumeCommand,
   type PostedVerdict,
   type VerdictPorts,
@@ -47,7 +48,7 @@ export async function postOrResume(
       renderVerdict(sender, writer, verdict),
     );
     await recordVerdict(ports, event, url);
-    return posted(event, url, false);
+    return postedVerdictOf(event, verdict.digest, url, false);
   }
   if (!sameVerdict(onIssue.verdict, verdict)) {
     throw new DecisionError(
@@ -64,7 +65,7 @@ export async function postOrResume(
   ) {
     await recordVerdict(ports, event, onIssue.url);
   }
-  return posted(event, onIssue.url, true);
+  return postedVerdictOf(event, verdict.digest, onIssue.url, true);
 }
 
 /** The verdict a comment on the brief issue carries when it is this session's, for this digest, on this brief. */
@@ -125,21 +126,4 @@ async function recordVerdict(
       `The verdict was posted at ${url}, but its event was not recorded: ${recorded.message} Rerun ${resumeCommand(event.number)} with the same verdict on stdin: it posts nothing and records only the missing event.`,
     );
   }
-}
-
-function posted(
-  event: VerdictRecord,
-  url: string,
-  reused: boolean,
-): PostedVerdict {
-  return {
-    number: event.number,
-    url,
-    door: event.door,
-    escalates: event.escalates,
-    outsideProduct: event.outsideProduct,
-    reused,
-    session: event.session,
-    digest: event.digest,
-  };
 }

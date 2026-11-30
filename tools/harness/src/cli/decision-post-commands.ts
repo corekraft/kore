@@ -3,6 +3,7 @@
 // The ledger opens before anything is filed, so a missing ledger files nothing.
 import {
   DecisionError,
+  decisionTwoWayCheckOn,
   postBrief,
   postVerdict,
   recordVerdictRoute,
@@ -10,6 +11,7 @@ import {
   type RoutePorts,
   type VerdictPorts,
 } from "../decision/index.js";
+import { FlagError } from "../flag/index.js";
 import { IdeaError, numberedIssue } from "../idea/index.js";
 import type { Ledger } from "../ledger/index.js";
 import type { Command, CommandContext } from "../runtime/index.js";
@@ -207,19 +209,25 @@ async function postOneVerdict(context: CommandContext) {
     if ("error" in opened) {
       return fail(context, opened.error, FAILED);
     }
-    const links = verdictPorts(context, await deps.root(), opened.ledger);
+    const root = await deps.root();
+    // With decision-two-way-check off the post is main's: no route is checked and no comment is read (#2254).
+    const twoWayCheck = await decisionTwoWayCheckOn(deps.fs, root);
+    const links = verdictPorts(context, root, opened.ledger);
     const posted = await postVerdict(links, await deps.stdin(), {
       issue: Number(issue),
       outsideProduct: options["outside-product"] === true,
+      twoWayCheck,
     });
-    // The route is checked once the verdict is on record, so the check reads it back from the issue.
-    await recordVerdictRoute(links, {
-      issue: posted.number,
-      url: posted.url,
-      door: posted.door,
-      session: posted.session,
-      digest: posted.digest,
-    });
+    if (twoWayCheck) {
+      // The route is checked once the verdict is on record, so the check reads it back from the issue.
+      await recordVerdictRoute(links, {
+        issue: posted.number,
+        url: posted.url,
+        door: posted.door,
+        session: posted.session,
+        digest: posted.digest,
+      });
+    }
     if (json) {
       deps.stdout(
         `${JSON.stringify({ number: posted.number, url: posted.url })}\n`,
@@ -233,7 +241,11 @@ async function postOneVerdict(context: CommandContext) {
     }
     return 0;
   } catch (error) {
-    if (error instanceof DecisionError || error instanceof IdeaError) {
+    if (
+      error instanceof DecisionError ||
+      error instanceof IdeaError ||
+      error instanceof FlagError
+    ) {
       return fail(context, error.message, FAILED);
     }
     throw error;

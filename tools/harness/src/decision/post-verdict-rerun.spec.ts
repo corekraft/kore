@@ -63,7 +63,7 @@ const INPUT: VerdictInput = {
   counterArgument: "The flag still ships the dead path.",
   escalates: false,
 };
-const OPTIONS = { issue: 2241, outsideProduct: false };
+const OPTIONS = { issue: 2241, outsideProduct: false, twoWayCheck: true };
 const PRIOR_URL =
   "https://github.com/corekraft/kore/issues/2241#issuecomment-2";
 const TESTS: DoorTests = {

@@ -67,7 +67,8 @@ const INPUT: VerdictInput = {
   counterArgument: "The flag still ships the dead path.",
   escalates: false,
 };
-const OPTIONS = { issue: 2241, outsideProduct: false };
+const OPTIONS = { issue: 2241, outsideProduct: false, twoWayCheck: true };
+const OUTSIDE = { ...OPTIONS, outsideProduct: true };
 function portsFor(env: Readonly<Record<string, string | undefined>> = ENV) {
   const brief = vi.fn<VerdictPorts["brief"]>(() => Promise.resolve(BRIEF_BODY));
   const comment = vi.fn<VerdictPorts["comment"]>(() =>
@@ -147,7 +148,7 @@ describe("postVerdict: a valid verdict is posted and recorded", () => {
   it("records decision.verdict with the door, escalation, outside-product flag and the challenger's writer", async () => {
     const { ports, record } = portsFor();
 
-    await postVerdict(ports, STDIN, { issue: 2241, outsideProduct: true });
+    await postVerdict(ports, STDIN, OUTSIDE);
 
     expect(record).toHaveBeenCalledWith({
       number: 2241,
@@ -164,7 +165,7 @@ describe("postVerdict: a valid verdict is posted and recorded", () => {
   it("records --outside-product on the verdict when it is given, and false when it is not", async () => {
     const { ports } = portsFor();
 
-    await postVerdict(ports, STDIN, { issue: 2241, outsideProduct: true });
+    await postVerdict(ports, STDIN, OUTSIDE);
 
     expect(renderVerdict).toHaveBeenCalledWith(
       SENDER,

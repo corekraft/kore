@@ -27,6 +27,7 @@ import type {
   VerdictPorts,
   VerdictRecord,
 } from "./verdict-ports.js";
+import { postOnce } from "./verdict-once.js";
 import { postOrResume } from "./verdict-rerun.js";
 import { parseVerdictInput } from "./verdict-input.js";
 
@@ -183,6 +184,11 @@ export interface VerdictOptions {
   readonly issue: number;
   /** Whether the challenger was outside the product (`--outside-product`). */
   readonly outsideProduct: boolean;
+  /**
+   * Whether decision-two-way-check is on. On, the post is resumable and names the brief digest it was given on;
+   * off, the verdict is posted and recorded as main posts it, with no read of the issue's comments and no resume.
+   */
+  readonly twoWayCheck: boolean;
 }
 
 /**
@@ -222,8 +228,9 @@ function challengerOf(env: VerdictPorts["env"]): {
  * read for its writer marker. Refused with nothing posted or recorded when the verdict is not one, the
  * brief carries no writer marker, the verdict's model equals the brief's, the verdict comes from the
  * brief author's session, the sender is not a challenger, or the body carries guardrail approval syntax.
- * When the comment is posted but its event is not recorded, the refusal gives its URL and the command that resumes
- * it. Posting the same verdict again finds it on the issue and records only the missing event, so nothing is posted twice.
+ * With decision-two-way-check on, when the comment is posted but its event is not recorded, the refusal gives its URL
+ * and the command that resumes it; posting the same verdict again finds it on the issue and records only the missing
+ * event, so nothing is posted twice. With it off, the post is main's: one comment, one record, and no resume.
  */
 export async function postVerdict(
   ports: VerdictPorts,
@@ -238,7 +245,7 @@ export async function postVerdict(
     throw new DecisionError(APPROVAL_REFUSAL);
   }
   const { input } = parsed;
-  const { issue, outsideProduct } = options;
+  const { issue, outsideProduct, twoWayCheck } = options;
   const { sender, writer } = challengerOf(ports.env);
   const briefBody = await ports.brief(issue);
   const author = parseWriterMarker(briefBody);
@@ -277,7 +284,14 @@ export async function postVerdict(
     role: writer.role,
     session: writer.session,
     writerModel: writer.model,
-    digest,
   };
-  return postOrResume(ports, { sender, writer, verdict, event });
+  if (!twoWayCheck) {
+    return postOnce(ports, { sender, writer, verdict, event });
+  }
+  return postOrResume(ports, {
+    sender,
+    writer,
+    verdict,
+    event: { ...event, digest },
+  });
 }

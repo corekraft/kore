@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   DecisionError,
+  decisionTwoWayCheckOn,
   postVerdict,
   recordVerdictRoute,
 } from "../decision/index.js";
@@ -19,6 +20,7 @@ vi.mock("../decision/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../decision/index.js")>()),
   postVerdict: vi.fn(),
   recordVerdictRoute: vi.fn(),
+  decisionTwoWayCheckOn: vi.fn(),
 }));
 vi.mock("../idea/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../idea/index.js")>()),
@@ -250,6 +252,10 @@ describe("routePorts: decision.route-checked through the ledger", () => {
 });
 
 describe("decision post verdict: the route is checked after the post", () => {
+  beforeEach(() => {
+    vi.mocked(decisionTwoWayCheckOn).mockResolvedValue(true);
+  });
+
   it("checks the route once the verdict has posted, for the issue and URL it posted", async () => {
     const { ctx } = contextFor(runnerReplying());
 

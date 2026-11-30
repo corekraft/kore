@@ -41,6 +41,18 @@ describe("the decision post help record", () => {
     }
   });
 
+  it("says the route check and its resume run only with decision-two-way-check on, and that off the verdict posts as on main", () => {
+    expect(postHelp.purpose).toContain(
+      "With decision-two-way-check on, a verdict then has its brief's route checked",
+    );
+    expect(postHelp.purpose).toContain(
+      "With decision-two-way-check off, which is the default, a verdict is posted and recorded as it is on main: no route is checked and nothing is resumed.",
+    );
+    expect(postHelp.effects.detail).toContain(
+      "with decision-two-way-check on, it also appends one decision.route-checked event",
+    );
+  });
+
   it("says it mutates GitHub and the ledger, and that the ledger is append-only", () => {
     expect(postHelp.effects.kind).toBe("mutates");
     expect(postHelp.effects.detail).toContain("shape:decision");

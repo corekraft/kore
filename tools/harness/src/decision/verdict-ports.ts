@@ -39,7 +39,10 @@ export interface VerdictPorts {
   readonly comment: (issue: number, body: string) => Promise<string>;
   /** Whether the ledger already holds the event of this kind for this issue, session and digest. */
   readonly recorded: RecordedPort;
-  /** Records decision.verdict: the door, the escalation and outside-product flags, and the challenger's role, session, model and brief digest. */
+  /**
+   * Records decision.verdict: the door, the escalation and outside-product flags, and the challenger's role,
+   * session and model. The brief digest is named only with decision-two-way-check on, which is what a rerun finds it by.
+   */
   readonly record: (event: {
     number: number;
     door: VerdictDoor;
@@ -48,7 +51,7 @@ export interface VerdictPorts {
     role: string;
     session: string;
     writerModel: string;
-    digest: string;
+    digest?: string;
   }) => Promise<{ ok: true } | { ok: false; message: string }>;
 }
 
@@ -67,4 +70,23 @@ export interface PostedVerdict {
   /** The challenger's session and the brief digest the verdict was given on: a rerun finds the verdict by them. */
   readonly session: string;
   readonly digest: string;
+}
+
+/** The verdict a post returns, from the event it recorded, the brief digest it was given on, and the comment's URL. */
+export function postedVerdictOf(
+  event: VerdictRecord,
+  digest: string,
+  url: string,
+  reused: boolean,
+): PostedVerdict {
+  return {
+    number: event.number,
+    url,
+    door: event.door,
+    escalates: event.escalates,
+    outsideProduct: event.outsideProduct,
+    reused,
+    session: event.session,
+    digest,
+  };
 }
