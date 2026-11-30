@@ -6,9 +6,6 @@ import { SEND_BACK_CATEGORIES } from "../ledger/index.js";
 const ROOT = join(import.meta.dirname, "../../../..");
 const read = (path: string) => readFileSync(join(ROOT, path), "utf8");
 
-const ADR_0097 =
-  "0097-an-outcome-issue-closes-on-recorded-proof-not-on-merge.md";
-
 /** The local-check rule that writer.md alone owns, pointing at AGENTS.md (Changes). */
 const LOCAL_CHECKS_SENTENCE =
   "Locally run only the related tests and typecheck; the full suites run in CI `check` (AGENTS.md, Changes).";
@@ -36,7 +33,7 @@ describe("the pull request template", () => {
 
   it("asks for Refs by default and cites ADR 0097 for when Closes applies", () => {
     expect(template).toContain("Refs #<number>");
-    expect(template).toContain(ADR_0097);
+    expect(template).toContain("ADR 0097");
   });
 
   it("keeps the Safety pattern and Idea lines the precheck parses", () => {

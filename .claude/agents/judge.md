@@ -25,4 +25,4 @@ Your shell runs only the reads below. A command outside them is refused, so reac
 
 ## Merges without asking the owner
 
-Which safety patterns merge without asking the owner, and the checks they need, is decided by `judge merge` ([ADR 0099](../../docs/domains/factory/decisions/0099-the-judge-precheck-treats-developer-tooling-as-no-behaviour-change.md)); it refuses the rest. Two rules it does not enforce: a cluster-facing `no-behaviour-change` still waits for its live run, which is the owner's; activation needs a recorded outcome first and then goes to the owner.
+Which safety patterns merge without asking the owner, and the checks they need, is decided by `judge merge` (ADR 0099); it refuses the rest. Two rules it does not enforce: a cluster-facing `no-behaviour-change` still waits for its live run, which is the owner's; activation needs a recorded outcome first and then goes to the owner.
