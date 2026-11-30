@@ -11,12 +11,13 @@ export const domainGuides: Record<DomainName, DomainGuide> = {
   plan: {
     purpose:
       "Reads and edits the plan files under infra/plans: the active plan, its open items and its single Next: line. It also checks a feature's work graph (ADR 0192) before its issues are filed.",
-    flow: "Run plan active to list the plans, plan next to set the Next: line, plan next --clear to remove it, plan tick to tick an open item, and plan graph-check <parent> to check a feature's work graph, or plan graph-check --from <file> to check a draft before anything is filed. Run plan ranking-ask --ranking <file> to post the product ranking to the owner's inbox (#1923) for an approve; it never defaults on silence. Run plan ranking-record --ranking <file> to write the ranking file from the owner's untagged reply to that item; silence, a tagged reply or an agent's reply writes nothing.",
+    flow: "Run plan active to list the plans, plan next to set the Next: line, plan next --clear to remove it, plan tick to tick an open item, and plan graph-check <parent> to check a feature's work graph, or plan graph-check --from <file> to check a draft before anything is filed. Run plan ranking-ask --ranking <file> to post the product ranking to the owner's inbox (#1923) for an approve; it never defaults on silence. Run plan ranking-record --ranking <file> to write the ranking file from the owner's untagged reply to that item; silence, a tagged reply or an agent's reply writes nothing. Run plan resume --issue <n> with write or read as its operand: write takes the resume state of parked work on stdin and keeps it as the one Resume comment on the issue, checked against main; read prints that comment and reports re-check needed when main has moved on from it (#2231).",
     seeAlso: [
       "plan active",
       "plan graph-check",
       "plan ranking-ask",
       "plan ranking-record",
+      "plan resume",
     ],
   },
   adr: {

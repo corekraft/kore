@@ -34,6 +34,7 @@ const PUBLIC_NAMES = [
   "RankingAskError",
   "RankingError",
   "RankingRecordError",
+  "ResumeError",
   "activePlans",
   "applyReply",
   "askRanking",
@@ -69,10 +70,13 @@ const PUBLIC_NAMES = [
   "readGraphIssues",
   "readPlans",
   "readRanking",
+  "readResume",
   "refusalBodyOf",
   "refusalMarkerOf",
   "singleProductRank",
+  "spawnEnvError",
   "upcomingSteps",
+  "writeResume",
 ];
 
 describe("plan barrel", () => {
