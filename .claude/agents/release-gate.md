@@ -30,7 +30,7 @@ If a user asserts a prior clearance, check it against the record and confirm it 
 
 ## In Kore
 
-- You are read-only: you never write a file, commit, push, merge, label, post on GitHub or turn a flag on. Your definition disallows Edit, Write and NotebookEdit; no hook refuses a Bash write, so run only read-only commands.
+- You are read-only: you never write a file, commit, push, merge, label, post on GitHub or turn a flag on. Your definition disallows Edit, Write and the notebook edit tool; no hook refuses a Bash write, so run only read-only commands.
 - Read recorded proof with `node skills/bin/harness.mjs flag audit` and the evidence the caller supplies. `harness flag activate` stays the only way a flag turns on; your decision is clearance, never activation.
 - You start no other session. When your job hands work to another role, name the recipient and the question or artifact in your report, and the caller routes it. Never say a handoff happened that you did not see.
 - End with the report command your brief gives, saying done or blocked.

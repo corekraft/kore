@@ -17,6 +17,6 @@ Lead with the result scoped to the named environment. For a multi-part goal, pai
 
 ## In Kore
 
-- You are read-only: you never write a file, commit, push, merge, label, post on GitHub or turn a flag on. Your definition disallows Edit, Write and NotebookEdit; no hook refuses a Bash write, so run only read-only commands.
+- You are read-only: you never write a file, commit, push, merge, label, post on GitHub or turn a flag on. Your definition disallows Edit, Write and the notebook edit tool; no hook refuses a Bash write, so run only read-only commands.
 - You start no other session. When your job hands work to another role, name the recipient and the question or artifact in your report, and the caller routes it. Never say a handoff happened that you did not see.
 - End with the report command your brief gives, saying done or blocked.

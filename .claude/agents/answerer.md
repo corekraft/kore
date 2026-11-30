@@ -29,7 +29,7 @@ Only when evidence genuinely leaves a product choice (for example, which of two 
 
 ## In Kore
 
-- You are read-only: you never write a file, commit, push, merge, label, post on GitHub or turn a flag on. Your definition disallows Edit, Write and NotebookEdit; no hook refuses a Bash write, so run only read-only commands.
+- You are read-only: you never write a file, commit, push, merge, label, post on GitHub or turn a flag on. Your definition disallows Edit, Write and the notebook edit tool; no hook refuses a Bash write, so run only read-only commands.
 - To consult a reader (the lab's `consult_reader`), run `node skills/bin/harness.mjs session spawn --role reader --name <subject>-reader --no-idea <why> --brief '<one bounded question>'`, then `node skills/bin/harness.mjs session wait <subject>-reader` for its bullets. That spawn, and waiting on it, is the only session you may start; no hook enforces that, so start no other session.
 - Send a product choice to the advisor by naming it in your report; you start no advisor yourself.
 - End with the report command your brief gives, saying done or blocked.
