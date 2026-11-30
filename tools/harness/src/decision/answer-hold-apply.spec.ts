@@ -285,6 +285,40 @@ describe("editLabels names what failed and the next step", () => {
     );
     expect(run).toHaveBeenCalledTimes(2);
   });
+});
+
+describe("editLabels names the rerun its caller gives", () => {
+  it("a failed label list names the rerun its caller gives, so harness decision default is named when it hands a decision over", async () => {
+    const { runner } = runnerWith(failed("boom"));
+
+    expect(
+      await editLabels(
+        runner,
+        { repo: REPO, cwd: CWD, rerun: "`harness decision default`" },
+        DECISION,
+        [PAUSED_DECISION_LABEL],
+        [],
+      ),
+    ).toBe(
+      "gh label list failed for corekraft/kore: boom. Check `gh auth status`, then rerun `harness decision default`: nothing was labelled.",
+    );
+  });
+
+  it("a failed issue edit names the rerun its caller gives, and the rerun still adds nothing twice", async () => {
+    const { runner } = runnerWith(failed("rate limited"));
+
+    expect(
+      await editLabels(
+        runner,
+        { repo: REPO, cwd: CWD, rerun: "`harness decision default`" },
+        DECISION,
+        [],
+        [PAUSED_DECISION_LABEL],
+      ),
+    ).toBe(
+      "gh issue edit failed for #2300: rate limited. Check `gh auth status`, then rerun `harness decision default`: it posts nothing twice and finishes the label edit.",
+    );
+  });
 
   it("a failed issue edit names the issue and the rerun, which adds nothing twice", async () => {
     const { runner } = runnerWith(failed("nope"));

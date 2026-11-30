@@ -39,11 +39,17 @@ function namesOf(stdout: string): Set<string> | undefined {
   );
 }
 
+/** Where editLabels runs: the answer's target, and the rerun its failure messages name (the answer's when none is given). */
+export interface LabelTarget extends AnswerTarget {
+  readonly rerun?: string;
+}
+
 /** Creates each label the repository lacks, with its description and colour; a label it has is left as it is. */
 async function createMissing(
   runner: Runner,
   target: AnswerTarget,
   labels: readonly DecisionLabel[],
+  rerun: string,
 ): Promise<string | undefined> {
   if (labels.length === 0) {
     return undefined;
@@ -63,11 +69,11 @@ async function createMissing(
     { cwd: target.cwd },
   );
   if (listed.code !== 0) {
-    return `gh label list failed for ${target.repo}: ${listed.stderr.trim()}. Check \`gh auth status\`, then rerun the answer: nothing was labelled.`;
+    return `gh label list failed for ${target.repo}: ${listed.stderr.trim()}. Check \`gh auth status\`, then rerun ${rerun}: nothing was labelled.`;
   }
   const existing = namesOf(listed.stdout);
   if (existing === undefined) {
-    return `gh label list printed no JSON for ${target.repo}. Rerun the answer: nothing was labelled.`;
+    return `gh label list printed no JSON for ${target.repo}. Rerun ${rerun}: nothing was labelled.`;
   }
   for (const name of labels) {
     if (existing.has(name)) {
@@ -93,7 +99,7 @@ async function createMissing(
       if (ALREADY_EXISTS.test(created.stderr)) {
         continue;
       }
-      return `gh label create failed for ${name}: ${created.stderr.trim()}. Check \`gh auth status\`, then rerun the answer: it creates only the labels still missing.`;
+      return `gh label create failed for ${name}: ${created.stderr.trim()}. Check \`gh auth status\`, then rerun ${rerun}: it creates only the labels still missing.`;
     }
   }
   return undefined;
@@ -102,11 +108,11 @@ async function createMissing(
 /**
  * Adds and removes decision labels on one issue: the missing ones are created first, then one issue edit
  * makes the change. Nothing to change runs no gh call. The error, when there is one, names the failed step
- * and the rerun.
+ * and the rerun the target names (the answer's, unless the caller gives its own).
  */
 export async function editLabels(
   runner: Runner,
-  target: AnswerTarget,
+  target: LabelTarget,
   issue: number,
   add: readonly DecisionLabel[],
   remove: readonly DecisionLabel[],
@@ -114,7 +120,8 @@ export async function editLabels(
   if (add.length === 0 && remove.length === 0) {
     return undefined;
   }
-  const created = await createMissing(runner, target, add);
+  const rerun = target.rerun ?? "the answer";
+  const created = await createMissing(runner, target, add, rerun);
   if (created !== undefined) {
     return created;
   }
@@ -127,7 +134,7 @@ export async function editLabels(
   }
   const edited = await runner.run("gh", args, { cwd: target.cwd });
   if (edited.code !== 0) {
-    return `gh issue edit failed for #${issue}: ${edited.stderr.trim()}. Check \`gh auth status\`, then rerun the answer: it posts nothing twice and finishes the label edit.`;
+    return `gh issue edit failed for #${issue}: ${edited.stderr.trim()}. Check \`gh auth status\`, then rerun ${rerun}: it posts nothing twice and finishes the label edit.`;
   }
   return undefined;
 }

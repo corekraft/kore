@@ -7,6 +7,7 @@ import {
   decisionDefaultOn,
   decisionTwoWayCheckOn,
   defaultDecisions,
+  type AuditFlag,
   type DefaultResult,
 } from "../decision/index.js";
 import { FlagError } from "../flag/index.js";
@@ -24,10 +25,13 @@ import { ownerLogin } from "./poll-helpers.js";
 const FAILED = 1;
 const DRY_RUN = "Dry run: nothing written.\n";
 const NONE = "No open shape:decision issue has a readable brief to default.\n";
-const AUDIT_OFF =
-  "decision-default-on-silence is off, so this run only audits: it posts and records what it would default, and closes and relabels nothing.";
-const AUDIT_CHECK_OFF =
-  "decision-default-on-silence is on, but decision-two-way-check is off, so this run only audits (fail closed): it posts and records what it would default, and closes and relabels nothing.";
+/** Why a run audits, named by the flag that holds it back. */
+const AUDIT_REASON: Record<AuditFlag, string> = {
+  "decision-default-on-silence":
+    "decision-default-on-silence is off, so this run only audits: it posts and records what it would default, and closes and relabels nothing.",
+  "decision-two-way-check":
+    "decision-default-on-silence is on, but decision-two-way-check is off, so this run only audits (fail closed): it posts and records what it would default, and closes and relabels nothing.",
+};
 
 /** The two flags a run reads. */
 interface Flags {
@@ -35,15 +39,20 @@ interface Flags {
   readonly twoWayOn: boolean;
 }
 
-/** Acts only when both flags are on; otherwise the run audits, and the reason says which flag is off. */
-function modeOf({ defaultOn, twoWayOn }: Flags): {
-  readonly acting: boolean;
-  readonly reason: string | undefined;
-} {
+/** Acts only when both flags are on; otherwise the run audits, and it names the flag that is off. */
+function modeOf({
+  defaultOn,
+  twoWayOn,
+}: Flags):
+  | { readonly acting: true }
+  | { readonly acting: false; readonly off: AuditFlag } {
   if (defaultOn && twoWayOn) {
-    return { acting: true, reason: undefined };
+    return { acting: true };
   }
-  return { acting: false, reason: defaultOn ? AUDIT_CHECK_OFF : AUDIT_OFF };
+  return {
+    acting: false,
+    off: defaultOn ? "decision-two-way-check" : "decision-default-on-silence",
+  };
 }
 
 /** Prints a refusal as the command's message, plus a JSON object first under --json. */
@@ -159,10 +168,23 @@ const decisionDefault: Command = {
         target: { repo: repo.value, cwd: root },
         ledger: ledgerPortOf(opened.ledger, dryRun),
       },
-      { defaultOn: mode.acting, twoWayOn: flags.twoWayOn, env: deps.env },
+      mode.acting
+        ? { defaultOn: true, twoWayOn: flags.twoWayOn, env: deps.env }
+        : {
+            defaultOn: false,
+            off: mode.off,
+            twoWayOn: flags.twoWayOn,
+            env: deps.env,
+          },
       read.value.due,
     );
-    printRun(context, dryRun, mode.reason, results, read.value.skipped);
+    printRun(
+      context,
+      dryRun,
+      mode.acting ? undefined : AUDIT_REASON[mode.off],
+      results,
+      read.value.skipped,
+    );
     return results.some((result) => result.error !== undefined) ? FAILED : 0;
   },
 };

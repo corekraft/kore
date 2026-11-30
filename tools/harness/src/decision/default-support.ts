@@ -66,7 +66,12 @@ export function decision(overrides: Partial<DueDecision> = {}): DueDecision {
   return { rule, posted: [], graph: [], ...overrides };
 }
 
-export const audit: DefaultRun = { defaultOn: false, twoWayOn: false, env };
+export const audit: DefaultRun = {
+  defaultOn: false,
+  off: "decision-default-on-silence",
+  twoWayOn: false,
+  env,
+};
 export const acting: DefaultRun = { defaultOn: true, twoWayOn: true, env };
 
 /** Puts each collaborator back to its default answer, and clears the side-effect log. */

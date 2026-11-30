@@ -54,6 +54,7 @@ it("posts a sender-lined would-default comment and records decision.defaulted wi
   expect(renderDefaultComment).toHaveBeenCalledWith({
     kind: "would-default",
     option: "A",
+    off: "decision-default-on-silence",
     unblock: { dependents: [11, 12], ready: [11] },
   });
   expect(signedBody).toHaveBeenCalledWith(
@@ -66,6 +67,21 @@ it("posts a sender-lined would-default comment and records decision.defaulted wi
     "record 5 wouldDefault=true",
   ]);
   expect(results).toEqual([{ issue: 5, action: "would-default", reasons: [] }]);
+});
+
+it("names decision-two-way-check as the flag holding the audit when decision-default-on-silence is on and the check is off", async () => {
+  await defaultDecisions(
+    { runner: runnerWith(), target, ledger: ledgerHolding(false) },
+    { defaultOn: false, off: "decision-two-way-check", twoWayOn: false, env },
+    [decision()],
+  );
+
+  expect(renderDefaultComment).toHaveBeenCalledWith({
+    kind: "would-default",
+    option: "A",
+    off: "decision-two-way-check",
+    unblock: { dependents: [11, 12], ready: [11] },
+  });
 });
 
 it("never closes or relabels the issue in audit, even when the default is due and its re-check passes", async () => {
@@ -93,7 +109,12 @@ it("names the dependents and ready issues the unblock counter finds over the gra
 it("checks the route with the two-way check on in audit, even while decision-two-way-check is off", async () => {
   await defaultDecisions(
     { runner: runnerWith(), target, ledger: ledgerHolding(false) },
-    { defaultOn: false, twoWayOn: false, env },
+    {
+      defaultOn: false,
+      off: "decision-default-on-silence",
+      twoWayOn: false,
+      env,
+    },
     [decision()],
   );
 

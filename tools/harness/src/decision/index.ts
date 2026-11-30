@@ -19,6 +19,7 @@ export {
   type OwnerComment,
 } from "./default-rule.js";
 export { DEFAULT_FLAG, decisionDefaultOn } from "./default-flag.js";
+export type { AuditFlag } from "./default-comment.js";
 export {
   defaultDecisions,
   type DefaultAction,

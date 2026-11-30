@@ -87,7 +87,12 @@ describe("decision default acts only when decision-default-on-silence and decisi
     expect(deps.stdout).toHaveBeenCalledWith(AUDIT_OFF);
     expect(defaultDecisions).toHaveBeenCalledWith(
       { runner: RUNNER, target: { repo: REPO, cwd: ROOT }, ledger: PORT },
-      { defaultOn: false, twoWayOn: true, env: ENV },
+      {
+        defaultOn: false,
+        off: "decision-default-on-silence",
+        twoWayOn: true,
+        env: ENV,
+      },
       DUE,
     );
   });
@@ -102,7 +107,12 @@ describe("decision default acts only when decision-default-on-silence and decisi
     expect(deps.stdout).toHaveBeenCalledWith(AUDIT_CHECK_OFF);
     expect(defaultDecisions).toHaveBeenCalledWith(
       expect.anything(),
-      { defaultOn: false, twoWayOn: false, env: ENV },
+      {
+        defaultOn: false,
+        off: "decision-two-way-check",
+        twoWayOn: false,
+        env: ENV,
+      },
       DUE,
     );
   });

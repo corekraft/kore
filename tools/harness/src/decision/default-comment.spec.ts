@@ -7,10 +7,24 @@ describe("renderDefaultComment", () => {
       renderDefaultComment({
         kind: "would-default",
         option: "A",
+        off: "decision-default-on-silence",
         unblock: { dependents: [11, 12], ready: [11] },
       }),
     ).toBe(
       "Would default: option A, the recommendation on silence. Audit only: decision-default-on-silence is off, so the decision stays open and nothing is closed or relabelled.\nClosing it would transitively unblock 2 open issues: #11, #12. Directly ready: #11.",
+    );
+  });
+
+  it("says a would-default audited by a check that is off names decision-two-way-check, not the default flag", () => {
+    expect(
+      renderDefaultComment({
+        kind: "would-default",
+        option: "A",
+        off: "decision-two-way-check",
+        unblock: { dependents: [], ready: [] },
+      }),
+    ).toBe(
+      "Would default: option A, the recommendation on silence. Audit only: decision-default-on-silence is on, but decision-two-way-check is off, so the decision stays open and nothing is closed or relabelled.\nClosing it would transitively unblock no open issues.",
     );
   });
 

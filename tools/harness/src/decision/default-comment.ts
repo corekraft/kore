@@ -8,11 +8,17 @@ export interface UnblockSummary {
   readonly ready: readonly number[];
 }
 
+/** The flag that holds a run to audit: decision-default-on-silence when it is off, or decision-two-way-check when only that one is off. */
+export type AuditFlag =
+  "decision-default-on-silence" | "decision-two-way-check";
+
 /** One comment a decision default posts: the audit's would-default, the close, or the one-way hand-over with its reasons. */
 export type DefaultComment =
   | {
       readonly kind: "would-default";
       readonly option: string;
+      /** The flag that holds the run to audit, so the comment names the one that is actually off. */
+      readonly off: AuditFlag;
       readonly unblock: UnblockSummary;
     }
   | {
@@ -27,6 +33,13 @@ const LEAD: Record<DefaultComment["kind"], string> = {
   "would-default": "Would default: ",
   defaulted: "Defaulted: ",
   "one-way": "Not defaulted: ",
+};
+
+/** The audit's reason, as a clause, for each flag that can hold a run to audit. */
+const AUDIT_REASON: Record<AuditFlag, string> = {
+  "decision-default-on-silence": "decision-default-on-silence is off",
+  "decision-two-way-check":
+    "decision-default-on-silence is on, but decision-two-way-check is off",
 };
 
 /** The issues as `#n, #m`, or `none` when the list is empty. */
@@ -52,7 +65,7 @@ function unblocks(
 /** The body of one decision default comment, without its sender line. */
 export function renderDefaultComment(comment: DefaultComment): string {
   if (comment.kind === "would-default") {
-    return `${LEAD[comment.kind]}option ${comment.option}, the recommendation on silence. Audit only: decision-default-on-silence is off, so the decision stays open and nothing is closed or relabelled.\n${unblocks("Closing it would transitively unblock", comment.unblock)}`;
+    return `${LEAD[comment.kind]}option ${comment.option}, the recommendation on silence. Audit only: ${AUDIT_REASON[comment.off]}, so the decision stays open and nothing is closed or relabelled.\n${unblocks("Closing it would transitively unblock", comment.unblock)}`;
   }
   if (comment.kind === "defaulted") {
     return `${LEAD[comment.kind]}option ${comment.option}, the recommendation on silence, after the silence period and a passing re-check against main. The decision is closed.\n${unblocks("It transitively unblocks", comment.unblock)}`;

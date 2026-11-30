@@ -183,7 +183,7 @@ it("labels a failed re-check decision:one-way-wait and posts why, without closin
   expect(calls).toEqual([COMMENT, "labels 5 +decision:one-way-wait"]);
   expect(editLabels).toHaveBeenCalledWith(
     expect.anything(),
-    target,
+    { ...target, rerun: "`harness decision default`" },
     5,
     [ONE_WAY_WAIT_LABEL],
     [],
@@ -209,7 +209,7 @@ it("posts nothing new on a rerun of a failed re-check, and still sets its label"
 
 it("reports a failed label edit as its error, so the rerun sets the label", async () => {
   const failure =
-    "gh issue edit failed for #5: rate limited. Check `gh auth status`, then rerun the decision default: it posts nothing twice and finishes the label edit.";
+    "gh issue edit failed for #5: rate limited. Check `gh auth status`, then rerun `harness decision default`: it posts nothing twice and finishes the label edit.";
   vi.mocked(decideDefault).mockReturnValue({
     outcome: "one-way",
     reasons: ["no default"],

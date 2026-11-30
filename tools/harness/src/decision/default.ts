@@ -12,6 +12,7 @@ import { ONE_WAY_WAIT_LABEL } from "./answer-labels.js";
 import {
   isPostedDefault,
   renderDefaultComment,
+  type AuditFlag,
   type DefaultComment,
   type UnblockSummary,
 } from "./default-comment.js";
@@ -29,15 +30,23 @@ export interface DueDecision {
   readonly graph: readonly IssueInput[];
 }
 
-/** The flags and the spawn environment one run reads. */
-export interface DefaultRun {
-  /** decision-default-on-silence: on closes and relabels; off audits only. */
-  readonly defaultOn: boolean;
-  /** decision-two-way-check: the route stands only when on. Audit reads the route as if it were on. */
-  readonly twoWayOn: boolean;
-  /** The spawn environment the sender line is read from. */
-  readonly env: Readonly<Record<string, string | undefined>>;
-}
+/** The flags and the spawn environment one run reads. Acting needs both flags on; an audit names the flag that holds it back. */
+export type DefaultRun =
+  | {
+      readonly defaultOn: true;
+      /** decision-two-way-check: the route stands only when on. */
+      readonly twoWayOn: boolean;
+      /** The spawn environment the sender line is read from. */
+      readonly env: Readonly<Record<string, string | undefined>>;
+    }
+  | {
+      readonly defaultOn: false;
+      /** decision-two-way-check, as read. Audit reads the route as if it were on. */
+      readonly twoWayOn: boolean;
+      /** The flag that holds the run to audit: the one that is off. */
+      readonly off: AuditFlag;
+      readonly env: Readonly<Record<string, string | undefined>>;
+    };
 
 /** The ledger a default writes decision.defaulted to, and reads to find an event a rerun already recorded. */
 export interface DefaultLedger {
@@ -135,7 +144,7 @@ async function takeDefault(
   const unblock = unblockFor(issue, decision.graph);
   const comment: DefaultComment = run.defaultOn
     ? { kind: "defaulted", option, unblock }
-    : { kind: "would-default", option, unblock };
+    : { kind: "would-default", option, off: run.off, unblock };
   const action = run.defaultOn ? "defaulted" : "would-default";
   const failure =
     (await postComment(ports, run, decision, comment)) ??
@@ -145,6 +154,9 @@ async function takeDefault(
     ? { issue, action, reasons }
     : { issue, action, reasons, error: failure };
 }
+
+/** The rerun a failed label edit names: `harness decision default`, which the label edit's own message would not say. */
+const RERUN = "`harness decision default`";
 
 /** A failed re-check: the reasons are posted, then the decision is labelled decision:one-way-wait and stays open. */
 async function handOver(
@@ -158,7 +170,7 @@ async function handOver(
     (await postComment(ports, run, decision, { kind: "one-way", reasons })) ??
     (await editLabels(
       ports.runner,
-      ports.target,
+      { ...ports.target, rerun: RERUN },
       issue,
       [ONE_WAY_WAIT_LABEL],
       [],
