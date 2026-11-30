@@ -114,7 +114,8 @@
       "pvc-ownership-admission": false,
       "decision-two-way-check": true,
       "decision-default-on-silence": false,
-      "decision-advisor": true
+      "decision-advisor": true,
+      "decision-ask-outside-product": false
     },
   "imageInventory": "audit",
   "exemptionCheck": "audit",

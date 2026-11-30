@@ -4,7 +4,7 @@ import type { CommandHelp } from "../runtime/index.js";
 
 export const askHelp: CommandHelp = {
   purpose:
-    "Posts a reserved question to the owner: a comment on the idea's issue under the sender line, with the needs-info label, then appends decision.routed to the owner. The pane's own record lets a pane waiting on the answer go unreported as stalled. The question and the action are posted and never stored in the ledger. Refused with nothing posted or recorded while the decision-advisor flag is off in the local overlay.",
+    "Posts a reserved question to the owner: a comment on the idea's issue under the sender line, with the needs-info label, then appends decision.routed to the owner. The pane's own record lets a pane waiting on the answer go unreported as stalled. The question and the action are posted and never stored in the ledger. Refused with nothing posted or recorded while the decision-advisor flag is off in the local overlay. While decision-ask-outside-product is on there too, a brief issue with no counted outside-product verdict is refused the same way, naming decision post verdict --outside-product; a brief with one is asked as before.",
   when: "When a pane has a question only the owner can answer, because the router sent it to the owner or it is reserved, and the pane must wait for the answer.",
   whenNot:
     "When the advisor may decide it: use decision make. A consent prompt for a destructive command is never routed: stop and report it, since the refusal says to. Nothing is posted in those cases.",

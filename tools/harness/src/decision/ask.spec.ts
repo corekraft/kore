@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { signedBody } from "../sender/index.js";
 import { DecisionError, type DecisionTarget } from "./decision.js";
-import { askOwner, ASK_LABEL, type AskPorts } from "./ask.js";
+import { ASK_LABEL, askOwner, type AskPorts } from "./ask.js";
+import { outsideProductRefusal, type IssueRead } from "./ask-outside.js";
 import { classify } from "./classify.js";
 import { reservedCategory } from "./reserved.js";
 
@@ -17,6 +18,10 @@ vi.mock("./classify.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./classify.js")>()),
   classify: vi.fn(),
 }));
+vi.mock("./ask-outside.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./ask-outside.js")>()),
+  outsideProductRefusal: vi.fn(),
+}));
 
 const ENV = { KORE_ROLE: "writer", KORE_AGENT: "writer-x" };
 const INPUT = {
@@ -31,12 +36,16 @@ const TARGET: DecisionTarget = {
   repo: "corekraft/kore",
 };
 const COMMENT = "https://github.com/corekraft/kore/issues/878#c2";
+const BRIEF: IssueRead = { body: "BRIEF BODY", comments: ["VERDICT"] };
+const REFUSAL = "Brief #878 has no counted outside-product verdict.";
 
 function ports(overrides: Partial<AskPorts> = {}): AskPorts {
   return {
     env: ENV,
     flagOn: vi.fn(() => Promise.resolve(true)),
     target: vi.fn(() => Promise.resolve(TARGET)),
+    outsideProductOn: vi.fn(() => Promise.resolve(false)),
+    read: vi.fn(() => Promise.resolve(BRIEF)),
     label: vi.fn(() => Promise.resolve()),
     post: vi.fn(() => Promise.resolve(COMMENT)),
     record: vi.fn(() => Promise.resolve({ ok: true as const })),
@@ -51,6 +60,7 @@ beforeEach(() => {
     signal: "reserved-category",
   });
   vi.mocked(signedBody).mockReturnValue({ body: "SIGNED QUESTION" });
+  vi.mocked(outsideProductRefusal).mockReturnValue(undefined);
 });
 
 describe("askOwner", () => {
@@ -127,6 +137,61 @@ describe("askOwner", () => {
     expect(p.label).not.toHaveBeenCalled();
     expect(p.post).not.toHaveBeenCalled();
     expect(p.record).not.toHaveBeenCalled();
+  });
+});
+
+describe("askOwner with decision-ask-outside-product off", () => {
+  it("reads no brief and checks no verdict, and posts and labels as on main", async () => {
+    const p = ports({ outsideProductOn: vi.fn(() => Promise.resolve(false)) });
+
+    const asked = await askOwner(p, INPUT);
+
+    expect(p.read).not.toHaveBeenCalled();
+    expect(outsideProductRefusal).not.toHaveBeenCalled();
+    expect(p.label).toHaveBeenCalledWith(TARGET, "needs-info");
+    expect(p.post).toHaveBeenCalledWith(TARGET, "SIGNED QUESTION");
+    expect(asked.commentUrl).toBe(COMMENT);
+  });
+});
+
+describe("askOwner with decision-ask-outside-product on", () => {
+  it("refuses with the check's reason, and labels and posts nothing", async () => {
+    vi.mocked(outsideProductRefusal).mockReturnValue(REFUSAL);
+    const p = ports({ outsideProductOn: vi.fn(() => Promise.resolve(true)) });
+
+    await expect(askOwner(p, INPUT)).rejects.toThrow(
+      new DecisionError(REFUSAL),
+    );
+
+    expect(p.read).toHaveBeenCalledWith(TARGET);
+    expect(outsideProductRefusal).toHaveBeenCalledWith(BRIEF, 878);
+    expect(p.label).not.toHaveBeenCalled();
+    expect(p.post).not.toHaveBeenCalled();
+    expect(p.record).not.toHaveBeenCalled();
+  });
+
+  it("posts and labels as before when the check passes", async () => {
+    const p = ports({ outsideProductOn: vi.fn(() => Promise.resolve(true)) });
+
+    const asked = await askOwner(p, INPUT);
+
+    expect(p.label).toHaveBeenCalledWith(TARGET, "needs-info");
+    expect(p.post).toHaveBeenCalledWith(TARGET, "SIGNED QUESTION");
+    expect(asked.commentUrl).toBe(COMMENT);
+  });
+
+  it("posts nothing when the issue cannot be read", async () => {
+    const p = ports({
+      outsideProductOn: vi.fn(() => Promise.resolve(true)),
+      read: vi.fn(() =>
+        Promise.reject(new DecisionError("gh issue view failed.")),
+      ),
+    });
+
+    await expect(askOwner(p, INPUT)).rejects.toThrow("gh issue view failed.");
+
+    expect(p.post).not.toHaveBeenCalled();
+    expect(p.label).not.toHaveBeenCalled();
   });
 });
 
