@@ -1,3 +1,4 @@
+// oxlint-disable import/max-dependencies -- the ceiling reads its three share levels, the fold, and the event time, one module each (#2678)
 // The shares of the weekly token ceiling at each level (#1048, spec #1030): the public surface of
 // the three share files. A per-agent share is a rate over the 7 days ending where the report's
 // window ends (as-of when it has no end; the flow report always passes an as-of, and a direct caller
@@ -6,6 +7,7 @@
 
 import type { LedgerEvent } from "../ledger/index.js";
 import type { Span } from "./scope.js";
+import { maxOf } from "./fold.js";
 import { time } from "./github-waits.js";
 import { agentSharesIn } from "./cost-waiting-shares-agents.js";
 import { ideaSharesIn } from "./cost-waiting-shares-ideas.js";
@@ -26,7 +28,7 @@ function trailingWeek(
 ): Span {
   const end = Number.isFinite(window[1])
     ? window[1]
-    : (asOf?.getTime() ?? Math.max(...events.map(time)));
+    : (asOf?.getTime() ?? maxOf(events.map(time)));
   return [end - RATE_DAYS * DAY_MS, end];
 }
 

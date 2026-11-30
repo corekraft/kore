@@ -64,7 +64,12 @@ export function secondsBySession(
   for (const event of events) {
     const key = keyOf(event);
     if (key !== undefined && Object.hasOwn(STATE_AFTER, event.kind)) {
-      byKey.set(key, [...(byKey.get(key) ?? []), event]);
+      const list = byKey.get(key);
+      if (list) {
+        list.push(event);
+      } else {
+        byKey.set(key, [event]);
+      }
     }
   }
   return new Map(

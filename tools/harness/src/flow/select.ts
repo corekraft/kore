@@ -1,6 +1,7 @@
 import type { LedgerEvent } from "../ledger/index.js";
 import { stampLanded, withPaneAgents } from "./agents.js";
 import { attribute } from "./attribution.js";
+import { maxOf, minOf } from "./fold.js";
 import { REPOSITORY_KINDS } from "./outcomes.js";
 import { githubSpans, time, type GithubWait } from "./github-waits.js";
 import type { Span } from "./intervals.js";
@@ -27,7 +28,12 @@ export function groupByIdea(all: LedgerEvent[], window: Span) {
         orphans.push(event);
       }
     } else {
-      byIdea.set(idea, [...(byIdea.get(idea) ?? []), event]);
+      const list = byIdea.get(idea);
+      if (list) {
+        list.push(event);
+      } else {
+        byIdea.set(idea, [event]);
+      }
     }
   }
   return { byIdea, unattributed, orphans, named, landed: stampLanded(all) };
@@ -35,7 +41,7 @@ export function groupByIdea(all: LedgerEvent[], window: Span) {
 
 /** The latest time an idea holds: its last event or the end of an open GitHub wait. */
 export function reach(own: LedgerEvent[], waits: GithubWait[]): number {
-  return Math.max(...own.map(time), ...waits.map(([, , stop]) => stop));
+  return Math.max(maxOf(own.map(time)), maxOf(waits.map(([, , stop]) => stop)));
 }
 
 /** Keeps the named ideas, and those whose events or open waits reach into the window. */
@@ -48,7 +54,7 @@ export function select(
   const kept = new Map<string, { own: LedgerEvent[]; waits: GithubWait[] }>();
   for (const [idea, own] of byIdea) {
     const waits = githubSpans(own, asOf);
-    const first = Math.min(...own.map(time));
+    const first = minOf(own.map(time));
     if (
       (ideas === null || ideas.includes(idea)) &&
       first < window[1] &&

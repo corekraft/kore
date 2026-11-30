@@ -150,7 +150,12 @@ export function mergedTierJoins(
       unjoinable += 1;
     } else {
       joined.set(tier, (joined.get(tier) ?? 0) + 1);
-      numbers.set(tier, [...(numbers.get(tier) ?? []), e.number]);
+      const list = numbers.get(tier);
+      if (list) {
+        list.push(e.number);
+      } else {
+        numbers.set(tier, [e.number]);
+      }
     }
   }
   return { joined, numbers, unjoinable };

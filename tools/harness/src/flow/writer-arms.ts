@@ -153,7 +153,12 @@ function labelsBySession(events: LedgerEvent[]): Map<string, string[]> {
     ) {
       continue;
     }
-    labels.set(e.session, [...(labels.get(e.session) ?? []), e.label]);
+    const list = labels.get(e.session);
+    if (list) {
+      list.push(e.label);
+    } else {
+      labels.set(e.session, [e.label]);
+    }
   }
   return labels;
 }
