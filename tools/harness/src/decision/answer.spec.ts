@@ -15,11 +15,15 @@ import type { DecisionBrief } from "./brief.js";
 vi.mock("../ledger/index.js", () => ({
   classifyDecisionReply: vi.fn(),
 }));
-vi.mock("./answer-reading.js", () => ({
+// REPLY_LABELS stays real: the reply labels name the other replies. spawnOf and the researcher's name and brief are mocked.
+vi.mock("./answer-reading.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./answer-reading.js")>()),
   labelOf: vi.fn(),
   namedOptionOf: vi.fn(),
   readingOf: vi.fn(),
+  spawnOf: vi.fn(),
 }));
+vi.mock("./answer-researcher.js");
 vi.mock("../queue/index.js", () => ({
   unblockInputOf: vi.fn(),
   unblockOf: vi.fn(),

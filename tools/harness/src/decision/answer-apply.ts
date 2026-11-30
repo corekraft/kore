@@ -7,22 +7,28 @@ import { applyLabels, liftPause } from "./answer-hold-apply.js";
 import type { AnswerLabels } from "./answer-hold.js";
 import { applyReject, type AnswerReject } from "./answer-reject.js";
 import type { AnswerClose, AnswerTarget, ApplyResult } from "./answer.js";
+import type { AnswerSpawn } from "./answer-reading.js";
+import type { ResearcherPort } from "./answer-researcher.js";
 
 /**
  * Performs an action through gh: a close posts the sender-lined comment, lifts the pause when there is one,
  * then closes. A comment that fails closes nothing. A close that fails after the comment names the rerun,
- * which closes the issue without posting anything new.
+ * which closes the issue without posting anything new. A spawn starts one researcher through the port (#2259).
  */
 export async function applyAnswer(
   runner: Runner,
   target: AnswerTarget,
-  action: AnswerClose | AnswerReject | AnswerLabels,
+  action: AnswerClose | AnswerReject | AnswerLabels | AnswerSpawn,
+  researcher?: ResearcherPort,
 ): Promise<ApplyResult> {
   if (action.outcome === "reject") {
     return applyReject(runner, target, action);
   }
   if (action.outcome === "labels") {
     return applyLabels(runner, target, action);
+  }
+  if (action.outcome === "spawn") {
+    return startResearcher(runner, target, researcher, action);
   }
   const number = String(action.issue);
   let commentUrl: string | undefined;
@@ -62,4 +68,38 @@ export async function applyAnswer(
     };
   }
   return { ok: true, commentUrl };
+}
+
+/**
+ * Starts the one researcher a free-text reply names, through the port. Nothing is posted or closed: the researcher
+ * posts its reading, and the next run acts on that. A failed start names the rerun, which spawns it again.
+ */
+async function startResearcher(
+  runner: Runner,
+  target: AnswerTarget,
+  researcher: ResearcherPort | undefined,
+  action: AnswerSpawn,
+): Promise<ApplyResult> {
+  if (researcher === undefined) {
+    throw new Error(
+      `No researcher port is wired for the spawn on #${action.issue}: applyAnswer was called without one, a programming error in decision answer.`,
+    );
+  }
+  if (action.resume === true) {
+    const lifted = await liftPause(runner, target, action.issue);
+    if (lifted !== undefined) {
+      return { ok: false, error: lifted };
+    }
+  }
+  const started = await researcher.spawn({
+    name: action.name,
+    brief: action.brief,
+  });
+  if (!started.ok) {
+    return {
+      ok: false,
+      error: `${started.error}. Nothing was posted on #${action.issue}; rerun the answer to spawn its researcher again.`,
+    };
+  }
+  return { ok: true, commentUrl: undefined };
 }

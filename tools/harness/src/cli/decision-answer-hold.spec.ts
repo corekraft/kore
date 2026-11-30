@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { applyAnswer, type AnswerAction } from "../decision/index.js";
-import { decideOne } from "./decision-answer-decide.js";
+import { decideOne, repoName } from "./decision-answer-decide.js";
 import { lineOf } from "./decision-answer-lines.js";
 import {
+  REPO,
   URL,
   harness,
   run,
@@ -18,8 +19,10 @@ vi.mock("../plan/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../plan/index.js")>()),
   readGraphIssues: vi.fn(),
 }));
-vi.mock("./decision-answer-decide.js", () => ({
+vi.mock("./decision-answer-decide.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./decision-answer-decide.js")>()),
   decideOne: vi.fn(),
+  repoName: vi.fn(),
 }));
 vi.mock("./decision-answer-lines.js", () => ({
   lineOf: vi.fn(),
@@ -41,6 +44,7 @@ const HOLD: AnswerAction = {
 
 beforeEach(() => {
   setUpDecisions();
+  vi.mocked(repoName).mockResolvedValue({ value: REPO });
   vi.mocked(decideOne).mockResolvedValue({
     value: { outcome: "none", reason: "no owner reply" },
   });

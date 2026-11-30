@@ -146,6 +146,8 @@ The on-demand **Backup** taken before any removal of data on vps, such as
 by retention.
 _Avoid_: Last backup, pre-delete snapshot
 
+## Protection and recovery
+
 **Protection class**:
 How a thing on the box comes back after the box is lost: rebuilt from git, rebuilt from elsewhere, regenerated, or backed up. Each thing on the box has exactly one.
 _Avoid_: Backup tier, recovery tier

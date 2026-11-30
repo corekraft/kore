@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Runner } from "../runtime/index.js";
 import { ANSWER_COMMAND, type AnswerClose } from "./answer.js";
+import type { AnswerSpawn } from "./answer-reading.js";
+import type { ResearcherPort } from "./answer-researcher.js";
 import { applyAnswer } from "./answer-apply.js";
 import { applyReject, type AnswerReject } from "./answer-reject.js";
 import type { AnswerLabels } from "./answer-hold.js";
@@ -216,5 +218,114 @@ describe("applyAnswer lifts a pause after the comment and before the close", () 
     await applyAnswer(runner, { repo: REPO, cwd: CWD }, CLOSE);
 
     expect(liftPause).not.toHaveBeenCalled();
+  });
+});
+
+const SPAWN: AnswerSpawn = {
+  outcome: "spawn",
+  issue: DECISION,
+  name: "reading-2300-1764410405",
+  brief: "Read back the owner's free-text reply on decision #2300.",
+  reason: "a researcher reads the reply back; nothing closes until its reading",
+};
+
+describe("applyAnswer spawns one researcher for a free-text reply, through the injected port", () => {
+  it("starts the researcher once through the port, with its name and brief, and runs no gh command", async () => {
+    const run = vi.fn<Runner["run"]>();
+    const runner: Runner = { run };
+    const spawn = vi.fn<ResearcherPort["spawn"]>();
+    spawn.mockResolvedValueOnce({ ok: true });
+
+    const result = await applyAnswer(runner, { repo: REPO, cwd: CWD }, SPAWN, {
+      spawn,
+    });
+
+    expect(spawn).toHaveBeenCalledTimes(1);
+    expect(spawn).toHaveBeenCalledWith({
+      name: "reading-2300-1764410405",
+      brief: "Read back the owner's free-text reply on decision #2300.",
+    });
+    expect(run).not.toHaveBeenCalled();
+    expect(result).toEqual({ ok: true, commentUrl: undefined });
+  });
+
+  it("a failed spawn closes nothing, names the cause and says the rerun spawns it again", async () => {
+    const run = vi.fn<Runner["run"]>();
+    const runner: Runner = { run };
+    const spawn = vi.fn<ResearcherPort["spawn"]>();
+    spawn.mockResolvedValueOnce({
+      ok: false,
+      error: "session spawn failed for reading-2300-1764410405: no hc terminal",
+    });
+
+    const result = await applyAnswer(runner, { repo: REPO, cwd: CWD }, SPAWN, {
+      spawn,
+    });
+
+    expect(run).not.toHaveBeenCalled();
+    expect(result).toEqual({
+      ok: false,
+      error:
+        "session spawn failed for reading-2300-1764410405: no hc terminal. Nothing was posted on #2300; rerun the answer to spawn its researcher again.",
+    });
+  });
+});
+
+describe("applyAnswer's spawn lifts a paused decision's pause first, and refuses a spawn with no port", () => {
+  it("on a paused decision, lifts the pause before it starts the researcher, so both happen in one run", async () => {
+    const run = vi.fn<Runner["run"]>();
+    const runner: Runner = { run };
+    const spawn = vi.fn<ResearcherPort["spawn"]>();
+    spawn.mockResolvedValueOnce({ ok: true });
+    vi.mocked(liftPause).mockResolvedValueOnce(undefined);
+
+    const result = await applyAnswer(
+      runner,
+      { repo: REPO, cwd: CWD },
+      { ...SPAWN, resume: true },
+      { spawn },
+    );
+
+    expect(liftPause).toHaveBeenCalledWith(
+      runner,
+      { repo: REPO, cwd: CWD },
+      DECISION,
+    );
+    expect(spawn).toHaveBeenCalledTimes(1);
+    expect(result).toEqual({ ok: true, commentUrl: undefined });
+  });
+
+  it("a pause that will not lift starts no researcher, and names the cause", async () => {
+    const run = vi.fn<Runner["run"]>();
+    const runner: Runner = { run };
+    const spawn = vi.fn<ResearcherPort["spawn"]>();
+    vi.mocked(liftPause).mockResolvedValueOnce(
+      "gh issue edit failed for #2300: nope.",
+    );
+
+    const result = await applyAnswer(
+      runner,
+      { repo: REPO, cwd: CWD },
+      { ...SPAWN, resume: true },
+      { spawn },
+    );
+
+    expect(spawn).not.toHaveBeenCalled();
+    expect(result).toEqual({
+      ok: false,
+      error: "gh issue edit failed for #2300: nope.",
+    });
+  });
+
+  it("throws a spawn with no researcher port, as a programming error, and runs no gh command", async () => {
+    const run = vi.fn<Runner["run"]>();
+    const runner: Runner = { run };
+
+    await expect(
+      applyAnswer(runner, { repo: REPO, cwd: CWD }, SPAWN),
+    ).rejects.toThrow(
+      "No researcher port is wired for the spawn on #2300: applyAnswer was called without one, a programming error in decision answer.",
+    );
+    expect(run).not.toHaveBeenCalled();
   });
 });
