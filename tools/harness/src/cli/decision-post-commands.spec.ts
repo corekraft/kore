@@ -15,6 +15,7 @@ import { openLedger } from "./ledger-commands.js";
 vi.mock("../decision/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../decision/index.js")>()),
   postBrief: vi.fn(),
+  decisionResearchFirstOn: vi.fn(() => Promise.resolve(false)),
 }));
 vi.mock("./ledger-commands.js");
 

@@ -17,6 +17,9 @@ vi.mock("../decision/index.js", async (importOriginal) => ({
   postBrief: vi.fn(),
 }));
 vi.mock("./decision-post-brief.js", () => ({
+  briefOptionsOf: vi.fn((_fs: unknown, _root: unknown, options: unknown) =>
+    Promise.resolve(options),
+  ),
   briefPorts: vi.fn(),
   supersedesOf: vi.fn(),
 }));

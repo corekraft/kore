@@ -3,7 +3,11 @@
 // reading on a decision's issue (decision-post-reading.ts). This file reads the operand and the flags, then runs one.
 import { DecisionError, postBrief } from "../decision/index.js";
 import type { Command } from "../runtime/index.js";
-import { briefPorts, supersedesOf } from "./decision-post-brief.js";
+import {
+  briefOptionsOf,
+  briefPorts,
+  supersedesOf,
+} from "./decision-post-brief.js";
 import * as help from "./decision-post-help.js";
 import { FAILED, USAGE, fail } from "./decision-post-fail.js";
 import { postOneReading } from "./decision-post-reading.js";
@@ -51,10 +55,12 @@ const post: Command = {
       if ("error" in opened) {
         return fail(context, opened.error, FAILED);
       }
+      const root = await deps.root();
+      // With decision-research-first on, the brief's reversibility section must carry its five lines (#2471); off, it is main's.
       const filed = await postBrief(
-        briefPorts(context, await deps.root(), opened.ledger),
+        briefPorts(context, root, opened.ledger),
         await deps.stdin(),
-        supersedes.options,
+        await briefOptionsOf(deps.fs, root, supersedes.options),
       );
       deps.stdout(
         json

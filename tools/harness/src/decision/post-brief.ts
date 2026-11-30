@@ -74,10 +74,16 @@ export interface BriefPorts extends SupersessionPorts {
   readonly briefRecorded: (number: number) => Promise<boolean>;
 }
 
-/** What a brief names beside its body: the earlier decision it supersedes, when it names one (#2777). */
+/**
+ * What a brief names beside its body: the earlier decision it supersedes, when it names one (#2777), and whether
+ * decision-research-first is on (#2471). On, the reversibility section must carry its five lines; off, which is
+ * the default and main's, the brief is parsed without them.
+ */
 export interface BriefOptions {
   /** The earlier decision's issue number, given by --supersedes. Absent when the brief supersedes none. */
   readonly supersedes?: number;
+  /** Whether decision-research-first is on. Absent or false parses the brief as main does. */
+  readonly researchFirst?: boolean;
 }
 
 export interface PostedBrief {
@@ -155,7 +161,9 @@ export async function postBrief(
   body: string,
   options: BriefOptions = {},
 ): Promise<PostedBrief> {
-  const parsed = parseBrief(body);
+  const parsed = parseBrief(body, {
+    researchFirst: options.researchFirst === true,
+  });
   if ("missing" in parsed) {
     throw new DecisionError(incomplete(parsed.missing));
   }

@@ -41,9 +41,28 @@ export interface DecisionBrief {
   readonly tests: DoorTests;
   /** What was tried to make the decision reversible, or none tried with why. */
   readonly reversibility: string;
+  /** The five lines of the reversibility section, present only when decision-research-first is on. */
+  readonly tried?: TriedReversibility;
   /** The issue numbers the decision unblocks; empty for "none". */
   readonly unblocks: readonly number[];
   readonly default: BriefDefault;
+}
+
+/**
+ * The five things tried to make a decision reversible, one line each, read with decision-research-first
+ * on. Each line says what was tried and why it did not make the decision two-way.
+ */
+export interface TriedReversibility {
+  readonly flag: string;
+  readonly split: string;
+  readonly staged: string;
+  readonly alternative: string;
+  readonly firstStep: string;
+}
+
+export interface BriefOptions {
+  /** Whether decision-research-first is on: the reversibility section must then carry the five lines. */
+  readonly researchFirst?: boolean;
 }
 
 export interface MissingField {
@@ -77,6 +96,13 @@ const BULLET = /^\s*(?:[-*]|\d+[.)])\s+/;
 const CHECKBOX = /^\s*[-*] \[([ xX])\] /;
 const NONE = /^none\.?$/i;
 const SEPARATORS = /^[\s,;:()\-–—]+|[\s,;:()\-–—]+$/g;
+
+/** The five labels the reversibility section's lines start with, in the form's order. */
+const TRIED_LABELS = ["flag", "split", "staged", "alternative", "first step"];
+
+/** A bulleted or numbered line that starts with one of the five labels and then has text. */
+const TRIED_LINE =
+  /^\s*(?:[-*]|\d+[.)])\s+(flag|split|staged|alternative|first\s+step)\s*:\s*(.*\S)\s*$/i;
 
 /**
  * The lines under each brief heading, in the body's order. A line that is not one of those
@@ -167,6 +193,31 @@ function testsOf(text: string): Outcome<DoorTests> {
   };
 }
 
+/**
+ * The five lines of a reversibility section, each read from its label. A label with no text after it
+ * counts as missing, and the reason names every missing line.
+ */
+function triedOf(text: string): Outcome<TriedReversibility> {
+  const values = new Map<string, string>();
+  for (const line of text.split("\n")) {
+    const match = TRIED_LINE.exec(line);
+    const label = match?.[1]?.toLowerCase().replace(/\s+/g, " ");
+    const value = match?.[2];
+    if (label !== undefined && value !== undefined && !values.has(label)) {
+      values.set(label, value);
+    }
+  }
+  const missing = TRIED_LABELS.filter((label) => !values.has(label));
+  if (missing.length > 0) {
+    return {
+      reason: `it is missing these lines: ${missing.map((label) => `"${label}"`).join(", ")}; write each of the five lines as "- <line>: what was tried and why it did not make the decision two-way" (flag, split, staged, alternative, first step)`,
+    };
+  }
+  const [flag = "", split = "", staged = "", alternative = "", firstStep = ""] =
+    TRIED_LABELS.map((label) => values.get(label) ?? "");
+  return { value: { flag, split, staged, alternative, firstStep } };
+}
+
 function unblocksOf(text: string): Outcome<number[]> {
   if (NONE.test(text)) {
     return { value: [] };
@@ -231,9 +282,14 @@ function defaultOf(text: string): Outcome<BriefDefault> {
 
 /**
  * The typed brief an issue body carries, or the fields still missing from it. Every missing field
- * is reported, not only the first, so the author fixes the whole form in one pass.
+ * is reported, not only the first, so the author fixes the whole form in one pass. With
+ * `researchFirst`, the reversibility section must also carry its five lines (as `tried`).
  */
-export function parseBrief(body: string): BriefResult {
+export function parseBrief(
+  body: string,
+  settings: BriefOptions = {},
+): BriefResult {
+  const researchFirst = settings.researchFirst === true;
   const sections = sectionsOf(body);
   const missing: MissingField[] = [];
   const take = <T>(key: BriefFieldKey, outcome: Outcome<T>): T | undefined => {
@@ -260,6 +316,10 @@ export function parseBrief(body: string): BriefResult {
   const recommendation = take("recommendation", text("recommendation"));
   const tests = take("tests", mapOutcome(text("tests"), testsOf));
   const reversibility = take("reversibility", text("reversibility"));
+  const tried =
+    researchFirst && reversibility !== undefined
+      ? take("reversibility", triedOf(reversibility))
+      : undefined;
   const unblocks = take("unblocks", mapOutcome(text("unblocks"), unblocksOf));
   const onSilence = take("default", mapOutcome(text("default"), defaultOf));
 
@@ -272,7 +332,8 @@ export function parseBrief(body: string): BriefResult {
     tests === undefined ||
     reversibility === undefined ||
     unblocks === undefined ||
-    onSilence === undefined
+    onSilence === undefined ||
+    (researchFirst && tried === undefined)
   ) {
     return { missing };
   }
@@ -285,6 +346,7 @@ export function parseBrief(body: string): BriefResult {
       recommendation,
       tests,
       reversibility,
+      ...(tried === undefined ? {} : { tried }),
       unblocks,
       default: onSilence,
     },

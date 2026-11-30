@@ -4,11 +4,13 @@
 import {
   BRIEF_LABEL,
   DecisionError,
+  decisionResearchFirstOn,
   type BriefOptions,
   type BriefPorts,
   type FiledBrief,
 } from "../decision/index.js";
-import type { CommandContext } from "../runtime/index.js";
+import { FlagError } from "../flag/index.js";
+import type { CommandContext, FileSystem } from "../runtime/index.js";
 import type { Opened } from "./ledger-commands.js";
 
 /** The ledger openLedger opens, named through its result so this file needs no import of its own. */
@@ -219,6 +221,29 @@ function labelsOf(stdout: string): string[] | undefined {
       ? [label.name]
       : [],
   );
+}
+
+/**
+ * The options a brief is filed with: the --supersedes it names, and whether decision-research-first is on at this
+ * checkout (#2471), read from its local overlay. A malformed overlay is refused with the flag's message, so the brief
+ * files nothing.
+ */
+export async function briefOptionsOf(
+  fs: FileSystem,
+  root: string,
+  supersedes: BriefOptions,
+): Promise<BriefOptions> {
+  try {
+    return {
+      ...supersedes,
+      researchFirst: await decisionResearchFirstOn(fs, root),
+    };
+  } catch (error) {
+    if (error instanceof FlagError) {
+      throw new DecisionError(error.message);
+    }
+    throw error;
+  }
 }
 
 /**
