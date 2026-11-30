@@ -62,10 +62,14 @@ export {
 } from "./brief.js";
 export {
   BRIEF_LABEL,
+  READING_COMMAND,
   postBrief,
+  postReading,
   postVerdict,
   type BriefPorts,
   type PostedBrief,
+  type PostedReading,
+  type ReadingPorts,
   type VerdictOptions,
 } from "./post.js";
 export {
