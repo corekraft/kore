@@ -401,10 +401,10 @@ the image signature and every attestation before a pod runs.
 _Avoid_: Provenance, report
 
 **Candidate**:
-An image digest the **Platform workflow** built, evaluated and signed from an
-application's main branch, not yet deployed anywhere. A newer candidate
-supersedes a queued one.
-_Avoid_: Release candidate, build
+An image digest that release automation built and signed but that is not yet
+deployed. Two builders make one: the **Platform workflow**, from an application's
+main branch, and the app pipeline. A newer candidate supersedes a queued one.
+_Avoid_: Release candidate, build, artifact, release (alone)
 
 **Bump**:
 The platform's change to an application record in git that points it at a
