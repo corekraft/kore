@@ -192,6 +192,26 @@ export function reviewCheck(view: PrView, reviewers: readonly string[]): Check {
     : { result: "fail", detail: verdict };
 }
 
+/**
+ * Each coverage suite with whether its job ran and its step's result. A suite's step is read from
+ * the job that runs it, never from another job's steps.
+ */
+function suiteSteps(jobs: { name?: string; steps?: unknown }[]) {
+  return COVERAGE_STEPS.map((suite) => {
+    const ciJob = jobs.find((j) => j.name === suite.job);
+    const steps: { name?: string; conclusion?: string }[] = Array.isArray(
+      ciJob?.steps,
+    )
+      ? ciJob.steps
+      : [];
+    return {
+      ...suite,
+      ran: ciJob !== undefined,
+      stepRun: steps.find((s) => s.name === suite.step),
+    };
+  });
+}
+
 async function coverage(
   runner: Runner,
   root: string,
@@ -218,21 +238,12 @@ async function coverage(
   }
   try {
     const parsed = JSON.parse(done.stdout) as { jobs?: unknown };
-    const jobs = Array.isArray(parsed.jobs)
-      ? (parsed.jobs as { name?: string; steps?: unknown }[])
+    const jobs: { name?: string; steps?: unknown }[] = Array.isArray(
+      parsed.jobs,
+    )
+      ? parsed.jobs
       : [];
-    // Each suite's step is read from the job that runs it, never from another job's steps.
-    const found = COVERAGE_STEPS.map((suite) => {
-      const ciJob = jobs.find((j) => j.name === suite.job);
-      const steps = Array.isArray(ciJob?.steps)
-        ? (ciJob.steps as { name?: string; conclusion?: string }[])
-        : [];
-      return {
-        ...suite,
-        ran: ciJob !== undefined,
-        stepRun: steps.find((s) => s.name === suite.step),
-      };
-    });
+    const found = suiteSteps(jobs);
     const noJob = found.find((f) => !f.ran);
     if (noJob !== undefined) {
       return {
