@@ -54,5 +54,6 @@ _Avoid_: Release, launch
 
 **Soak window**:
 The time a **Rollout** must hold its criteria before the platform acts on it,
-set per rollout and as short as hours. Not a release's soak or a flag soak.
+set per rollout and as short as hours. Not the soak before a contract release
+(Database change safety's **Soak window**) or a flag soak.
 _Avoid_: Bake time, cooldown
