@@ -5,6 +5,7 @@ import {
   askOutsideProductOn,
   DecisionError,
   decisionFlagOn,
+  decisionResearchFirstOn,
   type AskPorts,
 } from "../decision/index.js";
 import { IdeaRepository, issueTarget } from "../idea/index.js";
@@ -21,6 +22,7 @@ export function askPorts(
   return {
     env: deps.env,
     flagOn: () => decisionFlagOn(deps.fs, root),
+    researchFirstOn: () => decisionResearchFirstOn(deps.fs, root),
     outsideProductOn: () => askOutsideProductOn(deps.fs, root),
     read: (target) => readIssue(deps.runner, root, target),
     async target(ref) {
