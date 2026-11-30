@@ -66,7 +66,7 @@ body:
     id: reversibility
     attributes:
       label: What was tried to make it reversible
-      description: Say which of these was tried and what came of it - a flag, a split of the irreversible core from a reversible part, a staged step (a dry run, a shadow, a sandbox), a reversible alternative, or the smallest reversible first step. Write none tried, with why, if nothing was.
+      description: Say which of these was tried and what came of it - a flag, a split of the irreversible core from a reversible part, a staged step (a dry run, a shadow, a sandbox), a reversible alternative, or the smallest reversible first step. Write none tried, with why, if nothing was. Once decision-research-first is on, give one bullet for each of flag, split, staged, alternative and first step, each saying what was tried and why it did not make the decision two-way.
     validations:
       required: true
   - type: textarea
