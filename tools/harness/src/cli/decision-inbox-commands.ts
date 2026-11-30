@@ -51,10 +51,14 @@ function nameWithOwnerOf(view: unknown): string {
   return typeof view.nameWithOwner === "string" ? view.nameWithOwner : "";
 }
 
-/** Prints what the run returned: one JSON object under --json, else the inbox, the digest and whether it was written. */
+/**
+ * Prints what the run returned: one JSON object under --json, else the inbox, the digest and whether it was written.
+ * The object carries held only while the re-check is on (#2232); with it off the object is main's, without the key.
+ */
 function printOutcome(
   context: CommandContext,
   dryRun: boolean,
+  recheckOn: boolean,
   outcome: InboxOutcome,
 ): number {
   if (!outcome.ok) {
@@ -63,8 +67,15 @@ function printOutcome(
   const { deps, json } = context;
   const { run } = outcome;
   if (json) {
+    const object = {
+      dryRun,
+      written: run.written,
+      since: run.since,
+      inbox: run.inbox,
+      digest: run.digest.model,
+    };
     deps.stdout(
-      `${JSON.stringify({ dryRun, written: run.written, since: run.since, inbox: run.inbox, digest: run.digest.model, held: run.held })}\n`,
+      `${JSON.stringify(recheckOn ? { ...object, held: run.held } : object)}\n`,
     );
     return 0;
   }
@@ -146,7 +157,7 @@ const decisionInbox: Command = {
       readDigest: (since) =>
         readDigestSource(context, ledger, repo, since, LIMIT_HINT),
     });
-    return printOutcome(context, dryRun, outcome);
+    return printOutcome(context, dryRun, recheckOn, outcome);
   },
 };
 

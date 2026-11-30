@@ -88,8 +88,26 @@ describe("decision inbox reads the re-check flag and prints the briefs it holds 
     );
   });
 
-  it("prints the held briefs under --json, each with its researcher", async () => {
+  it("refuses with exit 1 and nothing written when decision-inbox-recheck is malformed", async () => {
+    const { ctx, deps } = context({}, false);
+    vi.mocked(decisionInboxRecheckOn).mockRejectedValue(
+      new FlagError("the local overlay's decision-inbox-recheck is malformed"),
+    );
+
+    const code = await run()?.run(ctx);
+
+    expect(code).toBe(1);
+    expect(deps.stderr).toHaveBeenCalledWith(
+      "the local overlay's decision-inbox-recheck is malformed\n",
+    );
+    expect(runDecisionInbox).not.toHaveBeenCalled();
+  });
+});
+
+describe("decision inbox's --json carries held only while the re-check is on (#2232)", () => {
+  it("prints the held briefs under --json, each with its researcher, while the re-check is on", async () => {
     const { ctx, deps } = context({}, true);
+    vi.mocked(decisionInboxRecheckOn).mockResolvedValue(true);
 
     await run()?.run(ctx);
 
@@ -105,18 +123,47 @@ describe("decision inbox reads the re-check flag and prints the briefs it holds 
     );
   });
 
-  it("refuses with exit 1 and nothing written when decision-inbox-recheck is malformed", async () => {
-    const { ctx, deps } = context({}, false);
-    vi.mocked(decisionInboxRecheckOn).mockRejectedValue(
-      new FlagError("the local overlay's decision-inbox-recheck is malformed"),
-    );
+  it("prints held as an empty list under --json while the re-check is on and holds nothing", async () => {
+    const { ctx, deps } = context({}, true);
+    vi.mocked(decisionInboxRecheckOn).mockResolvedValue(true);
+    vi.mocked(runDecisionInbox).mockResolvedValue({
+      ok: true,
+      run: {
+        since: SINCE,
+        inbox: INBOX,
+        digest: DIGEST,
+        held: [],
+        written: true,
+      },
+    });
 
-    const code = await run()?.run(ctx);
+    await run()?.run(ctx);
 
-    expect(code).toBe(1);
-    expect(deps.stderr).toHaveBeenCalledWith(
-      "the local overlay's decision-inbox-recheck is malformed\n",
+    expect(deps.stdout).toHaveBeenCalledWith(
+      `${JSON.stringify({
+        dryRun: false,
+        written: true,
+        since: SINCE,
+        inbox: INBOX,
+        digest: DIGEST.model,
+        held: [],
+      })}\n`,
     );
-    expect(runDecisionInbox).not.toHaveBeenCalled();
+  });
+
+  it("prints main's exact object with no held key while the re-check is off, even when the run reports a held brief", async () => {
+    const { ctx, deps } = context({}, true);
+
+    await run()?.run(ctx);
+
+    expect(deps.stdout).toHaveBeenCalledWith(
+      `${JSON.stringify({
+        dryRun: false,
+        written: true,
+        since: SINCE,
+        inbox: INBOX,
+        digest: DIGEST.model,
+      })}\n`,
+    );
   });
 });

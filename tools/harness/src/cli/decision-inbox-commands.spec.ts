@@ -201,7 +201,7 @@ describe("decision inbox prints what the run rendered", () => {
 });
 
 describe("decision inbox prints one JSON object under --json", () => {
-  it("prints the dry-run flag, whether it was written, the window, the inbox and the digest's model", async () => {
+  it("with the re-check off, prints main's exact object: the dry-run flag, whether it was written, the window, the inbox and the digest's model, and no held key", async () => {
     const { ctx, deps } = context({}, true);
 
     await run()?.run(ctx);
@@ -214,7 +214,6 @@ describe("decision inbox prints one JSON object under --json", () => {
         since: SINCE,
         inbox: INBOX,
         digest: DIGEST.model,
-        held: [],
       })}\n`,
     );
   });

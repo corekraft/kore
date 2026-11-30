@@ -6,6 +6,7 @@ import type { IssueInput } from "../plan/index.js";
 import type { BriefResult, MissingField } from "./brief.js";
 import type { DecisionInboxInput } from "./inbox.js";
 import type { DigestSource } from "./inbox-digest.js";
+import type { OpenDecision } from "./inbox-route.js";
 import type { TwoWayDigest } from "./two-way-digest-render.js";
 
 export const REPO = "corekraft/kore";
@@ -80,20 +81,27 @@ export function briefFixture(): BriefResult {
   };
 }
 
-/** The JSON `gh issue view --json title,comments` prints for an issue with these comments. */
-export function issueJson(
-  title: string,
-  comments: readonly { login: string; body: string; createdAt: string }[],
-): string {
-  return JSON.stringify({
-    title,
-    comments: comments.map((comment) => ({
-      author: { login: comment.login },
-      body: comment.body,
-      createdAt: comment.createdAt,
-    })),
-  });
-}
+/** The open decision for #2300, as openDecisions returns it: two issues unblocked, no comments. */
+export const DECISION_2300: OpenDecision = {
+  issue: 2300,
+  title: "Title of #2300",
+  opened: "2026-11-20",
+  labels: ["shape:decision"],
+  body: BRIEF_2300,
+  comments: [],
+  unblocks: 3,
+};
+
+/** The open decision for #2301, as openDecisions returns it: one issue unblocked, no comments. */
+export const DECISION_2301: OpenDecision = {
+  issue: 2301,
+  title: "Title of #2301",
+  opened: "2026-11-21",
+  labels: ["shape:decision", "decision:one-way-wait"],
+  body: HOLD_2301,
+  comments: [],
+  unblocks: 1,
+};
 
 export function fakeDigest(
   overrides: Partial<DigestSource> = {},

@@ -1,33 +1,36 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { readGraphIssues } from "../plan/index.js";
-import { unblockInputOf, unblockOf } from "../queue/index.js";
 import type { Runner } from "../runtime/index.js";
 import { digestWindowStart, windowDigest } from "./inbox-digest.js";
+import { mainHeadOf, type HeldBrief } from "./inbox-recheck.js";
+import { openDecisions, readIssue } from "./inbox-open.js";
 import { inboxItemOf } from "./inbox-route.js";
 import { renderInbox } from "./inbox-render.js";
-import { briefRecheck, mainHeadOf, type HeldBrief } from "./inbox-recheck.js";
 import { runDecisionInbox } from "./inbox.js";
 import { writeIssueBlocks } from "./issue-blocks-write.js";
 import {
   CWD,
+  DECISION_2300,
+  DECISION_2301,
   REPO,
   SINCE,
   digestOf,
   graph,
   input,
-  issueJson,
 } from "./inbox-support.js";
+
+// The run is the unit, as in inbox.spec.ts: its reads, the re-check's main head and its block write are mocked.
+// This spec covers what the run does with the re-check's answers: which main it passes to the open-decision read,
+// which briefs it lists and holds, and what it refuses. The re-check's own checks are inbox-recheck.spec.ts's, and
+// the open-decision read's holding is inbox-open.spec.ts's.
 
 vi.mock("../plan/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../plan/index.js")>()),
   readGraphIssues: vi.fn(),
 }));
-vi.mock("../queue/index.js", () => ({
-  unblockInputOf: vi.fn(),
-  unblockOf: vi.fn(),
-}));
-vi.mock("./post.js", () => ({
-  BRIEF_LABEL: "shape:decision",
+vi.mock("./inbox-open.js", () => ({
+  openDecisions: vi.fn(),
+  readIssue: vi.fn(),
 }));
 vi.mock("./inbox-render.js", () => ({
   renderInbox: vi.fn(),
@@ -44,7 +47,6 @@ vi.mock("./issue-blocks-write.js", () => ({
   writeIssueBlocks: vi.fn(),
 }));
 vi.mock("./inbox-recheck.js", () => ({
-  briefRecheck: vi.fn(),
   mainHeadOf: vi.fn(),
 }));
 
@@ -61,23 +63,20 @@ const HELD_2300: HeldBrief = {
 
 beforeEach(() => {
   run.mockReset();
-  run.mockResolvedValue({
-    stdout: issueJson("Title", []),
-    stderr: "",
-    code: 0,
-  });
   vi.mocked(readGraphIssues).mockReset();
   vi.mocked(readGraphIssues).mockResolvedValue(graph());
-  vi.mocked(unblockInputOf).mockReset();
-  vi.mocked(unblockInputOf).mockReturnValue({
-    edges: [],
-    open: new Set<number>(),
+  vi.mocked(openDecisions).mockReset();
+  vi.mocked(openDecisions).mockImplementation(
+    async (_runner, _where, _graph, main) =>
+      main === undefined
+        ? { open: [DECISION_2300, DECISION_2301], held: [] }
+        : { open: [DECISION_2301], held: [HELD_2300] },
+  );
+  vi.mocked(readIssue).mockReset();
+  vi.mocked(readIssue).mockResolvedValue({
+    title: "Owner items",
+    comments: [],
   });
-  vi.mocked(unblockOf).mockReset();
-  vi.mocked(unblockOf).mockImplementation(() => ({
-    dependents: new Set<number>(),
-    ready: new Set<number>(),
-  }));
   vi.mocked(inboxItemOf).mockReset();
   vi.mocked(inboxItemOf).mockImplementation((decision) => ({
     route: "one-way",
@@ -96,33 +95,23 @@ beforeEach(() => {
   vi.mocked(writeIssueBlocks).mockResolvedValue({ ok: true, body: "written" });
   vi.mocked(mainHeadOf).mockReset();
   vi.mocked(mainHeadOf).mockResolvedValue({ ok: true, value: MAIN_SHA });
-  vi.mocked(briefRecheck).mockReset();
-  vi.mocked(briefRecheck).mockImplementation(async (issue) => ({
-    ok: true,
-    value: issue === 2300 ? HELD_2300 : undefined,
-  }));
 });
 
 describe("runDecisionInbox holds a stale brief out of the owner's list when the re-check is on", () => {
-  it("checks each open brief against main, and lists only the current one", async () => {
+  it("reads main's head, passes it to the open-decision read, and lists only the briefs that read returns", async () => {
     await runDecisionInbox(runner, input({ recheckOn: true }));
 
     expect(mainHeadOf).toHaveBeenCalledWith(runner, REPO, CWD);
-    expect(briefRecheck).toHaveBeenCalledWith(
-      2300,
-      expect.any(Array),
+    expect(openDecisions).toHaveBeenCalledWith(
+      runner,
+      expect.objectContaining({ repo: REPO, cwd: CWD }),
+      graph(),
       MAIN_SHA,
     );
-    expect(briefRecheck).toHaveBeenCalledWith(
-      2301,
-      expect.any(Array),
-      MAIN_SHA,
-    );
-    expect(renderInbox).toHaveBeenCalledWith(
-      expect.objectContaining({
-        items: [expect.objectContaining({ issue: 2301 })],
-      }),
-    );
+    expect(renderInbox).toHaveBeenCalledWith({
+      today: "2026-11-30",
+      items: [expect.objectContaining({ issue: 2301 })],
+    });
   });
 
   it("returns the held brief with its researcher and commits, and still writes the inbox", async () => {
@@ -143,19 +132,23 @@ describe("runDecisionInbox holds a stale brief out of the owner's list when the 
 });
 
 describe("runDecisionInbox holds nothing and reads no main head when the re-check is off", () => {
-  it("lists every open brief, and makes no main or Resume read", async () => {
+  it("lists every open brief, and makes no main read", async () => {
     const outcome = await runDecisionInbox(runner, input({ recheckOn: false }));
 
     expect(mainHeadOf).not.toHaveBeenCalled();
-    expect(briefRecheck).not.toHaveBeenCalled();
-    expect(renderInbox).toHaveBeenCalledWith(
-      expect.objectContaining({
-        items: [
-          expect.objectContaining({ issue: 2300 }),
-          expect.objectContaining({ issue: 2301 }),
-        ],
-      }),
+    expect(openDecisions).toHaveBeenCalledWith(
+      runner,
+      expect.anything(),
+      graph(),
+      undefined,
     );
+    expect(renderInbox).toHaveBeenCalledWith({
+      today: "2026-11-30",
+      items: [
+        expect.objectContaining({ issue: 2300 }),
+        expect.objectContaining({ issue: 2301 }),
+      ],
+    });
     expect(outcome).toMatchObject({ ok: true, run: { held: [] } });
   });
 });
@@ -169,17 +162,14 @@ describe("runDecisionInbox refuses with nothing written when the re-check cannot
     const outcome = await runDecisionInbox(runner, input({ recheckOn: true }));
 
     expect(outcome).toEqual({ ok: false, error: refusal });
+    expect(openDecisions).not.toHaveBeenCalled();
     expect(writeIssueBlocks).not.toHaveBeenCalled();
   });
 
   it("refuses when a brief's Resume state cannot be read, and writes no block", async () => {
     const refusal =
       "Brief #2301: its Resume state cannot be read. The Resume comment 9 cannot be read. Rewrite it with `harness plan resume write --issue <n>`, which replaces it in place.";
-    vi.mocked(briefRecheck).mockImplementation(async (issue) =>
-      issue === 2301
-        ? { ok: false, error: refusal }
-        : { ok: true, value: undefined },
-    );
+    vi.mocked(openDecisions).mockResolvedValue(refusal);
 
     const outcome = await runDecisionInbox(runner, input({ recheckOn: true }));
 

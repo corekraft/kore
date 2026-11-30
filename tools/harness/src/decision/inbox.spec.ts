@@ -1,17 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { readGraphIssues } from "../plan/index.js";
-import { unblockInputOf, unblockOf } from "../queue/index.js";
 import type { Runner } from "../runtime/index.js";
 import { digestWindowStart, windowDigest } from "./inbox-digest.js";
+import { openDecisions, readIssue, type Commented } from "./inbox-open.js";
 import { inboxItemOf } from "./inbox-route.js";
 import { renderInbox } from "./inbox-render.js";
 import { runDecisionInbox } from "./inbox.js";
 import { writeIssueBlocks } from "./issue-blocks-write.js";
 import {
-  BRIEF_2300,
   CWD,
+  DECISION_2300,
+  DECISION_2301,
   FLOOR,
-  HOLD_2301,
+  NOW,
   OWNER,
   REPO,
   SINCE,
@@ -19,19 +20,22 @@ import {
   fakeDigest,
   graph,
   input,
-  issueJson,
 } from "./inbox-support.js";
+
+// The run is the unit: its reads (the graph, the open decisions, the owner-items issue, the digest window and
+// the digest), its routing and rendering, and its block write are mocked. Each read's own parsing and refusals
+// are the read's spec's (inbox-open.spec.ts, inbox-digest.spec.ts).
 
 vi.mock("../plan/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../plan/index.js")>()),
   readGraphIssues: vi.fn(),
 }));
-vi.mock("../queue/index.js", () => ({
-  unblockInputOf: vi.fn(),
-  unblockOf: vi.fn(),
+vi.mock("./inbox-open.js", () => ({
+  openDecisions: vi.fn(),
+  readIssue: vi.fn(),
 }));
-vi.mock("./post.js", () => ({
-  BRIEF_LABEL: "shape:decision",
+vi.mock("./inbox-recheck.js", () => ({
+  mainHeadOf: vi.fn(),
 }));
 vi.mock("./inbox-render.js", () => ({
   renderInbox: vi.fn(),
@@ -51,41 +55,26 @@ vi.mock("./issue-blocks-write.js", () => ({
 const run = vi.fn<Runner["run"]>();
 const runner: Runner = { run };
 
-/** The comments each issue holds, keyed by issue number; an issue not listed holds none. */
-let commentsOn: Record<
-  number,
-  { login: string; body: string; createdAt: string }[]
->;
-
-const OWNER_LINE = {
+const OWNER_COMMENT: Commented = {
+  id: 7,
   login: OWNER,
   body: "approve",
-  createdAt: "2026-11-10T09:00:00Z",
+  at: "2026-11-10T09:00:00Z",
 };
 
 function arrangeReads(): void {
-  commentsOn = {};
-  run.mockReset();
-  run.mockImplementation(async (_command, args) => {
-    const number = Number(args[2]);
-    return {
-      stdout: issueJson(`Title of #${number}`, commentsOn[number] ?? []),
-      stderr: "",
-      code: 0,
-    };
-  });
   vi.mocked(readGraphIssues).mockReset();
   vi.mocked(readGraphIssues).mockResolvedValue(graph());
-  vi.mocked(unblockInputOf).mockReset();
-  vi.mocked(unblockInputOf).mockReturnValue({
-    edges: [],
-    open: new Set<number>(),
+  vi.mocked(openDecisions).mockReset();
+  vi.mocked(openDecisions).mockResolvedValue({
+    open: [DECISION_2300, DECISION_2301],
+    held: [],
   });
-  vi.mocked(unblockOf).mockReset();
-  vi.mocked(unblockOf).mockImplementation((item) => ({
-    dependents: new Set(item === 2300 ? [1, 2, 3] : [4]),
-    ready: new Set<number>(),
-  }));
+  vi.mocked(readIssue).mockReset();
+  vi.mocked(readIssue).mockResolvedValue({
+    title: "Owner items",
+    comments: [],
+  });
 }
 
 function arrangeRouting(): void {
@@ -111,6 +100,7 @@ function arrangeOutput(): void {
 }
 
 beforeEach(() => {
+  run.mockReset();
   arrangeReads();
   arrangeRouting();
   arrangeOutput();
@@ -155,35 +145,19 @@ describe("runDecisionInbox writes the inbox and the folded digest through the bl
   });
 });
 
-describe("runDecisionInbox routes the open decisions and counts what each unblocks", () => {
-  it("reads only the open shape:decision issues, in issue order, each with its unblock count", async () => {
+describe("runDecisionInbox routes the open decisions it reads", () => {
+  it("reads the open decisions from the open graph, and routes each one that openDecisions returns, in its order", async () => {
     await runDecisionInbox(runner, input());
 
+    expect(openDecisions).toHaveBeenCalledWith(
+      runner,
+      expect.objectContaining({ repo: REPO, cwd: CWD }),
+      graph(),
+      undefined,
+    );
     expect(inboxItemOf).toHaveBeenCalledTimes(2);
-    expect(inboxItemOf).toHaveBeenNthCalledWith(
-      1,
-      {
-        issue: 2300,
-        title: "Title of #2300",
-        opened: "2026-11-20",
-        labels: ["shape:decision"],
-        body: BRIEF_2300,
-        comments: [],
-        unblocks: 3,
-      },
-      false,
-    );
-    expect(inboxItemOf).toHaveBeenNthCalledWith(
-      2,
-      expect.objectContaining({
-        issue: 2301,
-        body: HOLD_2301,
-        opened: "2026-11-21",
-        unblocks: 1,
-      }),
-      false,
-    );
-    expect(unblockOf).not.toHaveBeenCalledWith(2302, expect.anything());
+    expect(inboxItemOf).toHaveBeenNthCalledWith(1, DECISION_2300, false);
+    expect(inboxItemOf).toHaveBeenNthCalledWith(2, DECISION_2301, false);
   });
 
   it("passes the two-way flag to each route as the caller set it", async () => {
@@ -223,28 +197,20 @@ describe("runDecisionInbox routes the open decisions and counts what each unbloc
 });
 
 describe("runDecisionInbox takes the digest window from the owner-items issue", () => {
-  it("reads the owner-items issue with gh, and starts the window from its owner comments", async () => {
-    commentsOn[1923] = [OWNER_LINE];
+  it("reads the owner-items issue through readIssue, and starts the window from its owner comments", async () => {
+    vi.mocked(readIssue).mockResolvedValue({
+      title: "Owner items",
+      comments: [OWNER_COMMENT],
+    });
 
     await runDecisionInbox(runner, input());
 
-    expect(run).toHaveBeenCalledWith(
-      "gh",
-      ["issue", "view", "1923", "--repo", REPO, "--json", "title,comments"],
-      { cwd: CWD },
+    expect(readIssue).toHaveBeenCalledWith(
+      runner,
+      expect.objectContaining({ repo: REPO, cwd: CWD }),
+      1923,
     );
-    expect(digestWindowStart).toHaveBeenCalledWith(
-      [
-        {
-          id: 0,
-          login: OWNER,
-          body: "approve",
-          at: "2026-11-10T09:00:00Z",
-        },
-      ],
-      OWNER,
-      "2026-11-30T12:00:00.000Z",
-    );
+    expect(digestWindowStart).toHaveBeenCalledWith([OWNER_COMMENT], OWNER, NOW);
   });
 
   it("hands the window's first day to the digest and reports it as the run's window", async () => {
@@ -262,21 +228,16 @@ describe("runDecisionInbox takes the digest window from the owner-items issue", 
 });
 
 describe("runDecisionInbox never posts a comment", () => {
-  it("makes only gh issue view reads, and writes only through the block writer", async () => {
-    commentsOn[2300] = [
-      { login: OWNER, body: "a question?", createdAt: "2026-11-22T10:00:00Z" },
-    ];
-
+  it("makes no runner call of its own: its reads go through the domain's reads, and its only write is the block writer", async () => {
     await runDecisionInbox(runner, input());
 
-    const everyArg = run.mock.calls.flatMap(([, args]) => args);
-    expect(everyArg).not.toContain("comment");
-    expect(
-      run.mock.calls.every(
-        ([command, args]) =>
-          command === "gh" && args[0] === "issue" && args[1] === "view",
-      ),
-    ).toBe(true);
+    expect(run).not.toHaveBeenCalled();
+    expect(openDecisions).toHaveBeenCalledWith(
+      runner,
+      expect.anything(),
+      expect.anything(),
+      undefined,
+    );
     expect(writeIssueBlocks).toHaveBeenCalledTimes(1);
   });
 });
