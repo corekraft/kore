@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0013-local-tls-before-gateway.md
+// ADR: 0013
 //
 // Pure helpers for the opt-in Gateway, TLS, and Secret materialization proof
 // (`npm run test:live:gateway`). They build the throwaway objects and

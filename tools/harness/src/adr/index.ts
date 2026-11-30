@@ -4,3 +4,11 @@ export {
   AdrNotFoundError,
   adrPathByNumber,
 } from "./lookup.js";
+export {
+  CLASSIFICATION,
+  ClassificationError,
+  PLATFORM,
+  parseClassification,
+  unclassifiedNumbers,
+} from "./classification.js";
+export type { Classified } from "./classification.js";

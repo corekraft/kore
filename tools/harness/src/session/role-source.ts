@@ -33,18 +33,18 @@ export function definitionPath(role: string, factoryOn: boolean): string {
     : `.claude/agents/${role}.md`;
 }
 
-/** Whether the local overlay turns factory-roles on; off with no local overlay and on any read failure, so spawn keeps the live definitions. */
+/**
+ * Whether the local overlay turns factory-roles on; off with no local overlay. A local overlay that
+ * cannot be read or parsed throws its own actionable FlagError, so a malformed overlay is never read
+ * as the flag being off.
+ */
 export async function factoryRolesOn(
   fs: FileSystem,
   root: string,
 ): Promise<boolean> {
-  try {
-    if (!(await environments(fs, root)).includes(FLAG_ENVIRONMENT)) {
-      return false;
-    }
-    const overlay = await readOverlay(fs, root, FLAG_ENVIRONMENT);
-    return overlay.features[FACTORY_ROLES_FLAG] === true;
-  } catch {
+  if (!(await environments(fs, root)).includes(FLAG_ENVIRONMENT)) {
     return false;
   }
+  const overlay = await readOverlay(fs, root, FLAG_ENVIRONMENT);
+  return overlay.features[FACTORY_ROLES_FLAG] === true;
 }

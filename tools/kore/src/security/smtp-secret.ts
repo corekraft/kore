@@ -6,7 +6,7 @@ import {
 import { withSecretsRedacted } from "../images/index.js";
 import type { Runner } from "../runtime/index.js";
 
-// Docs: docs/decisions/0034-registry-authentication-and-authorization.md (stream-only Secrets)
+// ADR: 0034 (stream-only Secrets)
 
 export interface SmtpCredentials {
   user: string;

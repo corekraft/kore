@@ -1,3 +1,4 @@
+export { FlowError, parseFlow, type Flow } from "./flow-value.js";
 export { findings } from "./findings.js";
 export type { TreeDeps } from "./findings.js";
 export { readDomainDocuments } from "./domain-documents.js";

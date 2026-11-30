@@ -13,13 +13,24 @@ import {
   verbs,
   type Harness,
   type Scenario,
+  namesRepo,
+  statusesPath,
 } from "./judge-support.js";
+
+/** The gh calls of one precheck: each one reads, none mutates. */
+const READS = [
+  "gh pr view",
+  "gh pr diff",
+  "gh run view",
+  "gh pr view",
+  `gh api ${statusesPath()}`,
+];
 
 describe("judge precheck recording and usage", () => {
   it("never mutates: only read-only gh commands run", async () => {
     const h = scenario();
     await precheck(h);
-    expect(verbs(h)).toEqual(["gh pr view", "gh pr diff", "gh run view"]);
+    expect(verbs(h)).toEqual(READS);
     const git = h.runner.calls.filter((c) => c.command === "git");
     expect(git.map((c) => c.args.slice(0, 1).join(" "))).toEqual([
       "rev-parse",
@@ -136,7 +147,7 @@ describe("judge precheck reruns and ledger failures", () => {
     const gh = h.runner.calls.filter((c) => c.command === "gh");
     expect(gh.length).toBeGreaterThan(0);
     for (const call of gh) {
-      expect(call.args.join(" ")).toContain("--repo acme/widgets");
+      expect(namesRepo(call.args, "acme/widgets")).toBe(true);
     }
   });
 
@@ -144,7 +155,8 @@ describe("judge precheck reruns and ledger failures", () => {
     const stray = scenario({ env: { GH_REPO: "evil/repo" } });
     await precheck(stray);
     for (const call of stray.runner.calls.filter((c) => c.command === "gh")) {
-      expect(call.args.join(" ")).toContain("--repo corekraft/kore");
+      expect(namesRepo(call.args, "corekraft/kore")).toBe(true);
+      expect(call.args.join(" ")).not.toContain("evil/repo");
     }
     const odd = scenario({ remote: "https://example.com/x/y.git" });
     expect(await precheck(odd)).toBe(1);

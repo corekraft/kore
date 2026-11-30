@@ -48,6 +48,10 @@ run = "npm --prefix tools/kore run build"
 description = "Run tests that do not require a cluster"
 run = "npm --prefix tools/kore test && npm --prefix apps/reference test && npm --prefix tools/harness test"
 
+[tasks.test-kore]
+description = "Run the tools/kore unit tests with their coverage threshold, then the reference app tests: the half of `test` that CI check's unit-kore job runs (harness-test is the other half)"
+run = "npm --prefix tools/kore test && npm --prefix apps/reference test"
+
 [tasks.test-related]
 description = "Typecheck, lint and run only the unit tests related to the files given, through the commit hook's related-tests script: mise run test-related <files>. Starts no cluster or integration run"
 run = "node tools/kore/.husky/test-related.mjs"
@@ -55,6 +59,14 @@ run = "node tools/kore/.husky/test-related.mjs"
 [tasks.test-integration]
 description = "Run the integration tier of tools/kore and tools/harness: real units together, no cluster. Not part of the default test run or the commit hook"
 run = ["npm --prefix tools/kore run test:integration", "npm --prefix tools/harness run test:integration"]
+
+[tasks.test-integration-kore]
+description = "Run the integration tier of tools/kore alone: the integration merge check's integration-kore job"
+run = "npm --prefix tools/kore run test:integration"
+
+[tasks.test-integration-harness]
+description = "Run the integration tier of tools/harness alone: the integration merge check's integration-harness job"
+run = "npm --prefix tools/harness run test:integration"
 
 [tasks.harness-build]
 description = "Bundle the harness CLI into skills/bin/harness.mjs (a build output, never committed; needs `npm ci --prefix tools/harness`; CI and hooks need it built)"
@@ -81,9 +93,9 @@ description = "Format files with the pinned prettier: mise run format <files>"
 run = "tools/kore/node_modules/.bin/prettier --write"
 
 [tasks.test-hooks]
-description = "Check skill links and workflow permissions with the harness hooks, and that the settings deny list is the one the inventory generates; then kb-check in warn mode. The hook and eval tests are integration tests (#373), run by test-integration and the integration merge check. Runs the kore barrel-rule test first, so CI check covers it until integration tests have their own step (#418)"
+description = "Check skill links and workflow permissions with the harness hooks, and that the settings deny list is the one the inventory generates. CI check runs kb-check on its own, with --strict. The hook and eval tests are integration tests (#373), run by test-integration and the integration merge check. Runs the kore barrel-rule test first, so CI check covers it until integration tests have their own step (#418)"
 depends = ["test-barrel-rule"]
-run = [".claude/hooks/harness.sh hook skill-links --strict", ".claude/hooks/harness.sh hook workflow-permissions --strict", ".claude/hooks/harness.sh guardrail deny --check", ".claude/hooks/harness.sh hook kb-check"]
+run = [".claude/hooks/harness.sh hook skill-links --strict", ".claude/hooks/harness.sh hook workflow-permissions --strict", ".claude/hooks/harness.sh guardrail deny --check"]
 
 [tasks.test-barrel-rule]
 description = "Run the barrel-rule tests of tools/kore and tools/harness: oxlint over scratch fixtures, the domain list against src/, and the testing ban (integration tests, so they are outside the unit run and the commit hook)"
@@ -129,9 +141,9 @@ description = "Check and unit test Prometheus rule files with promtool"
 run = ["promtool check rules infra/observability/config/files/rules/platform.yaml", "promtool check rules infra/observability/config/files/rules/services.yaml", "promtool test rules infra/observability/config/tests/platform.test.yaml", "promtool test rules infra/observability/config/tests/services.test.yaml"]
 
 [tasks.scan-secrets]
-description = "Scan git history and tracked files for secrets with TruffleHog (verification needs network); .kore/ and SOPS ciphertext are excluded"
+description = "Scan git history and tracked files for secrets with TruffleHog (verification needs network); .kore/ and SOPS ciphertext are excluded. A pull request's history scan reads only its own commits; any other run reads the history of the checked-out commit, never every branch (tools/kore/scripts/secret-history.sh, ADR 0197)"
 run = [
-  "trufflehog git file://. --results=verified,unknown,unverified --exclude-paths=.trufflehog-exclude --no-update --fail --no-color",
+  "tools/kore/scripts/secret-history.sh --results=verified,unknown,unverified --exclude-paths=.trufflehog-exclude --no-update --fail --no-color",
   "git ls-files -z -- ':!CHANGELOG.md' | xargs -0 trufflehog filesystem --results=verified,unknown,unverified --exclude-paths=.trufflehog-exclude-tree --no-update --fail --no-color",
 ]
 

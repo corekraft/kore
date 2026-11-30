@@ -1,0 +1,346 @@
+---
+status: active
+summary: Suborg tenancy runs the Organization and Service platform APIs that own tenant namespaces, labels them by tenant and organization, gives each tenant namespace its quota, limits and default-deny policies, and turns an owner's grant into policy. The suborg layout itself, its records, project, delivery, safe removal, teardown and declared egress wait on #2595's decision on ADR 0165.
+last-verified: 2026-11-29
+owns:
+  [
+    "docs/domains/suborgs/**",
+    "infra/charts/platform-apis/Chart.yaml",
+    "infra/charts/platform-apis/values.schema.json",
+    "infra/charts/platform-apis/templates/appproject-rbac.yaml",
+    "infra/charts/platform-apis/templates/namespace-rbac.yaml",
+    "infra/charts/platform-apis/templates/organization-composition.yaml",
+    "infra/charts/platform-apis/templates/organization-xrd.yaml",
+    "infra/charts/platform-apis/templates/secret-store-rbac.yaml",
+    "infra/charts/platform-apis/templates/service-composition.yaml",
+    "infra/charts/platform-apis/templates/service-xrd.yaml",
+    "infra/services/**",
+    "tools/kore/src/config/organization-records*",
+    "tools/kore/src/config/suborg-names*",
+    "tools/kore/src/config/suborg-delivery-args*",
+    "tools/kore/src/config/cross-file-check*",
+    "tools/kore/src/config/cross-file-rules*",
+    "tools/kore/src/config/service-registrations*",
+    "tools/kore/src/config/platform-domain-suborg-network.spec.ts",
+    "tools/kore/src/platform/suborg-delivery*",
+    "tools/kore/src/platform/fixtures/platform-apis.*",
+    "tools/kore/integration/cli-validate-cross-file.spec.ts",
+    "tools/kore/integration/cli-validate-organizations.spec.ts",
+    "tools/kore/integration/config/service-registrations.spec.ts",
+    "tools/kore/integration/config/suborg-tenancy-flag.spec.ts",
+    "tools/kore/integration/config/suborg-network-policy-flag.spec.ts",
+    "tools/kore/integration/config/suborg-delivery-project-flag.spec.ts",
+    "tools/kore/integration/platform/organization-service-apis*",
+    "tools/kore/integration/platform/suborg-tenancy-render.spec.ts",
+    "tools/kore/integration/platform/suborg-network-render.spec.ts",
+    "tools/kore/integration/platform/suborg-delivery-project-*",
+    "tools/kore/integration/platform/suborg-render-support.ts",
+    "tools/*/integration/contracts/suborgs/**",
+  ]
+---
+
+# Suborg tenancy
+
+Many teams' services share one cluster, and a team that cannot trust another
+must not reach its workloads, read its Secrets or starve it of capacity
+([ADR 0037](../../decisions/0037-tenant-isolation-by-namespace.md#context)).
+Suborg tenancy is the domain that separates them. It runs the `Organization`
+and `Service` platform APIs, which own every tenant namespace: its labels, its
+quota and limits, the policies that deny traffic from other tenants and the
+grants that open it. The unit of isolation is the suborg, an organization one
+level below the tenant root, once its ADR is decided.
+
+Read [`AGENTS.md`](../../../AGENTS.md), then the
+[context map](../context-map.md), then this charter, then this domain's
+[glossary](GLOSSARY.md) and [capabilities](CAPABILITIES.md)
+([ADR 0193](../../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md)).
+
+## What it offers
+
+Decided by accepted ADRs, each with its capability id:
+
+- **The Organization and Service platform APIs**
+  (`organization-service-apis`). Two cluster-scoped Crossplane v2 composite
+  resources in `platform.kore.dev`, with one composition per environment, own
+  tenant namespaces; no second tenancy operator such as Capsule is installed.
+  They are on in local, behind `platform-organization-service-apis`
+  ([ADR 0115](../../decisions/0115-scope-the-organization-and-service-platform-apis-to-the-cluster.md#decision),
+  [ADR 0037](../../decisions/0037-tenant-isolation-by-namespace.md#decision)).
+- **Tenant and organization labels** (`tenant-organization-labels`). Every
+  namespace the APIs compose carries exactly two identity labels,
+  `platform.kore.dev/tenant` and `platform.kore.dev/organization`. Each value
+  is a label-safe identifier, and ancestry is read from the `Organization`
+  resources, never parsed from a label
+  ([ADR 0038](../../decisions/0038-organization-hierarchy-depth-and-labels.md#decision)).
+- **Tenant namespace guardrails** (`tenant-namespace-guardrails`). Each tenant
+  namespace gets a ResourceQuota and a LimitRange, the restricted Pod Security
+  level and the image-admission include label. The quota has no default, so no
+  unbounded tenant namespace exists (ADR 0037). Built behind `suborg-tenancy`,
+  off everywhere.
+- **Default deny between tenant namespaces** (`tenant-default-deny`).
+  Ingress from another tenant namespace is denied, except from the shared
+  gateway, platform telemetry, probes and DNS. Egress to other tenant
+  namespaces, platform namespaces and the Kubernetes API is denied (ADR 0037).
+  Built behind `suborg-network-policy`, off everywhere.
+- **Sharing by owner grant** (`owner-grants`). A service's `allowFrom` lists
+  the services it admits. Each grant across tenant namespaces becomes an Istio
+  AuthorizationPolicy that names the grantee's workload identity, plus a
+  NetworkPolicy that opens the owner's pods to the grantee's namespace only.
+  Removing the grant removes both. `kore validate` refuses a grant that names
+  no service of the environment, or names the service itself
+  ([ADR 0039](../../decisions/0039-service-sharing-by-owner-grant.md#decision)).
+  Built behind `suborg-network-policy`.
+
+Decided only in [ADR 0165](../../decisions/0165-a-suborg-is-the-namespace-quota-and-trust-boundary-of-its-services.md),
+which is still `proposed`, so none of these is a capability yet: a capability
+enters `CAPABILITIES.md` only once it is decided (ADR 0193, Refinements of
+2026-11-29). #2595 asks for the decision. Much of it is built behind
+`suborg-tenancy` and its dependent flags, all off in every overlay, and
+[CAPABILITIES.md](CAPABILITIES.md#not-yet-a-capability) lists each with its
+items.
+
+- **Suborg records.** A suborg is an `Organization` one level below the
+  tenant root `platform`, written as `infra/environments/<env>/organizations/<suborg>.json`.
+  `kore validate` checks its name, parent and quota, and the cross-file rules
+  check that each service names a declared suborg, that its requests fit that
+  quota, and that the suborg quotas together fit the environment's capacity
+  (#1547, #1549).
+- **One namespace per suborg.** The Organization composition owns a namespace
+  named exactly like the suborg and every label on it. The Service composition
+  then creates no namespace (#1550).
+- **An Argo CD project per suborg.** Its only destination is the suborg's
+  namespace, its only source the Kore repository, and it allows no
+  cluster-scoped kind (#1553), behind `suborg-delivery-project`.
+- **Delivery into the suborg.** Services are delivered from each environment's
+  records into their suborg's namespace and project (#1554).
+- **Safe removal and a clean teardown.** Deleting a record prunes only its
+  workloads, and removing a suborg that still holds services or data is
+  refused (#1557). A sandbox suborg is torn down whole, and a check names
+  anything left behind (#1582).
+- **Declared egress.** An app declares the destinations it may reach, and
+  the platform enforces the list (#1583, which writes its own ADR first).
+
+## What it does not offer
+
+- **A tenant's own CRDs or cluster-scoped rights.** Tenants reach
+  capabilities only through platform APIs
+  ([ADR 0037](../../decisions/0037-tenant-isolation-by-namespace.md#consequences)).
+  A dedicated tier, a vCluster per tenant, is not offered today; it would come
+  as a filed capability request, with its own ADR when a tenant first needs it
+  (ADR 0037).
+- **A second tenancy operator.** Not offered: the platform APIs own tenant
+  namespaces, RBAC and quotas, and a second operator would give them two
+  owners ([ADR 0037](../../decisions/0037-tenant-isolation-by-namespace.md#decision);
+  [AGENTS.md](../../../AGENTS.md#platform), One owner per resource).
+- **A grant across tenants made by a tenant.** Not offered: only an operator
+  grants access to a service or data in another tenant
+  ([ADR 0039](../../decisions/0039-service-sharing-by-owner-grant.md#decision)).
+  v1 has one tenant, so no cross-tenant grant exists yet.
+- **Organizations nested below the first level.** Not offered today; deeper
+  nesting would come as a filed capability request. ADR 0038 allows four levels
+  below the tenant root, while the `Organization` XRD and `kore validate`
+  accept only a parent of `platform`. ADR 0165 (`proposed`) keeps v1 at
+  that one level.
+- **A parent blocking grants in its subtree.** Not offered today; it would
+  come as a filed capability request. ADR 0039 lets a parent forbid grants
+  below it, and with one level below the root no parent but `platform`
+  exists to set it.
+- **Grants shown in the portal.** Not offered today; it would come as a
+  filed capability request against Operator portal and GitOps, which runs
+  Backstage. ADR 0039 has the portal show grants on both services.
+- **A mesh default-deny AuthorizationPolicy per namespace.** Not offered
+  today; it would come as a filed capability request. Tenant namespaces are
+  kept apart by NetworkPolicy, and an AuthorizationPolicy is composed only for
+  a grant. #1246 and #1247 (paused) planned the mesh deny behind
+  `tenant-network-isolation`, which `suborg-network-policy` has since
+  overtaken.
+- **Egress restricted by name.** Not offered today; it would come as a filed
+  capability request. Open internet egress is the v1 default, and #1583 first
+  writes the ADR that picks how a declared list is enforced.
+- **Data removal.** Not offered: removing a database or retained volume stays
+  the existing data-removal command, with its consent and second opt-in
+  ([ADR 0003](../../decisions/0003-separate-claims-and-retain-data.md#decision);
+  [AGENTS.md](../../../AGENTS.md#safety), Destruction requires consent, data
+  destruction requires more).
+
+## Next to other domains
+
+- **Mesh and network security** owns what the ambient label means, the mTLS
+  and the identity on the wire, and the rule that audits enrollment
+  ([ADR 0025](../mesh-security/decisions/0025-application-namespace-ambient-enrollment.md)).
+  This domain owns the composition that puts the label on a tenant namespace,
+  the NetworkPolicies and the grant policies. Declared egress (#1583) files a
+  request against it only if its ADR picks the mesh.
+- **Identity and access** owns the platform Keycloak and the realm step in the
+  Organization composition, and its readiness check
+  (`platform/readiness-organization*`, ADR 0113). It owns the workload
+  identity a grant names
+  ([ADR 0007](../../decisions/0007-workload-identity-and-layered-authorization.md)).
+  This domain owns the composition the realm step sits in.
+- **Secrets** owns the per-suborg store's contract: its name, the namespace
+  it serves and the source it reads (ADR 0183, `proposed`). This domain
+  composes the store and its source namespace, and owns the RBAC that lets
+  Crossplane manage them (`secret-store-rbac.yaml`). It also owns the suborg
+  name rules, including the 51-character cap that holds while the store is on
+  (ADR 0183; `organization-records-secret-store.spec.ts`). The store's specs
+  are Secrets'.
+- **Name serving** owns the suborg ListenerSet's RBAC
+  (`suborg-listener-set-rbac.yaml`) and its render spec, the default host rule
+  and the hostname constraint. This domain's Organization composition renders
+  the ListenerSet (#1634), and it carries the `sandbox` field Name serving asks
+  for (#1673).
+- **Images** owns application image admission. That covers the
+  `suborg-image-policy` flag, its policy and specs
+  ([ADR 0181](../../decisions/0181-namespaces-delivered-from-git-are-enrolled-in-image-admission-by-their-creator.md),
+  ADR 0185, `proposed`). This domain sets the include label on each namespace
+  it creates, as ADR 0181 has the creator do.
+- **App release pipeline** owns the golden-path delivery chart, including the
+  records Application (`service-records.yaml`) and the ApplicationSet. #1554
+  changes that ApplicationSet to deliver into the suborg.
+- **Host and node** owns the node's capacity budget that the suborg quotas
+  must fit, and its sizing judge (`config/app-sizing*`, `config/quantity*`,
+  `config/capacity-fit*`, ADR 0152, `proposed`). This domain owns the quota
+  field and the cross-file rule that calls the judge.
+- **Operator portal and GitOps** runs Argo CD, whose AppProjects this domain
+  composes per suborg, and Backstage, where grants would show.
+- **Admission policy** owns the Gatekeeper engine and the constraints that
+  cover every namespace (ADR 0017). Each domain owns its own constraints; this
+  domain has none yet.
+- **Data protection and recovery** owns backups and restores of retained
+  data. This domain only refuses to remove a suborg that still holds any.
+- **A suborg is a safe sandbox** proves two suborgs isolated in network,
+  secrets and images, and the clean teardown, on vps (#1559, #1603). It files
+  requests against this domain.
+
+## Invariants
+
+- **One owner per tenant namespace.** The platform APIs alone create a tenant
+  namespace and its labels, quota and policies. No second operator, Argo CD or
+  service creates them
+  ([AGENTS.md](../../../AGENTS.md#platform), One owner per resource;
+  [ADR 0037](../../decisions/0037-tenant-isolation-by-namespace.md#decision)).
+- **Default deny between tenants.** Once `suborg-network-policy` is on, a
+  tenant namespace admits no traffic from another unless a grant opens it, and
+  revoking the grant closes it again. Until then v1 has one tenant, and
+  #1559's negative test comes before the flag turns on
+  ([ADR 0037](../../decisions/0037-tenant-isolation-by-namespace.md#decision),
+  [ADR 0039](../../decisions/0039-service-sharing-by-owner-grant.md#consequences)).
+- **Every exception is a recorded grant by the owner.** A grant names the
+  grantee service and is written by the owning service. A parent cannot force
+  one, and no tenant grants into another tenant
+  ([ADR 0039](../../decisions/0039-service-sharing-by-owner-grant.md#decision)).
+- **No tenant reaches cluster scope.** Tenant objects stay namespaced, and
+  only platform operators hold the cluster-scoped rights the APIs need
+  ([ADR 0037](../../decisions/0037-tenant-isolation-by-namespace.md#consequences);
+  [ADR 0115](../../decisions/0115-scope-the-organization-and-service-platform-apis-to-the-cluster.md#consequences)).
+- **Two labels, never a path.** A namespace carries the tenant and
+  organization identifiers, each a DNS label of at most 63 characters, and
+  ancestry is resolved from the model
+  ([ADR 0038](../../decisions/0038-organization-hierarchy-depth-and-labels.md#decision)).
+- **No second tenant before the negative test.** A test that proves one tenant
+  can neither reach nor list another's workloads passes before a second tenant
+  is admitted
+  ([ADR 0037](../../decisions/0037-tenant-isolation-by-namespace.md#consequences)).
+- **Data outlives its workloads.** Removing a service or a tenant never removes
+  retained data; that takes the explicit command and its second opt-in
+  ([ADR 0003](../../decisions/0003-separate-claims-and-retain-data.md#decision);
+  [AGENTS.md](../../../AGENTS.md#safety), Destruction requires consent, data
+  destruction requires more).
+- **Records are validated before any apply.** `kore validate` refuses a bad
+  record, a grant to no service or a quota that does not fit, before anything
+  touches a cluster
+  ([AGENTS.md](../../../AGENTS.md#safety), Validate before touching a
+  cluster).
+- **Desired state is in git.** Organization and Service records live in the
+  repository and are applied from it
+  ([AGENTS.md](../../../AGENTS.md#platform), Desired state lives in the
+  repository).
+- **Applications stay provider-neutral.** A tenant namespace, its quota and its
+  grants say nothing about k3d or a cloud
+  ([AGENTS.md](../../../AGENTS.md#platform), Applications stay
+  provider-neutral).
+- **Dark until proven.** The tenancy layout and each guardrail ship behind
+  flags off in every overlay, and each turns on only through
+  `harness flag activate` after a recorded live-run outcome
+  ([AGENTS.md](../../../AGENTS.md#platform), It just works;
+  [ADR 0077](../../decisions/0077-live-proof-gates-activation-not-merge.md#decision)).
+
+## Owned code
+
+The `owns:` globs above are the claim; the ownership check reads them. The
+context map gives this domain no code line, so they start from the files whose
+headers cite this domain's ADRs.
+
+- `infra/charts/platform-apis/`: the chart, its schema, both XRDs, both
+  compositions and the RBAC that lets Crossplane manage what they compose.
+  `suborg-listener-set-rbac.yaml` is Name serving's.
+- `infra/services/`: the legacy Service registrations, which the Service XRD
+  accepts until ADR 0166's contract step drops them.
+- `tools/kore/src/config/`: the suborg records and their checks
+  (`organization-records*`, `suborg-names*`), the cross-file rules
+  (`cross-file-*`), the suborg project's arguments (`suborg-delivery-args*`),
+  the registrations reader (`service-registrations*`) and the suborg network
+  arguments' spec. The same code domain holds many domains' modules, so the
+  ownership check already reports it as a straddle.
+- `tools/kore/src/platform/`: the suborg project's Helm step
+  (`suborg-delivery*`) and the chart's fixtures.
+- The integration specs for each of these, the shared suborg render helper
+  (`suborg-render-support.ts`), and
+  `tools/*/integration/contracts/suborgs/**`, the contract tests this domain
+  writes as a requester
+  ([ADR 0192](../../decisions/0192-work-is-shaped-as-decision-contract-flagged-implementation-live-proof-and-activation.md)).
+- Not claimed: `suborg-listener-set-rbac.yaml` and its spec (Name serving's);
+  the suborg secret store's specs (Secrets'); the `suborg-image-policy` specs
+  and fixture (Images'); `platform/readiness-organization*` (Identity and
+  access, ADR 0113); `config/app-sizing*`, `config/quantity*` and
+  `config/capacity-fit*` (ADR 0152's sizing judge); the records Application
+  in the golden-path delivery chart (App release pipeline's);
+  `infra/environments/*/services/**`, the app records of ADR 0166, which binds
+  several domains; and `infra/catalog/flags.yaml`.
+
+## Capability requests
+
+Suborg tenancy asks:
+
+- **Secrets:** the per-suborg store (ADR 0167, built in #1555).
+- **Name serving:** the suborg ListenerSet's template and RBAC (#1634).
+- **Images:** admission of application images in suborg namespaces (ADR 0181).
+- **Mesh and network security:** declared egress, if its ADR picks the mesh
+  (#1583).
+
+Filed while drafting this charter:
+
+- #2595 (`shape:decision`): accept ADR 0165, so the suborg capabilities are
+  decided.
+
+Requests filed against this domain come from Name serving (#1634, the
+`sandbox` field of #1673) and A suborg is a safe sandbox.
+
+## Open questions
+
+- **Do the paused `tenant-network-isolation` tickets close?** #1240, #1241,
+  #1246, #1247 and #1248 planned isolation per service namespace, behind
+  their own flag. `suborg-network-policy` (#1552) has since built the
+  NetworkPolicy part per suborg, and #1559 proves it. Closing them would drop
+  filed items, so it is listed on #2306, not decided here.
+- **Who owns `service-registrations*`?** It reads the Service registrations
+  this domain's XRD accepts (ADR 0115). It also feeds Signals and alerts'
+  service dashboards (ADR 0114) and follows ADR 0166's record move. This
+  charter claims it. Signals and alerts or App release pipeline may claim it
+  instead; the lanes settle it, and it asks no owner decision.
+- **Who owns the sizing judge?** `config/app-sizing*` and `config/quantity*`
+  cite ADR 0165 beside ADR 0152, and this charter leaves them to the domain
+  that owns ADR 0152's budget, Host and node. The two lanes settle it, and it
+  asks no owner decision.
+
+## Decisions
+
+This domain's ADRs, from
+[`docs/decisions/classification.yaml`](../../decisions/classification.yaml):
+[ADR 0037](../../decisions/0037-tenant-isolation-by-namespace.md),
+[ADR 0038](../../decisions/0038-organization-hierarchy-depth-and-labels.md),
+[ADR 0039](../../decisions/0039-service-sharing-by-owner-grant.md) and
+[ADR 0115](../../decisions/0115-scope-the-organization-and-service-platform-apis-to-the-cluster.md)
+(`accepted`), and
+[ADR 0165](../../decisions/0165-a-suborg-is-the-namespace-quota-and-trust-boundary-of-its-services.md)
+(`proposed`). They move into `decisions/` here with #2434.

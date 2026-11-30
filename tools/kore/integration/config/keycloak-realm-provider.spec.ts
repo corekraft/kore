@@ -16,8 +16,8 @@ import {
 } from "../../src/config/index.js";
 import { withGatewayFlagsOff } from "../../src/testing/index.js";
 
-// Docs: docs/decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md
-// Docs: docs/decisions/0034-registry-authentication-and-authorization.md
+// ADR: 0113
+// ADR: 0034
 
 const run = promisify(execFile);
 const digest =

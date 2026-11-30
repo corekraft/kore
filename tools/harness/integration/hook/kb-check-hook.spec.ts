@@ -3,7 +3,11 @@
 
 import { describe, expect, it } from "vitest";
 import { run } from "../../src/cli/index.js";
-import { contextMapOwning, testHarness } from "../../src/testing/index.js";
+import {
+  adrFrontmatter,
+  contextMapOwning,
+  testHarness,
+} from "../../src/testing/index.js";
 
 const CLEAN = {
   "docs/index.md": "# Index\n",
@@ -163,5 +167,71 @@ describe("harness hook kb-check core.bare", () => {
     expect(h.out()).toContain(
       "docs/guides/x.md:3: harness flag activat is not a harness command; use harness flag activate, the nearest real command",
     );
+  });
+});
+
+describe("harness hook kb-check, bare ADR markers", () => {
+  it("resolves a bare ADR number in either decision folder, and reports one that names no ADR", async () => {
+    const tree = {
+      ...CLEAN,
+      "docs/index.md": [
+        "# Index",
+        "",
+        "## Decisions",
+        "",
+        "- [`docs/decisions/0155-a.md`](decisions/0155-a.md) — a. Read when …",
+        "- [`docs/domains/identity/decisions/0150-b.md`](domains/identity/decisions/0150-b.md) — b. Read when …",
+        "",
+      ].join("\n"),
+      "docs/decisions/0155-a.md": `${adrFrontmatter}# ADR 0155: A\n`,
+      "docs/domains/identity/decisions/0150-b.md": `${adrFrontmatter}# ADR 0150: B\n`,
+      "tools/kore/src/a.ts":
+        "// ADR: 0155\n// ADR: 0150\n// ADR: 9999\nexport {};\n",
+    };
+    const files = Object.keys(tree).filter(
+      (path) => path !== "docs/domains/context-map.md",
+    );
+    const withOwners = {
+      ...tree,
+      "docs/domains/context-map.md": contextMapOwning(files),
+    };
+    const h = repository(withOwners);
+
+    expect(await run(["hook", "kb-check", "--strict"], h.deps)).toBe(1);
+    expect(h.out()).toMatch(
+      /^tools\/kore\/src\/a\.ts:3: ADR: 9999 names no ADR in docs\/decisions or docs\/domains\/\*\/decisions; use the number of an ADR listed in docs\/index\.md, or remove the marker$/m,
+    );
+    expect(h.out()).not.toMatch(/^tools\/kore\/src\/a\.ts:[12]:/m);
+  });
+});
+
+describe("harness hook kb-check, decided-by ADRs", () => {
+  it("resolves each decided-by ADR in either decision folder, and reports one that names no ADR at the capabilities line", async () => {
+    const capabilities = [
+      "---",
+      "status: accepted",
+      "summary: What the knowledge base offers.",
+      "last-verified: 2026-11-29",
+      "capabilities: [",
+      "  { id: kb-check, title: Knowledge health check, status: built, flag: kb.health, products: [kore-local], items: [2278], decided-by: [155, 150, 9999], environments: {} },",
+      "]",
+      "---",
+      "",
+      "# Knowledge capabilities",
+      "",
+    ].join("\n");
+    const tree = {
+      ...CLEAN,
+      "docs/decisions/0155-a.md": `${adrFrontmatter}# ADR 0155: A\n`,
+      "docs/domains/identity/decisions/0150-b.md": `${adrFrontmatter}# ADR 0150: B\n`,
+      "docs/domains/knowledge/CAPABILITIES.md": capabilities,
+    };
+    const h = repository(tree);
+
+    expect(await run(["hook", "kb-check", "--strict"], h.deps)).toBe(1);
+    expect(h.out()).toMatch(
+      /^docs\/domains\/knowledge\/CAPABILITIES\.md:5: capability kb-check decided-by names ADR 9999, which does not exist; name an ADR that exists under docs\/decisions or docs\/domains\/<domain>\/decisions, or remove it$/m,
+    );
+    expect(h.out()).not.toMatch(/decided-by names ADR 15[05]/);
   });
 });

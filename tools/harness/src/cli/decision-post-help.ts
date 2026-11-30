@@ -1,0 +1,64 @@
+// The help record of `decision post` (ADR 0191, #2251, #2252). It sits beside the command file, which attaches
+// it, so no command file outgrows its size budget.
+import type { CommandHelp } from "../runtime/index.js";
+
+export const postHelp: CommandHelp = {
+  purpose:
+    "Files a decision brief or posts a challenger's verdict on one. A brief (operand brief) read from stdin is checked by the brief parser, then filed as a shape:decision issue under a sender line that names the writing session and a writer marker that names its model. A verdict (operand verdict, with --issue <n>) read from stdin is checked by the verdict parser, then posted as a comment on brief <n>: its route, its two-way-door tests, its strongest counter-argument and its escalation, plus the brief's digest. Both sender line and model come from the spawn environment (KORE_ROLE, KORE_AGENT and KORE_MODEL), never from the text. Then decision.brief-posted or decision.verdict is appended to the ledger. With decision-two-way-check on, a verdict then has its brief's route checked against the verdicts on record, and decision.route-checked records that door beside the challenger's; the check is an audit and changes no route. With it on, rerunning the same verdict (the same session, the same brief digest and the same text) posts nothing: it records only the event or route that a failed run left out, and a different verdict from the same session on the same digest is refused. With decision-two-way-check off, which is the default, a verdict is posted and recorded as it is on main: no route is checked and nothing is resumed.",
+  when: "When a researcher has written a decision brief (the form's seven answers, with the two-way-door tests) and it must be put to a challenger and the owner; or when a challenger has tested that brief and gives its verdict.",
+  whenNot:
+    "When the brief is incomplete: the command names each missing field and files nothing, so fix the field and rerun. When the session was not spawned with harness session spawn, so it has no recorded model or role: post from a spawned session, since the brief could not name who wrote it. A verdict is refused, with nothing posted, when its model equals the brief's, when it comes from the brief author's session, when the sender is not a challenger, or when the brief was not filed by this command: a different challenger on another model posts it.",
+  flags: {
+    issue:
+      "For the verdict operand: the brief's issue number, such as 2241. Required for verdict; not read for brief.",
+    "outside-product":
+      "For the verdict operand: the challenger was outside the product, so it tested the brief from the context map alone. Recorded on the verdict and the ledger event. Absent means false.",
+  },
+  operand:
+    "The kind of post: brief files a decision brief; verdict posts a challenger's verdict on the brief given by --issue. Any other operand is refused with the usage line.",
+  examples: [
+    {
+      command: "harness decision post brief < brief.md",
+      shows:
+        "the brief read from brief.md is filed, and the line Filed brief issue #2600: <URL> prints, with its issue number and URL",
+    },
+    {
+      command: "harness decision post brief --json < brief.md",
+      shows: 'the new issue as one object, {"number":2600,"url":"<URL>"}',
+    },
+    {
+      command:
+        "harness decision post verdict --issue 2600 --outside-product < verdict.md",
+      shows:
+        "the verdict read from verdict.md is posted on brief #2600, and the line Posted verdict on brief #2600: <URL> prints, with the comment's URL",
+    },
+    {
+      command: "harness decision post verdict --issue 2600 --json < verdict.md",
+      shows:
+        'with decision-two-way-check on, the verdict as one object, {"number":2600,"url":"<URL>","reused":true} when a rerun found the same verdict on the issue and posted nothing, or "reused":false when this run posted it; with decision-two-way-check off it is {"number":2600,"url":"<URL>"}, as on main',
+    },
+  ],
+  exits: [
+    {
+      code: 0,
+      meaning:
+        "the brief is filed or the verdict posted, and its event recorded; its issue number and URL are printed, or the one object under --json",
+    },
+    {
+      code: 1,
+      meaning:
+        "refused with nothing filed, posted or recorded: the brief or verdict is incomplete or malformed (each missing field or section is named), the session has no role, name or recorded model, the model is not a model name, the verdict's model equals the brief's, the verdict is from the brief author's session or from a sender that is not a challenger, the brief carries no writer marker, the body carries a guardrail approval line, the ledger cannot be opened, the local overlay that sets decision-two-way-check cannot be read, or GitHub fails. When the issue or comment was posted but its event was not recorded, the message gives the URL and says not to post it again; with decision-two-way-check on, a verdict's route check that was not recorded gives the URL and the command that resumes it",
+    },
+    {
+      code: 2,
+      meaning:
+        "the operand is missing or is not brief or verdict, --issue is missing or not an issue number",
+    },
+  ],
+  effects: {
+    kind: "mutates",
+    detail:
+      "for brief, creates one GitHub issue, labelled shape:decision, in the checkout's repository, then appends one decision.brief-posted event to the ledger; for verdict, posts one comment on the brief's issue, then appends one decision.verdict event; with decision-two-way-check on, it also appends one decision.route-checked event. The ledger is append-only and written only here.",
+  },
+  seeAlso: ["decision ask", "decision make"],
+};

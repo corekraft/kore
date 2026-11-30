@@ -1,16 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  authorCheck,
-  JudgeError,
-  readPr,
-  type AuditFinding,
-  type AuthorCheck,
-  type PrView,
-} from "../judge/index.js";
+import { authorCheck, JudgeError, type AuthorCheck } from "../judge/index.js";
 import type { Report } from "../judge/index.js";
 import type { Ledger } from "../ledger/index.js";
 import type { CommandContext } from "../runtime/index.js";
-import { evidenceAudits } from "../evidence/index.js";
 import {
   checkedPrecheck,
   failed,
@@ -23,11 +15,6 @@ import { prCheckCommand, prCheckRun } from "./pr-check-command.js";
 vi.mock("../judge/index.js", () => ({
   JudgeError: class JudgeFault extends Error {},
   authorCheck: vi.fn<(report: unknown) => AuthorCheck>(),
-  readPr: vi.fn<(...args: unknown[]) => Promise<PrView>>(),
-}));
-vi.mock("../evidence/index.js", () => ({
-  evidenceAudits:
-    vi.fn<(runner: unknown, input: unknown) => Promise<AuditFinding[]>>(),
 }));
 vi.mock("./judge-shared.js", () => ({
   FAILED: 1,
@@ -58,15 +45,6 @@ interface Setup {
   idea?: string;
 }
 
-const PR_VIEW: PrView = {
-  baseSha: "fedcba9876543210fedcba9876543210fedcba98",
-  body: "BODY",
-  comments: [],
-  headCommittedAt: undefined,
-  headSha: "0123456789abcdef0123456789abcdef01234567",
-  rollup: [],
-};
-
 /** Wires the judge run, its classification and the ledger; returns what the command printed and recorded. */
 function arrange({ view, json = false, ledgerOk = true, idea }: Setup) {
   const stdout = vi.fn<(text: string) => void>();
@@ -79,8 +57,6 @@ function arrange({ view, json = false, ledgerOk = true, idea }: Setup) {
   vi.mocked(reviewersOf).mockResolvedValue(["bot"]);
   vi.mocked(checkedPrecheck).mockResolvedValue(report(idea));
   vi.mocked(authorCheck).mockReturnValue(view);
-  vi.mocked(readPr).mockResolvedValue(PR_VIEW);
-  vi.mocked(evidenceAudits).mockResolvedValue([]);
   vi.mocked(openJudgeLedger).mockResolvedValue({ record } as unknown as Ledger);
   vi.mocked(failed).mockReset();
   vi.mocked(failed).mockReturnValue(1);

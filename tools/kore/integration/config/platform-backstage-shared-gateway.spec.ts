@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0133-the-platform-owns-the-gateway-its-listeners-and-its-certificate-charts-own-routes-only.md
+// ADR: 0133
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { join } from "node:path";

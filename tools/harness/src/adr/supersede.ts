@@ -1,5 +1,10 @@
 import type { FileSystem } from "../runtime/index.js";
-import { AdrError, DECISIONS, type WrittenFile } from "./adr.js";
+import { AdrError, type WrittenFile } from "./adr.js";
+import {
+  AdrDuplicateError,
+  AdrNotFoundError,
+  adrPathByNumber,
+} from "./lookup.js";
 
 export interface SupersedeReport {
   dryRun: boolean;
@@ -111,32 +116,7 @@ export class Supersession {
   }
 
   private async find(number: string, replacement: boolean): Promise<LoadedAdr> {
-    const matches = (await this.fs.readdir(this.abs(DECISIONS)))
-      .filter(
-        (f) =>
-          f.startsWith(`${number}-`) &&
-          f.endsWith(".md") &&
-          f.length > number.length + 4,
-      )
-      .sort();
-    if (matches.length > 1) {
-      throw new AdrError(
-        `ADR ${number} matches more than one file: ${matches
-          .map((f) => `${DECISIONS}/${f}`)
-          .join(", ")}; renumber one so each ADR number is unique, then retry.`,
-      );
-    }
-    const file = matches[0];
-    if (file === undefined) {
-      throw new AdrError(
-        `ADR ${number} does not exist; ${
-          replacement
-            ? "create it first with `harness adr new`"
-            : "check the number against docs/decisions/"
-        }.`,
-      );
-    }
-    const path = `${DECISIONS}/${file}`;
+    const path = await this.locate(number, replacement);
     const lines = (await this.fs.readFile(this.abs(path))).split("\n");
     const statusLine = frontmatterLine(lines, "status");
     if (statusLine === -1) {
@@ -145,6 +125,29 @@ export class Supersession {
       );
     }
     return { path, lines, statusLine };
+  }
+
+  /** The repository path of the one ADR with the number, in either decisions folder, found through the lookup. */
+  private async locate(number: string, replacement: boolean): Promise<string> {
+    try {
+      return await adrPathByNumber(this.fs, this.root, number);
+    } catch (error) {
+      if (error instanceof AdrNotFoundError) {
+        throw new AdrError(
+          `ADR ${number} does not exist; ${
+            replacement
+              ? "create it first with `harness adr new`"
+              : "check the number against docs/decisions/ and docs/domains/<domain>/decisions/"
+          }.`,
+        );
+      }
+      if (error instanceof AdrDuplicateError) {
+        throw new AdrError(
+          `ADR ${number} matches more than one file: ${error.paths.join(", ")}; renumber one so each ADR number is unique, then retry.`,
+        );
+      }
+      throw error;
+    }
   }
 
   private abs(path: string): string {

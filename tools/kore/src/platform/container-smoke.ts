@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0036-rollout-feasibility-and-container-smoke.md
+// ADR: 0036
 
 /**
  * Pure logic for the opt-in container smoke: turn rendered workloads into

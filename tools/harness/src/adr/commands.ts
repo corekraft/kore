@@ -1,5 +1,7 @@
 import type { Command } from "../runtime/index.js";
 import { AdrError, Adrs, type AdrReport } from "./adr.js";
+import { adrPathByNumber } from "./lookup.js";
+import { moveCommand } from "./move-command.js";
 import { Supersession } from "./supersede.js";
 
 const REQUIRED = ["title", "summary", "status", "source"] as const;
@@ -67,7 +69,7 @@ const newAdr: Command = {
   },
   help: {
     purpose:
-      "Creates the next numbered ADR under docs/decisions, with its frontmatter, its title, a Source link to a plan, and empty Context, Decision and Consequences sections, and adds its entry to the Decisions section of docs/index.md.",
+      "Creates the next numbered ADR under docs/decisions, numbered one past the highest ADR in docs/decisions and in every domain's decisions folder, with its frontmatter, its title, a Source link to a plan, and empty Context, Decision and Consequences sections, and adds its entry to the Decisions section of docs/index.md.",
     when: "When a significant decision is settled and a future change would need its reason. When a plan step refines an earlier decision, record the reason in a new ADR and name the one it refines with --refines.",
     whenNot:
       "When the decision replaces an older ADR: create the new one here, then run adr supersede on the old one. Every run creates a new number, so when an ADR for the decision already exists, read docs/decisions instead. The command refuses --status superseded, which only adr supersede sets.",
@@ -208,7 +210,71 @@ const supersede: Command = {
     }),
 };
 
+const show: Command = {
+  summary:
+    "print the path of the ADR with a number, from docs/decisions or a domain's decisions",
+  operand: "number",
+  help: {
+    purpose:
+      "Prints the repository-relative path of the one ADR with the given number, whichever folder holds it: docs/decisions for a platform-wide ADR, or docs/domains/<domain>/decisions for a domain's. It reads the folders and writes nothing.",
+    when: "When a plan, an issue, a code header or a commit names an ADR by its number and you need its file to read.",
+    whenNot:
+      "When you need the ADR's text or status: open the path it prints. To find an ADR by its subject, read docs/index.md or the domain's glossary instead. A number that names more than one file is refused, since the number then names no single ADR.",
+    flags: {},
+    operand:
+      "The ADR's number: its digits, such as 193 or 0193, with no leading sign.",
+    examples: [
+      {
+        command: "harness adr show 193",
+        shows: "the path of ADR 0193 in docs/decisions, printed on one line",
+      },
+      {
+        command: "harness adr show 193 --json",
+        shows:
+          'an object with the four-digit number "0193" and the path of its file, such as docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md',
+      },
+    ],
+    exits: [
+      {
+        code: 0,
+        meaning: "the path of the one ADR with that number is printed",
+      },
+      {
+        code: 1,
+        meaning:
+          "the operand is missing or is not an ADR number, no ADR carries the number, or more than one file does; stderr names the fix",
+      },
+      {
+        code: 2,
+        meaning:
+          "a usage error: a flag the command does not declare, or a flag with no value",
+      },
+    ],
+    effects: {
+      kind: "read-only",
+      detail:
+        "reads docs/decisions and each docs/domains/<domain>/decisions and prints one path; no file is written",
+    },
+    seeAlso: ["adr new", "adr supersede"],
+  },
+  run: ({ json, operand, deps }) =>
+    withAdrErrors(json, deps, async () => {
+      if (operand === undefined) {
+        throw new AdrError(
+          "Missing ADR number; run `harness adr show <number>`, such as `harness adr show 193`.",
+        );
+      }
+      const root = await repoRoot(deps);
+      const path = await adrPathByNumber(deps.fs, root, operand);
+      const number = operand.padStart(4, "0");
+      deps.stdout(json ? `${JSON.stringify({ number, path })}\n` : `${path}\n`);
+      return 0;
+    }),
+};
+
 export const adrCommands: Record<string, Command> = {
   new: newAdr,
   supersede,
+  show,
+  move: moveCommand,
 };

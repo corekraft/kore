@@ -20,9 +20,46 @@ export function inlineCode(text: string): string {
 
 /** Text in a fenced block that no backtick run inside can close early. */
 export function fenced(text: string): string {
+  return fencedAs("text", text);
+}
+
+/** A fenced block with the given info string, which no backtick run inside can close early. */
+function fencedAs(info: string, text: string): string {
   const longest = Math.max(0, ...backtickRuns(text));
   const fence = "`".repeat(Math.max(3, longest + 1));
-  return `${fence}text\n${text}\n${fence}`;
+  return `${fence}${info}\n${text}\n${fence}`;
+}
+
+/**
+ * The inside of a text that is one fenced `mermaid` block, or undefined for any other text. A closing
+ * fence shorter than the opening one, or a line inside that would close the block early, makes it
+ * more than one block, so the text is not unwrapped.
+ */
+function insideOfMermaidFence(text: string): string | undefined {
+  const match = /^(`{3,})mermaid[ \t]*\n([\s\S]*)\n(`{3,})[ \t]*$/.exec(text);
+  if (match === null) {
+    return undefined;
+  }
+  const open = match[1] ?? "";
+  const inside = match[2] ?? "";
+  const close = match[3] ?? "";
+  if (close.length < open.length) {
+    return undefined;
+  }
+  const closesEarly = inside.split("\n").some((line) => {
+    const run = /^ {0,3}(`{3,})[ \t]*$/.exec(line);
+    return run !== null && (run[1] ?? "").length >= open.length;
+  });
+  return closesEarly ? undefined : inside;
+}
+
+/**
+ * A writer's Mermaid diagram in one mermaid fence. A diagram the writer already fenced as mermaid is
+ * written once, its inside only; any other text is fenced as it was given, its text never parsed.
+ */
+export function mermaid(text: string): string {
+  const body = text.replace(/\n$/, "");
+  return fencedAs("mermaid", insideOfMermaidFence(body) ?? body);
 }
 
 /**

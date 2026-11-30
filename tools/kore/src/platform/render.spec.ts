@@ -154,3 +154,71 @@ test("components are rendered in the order the catalog gives them", async () => 
     ["template", "cnpg"],
   ]);
 });
+
+test("an offline render calls no kubectl, helm install, k3d or tofu through the runner, only helm template", async () => {
+  vi.mocked(orderedComponents).mockReturnValue([chart, manifest]);
+  const { runner, run } = fakeRunner();
+
+  await platformRender(repository, runner, undefined, { offline: true });
+
+  expect(run.mock.calls.map(([command, args]) => [command, args])).toEqual([
+    ["helm", ["template", "reference"]],
+  ]);
+});
+
+test("an offline render templates each chart with the arguments the default render gives it", async () => {
+  vi.mocked(orderedComponents).mockReturnValue([chart]);
+  const online = fakeRunner();
+  const offline = fakeRunner();
+
+  await platformRender(repository, online.runner);
+  await platformRender(repository, offline.runner, undefined, {
+    offline: true,
+  });
+
+  const helmCalls = (run: typeof online.run) =>
+    run.mock.calls.filter(([command]) => command === "helm");
+  expect(helmCalls(offline.run)).toHaveLength(1);
+  expect(helmCalls(offline.run)).toEqual(helmCalls(online.run));
+});
+
+test("an offline render writes each redacted chart to the output directory with owner-only permissions", async () => {
+  vi.mocked(orderedComponents).mockReturnValue([chart]);
+  vi.mocked(redactManifest).mockReturnValue("redacted-yaml");
+  const { runner } = fakeRunner((command) =>
+    command === "helm" ? "raw-secret-value" : "",
+  );
+
+  await platformRender(repository, runner, "rendered", { offline: true });
+
+  expect(redactManifest).toHaveBeenCalledWith("raw-secret-value");
+  expect(writeFile).toHaveBeenCalledWith(
+    join("/abs/rendered", "reference.yaml"),
+    "redacted-yaml",
+    { mode: 0o600 },
+  );
+});
+
+test("an offline render skips a manifest component, which only a kubectl dry-run would validate", async () => {
+  vi.mocked(orderedComponents).mockReturnValue([manifest]);
+  const { runner, run } = fakeRunner();
+
+  await platformRender(repository, runner, undefined, { offline: true });
+
+  expect(run).not.toHaveBeenCalled();
+});
+
+test("an offline render still composes the Kore URL before it renders", async () => {
+  const composed = {
+    ...repository,
+    suborgDelivery: { repoURL: "https://github.com/corekraft/kore.git" },
+  };
+  vi.mocked(composeSuborgDelivery).mockResolvedValue(composed);
+  vi.mocked(orderedComponents).mockReturnValue([chart]);
+  const { runner } = fakeRunner(() => "");
+
+  await platformRender(repository, runner, undefined, { offline: true });
+
+  expect(composeSuborgDelivery).toHaveBeenCalledWith(repository, runner);
+  expect(helmTemplateArgs).toHaveBeenCalledWith(composed, chart);
+});

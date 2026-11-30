@@ -63,6 +63,22 @@ const onKoreVpsBy =
     record.environment === LIVE_ENVIRONMENT && record.at.getTime() <= at;
 
 /**
+ * The first moment a capability is live: its earliest activation on kore-vps, or undefined while none is recorded. The live rung reads the same records, so live first holds at this time.
+ */
+export function firstLiveAt(facts: CapabilityFacts): Date | undefined {
+  let first: Date | undefined;
+  for (const record of facts.activations) {
+    if (
+      record.environment === LIVE_ENVIRONMENT &&
+      (first === undefined || record.at.getTime() < first.getTime())
+    ) {
+      first = record.at;
+    }
+  }
+  return first;
+}
+
+/**
  * The capability's rung as of the time: the highest rung whose fact holds, or undefined when none does (the capability is not decided yet). Decided needs its decision items all closed, or an accepted ADR, by then; contract and built need every contract or implementation item merged, with at least one listed; proven and live need a kore-vps proof or activation.
  */
 export function capabilityRung(

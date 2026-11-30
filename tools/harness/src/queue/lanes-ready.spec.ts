@@ -63,7 +63,14 @@ describe("lanesReady: which items are ready", () => {
       priorities: new Map(),
     });
     expect(items).toEqual([
-      { number: 1, priority: 2, unblocks: 0, createdAt: CREATED },
+      {
+        number: 1,
+        priority: 2,
+        unblocks: 0,
+        class: "standard",
+        score: 0,
+        createdAt: CREATED,
+      },
     ]);
   });
 
@@ -168,6 +175,32 @@ describe("lanesReady: order", () => {
       [2, 1],
       [1, 2],
       [3, 3],
+    ]);
+  });
+});
+
+describe("lanesReady: precedence of the three keys", () => {
+  it("orders by bd priority, then unblock count, then age, so a higher priority outranks any unblock count", () => {
+    dependentsOf({ 2: [10, 11, 12, 13, 14], 3: [20, 21], 4: [30, 31] });
+    const items = lanesReady("graph", {
+      issues: [
+        issue(1, { createdAt: "2026-11-09T00:00:00Z" }),
+        issue(2, { createdAt: "2026-11-08T00:00:00Z" }),
+        issue(3, { createdAt: "2026-11-03T00:00:00Z" }),
+        issue(4, { createdAt: "2026-11-01T00:00:00Z" }),
+        issue(5, { createdAt: "2026-10-15T00:00:00Z" }),
+      ],
+      edges: [],
+      priorities: new Map([[1, 1]]),
+    });
+    expect(
+      items.map((item) => [item.number, item.priority, item.unblocks]),
+    ).toEqual([
+      [1, 1, 0],
+      [2, 2, 5],
+      [4, 2, 2],
+      [3, 2, 2],
+      [5, 2, 0],
     ]);
   });
 });

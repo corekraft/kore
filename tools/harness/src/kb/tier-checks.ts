@@ -1,4 +1,5 @@
-// A model-tier idea's frontmatter (#218): cost and judge send-backs are declared together.
+// A model-tier idea's frontmatter (#218): cost and judge send-backs are declared together. Any
+// other harness idea may declare a guard metric too (#2406).
 // Docs: infra/plans/12-self-improving-loop.md
 
 import {
@@ -38,7 +39,49 @@ function guardProblem(
       };
 }
 
-/** Problems of a tier idea: one that declares only cost, names a field beyond model or effort, or guards on the wrong metric. */
+/**
+ * The guard metric of a harness idea with no tier change (#2406): any harness idea may watch
+ * another flow report metric beside its hypothesis, printed in its outcome summary.
+ */
+function looseGuard(
+  keys: Keys,
+  metrics: readonly string[],
+): { message: string; fix: string } | undefined {
+  const guard = keys.get("guard-metric")?.value ?? "";
+  if (keys.get("kind")?.value !== "harness") {
+    return {
+      message: "frontmatter guard-metric needs kind: harness",
+      fix: "add kind: harness with the hypothesis fields, or remove the line",
+    };
+  }
+  if (!metrics.includes(guard)) {
+    return {
+      message: `frontmatter guard-metric ${guard} is not a flow report metric`,
+      fix: `use one of ${metrics.join(", ")} (see \`harness flow report --json\`)`,
+    };
+  }
+  return guard === keys.get("hypothesis-metric")?.value
+    ? {
+        message: `frontmatter guard-metric is the hypothesis metric ${guard}`,
+        fix: "name another flow report metric, or remove the line",
+      }
+    : undefined;
+}
+
+/** The finding for a guard metric on an idea with no tier change, if it has one. */
+function looseGuardProblems(
+  file: string,
+  keys: Keys,
+  metrics: readonly string[],
+): Finding[] {
+  const guard = keys.get("guard-metric");
+  const problem = guard === undefined ? undefined : looseGuard(keys, metrics);
+  return guard === undefined || problem === undefined
+    ? []
+    : [finding(file, guard.line, problem.message, problem.fix)];
+}
+
+/** Problems of a tier idea: one that declares only cost, names a field beyond model or effort, or guards on the wrong metric; and of any other idea's guard metric. */
 export function tierProblems(
   file: string,
   keys: Keys,
@@ -51,14 +94,7 @@ export function tierProblems(
   const bad = (key: string, message: string, fix: string) =>
     problems.push(finding(file, at(key), message, fix));
   if (change === undefined) {
-    if (guard !== undefined) {
-      bad(
-        "guard-metric",
-        "frontmatter guard-metric has no tier-change",
-        "add tier-change: model or effort, or remove the line",
-      );
-    }
-    return problems;
+    return looseGuardProblems(file, keys, metrics);
   }
   if (keys.get("kind")?.value !== "harness") {
     bad(

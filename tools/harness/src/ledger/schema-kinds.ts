@@ -12,6 +12,7 @@ export const KINDS = [
   "issue.opened",
   "issue.labelled",
   "issue.unlabelled",
+  "issue.reopened",
   "issue.ready",
   "issue.closed",
   "pr.opened",
@@ -74,6 +75,9 @@ export const KINDS = [
   "tick.plan",
   "tick.self-update-failed",
   "ticket.waiting",
+  "evidence.would-refuse",
+  "evidence.would-pass-missing",
+  "evidence.verdict",
 ] as const;
 export type Kind = (typeof KINDS)[number];
 
@@ -81,6 +85,7 @@ export const NUMBER_KINDS: readonly Kind[] = [
   "issue.opened",
   "issue.labelled",
   "issue.unlabelled",
+  "issue.reopened",
   "issue.ready",
   "issue.closed",
   "pr.opened",
@@ -108,6 +113,9 @@ export const NUMBER_KINDS: readonly Kind[] = [
   "harness-change-reverted",
   "retro.dropped",
   "tick.plan",
+  "evidence.would-refuse",
+  "evidence.would-pass-missing",
+  "evidence.verdict",
 ];
 
 /** Kinds only `ledger poll-github` writes, from GitHub's own records; `ledger record` refuses them. */
@@ -115,6 +123,7 @@ export const POLLER_KINDS: readonly Kind[] = [
   "issue.opened",
   "issue.labelled",
   "issue.unlabelled",
+  "issue.reopened",
   "issue.ready",
   "issue.closed",
   "pr.opened",
@@ -126,6 +135,7 @@ export const POLLER_KINDS: readonly Kind[] = [
   "owner.replied",
   "advisor.overturned",
   "decision.overturned",
+  "evidence.verdict",
 ];
 
 /** The kinds that link a pull request to its writer: the writer's session and agent are required on them. */
@@ -186,6 +196,9 @@ export const LABEL_KINDS: readonly Kind[] = [
   "decision.defaulted",
   "retro.dropped",
   "spawn.unstamped",
+  "evidence.would-refuse",
+  "evidence.would-pass-missing",
+  "evidence.verdict",
 ];
 
 export {

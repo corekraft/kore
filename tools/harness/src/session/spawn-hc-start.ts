@@ -1,9 +1,14 @@
 import { join } from "node:path";
 import type { CliDeps } from "../runtime/index.js";
-import { buildBrief } from "./brief.js";
+import { buildBrief, type ProductBrief } from "./brief.js";
 import { hcMessage } from "./backend.js";
+import {
+  isHeld,
+  launchArgs,
+  unknownHeldModel,
+  verifyThenSend,
+} from "./spawn-hc-held.js";
 import type { Admitted } from "./spawn-hc-admit.js";
-import { briefOperand } from "./spawn-hc-brief.js";
 import { SESSION_RECORD_VERSION, type SessionRecord } from "./registry.js";
 import {
   noteUnstamped,
@@ -11,13 +16,16 @@ import {
   recordLaunch,
 } from "./spawn-record.js";
 
-/** The exec wrapper's argv: the main checkout's bundle, the role, its model and effort, and the prompt. */
+/** The exec wrapper's argv: the main checkout's bundle, the role, the session name, its model and effort, and what follows: the brief, or --hold. */
 function execArgv(
   bundle: string,
-  operand: string,
-  role: string,
-  model: string,
-  effort: string,
+  launch: readonly string[],
+  values: {
+    readonly role: string;
+    readonly name: string;
+    readonly model: string;
+    readonly effort: string;
+  },
 ): string[] {
   return [
     "node",
@@ -25,12 +33,14 @@ function execArgv(
     "session",
     "exec",
     "--role",
-    role,
+    values.role,
     "--model",
-    model,
+    values.model,
     "--effort",
-    effort,
-    operand,
+    values.effort,
+    "--name",
+    values.name,
+    ...launch,
   ];
 }
 
@@ -75,37 +85,18 @@ async function recordStarted(
   }
 }
 
-/**
- * Starts an admitted session: writes its starting record first, runs the exec wrapper as one hc run under the parent,
- * then settles the record with the terminal and records the launch. A run hc refuses closes the record as blocked.
- */
-export async function startSession(
-  deps: CliDeps,
+/** Runs the exec wrapper as one hc run under the session's parent, labelled, in the placed directory. */
+function runWrapper(
   admitted: Admitted,
-): Promise<{ terminal: string } | { error: string }> {
+  main: string,
+  launch: readonly string[],
+): ReturnType<Admitted["terminals"]["run"]> {
   const { requested, parent, terminals, reserved, group } = admitted;
   const { values } = requested;
-  const { registry, main, cwd } = reserved;
-  const createdAt = deps.clock.now().toISOString();
-  const base = startingRecord(admitted, createdAt);
-  await registry.create({ ...base, starting: true });
-  const brief = buildBrief({
-    task: values.brief,
+  return terminals.run({
+    argv: execArgv(join(main, "skills", "bin", "harness.mjs"), launch, values),
     name: values.name,
-    role: values.role,
-    ...(group === undefined ? {} : { group }),
-  });
-  const operand = await briefOperand(deps.fs, main, values.name, brief);
-  const started = await terminals.run({
-    argv: execArgv(
-      join(main, "skills", "bin", "harness.mjs"),
-      operand,
-      values.role,
-      values.model,
-      values.effort,
-    ),
-    name: values.name,
-    cwd,
+    cwd: reserved.cwd,
     labels: {
       "kore-session": values.name,
       role: values.role,
@@ -115,6 +106,38 @@ export async function startSession(
     parent: parent.parent,
     ...(parent.delivery ? { notify: false } : {}),
   });
+}
+
+/**
+ * Starts an admitted session: writes its starting record first, runs the exec wrapper as one hc run under the parent,
+ * then settles the record with the terminal and records the launch. A run hc refuses closes the record as blocked.
+ * A checked role's pane is verified and sent its brief before the launch is recorded. `product` is the product
+ * documents an on-demand role's brief names, when its item carries a product (plan 18 Step 6, #2352).
+ */
+export async function startSession(
+  deps: CliDeps,
+  admitted: Admitted,
+  product?: ProductBrief,
+): Promise<{ terminal: string; verified?: string } | { error: string }> {
+  const { requested, reserved, group } = admitted;
+  const { values } = requested;
+  const { registry, main } = reserved;
+  const unknown = unknownHeldModel(values);
+  if (unknown !== undefined) {
+    return { error: unknown };
+  }
+  const createdAt = deps.clock.now().toISOString();
+  const base = startingRecord(admitted, createdAt);
+  await registry.create({ ...base, starting: true });
+  const brief = buildBrief({
+    task: values.brief,
+    name: values.name,
+    role: values.role,
+    ...(group === undefined ? {} : { group }),
+    ...(product === undefined ? {} : { product }),
+  });
+  const launch = await launchArgs(deps.fs, main, values, brief);
+  const started = await runWrapper(admitted, main, launch);
   if ("error" in started) {
     const message = hcMessage(started);
     // It never got a terminal, so it keeps the starting mark: a record with neither terminal nor mark is unreadable.
@@ -138,6 +161,14 @@ export async function startSession(
     terminal: started.id,
   };
   await registry.write(settled);
+  const checked = isHeld(values.role)
+    ? await verifyThenSend(deps, admitted, settled, started.id, brief)
+    : undefined;
+  if (checked !== undefined && "error" in checked) {
+    return checked;
+  }
   await recordStarted(deps, admitted, settled, createdAt);
-  return { terminal: started.id };
+  return checked === undefined
+    ? { terminal: started.id }
+    : { terminal: started.id, verified: values.model };
 }

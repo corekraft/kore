@@ -23,7 +23,7 @@ export async function evidenceAfterOpen(
   const pr = numberOf(url);
   if (pr === undefined) {
     return [
-      `pr evidence was not run: gh printed no PR number in "${url}". Run harness pr evidence <pr> --run <command>... by hand.`,
+      `pr evidence was not run: gh printed no PR number in "${url}". Run harness pr evidence <pr> --run <command>... --diagram <file> --test '<command>'... by hand, with the --diagram and --test its profile needs.`,
     ];
   }
   try {
@@ -32,7 +32,7 @@ export async function evidenceAfterOpen(
     return failures === 0
       ? []
       : [
-          `${failures} of ${result.runs.length} command(s) exited non-zero, so the kore/evidence status is failure. Fix them, then rerun harness pr evidence ${pr} --run <command>...`,
+          `${failures} of ${result.runs.length} command(s) exited non-zero, so the kore/evidence status is failure. Fix them, then rerun harness pr evidence ${pr} --run <command>... --diagram <file> --test '<command>'... with the --diagram and --test its profile needs.`,
         ];
   } catch (error) {
     if (!(error instanceof JudgeError)) {

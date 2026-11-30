@@ -2,10 +2,10 @@
 // plan, and none of history (ideas, retros, and superseded ADRs).
 // Docs: infra/plans/17-harness-help-guide.md#step-1-help-guide
 
+import { ADR } from "./adr-pattern.js";
 import { frontmatter, proseLines } from "./markdown.js";
 
 const PLAN = /^infra\/plans\/[^/]+\.md$/;
-const ADR = /^docs\/decisions\/[^/]+\.md$/;
 const HISTORY = /^docs\/(?:ideas|retros)\//;
 const STEP = /^#{2,3}\s+Step\s+\d/;
 const HEADING = /^(#{1,6})\s/;

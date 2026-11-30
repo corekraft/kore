@@ -9,6 +9,7 @@ import {
   scenario,
   type Harness,
   type Scenario,
+  namesRepo,
 } from "./judge-support.js";
 
 const merge = (h: Harness, ...extra: string[]) =>
@@ -55,11 +56,11 @@ describe("judge merge squash-merges only when the precheck passes", () => {
   it("names the repository on every gh call, never GH_REPO or the working directory", async () => {
     const h = scenario({ env: { GH_REPO: "evil/repo" } });
     await merge(h);
-    const calls = ghCalls(h);
+    const calls = h.runner.calls.filter((c) => c.command === "gh");
     expect(calls.length).toBeGreaterThan(3);
     for (const call of calls) {
-      expect(call).toContain(`--repo ${REPO}`);
-      expect(call).not.toContain("evil/repo");
+      expect(namesRepo(call.args, REPO)).toBe(true);
+      expect(call.args.join(" ")).not.toContain("evil/repo");
     }
   });
 

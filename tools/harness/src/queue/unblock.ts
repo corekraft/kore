@@ -45,13 +45,76 @@ export interface Unblock {
  * The walk is cycle-safe and visits each item once. The function is pure and
  * does not change its input. A weighting, as graph adds, is a separate
  * function; it never changes the count made here.
- *
- * Stub: this returns empty sets until the real counter lands (#2248).
  */
-export const unblockOf: (
+export const unblockOf = (item: number, input: UnblockInput): Unblock => {
+  const { open } = input;
+  if (!open.has(item)) {
+    return { dependents: new Set<number>(), ready: new Set<number>() };
+  }
+  const links = input.edges.filter((edge) => !edge.hotFile);
+  const waitingOn = indexByBlocker(links);
+  return {
+    dependents: walkDependents(item, waitingOn, open),
+    ready: readyDirect(item, links, waitingOn, open),
+  };
+};
+
+/** Each blocker mapped to the items it blocks, in edge order. */
+function indexByBlocker(
+  links: readonly UnblockEdge[],
+): ReadonlyMap<number, readonly number[]> {
+  const waitingOn = new Map<number, number[]>();
+  for (const edge of links) {
+    const waiting = waitingOn.get(edge.blocker) ?? [];
+    waiting.push(edge.blocked);
+    waitingOn.set(edge.blocker, waiting);
+  }
+  return waitingOn;
+}
+
+/** Every open item reached from the item by blocked-by links, each once, never the item itself. */
+function walkDependents(
   item: number,
-  input: UnblockInput,
-) => Unblock = () => ({
-  dependents: new Set<number>(),
-  ready: new Set<number>(),
-});
+  waitingOn: ReadonlyMap<number, readonly number[]>,
+  open: ReadonlySet<number>,
+): Set<number> {
+  const dependents = new Set<number>();
+  const visited = new Set<number>([item]);
+  const pending: number[] = [item];
+  let current = pending.pop();
+  while (current !== undefined) {
+    for (const blocked of waitingOn.get(current) ?? []) {
+      if (open.has(blocked) && !visited.has(blocked)) {
+        visited.add(blocked);
+        dependents.add(blocked);
+        pending.push(blocked);
+      }
+    }
+    current = pending.pop();
+  }
+  return dependents;
+}
+
+/** The direct open dependents with no other open dependency blocker, so closing the item makes them ready. */
+function readyDirect(
+  item: number,
+  links: readonly UnblockEdge[],
+  waitingOn: ReadonlyMap<number, readonly number[]>,
+  open: ReadonlySet<number>,
+): Set<number> {
+  const ready = new Set<number>();
+  for (const direct of waitingOn.get(item) ?? []) {
+    if (open.has(direct) && direct !== item && !ready.has(direct)) {
+      const heldBack = links.some(
+        (edge) =>
+          edge.blocked === direct &&
+          edge.blocker !== item &&
+          open.has(edge.blocker),
+      );
+      if (!heldBack) {
+        ready.add(direct);
+      }
+    }
+  }
+  return ready;
+}

@@ -70,8 +70,11 @@ export class MemoryFs implements FileSystem {
   readlink(path: string): Promise<string> {
     return Promise.reject(new Error(`ENOENT: ${path}`));
   }
-  isDirectory(): Promise<boolean> {
-    return Promise.resolve(false);
+  isDirectory(path: string): Promise<boolean> {
+    const prefix = `${this.rel(path)}/`;
+    return Promise.resolve(
+      [...this.files.keys()].some((f) => f.startsWith(prefix)),
+    );
   }
   readHead(path: string): Promise<string> {
     return Promise.reject(new Error(`ENOENT: ${path}`));
@@ -106,13 +109,16 @@ export class MemoryFs implements FileSystem {
   exists(path: string): Promise<boolean> {
     return Promise.resolve(this.files.has(this.rel(path)));
   }
+  /** The names directly under `path`: its files, and each folder once by its first level, as a real directory listing gives. */
   readdir(path: string): Promise<string[]> {
     const prefix = `${this.rel(path)}/`;
-    return Promise.resolve(
-      [...this.files.keys()]
-        .filter((f) => f.startsWith(prefix))
-        .map((f) => f.slice(prefix.length)),
-    );
+    return Promise.resolve([
+      ...new Set(
+        [...this.files.keys()]
+          .filter((f) => f.startsWith(prefix))
+          .map((f) => f.slice(prefix.length).split("/")[0] ?? ""),
+      ),
+    ]);
   }
 }
 

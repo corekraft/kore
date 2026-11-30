@@ -3,11 +3,7 @@ import { evaluate, type GuardContext } from "../hook/index.js";
 import { reachesCluster, writeEvidence } from "../evidence/index.js";
 import type { CommandContext } from "../runtime/index.js";
 import { signedBody, withoutSender } from "../sender/index.js";
-import {
-  prEvidenceCommand,
-  prEvidenceRun,
-  writeEvidenceFor,
-} from "./pr-evidence-command.js";
+import { prEvidenceRun, writeEvidenceFor } from "./pr-evidence-command.js";
 import { JudgeError } from "../judge/index.js";
 import { failed, prNumber, repoOf } from "./judge-shared.js";
 
@@ -21,6 +17,7 @@ vi.mock("../sender/index.js", () => ({
   signedBody: vi.fn(),
   withoutSender: vi.fn(),
 }));
+vi.mock("../outcome/index.js", () => ({ recordedOutcomeReader: vi.fn() }));
 vi.mock("../judge/index.js", () => ({
   JudgeError: class JudgeFault extends Error {},
 }));
@@ -44,6 +41,12 @@ vi.mock("./judge-shared.js", () => ({
 }));
 
 const HEAD = "0123456789abcdef0123456789abcdef01234567";
+const PROFILE = {
+  name: "code",
+  from: "shape:impl",
+  diagram: true,
+  proof: "tests",
+} as const;
 
 function fixture(
   runs: string[] | undefined,
@@ -148,7 +151,11 @@ describe("pr evidence hands the guard and the body the facts they read", () => {
       captured = ctx;
       return Promise.resolve({ action: "allow" });
     });
-    vi.mocked(writeEvidence).mockResolvedValue({ head: HEAD, runs: [] });
+    vi.mocked(writeEvidence).mockResolvedValue({
+      head: HEAD,
+      runs: [],
+      profile: PROFILE,
+    });
     const { context, readFile, hasGlobMatch } = fixture(["npm test"]);
     await prEvidenceRun(context);
     expect(captured?.root).toBe("/repo");
@@ -165,7 +172,7 @@ describe("pr evidence hands the guard and the body the facts they read", () => {
     vi.mocked(signedBody).mockReturnValue({ body: "SIGNED BODY" });
     vi.mocked(writeEvidence).mockImplementation((_runner, input) => {
       signed = input.sign("sender: the main session (pr open)\nSummary.\n");
-      return Promise.resolve({ head: HEAD, runs: [] });
+      return Promise.resolve({ head: HEAD, runs: [], profile: PROFILE });
     });
     const { context } = fixture(["npm test"]);
     expect(await prEvidenceRun(context)).toBe(0);
@@ -187,11 +194,12 @@ describe("pr evidence writes the section and reports its runs", () => {
     vi.mocked(writeEvidence).mockResolvedValue({
       head: HEAD,
       runs: [{ command: "npm test", code: 0, output: "ok\n" }],
+      profile: PROFILE,
     });
     const { context, stdout } = fixture(["npm test"]);
     expect(await prEvidenceRun(context)).toBe(0);
     expect(stdout).toHaveBeenCalledWith(
-      `Evidence written to PR #2192 for head ${HEAD.slice(0, 12)}: 1 run(s), 0 failed.\n`,
+      `Evidence written to PR #2192 for head ${HEAD.slice(0, 12)}, profile code (from shape:impl): 1 run(s), 0 failed.\n`,
     );
     expect(vi.mocked(writeEvidence).mock.calls[0]?.[1]).toMatchObject({
       pr: 2192,
@@ -206,6 +214,7 @@ describe("pr evidence writes the section and reports its runs", () => {
     vi.mocked(writeEvidence).mockResolvedValue({
       head: HEAD,
       runs: [{ command: "npm run lint", code: 1, output: "lint failed\n" }],
+      profile: PROFILE,
     });
     const { context, stdout } = fixture(["npm run lint"]);
     expect(await prEvidenceRun(context)).toBe(1);
@@ -219,13 +228,18 @@ describe("pr open reuses pr evidence's refusals and write without its printing",
     vi.mocked(writeEvidence).mockResolvedValue({
       head: HEAD,
       runs: [{ command: "npm test", code: 0, output: "ok\n" }],
+      profile: PROFILE,
     });
     const { context, stdout } = fixture(["npm test"]);
     const result = await writeEvidenceFor(context, 2203, ["npm test"]);
     expect(result.runs).toHaveLength(1);
     expect(writeEvidence).toHaveBeenCalledWith(
       context.deps.runner,
-      expect.objectContaining({ pr: 2203, commands: ["npm test"] }),
+      expect.objectContaining({
+        pr: 2203,
+        commands: ["npm test"],
+        env: context.deps.env,
+      }),
     );
     expect(stdout).not.toHaveBeenCalled();
   });
@@ -286,35 +300,19 @@ describe("pr evidence takes named tests the way it takes commands", () => {
     expect(writeEvidence).not.toHaveBeenCalled();
   });
 
-  it("hands each named test to the writer, in the order given, and declares the flag", async () => {
-    vi.mocked(writeEvidence).mockResolvedValue({ head: HEAD, runs: [] });
+  it("hands each named test to the writer, in the order given", async () => {
+    vi.mocked(writeEvidence).mockResolvedValue({
+      head: HEAD,
+      runs: [],
+      profile: PROFILE,
+    });
     const { context } = fixture(["npm test"], "2192", [
       "npx vitest run a",
       "npx vitest run b",
     ]);
-    expect(prEvidenceCommand.options).toEqual({ run: "list", test: "list" });
     await prEvidenceRun(context);
     expect(vi.mocked(writeEvidence).mock.calls[0]?.[1]).toMatchObject({
       tests: ["npx vitest run a", "npx vitest run b"],
     });
-  });
-
-  it("exits 0 when every --run command exits 0, even when a named test fails at the merge base", async () => {
-    vi.mocked(writeEvidence).mockResolvedValue({
-      head: HEAD,
-      runs: [{ command: "npm test", code: 0, output: "ok\n" }],
-      proof: {
-        base: "fedcba9876543210fedcba9876543210fedcba98",
-        applied: [],
-        runs: [{ command: "t", code: 1, output: "x", verdict: "proves" }],
-      },
-    });
-    const { context, stdout } = fixture(["npm test"], "2192", [
-      "npx vitest run a",
-    ]);
-    expect(await prEvidenceRun(context)).toBe(0);
-    expect(stdout).toHaveBeenCalledWith(
-      `Evidence written to PR #2192 for head ${HEAD.slice(0, 12)}: 1 run(s), 0 failed, 1 test(s) at the merge base.\n`,
-    );
   });
 });

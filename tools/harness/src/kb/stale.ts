@@ -1,7 +1,8 @@
 // Stale documents: plans and ADRs verified before a file they depend on changed.
 // Plan: infra/plans/5-self-maintenance.md#step-5-stale-documents
 
-import { ADR, MARKER, PLAN, type TreeDeps } from "./findings.js";
+import { ADR } from "./adr-pattern.js";
+import { MARKER, PLAN, type TreeDeps } from "./findings.js";
 import {
   DATE,
   LINK,

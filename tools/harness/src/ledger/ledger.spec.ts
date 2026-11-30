@@ -195,6 +195,25 @@ describe("Ledger.list across a readiness kind added later", () => {
   });
 });
 
+describe("Ledger.list across the judge-evidence kinds added later", () => {
+  it.each(["evidence.would-refuse", "evidence.would-pass-missing"])(
+    "skips a %s line that a reader predating the kind refuses, and keeps the rest",
+    async (kind) => {
+      const { fs, ledger } = setup();
+      fileOf(fs, `{"id":"w1","kind":"${kind}"}\n{"id":"e1"}\n`);
+      vi.mocked(parseEvent).mockImplementation((value) =>
+        (value as { kind?: string }).kind === kind
+          ? { ok: false, field: "kind", message: "unknown kind" }
+          : { ok: true, event: value as never },
+      );
+      expect(await ledger.list({})).toEqual({
+        events: [{ id: "e1" }],
+        skipped: 1,
+      });
+    },
+  );
+});
+
 describe("Ledger.list filters", () => {
   const events = [
     stored("e1", { session: "s1" }),

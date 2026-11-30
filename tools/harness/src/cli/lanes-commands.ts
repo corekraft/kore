@@ -8,6 +8,17 @@ import {
   type BdWrite,
 } from "../lanes/index.js";
 import type { Command, CommandContext } from "../runtime/index.js";
+import {
+  leadReportOf,
+  renderLead,
+  type LeadReport,
+} from "./lanes-next-lead.js";
+import {
+  graphReportOf,
+  openGraphOf,
+  renderGraph,
+  type OpenGraph,
+} from "./lanes-graph.js";
 import { syncHelp } from "./lanes-help.js";
 
 const FAILED = 1;
@@ -36,6 +47,49 @@ function printDatabase({ deps, json }: CommandContext, database: string): void {
   deps.stdout(`bd database: ${database}\n`);
 }
 
+/** The writes an applied run made, once they all land: one JSON array under --json, else "no writes" when there were none. */
+function printApplied({ deps, json }: CommandContext, writes: BdWrite[]): void {
+  if (json) {
+    deps.stdout(`${JSON.stringify(writes)}\n`);
+  } else if (writes.length === 0) {
+    deps.stdout("no writes\n");
+  }
+}
+
+/**
+ * The whole-graph report every pass ends with (#2202): its text on stdout, or under --json one JSON
+ * object on stderr, so stdout stays the one JSON array of writes. It never changes the exit code.
+ */
+async function printGraph(
+  context: CommandContext,
+  open: OpenGraph,
+): Promise<void> {
+  const { deps, json } = context;
+  const report = await graphReportOf(context, open);
+  if (json) {
+    deps.stderr(`${JSON.stringify({ graph: report })}\n`);
+    return;
+  }
+  deps.stdout(renderGraph(report));
+}
+
+/**
+ * The next-lead proposal (#2234): its text on stdout, or under --json one JSON object on stderr, so stdout
+ * stays the one JSON array of writes. It proposes and starts nothing, and it never changes the exit code.
+ */
+async function printLead(
+  context: CommandContext,
+  open: OpenGraph,
+): Promise<void> {
+  const { deps, json } = context;
+  const report: LeadReport = await leadReportOf(context, open);
+  if (json) {
+    deps.stderr(`${JSON.stringify({ lead: report })}\n`);
+    return;
+  }
+  deps.stdout(renderLead(report));
+}
+
 async function runSync(context: CommandContext): Promise<number> {
   const { deps, json } = context;
   const root = await deps.root();
@@ -45,18 +99,18 @@ async function runSync(context: CommandContext): Promise<number> {
   const writes = planSync(await readLanesInput(deps.runner, root, database));
   if (context.options["dry-run"] === true) {
     printWrites(context, writes);
-    return 0;
+  } else {
+    await applyWrites(deps.runner, root, database, writes, (write) => {
+      if (!json) {
+        deps.stdout(`${describeWrite(write)}\n`);
+      }
+    });
+    printApplied(context, writes);
   }
-  await applyWrites(deps.runner, root, database, writes, (write) => {
-    if (!json) {
-      deps.stdout(`${describeWrite(write)}\n`);
-    }
-  });
-  if (json) {
-    deps.stdout(`${JSON.stringify(writes)}\n`);
-  } else if (writes.length === 0) {
-    deps.stdout("no writes\n");
-  }
+  // One read of the open graph serves both the next-lead line and the graph report: each issue is a GitHub call.
+  const open = await openGraphOf(context);
+  await printLead(context, open);
+  await printGraph(context, open);
   return 0;
 }
 

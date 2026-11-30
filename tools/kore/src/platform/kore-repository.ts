@@ -1,7 +1,7 @@
 import type { Repository } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 
-// Docs: docs/decisions/0043-platform-configuration-through-argo-cd.md (the handover values)
+// ADR: 0043 (the handover values)
 
 /** Runs git in the repository and returns its trimmed output. */
 export async function git(

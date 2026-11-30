@@ -5,9 +5,11 @@
 // change the exit code.
 // Docs: infra/plans/4-knowledge.md#step-3-knowledge-health-check
 
+import { adrPathByNumber } from "../adr/index.js";
 import { FlagError, unprovenFlags, unprovenLine } from "../flag/index.js";
 import { run } from "../kb/index.js";
-import type { KbDeps } from "../kb/index.js";
+import type { KbDeps, TreeDeps } from "../kb/index.js";
+import { rankingCoverage } from "../plan/index.js";
 import { skillAudit } from "../skill/index.js";
 import { CommandError, type CliDeps } from "../runtime/index.js";
 import type { HookResult } from "./io.js";
@@ -112,9 +114,13 @@ export async function kbCheck(
   const root = await deps.root();
   const tree = await readTree(deps, root);
   const lines: string[] = [];
-  const kbDeps: KbDeps = {
+  const treeDeps: TreeDeps = {
     files: () => [...tree.keys()],
     read: (path) => tree.get(path) ?? null,
+  };
+  const kbDeps: KbDeps = {
+    ...treeDeps,
+    adrPath: (number) => adrPathByNumber(deps.fs, root, number),
     commitDate: async (path) =>
       (
         await git(deps, root, ["log", "-1", "--format=%cs", "--", path])
@@ -122,6 +128,7 @@ export async function kbCheck(
     audit: () => skillAudit(deps.fs, root),
     flagAudit: () => flagAudit(deps, root),
     repositoryProblems: () => repositoryProblems(deps, root),
+    rankingProblems: async () => rankingCoverage(treeDeps),
     commands: () => deps.commands,
   };
   const flags = [

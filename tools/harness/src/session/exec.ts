@@ -2,16 +2,25 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Command, CliDeps, Runner } from "../runtime/index.js";
 import { bundleMainRoot } from "../runtime/index.js";
+import {
+  MODEL_VARIABLE,
+  NAME_VARIABLE,
+  ROLE_VARIABLE,
+} from "../sender/index.js";
 import { isInheritedFromCore } from "../terminal/index.js";
 import { readRoleAgent } from "./exec-agent.js";
 import { hasIdentity, roleToken } from "./role-token.js";
 
-/** One session's launch: the role, its model and effort, and the brief that is claude's first prompt. */
+/**
+ * One session's launch: the role, the session's name, its model and effort, and the brief that is claude's first prompt.
+ * A held launch has no brief: claude starts with no first prompt, and the spawn sends the brief once the pane's model is verified.
+ */
 export interface LaunchInput {
   readonly role: string;
+  readonly name: string;
   readonly model: string;
   readonly effort: string;
-  readonly brief: string;
+  readonly brief?: string;
 }
 
 /** The claude flags this wrapper passes. Each must appear in `claude --help`, or the wrapper refuses to start. */
@@ -161,7 +170,9 @@ async function tokenFor(
  * Starts claude as one role's session, in place of the wrapper: refuses unless the
  * bundle is the main checkout's own and claude names every flag it passes and is at least 2.1.330, gets the
  * role's token from the main checkout's identity store, and runs claude with only that
- * token and the main bundle added to the scrubbed environment. Returns claude's exit code.
+ * token, the main bundle, and the identity it was given (KORE_ROLE, KORE_AGENT and KORE_MODEL) added to the
+ * scrubbed environment. The identity is stamped after the scrub, so no inherited value can replace it.
+ * Returns claude's exit code.
  */
 export async function launchClaude(
   deps: CliDeps,
@@ -209,13 +220,16 @@ export async function launchClaude(
       "user",
       "--settings",
       join(main, ".claude", "settings.json"),
-      input.brief,
+      ...(input.brief === undefined ? [] : [input.brief]),
     ],
     {
       env: {
         ...env,
         [CODE_MODE_SWITCH]: CODE_MODE_OFF,
         KORE_HARNESS_BUNDLE: join(main, "skills", "bin", "harness.mjs"),
+        [ROLE_VARIABLE]: input.role,
+        [NAME_VARIABLE]: input.name,
+        [MODEL_VARIABLE]: input.model,
         ...(token.token === undefined ? {} : { GH_TOKEN: token.token }),
       },
       inherit: true,
@@ -228,38 +242,49 @@ export async function launchClaude(
 }
 
 const USAGE =
-  "session exec needs --role, --model and --effort, and one brief operand. Rerun with all of them.\n";
+  "session exec needs --role, --model, --effort and --name, and one brief operand. Rerun with all of them.\n";
+
+const HOLD_USAGE =
+  "session exec --hold takes no brief operand: the brief is sent to the pane once its model is verified. Rerun without the operand, or without --hold.\n";
 
 export const execCommand: Command = {
   summary:
-    "start one role's claude session as the wrapper for an hc terminal (`session exec --role <role> --model <model> --effort <effort> <brief>`): run from the main checkout's bundle only, it reads the role's agent definition from the main checkout as --agents, checks that `claude --help` names every flag it passes and that claude is at least 2.1.330, mints the role's token from the identity store with any inherited GitHub token and any variable an hc terminal inherits from its core scrubbed, and runs claude in place with Code Mode off, the fixed argv and the brief as its first prompt",
+    "start one role's claude session as the wrapper for an hc terminal (`session exec --role <role> --name <session> --model <model> --effort <effort> <brief>`, or with --hold and no brief): run from the main checkout's bundle only, it reads the role's agent definition from the main checkout as --agents, checks that `claude --help` names every flag it passes and that claude is at least 2.1.330, mints the role's token from the identity store with any inherited GitHub token and any variable an hc terminal inherits from its core scrubbed, and runs claude in place with Code Mode off, the fixed argv and the brief as its first prompt, or with no first prompt when held, stamping KORE_ROLE, KORE_AGENT and KORE_MODEL into its environment so its harness posts name their sender",
   operand: "brief",
-  options: { role: "string", model: "string", effort: "string" },
+  options: {
+    role: "string",
+    name: "string",
+    model: "string",
+    effort: "string",
+    hold: "boolean",
+  },
   help: {
     purpose:
-      "Starts one role's claude session as the wrapper for an hc terminal. It reads the role's agent definition from the main checkout's .claude/agents/<role>.md and passes it as --agents, since --setting-sources user loads no project agent; a role with no definition, or one with no description, is refused. It checks that the installed claude names every flag the wrapper passes and is at least 2.1.330, the oldest that turns Code Mode off with CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=0, and mints the role's GitHub token from the main checkout's identity store with any inherited GitHub token and any variable an hc terminal inherits from its core scrubbed, and runs claude with Code Mode off (CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=0), the fixed argv and the brief as its first prompt.",
+      "Starts one role's claude session as the wrapper for an hc terminal. It reads the role's agent definition from the main checkout's .claude/agents/<role>.md and passes it as --agents, since --setting-sources user loads no project agent; a role with no definition, or one with no description, is refused. It checks that the installed claude names every flag the wrapper passes and is at least 2.1.330, the oldest that turns Code Mode off with CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=0, and mints the role's GitHub token from the main checkout's identity store with any inherited GitHub token and any variable an hc terminal inherits from its core scrubbed, and runs claude with Code Mode off (CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=0), the fixed argv and the brief as its first prompt. It stamps KORE_ROLE, KORE_AGENT and KORE_MODEL into claude's environment with the role, the --name session and the --model, after the scrub, so a harness post from the pane's Bash names the pane's own role and session in its sender line; an inherited value of those names never reaches claude.",
     when: "When an hc terminal starts a role's session and needs the command that launches it, run from the main checkout's skills/bin/harness.mjs by absolute path.",
     whenNot:
       "When starting a role's session from the main session: run session spawn, which starts the terminal and records the launch. To read the model and effort a role launches at, run session tier.",
     flags: {
       role: "The role whose agent definition claude starts with, such as writer; the role's GitHub identity is minted for the session when it has one.",
+      name: "The session's name, such as fix-x, stamped into claude's environment as KORE_AGENT so the sender line of its harness posts names this session; required.",
       model:
         "The claude model the session runs on, passed as --model; required.",
       effort:
         "The effort level the session runs at, passed as --effort, such as medium or high; required.",
+      hold: "Starts claude with no first prompt, so the pane idles until the brief is sent to it: session spawn does this for a researcher or challenger, sends the brief once the pane's model is verified, and refuses a drifted one before the brief. Takes no brief operand.",
     },
     operand:
-      "The brief claude receives as its first prompt; one non-empty argument, quoted when it has spaces.",
+      "The brief claude receives as its first prompt; one non-empty argument, quoted when it has spaces. Omitted with --hold.",
     examples: [
       {
         command:
-          'harness session exec --role writer --model claude-haiku-5-5 --effort medium "Work the brief for issue 1773"',
+          'harness session exec --role writer --name fix-1773 --model claude-haiku-5-5 --effort medium "Work the brief for issue 1773"',
         shows:
-          "claude starts as the writer role on the model and effort named, with the brief as its first prompt",
+          "claude starts as the writer role named fix-1773 on the model and effort named, with the brief as its first prompt",
       },
       {
         command:
-          "harness session exec --role writer --model claude-haiku-5-5 --effort medium",
+          "harness session exec --role writer --name fix-1773 --model claude-haiku-5-5 --effort medium",
         shows:
           "the brief is missing, so the usage line prints and the command exits 1 without starting claude",
       },
@@ -273,7 +298,7 @@ export const execCommand: Command = {
       {
         code: 1,
         meaning:
-          "refused before claude started: a flag or the brief is missing, the bundle is not the main checkout's, claude is absent, lacks a flag the wrapper passes, is older than 2.1.330 or reports no version, or the role's token could not be minted; stderr names the fix",
+          "refused before claude started: a flag is missing, the brief is missing or given with --hold, the bundle is not the main checkout's, claude is absent, lacks a flag the wrapper passes, is older than 2.1.330 or reports no version, or the role's token could not be minted; stderr names the fix",
       },
     ],
     effects: {
@@ -284,18 +309,35 @@ export const execCommand: Command = {
     seeAlso: ["session spawn", "session tier", "session check"],
   },
   async run({ options, operand, deps }) {
-    const { role, model, effort } = options;
+    const { role, name, model, effort, hold } = options;
     if (
       typeof role !== "string" ||
       role === "" ||
+      typeof name !== "string" ||
+      name === "" ||
       typeof model !== "string" ||
-      typeof effort !== "string" ||
-      operand === undefined ||
-      operand === ""
+      typeof effort !== "string"
     ) {
       deps.stderr(USAGE);
       return 1;
     }
-    return await launchClaude(deps, { role, model, effort, brief: operand });
+    if (hold === true) {
+      if (operand !== undefined) {
+        deps.stderr(HOLD_USAGE);
+        return 1;
+      }
+      return await launchClaude(deps, { role, name, model, effort });
+    }
+    if (operand === undefined || operand === "") {
+      deps.stderr(USAGE);
+      return 1;
+    }
+    return await launchClaude(deps, {
+      role,
+      name,
+      model,
+      effort,
+      brief: operand,
+    });
   },
 };

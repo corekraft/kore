@@ -15,8 +15,8 @@ vi.mock("../security/index.js");
 vi.mock("./enrollment.js");
 vi.mock("./keycloak-realm-wait.js");
 
-// Docs: docs/decisions/0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md
-// Docs: docs/decisions/0134-the-shared-gateway-admits-routes-only-from-platform-labelled-namespaces.md
+// ADR: 0132
+// ADR: 0134
 
 const repository = fakeRepository();
 const portal = fakeComponent({

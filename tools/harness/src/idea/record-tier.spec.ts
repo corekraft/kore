@@ -4,6 +4,10 @@ import { parseIdea, renderIdea } from "./record.js";
 import { readTier, renderTier, type Tier } from "./tier.js";
 
 vi.mock("./tier.js");
+vi.mock("./guard.js", () => ({
+  readGuard: vi.fn(() => undefined),
+  renderGuard: vi.fn(() => []),
+}));
 
 const TIER: Tier = { fields: ["model"], guardMetric: "g" };
 const HARNESS = {

@@ -1,7 +1,9 @@
 // `harness hook record session-start`: records a session start in the stage
 // ledger and prints nothing. A session starts on startup, clear or resume; a
 // compaction continues the same session, so it is not a start. Each start also
-// polls GitHub into the ledger in the background (best effort). A compact start
+// polls GitHub into the ledger in the background (best effort), unless the
+// poll-schedule flag is on and a scheduled poll stamped the ledger under ten
+// minutes ago (#2408, hook/poll-schedule.ts). A compact start
 // records a session.compacted reading instead, once per compaction (#1037). The context
 // hook keeps its own matcher and output and does not record.
 // Plan: infra/plans/8-harness-measurement.md#step-3-stage-event-ledger
@@ -12,6 +14,7 @@ import { recordCompaction } from "./compaction.js";
 import { hookCommand } from "./io.js";
 import { recordEvent } from "./ledger-event.js";
 import { asksOwner } from "./owner-question.js";
+import { skipFreshPoll } from "./poll-schedule.js";
 
 const STARTS = new Set(["startup", "clear", "resume"]);
 
@@ -103,7 +106,7 @@ const recordHelp: CommandHelp = {
   effects: {
     kind: "mutates",
     detail:
-      "appends stage-ledger events. session-start on a startup, clear or resume records session.start and starts ledger poll-github detached, so they run in the background; on a compaction it records one session.compacted. turn-end records owner.asked only when the final message asks the owner; owner-asked records it for AskUserQuestion",
+      "appends stage-ledger events. session-start on a startup, clear or resume records session.start and starts ledger poll-github detached, so they run in the background, unless poll-schedule is on and a scheduled poll stamped the ledger under ten minutes ago; on a compaction it records one session.compacted. turn-end records owner.asked only when the final message asks the owner; owner-asked records it for AskUserQuestion",
   },
   seeAlso: ["ledger record", "ledger list", "hook context"],
 };
@@ -127,7 +130,9 @@ export const record = hookCommand(
       STARTS.has(call.source)
     ) {
       await recordEvent(deps, "session.start", call);
-      pollInBackground(deps);
+      if (!(await skipFreshPoll(deps))) {
+        pollInBackground(deps);
+      }
     }
     if (operand === "session-start" && call.source === "compact") {
       await recordCompaction(deps, call);

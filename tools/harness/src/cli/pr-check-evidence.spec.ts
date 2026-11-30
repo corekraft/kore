@@ -1,16 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   authorCheck,
-  JudgeError,
-  readPr,
   type AuditFinding,
   type AuthorCheck,
-  type PrView,
   type Report,
 } from "../judge/index.js";
 import type { Ledger } from "../ledger/index.js";
 import type { CommandContext } from "../runtime/index.js";
-import { evidenceAudits } from "../evidence/index.js";
 import {
   checkedPrecheck,
   failed,
@@ -23,11 +19,6 @@ import { prCheckRun } from "./pr-check-command.js";
 vi.mock("../judge/index.js", () => ({
   JudgeError: class JudgeFault extends Error {},
   authorCheck: vi.fn<(report: unknown) => AuthorCheck>(),
-  readPr: vi.fn<(...args: unknown[]) => Promise<PrView>>(),
-}));
-vi.mock("../evidence/index.js", () => ({
-  evidenceAudits:
-    vi.fn<(runner: unknown, input: unknown) => Promise<AuditFinding[]>>(),
 }));
 vi.mock("./judge-shared.js", () => ({
   FAILED: 1,
@@ -41,14 +32,6 @@ vi.mock("./judge-shared.js", () => ({
 }));
 
 const HEAD = "0123456789abcdef0123456789abcdef01234567";
-const PR_VIEW: PrView = {
-  baseSha: "fedcba9876543210fedcba9876543210fedcba98",
-  body: "BODY",
-  comments: [],
-  headCommittedAt: undefined,
-  headSha: HEAD,
-  rollup: [],
-};
 const MISSING: AuditFinding = {
   item: "evidence-missing",
   file: "kore/evidence status",
@@ -58,28 +41,25 @@ const MISSING: AuditFinding = {
 const LINE = `audit: evidence-missing kore/evidence status: ${MISSING.detail}; fix: ${MISSING.fix}; reported, not sent back\n`;
 const READY: AuthorCheck = { pr: 12, ok: true, failures: [], pending: [] };
 
-const report = (declarationOk: boolean): Report => ({
+const report = (evidence: AuditFinding[] | undefined): Report => ({
   pr: 12,
   ok: false,
   reviewers: [],
   pattern: undefined,
   idea: undefined,
-  declaration: declarationOk
-    ? { ok: true }
-    : { ok: false, reason: "no Safety pattern line" },
+  declaration: { ok: true },
+  ...(evidence === undefined ? {} : { evidence }),
 });
 
-/** Wires the judge run and the evidence read; returns what the command printed. */
+/** Wires the judge run, whose report carries the evidence findings; returns what the command printed. */
 function arrange(view: AuthorCheck, evidence: AuditFinding[], json = false) {
   const stdout = vi.fn<(text: string) => void>();
   const record = vi.fn<(event: unknown) => Promise<unknown>>();
   record.mockResolvedValue({ ok: true });
   vi.mocked(repoOf).mockResolvedValue("corekraft/kore");
   vi.mocked(reviewersOf).mockResolvedValue(["bot"]);
-  vi.mocked(checkedPrecheck).mockResolvedValue(report(true));
+  vi.mocked(checkedPrecheck).mockResolvedValue(report(evidence));
   vi.mocked(authorCheck).mockReturnValue(view);
-  vi.mocked(readPr).mockResolvedValue(PR_VIEW);
-  vi.mocked(evidenceAudits).mockResolvedValue(evidence);
   vi.mocked(openJudgeLedger).mockResolvedValue({ record } as unknown as Ledger);
   vi.mocked(failed).mockReturnValue(1);
   const context = {
@@ -161,26 +141,23 @@ describe("harness pr check prints a missing or stale evidence warning as an audi
   });
 });
 
-describe("harness pr check reads the PR's head and body for the evidence check", () => {
-  it("reads the PR and checks the evidence against its head, body and repository", async () => {
-    const f = arrange(READY, []);
+describe("harness pr check takes the evidence warnings from the judge's report", () => {
+  it("reads the report the judge reads, and nothing more for the evidence", async () => {
+    const f = arrange(READY, [MISSING]);
     await prCheckRun(f.context);
-    expect(readPr).toHaveBeenCalledWith(
+    expect(checkedPrecheck).toHaveBeenCalledWith(
       f.context,
       "/repo",
       "corekraft/kore",
       12,
+      ["bot"],
     );
-    expect(evidenceAudits).toHaveBeenCalledWith(expect.anything(), {
-      pr: 12,
-      repo: "corekraft/kore",
-      root: "/repo",
-      head: HEAD,
-      body: "BODY",
-    });
+    expect(f.stdout).toHaveBeenCalledWith(
+      `PR #12: ready for the judge\n${LINE}`,
+    );
   });
 
-  it("does not read the evidence when the declaration does not read, since the writer fixes that first", async () => {
+  it("prints no evidence warning for a report whose evidence was never read, such as one stopped at its declaration", async () => {
     const f = arrange(
       {
         ...READY,
@@ -189,18 +166,10 @@ describe("harness pr check reads the PR's head and body for the evidence check",
       },
       [],
     );
-    vi.mocked(checkedPrecheck).mockResolvedValue(report(false));
+    vi.mocked(checkedPrecheck).mockResolvedValue(report(undefined));
     expect(await prCheckRun(f.context)).toBe(1);
-    expect(readPr).not.toHaveBeenCalled();
-    expect(evidenceAudits).not.toHaveBeenCalled();
-  });
-
-  it("names a failed evidence read through the shared failure path, and records nothing", async () => {
-    const f = arrange(READY, []);
-    const unreadable = new JudgeError("gh api could not read the statuses");
-    vi.mocked(evidenceAudits).mockRejectedValue(unreadable);
-    expect(await prCheckRun(f.context)).toBe(1);
-    expect(failed).toHaveBeenCalledWith(f.context, unreadable);
-    expect(openJudgeLedger).not.toHaveBeenCalled();
+    expect(f.stdout).toHaveBeenCalledWith(
+      "PR #12: fix these, push, then run harness pr check once more\n  declaration: declaration\n",
+    );
   });
 });

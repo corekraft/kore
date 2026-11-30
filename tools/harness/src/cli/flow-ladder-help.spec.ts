@@ -1,0 +1,67 @@
+import { describe, expect, it } from "vitest";
+import { ladderHelp } from "./flow-ladder-help.js";
+
+// The record is data, so these tests read it alone. The registry specs check it
+// against the command's declared flags; these pin what the record itself promises.
+describe("the flow ladder help record (#2179)", () => {
+  it("describes exactly the flags the ladder declares, each on one line", () => {
+    expect(Object.keys(ladderHelp.flags)).toEqual(["ledger", "chart-lock"]);
+    for (const [name, text] of Object.entries(ladderHelp.flags)) {
+      expect(text.trim(), name).not.toBe("");
+      expect(text, name).not.toContain("\n");
+    }
+  });
+
+  it("gives examples that each run the flow ladder command", () => {
+    expect(ladderHelp.examples.length).toBeGreaterThan(0);
+    for (const example of ladderHelp.examples) {
+      expect(
+        example.command.startsWith("harness flow ladder"),
+        example.command,
+      ).toBe(true);
+      expect(example.shows.trim(), example.command).not.toBe("");
+    }
+  });
+
+  it("names exit codes 0 and 1, each once, with a meaning", () => {
+    expect(ladderHelp.exits.map((exit) => exit.code)).toEqual([0, 1]);
+    for (const exit of ladderHelp.exits) {
+      expect(exit.meaning.trim(), String(exit.code)).not.toBe("");
+    }
+  });
+
+  it("is read-only, and says it writes nothing", () => {
+    expect(ladderHelp.effects.kind).toBe("read-only");
+    expect(ladderHelp.effects.detail).toContain("writes nothing");
+  });
+
+  it("says decided comes from closed decision items or an accepted decided-by ADR, counted from the ADR's date", () => {
+    expect(ladderHelp.purpose).toContain(
+      "decided when its decision items are all closed, or an ADR it lists in decided-by is accepted, from the date the ADR gives",
+    );
+    expect(ladderHelp.purpose).not.toContain(
+      "the accepted-ADR path to decided is not read yet",
+    );
+  });
+
+  it("says the time to first live counts from the merge of #2130 with no target, and that a live capability stays counted", () => {
+    expect(ladderHelp.purpose).toContain("ship-an-app");
+    expect(ladderHelp.purpose).toContain(
+      "from the merge of #2130 at 2026-11-29T00:17:34Z",
+    );
+    expect(ladderHelp.purpose).toContain("It sets no target");
+    expect(ladderHelp.purpose).toContain("stays counted");
+  });
+
+  it("says what a fall books, that a second reopen of the same issue books no fall, and that every count states what it does not measure", () => {
+    expect(ladderHelp.purpose).toContain(
+      "A fall is booked for a revert on main of a listed item's pull request, and for a listed issue reopened after it closed",
+    );
+    expect(ladderHelp.purpose).toContain(
+      "The ledger records one close per issue, so a second reopen of the same issue books no fall",
+    );
+    expect(ladderHelp.purpose).toContain(
+      "Every count states what it does not measure",
+    );
+  });
+});

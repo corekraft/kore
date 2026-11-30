@@ -142,6 +142,36 @@ A change to the layout is a change to this contract and to both scripts at once.
   script first and then by each domain researcher. Specs and plan rollups get
   no label.
 
+## Exempt from the product label
+
+The product label check (`harness products check`, #2284) does not report the
+open containers that span products. A container carries no single
+`product-<slug>` label, and the check recognises one in one of three ways:
+
+- A **spec** carries the `spec` label.
+- A **concept** rollup carries the `concept` label.
+- Any other container has neither a label nor a body marker, so the table below
+  names it, with its kind and why. The check never guesses from a title or a
+  body. A row whose issue is no longer open is itself a finding, so remove the
+  row when its issue closes, or when it gains its `concept` label.
+
+The kinds are `grilling-source` (filed for a grilling session), `delivery-rollup`
+(a ticket that lists gaps across products) and `concept` (a concept rollup that
+lacks its label).
+
+<!-- exempt:begin -->
+
+| Issue | Kind            | Reason                                                                                                                                                          |
+| ----- | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| #1122 | grilling-source | Filed for a grilling session: its body opens "Filed by the main session at the owner's request, for a grilling session"; it spans products and specs specify it |
+| #1146 | grilling-source | Filed for a grilling session, as #1122: spans products and specs specify it                                                                                     |
+| #1171 | grilling-source | Filed for a grilling session, as #1122: spans products and specs specify it                                                                                     |
+| #1221 | grilling-source | Filed for a grilling session, as #1122: spans products and specs specify it                                                                                     |
+| #1404 | delivery-rollup | Delivery rollup of three gaps across Names and certificates, Host and node, and Images; no body marker                                                          |
+| #1483 | concept         | Platform v1 concept 5; lacks the concept label, so it is listed here until #2285 adds the label                                                                 |
+
+<!-- exempt:end -->
+
 ## Domain products
 
 The 16 domains the owner settled. Each has one lane. Capabilities in short come
@@ -183,7 +213,8 @@ domain or the request. Specs get no label and are not listed.
 
 These eight were found by grouping the capabilities that the ADRs decide and
 the code implements, never by folder. An ADR named below is evidence for the
-grouping, not its classification: the classification list (#2314) places
+grouping, not its classification: the
+[classification list](../decisions/classification.yaml) (#2314) places
 every ADR, and an ADR named in two places is split there. None of the eight
 claims code or a capability one of the 16 owns. Where a dormant domain meets
 one of the 16, the line below says which side owns what.
@@ -515,7 +546,9 @@ these is a recommended merge.
 - **Soak:** the time a release stays active before a contract step may follow
   (Platform releases, _soak_); the time a flag stays on everywhere before it
   may retire (Evidence and activation, _flag soak_); the time a rollout must
-  hold its criteria (App flags and App release pipeline, _soak window_).
+  hold its criteria (App flags, _soak window_); the time a last-used release
+  must have run before a contract release (Database change safety, _soak
+  window_).
 - **Rollout:** how an app flag is exposed, with its criteria (App flags,
   _rollout_); a run that brings an environment to a release (Platform releases,
   _rollout run_).
@@ -535,6 +568,15 @@ these is a recommended merge.
 - **Candidate:** an image digest built and signed but not yet deployed
   (Images and App release pipeline); the ruleset that audit rules sync into
   before promotion (Factory delivery loop, ADR 0090).
+- **Flag:** a command-line option such as `--json` (Kore CLI, _command-line
+  flag_); a feature, environment or harness flag everywhere else
+  ([shared terms](#shared-terms)).
+- **Lock:** the environment lock a mutation holds (Kore CLI, _environment
+  lock_); a file of pinned versions or digests (Platform releases, _chart
+  lock_, _main chart lock_, _release chart lock_; Images, _release lock_).
+- **Enrollment:** putting a namespace or pod in the ambient mesh with its label
+  (Mesh and network security, _mesh enrollment_); Images' inclusion label for
+  Policy Controller image admission (ADR 0056), which is not mesh enrollment.
 
 ## What reaches the owner from this map
 

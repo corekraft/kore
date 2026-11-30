@@ -6,8 +6,8 @@
 // The factory's roles (idea 0090) each sit in a group here. A role only the factory defines starts
 // only while factory-roles is on (session/role-source.ts), so binding it changes nothing before then.
 
-// The researcher and the challenger (#2368) write a decision brief and test one. Neither posts through
-// `harness decision post` yet (#2251, #2252): when it exists, the guard allows that one posting command.
+// The researcher and the challenger (#2368) write a decision brief and test one. Each posts through
+// `harness decision post` (#2251, #2252), the one posting command the guard allows them (guard-role-shell.ts).
 /** Roles that read and report and never write a file: the delivery loop's, then the factory's. */
 export const READ_ONLY_ROLES = [
   "reader",

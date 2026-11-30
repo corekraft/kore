@@ -83,6 +83,13 @@ export const renderCases: [
     { status: "valid", output: "rendered" },
     false,
   ],
+  [
+    "platform render --offline writes to the --output directory and reports it the same way",
+    { output: "rendered", offline: true },
+    "rendered",
+    { status: "valid", output: "rendered" },
+    false,
+  ],
 ];
 
 /** Data restore: the flags it is given and the options it passes on. */

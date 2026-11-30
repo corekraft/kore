@@ -1,7 +1,7 @@
 import type { Runner } from "../runtime/index.js";
 import { pollUntil, timeoutMilliseconds } from "./readiness-poll.js";
 
-// Docs: docs/decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md
+// ADR: 0113
 
 /** A readiness check: the condition it proves and a bounded evaluation. */
 interface Check {

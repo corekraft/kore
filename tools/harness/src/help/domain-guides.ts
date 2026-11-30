@@ -10,14 +10,19 @@ export const domainGuides: Record<DomainName, DomainGuide> = {
   },
   plan: {
     purpose:
-      "Reads and edits the plan files under infra/plans: the active plan, its open items and its single Next: line.",
-    flow: "Run plan active to list the plans, plan next to set the Next: line, plan next --clear to remove it, and plan tick to tick an open item.",
-    seeAlso: ["plan active"],
+      "Reads and edits the plan files under infra/plans: the active plan, its open items and its single Next: line. It also checks a feature's work graph (ADR 0192) before its issues are filed.",
+    flow: "Run plan active to list the plans, plan next to set the Next: line, plan next --clear to remove it, plan tick to tick an open item, and plan graph-check <parent> to check a feature's work graph, or plan graph-check --from <file> to check a draft before anything is filed. Run plan ranking-ask --ranking <file> to post the product ranking to the owner's inbox (#1923) for an approve; it never defaults on silence. Run plan ranking-record --ranking <file> to write the ranking file from the owner's untagged reply to that item; silence, a tagged reply or an agent's reply writes nothing.",
+    seeAlso: [
+      "plan active",
+      "plan graph-check",
+      "plan ranking-ask",
+      "plan ranking-record",
+    ],
   },
   adr: {
     purpose:
-      "Creates and supersedes architecture decision records under docs/decisions, and keeps their index.",
-    flow: "Run adr new to write the next numbered record and its index entry, and adr supersede when a newer record replaces an older one.",
+      "Creates, supersedes and moves architecture decision records under docs/decisions and each domain's decisions folder, and keeps their index.",
+    flow: "Run adr new to write the next numbered record and its index entry, adr show to print the path of a record from its number wherever it lives, adr supersede when a newer record replaces an older one, and adr move to move one domain's records into its folder with every link rewritten.",
   },
   guardrail: {
     purpose:
@@ -50,6 +55,12 @@ export const domainGuides: Record<DomainName, DomainGuide> = {
     purpose:
       "Records an idea's measured outcome on its record and its issue, and closes the issue once the outcome is recorded.",
     flow: "Run outcome record with the result (confirmed, refuted or inconclusive), its evidence and its summary; it publishes the outcome and closes the issue, and rerunning it with the same flags finishes publishing when a run stopped partway.",
+  },
+  proof: {
+    purpose:
+      "Rehearses a flag locally at the head commit before its live proof: its named tests, its flag-off render against main's, and its flag-on render, written as an evidence record; then orders the rehearsed flags for the kore-vps bring-up.",
+    flow: "Run proof rehearse with the flag's name and each test as --test, then read the verdict and the evidence record it names; a rehearsal that passes at the head is the condition for the flag's slot on kore-vps. Run proof slots to see the bring-up order of the rehearsed flags.",
+    seeAlso: ["proof rehearse", "proof slots", "pr evidence"],
   },
   decision: {
     purpose:
@@ -108,7 +119,7 @@ export const domainGuides: Record<DomainName, DomainGuide> = {
   queue: {
     purpose:
       "The work queue: approved ideas and pending judge send-backs, and the escalation that relaunches a writer on a stronger model.",
-    flow: "Run queue next to list what to work on, oldest first (the whole ticket frontier behind tick-ticket-queue); queue escalate --check to count a PR's send-backs and name the writer model; queue escalate to record the escalation at two send-backs; queue lanes-ready <lane> to list a lane's ready items in priority order.",
+    flow: "Run queue next to list what to work on, oldest first (the whole ticket frontier behind tick-ticket-queue); queue escalate --check to count a PR's send-backs and name the writer model; queue escalate to record the escalation at two send-backs; queue lanes-ready <lane> to list a lane's ready items in priority order, then the flow limits (audit reports, never refuses); queue merge --dry-run to print the merge queue's steps in priority order, and queue merge to bring each approved pull request behind main up to main, until the run lands one or a write fails, landing the first ready one through judge merge.",
   },
   retro: {
     purpose:
@@ -134,5 +145,17 @@ export const domainGuides: Record<DomainName, DomainGuide> = {
     purpose:
       "Mirrors GitHub's open issues and pull requests into bd for the plan 18 lanes: creates the missing items, adds the missing blocks edges and closes what GitHub has closed.",
     flow: "Run lanes sync --dry-run to read the bd writes it would make, then lanes sync to apply them; sync only adds and closes, so a rerun after a failed write is safe.",
+  },
+  capability: {
+    purpose:
+      "Each planned capability's status, written from its evidence: the decision, contract, implementation and live proof recorded for it in GitHub, the flag records and the ledger, never by hand.",
+    flow: "Run capability status to read each capability's status against its evidence, capability status --check in a check that fails on any difference, and capability status --write to rewrite the status tokens that differ.",
+    seeAlso: ["flag audit"],
+  },
+  products: {
+    purpose:
+      "Gives each open issue named in the product table of docs/domains/context-map.md exactly one product-<slug> label (plan 18 Step 4, ADR 0193), so each product lane sees its whole backlog. Audits that every open issue carries exactly one such label, excluding the containers the context map's exempt list names (#2284).",
+    flow: "Run products apply --repo <owner/name> --dry-run to read the labels it would create and the issue edits it would make, then products apply to make them; a rerun changes nothing once the labels are in place, and --override <issue>=<slug> re-applies a researcher's correction. Run products check --repo <owner/name> to list each open issue without exactly one product label; it reports and exits 0.",
+    seeAlso: ["lanes sync"],
   },
 };

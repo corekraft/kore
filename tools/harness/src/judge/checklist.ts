@@ -2,7 +2,7 @@
 // An enforce item that fails sends the change back; an audit item that fails is
 // reported and never does (ADR 0080, AGENTS.md "Audit before enforce").
 import { modeOf, type Inventory, type Mode } from "../guardrail/index.js";
-import type { Check, ItemVerdict } from "./checks.js";
+import type { AuditFinding, Check, ItemVerdict } from "./checks.js";
 import { JudgeError } from "./errors.js";
 import type { Report } from "./precheck.js";
 
@@ -14,6 +14,7 @@ export const ITEMS = [
   "expand-step",
   "pattern-match",
   "guardrail-activation",
+  "evidence",
 ] as const;
 export type Item = (typeof ITEMS)[number];
 
@@ -22,11 +23,16 @@ export type ItemModes = Readonly<Record<Item, Mode>>;
 /** The inventory rule an item's mode is read from. */
 export const ruleOf = (item: Item): string => `judge-${item}`;
 
-/** What the precheck found for each item; the expand step only when the diff needed one. */
+/** What the precheck found for each item; the expand step only when the diff needed one, the evidence only when it was read. */
 export type Findings = Readonly<
-  { [I in Exclude<Item, "expand-step" | "guardrail-activation">]: Check } & {
+  {
+    [
+      I in Exclude<Item, "expand-step" | "guardrail-activation" | "evidence">
+    ]: Check;
+  } & {
     "expand-step"?: Check;
     "guardrail-activation"?: Check;
+    evidence?: Check;
   }
 >;
 
@@ -64,11 +70,23 @@ export function evaluateChecklist(
   };
 }
 
+/**
+ * Items that land in audit: an inventory that does not list their rule yet, such as a main checkout
+ * not pulled since the item landed, reads them in audit, never enforce (AGENTS.md, Audit before enforce).
+ */
+const AUDIT_WHEN_UNLISTED: readonly Item[] = ["evidence"];
+
+const listed = (inventory: Inventory, item: Item): boolean =>
+  inventory.guardrails.some((g) => g.rule === ruleOf(item));
+
 /** Each item's mode from the inventory; a mode that is not audit or enforce is refused, never read as enforce. */
 export function modesFrom(inventory: Inventory): ItemModes {
   return Object.fromEntries(
     ITEMS.map((item) => {
-      const mode = modeOf(inventory, ruleOf(item));
+      const mode =
+        AUDIT_WHEN_UNLISTED.includes(item) && !listed(inventory, item)
+          ? "audit"
+          : modeOf(inventory, ruleOf(item));
       if (mode !== "audit" && mode !== "enforce") {
         throw new JudgeError(
           `${ruleOf(item)} has the mode "${String(mode)}" in .claude/guardrails.yaml. Set it to audit or enforce, then rerun.`,
@@ -94,6 +112,19 @@ function activationCheck(
     : {
         result: "fail",
         detail: `${missing.join(", ")} has no guardrail.activated event; run \`harness guardrail request\` and \`harness guardrail activate\`, or land it in audit`,
+      };
+}
+
+/**
+ * The judge-evidence check (ADR 0195): it would refuse a PR with any change-evidence finding, a
+ * missing, stale or profile-mismatched Evidence section, and names each one.
+ */
+function evidenceCheck(findings: readonly AuditFinding[]): Check {
+  return findings.length === 0
+    ? { result: "pass" }
+    : {
+        result: "fail",
+        detail: findings.map((f) => `${f.item}: ${f.detail}`).join("; "),
       };
 }
 
@@ -132,6 +163,9 @@ export function applyChecklist(
               activated,
             ),
           }),
+      ...(report.evidence === undefined
+        ? {}
+        : { evidence: evidenceCheck(report.evidence) }),
     },
     modes,
   );

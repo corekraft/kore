@@ -6,6 +6,7 @@ import {
   nextHelp,
   queueDomain,
 } from "./queue-help.js";
+import { queueMergeHelp } from "./queue-merge-help.js";
 
 // The queue commands are collaborators: the records are checked against the flags each
 // command declares, and the composition keeps each command's own run.
@@ -29,11 +30,19 @@ vi.mock("./queue-lanes-ready.js", () => ({
     run: () => Promise.resolve(0),
   },
 }));
+vi.mock("./queue-merge.js", () => ({
+  queueMergeCommand: {
+    summary: "merge",
+    options: { "dry-run": "boolean" },
+    run: () => Promise.resolve(0),
+  },
+}));
 
 const records: [string, CommandHelp, string[]][] = [
   ["next", nextHelp, ["explain", "ledger"]],
   ["escalate", escalateHelp, ["check", "ledger"]],
   ["lanes-ready", lanesReadyHelp, []],
+  ["merge", queueMergeHelp, ["dry-run"]],
 ];
 
 /** The flags an example names, without the -- prefix. */
@@ -77,9 +86,19 @@ describe("the queue help records", () => {
       expect(help.examples.length).toBeGreaterThan(0);
       expect(help.exits.length).toBeGreaterThan(0);
       expect(help.effects.kind).toBe(
-        name === "escalate" ? "mutates" : "read-only",
+        name === "escalate" || name === "merge" ? "mutates" : "read-only",
       );
     }
+  });
+});
+
+describe("the lanes-ready exits (#2228)", () => {
+  const meaningOf = (code: number) =>
+    lanesReadyHelp.exits.find((exit) => exit.code === code)?.meaning ?? "";
+
+  it("names an unreadable guardrail inventory under exit 1, failing closed, and not under exit 0", () => {
+    expect(meaningOf(1)).toContain("the guardrail inventory cannot be read");
+    expect(meaningOf(0)).not.toContain("guardrail inventory");
   });
 });
 
@@ -89,7 +108,9 @@ describe("the queue domain table", () => {
       "next",
       "escalate",
       "lanes-ready",
+      "merge",
     ]);
+    expect(queueDomain["merge"]?.help).toBe(queueMergeHelp);
     expect(queueDomain["next"]?.help).toBe(nextHelp);
     expect(queueDomain["escalate"]?.help).toBe(escalateHelp);
     expect(queueDomain["lanes-ready"]?.help).toBe(lanesReadyHelp);

@@ -12,6 +12,9 @@ says.
 1. **Create it:** `node skills/bin/harness.mjs adr new --title <t> --summary <one sentence> --status <proposed|accepted> --source <plan path>#<heading-slug> [--refines "ADR NNNN"] [--json]`.
    It picks the number, writes the frontmatter and body skeleton, and adds the
    `docs/index.md` entry. `accepted` means already implemented or agreed.
+   In the same change, add its number to `docs/decisions/classification.yaml`
+   with its home domain or `platform`
+   ([format](reference.md#classification-list)).
 2. **Fill in** Context, Decision and Consequences. Say why the decision changed
    when it refines an earlier one. State the decision and its consequences, not
    the implementation. Keep it short.

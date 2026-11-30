@@ -1,6 +1,8 @@
+import { createHash } from "node:crypto";
 import { run } from "../../src/cli/index.js";
 import { testHarness } from "../../src/testing/index.js";
 import type { FakeResponse } from "../../src/testing/index.js";
+import { runJobs, type RunJob } from "./judge-jobs-support.js";
 
 /** Where the harness bundle sits in the fake checkout; the judge finds the ledger from here. */
 export const REPO = "corekraft/kore";
@@ -11,6 +13,24 @@ export const RUN_URL =
 
 export const BASE_SHA = "1111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 export const HEAD_SHA = "abc1234def5678abc1234def5678abc1234def56";
+
+/** A code-profile Evidence section with its Mermaid diagram and a named test, as pr evidence writes one. */
+export const EVIDENCE_SECTION = [
+  "## Evidence",
+  "Head: `abc1234def56`",
+  "### Run",
+  "`npm test` exits 0",
+  "### Diagram",
+  "```mermaid\nflowchart LR\n  a --> b\n```",
+  "### Proof",
+  "`npx vitest run a.spec.ts` exits 1 at the merge base `1111111aaaaa`, so it proves the change.",
+].join("\n\n");
+
+const DECLARATION = "Safety pattern: no-behaviour-change\nIdea: #193";
+
+/** The kore/evidence digest pr evidence posts for a section: the sha256 of its text as the body holds it. */
+const digest = (section: string): string =>
+  `sha256:${createHash("sha256").update(section, "utf8").digest("hex")}`;
 
 export interface ManifestSides {
   mergeBase: string;
@@ -34,7 +54,8 @@ export interface Scenario {
   /** The manifest at the merge base and at the head, for a diff that touches tools/kore/package.json. */
   manifest?: ManifestSides;
   env?: Record<string, string>;
-  steps?: { name: string; conclusion: string }[];
+  /** The CI run's jobs; defaults to a green run, see runJobs. */
+  jobs?: RunJob[];
   diff?: string;
   git?: boolean;
   /** The origin remote of the main checkout. */
@@ -43,11 +64,15 @@ export interface Scenario {
   first?: FakeResponse[];
   /** Files the fake filesystem starts with, by absolute path, for example the harness config. */
   files?: Record<string, string>;
+  /** The Evidence section the default body carries; EVIDENCE_SECTION unless a body is given. */
+  section?: string;
+  /** Whether the head carries a kore/evidence status matching the section; true by default. */
+  evidence?: boolean;
 }
 
 export const INVENTORY = "/repo/.claude/guardrails.yaml";
 
-/** The inventory text with every judge checklist item in the given modes (enforce unless named). */
+/** The inventory text with every judge checklist item in the given modes (enforce unless named; judge-evidence audit, as in the repository's own). */
 export function inventoryWith(modes: Record<string, string> = {}): string {
   const items = [
     "ci",
@@ -56,12 +81,13 @@ export function inventoryWith(modes: Record<string, string> = {}): string {
     "principles-review",
     "expand-step",
     "pattern-match",
+    "evidence",
   ];
   return JSON.stringify({
     guardrails: items.map((item) => ({
       rule: `judge-${item}`,
       kind: "checklist",
-      mode: modes[item] ?? "enforce",
+      mode: modes[item] ?? (item === "evidence" ? "audit" : "enforce"),
       owner: "tools/harness/src/judge/checklist.ts",
     })),
   });
@@ -127,7 +153,46 @@ function manifestResponses(
   ];
 }
 
+/** Answers the kore/evidence reads: the head's statuses, and the PR's commits when the head has none. */
+function evidenceResponses(
+  s: Scenario,
+  section: string | undefined,
+): FakeResponse[] {
+  const head = s.headSha ?? HEAD_SHA;
+  const statuses =
+    s.evidence === false || section === undefined
+      ? []
+      : [
+          {
+            context: "kore/evidence",
+            description: digest(section),
+            created_at: "2026-01-02T00:00:00Z",
+          },
+        ];
+  return [
+    {
+      match: (c, a) =>
+        c === "gh" &&
+        a.includes(`repos/${REPO}/commits/${head}/statuses?per_page=100`),
+      result: { stdout: JSON.stringify(statuses) },
+    },
+    {
+      match: (c, a) =>
+        c === "gh" && a.includes(`repos/${REPO}/pulls/42/commits?per_page=100`),
+      result: { stdout: JSON.stringify([{ sha: head }]) },
+    },
+  ];
+}
+
+/** The PR body and its Evidence section; a given body carries no status unless a section is named for it too. */
+function bodyOf(s: Scenario): { section: string | undefined; body: string } {
+  const section =
+    s.section ?? (s.body === undefined ? EVIDENCE_SECTION : undefined);
+  return { section, body: s.body ?? `${section ?? ""}\n\n${DECLARATION}` };
+}
+
 export function scenario(s: Scenario = {}) {
+  const { section, body } = bodyOf(s);
   const responses: FakeResponse[] = [
     ...(s.first ?? []),
     {
@@ -148,7 +213,7 @@ export function scenario(s: Scenario = {}) {
       match: (c, a) => c === "gh" && a[0] === "pr" && a[1] === "view",
       result: {
         stdout: JSON.stringify({
-          body: s.body ?? "Safety pattern: no-behaviour-change\nIdea: #193",
+          body,
           statusCheckRollup: s.rollup ?? passing,
           baseRefOid: s.baseSha ?? BASE_SHA,
           headRefOid: s.headSha ?? HEAD_SHA,
@@ -169,19 +234,12 @@ export function scenario(s: Scenario = {}) {
       result: { stdout: s.diff ?? docsDiff },
     },
     ...manifestResponses(s.manifest, s.headSha ?? HEAD_SHA),
+    ...evidenceResponses(s, section),
     {
       match: (c, a) => c === "gh" && a[0] === "run" && a[1] === "view",
       result: {
         stdout: JSON.stringify({
-          jobs: [
-            {
-              name: "check",
-              steps: s.steps ?? [
-                { name: "Unit tests", conclusion: "success" },
-                { name: "Harness tests", conclusion: "success" },
-              ],
-            },
-          ],
+          jobs: s.jobs ?? runJobs(),
         }),
       },
     },
@@ -202,6 +260,16 @@ export const precheck = (h: Harness, ...extra: string[]) =>
     ["judge", "precheck", "42", "--json", "--reviewer", REVIEWER, ...extra],
     h.deps,
   );
+
+/** The gh API path of the head's statuses, which the judge-evidence item reads. */
+export const statusesPath = (repo: string = REPO, head: string = HEAD_SHA) =>
+  `repos/${repo}/commits/${head}/statuses?per_page=100`;
+
+/** Whether a gh call names the repository: by --repo, or for a gh api read, in its path. */
+export const namesRepo = (args: readonly string[], repo: string): boolean =>
+  args[0] === "api"
+    ? args.some((a) => a.startsWith(`repos/${repo}/`))
+    : args.join(" ").includes(`--repo ${repo}`);
 
 export const verbs = (h: Harness) =>
   h.runner.calls

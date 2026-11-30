@@ -1,5 +1,5 @@
 // The front matter block of a domain document: its key entries, the flow lists among them, and the usual document fields. A malformed block is a finding that names its file and its fix.
-// Docs: docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md
+// ADR: 0193
 
 import { FlowError, parseFlow, type Flow } from "./flow-value.js";
 import { DATE, finding, type Finding } from "./markdown.js";

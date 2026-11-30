@@ -1,5 +1,5 @@
 // Ownership read end to end: the real charter and context-map parsers, the ownership check and kb-check's report run together over fake trees, and the repository's own platform charter. Overlaps are errors; unowned files are one summary warning per run (per-file lines only with --list-unowned), and a straddling code domain is a warning of its own. None of them changes the exit status (ADR 0193). The unit specs test each part alone; this one proves they run together (ADR 0098).
-// Docs: docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md
+// ADR: 0193
 
 import { spawnSync } from "node:child_process";
 import { readFileSync, statSync } from "node:fs";
@@ -7,12 +7,15 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
 import { domains } from "../../src/cli/index.js";
+import { adrPathByNumber } from "../../src/adr/index.js";
 import {
   findings,
   readDomainDocuments,
   run,
+  type KbDeps,
   type TreeDeps,
 } from "../../src/kb/index.js";
+import { nodeFileSystem } from "../../src/runtime/index.js";
 import { cleanGitEnv, fakeDeps, type Tree } from "../../src/testing/index.js";
 
 const ALPHA = "docs/domains/alpha/CHARTER.md";
@@ -114,7 +117,7 @@ it("--list-unowned adds one line per unowned file after the summary, and changes
 });
 
 /** The repository's tracked files and their text, read as the hook reads them, and its harness commands. */
-function repositoryDeps(): TreeDeps {
+function repositoryDeps(): TreeDeps & Pick<KbDeps, "adrPath"> {
   const repo = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
   const listed = spawnSync(
     "git",
@@ -132,6 +135,7 @@ function repositoryDeps(): TreeDeps {
         : null;
     },
     commands: () => domains,
+    adrPath: (number) => adrPathByNumber(nodeFileSystem, repo, number),
   };
 }
 

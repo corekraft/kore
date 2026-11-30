@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0138-publish-signed-configuration-charts-from-main-for-local-proofs.md
+// ADR: 0138
 import { describe, expect, it } from "vitest";
 import { FlagError } from "./overlay.js";
 import { chartDifferences, parseReleaseLock } from "./release-lock.js";

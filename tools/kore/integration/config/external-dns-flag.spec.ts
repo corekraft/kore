@@ -9,7 +9,7 @@ import {
   validateRepository,
 } from "../../src/config/index.js";
 
-// Docs: docs/decisions/0162-external-dns-publishes-route-records-for-the-external-gateway-behind-external-dns.md
+// ADR: 0162
 
 const externalDnsFlag = "external-dns";
 const overlays = ["local", "vps", "managed-example"];

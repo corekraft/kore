@@ -1,8 +1,42 @@
 import { describe, expect, it } from "vitest";
-import { criticalPathFindings } from "./critical-path.js";
+import { criticalPathFindings, criticalPathOf } from "./critical-path.js";
 import { graphOf, link, ticket } from "./rule-fixtures.js";
 
 const tickets = (...numbers: number[]) => numbers.map((n) => ticket(n));
+
+describe("criticalPathOf: the chain as data, for the graph-check report", () => {
+  it("returns the longest chain's tickets in order, with the proof tail", () => {
+    expect(
+      criticalPathOf(
+        graphOf(tickets(1, 2, 3, 4), [
+          link(1, 2),
+          link(2, 3),
+          link(3, 4, "needed-to-prove"),
+        ]),
+      ),
+    ).toEqual({ tickets: [1, 2, 3, 4], proofTail: 1 });
+  });
+
+  it("returns undefined while the open tickets form a loop", () => {
+    expect(
+      criticalPathOf(graphOf(tickets(1, 2), [link(1, 2), link(2, 1)])),
+    ).toBeUndefined();
+  });
+
+  it("counts a spec issue in the chain, since only the shape rule skips spec issues", () => {
+    expect(
+      criticalPathOf(
+        graphOf([ticket(1, { spec: true }), ticket(2)], [link(1, 2)]),
+      ),
+    ).toEqual(expect.objectContaining({ tickets: [1, 2] }));
+  });
+
+  it("returns undefined when no ticket is open", () => {
+    expect(
+      criticalPathOf(graphOf([ticket(1, { state: "closed" })], [])),
+    ).toBeUndefined();
+  });
+});
 
 describe("critical path rule: the longest chain of open tickets", () => {
   it("names the longest chain by its tickets, with its depth, as information", () => {

@@ -110,6 +110,7 @@ the plans and ADRs record why. Find them through
   `Refs #n` in its pull request, never `Closes`; it closes once a green run is
   recorded on it ([ADR 0097](docs/decisions/0097-an-outcome-issue-closes-on-recorded-proof-not-on-merge.md)).
   When unsure, use `Refs`.
+- **Change evidence matches its head and profile.** A pull request's Evidence section names the checks run on its current head, with the Diagram and Proof parts its profile needs; a missing or stale one is only listed for the judge, never sent back. _Audited: `judge-evidence`_.
 - **Scans pass before merge:** `mise run scan`. Ignore narrowly, with a reason.
 - **Record significant decisions** as ADRs; when a step refines an earlier
   decision, record why.

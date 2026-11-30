@@ -3,7 +3,7 @@ import test from "node:test";
 import { checkBackstageDelivery } from "../testing/index.js";
 import { live, setup } from "./identity-live.js";
 
-// Docs: docs/decisions/0180-backstage-reads-the-argo-cd-view-as-its-own-service-account-gated-by-the-operators-policy.md
+// ADR: 0180
 // Docs: infra/plans/15-next-horizon.md (Step 6, the delivered services in Backstage)
 // Live and opt-in; see identity-live.ts. Run: npm run test:live:backstage-delivery
 // (in tools/kore), with KORE_RUN_LIVE=1 and KORE_BACKSTAGE_SERVICE=<service>, the

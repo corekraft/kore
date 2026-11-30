@@ -3,6 +3,7 @@ import {
   FULL_OUTPUT_LIMIT,
   RUN_LINES,
   inlineCode,
+  mermaid,
   renderOutput,
 } from "./output.js";
 
@@ -57,5 +58,49 @@ describe("inlineCode quotes a command in Markdown", () => {
 
   it("uses a longer delimiter when the text holds a backtick", () => {
     expect(inlineCode("echo `x`")).toBe("`` echo `x` ``");
+  });
+});
+
+describe("mermaid writes a diagram as given, in a mermaid block", () => {
+  it("fences the diagram with its text unchanged", () => {
+    expect(mermaid("graph TD\n  A --> B\n")).toBe(
+      "```mermaid\ngraph TD\n  A --> B\n```",
+    );
+  });
+
+  it("passes text it does not understand through, unparsed", () => {
+    expect(mermaid("not mermaid at all\n")).toBe(
+      "```mermaid\nnot mermaid at all\n```",
+    );
+  });
+
+  it("fences with more backticks than the diagram holds", () => {
+    expect(mermaid('A["```"] --> B\n')).toBe(
+      '````mermaid\nA["```"] --> B\n````',
+    );
+  });
+
+  it("writes a diagram that already sits in one mermaid fence with exactly one fence", () => {
+    expect(mermaid("```mermaid\ngraph TD\n  A --> B\n```\n")).toBe(
+      "```mermaid\ngraph TD\n  A --> B\n```",
+    );
+  });
+
+  it("writes a pre-fenced diagram once, whatever width its own fence was", () => {
+    expect(mermaid("````mermaid\ngraph TD\n  A --> B\n````\n")).toBe(
+      "```mermaid\ngraph TD\n  A --> B\n```",
+    );
+  });
+
+  it("keeps a backtick inside a pre-fenced diagram by widening the one fence", () => {
+    expect(mermaid('```mermaid\nA["```"] --> B\n```\n')).toBe(
+      '````mermaid\nA["```"] --> B\n````',
+    );
+  });
+
+  it("passes a file of two fenced blocks through as given, since it is not one block", () => {
+    expect(mermaid("```mermaid\nA\n```\n```mermaid\nB\n```\n")).toBe(
+      "````mermaid\n```mermaid\nA\n```\n```mermaid\nB\n```\n````",
+    );
   });
 });

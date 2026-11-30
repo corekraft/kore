@@ -5,11 +5,15 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import { CommandError } from "../runtime/index.js";
 import { domainWarnings } from "./domain-checks.js";
+import { adrMarkerFindings } from "./adr-markers.js";
+import { decidedByFindings } from "./decided-by-check.js";
 import { findings } from "./findings.js";
 import { format, run, type KbDeps } from "./report.js";
 import { staleDocuments } from "./stale.js";
 
 vi.mock("./domain-checks.js", () => ({ domainWarnings: vi.fn() }));
+vi.mock("./adr-markers.js", () => ({ adrMarkerFindings: vi.fn() }));
+vi.mock("./decided-by-check.js", () => ({ decidedByFindings: vi.fn() }));
 vi.mock("./findings.js", () => ({ findings: vi.fn() }));
 vi.mock("./stale.js", () => ({ staleDocuments: vi.fn() }));
 
@@ -30,7 +34,12 @@ const AUDIT =
 
 /** run() with its log lines collected, so a test asserts the whole output. */
 async function runWith(argv: string[], overrides: Partial<KbDeps> = {}) {
-  const deps: KbDeps = { files: () => [], read: () => null, ...overrides };
+  const deps: KbDeps = {
+    files: () => [],
+    read: () => null,
+    adrPath: () => Promise.resolve("docs/decisions/0001-a.md"),
+    ...overrides,
+  };
   const log = vi.fn<(line: string) => void>();
   const status = await run(argv, deps, log);
   return { status, lines: log.mock.calls.map(([line]) => line) };
@@ -38,6 +47,8 @@ async function runWith(argv: string[], overrides: Partial<KbDeps> = {}) {
 
 beforeEach(() => {
   vi.mocked(findings).mockReturnValue([]);
+  vi.mocked(adrMarkerFindings).mockResolvedValue([]);
+  vi.mocked(decidedByFindings).mockResolvedValue([]);
   vi.mocked(domainWarnings).mockReturnValue({ warnings: [], details: [] });
   vi.mocked(staleDocuments).mockResolvedValue([]);
 });
@@ -76,6 +87,54 @@ test("--strict exits 1 on findings, and the count is plural for more than one", 
   });
 });
 
+test("an ADR number finding prints with the others and fails --strict", async () => {
+  const unknown = {
+    file: "tools/kore/src/a.ts",
+    line: 4,
+    message:
+      "ADR: 9999 names no ADR in docs/decisions or docs/domains/*/decisions",
+    fix: "use the number of an ADR listed in docs/index.md, or remove the marker",
+  };
+  vi.mocked(findings).mockReturnValue([broken]);
+  vi.mocked(adrMarkerFindings).mockResolvedValue([unknown]);
+  expect(await runWith(["--strict"])).toEqual({
+    status: 1,
+    lines: [format(broken), format(unknown), "kb-check: 2 findings"],
+  });
+});
+
+test("an ADR number is looked up through the run's adrPath", async () => {
+  const adrPath = vi.fn(() => Promise.resolve("docs/decisions/0155-a.md"));
+  await runWith([], { adrPath });
+  const lookup = vi.mocked(adrMarkerFindings).mock.calls.at(0)?.[1];
+  expect(await lookup?.("0155")).toBe("docs/decisions/0155-a.md");
+  expect(adrPath).toHaveBeenCalledWith("0155");
+});
+
+test("a decided-by ADR that does not exist prints with the other findings and fails --strict", async () => {
+  const missing = {
+    file: "docs/domains/knowledge/CAPABILITIES.md",
+    line: 6,
+    message:
+      "capability kb-check decided-by names ADR 999, which does not exist",
+    fix: "name an ADR that exists under docs/decisions or docs/domains/<domain>/decisions, or remove it",
+  };
+  vi.mocked(findings).mockReturnValue([broken]);
+  vi.mocked(decidedByFindings).mockResolvedValue([missing]);
+  expect(await runWith(["--strict"])).toEqual({
+    status: 1,
+    lines: [format(broken), format(missing), "kb-check: 2 findings"],
+  });
+});
+
+test("a decided-by ADR number is looked up through the run's adrPath", async () => {
+  const adrPath = vi.fn(() => Promise.resolve("docs/decisions/0193-a.md"));
+  await runWith([], { adrPath });
+  const lookup = vi.mocked(decidedByFindings).mock.calls.at(0)?.[1];
+  expect(await lookup?.("0193")).toBe("docs/decisions/0193-a.md");
+  expect(adrPath).toHaveBeenCalledWith("0193");
+});
+
 test("repository problems are printed and counted with the findings", async () => {
   vi.mocked(findings).mockReturnValue([broken]);
   const { status, lines } = await runWith([], {
@@ -87,6 +146,24 @@ test("repository problems are printed and counted with the findings", async () =
     "repo: broken",
     "kb-check: 2 findings (warn mode; --strict fails on them)",
   ]);
+});
+
+test("a ranking problem is printed and counted with the findings, so --strict fails on it (#2613)", async () => {
+  const unranked = {
+    file: "docs/domains/host-node/CAPABILITIES.md",
+    line: 5,
+    message: "capability node-registry-ca-trust has no ranking entry",
+    fix: "add its entry to docs/domains/ranking.yaml",
+  };
+  const rankingProblems = () => Promise.resolve([unranked]);
+  expect(await runWith([], { rankingProblems })).toEqual({
+    status: 0,
+    lines: [
+      format(unranked),
+      "kb-check: 1 finding (warn mode; --strict fails on them)",
+    ],
+  });
+  expect((await runWith(["--strict"], { rankingProblems })).status).toBe(1);
 });
 
 test("staleness is printed as a warning, never fails --strict, and suppresses the clean line", async () => {

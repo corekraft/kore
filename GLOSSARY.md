@@ -245,11 +245,6 @@ The announced time in which the one outage a host needs, a kernel reboot, is
 allowed to happen. Everything else about maintenance leaves apps up.
 _Avoid_: Downtime, outage window
 
-**Soak**:
-The time a release stays active under watch, with no revert and no failed
-health, before a contract step may follow it. Each rollout sets its own.
-_Avoid_: Bake time, burn-in
-
 ## Cost
 
 **Main-session cost**:
@@ -559,16 +554,6 @@ _Avoid_: Domain (that is the capability grouping), package, layer
 The image an application runs in, holding no shell and no package manager. Images may be built in any stage, but only a distroless one runs.
 _Avoid_: Slim image, minimal image
 
-## Chart locks
-
-**Main chart lock**:
-A chart lock that may feed a local proof but never counts for flag activation.
-_Avoid_: Dev lock, snapshot lock
-
-**Release chart lock**:
-The chart lock that counts for flag activation.
-_Avoid_: Tag lock, final lock
-
 ## Flags and production
 
 **Feature flag**:
@@ -597,14 +582,10 @@ that carries it, using only release chart and image locks, to produce that
 flag's outcome.
 _Avoid_: Test run, canary
 
-**Rollout run**:
-A run that brings an environment to a release, from the release tag and its
-locks, and is recorded when it finishes.
-_Avoid_: Deploy, sync
-
 **Flag soak**:
 The time a flag stays on in every environment it applies to, with no revert,
-before it may be retired. Not the **Soak** of a release.
+before it may be retired. Not the soak of a release, which
+[Platform releases' glossary](docs/domains/platform-releases/GLOSSARY.md) defines.
 _Avoid_: Burn-in, soak
 
 **Retirement**:
@@ -734,10 +715,6 @@ _Avoid_: Registration, service manifest
 The half of an app record that says what a service is and may do: its suborg, repository, components, resources, grants, hostnames and gateway.
 _Avoid_: Service definition
 
-**Release file**:
-The half of an app record that says what runs: the signed digest of each component and the on or off state of each flag. Only the platform writes it.
-_Avoid_: Lock, deploy file
-
 **Suborg**:
 An organization one level below the tenant root. It is the namespace, quota and trust boundary of its services, the second label of their hostnames, and may be a short-lived sandbox that is torn down whole.
 _Avoid_: Team, project, tenant
@@ -776,59 +753,6 @@ The platform's change to an application record in git that points it at a
 **Candidate**'s digest. It is a pull request the judge verifies and merges, and
 it touches nothing but the digest and its attestation references.
 _Avoid_: Deploy, promotion
-
-**App flag**:
-A flag an application declares in its own repository (name, default off, owner,
-safety pattern) and reads at run time. The platform alone holds its on/off state
-and alone turns it on, from live evidence and a recorded outcome. A flag in an
-environment overlay is a platform flag, not an app flag.
-_Avoid_: Feature toggle, runtime flag
-
-**Rollout**:
-How an **App flag** is exposed in a controlled way: a kind (flag, canary or dark
-launch), the criteria that must hold and a **Soak window**, all declared by the
-app. The platform turns the flag on only when a rollout's criteria hold.
-_Avoid_: Release, launch
-
-**Soak window**:
-The time a rollout must hold its criteria before the platform acts on it, set
-per rollout and as short as hours. It is also the time a release named as
-last-used must have run before a **Contract release** may follow. There is no
-fixed minimum.
-_Avoid_: Bake time, cooldown
-
-**Dark deploy**:
-Rolling a **Candidate** out with every flag it introduces off, so the new code
-runs and the new behaviour does not.
-_Avoid_: Silent deploy
-
-**Expand migration**:
-A schema change that the previous release still runs correctly against. A
-normal release carries only these.
-_Avoid_: Additive migration
-
-**Contract migration**:
-A schema change that removes what an earlier release stopped using. It ships
-alone, in a later release, after the soak.
-_Avoid_: Cleanup migration, destructive migration
-
-**Contract release**:
-A release that carries only a contract step and names the earlier release in
-which the thing was last used: a data contract (contract migrations only) or a
-code contract (a flag and its off path deleted, no migration). It states its
-**Soak window**.
-_Avoid_: Cleanup release
-
-**Shadow migration**:
-A run of a release's migrations, schema or data, against a copy of the database
-restored from a backup, before the real migration runs. The real migration runs
-only when the shadow run passed.
-_Avoid_: Dry run, rehearsal
-
-**Break-glass**:
-The emergency primitive that lets a release skip the **Shadow migration**. Every
-use is recorded and shown to the owner, and it bypasses nothing else.
-_Avoid_: Override, force
 
 ## App flag activation
 

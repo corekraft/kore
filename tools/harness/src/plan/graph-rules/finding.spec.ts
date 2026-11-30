@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { RULES } from "./finding.js";
 
 describe("graph-check rule names", () => {
-  it("lists the six rules in the order their findings sort", () => {
+  it("lists the eight rules in the order their findings sort", () => {
     expect(RULES).toEqual([
       "cycle",
       "critical-path",
@@ -10,6 +10,8 @@ describe("graph-check rule names", () => {
       "activation",
       "decision",
       "owner-action",
+      "shared-file",
+      "cross-product",
     ]);
   });
 });

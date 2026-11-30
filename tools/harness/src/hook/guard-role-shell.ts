@@ -37,6 +37,13 @@ const HARNESS_READS = [
   "session send",
 ];
 
+/**
+ * The decision-brief roles post a brief or a verdict through `harness decision post` (ADR 0191, #2251),
+ * the one posting command they are given; the other read-only roles are not.
+ */
+const DECISION_POSTS = ["decision post"];
+const DECISION_ROLE_SET = new Set<string>(["researcher", "challenger"]);
+
 const finishes = (role: string, segment: readonly string[]): boolean =>
   SPAWNED_ROLE_SET.has(role) && notifiesFinish(segment);
 
@@ -48,6 +55,7 @@ const consults = (role: string, segment: readonly string[]): boolean =>
 const harnessFor = (role: string): readonly string[] => [
   ...HARNESS_READS,
   ...(ROLE_HARNESS[role] ?? []),
+  ...(DECISION_ROLE_SET.has(role) ? DECISION_POSTS : []),
   ...(CONSULTING_ROLE_SET.has(role) ? ["session wait"] : []),
 ];
 

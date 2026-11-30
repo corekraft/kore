@@ -85,9 +85,16 @@ describe("factoryRolesOn: the local overlay's factory-roles flag", () => {
     expect(readOverlay).not.toHaveBeenCalled();
   });
 
-  it("is off when the overlay cannot be read, so spawn keeps the live definitions", async () => {
+  it("rethrows a local overlay it cannot read, so a malformed overlay fails loudly instead of falling back", async () => {
     vi.mocked(environments).mockResolvedValue(["local"]);
-    vi.mocked(readOverlay).mockRejectedValue(new Error("malformed"));
-    await expect(factoryRolesOn(fs, "/repo")).resolves.toBe(false);
+    const malformed = new Error("malformed");
+    vi.mocked(readOverlay).mockRejectedValue(malformed);
+    await expect(factoryRolesOn(fs, "/repo")).rejects.toBe(malformed);
+  });
+
+  it("rethrows a failure to list the environments", async () => {
+    const unreadable = new Error("permission denied");
+    vi.mocked(environments).mockRejectedValue(unreadable);
+    await expect(factoryRolesOn(fs, "/repo")).rejects.toBe(unreadable);
   });
 });

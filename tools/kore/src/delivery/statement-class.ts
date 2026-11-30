@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0171-app-migrations-run-before-the-rollout-expand-first-and-contract-after-the-soak.md
+// ADR: 0171
 // The static allowlist of expand DDL. Any statement not on it, and any it does not recognise, is a
 // contract (fail closed).
 

@@ -25,7 +25,9 @@ export function bdArgs(write: BdWrite): string[] {
     case "blocks":
       return ["dep", "add", write.blocked, write.blocker];
     case "close":
-      return ["close", write.id, `--reason=${write.reason}`];
+      // GitHub closed the item, so the close lands even while bd's mirror still
+      // has open blockers; bd refuses that close without --force.
+      return ["close", write.id, `--reason=${write.reason}`, "--force"];
     default:
       throw new Error(`unknown planned write: ${JSON.stringify(write)}`);
   }

@@ -35,6 +35,19 @@ cutover, `harness lanes sync` (merged in #2340) replaces `bd-sync.py`.
 - **Priority:** P0 open PRs (land them first), P1 owner-gated prep, P2 tickets.
 - **Lanes (10):** factory (PR #1983 and its ideas, first), flags, observe,
   capacity, appmodel, delivery, backup, dns, ingress, local.
+- **Feature check:** `harness plan graph-check <parent>` reads a feature's
+  issues and every issue they are blocked by, prints the critical path, and
+  fails on a cycle or a finding (ADR 0192). `plan graph-check --from <file>`
+  checks a draft graph before any issue is filed. `plan graph-check --all`
+  checks every open issue as one graph. Its guardrail `graph-check-whole` is
+  not in the inventory yet, so the check is audit: it reports and exits 0, and
+  unshaped open tickets are counted as legacy, not failed, until the shape
+  labelling pass. It reads GitHub and writes nothing.
+  `plan graph-check --label <name>` checks one label's open issues the same
+  way. `--measure` adds the trial's three numbers (chain depth, parallel items
+  and live gates) for a feature or a label, and `--json` writes them as a
+  record; `--baseline <file>` reads that record back and evaluates the trial
+  gate (two of three targets, ADR 0192 and plan 18 Step 3).
 
 ## Lane lead: never edit code yourself
 
@@ -158,6 +171,22 @@ wait <pr>`). If no PR exists yet, run `hc wait kore-lanes --timeout 1800` and
 - **Lane done:** when `bd ready -l lane-<lane>` is empty and every lane item is
   closed, blocked (owner-action or live-proof), or waits on another lane's item,
   send `hc send kore-lanes "<lane>: DONE <summary>"`. The goal is then met.
+
+## Product leads stand only while they have ready work (plan 18 Step 6, #2352)
+
+A product's lead stands only while the product has ready work. `harness lanes
+sync` reads GitHub's open graph once and proposes, read-only, the one product
+lead to start next and each running product lead (the live hc terminal
+`lane-product-<slug>`) whose product has no ready work left, which the
+coordinator stops. The proposal starts and stops nothing.
+
+A researcher, challenger or judge spawned for an item with a `product-<slug>`
+label gets that product's domain documents in its brief: the charter, the
+capabilities and the glossary under `docs/domains/<slug>/`, read through the kb
+records ([ADR 0193](../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md)).
+The spawn finds the item's product from its `--idea`. An item with no product
+label, or a product with no folder such as a cross-domain product, names no
+document. So no standing pane holds a product's expertise; its documents do.
 
 ## Coordinator (kore-lanes)
 

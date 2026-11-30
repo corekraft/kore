@@ -25,7 +25,7 @@ import { escapeRegExp, localPlatform } from "../local-platform-support.js";
 
 const platform = await localPlatform();
 
-// Docs: docs/decisions/0043-platform-configuration-through-argo-cd.md
+// ADR: 0043
 
 const run = promisify(execFile);
 const applications = async () =>

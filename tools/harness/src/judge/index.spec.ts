@@ -8,6 +8,7 @@ import * as diffSelect from "./diff-select.js";
 import * as errors from "./errors.js";
 import * as freshness from "./freshness.js";
 import * as judge from "./index.js";
+import * as hostnameValidate from "./hostname-claims-validate.js";
 import * as precheck from "./precheck.js";
 import * as prBody from "./pr-body.js";
 import * as reviewFindings from "./review-findings.js";
@@ -40,12 +41,14 @@ vi.mock("./send-back.js");
 it("the judge barrel exposes exactly the names its callers import", () => {
   expect(Object.keys(judge).sort()).toEqual([
     "JudgeError",
+    "KORE_CLI",
     "MAX_REVIEW_RUNS",
     "PATTERNS",
     "ReviewRun",
     "applyChecklist",
     "auditDeclaration",
     "authorCheck",
+    "cliBuilt",
     "diffStat",
     "findingsFrom",
     "harnessFreshness",
@@ -92,4 +95,6 @@ it("each export is the unit's own export, not a copy or a wrapper", () => {
   expect(judge.reviewersFor).toBe(reviewers.reviewersFor);
   expect(judge.selectDiff).toBe(diffSelect.selectDiff);
   expect(judge.diffStat).toBe(diffSelect.diffStat);
+  expect(judge.cliBuilt).toBe(hostnameValidate.cliBuilt);
+  expect(judge.KORE_CLI).toBe(hostnameValidate.KORE_CLI);
 });

@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0066-opa-receives-peer-identity-via-xfcc.md (exemption by name)
+// ADR: 0066 (exemption by name)
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type {

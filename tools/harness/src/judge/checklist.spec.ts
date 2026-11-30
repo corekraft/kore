@@ -25,6 +25,7 @@ const ENFORCE: ItemModes = {
   "expand-step": "enforce",
   "pattern-match": "enforce",
   "guardrail-activation": "enforce",
+  evidence: "enforce",
 };
 const PASSING: Findings = {
   ci: { result: "pass" },
@@ -205,6 +206,7 @@ describe("modes today", () => {
       "judge-expand-step",
       "judge-pattern-match",
       "judge-guardrail-activation",
+      "judge-evidence",
     ]);
   });
 });
@@ -216,7 +218,7 @@ describe("modesFrom", () => {
     vi.mocked(modeOf).mockImplementation((_i, rule) =>
       rule === "judge-scan" ? "audit" : "enforce",
     );
-    expect(modesFrom(inventory)).toEqual(SCAN_AUDIT);
+    expect(modesFrom(inventory)).toEqual({ ...SCAN_AUDIT, evidence: "audit" });
     expect(modeOf).toHaveBeenCalledWith(inventory, "judge-ci");
   });
 

@@ -3,7 +3,6 @@ import {
   Ledger,
   SOURCES,
   isTimestamp,
-  pollGithub,
   type ListResult,
   type RecordResult,
 } from "../ledger/index.js";
@@ -18,7 +17,8 @@ import {
   MAIN,
   ctx,
 } from "./ledger-command-support.js";
-import { pollOutcomeSignals, pollerOnly, repoOf } from "./poll-helpers.js";
+import { pollOnce } from "./ledger-poll-once.js";
+import { pollerOnly, repoOf } from "./poll-helpers.js";
 
 const { ledgerRecord, ledgerList } = vi.hoisted(() => ({
   ledgerRecord: vi.fn<(input: unknown) => Promise<RecordResult>>(),
@@ -28,9 +28,8 @@ const { ledgerRecord, ledgerList } = vi.hoisted(() => ({
 vi.mock("../ledger/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../ledger/index.js")>()),
   Ledger: vi.fn(function fakeLedger() {
-    return { record: ledgerRecord, list: ledgerList };
+    return { record: ledgerRecord, list: ledgerList, path: LEDGER_PATH };
   }),
-  pollGithub: vi.fn(),
   isTimestamp: vi.fn(),
 }));
 vi.mock("../runtime/index.js", async (importOriginal) => ({
@@ -38,6 +37,9 @@ vi.mock("../runtime/index.js", async (importOriginal) => ({
   mainRoot: vi.fn(),
 }));
 vi.mock("./poll-helpers.js");
+// One poll and its loop are doubles here: their own specs cover them (ADR 0098).
+vi.mock("./ledger-poll-once.js");
+vi.mock("./ledger-poll-every.js");
 
 const AT = "2026-01-02T03:00:00Z";
 const NO_ROOT =
@@ -200,30 +202,18 @@ describe("ledger list", () => {
 });
 
 describe("ledger poll-github", () => {
-  it("polls GitHub for the repo from --since and adds the outcome signals to the total", async () => {
-    vi.mocked(pollGithub).mockResolvedValue({
+  it("hands the repo and --since to one poll, and prints the events it recorded", async () => {
+    vi.mocked(pollOnce).mockResolvedValue({
       ok: true,
-      recorded: 1,
-      events: [GITHUB_EVENT],
-    });
-    vi.mocked(pollOutcomeSignals).mockResolvedValue({
-      ok: true,
-      recorded: 1,
-      events: [GITHUB_EVENT],
+      events: [GITHUB_EVENT, GITHUB_EVENT],
     });
     const { context, deps } = ctx({ since: "2026-01-05T00:00:00Z" });
     expect(await run("poll-github", context)).toBe(0);
-    expect(pollGithub).toHaveBeenCalledWith(
-      expect.objectContaining({
-        runner: deps.runner,
-        repo: "corekraft/kore",
-        since: "2026-01-05T00:00:00Z",
-      }),
-    );
-    expect(pollOutcomeSignals).toHaveBeenCalledWith(
+    expect(pollOnce).toHaveBeenCalledWith(
       context,
       expect.anything(),
       "corekraft/kore",
+      "2026-01-05T00:00:00Z",
     );
     expect(deps.stdout).toHaveBeenCalledWith("recorded 2 github event(s)\n");
   });
@@ -233,36 +223,19 @@ describe("ledger poll-github", () => {
     const { context, deps } = ctx({ repo: "nope" });
     expect(await run("poll-github", context)).toBe(2);
     expect(deps.stderr).toHaveBeenCalledWith('Invalid --repo "nope".\n');
-    expect(pollGithub).not.toHaveBeenCalled();
+    expect(pollOnce).not.toHaveBeenCalled();
   });
 
-  it("names a GitHub failure as the github field, as JSON under --json", async () => {
-    vi.mocked(pollGithub).mockResolvedValue({
+  it("names the poll's failure field as JSON under --json", async () => {
+    vi.mocked(pollOnce).mockResolvedValue({
       ok: false,
       message: "rate limited",
+      field: "github",
     });
     const { context, deps } = ctx({}, { json: true });
     expect(await run("poll-github", context)).toBe(1);
     expect(deps.stderr).toHaveBeenCalledWith(
       `${JSON.stringify({ error: "rate limited", field: "github" })}\n`,
-    );
-  });
-
-  it("names a signal failure as the field the signal poll reports", async () => {
-    vi.mocked(pollGithub).mockResolvedValue({
-      ok: true,
-      recorded: 0,
-      events: [],
-    });
-    vi.mocked(pollOutcomeSignals).mockResolvedValue({
-      ok: false,
-      message: "bad owner",
-      field: "config",
-    });
-    const { context, deps } = ctx({}, { json: true });
-    expect(await run("poll-github", context)).toBe(1);
-    expect(deps.stderr).toHaveBeenCalledWith(
-      `${JSON.stringify({ error: "bad owner", field: "config" })}\n`,
     );
   });
 });
