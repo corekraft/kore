@@ -130,7 +130,7 @@ accepted ADR, so not yet a capability
 - **Staged configuration.** `reconcileConfiguration` reconciles the enabled
   releases that start after the Argo CD delivery, in catalog order
   (`platform/staged-configuration*`). Its header cites
-  [ADR 0113](../../decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md),
+  [ADR 0113](../identity/decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md),
   which decides a different thing. An open question.
 - **Platform stop.** `platformStop` in `platform/lifecycle*` stops the registry
   forward. No accepted ADR names it. An open question.
