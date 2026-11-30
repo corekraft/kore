@@ -28,7 +28,8 @@ export const rollupCheck = (
   status = "COMPLETED",
   conclusion = "SUCCESS",
   url = RUN_URL,
-) => ({ name, status, conclusion, url });
+  startedAt = "",
+) => ({ name, status, conclusion, url, startedAt });
 
 /** The `gh run view --json jobs` output for one CI job with these steps. */
 export const jobs = (steps: { name: string; conclusion: string }[]) =>
