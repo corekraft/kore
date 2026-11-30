@@ -46,7 +46,7 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   the pushed digest as `release.yaml@refs/tags/<tag>`, verifies it, and
   attaches `platform-charts.lock.json` to the release. It is the only chart lock
   that counts for activation. Decided by
-  [ADR 0044](../../decisions/0044-managed-platform-images-from-the-mirror.md)'s
+  [ADR 0044](../images/decisions/0044-managed-platform-images-from-the-mirror.md)'s
   amendment and
   [ADR 0138](decisions/0138-publish-signed-configuration-charts-from-main-for-local-proofs.md).
 - **Signed charts and a main chart lock from every push to main**
@@ -152,7 +152,7 @@ unless it restates a rule cited beside it.
 - **Building, mirroring or signing an image.** Platform releases does not offer
   it today; it would come as a filed capability request. Images owns the mirror
   and the release image lock
-  ([ADR 0044](../../decisions/0044-managed-platform-images-from-the-mirror.md)).
+  ([ADR 0044](../images/decisions/0044-managed-platform-images-from-the-mirror.md)).
 
 ## Next to other domains
 
@@ -204,14 +204,14 @@ unless it restates a rule cited beside it.
   `0.0.0-<12 hex of the staged chart tree's sha256>`. A version that already
   exists is never pushed again, and a push whose digest differs from the
   registry's fails
-  ([ADR 0044](../../decisions/0044-managed-platform-images-from-the-mirror.md)'s
+  ([ADR 0044](../images/decisions/0044-managed-platform-images-from-the-mirror.md)'s
   amendment, Versions are content-addressed;
   [AGENTS.md](../../../AGENTS.md#platform), Pin everything).
 - **Every published chart is signed and verified before its lock is kept.**
   The tag job signs as release automation at the tag, `charts-main` as `main`,
   and each verifies every lock entry before it uploads the lock
   ([ADR 0138](decisions/0138-publish-signed-configuration-charts-from-main-for-local-proofs.md#decision);
-  [ADR 0044](../../decisions/0044-managed-platform-images-from-the-mirror.md)'s
+  [ADR 0044](../images/decisions/0044-managed-platform-images-from-the-mirror.md)'s
   amendment).
 - **One publish per commit at a time.** `charts` and `charts-main` share the
   concurrency group `charts-${{ github.sha }}` and never cancel a running

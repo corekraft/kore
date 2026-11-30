@@ -7,7 +7,7 @@ last-verified: 2026-11-16
 
 # ADR 0058: Serve the internal registry over TLS and verify it everywhere
 
-Source: [`infra/plans/2-implementation.md` § Step 7](../../infra/plans/2-implementation.md)
+Source: [`infra/plans/2-implementation.md` § Step 7](../../../../infra/plans/2-implementation.md)
 
 Refines: [ADR 0034](0034-registry-authentication-and-authorization.md) (the
 proxy authenticated but carried basic-auth credentials over plain HTTP) and

@@ -7,9 +7,9 @@ last-verified: 2026-11-16
 
 # ADR 0031: The registry address is a per-environment platform variable
 
-Source: [`infra/plans/2-implementation.md` § Step 7](../../infra/plans/2-implementation.md)
+Source: [`infra/plans/2-implementation.md` § Step 7](../../../../infra/plans/2-implementation.md)
 
-Refines: [ADR 0028](0028-image-trust-authority.md) (the registry host was written in three places) and [ADR 0012](0012-environment-overlays-hold-provider-specifics.md) (the registry location is a provider specific that belongs to the environment).
+Refines: [ADR 0028](0028-image-trust-authority.md) (the registry host was written in three places) and [ADR 0012](../../../decisions/0012-environment-overlays-hold-provider-specifics.md) (the registry location is a provider specific that belongs to the environment).
 
 ## Context
 

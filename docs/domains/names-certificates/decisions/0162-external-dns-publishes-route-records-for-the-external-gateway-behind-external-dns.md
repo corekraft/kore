@@ -28,7 +28,7 @@ but the tailnet, so public 443 is closed; opening it is concept 4's change.
 
 - **A new catalog component behind the flag `external-dns`.** The chart is
   pinned, the image is pinned by digest and copied through the signed mirror
-  ([ADR 0044](../../../decisions/0044-managed-platform-images-from-the-mirror.md)). The flag is off
+  ([ADR 0044](../../images/decisions/0044-managed-platform-images-from-the-mirror.md)). The flag is off
   in every overlay and counts toward the vps "all on" set. It requires the
   external Gateway flag (name from concept 4), so it cannot be activated while
   public 443 is closed.

@@ -47,51 +47,51 @@ assigned in that file, not here.
 - **Signed candidates from release automation.** Only protected release
   automation signs a platform image, and the cluster admits only a
   digest-qualified image that signature covers
-  ([ADR 0005](../../decisions/0005-release-automation-signed-image-trust.md#decision);
-  [ADR 0073](../../decisions/0073-digest-required-admission.md#decision)).
+  ([ADR 0005](decisions/0005-release-automation-signed-image-trust.md#decision);
+  [ADR 0073](decisions/0073-digest-required-admission.md#decision)).
 - **Local signing and delivery by digest.** On the local cluster, `kore` pushes
   the candidate, reads its manifest digest and signs that digest with a local key
   that stays in the cluster; the local cluster admits it by digest
-  ([ADR 0015](../../decisions/0015-local-signed-image-delivery.md#decision)). On
+  ([ADR 0015](decisions/0015-local-signed-image-delivery.md#decision)). On
   k3d, images are published through the node's containerd client
-  ([ADR 0083](../../decisions/0083-k3d-publishes-through-the-node-containerd-client.md#decision)),
+  ([ADR 0083](decisions/0083-k3d-publishes-through-the-node-containerd-client.md#decision)),
   the nodes trust the registry CA through a mounted directory
-  ([ADR 0084](../../decisions/0084-k3d-registry-trust-through-a-mounted-ca-directory.md#decision)),
+  ([ADR 0084](decisions/0084-k3d-registry-trust-through-a-mounted-ca-directory.md#decision)),
   and the local registry is reached by name
-  ([ADR 0145](../../decisions/0145-the-local-registry-is-reached-by-name-and-its-port-forward-is-retired.md#decision)).
+  ([ADR 0145](decisions/0145-the-local-registry-is-reached-by-name-and-its-port-forward-is-retired.md#decision)).
   Cosign reads the pinned kubeconfig from a file descriptor
-  ([ADR 0087](../../decisions/0087-cosign-reads-the-pinned-kubeconfig-from-a-file-descriptor.md#decision)).
+  ([ADR 0087](decisions/0087-cosign-reads-the-pinned-kubeconfig-from-a-file-descriptor.md#decision)).
 - **One registry per environment.** One `registry.address` per environment is
   the only place the registry location is written, and every image reference
-  derives from it ([ADR 0031](../../decisions/0031-registry-address-platform-variable.md#decision)).
+  derives from it ([ADR 0031](decisions/0031-registry-address-platform-variable.md#decision)).
   The registry is served over TLS that every client verifies
-  ([ADR 0058](../../decisions/0058-registry-transport-tls.md#decision)), with
+  ([ADR 0058](decisions/0058-registry-transport-tls.md#decision)), with
   separate push and read-only identities that kore generates and streams as
-  Secrets ([ADR 0034](../../decisions/0034-registry-authentication-and-authorization.md#decision)).
+  Secrets ([ADR 0034](decisions/0034-registry-authentication-and-authorization.md#decision)).
   A managed registry is reached through a forward over the tailnet
-  ([ADR 0143](../../decisions/0143-the-controller-reaches-a-managed-registry-through-a-forward-over-the-tailnet.md#decision)).
+  ([ADR 0143](decisions/0143-the-controller-reaches-a-managed-registry-through-a-forward-over-the-tailnet.md#decision)).
   Its credentials rotate through an ordered, resumable command
-  ([ADR 0055](../../decisions/0055-registry-credential-rotation.md#decision)).
+  ([ADR 0055](decisions/0055-registry-credential-rotation.md#decision)).
 - **The platform image mirror and the release image lock.** A tag-gated release
   job copies each approved platform image by digest into the mirror, verifies
   its recorded upstream provenance and signs the mirrored digest, and the release
   attaches the image lock `infra/catalog/images.lock.json`
-  ([ADR 0033](../../decisions/0033-platform-image-mirror.md#decision);
-  [ADR 0044](../../decisions/0044-managed-platform-images-from-the-mirror.md#decision)).
+  ([ADR 0033](decisions/0033-platform-image-mirror.md#decision);
+  [ADR 0044](decisions/0044-managed-platform-images-from-the-mirror.md#decision)).
   The approved list is two files: the bootstrap seeds in `seeds.yaml`, and
   every other platform image in `approved-images.yaml`
-  ([ADR 0033](../../decisions/0033-platform-image-mirror.md#refinement-every-platform-image-is-digest-pinned-and-approved)).
+  ([ADR 0033](decisions/0033-platform-image-mirror.md#refinement-every-platform-image-is-digest-pinned-and-approved)).
 - **The seed manifest** of images that run before the verifier can
-  ([ADR 0026](../../decisions/0026-seed-manifest.md#decision)).
+  ([ADR 0026](decisions/0026-seed-manifest.md#decision)).
 - **Platform image inventory** before the admission gate opens
-  ([ADR 0056](../../decisions/0056-platform-image-inventory.md#decision)).
+  ([ADR 0056](decisions/0056-platform-image-inventory.md#decision)).
 - **Image admission by trust authority.** Each environment declares one image
   trust authority, which renders the cluster image policy
-  ([ADR 0028](../../decisions/0028-image-trust-authority.md#decision)). An
+  ([ADR 0028](decisions/0028-image-trust-authority.md#decision)). An
   application namespace is enrolled in image admission warn first, then enforce
-  ([ADR 0032](../../decisions/0032-application-namespace-image-admission.md#decision)).
+  ([ADR 0032](decisions/0032-application-namespace-image-admission.md#decision)).
   A namespace that git delivers is enrolled by the component that creates it
-  ([ADR 0181](../../decisions/0181-namespaces-delivered-from-git-are-enrolled-in-image-admission-by-their-creator.md#decision)).
+  ([ADR 0181](decisions/0181-namespaces-delivered-from-git-are-enrolled-in-image-admission-by-their-creator.md#decision)).
 
 Filed, but not yet an accepted offer. Each is a filed item in the domain's lane,
 not yet built, and none is listed above:
@@ -105,8 +105,8 @@ not yet built, and none is listed above:
 - #1661, a copy of every image a record names into the vps registry, made from
   the controller, so the vps registry is refilled by digest (shape `impl`).
 
-The first three rest on [ADR 0170](../../decisions/0170-app-images-are-trusted-by-the-platform-workflow-identity-and-three-attestations.md),
-which is `proposed`. [ADR 0185](../../decisions/0185-an-application-image-is-bound-to-its-record-by-one-enforce-policy-per-record-over-its-release-digests.md),
+The first three rest on [ADR 0170](decisions/0170-app-images-are-trusted-by-the-platform-workflow-identity-and-three-attestations.md),
+which is `proposed`. [ADR 0185](decisions/0185-an-application-image-is-bound-to-its-record-by-one-enforce-policy-per-record-over-its-release-digests.md),
 also `proposed`, binds an application image to its record by one enforce policy
 per record. Neither is cited as an invariant here. See the open questions.
 
@@ -115,14 +115,14 @@ per record. Neither is cited as an invariant here. See the open questions.
 - **An image signed by anyone but protected release automation.** A developer,
   a pull-request workflow, an ordinary build job, a cluster workload or the
   registry itself is not an admitted signer
-  ([ADR 0005](../../decisions/0005-release-automation-signed-image-trust.md#decision)).
+  ([ADR 0005](decisions/0005-release-automation-signed-image-trust.md#decision)).
 - **A local signature admitted outside the local cluster.** The local key signs
-  for the local cluster only ([ADR 0015](../../decisions/0015-local-signed-image-delivery.md#decision)).
+  for the local cluster only ([ADR 0015](decisions/0015-local-signed-image-delivery.md#decision)).
 - **A deploy by tag.** Images are deployed by signed digest, never by tag, and a
   local build never alters the release lock ([AGENTS.md](../../../AGENTS.md#platform),
   Deploy what was verified; audited by `image-digest`).
 - **A skip of image-admission enrollment.** Mandatory enrollment has no flag to
-  skip it ([ADR 0032](../../decisions/0032-application-namespace-image-admission.md#decision)).
+  skip it ([ADR 0032](decisions/0032-application-namespace-image-admission.md#decision)).
 - **A runtime pull of an unpinned upstream image.** Every image is pinned to an
   exact version and digest ([AGENTS.md](../../../AGENTS.md#platform), Pin
   everything).
@@ -182,37 +182,37 @@ none goes to the batched refusal brief #2306.
 ## Invariants
 
 - **Digest, never tag.** A workload runs only from a digest-qualified image that
-  the trusted signer signed ([ADR 0005](../../decisions/0005-release-automation-signed-image-trust.md#decision);
-  [ADR 0073](../../decisions/0073-digest-required-admission.md#decision);
+  the trusted signer signed ([ADR 0005](decisions/0005-release-automation-signed-image-trust.md#decision);
+  [ADR 0073](decisions/0073-digest-required-admission.md#decision);
   [AGENTS.md](../../../AGENTS.md#platform), Deploy what was verified).
 - **Only protected release automation may sign.** Verification is bound to an
   exact workload identity, not to a registry or a developer
-  ([ADR 0005](../../decisions/0005-release-automation-signed-image-trust.md#decision)).
+  ([ADR 0005](decisions/0005-release-automation-signed-image-trust.md#decision)).
 - **A local build never alters the release lock.** The local signature and the
   local digest stay in the local cluster
-  ([ADR 0015](../../decisions/0015-local-signed-image-delivery.md#decision);
+  ([ADR 0015](decisions/0015-local-signed-image-delivery.md#decision);
   [AGENTS.md](../../../AGENTS.md#platform), Deploy what was verified).
 - **One registry address per environment.** Every reference derives from it and
-  nothing duplicates it ([ADR 0031](../../decisions/0031-registry-address-platform-variable.md#decision)).
+  nothing duplicates it ([ADR 0031](decisions/0031-registry-address-platform-variable.md#decision)).
 - **The registry is served over verified TLS, with separate push and read-only
-  identities** ([ADR 0058](../../decisions/0058-registry-transport-tls.md#decision);
-  [ADR 0034](../../decisions/0034-registry-authentication-and-authorization.md#decision)).
+  identities** ([ADR 0058](decisions/0058-registry-transport-tls.md#decision);
+  [ADR 0034](decisions/0034-registry-authentication-and-authorization.md#decision)).
 - **Registry credentials stream, never sit on disk or in git in plaintext**
   ([AGENTS.md](../../../AGENTS.md#platform), Secrets never touch disk or git in
-  plaintext; [ADR 0034](../../decisions/0034-registry-authentication-and-authorization.md#decision)).
+  plaintext; [ADR 0034](decisions/0034-registry-authentication-and-authorization.md#decision)).
   The cosign kubeconfig reads from a file descriptor
-  ([ADR 0087](../../decisions/0087-cosign-reads-the-pinned-kubeconfig-from-a-file-descriptor.md#decision)).
+  ([ADR 0087](decisions/0087-cosign-reads-the-pinned-kubeconfig-from-a-file-descriptor.md#decision)).
 - **Every chart image is digest-pinned and approved.** The mirror copies each
   approved platform image by digest and verifies its provenance
-  ([ADR 0033](../../decisions/0033-platform-image-mirror.md#decision);
-  [ADR 0044](../../decisions/0044-managed-platform-images-from-the-mirror.md#decision)).
+  ([ADR 0033](decisions/0033-platform-image-mirror.md#decision);
+  [ADR 0044](decisions/0044-managed-platform-images-from-the-mirror.md#decision)).
 - **Audit before enforce.** An application namespace starts in warn; the
   environment's trust mode, warn or enforce, is schema-validated and rendered into
-  every policy ([ADR 0032](../../decisions/0032-application-namespace-image-admission.md#decision);
+  every policy ([ADR 0032](decisions/0032-application-namespace-image-admission.md#decision);
   [AGENTS.md](../../../AGENTS.md#platform), Audit before enforce).
 - **Runtime images are distroless.** Every runtime image Kore builds or templates
   has no shell and no package manager
-  ([ADR 0116](../../decisions/0116-application-runtime-images-are-distroless-builder-stages-can-be-anything.md#decision)).
+  ([ADR 0116](decisions/0116-application-runtime-images-are-distroless-builder-stages-can-be-anything.md#decision)).
 
 ## Owned code
 
@@ -244,7 +244,7 @@ each one. The open questions list the globs that a charter or the map contests.
   places it".
 - `infra/catalog/seeds.yaml` and `infra/catalog/approved-images.yaml`, with
   `infra/catalog/schemas/approved-images.schema.json`: the approved platform
-  images ([ADR 0033](../../decisions/0033-platform-image-mirror.md#refinement-every-platform-image-is-digest-pinned-and-approved)).
+  images ([ADR 0033](decisions/0033-platform-image-mirror.md#refinement-every-platform-image-is-digest-pinned-and-approved)).
 - `infra/charts/oci-registry/**`: the registry chart. Map: "Images owns the
   registry".
 - `infra/charts/image-policy/**`: the image-policy chart. Admission policy's and
@@ -284,30 +284,30 @@ they are moved into this folder; `harness adr move` records each move in
 [`moved.md`](../../decisions/moved.md).
 
 Accepted:
-[0005](../../decisions/0005-release-automation-signed-image-trust.md),
-[0015](../../decisions/0015-local-signed-image-delivery.md),
-[0026](../../decisions/0026-seed-manifest.md),
-[0028](../../decisions/0028-image-trust-authority.md),
-[0031](../../decisions/0031-registry-address-platform-variable.md),
-[0032](../../decisions/0032-application-namespace-image-admission.md),
-[0033](../../decisions/0033-platform-image-mirror.md),
-[0034](../../decisions/0034-registry-authentication-and-authorization.md),
-[0044](../../decisions/0044-managed-platform-images-from-the-mirror.md),
-[0055](../../decisions/0055-registry-credential-rotation.md),
-[0056](../../decisions/0056-platform-image-inventory.md),
-[0058](../../decisions/0058-registry-transport-tls.md),
-[0073](../../decisions/0073-digest-required-admission.md),
-[0083](../../decisions/0083-k3d-publishes-through-the-node-containerd-client.md),
-[0084](../../decisions/0084-k3d-registry-trust-through-a-mounted-ca-directory.md),
-[0087](../../decisions/0087-cosign-reads-the-pinned-kubeconfig-from-a-file-descriptor.md),
-[0116](../../decisions/0116-application-runtime-images-are-distroless-builder-stages-can-be-anything.md),
-[0143](../../decisions/0143-the-controller-reaches-a-managed-registry-through-a-forward-over-the-tailnet.md),
-[0145](../../decisions/0145-the-local-registry-is-reached-by-name-and-its-port-forward-is-retired.md),
-[0181](../../decisions/0181-namespaces-delivered-from-git-are-enrolled-in-image-admission-by-their-creator.md).
+[0005](decisions/0005-release-automation-signed-image-trust.md),
+[0015](decisions/0015-local-signed-image-delivery.md),
+[0026](decisions/0026-seed-manifest.md),
+[0028](decisions/0028-image-trust-authority.md),
+[0031](decisions/0031-registry-address-platform-variable.md),
+[0032](decisions/0032-application-namespace-image-admission.md),
+[0033](decisions/0033-platform-image-mirror.md),
+[0034](decisions/0034-registry-authentication-and-authorization.md),
+[0044](decisions/0044-managed-platform-images-from-the-mirror.md),
+[0055](decisions/0055-registry-credential-rotation.md),
+[0056](decisions/0056-platform-image-inventory.md),
+[0058](decisions/0058-registry-transport-tls.md),
+[0073](decisions/0073-digest-required-admission.md),
+[0083](decisions/0083-k3d-publishes-through-the-node-containerd-client.md),
+[0084](decisions/0084-k3d-registry-trust-through-a-mounted-ca-directory.md),
+[0087](decisions/0087-cosign-reads-the-pinned-kubeconfig-from-a-file-descriptor.md),
+[0116](decisions/0116-application-runtime-images-are-distroless-builder-stages-can-be-anything.md),
+[0143](decisions/0143-the-controller-reaches-a-managed-registry-through-a-forward-over-the-tailnet.md),
+[0145](decisions/0145-the-local-registry-is-reached-by-name-and-its-port-forward-is-retired.md),
+[0181](decisions/0181-namespaces-delivered-from-git-are-enrolled-in-image-admission-by-their-creator.md).
 
 Proposed, not cited as invariants:
-[0170](../../decisions/0170-app-images-are-trusted-by-the-platform-workflow-identity-and-three-attestations.md),
-[0185](../../decisions/0185-an-application-image-is-bound-to-its-record-by-one-enforce-policy-per-record-over-its-release-digests.md).
+[0170](decisions/0170-app-images-are-trusted-by-the-platform-workflow-identity-and-three-attestations.md),
+[0185](decisions/0185-an-application-image-is-bound-to-its-record-by-one-enforce-policy-per-record-over-its-release-digests.md).
 
 It also leans on [ADR 0193](../../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md)
 (the charter's shape) and on [ADR 0094](../local-environment/decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md)

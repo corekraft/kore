@@ -285,7 +285,7 @@ ready.
 ### Decisions
 
 - Application runtime images are distroless and builder stages can be anything
-  ([ADR 0116](../../docs/decisions/0116-application-runtime-images-are-distroless-builder-stages-can-be-anything.md),
+  ([ADR 0116](../../docs/domains/images/decisions/0116-application-runtime-images-are-distroless-builder-stages-can-be-anything.md),
   #696).
 - The Backstage image source lives in `images/backstage`, not `apps/`, because
   it is a platform component that `kore` installs, not an application (#695).

@@ -535,10 +535,6 @@ other code domains reach it only through its public surface. It sits inside
 one domain's owned code. Older ADRs and plans call it a domain.
 _Avoid_: Domain (that is the capability grouping), package, layer
 
-**Distroless runtime image**:
-The image an application runs in, holding no shell and no package manager. Images may be built in any stage, but only a distroless one runs.
-_Avoid_: Slim image, minimal image
-
 ## Flags and production
 
 **Feature flag**:

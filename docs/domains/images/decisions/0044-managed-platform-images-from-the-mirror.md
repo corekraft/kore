@@ -7,7 +7,7 @@ last-verified: 2026-11-16
 
 # ADR 0044: Managed platform images from the mirror
 
-Source: [`infra/plans/2-implementation.md` § Step 7](../../infra/plans/2-implementation.md)
+Source: [`infra/plans/2-implementation.md` § Step 7](../../../../infra/plans/2-implementation.md)
 
 Refines: [ADR 0033](0033-platform-image-mirror.md) (it left workloads and admission unchanged and the lock unconsumed; this rolls a managed environment onto the mirror and decides how the lock reaches the repository), [ADR 0031](0031-registry-address-platform-variable.md) (a second, path-bearing location is declared once, beside `registry.address`).
 
@@ -47,7 +47,7 @@ Decision: write scopes stay forbidden everywhere except `release.yaml`'s tag-gat
 
 ## Amendment: the configuration-phase charts are published by digest at release
 
-Context: [ADR 0043](../domains/portal/decisions/0043-platform-configuration-through-argo-cd.md) has Argo CD render the configuration-phase releases as Helm charts from the platform OCI registry, under immutable versions with a recorded, signed digest. Nothing published them. Plan 15 Step 5 (behind `platform-argocd-delivery`, off everywhere).
+Context: [ADR 0043](../../portal/decisions/0043-platform-configuration-through-argo-cd.md) has Argo CD render the configuration-phase releases as Helm charts from the platform OCI registry, under immutable versions with a recorded, signed digest. Nothing published them. Plan 15 Step 5 (behind `platform-argocd-delivery`, off everywhere).
 
 Decision:
 

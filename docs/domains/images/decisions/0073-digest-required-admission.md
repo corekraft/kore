@@ -7,7 +7,7 @@ last-verified: 2026-11-16
 
 # ADR 0073: Require digest-pinned images and read the smoke token from the cluster
 
-Source: [`infra/plans/2-implementation.md` § Step 12](../../infra/plans/2-implementation.md) (image-admission tests: tag-only)
+Source: [`infra/plans/2-implementation.md` § Step 12](../../../../infra/plans/2-implementation.md) (image-admission tests: tag-only)
 
 Refines: [ADR 0028](0028-image-trust-authority.md) (image trust authority).
 

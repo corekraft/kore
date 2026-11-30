@@ -9,7 +9,7 @@ last-verified: 2026-11-16
 
 Source: [`infra/plans/2-implementation.md` § Step 13](../../../../infra/plans/2-implementation.md#step-13-complete-lifecycle-orchestration)
 
-Refines: [ADR 0005](../../../decisions/0005-release-automation-signed-image-trust.md), [ADR 0015](../../../decisions/0015-local-signed-image-delivery.md), [ADR 0059](../../policy/decisions/0059-identity-policy-evidence.md), [ADR 0054](../../policy/decisions/0054-application-admission-gate-closed-at-foundation.md)
+Refines: [ADR 0005](../../images/decisions/0005-release-automation-signed-image-trust.md), [ADR 0015](../../images/decisions/0015-local-signed-image-delivery.md), [ADR 0059](../../policy/decisions/0059-identity-policy-evidence.md), [ADR 0054](../../policy/decisions/0054-application-admission-gate-closed-at-foundation.md)
 
 ## Context
 

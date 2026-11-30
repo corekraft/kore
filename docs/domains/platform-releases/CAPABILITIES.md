@@ -59,7 +59,7 @@ release, never replacing a different one. That lock is the release chart lock,
 the only chart lock activation reads.
 
 - **Decided by**
-  [ADR 0044](../../decisions/0044-managed-platform-images-from-the-mirror.md)'s
+  [ADR 0044](../images/decisions/0044-managed-platform-images-from-the-mirror.md)'s
   amendment (accepted), "the configuration-phase charts are published by digest
   at release", and
   [ADR 0138](decisions/0138-publish-signed-configuration-charts-from-main-for-local-proofs.md)
