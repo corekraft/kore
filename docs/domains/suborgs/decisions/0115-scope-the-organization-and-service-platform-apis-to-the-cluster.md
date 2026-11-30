@@ -13,7 +13,7 @@ Refines: ADR 0008
 
 ## Context
 
-[ADR 0008](../../../decisions/0008-crossplane-postgresql-platform-api.md) defines the PostgreSQL
+[ADR 0008](../../data-services/decisions/0008-crossplane-postgresql-platform-api.md) defines the PostgreSQL
 platform API as namespaced, and plan 15 Step 2 says to follow its layout. The
 `Organization` and `Service` APIs cannot. Each `Service` environment gets a
 namespace with tenant and organization labels

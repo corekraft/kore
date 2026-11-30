@@ -63,7 +63,7 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   with the lock's, naming every chart that drifted. `kore local up` runs the
   same comparison before any cluster work: it warns by default, and with
   `--require-fresh-lock`, which a proof passes, it refuses. Decided by
-  [ADR 0043](../../decisions/0043-platform-configuration-through-argo-cd.md)'s
+  [ADR 0043](../portal/decisions/0043-platform-configuration-through-argo-cd.md)'s
   lock-drift amendment and kept as the gate by
   [ADR 0138](decisions/0138-publish-signed-configuration-charts-from-main-for-local-proofs.md).
 
@@ -121,7 +121,7 @@ unless it restates a rule cited beside it.
   `proposed`): a release has one desired-state owner, and Argo CD's self-heal
   would undo the rollback
   ([AGENTS.md](../../../AGENTS.md#platform), One owner per resource;
-  [ADR 0043](../../decisions/0043-platform-configuration-through-argo-cd.md#decision)).
+  [ADR 0043](../portal/decisions/0043-platform-configuration-through-argo-cd.md#decision)).
   Until then the flag is off in every overlay, and kore's recovery still rolls
   a canceled upgrade of such a release back with Helm.
 - **Verifying chart signatures when a lock is loaded.** Platform releases does
@@ -162,7 +162,7 @@ unless it restates a rule cited beside it.
 - **Operator portal and GitOps** runs Argo CD and keeps the ownership facts
   this domain's refusal reads: `releaseOwner` and `helmInstalledComponents` in
   `tools/kore/src/config/ownership.ts`
-  ([ADR 0043](../../decisions/0043-platform-configuration-through-argo-cd.md)).
+  ([ADR 0043](../portal/decisions/0043-platform-configuration-through-argo-cd.md)).
   It also renders the delivered charts by the lock's digests.
 - **Images** owns the release image lock and the platform mirror. It also
   keeps the previous digests a revert needs, behind `registry-revert-keep`
@@ -220,7 +220,7 @@ unless it restates a rule cited beside it.
 - **A stale lock is caught before any cluster work.** The lock is checked
   against the checkout before a run touches a cluster, and a handed-over
   release missing from the lock or the packaging fails closed, naming it
-  ([ADR 0043](../../decisions/0043-platform-configuration-through-argo-cd.md)'s
+  ([ADR 0043](../portal/decisions/0043-platform-configuration-through-argo-cd.md)'s
   lock-drift amendment;
   [AGENTS.md](../../../AGENTS.md#safety), Validate before touching a cluster).
 - **Dark until proven.** A change to how a release recovers or is sized ships

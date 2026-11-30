@@ -7,7 +7,7 @@ last-verified: 2026-11-16
 
 # ADR 0024: Reference app database access and schema migration
 
-Source: [`infra/plans/2-implementation.md` § Progress Record](../../infra/plans/2-implementation.md#progress-record)
+Source: [`infra/plans/2-implementation.md` § Progress Record](../../../../infra/plans/2-implementation.md#progress-record)
 (Step 12)
 
 Refines: [ADR 0008](0008-crossplane-postgresql-platform-api.md)

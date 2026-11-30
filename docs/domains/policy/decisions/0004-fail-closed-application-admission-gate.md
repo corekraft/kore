@@ -7,8 +7,8 @@ last-verified: 2026-11-16
 
 # ADR 0004: Gate application admission on complete, fail-closed bootstrap
 
-Source: [`infra/plans/1-initialize.md` § Initialization Lifecycle](../../infra/plans/1-initialize.md#initialization-lifecycle)
-and [§ Infrastructure Installation Phases](../../infra/plans/1-initialize.md#infrastructure-installation-phases)
+Source: [`infra/plans/1-initialize.md` § Initialization Lifecycle](../../../../infra/plans/1-initialize.md#initialization-lifecycle)
+and [§ Infrastructure Installation Phases](../../../../infra/plans/1-initialize.md#infrastructure-installation-phases)
 
 ## Context
 
@@ -40,4 +40,4 @@ partial bootstrap can look successful.
 `kore platform up` cannot report success until the gate is open. An unhealthy
 prerequisite closes the gate for new application mutations. Bootstrap needs a
 versioned readiness manifest covering every required component; see the
-[Platform Bootstrap Completion Gate](../../infra/plans/2-implementation.md#platform-bootstrap-completion-gate).
+[Platform Bootstrap Completion Gate](../../../../infra/plans/2-implementation.md#platform-bootstrap-completion-gate).

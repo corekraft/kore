@@ -53,23 +53,23 @@ Each line below is decided by an accepted ADR and names its capability id in
   context `k3d-kore-local`. Kore owns the Gateway, not k3s's bundled Traefik
   or ServiceLB. The cluster hosts the local registry that Images owns, and
   does not offer one of its own
-  ([ADR 0076](../../decisions/0076-k3d-replaces-minikube.md#decision); the
+  ([ADR 0076](decisions/0076-k3d-replaces-minikube.md#decision); the
   registry is Images', see Next to other domains).
 - **Worktrees that share a cluster share its locks**
   (`local-shared-cluster-locks`). The cluster lock is a host file, not a Lease
   in the cluster; the exclusive host lease is taken before it, and `session
 spawn` refuses a writer while it is held
-  ([ADR 0094](../../decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md#decision)).
+  ([ADR 0094](decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md#decision)).
 - **The Gateway answers on the host's 443 through a node port**
   (`local-gateway-node-port`). The overlay maps host 443 to the load balancer's
   port, which reaches the Gateway's node port; the mapping rides `platform-dns`
-  ([ADR 0085](../../decisions/0085-k3d-gateway-answers-through-a-node-port.md#decision)).
+  ([ADR 0085](decisions/0085-k3d-gateway-answers-through-a-node-port.md#decision)).
 
 Not yet a capability, so not offered as one: the nightly proof of a clean local
 up, which is proposed in
-[ADR 0093](../../decisions/0093-the-nightly-live-proof-runs-on-a-hosted-linux-runner-under-bounded-timeouts.md),
+[ADR 0093](decisions/0093-the-nightly-live-proof-runs-on-a-hosted-linux-runner-under-bounded-timeouts.md),
 and the loopback address for each host port, which is proposed in
-[ADR 0131](../../decisions/0131-k3d-publishes-host-ports-on-the-loopback-address.md).
+[ADR 0131](decisions/0131-k3d-publishes-host-ports-on-the-loopback-address.md).
 Two more are not decided by any accepted ADR: the `stop` and `down` commands,
 and the image tag reuse and registry tag pruning that ADR 0094 also decides
 (see Open questions).
@@ -77,14 +77,14 @@ and the image tag reuse and registry tag pruning that ADR 0094 also decides
 ## What it does not offer
 
 - **Minikube as a local provider.** The local environment does not run on
-  Minikube: [ADR 0076](../../decisions/0076-k3d-replaces-minikube.md#decision)
+  Minikube: [ADR 0076](decisions/0076-k3d-replaces-minikube.md#decision)
   replaces it with k3d.
 - **Migrating existing Minikube data.** ADR 0076 has no migration path for
   existing local data; the operator deletes the old Minikube profile once, by
   hand.
 - **A cluster lock held in the cluster.** A Lease was rejected: it cannot guard
   `up` on a missing or stopped cluster, and it needs a working API server
-  ([ADR 0094](../../decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md#decision)).
+  ([ADR 0094](decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md#decision)).
 - **The `kore.local` listener and the 8443 mapping.** They are removed
   ([ADR 0176](../../decisions/0176-the-kore-local-listener-and-the-8443-mapping-are-removed.md#decision));
   the platform's one host entry point is 443.
@@ -138,16 +138,16 @@ and the image tag reuse and registry tag pruning that ADR 0094 also decides
 ## Invariants
 
 - **The local environment is one k3d cluster.** Minikube is not its provider
-  ([ADR 0076](../../decisions/0076-k3d-replaces-minikube.md#decision)).
+  ([ADR 0076](decisions/0076-k3d-replaces-minikube.md#decision)).
 - **One cluster lock per cluster, a host file.** Mutations wait for a live
   holder, then are refused naming it; the lock is never a Lease in the cluster
-  ([ADR 0094](../../decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md#decision);
+  ([ADR 0094](decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md#decision);
   [AGENTS.md](../../../AGENTS.md#safety), Idempotent and resumable: mutations
   are serialized per environment).
 - **The host lease comes before the cluster lock.** `kore local up` and the
   live integration specs take it first, and `session spawn` refuses a new
   writer while it is held
-  ([ADR 0094](../../decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md#decision)).
+  ([ADR 0094](decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md#decision)).
 - **Every mutation names its environment and its context.** The local context
   is `k3d-kore-local`, named in the overlay, never the current one
   ([AGENTS.md](../../../AGENTS.md#safety), Read-only by default, explicit to
@@ -169,7 +169,7 @@ and the image tag reuse and registry tag pruning that ADR 0094 also decides
   Refinements of 2026-11-29).
 - **The Gateway's host entry point is 443, through the overlay's declared
   mapping.** The mapping names the node port
-  ([ADR 0085](../../decisions/0085-k3d-gateway-answers-through-a-node-port.md#decision);
+  ([ADR 0085](decisions/0085-k3d-gateway-answers-through-a-node-port.md#decision);
   [ADR 0176](../../decisions/0176-the-kore-local-listener-and-the-8443-mapping-are-removed.md#decision)).
 - **Local secrets are never plaintext on disk or in git.** The local SOPS
   documents are encrypted at rest
@@ -257,16 +257,16 @@ and each use is listed above. None needs a request now.
 
 This domain's ADRs, from
 [`docs/decisions/classification.yaml`](../../decisions/classification.yaml):
-[ADR 0060](../../decisions/0060-tunnel-recovery-on-demand.md), superseded by
+[ADR 0060](decisions/0060-tunnel-recovery-on-demand.md), superseded by
 ADR 0076 and decides nothing now;
-[ADR 0076](../../decisions/0076-k3d-replaces-minikube.md),
-[ADR 0085](../../decisions/0085-k3d-gateway-answers-through-a-node-port.md)
+[ADR 0076](decisions/0076-k3d-replaces-minikube.md),
+[ADR 0085](decisions/0085-k3d-gateway-answers-through-a-node-port.md)
 and
-[ADR 0094](../../decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md)
+[ADR 0094](decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md)
 (`accepted`); and
-[ADR 0093](../../decisions/0093-the-nightly-live-proof-runs-on-a-hosted-linux-runner-under-bounded-timeouts.md)
+[ADR 0093](decisions/0093-the-nightly-live-proof-runs-on-a-hosted-linux-runner-under-bounded-timeouts.md)
 and
-[ADR 0131](../../decisions/0131-k3d-publishes-host-ports-on-the-loopback-address.md)
+[ADR 0131](decisions/0131-k3d-publishes-host-ports-on-the-loopback-address.md)
 (`proposed`). They move into `decisions/` here with #2437. It also leans on
 ADRs that other domains decide: ADR 0013, ADR 0015, ADR 0065, ADR 0132,
 ADR 0135, ADR 0175, ADR 0176, ADR 0188, and the platform-wide ADR 0077 on live

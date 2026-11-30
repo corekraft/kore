@@ -7,9 +7,9 @@ last-verified: 2026-11-16
 
 # ADR 0020: Scope PostgreSQL API permissions, status, and retained-data discovery
 
-Source: [`infra/plans/2-implementation.md` § Step 10](../../infra/plans/2-implementation.md)
+Source: [`infra/plans/2-implementation.md` § Step 10](../../../../infra/plans/2-implementation.md)
 
-Refines: [ADR 0008](0008-crossplane-postgresql-platform-api.md), [ADR 0003](0003-separate-claims-and-retain-data.md)
+Refines: [ADR 0008](0008-crossplane-postgresql-platform-api.md), [ADR 0003](../../../decisions/0003-separate-claims-and-retain-data.md)
 
 ## Context
 

@@ -7,10 +7,10 @@ last-verified: 2026-11-16
 
 # ADR 0017: Gatekeeper policy families ship in audit mode, tested with gator
 
-Source: [`infra/plans/2-implementation.md` § Step 9](../../infra/plans/2-implementation.md)
+Source: [`infra/plans/2-implementation.md` § Step 9](../../../../infra/plans/2-implementation.md)
 
-Refines: [ADR 0003](0003-separate-claims-and-retain-data.md) (retention
-labels and StorageClasses) and [ADR 0007](0007-workload-identity-and-layered-authorization.md).
+Refines: [ADR 0003](../../../decisions/0003-separate-claims-and-retain-data.md) (retention
+labels and StorageClasses) and [ADR 0007](../../../decisions/0007-workload-identity-and-layered-authorization.md).
 
 ## Context
 

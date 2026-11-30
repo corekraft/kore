@@ -21,10 +21,21 @@ const FIX_UNOWNED = "add a glob for it to a charter's owns:";
 const FIX_STRADDLE =
   "split the code domain, or adjust the owns: globs so one charter owns all of it";
 
-/** The charters whose owns: globs match a path, in the order the charters were read. */
+/** A glob's text before its first pattern character: no path outside it can match. */
+function literalPrefix(glob: string): string {
+  const at = glob.search(/[*?[\]{}()!+@\\]/);
+  return at === -1 ? glob : glob.slice(0, at);
+}
+
+/**
+ * The charters whose owns: globs match a path, in the order the charters were read. A path outside a glob's
+ * literal prefix skips matchesGlob, which compiles the glob on every call: over every tracked file that took minutes.
+ */
 function ownersOf(path: string, charters: readonly Charter[]): Charter[] {
   return charters.filter((charter) =>
-    charter.owns.some((glob) => matchesGlob(path, glob)),
+    charter.owns.some(
+      (glob) => path.startsWith(literalPrefix(glob)) && matchesGlob(path, glob),
+    ),
   );
 }
 

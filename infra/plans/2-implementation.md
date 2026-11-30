@@ -356,7 +356,7 @@ through 11 also converge.
 - [x] Create the generation-specific application admission gate in its closed state;
       grant only bootstrap automation permission to update it or application namespace
       activation metadata.
-      _#68 ([ADR 0054](../../docs/decisions/0054-application-admission-gate-closed-at-foundation.md)):
+      _#68 ([ADR 0054](../../docs/domains/policy/decisions/0054-application-admission-gate-closed-at-foundation.md)):
       a `KoreApplicationAdmission` constraint per environment, closed at the start of
       each run, opened by `platform up` only after every phase and readiness pass in
       the same run; `kore platform status` reports it and `kore app up` refuses while
@@ -500,7 +500,7 @@ The Istio CNI AppArmor deprecation warning did not cause this failure.
       handling them. Recovery is on demand, not a daemon: `ensureLocalTunnel`, which
       the platform and app commands call, restarts an exited tunnel once and never
       starts a duplicate
-      ([ADR 0060](../../docs/decisions/0060-tunnel-recovery-on-demand.md),
+      ([ADR 0060](../../docs/domains/local-environment/decisions/0060-tunnel-recovery-on-demand.md),
       `tunnel-ensure.spec.ts`, `tunnel-leader.spec.ts`). Live 2026-11-09 (#101):
       with the unrecorded leader and the ssh forward stopped, one tunnel came
       back and `https://kore.local:8443/api` returned 200.
@@ -564,7 +564,7 @@ OPA into an identity issuer or a signature verifier.
 - [x] Create Gatekeeper constraint templates and tests for identity, RBAC,
       privilege, resource, health-probe, Secret, mesh-enrollment, and retention rules.
       `mise run test-gatekeeper` runs the suites with pinned gator, locally and in CI
-      ([ADR 0017](../../docs/decisions/0017-gatekeeper-policy-families-audit-first.md)).
+      ([ADR 0017](../../docs/domains/policy/decisions/0017-gatekeeper-policy-families-audit-first.md)).
 - [x] Deploy constraints in audit mode and define minimal explicit system namespace
       exemptions. The `kore-policy-templates` and `kore-policy-constraints`
       configuration releases install them in `dryrun`.
@@ -658,7 +658,7 @@ PostgreSQL claim backed locally by CloudNativePG.
       Kubernetes resources. Secret `update` is dropped, `clusters/status` is
       read-only, and PR #99 moves the Secret rules to their own ClusterRole bound
       only by a per-namespace RoleBinding that `kore app up` creates
-      ([ADR 0020](../../docs/decisions/0020-postgresql-api-scoped-rbac-status-and-retention.md),
+      ([ADR 0020](../../docs/domains/data-services/decisions/0020-postgresql-api-scoped-rbac-status-and-retention.md),
       amended ADR 0061). Live 2026-11-09: the only binding is
       `reference/crossplane-postgresql-secrets`, there is no ClusterRoleBinding to
       the Secret role, and `storage` passes 1 of 1.
@@ -848,7 +848,7 @@ and negative tests.
       The password comes from a `secretKeyRef` to the Secret the contract's
       `passwordSecretRef` names, and readiness authenticates with SCRAM-SHA-256 and
       runs `SELECT 1` through a std-lib client
-      ([ADR 0024](../../docs/decisions/0024-reference-app-database-access.md)).
+      ([ADR 0024](../../docs/domains/data-services/decisions/0024-reference-app-database-access.md)).
       Live-verified 2026-11-08.
 - [x] Emit OpenTelemetry logs, metrics, and traces with stable service attributes.
 - [x] Add a route protected by native Istio policy and a route protected by OPA.

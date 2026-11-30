@@ -63,10 +63,16 @@ see [The harness bundle](#the-harness-bundle).
 
    Unit runs are capped so a busy host stays usable. Both packages' vitest
    configs read `tools/kore/.husky/test-workers.mjs`, run the threads pool
-   (`pool: "threads"`), and start two workers on any host, CI included.
+   (`pool: "threads"`), and start two workers on any host by default.
    `KORE_TEST_WORKERS` (a positive whole number exported in the shell)
    overrides it on a local host, for example for a run that wants more
-   workers than a live cluster on the same host leaves room for (#405). The
+   workers than a live cluster on the same host leaves room for (#405). CI's
+   two unit jobs in `check.yml` set it to four (a dispatch of `check` takes a
+   `test_workers` input of 2, 3 or 4 to measure another count). The
+   test-budget hook scales the one-second spec file budget with the workers a
+   run used: one second at two or fewer, two seconds at four, in proportion
+   between (ADR 0200, #2584). The 100 ms test budget and the 120 s package
+   budget do not scale (ADR 0106). The
    hook runs its tests under a host-wide semaphore
    (`tools/kore/.husky/test-lock.mjs`, `test-slot-<n>.lock` files in
    `.kore/state` of the main checkout). Its size comes from
@@ -217,7 +223,7 @@ importOriginal()), fn: vi.fn() }))`.
   memory only, so the runner needs no stored credential; the job summary records
   duration and peak memory. Its run conclusion is the status on main. It runs on the hosted `ubuntu-latest` runner and needs GNU
   `timeout` (`gtimeout` from coreutils on macOS); a self-hosted runner is the
-  fallback ([ADR 0093](../decisions/0093-the-nightly-live-proof-runs-on-a-hosted-linux-runner-under-bounded-timeouts.md)).
+  fallback ([ADR 0093](../domains/local-environment/decisions/0093-the-nightly-live-proof-runs-on-a-hosted-linux-runner-under-bounded-timeouts.md)).
   `ProcessRunner` kills a command past its timeout (helm mutations get twice
   their timeout plus a margin) and names it; kubectl reads carry
   `--request-timeout`.

@@ -18,10 +18,11 @@ import { retireFactsOf } from "./flag-retire-facts.js";
 import { retiredEvent, writeEditsThen } from "./flag-retire-write.js";
 import { retire } from "./flag-retire-command.js";
 
-// Only the error class stays real: every helper with behaviour is mocked (ADR 0098).
-vi.mock("../flag/index.js", async (importOriginal) => ({
-  FlagError: (await importOriginal<typeof import("../flag/index.js")>())
-    .FlagError,
+// Every helper with behaviour is mocked (ADR 0098). The refusal class is a
+// stand-in with the barrel's shape, so the flag domain is not loaded for this
+// spec: its import time is most of the file budget under CI contention (#2584).
+vi.mock("../flag/index.js", () => ({
+  FlagError: class extends Error {},
   parseManifest: vi.fn(),
   readManifestText: vi.fn(),
   remainingReferences: vi.fn(),

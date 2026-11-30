@@ -272,7 +272,7 @@ test("the by-hand export is gone from the host README, the rebuild steps, the re
   const rebuild = await readRoot("docs/operations/rebuild-the-box.md");
   const registry = await readRoot("docs/operations/registry.md");
   const adr = await readRoot(
-    "docs/decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md",
+    "docs/domains/host-node/decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md",
   );
   for (const [name, text] of [
     ["host README", readme],

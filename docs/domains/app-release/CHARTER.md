@@ -35,8 +35,8 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   (capability `service-delivery-by-digest`). The delivery ApplicationSet
   generates one Argo CD Application per registered service, and each deploys its
   workload by digest, never by tag. Decided by
-  [ADR 0043](../../decisions/0043-platform-configuration-through-argo-cd.md) and
-  [ADR 0111](../../decisions/0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md).
+  [ADR 0043](../portal/decisions/0043-platform-configuration-through-argo-cd.md) and
+  [ADR 0111](../portal/decisions/0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md).
   It ships behind `platform-argocd-delivery`, on in local from a recorded live
   run (idea 0047) and off on vps.
 
@@ -139,12 +139,12 @@ request, unless it restates a rule cited beside it.
 - **Deploy by signed digest.** Every delivered workload runs a signed digest,
   never a tag, and image admission still decides what runs
   ([AGENTS.md](../../../AGENTS.md#platform), Deploy what was verified;
-  [ADR 0111](../../decisions/0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md#decision)).
+  [ADR 0111](../portal/decisions/0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md#decision)).
 - **A release is a change in git.** A deploy is a merged change to this
   repository and Argo CD applies it; Kore never reconciles a delivered workload
   itself
   ([AGENTS.md](../../../AGENTS.md#platform), Desired state lives in the
-  repository; [ADR 0043](../../decisions/0043-platform-configuration-through-argo-cd.md)).
+  repository; [ADR 0043](../portal/decisions/0043-platform-configuration-through-argo-cd.md)).
 - **One owner of a delivered workload.** Argo CD owns it, so nothing installs,
   upgrades or rolls it back through Helm
   ([AGENTS.md](../../../AGENTS.md#platform), One owner per resource).
