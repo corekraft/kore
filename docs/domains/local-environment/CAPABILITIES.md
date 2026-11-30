@@ -55,12 +55,12 @@ the local overlay (`infra/environments/local/environment.yaml`, whose provider
 is `k3d`). The cluster turns off k3s's bundled Traefik and ServiceLB, so Kore
 owns the Gateway. The cluster hosts the local registry that Images owns, and
 does not offer one of its own
-([ADR 0076](../../decisions/0076-k3d-replaces-minikube.md#decision)). The ADR
+([ADR 0076](decisions/0076-k3d-replaces-minikube.md#decision)). The ADR
 has no migration path for existing local data: the operator deletes the old
 Minikube profile once, by hand.
 
 - **Decided by**
-  [ADR 0076](../../decisions/0076-k3d-replaces-minikube.md#decision)
+  [ADR 0076](decisions/0076-k3d-replaces-minikube.md#decision)
   (accepted): "Replace Minikube with k3d for the local environment."
 - **Flag:** none. The provider is an overlay value that ADR 0076 changed in one
   step with no migration path. It changes the developer's machine only when the
@@ -82,10 +82,10 @@ live holder, names the holder's pid, worktree and lock path, and is refused if
 the wait runs out. `kore local up` and the live integration specs take
 `~/.kore/locks/host-lease.lock` before their cluster lock, and `session spawn`
 refuses a new writer while the lease is held
-([ADR 0094](../../decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md#decision)).
+([ADR 0094](decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md#decision)).
 
 - **Decided by**
-  [ADR 0094](../../decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md#decision)
+  [ADR 0094](decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md#decision)
   (accepted): "Cluster lock at a host path" and "Exclusive host lease".
 - **Flag:** none. ADR 0094 gives the cluster lock and the host lease no flag.
   Its flagged parts, the image tag reuse and the registry tag pruning, are not
@@ -107,7 +107,7 @@ local overlay declares. ADR 0085 also named a host 8443 mapping, which
 removed, so only the node port and the 443 mapping are this capability's.
 
 - **Decided by**
-  [ADR 0085](../../decisions/0085-k3d-gateway-answers-through-a-node-port.md#decision)
+  [ADR 0085](decisions/0085-k3d-gateway-answers-through-a-node-port.md#decision)
   (accepted): "The local overlay sets `NodePort` on node port 30443". The host
   side is 443, the one loopback entry point of
   [ADR 0132](../../decisions/0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md#decision);

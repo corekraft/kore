@@ -13,7 +13,7 @@ Refines: [ADR 0035](0035-fail-fast-readiness-diagnosis.md). Failing fast still h
 
 Implements: the _It just works_ principle in [`AGENTS.md`](../../AGENTS.md): `kore local up` converges on the first run from a stopped profile.
 
-> Refined by [ADR 0076](0076-k3d-replaces-minikube.md): the local environment runs on k3d, not Minikube.
+> Refined by [ADR 0076](../domains/local-environment/decisions/0076-k3d-replaces-minikube.md): the local environment runs on k3d, not Minikube.
 
 ## Context
 

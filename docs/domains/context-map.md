@@ -534,6 +534,12 @@ request brings its shared terms here (#2314). The shared terms today:
   ([glossary](../../GLOSSARY.md#app-model)).
 - **Change safety:** capacity budget and maintenance window, defined below
   under [Change safety](#change-safety), not in the root glossary.
+- **Domain terms that two or more domains use in one sense:** Argo CD,
+  Operator portal, Backstage, Platform organization, Constraint, Dryrun, Deny,
+  Admission gate, Namespace activation, Platform namespace, Composition, Database
+  claim, Reference app, Retention label, Local environment, Local overlay,
+  Profile and Host lease, defined once below under
+  [Shared domain terms](#shared-domain-terms).
 
 ### Change safety
 
@@ -553,6 +559,126 @@ budget), limit
 The announced time in which the one outage a host needs, a kernel reboot, is
 allowed to happen. Everything else about maintenance leaves apps up.
 _Avoid_: Downtime, outage window
+
+### Shared domain terms
+
+Each term below is defined by one domain's glossary, and at least one other
+domain uses it in the same sense. It is defined here once; the glossary of each
+domain named under a term links to this section rather than repeating it.
+
+#### From Operator portal and GitOps
+
+**Operator portal**:
+The platform organization's Backstage, which its operators sign in to and read
+through: the services, their Argo CD view and the clusters, as the operator.
+_Avoid_: Developer portal, dashboard, console
+
+**Platform organization**:
+The organization the platform runs for itself. Its Backstage and Argo CD live in
+it, apart from the tenant organizations' services (ADR 0111).
+_Avoid_: Platform tenant, root tenant
+
+**Backstage**:
+The developer and operator portal the platform runs, with the Kubernetes plugin
+that reads the clusters and the Argo CD view. Operator portal and GitOps runs it;
+each service's entry in its catalog is a Catalog entity of that domain.
+_Avoid_: Portal UI, service catalog app
+
+**Argo CD**:
+The GitOps controller that syncs an Application's chart into its namespace. The
+platform runs one for the platform organization, installed in the core phase
+(ADR 0043).
+_Avoid_: Flux, deployer, pipeline
+
+#### From Admission policy
+
+**Constraint**:
+A Gatekeeper constraint: one instance of a template, with the objects it matches
+and its enforcement action. Each family is named for the rule it checks, such as
+`KoreSecrets` or `KoreMeshEnrollment`. The domain that owns the rule owns the
+family (ADR 0017).
+_Avoid_: Policy (when one family is meant), rule, check
+
+**Dryrun**:
+The enforcement action of a constraint that reports each violation and admits
+everything. AGENTS.md calls it audit mode. Every constraint starts in dryrun, and
+the admission gate does too (ADRs 0017, 0054).
+_Avoid_: Audit mode (in the code), warn mode, report-only
+
+**Deny**:
+The enforcement action of a constraint that refuses each violating object. A
+constraint reaches it only through its promotion record (ADRs 0059, 0072).
+_Avoid_: Enforce, block mode, enforcing
+
+**Admission gate**:
+The one Gatekeeper constraint, `KoreApplicationAdmission`, that refuses
+application workloads, PostgreSQL claims and namespace activations outside the
+platform namespaces while the gate is closed or stale. Bootstrap writes it at
+runtime, and it is not kept in the repository. It ships in dryrun, and only a
+promotion to deny lets the cluster refuse (ADRs 0004, 0054).
+_Avoid_: Gate (alone), admission check, kill switch
+
+**Namespace activation**:
+The label `platform.kore.dev/activation-generation` that bootstrap puts on an
+application namespace, naming the generation it was activated for. A label that
+names another generation, or one a non-bootstrap identity sets or removes, is
+refused (ADR 0054).
+_Avoid_: Activation (alone), enablement, opt-in
+
+**Platform namespace**:
+A namespace the admission gate never gates: the system namespaces and each
+catalog component's namespace, listed in the constraint's parameters (ADR 0054).
+_Avoid_: Platform project, infra namespace
+
+#### From Data services
+
+**Composition**:
+The Crossplane composition that turns a claim into a composed database, its connection
+Secret, its certificate and its status. Each environment has one, and each publishes
+the same Secret schema and readiness contract.
+_Avoid_: Template, manifest
+
+**Database claim**:
+An app's namespaced request for one PostgreSQL database, written in the application's
+release. It names a connection Secret and a retention policy, and it names no provider.
+_Avoid_: Database request, database resource, database object
+
+**Reference app**:
+The sample app in `apps/reference`, which shows the platform's database access: the
+client, the password reference and the readiness check
+([ADR 0024](../decisions/0024-reference-app-database-access.md#decision)).
+_Avoid_: Demo app, example app
+
+**Retention label**:
+The `platform.kore.dev/retention` label the composition puts on the composed database's
+volumes, matching the claim's retention policy. Retained-data discovery reads it
+([ADR 0020](../decisions/0020-postgresql-api-scoped-rbac-status-and-retention.md#decision)).
+_Avoid_: Retention tag, retention annotation
+
+#### From Local environment
+
+**Local environment**:
+The one k3d cluster, `kore-local`, that `kore local up` converges on a
+developer's machine. It is reached through the local context and built from the
+local overlay ([ADR 0076](local-environment/decisions/0076-k3d-replaces-minikube.md#decision)).
+_Avoid_: Dev cluster, Minikube cluster
+
+**Local overlay**:
+The folder `infra/environments/local`: its environment file, the component
+values and the SOPS documents the local environment reads. Its provider is `k3d`.
+_Avoid_: Local config, dev values
+
+**Profile**:
+What a local environment keeps on the machine: its cluster and the state kept
+for it. `kore local up` converges it from a fresh or an existing profile.
+_Avoid_: Cluster state, dev state
+
+**Host lease**:
+The host file `~/.kore/locks/host-lease.lock`. `kore local up` and the live
+integration specs take it before their cluster lock, and `session spawn`
+refuses a new writer while it is held
+([ADR 0094](local-environment/decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md#decision)).
+_Avoid_: Host lock, machine lock
 
 ## Terms with two meanings
 
@@ -593,8 +719,17 @@ these is a recommended merge.
   flag_); a feature, environment or harness flag everywhere else
   ([shared terms](#shared-terms)).
 - **Lock:** the environment lock a mutation holds (Kore CLI, _environment
-  lock_); a file of pinned versions or digests (Platform releases, _chart
-  lock_, _main chart lock_, _release chart lock_; Images, _release lock_).
+  lock_), which is the same lock file as the cluster lock a local mutation holds
+  (Local environment, _cluster lock_), kept as a pair; a file of pinned versions
+  or digests (Platform releases, _chart lock_, _main chart lock_, _release chart
+  lock_; Images, _release lock_).
+- **Activation:** the label bootstrap puts on an application namespace (Admission
+  policy, _namespace activation_); turning one flag on in one named environment
+  (Evidence and activation, _activation_).
+- **Application:** the Argo CD Application that binds one release to its chart
+  digest (Operator portal and GitOps, _Argo CD Application_); an app and its
+  service or repository, in the app model's sense (App model, _app record_,
+  _app repository_).
 - **Enrollment:** putting a namespace or pod in the ambient mesh with its label
   (Mesh and network security, _mesh enrollment_); Images' inclusion label for
   Policy Controller image admission (ADR 0056), which is not mesh enrollment.
@@ -615,9 +750,12 @@ these is a recommended merge.
 
 ## What reaches the owner from this map
 
-Nothing, as written. No dormant domain claims code or a capability one of the
-16 owns, and no term merge is recommended. If a challenger or a charter finds
-such a claim, or recommends merging two definitions, that question goes to the
-owner as an ADR 0191 brief and this map waits on it. The same holds if Platform
+Nothing blocks. No dormant domain claims code or a capability one of the 16
+owns. One term merge is recommended: Environment lock (Kore CLI) and Cluster
+lock (Local environment) name the same lock file. It is kept as a pair by
+default, and it goes to the owner as an ADR 0191 brief on the pull request that
+moved the local-environment ADRs; it does not hold this map. If a challenger or
+a charter finds such a claim, or recommends merging two definitions, that
+question goes to the owner as an ADR 0191 brief. The same holds if Platform
 releases later asks to absorb the catalog engine: that moves a capability into
 one of the 16, so it reaches the owner as a brief.

@@ -12,7 +12,7 @@ Source: [`docs/vision.md` § Domains and Hosts](../vision.md#domains-and-hosts)
 Refines: [ADR 0013](0013-local-tls-before-gateway.md),
 [ADR 0042](0042-organization-domains-by-delegation.md),
 [ADR 0083](0083-k3d-publishes-through-the-node-containerd-client.md)
-and [ADR 0085](0085-k3d-gateway-answers-through-a-node-port.md).
+and [ADR 0085](../domains/local-environment/decisions/0085-k3d-gateway-answers-through-a-node-port.md).
 
 > Refined by [ADR 0136](../domains/name-serving/decisions/0136-the-shared-gateway-serves-database-routes-on-a-loopback-5432-passthrough-listener-behind-database-routes.md): the 5432 passthrough listener, its Service port and its loopback mapping are rendered behind `database-routes`, with a per-environment opt-out.
 >

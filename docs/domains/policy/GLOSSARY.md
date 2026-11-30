@@ -15,19 +15,15 @@ safety pattern, and the app model's suborg namespace (the
 
 A word with another meaning elsewhere keeps that meaning in its own domain. This
 domain's senses of _activation_ and _gate_ are the namespace label and the
-admission gate below. Neither word is listed under
-[Terms with two meanings](../context-map.md#terms-with-two-meanings) yet, so both
-are homonym candidates under [Open questions](#open-questions).
+admission gate below. _Activation_ is listed under
+[Terms with two meanings](../context-map.md#terms-with-two-meanings); _gate_ is
+not (see [Open questions](#open-questions)).
+
+**Admission gate**, **Namespace activation**, **Platform namespace**,
+**Constraint**, **Dryrun** and **Deny** are used the same way by other domains,
+so the [context map](../context-map.md#shared-domain-terms) defines them once.
 
 ## The gate
-
-**Admission gate**:
-The one Gatekeeper constraint, `KoreApplicationAdmission`, that refuses
-application workloads, PostgreSQL claims and namespace activations outside the
-platform namespaces while the gate is closed or stale. Bootstrap writes it at
-runtime, and it is not kept in the repository. It ships in dryrun, and only a
-promotion to deny lets the cluster refuse (ADRs 0004, 0054).
-_Avoid_: Gate (alone), admission check, kill switch
 
 **Gate state**:
 Whether the admission gate is `open` for the current generation. `open` is the
@@ -55,18 +51,6 @@ local signing key's Secret by name. Its binding lives in the `admission-gate`
 chart (ADR 0054).
 _Avoid_: Admin group, platform group
 
-**Namespace activation**:
-The label `platform.kore.dev/activation-generation` that bootstrap puts on an
-application namespace, naming the generation it was activated for. A label that
-names another generation, or one a non-bootstrap identity sets or removes, is
-refused (ADR 0054).
-_Avoid_: Activation (alone), enablement, opt-in
-
-**Platform namespace**:
-A namespace the admission gate never gates: the system namespaces and each
-catalog component's namespace, listed in the constraint's parameters (ADR 0054).
-_Avoid_: Platform project, infra namespace
-
 **Controller identity**:
 The service account of a Kubernetes controller that the closed gate exempts so
 that already-admitted workloads keep running. The exemption is by identity, never
@@ -74,24 +58,6 @@ by owner reference, which anyone can forge (ADR 0067).
 _Avoid_: Controller exemption, system user
 
 ## Constraints
-
-**Constraint**:
-A Gatekeeper constraint: one instance of a template, with the objects it matches
-and its enforcement action. Each family is named for the rule it checks, such as
-`KoreSecrets` or `KoreMeshEnrollment`. The domain that owns the rule owns the
-family (ADR 0017).
-_Avoid_: Policy (when one family is meant), rule, check
-
-**Dryrun**:
-The enforcement action of a constraint that reports each violation and admits
-everything. AGENTS.md calls it audit mode. Every constraint starts in dryrun, and
-the admission gate does too (ADRs 0017, 0054).
-_Avoid_: Audit mode (in the code), warn mode, report-only
-
-**Deny**:
-The enforcement action of a constraint that refuses each violating object. A
-constraint reaches it only through its promotion record (ADRs 0059, 0072).
-_Avoid_: Enforce, block mode, enforcing
 
 **Constraint promotion**:
 The change of one constraint from dryrun to deny, made by `kore policy promote`
@@ -138,12 +104,12 @@ _Avoid_: Gatekeeper config (alone), cache
 These go to the context map follow-up #2573. They are candidates for the map,
 not owner decisions.
 
-- **Homonym candidates.** _Activation_: Namespace activation, the label this
-  domain defines, against Evidence and activation's flag activation in an
-  environment. _Gate_: the admission gate, this domain's sense, against Name
-  serving's Gateway, which the map lists under Terms with two meanings without
-  this word. The map lists neither pair today; it either lists them or decides
-  they need no entry.
-- **Shared-term candidates.** _Constraint_ and _Dryrun_, defined above. Mesh and
-  network security and Secrets use both in the same sense, for their `dryrun`
-  constraints. The map may add them to its shared terms if it agrees.
+- **Homonym candidates.** _Activation_ is now a pair in the map: namespace
+  activation here, flag activation in Evidence and activation. _Gate_ is not
+  listed. It is a general word for a check here (the admission gate), in
+  Signals and alerts (an activation gate) and in Database change safety (the
+  release gate), and Name serving's Gateway is a different word.
+- **Shared terms.** _Constraint_, _Dryrun_ and _Deny_ moved to the map's shared
+  terms, with _Admission gate_, _Namespace activation_ and _Platform namespace_:
+  Mesh and network security, Secrets, Name serving, Data protection and
+  Suborg tenancy use them in the same sense.

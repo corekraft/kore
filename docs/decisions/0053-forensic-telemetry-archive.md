@@ -41,8 +41,8 @@ Apache 2.0, with no commercial-use restriction.
 - **Quickwit indexes the archive on the object store.** Quickwit, pinned to an
   exact version, reads the Kafka topics and writes one index per tenant root
   into the object store
-  ([ADR 0049](0049-data-store-implementations.md)), shared or the tenant's
-  dedicated store ([ADR 0048](0048-data-service-tenancy-tiers.md)). Every
+  ([ADR 0049](../domains/data-services/decisions/0049-data-store-implementations.md)), shared or the tenant's
+  dedicated store ([ADR 0048](../domains/data-services/decisions/0048-data-service-tenancy-tiers.md)). Every
   message and attribute is searchable.
 - **Tamper-evident.** Archive buckets are created with S3 Object Lock and
   versioning enabled and a default retention in COMPLIANCE mode, which

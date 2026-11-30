@@ -7,12 +7,12 @@ last-verified: 2026-11-14
 
 # ADR 0043: Deliver platform configuration through the platform Argo CD
 
-Source: [`docs/vision.md` § The Portal: Backstage and Argo CD Out of the Box](../vision.md#the-portal-backstage-and-argo-cd-out-of-the-box)
+Source: [`docs/vision.md` § The Portal: Backstage and Argo CD Out of the Box](../../../vision.md#the-portal-backstage-and-argo-cd-out-of-the-box)
 
-Refines: [ADR 0002](0002-tool-responsibility-boundaries.md),
-[ADR 0011](0011-catalog-owned-releases-and-versions.md),
-[ADR 0016](0016-release-readiness-checks-drive-wait-and-status.md), and
-[ADR 0027](0027-bootstrap-installs-controllers-and-image-trust-only.md).
+Refines: [ADR 0002](../../../decisions/0002-tool-responsibility-boundaries.md),
+[ADR 0011](../../../decisions/0011-catalog-owned-releases-and-versions.md),
+[ADR 0016](../../../decisions/0016-release-readiness-checks-drive-wait-and-status.md), and
+[ADR 0027](../../../decisions/0027-bootstrap-installs-controllers-and-image-trust-only.md).
 
 ## Context
 
@@ -40,7 +40,7 @@ on controllers that earlier phases install.
   join this phase.
 - **Except the image policy.** `kore-image-policy` stays with `kore`, so the
   tool that deploys cannot change which signatures are trusted
-  ([ADR 0028](0028-image-trust-authority.md)).
+  ([ADR 0028](../../../decisions/0028-image-trust-authority.md)).
 - **One owner, declared in the catalog.** Each catalog release names its owner,
   `kore` or `argocd`. For an `argocd` release, `kore` creates the Argo CD
   Application from the catalog's chart, version, and values, and never runs
@@ -48,7 +48,7 @@ on controllers that earlier phases install.
 - **Argo CD health gates admission.** `kore platform up` waits for each
   `argocd` Application to be synced and healthy, then runs the catalog's
   readiness checks, before the application admission gate opens
-  ([ADR 0004](0004-fail-closed-application-admission-gate.md)).
+  ([ADR 0004](../../policy/decisions/0004-fail-closed-application-admission-gate.md)).
   `kore platform status` reports Application sync and health.
 - **Configuration stays Helm charts, served over OCI.** `kore` packages each
   configuration release's chart and pushes it to the platform registry as an
@@ -69,7 +69,7 @@ on controllers that earlier phases install.
   proven by a live run before merge.
 - The Argo CD repository credentials for the platform registry follow the
   registry's authentication
-  ([ADR 0034](0034-registry-authentication-and-authorization.md)).
+  ([ADR 0034](../../../decisions/0034-registry-authentication-and-authorization.md)).
 - Whether the pinned Argo CD can pin a Helm OCI chart by digest, rather than
   by version, is checked before implementation.
 - The bootstrap spec's phase-boundary test gains a check that no `argocd`
@@ -90,7 +90,7 @@ Decision:
 
 Proposed (#1289, not accepted until the #1110 live run passes): the pinned Argo CD (v3.6.1) accepts a digest as an OCI `targetRevision`, so the Applications use the `oci://` source form in the bullet above, and the registry's read credential is an Argo CD repo-creds template for that `oci://` registry path. Both are read from the Argo CD v3.6.1 docs and source, not yet run live. Still not decided, needs a live run: that the repo-server reaches the local registry's TLS with that credential, that server-side apply adopts Helm's client-side-applied fields without a conflict, and that the Applications reach Synced and Healthy. If the OCI form failed live, the fallback is the lock's version, which is content-addressed and so equally immutable, with the digest verified by `kore` before the Application is created.
 
-Amendment (values and credential): `kore platform up --platform-chart-lock <platform-charts.lock.json>` composes the chart's values and is required while the flag is on. Before it touches the cluster, `kore` checks the lock against the catalog: a version 1 lock, an entry with a `sha256:` digest and an OCI path for every catalog release with `owner: argocd`, and none for `kore-image-policy`; each error names the release and the fix. The values are `charts` (the lock's `chart` and `digest`), `namespaces` (the catalog's), and `gatewayClassName` (derived from the ingress flag, passed to `kore-platform-config` as `gateway.className`). They reach Helm as `--set-json`, so no file is written. Right after `argocd` is installed in bootstrap, so before `kore-config-delivery` creates the Applications, `kore` applies an Argo CD repo-creds template (`kore-platform-charts-<n>`, `argocd` namespace, type `oci`, URL `oci://<registry path>`, proposed in #1289) holding the registry's read identity ([ADR 0034](0034-registry-authentication-and-authorization.md)) through `kubectl apply --filename=-`, never to disk, an argument or git. It does so only for a chart repository on the platform registry's own address; a chart on another host (a public or provider-owned registry) gets no credential, so the read identity never leaves its registry.
+Amendment (values and credential): `kore platform up --platform-chart-lock <platform-charts.lock.json>` composes the chart's values and is required while the flag is on. Before it touches the cluster, `kore` checks the lock against the catalog: a version 1 lock, an entry with a `sha256:` digest and an OCI path for every catalog release with `owner: argocd`, and none for `kore-image-policy`; each error names the release and the fix. The values are `charts` (the lock's `chart` and `digest`), `namespaces` (the catalog's), and `gatewayClassName` (derived from the ingress flag, passed to `kore-platform-config` as `gateway.className`). They reach Helm as `--set-json`, so no file is written. Right after `argocd` is installed in bootstrap, so before `kore-config-delivery` creates the Applications, `kore` applies an Argo CD repo-creds template (`kore-platform-charts-<n>`, `argocd` namespace, type `oci`, URL `oci://<registry path>`, proposed in #1289) holding the registry's read identity ([ADR 0034](../../../decisions/0034-registry-authentication-and-authorization.md)) through `kubectl apply --filename=-`, never to disk, an argument or git. It does so only for a chart repository on the platform registry's own address; a chart on another host (a public or provider-owned registry) gets no credential, so the read identity never leaves its registry.
 
 Remaining: `kore local up` passing the lock to `platform up`, waiting for each Application to be synced and healthy before the gate and reporting it in `kore platform status` (plan 15 Step 5, second item), and a live run.
 

@@ -58,4 +58,4 @@ and lists the retained claims and volumes that remain. Data is destroyed only by
 
 `kore app up` is refused until the platform admission gate is open for the
 repository's generation; the refusal names the state and the remedy
-([ADR 0054](../decisions/0054-application-admission-gate-closed-at-foundation.md)).
+([ADR 0054](../domains/policy/decisions/0054-application-admission-gate-closed-at-foundation.md)).

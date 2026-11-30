@@ -96,7 +96,7 @@ takes then.
 - **Running migrations at pod start or from inside the app.** Not offered
   today; it would come as a filed capability request. A startup step would run
   once per replica and tie pod start to DDL
-  ([ADR 0024](../../decisions/0024-reference-app-database-access.md#decision)).
+  ([ADR 0024](../data-services/decisions/0024-reference-app-database-access.md#decision)).
 - **Break-glass past the shadow run.** Break-glass does not bypass the
   signature, the attestations, the expand allowlist or the backup precondition
   today; extending it would come as a filed capability request.
@@ -144,11 +144,11 @@ takes then.
 
 - **Schema changes before the rollout, not at pod start.** A failed migration
   fails the release instead of leaving pods on the wrong schema
-  ([ADR 0024](../../decisions/0024-reference-app-database-access.md#decision),
+  ([ADR 0024](../data-services/decisions/0024-reference-app-database-access.md#decision),
   Migration).
 - **A migration reruns safely.** A run takes one transaction under an advisory
   lock and applies only unrecorded ids, so a rerun or a concurrent run is safe
-  ([ADR 0024](../../decisions/0024-reference-app-database-access.md#decision);
+  ([ADR 0024](../data-services/decisions/0024-reference-app-database-access.md#decision);
   [AGENTS.md](../../../AGENTS.md#safety), Idempotent and resumable).
 - **What runs the migration is what was verified.** The hook runs the
   release's image by signed digest, never by tag

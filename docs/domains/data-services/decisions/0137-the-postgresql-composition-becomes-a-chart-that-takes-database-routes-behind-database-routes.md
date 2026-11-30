@@ -7,9 +7,9 @@ last-verified: 2026-11-19
 
 # ADR 0137: The PostgreSQL composition becomes a chart that takes database routes behind database-routes
 
-Source: [GitHub issue #1222](https://github.com/corekraft/kore/issues/1222), under #1195 (databases by name) and #1191; refines [ADR 0043](0043-platform-configuration-through-argo-cd.md), which hands `kore-postgresql-api` to Argo CD as a manifest release.
+Source: [GitHub issue #1222](https://github.com/corekraft/kore/issues/1222), under #1195 (databases by name) and #1191; refines [ADR 0043](../../portal/decisions/0043-platform-configuration-through-argo-cd.md), which hands `kore-postgresql-api` to Argo CD as a manifest release.
 
-Defers to this step: [ADR 0136](../domains/name-serving/decisions/0136-the-shared-gateway-serves-database-routes-on-a-loopback-5432-passthrough-listener-behind-database-routes.md) names the composition's certificate and route as later work. The TLSRoute that attaches a database to the `postgres` listener is not part of this decision.
+Defers to this step: [ADR 0136](../../name-serving/decisions/0136-the-shared-gateway-serves-database-routes-on-a-loopback-5432-passthrough-listener-behind-database-routes.md) names the composition's certificate and route as later work. The TLSRoute that attaches a database to the `postgres` listener is not part of this decision.
 
 ## Context
 

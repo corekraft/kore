@@ -7,7 +7,7 @@ last-verified: 2026-11-14
 
 # ADR 0111: Run a Backstage and an Argo CD for the platform organization's operators
 
-Source: [`infra/plans/15-next-horizon.md` § Step 1](../../infra/plans/15-next-horizon.md#step-1-accept-the-next-adrs)
+Source: [`infra/plans/15-next-horizon.md` § Step 1](../../../../infra/plans/15-next-horizon.md#step-1-accept-the-next-adrs)
 
 Refines: ADR 0041
 
@@ -17,10 +17,10 @@ Refines: ADR 0041
 per-tenant Backstage and Argo CD need the tenancy model, so they arrive in Then.
 Its platform-organization set needs none: in Next only the platform
 organization exists, and operators still need a portal and git delivery
-([plan 15](../../infra/plans/15-next-horizon.md)). The split lets Next accept
+([plan 15](../../../../infra/plans/15-next-horizon.md)). The split lets Next accept
 its part without accepting tenant tooling that has no tenant to serve, as was
-done for [ADR 0113](0113-run-a-keycloak-for-the-platform-organization-s-operators.md) and
-[ADR 0114](../domains/signals-alerts/decisions/0114-give-the-platform-organization-default-dashboards-notify-only-alerts-and-default-retention.md).
+done for [ADR 0113](../../../decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md) and
+[ADR 0114](../../signals-alerts/decisions/0114-give-the-platform-organization-default-dashboards-notify-only-alerts-and-default-retention.md).
 
 ## Decision
 
@@ -30,7 +30,7 @@ done for [ADR 0113](0113-run-a-keycloak-for-the-platform-organization-s-operator
   still decides what runs.
 - **Backstage reads clusters as the user** (refined by [ADR 0180](0180-backstage-reads-the-argo-cd-view-as-its-own-service-account-gated-by-the-operators-policy.md):
   the Argo CD view reads as the Backstage service account). Its Kubernetes plugin uses the
-  user's OIDC token ([ADR 0113](0113-run-a-keycloak-for-the-platform-organization-s-operators.md)), so
+  user's OIDC token ([ADR 0113](../../../decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md)), so
   Kubernetes RBAC applies.
 - **Both run like any other service,** with hosts, a claim on the PostgreSQL
   API and telemetry.
@@ -50,7 +50,7 @@ ADR 0041 keeps the per-tenant clauses, which stay in Then.
   cannot take plugins. Release automation builds and signs it by digest with
   the tag's keyless identity and records it in `backstage-image.lock.json`,
   attached to the release like the template lock of
-  [ADR 0045](../domains/golden-path/decisions/0045-static-frontends-as-signed-images.md) and verified entry by
+  [ADR 0045](../../golden-path/decisions/0045-static-frontends-as-signed-images.md) and verified entry by
   entry before upload. It is a separate lock and a step of the existing
   `release` job, so no signing job is added. No chart consumes it yet; the
   chart pin changes after the first tag run records a digest.

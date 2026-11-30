@@ -76,7 +76,7 @@ operator, so Kubernetes RBAC applies. The chart is
 `infra/charts/platform-backstage`, behind `platform-portal`.
 
 - **Decided by**
-  [ADR 0111](../../decisions/0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md#decision)
+  [ADR 0111](decisions/0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md#decision)
   (accepted): "The platform organization gets its own Backstage and Argo CD for
   operators", and "Backstage reads clusters as the user".
 - **Flag:** `platform-portal`, declared in `infra/catalog/flags.yaml` and owned
@@ -101,7 +101,7 @@ Applications and Deployments and nothing else, and the permission policy allows
 only members of `platform-operators` to ask.
 
 - **Decided by**
-  [ADR 0180](../../decisions/0180-backstage-reads-the-argo-cd-view-as-its-own-service-account-gated-by-the-operators-policy.md#decision)
+  [ADR 0180](decisions/0180-backstage-reads-the-argo-cd-view-as-its-own-service-account-gated-by-the-operators-policy.md#decision)
   (accepted): "The Kubernetes plugin reads with Backstage's own service account",
   and "Who may ask is decided by Backstage's permission policy". It refines
   ADR 0111.
@@ -124,10 +124,10 @@ flag `platform-argocd-delivery`, and only the platform operators' Keycloak group
 may change it.
 
 - **Decided by**
-  [ADR 0043](../../decisions/0043-platform-configuration-through-argo-cd.md#decision)
+  [ADR 0043](decisions/0043-platform-configuration-through-argo-cd.md#decision)
   (accepted): "The platform Argo CD is a core release", and "only the platform
   operators' Keycloak group may change it". Also
-  [ADR 0111](../../decisions/0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md#decision)
+  [ADR 0111](decisions/0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md#decision)
   (accepted): the platform organization gets its own Argo CD.
 - **Flag:** `platform-argocd-delivery`, declared in `infra/catalog/flags.yaml`.
   App release pipeline names it for service delivery; which domain owns the flag
@@ -154,7 +154,7 @@ release. The releases are `opa-authorizer`, `kore-postgresql-api`,
 `kore-platform-config`. The image policy and the early phases stay with `kore`.
 
 - **Decided by**
-  [ADR 0043](../../decisions/0043-platform-configuration-through-argo-cd.md#decision)
+  [ADR 0043](decisions/0043-platform-configuration-through-argo-cd.md#decision)
   (accepted): "Argo CD owns the configuration phase", "Except the image policy",
   "One owner, declared in the catalog", and "Published charts are immutable".
 - **Flag:** `platform-argocd-delivery`, the same flag as `argocd-installed-in-core`.
@@ -182,7 +182,7 @@ These rest on decisions that are not accepted, so they are not on the list above
 A capability enters this list only once an accepted ADR or a closed decision item
 decides it (ADR 0193, Refinements of 2026-11-29).
 
-- **Per-tenant Backstage and Argo CD** ([ADR 0041](../../decisions/0041-backstage-and-argo-cd-per-tenant.md),
+- **Per-tenant Backstage and Argo CD** ([ADR 0041](decisions/0041-backstage-and-argo-cd-per-tenant.md),
   `proposed`). Its per-tenant clauses are Then.
 - **The configuration handover's mechanics**, the amendment to ADR 0043: digest
   pinned `oci://` Applications, the handover that prunes nothing and the registry

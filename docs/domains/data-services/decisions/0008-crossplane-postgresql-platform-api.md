@@ -7,7 +7,7 @@ last-verified: 2026-11-14
 
 # ADR 0008: Expose PostgreSQL as a namespaced Crossplane platform API
 
-Source: [`infra/plans/1-initialize.md` § Platform API and PostgreSQL](../../infra/plans/1-initialize.md#platform-api-and-postgresql)
+Source: [`infra/plans/1-initialize.md` § Platform API and PostgreSQL](../../../../infra/plans/1-initialize.md#platform-api-and-postgresql)
 
 ## Context
 

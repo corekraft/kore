@@ -14,7 +14,7 @@ Refines: [ADR 0005](0005-release-automation-signed-image-trust.md)
 
 > Refined by [ADR 0034](0034-registry-authentication-and-authorization.md): pushing, signing, and verifying now authenticate to the registry.
 
-> Refined by [ADR 0076](0076-k3d-replaces-minikube.md): the local environment runs on k3d, not Minikube.
+> Refined by [ADR 0076](../domains/local-environment/decisions/0076-k3d-replaces-minikube.md): the local environment runs on k3d, not Minikube.
 
 ## Context
 

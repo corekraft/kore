@@ -32,10 +32,10 @@ Argo CD Application per registered service from git. Each Application deploys
 the service's golden-path workload by signed digest, never by tag, and image
 admission still decides what runs.
 
-- **Decided by** [ADR 0043](../../decisions/0043-platform-configuration-through-argo-cd.md)
+- **Decided by** [ADR 0043](../portal/decisions/0043-platform-configuration-through-argo-cd.md)
   (accepted), which hands the configuration phase to Argo CD and composes the
   golden-path delivery values from the template lock. Also by
-  [ADR 0111](../../decisions/0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md)
+  [ADR 0111](../portal/decisions/0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md)
   (accepted): "Argo CD syncs service workloads from git, by digest."
 - **Flag:** `platform-argocd-delivery`, declared in `infra/catalog/flags.yaml`.
   It is on in local and off on vps and in managed-example.

@@ -219,7 +219,7 @@ unless it restates a rule cited beside it.
   Host and node, which owns the host's network role (#1628, #1632)
   ([AGENTS.md](../../../AGENTS.md#platform), One owner per resource). On k3d,
   Local environment owns the node-port mapping
-  ([ADR 0085](../../decisions/0085-k3d-gateway-answers-through-a-node-port.md)).
+  ([ADR 0085](../local-environment/decisions/0085-k3d-gateway-answers-through-a-node-port.md)).
 - **Enrolling the gateway data plane in the mesh, or its scrape bypass.** Name
   serving does not offer it today; it would come as a filed capability request
   against Mesh and network security, which owns `agentgateway-mesh-enrollment`

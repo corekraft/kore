@@ -7,9 +7,9 @@ last-verified: 2026-11-16
 
 # ADR 0054: The application admission gate, closed at the end of the foundation
 
-Source: [`infra/plans/2-implementation.md` § Step 7](../../infra/plans/2-implementation.md) (admission gate and Cosign authority items, exit criterion) and [§ Platform Bootstrap Completion Gate](../../infra/plans/2-implementation.md#platform-bootstrap-completion-gate)
+Source: [`infra/plans/2-implementation.md` § Step 7](../../../../infra/plans/2-implementation.md) (admission gate and Cosign authority items, exit criterion) and [§ Platform Bootstrap Completion Gate](../../../../infra/plans/2-implementation.md#platform-bootstrap-completion-gate)
 
-Refines: [ADR 0004](0004-fail-closed-application-admission-gate.md) (what the gate is), [ADR 0027](0027-bootstrap-installs-controllers-and-image-trust-only.md) (bootstrap ends before shared configuration), [ADR 0032](0032-application-namespace-image-admission.md) (a second namespace label), [ADR 0015](0015-local-signed-image-delivery.md) (who may read the local key).
+Refines: [ADR 0004](0004-fail-closed-application-admission-gate.md) (what the gate is), [ADR 0027](../../../decisions/0027-bootstrap-installs-controllers-and-image-trust-only.md) (bootstrap ends before shared configuration), [ADR 0032](../../../decisions/0032-application-namespace-image-admission.md) (a second namespace label), [ADR 0015](../../../decisions/0015-local-signed-image-delivery.md) (who may read the local key).
 
 ## Context
 
