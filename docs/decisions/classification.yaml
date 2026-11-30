@@ -952,4 +952,9 @@
       "home": "factory",
       "why": "Factory roles start from their own definitions behind the factory-roles flag; refines 0078 (role panes) for the factory alone.",
     },
+  "0199":
+    {
+      "home": "factory",
+      "why": "The judge precheck treats the .codex/skills links as developer tooling.",
+    },
 }

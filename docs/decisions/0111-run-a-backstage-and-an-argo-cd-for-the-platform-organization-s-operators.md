@@ -50,7 +50,7 @@ ADR 0041 keeps the per-tenant clauses, which stay in Then.
   cannot take plugins. Release automation builds and signs it by digest with
   the tag's keyless identity and records it in `backstage-image.lock.json`,
   attached to the release like the template lock of
-  [ADR 0045](0045-static-frontends-as-signed-images.md) and verified entry by
+  [ADR 0045](../domains/golden-path/decisions/0045-static-frontends-as-signed-images.md) and verified entry by
   entry before upload. It is a separate lock and a step of the existing
   `release` job, so no signing job is added. No chart consumes it yet; the
   chart pin changes after the first tag run records a digest.

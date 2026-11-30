@@ -32,7 +32,7 @@ the plans and ADRs record why. Find them through
 - **Secrets never touch disk or git in plaintext.** Encrypt at rest, stream
   plaintext through stdin only. The one recorded exception is the vps OpenBao
   static seal key, a root-only file on the root filesystem
-  ([ADR 0168](docs/decisions/0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md)).
+  ([ADR 0168](docs/domains/secrets/decisions/0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md)).
   _Enforced: `secret-path`, `sops-plaintext`._
 - **Audit before enforce.** New policies start in audit mode.
 - **Fail closed.** Admission stays closed until every prerequisite proves

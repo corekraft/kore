@@ -9,7 +9,7 @@ last-verified: 2026-11-20
 
 Source: [#1483](https://github.com/corekraft/kore/issues/1483), decision 10 of the owner interview record [#1478](https://github.com/corekraft/kore/issues/1478), and the answerer's reasoning on #1483 (2026-11-20)
 
-Refines: [ADR 0042](0042-organization-domains-by-delegation.md) (the platform domain is one per-environment field), [ADR 0142](0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md) (the vps overlay's `kore.internal`)
+Refines: [ADR 0042](0042-organization-domains-by-delegation.md) (the platform domain is one per-environment field), [ADR 0142](../domains/host-node/decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md) (the vps overlay's `kore.internal`)
 
 ## Context
 

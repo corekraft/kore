@@ -106,7 +106,7 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   0014, 0066). Identity owns those policies and the authorizer; this domain
   owns the mTLS and the identity on the wire.
 - **Suborg tenancy** isolates tenants per namespace by mesh, NetworkPolicy,
-  quotas and admission ([ADR 0037](../../decisions/0037-tenant-isolation-by-namespace.md)).
+  quotas and admission ([ADR 0037](../suborgs/decisions/0037-tenant-isolation-by-namespace.md)).
   It owns the Organization composition that creates and labels each suborg's
   namespace (ADR 0165, proposed), its NetworkPolicy (`suborg-network-policy`)
   and declared egress (#1583). This domain owns what the ambient label means

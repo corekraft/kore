@@ -74,7 +74,7 @@ The rest of this domain's offer rests on
 and
 [ADR 0153](decisions/0153-rollback-goes-through-the-release-owner-and-host-maintenance-never-drains.md),
 both `proposed`, and on one line of Host and node's
-[ADR 0152](../../decisions/0152-one-node-capacity-is-a-declared-budget-that-quotas-enforce-and-memory-favours-the-cluster.md),
+[ADR 0152](../host-node/decisions/0152-one-node-capacity-is-a-declared-budget-that-quotas-enforce-and-memory-favours-the-cluster.md),
 also `proposed`. These are not yet capabilities: a capability enters
 `CAPABILITIES.md` only once an accepted ADR or a closed decision item decides
 it (ADR 0193, Refinements of 2026-11-29). #2526 asks for that decision.
@@ -148,7 +148,7 @@ unless it restates a rule cited beside it.
   does not offer it today; it would come as a filed capability request. Under
   ADR 0152 (`proposed`), Host and node owns the capacity budget, the kubelet
   reserves and the suborg quotas, and the app record carries each app's sizing
-  ([ADR 0152](../../decisions/0152-one-node-capacity-is-a-declared-budget-that-quotas-enforce-and-memory-favours-the-cluster.md)).
+  ([ADR 0152](../host-node/decisions/0152-one-node-capacity-is-a-declared-budget-that-quotas-enforce-and-memory-favours-the-cluster.md)).
 - **Building, mirroring or signing an image.** Platform releases does not offer
   it today; it would come as a filed capability request. Images owns the mirror
   and the release image lock

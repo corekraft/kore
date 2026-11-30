@@ -9,7 +9,7 @@ last-verified: 2026-11-21
 
 Source: [issue #1481](https://github.com/corekraft/kore/issues/1481), grilled against the owner interview record [#1478](https://github.com/corekraft/kore/issues/1478) (decision 4: opt-in per database, encrypted to the existing age key, short retention, a pluggable S3-compatible target, an interim target labelled "mechanics proven, not off-host").
 
-Refines [ADR 0029](0029-local-export-and-restore.md) (the export and restore of retained data), [ADR 0070](0070-recovery-objectives-and-offline-ops-checks.md) (scheduled backups were managed-only and `planned`) and [ADR 0074](0074-backup-freshness-row.md) (there was no scheduler). Builds on [ADR 0141](../../../decisions/0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md) and [ADR 0142](../../../decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md).
+Refines [ADR 0029](0029-local-export-and-restore.md) (the export and restore of retained data), [ADR 0070](0070-recovery-objectives-and-offline-ops-checks.md) (scheduled backups were managed-only and `planned`) and [ADR 0074](0074-backup-freshness-row.md) (there was no scheduler). Builds on [ADR 0141](../../host-node/decisions/0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md) and [ADR 0142](../../host-node/decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md).
 
 Status is `proposed`. The owner accepted every recommendation the grilling parked, on #1481 on 2026-11-20 (retention, the drill window, the data definition, the interim target, the second recovery identity, the canary); they are recorded below as decided. The bucket provider for the off-host target is still to be picked.
 

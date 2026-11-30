@@ -7,13 +7,13 @@ last-verified: 2026-11-14
 
 # ADR 0115: Scope the Organization and Service platform APIs to the cluster
 
-Source: [`infra/plans/15-next-horizon.md` § Step 2](../../infra/plans/15-next-horizon.md#step-2-organization-and-service-platform-apis)
+Source: [`infra/plans/15-next-horizon.md` § Step 2](../../../../infra/plans/15-next-horizon.md#step-2-organization-and-service-platform-apis)
 
 Refines: ADR 0008
 
 ## Context
 
-[ADR 0008](0008-crossplane-postgresql-platform-api.md) defines the PostgreSQL
+[ADR 0008](../../../decisions/0008-crossplane-postgresql-platform-api.md) defines the PostgreSQL
 platform API as namespaced, and plan 15 Step 2 says to follow its layout. The
 `Organization` and `Service` APIs cannot. Each `Service` environment gets a
 namespace with tenant and organization labels

@@ -39,7 +39,7 @@ owns:
 
 Applications need secret values in every environment, and plaintext in the
 repository, in Helm values or in logs would leak them
-([ADR 0009](../../decisions/0009-encrypted-secrets-through-external-secrets.md#context)).
+([ADR 0009](decisions/0009-encrypted-secrets-through-external-secrets.md#context)).
 Secrets is the domain that delivers those values to workloads. It keeps them
 encrypted at rest and streams plaintext through stdin only. A workload sees
 only a Secret reference, whatever store holds the value. Every other domain
@@ -58,7 +58,7 @@ Decided by accepted ADRs and working in local, each with its capability id:
   application's chart creates an `ExternalSecret` that names the platform
   store, `platform-secrets`, and External Secrets Operator materialises the
   Secret the workload reads. The application never learns the backend
-  ([ADR 0009](../../decisions/0009-encrypted-secrets-through-external-secrets.md#decision)).
+  ([ADR 0009](decisions/0009-encrypted-secrets-through-external-secrets.md#decision)).
 - **The local SOPS source** (`local-sops-source`). Local secrets are committed
   SOPS-encrypted to age recipients. `kore secrets sync`, run by
   `kore local up`, decrypts each document with `sops` and streams it into the
@@ -71,7 +71,7 @@ Decided by accepted ADRs and working in local, each with its capability id:
 - **One owner for the token source** (`token-source-one-owner`). The reference
   API token source is created once and never overwritten by another checkout;
   only `kore secrets sync --rotate --yes` replaces it
-  ([ADR 0075](../../decisions/0075-token-source-has-one-owner-and-rotation-rolls-consumers.md#decision)).
+  ([ADR 0075](decisions/0075-token-source-has-one-owner-and-rotation-rolls-consumers.md#decision)).
 - **Rotation that rolls its consumers** (`rotation-rolls-consumers`). A
   rotation records a marker that `kore app up` turns into a pod-template
   annotation, and the pods roll only after their Secret holds the new value
@@ -84,10 +84,10 @@ Decided by accepted ADRs and working in local, each with its capability id:
 Decided in ADRs that are still `proposed`, so none of these is a capability
 yet: a capability enters `CAPABILITIES.md` only once it is decided (ADR 0193,
 Refinements of 2026-11-29). #2588 asks for the decision on
-[ADR 0167](../../decisions/0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md),
-[ADR 0168](../../decisions/0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md)
+[ADR 0167](decisions/0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md),
+[ADR 0168](decisions/0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md)
 and
-[ADR 0183](../../decisions/0183-a-suborg-s-secret-store-reads-its-own-kore-suborg-source-namespace-and-suborg-names-are-capped-at-51-characters-while-it-is-on.md).
+[ADR 0183](decisions/0183-a-suborg-s-secret-store-reads-its-own-kore-suborg-source-namespace-and-suborg-names-are-capped-at-51-characters-while-it-is-on.md).
 Much of it is built behind `openbao` and `suborg-secret-store`, which are off
 everywhere, and
 [CAPABILITIES.md](CAPABILITIES.md#not-yet-a-capability) lists each with its
@@ -114,7 +114,7 @@ items.
 
 - **Reading a secret value back.** Not offered: no command prints, logs or
   returns a plaintext value
-  ([ADR 0009](../../decisions/0009-encrypted-secrets-through-external-secrets.md#decision),
+  ([ADR 0009](decisions/0009-encrypted-secrets-through-external-secrets.md#decision),
   plaintext values are never printed;
   [AGENTS.md](../../../AGENTS.md#platform), Secrets never touch disk or git in
   plaintext).
@@ -125,7 +125,7 @@ items.
   reading its own source namespace.
 - **Scheduled rotation.** Not offered today; it would come as a filed
   capability request. Rotation is explicit, `kore secrets sync --rotate --yes`
-  ([ADR 0075](../../decisions/0075-token-source-has-one-owner-and-rotation-rolls-consumers.md#decision)).
+  ([ADR 0075](decisions/0075-token-source-has-one-owner-and-rotation-rolls-consumers.md#decision)).
 - **Dynamic runtime credentials.** Not offered today; they would come as a
   filed capability request. ADR 0167 keeps the runtime (DML) role static until
   a workload mounts credentials as files or restarts on rotation, and plans
@@ -202,26 +202,26 @@ items.
   recorded exception is the vps OpenBao static seal key
   ([AGENTS.md](../../../AGENTS.md#platform), Secrets never touch disk or git
   in plaintext;
-  [ADR 0009](../../decisions/0009-encrypted-secrets-through-external-secrets.md#decision)).
+  [ADR 0009](decisions/0009-encrypted-secrets-through-external-secrets.md#decision)).
 - **No value in Helm values, output or errors.** A plaintext value is never
   passed as a Helm value or printed, and rendered output, dry runs and errors
   are redacted
-  ([ADR 0009](../../decisions/0009-encrypted-secrets-through-external-secrets.md#consequences)).
+  ([ADR 0009](decisions/0009-encrypted-secrets-through-external-secrets.md#consequences)).
 - **Applications know only the store's name.** A workload sees a Secret
   reference, so a change of backend changes no application
   ([AGENTS.md](../../../AGENTS.md#platform), Applications stay
   provider-neutral;
-  [ADR 0009](../../decisions/0009-encrypted-secrets-through-external-secrets.md#consequences)).
+  [ADR 0009](decisions/0009-encrypted-secrets-through-external-secrets.md#consequences)).
 - **One owner for the token source.** The cluster's source is the truth; a
   checkout never overwrites it
   ([AGENTS.md](../../../AGENTS.md#platform), One owner per resource;
-  [ADR 0075](../../decisions/0075-token-source-has-one-owner-and-rotation-rolls-consumers.md#decision)).
+  [ADR 0075](decisions/0075-token-source-has-one-owner-and-rotation-rolls-consumers.md#decision)).
 - **Rotation is explicit.** `--rotate` without `--yes` fails before running
   anything ([AGENTS.md](../../../AGENTS.md#safety), Read-only by default,
   explicit to mutate; ADR 0075).
 - **Rotation reads metadata, never values.** The rotation marker and the
   refresh wait read annotations and status only
-  ([ADR 0075](../../decisions/0075-token-source-has-one-owner-and-rotation-rolls-consumers.md#decision)).
+  ([ADR 0075](decisions/0075-token-source-has-one-owner-and-rotation-rolls-consumers.md#decision)).
 - **Pods roll onto a current Secret, or the run fails and names why.** A
   Secret that does not refresh within the bound fails the run with its
   `ExternalSecret`'s condition, never a bare timeout
@@ -341,12 +341,12 @@ sandbox.
 
 This domain's ADRs, from
 [`docs/decisions/classification.yaml`](../../decisions/classification.yaml):
-[ADR 0009](../../decisions/0009-encrypted-secrets-through-external-secrets.md)
+[ADR 0009](decisions/0009-encrypted-secrets-through-external-secrets.md)
 and
-[ADR 0075](../../decisions/0075-token-source-has-one-owner-and-rotation-rolls-consumers.md)
+[ADR 0075](decisions/0075-token-source-has-one-owner-and-rotation-rolls-consumers.md)
 (`accepted`), and
-[ADR 0167](../../decisions/0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md),
-[ADR 0168](../../decisions/0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md)
+[ADR 0167](decisions/0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md),
+[ADR 0168](decisions/0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md)
 and
-[ADR 0183](../../decisions/0183-a-suborg-s-secret-store-reads-its-own-kore-suborg-source-namespace-and-suborg-names-are-capped-at-51-characters-while-it-is-on.md)
+[ADR 0183](decisions/0183-a-suborg-s-secret-store-reads-its-own-kore-suborg-source-namespace-and-suborg-names-are-capped-at-51-characters-while-it-is-on.md)
 (`proposed`). They move into `decisions/` here with #2432.
