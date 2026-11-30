@@ -18,11 +18,12 @@ const postStep = (prompt: string, number: number) =>
   prompt.split("\n").find((line) => line.startsWith(`${number}. `)) ?? "";
 
 describe("the researcher prompt posts its brief through decision post brief", () => {
-  const step = postStep(researcher, 8);
+  const step = postStep(researcher, 10);
 
-  it("names the brief command, with the brief on stdin", () => {
+  it("names the brief command, with the brief on stdin through a quoted heredoc", () => {
     expect(step).toContain("node skills/bin/harness.mjs decision post brief");
     expect(step).toContain("stdin");
+    expect(step).toContain("<<'EOF'");
   });
 
   it("lists the nine brief headings the command reads, so the brief is complete", () => {
@@ -64,11 +65,12 @@ describe("the researcher prompt posts its brief through decision post brief", ()
 describe("the challenger prompt posts its verdict through decision post verdict", () => {
   const step = postStep(challenger, 6);
 
-  it("names the verdict command with --issue <n>, and the verdict on stdin", () => {
+  it("names the verdict command with --issue <n>, and the verdict on stdin through a quoted heredoc", () => {
     expect(step).toContain(
       "node skills/bin/harness.mjs decision post verdict --issue <n>",
     );
     expect(step).toContain("stdin");
+    expect(step).toContain("<<'EOF'");
   });
 
   it("names --outside-product for a challenge from the context map alone", () => {
