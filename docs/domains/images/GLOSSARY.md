@@ -10,7 +10,7 @@ The terms this domain defines. A term every domain uses with one meaning is a
 shared term in the [context map](../context-map.md#shared-terms): from it this
 domain uses the product-lane terms (capability, domain, charter, platform-wide
 ADR) and _code domain_. The domain terms it shares with another domain are
-listed at the end, linked to the map and not repeated here. Two words here have
+listed at the end, linked to the map and not repeated here. Three words here have
 another meaning elsewhere, and the map lists each as a pair under
 [Terms with two meanings](../context-map.md#terms-with-two-meanings): **Candidate**,
 **Lock** and **Enrollment**. Lock's Images sense is the release image lock defined

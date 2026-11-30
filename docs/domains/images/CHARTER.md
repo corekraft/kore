@@ -210,11 +210,10 @@ none goes to the batched refusal brief #2306.
   environment's trust mode, warn or enforce, is schema-validated and rendered into
   every policy ([ADR 0032](../../decisions/0032-application-namespace-image-admission.md#decision);
   [AGENTS.md](../../../AGENTS.md#platform), Audit before enforce).
-- **Image admission is a gate prerequisite.** The admission gate stays closed
-  until image admission proves ready ([Admission policy](../policy/CHARTER.md#next-to-other-domains)).
 - **Runtime images are distroless.** Every runtime image Kore builds or templates
   has no shell and no package manager
   ([ADR 0116](../../decisions/0116-application-runtime-images-are-distroless-builder-stages-can-be-anything.md#decision)).
+
 ## Owned code
 
 The context map gives Images no Code line: only the dormant domains carry one,
