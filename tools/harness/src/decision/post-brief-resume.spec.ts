@@ -57,11 +57,13 @@ const BRIEF: DecisionBrief = {
   unblocks: [101, 102],
   default: { kind: "dated", option: "B", date: "2026-12-10" },
 };
+/** The body the first session filed: its sender line, its writer marker, then the brief's text (#2777). */
+const FILED_BODY = `sender: researcher decide-2251 (decision post brief)\n<!-- decision-writer role=researcher session=decide-2251 model=claude-haiku-5-5 -->\n${BODY}`;
 const FILED_BRIEF = {
   number: 2600,
   url: ISSUE_URL,
   title: TITLE,
-  body: RENDERED,
+  body: FILED_BODY,
 };
 
 function portsFor() {
@@ -147,6 +149,35 @@ describe("postBrief: a rerun finds the same brief already filed, and files nothi
     await postBrief(ports, BODY);
 
     expect(filedWithTitle).not.toHaveBeenCalled();
+  });
+});
+
+describe("postBrief: a rerun from another session finds the brief the first session filed (#2777)", () => {
+  it("files nothing when another session on another model reruns the same brief text, and records nothing new", async () => {
+    const { ports, file, record, filedWithTitle, briefRecorded } = portsFor();
+    vi.mocked(senderFrom).mockReturnValue({
+      command: "decision post brief",
+      session: { role: "researcher", name: "decide-2777" },
+    });
+    filedWithTitle.mockResolvedValueOnce({ issues: [FILED_BRIEF] });
+    briefRecorded.mockResolvedValueOnce(true);
+
+    const posted = await postBrief(
+      {
+        ...ports,
+        env: {
+          KORE_ROLE: "researcher",
+          KORE_AGENT: "decide-2777",
+          KORE_MODEL: "claude-sonnet-4-6",
+        },
+      },
+      BODY,
+      { supersedes: 2189 },
+    );
+
+    expect(file).not.toHaveBeenCalled();
+    expect(record).not.toHaveBeenCalled();
+    expect(posted.number).toBe(2600);
   });
 });
 

@@ -108,6 +108,23 @@ export function briefDigest(body: string): string {
   return createHash("sha256").update(normalised(body).trim()).digest("hex");
 }
 
+/**
+ * The brief's text in a filed body: the body without the sender line and the writer marker that renderBrief puts above
+ * it, read with LF line endings and no surrounding space. A rerun compares this text, so the same brief filed by another
+ * session, on another model, is the same brief (#2777).
+ */
+export function briefTextOf(body: string): string {
+  const text = normalised(body);
+  const lines = text.split("\n");
+  if (readSender(text) !== undefined) {
+    lines.shift();
+  }
+  if (lines[0]?.startsWith("<!-- decision-writer ")) {
+    lines.shift();
+  }
+  return lines.join("\n").trim();
+}
+
 /** The hidden verdict payload as one line. `<` and `>` are escaped, so no "-->" can end the comment early. */
 function payloadLine(verdict: Verdict): string {
   const json = JSON.stringify(verdict).replace(/[<>]/g, (char) =>

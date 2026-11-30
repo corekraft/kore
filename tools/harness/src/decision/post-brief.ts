@@ -15,7 +15,12 @@ import {
   type MissingField,
 } from "./brief.js";
 import { DecisionError } from "./decision.js";
-import { briefDigest, renderBrief, type Writer } from "./markers.js";
+import {
+  briefDigest,
+  briefTextOf,
+  renderBrief,
+  type Writer,
+} from "./markers.js";
 import {
   checkSuperseded,
   recordSupersession,
@@ -184,7 +189,7 @@ export async function postBrief(
   const resumed =
     supersedes === undefined
       ? undefined
-      : await filedAlready(ports, title, rendered);
+      : await filedAlready(ports, title, text);
   const filed =
     resumed ??
     (await ports.file({ title, body: rendered, label: BRIEF_LABEL }));
@@ -203,21 +208,23 @@ export async function postBrief(
 }
 
 /**
- * The brief already filed under this title with this body, when GitHub holds one. A body is matched by its digest,
- * so a changed brief is a new brief and is filed as usual. Refused, with the fix, when GitHub cannot list them.
+ * The brief already filed under this title with this text, when GitHub holds one. The text is matched by its digest,
+ * without the sender line and the writer marker, so the same brief from another session is found and a changed brief
+ * is a new brief, filed as usual. Refused, with the fix, when GitHub cannot list them.
  */
 async function filedAlready(
   ports: BriefPorts,
   title: string,
-  rendered: string,
+  text: string,
 ): Promise<{ number: number; url: string } | undefined> {
   const listed = await ports.filedWithTitle(title);
   if ("error" in listed) {
     throw new DecisionError(listed.error);
   }
-  const digest = briefDigest(rendered);
+  const digest = briefDigest(text);
   const match = listed.issues.find(
-    (issue) => issue.title === title && briefDigest(issue.body) === digest,
+    (issue) =>
+      issue.title === title && briefDigest(briefTextOf(issue.body)) === digest,
   );
   return match === undefined
     ? undefined
