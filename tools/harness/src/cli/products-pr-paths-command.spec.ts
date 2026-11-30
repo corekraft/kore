@@ -11,7 +11,7 @@ import {
   readPullRequest,
   type PrPathsReport,
 } from "../products/index.js";
-import { testHarness } from "../testing/index.js";
+import { commandDeps } from "./products-pr-paths-command-support.js";
 import { prPathsCommand } from "./products-pr-paths-command.js";
 import { guardRefusals, repoOf } from "./products-support.js";
 
@@ -56,13 +56,13 @@ const CHANGED = [
   "AGENTS.md",
 ];
 
-/** A command context over a fake harness whose context map holds the given text. */
+/** A command context over fake deps whose file system holds the context map. */
 function contextWith(
   options: Record<string, string | boolean> = { repo: REPO },
   json = false,
   operand: string | undefined = "12",
 ) {
-  const h = testHarness({ files: { [MAP]: MAP_TEXT } });
+  const h = commandDeps(ROOT, { [MAP]: MAP_TEXT });
   return { h, context: { deps: h.deps, json, options, operand } };
 }
 
