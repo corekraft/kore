@@ -777,24 +777,10 @@ The platform's change to an application record in git that points it at a
 it touches nothing but the digest and its attestation references.
 _Avoid_: Deploy, promotion
 
-**App flag**:
-A flag an application declares in its own repository (name, default off, owner,
-safety pattern) and reads at run time. The platform alone holds its on/off state
-and alone turns it on, from live evidence and a recorded outcome. A flag in an
-environment overlay is a platform flag, not an app flag.
-_Avoid_: Feature toggle, runtime flag
-
-**Rollout**:
-How an **App flag** is exposed in a controlled way: a kind (flag, canary or dark
-launch), the criteria that must hold and a **Soak window**, all declared by the
-app. The platform turns the flag on only when a rollout's criteria hold.
-_Avoid_: Release, launch
-
 **Soak window**:
-The time a rollout must hold its criteria before the platform acts on it, set
-per rollout and as short as hours. It is also the time a release named as
-last-used must have run before a **Contract release** may follow. There is no
-fixed minimum.
+The time a release named as last-used must have run before a **Contract release**
+may follow. There is no fixed minimum. Not a rollout's soak window, which App
+flags defines ([its glossary](docs/domains/app-flags/GLOSSARY.md)).
 _Avoid_: Bake time, cooldown
 
 **Dark deploy**:
