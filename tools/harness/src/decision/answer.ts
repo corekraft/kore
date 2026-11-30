@@ -139,6 +139,23 @@ function latestReply(
   return latest;
 }
 
+/** The line that opens an approve or option answer's comment, after its sender line. */
+const ANSWERED_OPENER = "Answered: ";
+
+/**
+ * Whether a comment records this issue's own outcome: an approve or option answer, or a reject answer.
+ * The same command also posts a reject's notice on each direct dependent, which names the rejected
+ * decision instead; that notice is no answer, so a dependent is never closed by it.
+ */
+function isOutcomeOf(body: string): boolean {
+  if (readSender(body)?.command !== ANSWER_COMMAND) {
+    return false;
+  }
+  const newline = body.indexOf("\n");
+  const text = newline === -1 ? "" : body.slice(newline + 1);
+  return text.startsWith(ANSWERED_OPENER) || isRejectAnswer(body);
+}
+
 /**
  * The latest answer this command posted on the issue: its time, and whether it closed the decision as
  * not planned. Undefined when no answer is posted.
@@ -148,7 +165,7 @@ function answeredOf(
 ): { readonly at: number; readonly rejected: boolean } | undefined {
   let latest: { readonly at: number; readonly rejected: boolean } | undefined;
   for (const comment of comments) {
-    if (readSender(comment.body)?.command !== ANSWER_COMMAND) {
+    if (!isOutcomeOf(comment.body)) {
       continue;
     }
     const at = Date.parse(comment.at);

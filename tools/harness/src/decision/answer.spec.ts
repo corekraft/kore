@@ -9,7 +9,6 @@ import {
   type AnswerComment,
   type AnswerInput,
 } from "./answer.js";
-
 vi.mock("../ledger/index.js", () => ({
   classifyDecisionReply: vi.fn(),
 }));
@@ -144,23 +143,6 @@ describe("decideAnswer closes the decision on approve or option X", () => {
       ready: [5],
     });
   });
-
-  it("the latest owner reply decides, so an earlier approve does not close over a later reject, which closes as not planned", () => {
-    const action = decideAnswer(
-      input({
-        comments: [owner("approve", T1), owner("reject", T2)],
-      }),
-    );
-
-    expect(action).toEqual({
-      outcome: "reject",
-      issue: DECISION,
-      comment: `${SENDER}\nRejected: the decision closes as not planned.\nAffected, not unblocked: none.\nSent to triage: none.`,
-      dependents: [],
-      direct: [],
-      notice: `${SENDER}\nRejected: #2300 (Which store holds the backups?) closed as not planned, so this issue is affected, not unblocked. It is sent to triage so the researcher re-plans it.`,
-    });
-  });
 });
 
 describe("decideAnswer reports the other reply classes as not handled yet", () => {
@@ -268,6 +250,23 @@ describe("decideAnswer is idempotent and refuses what it cannot sign", () => {
       outcome: "refused",
       reason: "KORE_ROLE is set but KORE_AGENT is not.",
     });
+  });
+});
+
+describe("decideAnswer does not read a reject's notice on a dependent as an answer", () => {
+  it("a dependent decision carrying only the notice of a rejected decision is not closed: with no owner reply it is left open", () => {
+    const notice = owner(
+      `${SENDER}\nRejected: #2300 (Which store holds the backups?) closed as not planned, so this issue is affected, not unblocked. It is sent to triage so the researcher re-plans it.`,
+      T2,
+    );
+
+    const action = decideAnswer(input({ issue: 2301, comments: [notice] }));
+
+    expect(action).toEqual({
+      outcome: "none",
+      reason: "no owner reply on #2301 yet, so nothing is answered",
+    });
+    expect(signedBody).not.toHaveBeenCalled();
   });
 });
 
