@@ -102,9 +102,6 @@ export function profileOf(
   };
 }
 
-/** The kb-check Run a docs-only profile needs: a command that names kb-check, as the docs say. */
-const KB_CHECK = /\bkb-check\b/;
-
 /** The most changed paths `gh pr view --json files` returns; a list this long may be cut short. */
 const GH_FILES_CAP = 100;
 
@@ -149,7 +146,7 @@ export function briefOf(body: string): number | undefined {
 export interface Supplied {
   diagram: boolean;
   tests: readonly string[];
-  /** Each --run command; a docs-only profile needs one that names kb-check. */
+  /** Each --run command; a docs-only profile needs no local kb-check, as CI check runs it --strict (ADR 0195). */
   commands?: readonly string[];
   body: string;
 }
@@ -173,14 +170,6 @@ export function missingPartsOf(profile: Profile, supplied: Supplied): string[] {
   if (profile.proof === "brief" && briefOf(supplied.body) === undefined) {
     reasons.push(
       `The ${profile.name} profile (from ${profile.from}) needs its brief in the Proof part, and the PR names none: open the PR with --issue <brief>, or add a Refs #<brief> line to its body, then rerun harness pr evidence.`,
-    );
-  }
-  if (
-    profile.name === "docs" &&
-    !(supplied.commands ?? []).some((command) => KB_CHECK.test(command))
-  ) {
-    reasons.push(
-      `The ${profile.name} profile (from ${profile.from}) needs a kb-check Run, and no --run names kb-check: pass --run '<kb-check command>', such as --run 'node skills/bin/harness.mjs hook kb-check --strict', then rerun harness pr evidence.`,
     );
   }
   return reasons;
