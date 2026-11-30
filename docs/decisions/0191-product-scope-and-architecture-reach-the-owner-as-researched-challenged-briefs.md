@@ -3,7 +3,7 @@ status: accepted
 scope: platform
 summary: Refines ADR 0120: two-way doors, checked by a test their author does not run, merge or take their default on silence and gather outcomes; one-way doors, including product scope and architecture, reach the owner only as a brief a domain researcher wrote and a challenger on another model tested.
 date: 2026-11-28
-last-verified: 2026-11-28
+last-verified: 2026-11-30
 ---
 
 # ADR 0191: Product scope and architecture reach the owner as researched, challenged briefs
@@ -46,7 +46,7 @@ after agents have researched them.
 - **It reaches the owner only as a brief:** question, options, evidence
   links, recommendation, reversibility, what it unblocks and the default if
   agreed. The domain's researcher writes it; a challenger, including one
-  from outside the domain, on a different model from the researcher
+  from outside the product, on a different model from the researcher
   tests it, and its strongest counter-argument is part of the brief.
 - **One inbox,** the pinned owner-items issue, sorted by how many items each
   decision unblocks. An untagged reply is the owner's answer; a batch can be
@@ -85,6 +85,16 @@ after agents have researched them.
 
 This is stricter than "a check or the challenger" above: requiring both
 fails closed, at the cost of a challenger run per two-way decision.
+
+### Challenger term aligned with the shipped flag (2026-11-30)
+
+- **The outside challenger is outside the product,** not outside the domain.
+  `decision post verdict --outside-product` records it, and plan 18 Step 2
+  states it. A domain product is its domain, so for a domain brief the two
+  match. A cross-domain product owns a result across several domains
+  ([ADR 0190](0190-lanes-are-products-built-from-capabilities.md)), so "outside
+  the domain" has no single meaning there; the product is the unit that
+  decides.
 
 ## Consequences
 
