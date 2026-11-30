@@ -260,6 +260,9 @@ type OtherReply = Exclude<
   { readonly kind: "approve" | "option" | "reject" }
 >;
 
+/** The sentence a reply that closes nothing adds when it lifts a paused decision's pause. */
+const PAUSE_LIFTED = "Its pause is lifted: decision:paused is removed.";
+
 /** The action for a reply other than approve, option or reject (#2258): a hold, a question, or any other reply. */
 function otherReplyOf(
   input: AnswerInput,
@@ -273,21 +276,22 @@ function otherReplyOf(
   if (reply.kind === "free-text") {
     const action = readingActionOf(input, brief, latest, "free-text");
     if (action !== undefined) {
-      return action;
+      if (action.outcome !== "none") {
+        return action;
+      }
+      // A one-way reading waits (#2259): nothing closes, but the reply lifts a pause.
+      const lift = liftOf(input, `${action.reason}. ${PAUSE_LIFTED}`);
+      return lift === undefined ? action : { ...lift, note: action.reason };
     }
   }
   if (reply.kind === "question") {
     return questionOf(input);
   }
   const message = `Not handled yet: the owner's ${REPLY_LABELS[reply.kind]} reply on #${input.issue} closes nothing; only approve and option <X> close a decision.`;
-  const lift = liftOf(
-    input,
-    `${message} Its pause is lifted: decision:paused is removed.`,
-  );
-  if (lift === undefined) {
-    return { outcome: "not-handled", issue: input.issue, message };
-  }
-  return { ...lift, note: message };
+  const lift = liftOf(input, `${message} ${PAUSE_LIFTED}`);
+  return lift === undefined
+    ? { outcome: "not-handled", issue: input.issue, message }
+    : { ...lift, note: message };
 }
 
 /**

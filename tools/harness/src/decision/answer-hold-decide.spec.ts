@@ -265,10 +265,35 @@ describe("decideAnswer leaves a paused one-way decision's pause for its approve,
     expect(liftOf).not.toHaveBeenCalled();
   });
 
-  it("a one-way reading on a paused decision does nothing: no pause is lifted and no resume is set", () => {
-    vi.mocked(resumeOf).mockReturnValue({ resume: true });
+  it("a one-way reading on a paused decision closes nothing, but lifts the pause now, since the owner's reply is not a question", () => {
+    const WAITING =
+      "#2300 is one-way, so its reading waits for an untagged approve that follows it";
+    const lift: AnswerLabels = {
+      outcome: "labels",
+      issue: DECISION,
+      comment: undefined,
+      add: [],
+      remove: ["decision:paused"],
+      message: `${WAITING}. Its pause is lifted: decision:paused is removed.`,
+    };
     vi.mocked(readingOf).mockReturnValue(FOUND);
     vi.mocked(namedOptionOf).mockReturnValue("B");
+    vi.mocked(liftOf).mockReturnValueOnce(lift);
+
+    const action = decideAnswer(
+      input({ twoWay: false, comments: [FREE, READING] }),
+    );
+
+    expect(liftOf).toHaveBeenCalledWith(expect.anything(), lift.message);
+    expect(action).toEqual({ ...lift, note: WAITING });
+    expect(signedBody).not.toHaveBeenCalled();
+    expect(resumeOf).not.toHaveBeenCalled();
+  });
+
+  it("a one-way reading on an unpaused decision still does nothing: liftOf names no pause to lift", () => {
+    vi.mocked(readingOf).mockReturnValue(FOUND);
+    vi.mocked(namedOptionOf).mockReturnValue("B");
+    vi.mocked(liftOf).mockReturnValueOnce(undefined);
 
     expect(
       decideAnswer(input({ twoWay: false, comments: [FREE, READING] })),
@@ -277,8 +302,6 @@ describe("decideAnswer leaves a paused one-way decision's pause for its approve,
       reason:
         "#2300 is one-way, so its reading waits for an untagged approve that follows it",
     });
-    expect(liftOf).not.toHaveBeenCalled();
-    expect(resumeOf).not.toHaveBeenCalled();
   });
 
   it("an untagged approve after a one-way reading on a paused decision closes with resume", () => {

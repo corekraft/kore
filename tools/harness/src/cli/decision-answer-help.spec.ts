@@ -137,3 +137,28 @@ describe("the decision answer help examples and exits", () => {
     ]);
   });
 });
+
+describe("the decision answer help's reading and overlay rules (#2259)", () => {
+  it("says a reading on a paused one-way decision waits for an approve and still lifts the pause, since the owner's reply is not a question", () => {
+    expect(decisionAnswerHelp.purpose).toMatch(
+      /on a paused one-way decision that reading also lifts the pause, since the owner's reply is not a question/,
+    );
+  });
+
+  it("says which decisions are two-way is read from the local overlay's decision-two-way-check flag, off by default, so every decision is one-way", () => {
+    expect(decisionAnswerHelp.purpose).toMatch(
+      /read from the local overlay's decision-two-way-check flag: with it off, the default, every decision is one-way/,
+    );
+  });
+
+  it("says a malformed local overlay's decision-two-way-check flag is among its exit 1 refusals", () => {
+    const one = decisionAnswerHelp.exits.find((exit) => exit.code === 1);
+    expect(one?.meaning).toMatch(/decision-two-way-check flag is malformed/);
+  });
+
+  it("says in its effects that it reads the local overlay's decision-two-way-check flag, and no ledger", () => {
+    expect(decisionAnswerHelp.effects.detail).toMatch(
+      /reads the local overlay's decision-two-way-check flag, the repository's name/,
+    );
+  });
+});
