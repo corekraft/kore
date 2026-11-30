@@ -11,10 +11,11 @@ describe("harness adr supersede", () => {
     const f = fixture();
     expect(await run(SUPERSEDE, f.deps)).toBe(0);
     const lines = f.fs.files.get(OLD)?.split("\n") ?? [];
-    expect(lines.slice(0, 4)).toEqual([
+    expect(lines.slice(0, 5)).toEqual([
       "---",
       "status: superseded",
       `superseded-by: ${NEW_PATH}`,
+      "scope: platform",
       "summary: Existing.",
     ]);
   });

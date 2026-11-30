@@ -1,5 +1,6 @@
 ---
 status: accepted
+scope: platform
 summary: OpenTofu provisions the substrate, Helm installs in-cluster software, controllers reconcile claims, and kore only coordinates them.
 date: 2026-09-12
 last-verified: 2026-11-08

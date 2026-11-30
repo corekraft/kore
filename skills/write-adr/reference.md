@@ -9,6 +9,7 @@ Flat, JSON-compatible YAML, scalar strings only:
 ```yaml
 ---
 status: accepted
+scope: platform
 summary: One sentence saying what this ADR decides.
 date: 2026-11-07
 last-verified: 2026-11-07
@@ -16,8 +17,9 @@ last-verified: 2026-11-07
 ```
 
 `status` is `proposed`, `accepted` or `superseded`. A superseded ADR also has
-`superseded-by:` with the replacing ADR's path from the repository root. There
-are no `Status` or `Date` bullets.
+`superseded-by:` with the replacing ADR's path from the repository root. A root
+ADR in `docs/decisions` needs `scope: platform`; a domain's ADR needs no `scope`
+line. There are no `Status` or `Date` bullets.
 
 ## Body
 
@@ -60,6 +62,8 @@ holds the contract:
 - `adr new` numbers from the highest ADR on disk, requires an existing
   `--source` plan and heading slug, rejects `--status superseded`, and writes
   nothing on refusal.
+- `kb-check` requires `scope: platform` on every root ADR in `docs/decisions`
+  and fails one that lacks it; a domain's ADR needs none.
 - `adr supersede` refuses a missing old or replacement ADR, an old ADR that is
   already superseded (naming the ADR that replaced it and the command to chain from it), a superseded replacement, an ADR superseding itself, and a number shared by two files (renumber one).
   It changes only the old ADR's `status:` line and adds its `superseded-by:`

@@ -1,5 +1,6 @@
 ---
 status: accepted
+scope: platform
 summary: A pull request shows its change run, a diagram of what changed and the proofs of its guarantee, made by a local tool for the head commit and bound to it by a commit status and a digest; the judge refuses one without it, starting in audit, and this evidence is what lets a two-way door merge without the owner.
 date: 2026-11-28
 last-verified: 2026-11-30

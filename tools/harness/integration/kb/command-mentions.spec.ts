@@ -112,7 +112,7 @@ describe("which documents the check reads", () => {
         cleanTree({ "docs/decisions/0001-a.md": `${adrFrontmatter}${body}` }),
       ),
     ).toEqual([
-      expect.objectContaining({ file: "docs/decisions/0001-a.md", line: 9 }),
+      expect.objectContaining({ file: "docs/decisions/0001-a.md", line: 10 }),
     ]);
   });
 
