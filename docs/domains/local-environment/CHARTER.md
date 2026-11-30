@@ -20,7 +20,6 @@ owns:
     "infra/environments/local/values/otel-collector.yaml",
     "infra/environments/local/values/platform-config.yaml",
     "infra/environments/local/values/platform-storage.yaml",
-    "infra/environments/local/values/policy-controller.yaml",
     "infra/environments/local/values/prometheus.yaml",
     "infra/environments/local/values/tempo.yaml",
   ]
@@ -52,8 +51,10 @@ Each line below is decided by an accepted ADR and names its capability id in
 - **A pinned k3d cluster that `kore local up` converges** (`local-k3d-cluster`).
   The overlay names the provider `k3d`, the cluster `kore-local` and the kube
   context `k3d-kore-local`. Kore owns the Gateway, not k3s's bundled Traefik
-  or ServiceLB, and keeps its own in-cluster registry
-  ([ADR 0076](../../decisions/0076-k3d-replaces-minikube.md#decision)).
+  or ServiceLB. The cluster hosts the local registry that Images owns, and
+  does not offer one of its own
+  ([ADR 0076](../../decisions/0076-k3d-replaces-minikube.md#decision); the
+  registry is Images', see Next to other domains).
 - **Worktrees that share a cluster share its locks**
   (`local-shared-cluster-locks`). The cluster lock is a host file, not a Lease
   in the cluster; the exclusive host lease is taken before it, and `session
@@ -158,8 +159,8 @@ and the image tag reuse and registry tag pruning that ADR 0094 also decides
   partial run resumes; a rerun converges again
   ([AGENTS.md](../../../AGENTS.md#safety), Idempotent and resumable;
   [AGENTS.md](../../../AGENTS.md#platform), It just works).
-- **Local builds never alter the release lock, and deploy by digest.** Images
-  are deployed by signed digest, never by tag
+- **Local builds never alter the release lock.** The local environment uses
+  what Images publishes by signed digest, never by tag
   ([AGENTS.md](../../../AGENTS.md#platform), Deploy what was verified).
 - **Local evidence never counts above `built`.** A capability's rung reads only
   vps evidence above built
@@ -170,9 +171,6 @@ and the image tag reuse and registry tag pruning that ADR 0094 also decides
   mapping.** The mapping names the node port
   ([ADR 0085](../../decisions/0085-k3d-gateway-answers-through-a-node-port.md#decision);
   [ADR 0176](../../decisions/0176-the-kore-local-listener-and-the-8443-mapping-are-removed.md#decision)).
-- **A prune spares what a pod uses and what ADR 0094 keeps.** Wherever the
-  prune runs, it never garbage-collects a digest a pod uses or a `kore-src-*`
-  tag ([ADR 0094](../../decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md#decision)).
 - **Local secrets are never plaintext on disk or in git.** The local SOPS
   documents are encrypted at rest
   ([AGENTS.md](../../../AGENTS.md#platform), Secrets never touch disk or git in
@@ -216,6 +214,9 @@ overlap.
   - `infra/environments/local/values/external-dns.yaml` and `platform-dns.yaml`:
     Names and certificates'; `istio-cni.yaml`: Mesh and network security's;
     `image-policy.yaml`: Images', as the image-policy chart's rules are.
+  - `infra/environments/local/values/policy-controller.yaml`: image admission,
+    which the context map gives to Images. The file verifies image signatures
+    from the in-cluster registry, so this charter leaves it unclaimed.
 
 ## Capability requests
 
@@ -240,10 +241,11 @@ and each use is listed above. None needs a request now.
 - **Values with no merged owner.** The grafana, loki, otel-agent, otel-collector,
   prometheus and tempo values are observability values that the dormant
   Telemetry domain would own by component; platform-config values belong to
-  the dormant Operator portal; platform-storage and policy-controller have no
-  merged owner. This charter claims them under the context map's
-  `infra/environments/local/**` line until each owner's charter merges and
-  carves its file out.
+  the dormant Operator portal; platform-storage has no merged owner. This
+  charter claims them under the context map's `infra/environments/local/**`
+  line until each owner's charter merges and carves its file out. The
+  policy-controller values are not in that list: the context map gives image
+  admission to Images, so they stay unclaimed (Not claimed, above).
 - **"Node port" is also a Host and node term.** Here it is the k3d node port
   behind the load balancer; there it is a port the vps host publishes on the
   tailnet. The pair belongs in the context map's list of terms with two

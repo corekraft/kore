@@ -10,7 +10,7 @@ capabilities:
       status: decided,
       flag: none,
       flag-reason: "The provider is an overlay value that ADR 0076 changed in one step with no migration path; it changes the developer's machine only when the developer runs kore local up, so no flag guards it",
-      products: [local-environment, catalog-engine],
+      products: [local-environment, images, catalog-engine],
       items: [2052],
       decided-by: [76],
       environments: {},
@@ -53,7 +53,8 @@ Refinements of 2026-11-29). What each one offers and refuses is in the
 `kore-local`, reached through the kube context `k3d-kore-local` and built from
 the local overlay (`infra/environments/local/environment.yaml`, whose provider
 is `k3d`). The cluster turns off k3s's bundled Traefik and ServiceLB, so Kore
-owns the Gateway, and keeps its own in-cluster registry
+owns the Gateway. The cluster hosts the local registry that Images owns, and
+does not offer one of its own
 ([ADR 0076](../../decisions/0076-k3d-replaces-minikube.md#decision)). The ADR
 has no migration path for existing local data: the operator deletes the old
 Minikube profile once, by hand.
@@ -64,8 +65,9 @@ Minikube profile once, by hand.
 - **Flag:** none. The provider is an overlay value that ADR 0076 changed in one
   step with no migration path. It changes the developer's machine only when the
   developer runs `kore local up`.
-- **Products:** Local environment; Catalog engine, which waits for the API
-  server after k3d starts
+- **Products:** Local environment; Images, which publishes into the cluster and
+  owns the registry it hosts; Catalog engine, which waits for the API server
+  after k3d starts
   ([ADR 0065](../../decisions/0065-restart-readiness-and-transient-kubectl-retry.md#decision)).
 - **Items:** #2052 (open, untriaged): a flag-on run leaves flag-off resources
   behind, and the next `kore local up` breaks on them.
