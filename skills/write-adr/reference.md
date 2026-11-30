@@ -25,7 +25,7 @@ line. There are no `Status` or `Date` bullets.
 
 Title `# ADR NNNN: <decision>`, a `Source:` line linking the plan section (with
 its `#anchor`), an optional `Refines:` line, then Context, Decision,
-Consequences. `docs/domains/cli/decisions/0001-kore-typescript-cli.md` is the model.
+Consequences. ADR 0001 (`node skills/bin/harness.mjs adr show 0001`) is the model.
 
 ## Classification list
 
@@ -34,7 +34,7 @@ domain slug from [`docs/domains/context-map.md`](../../docs/domains/context-map.
 (one of the 16 domains or a dormant domain) or `platform`, for an ADR that
 stays in `docs/decisions/`. The domains move script reads it, and it becomes
 `docs/decisions/moved.md`
-([ADR 0193](../../docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md)).
+(ADR 0193).
 Its parser, `parseClassification` in `tools/harness/src/adr/classification.ts`,
 holds the contract:
 
