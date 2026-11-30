@@ -1,7 +1,7 @@
 ---
 status: active
 summary: The domains and cross-domain products of plan 18, each with its slug and open items, the dormant domains, who files capability requests against whom, shared terms, homonym pairs, and the files the platform owner holds.
-last-verified: 2026-11-29
+last-verified: 2026-11-30
 owner: platform
 owns:
   [
@@ -696,6 +696,12 @@ these is a recommended merge.
   hold its criteria (App flags, _soak window_); the time a last-used release
   must have run before a contract release (Database change safety, _soak
   window_).
+- **Release:** a catalog component, the release the catalog declares and the
+  engine installs (Catalog engine, _component_); a platform release, a version
+  tag of this repository (Platform releases, _platform release_).
+- **Resume:** the engine's resume of a partial run (Catalog engine, _resume_,
+  ADR 0063); an interrupted operation the Kore CLI keeps in its journal (Kore
+  CLI).
 - **Rollout:** how an app flag is exposed, with its criteria (App flags,
   _rollout_); a run that brings an environment to a release (Platform releases,
   _rollout run_).
@@ -715,6 +721,10 @@ these is a recommended merge.
 - **Candidate:** an image digest built and signed but not yet deployed
   (Images and App release pipeline); the ruleset that audit rules sync into
   before promotion (Factory delivery loop, ADR 0090).
+- **Claim:** a component's claim on CRD groups, and the claims that bind later
+  (Catalog engine, _claim_, ADRs 0057 and 0086); an app's request for one
+  PostgreSQL database (Data services, _database claim_, the
+  [shared term](#shared-domain-terms)).
 - **Flag:** a command-line option such as `--json` (Kore CLI, _command-line
   flag_); a feature, environment or harness flag everywhere else
   ([shared terms](#shared-terms)).
@@ -746,7 +756,8 @@ these is a recommended merge.
   names (Identity and access, _principal_).
 - **Manifest:** the record beside an export or a backup (Data protection and
   recovery, _manifest_); the flag manifest (shared) and an app's `flags.yaml`
-  (App flags, _app flags manifest_); and a rendered Kubernetes manifest.
+  (App flags, _app flags manifest_); the readiness manifest (Catalog engine,
+  _readiness manifest_); and a rendered Kubernetes manifest.
 - **Host:** the machine the platform runs on: the rented server (Host and node,
   _host_, _host playbook_), and the developer's machine in Local environment
   (_host lease_, _host port mapping_); against a served hostname, the name a

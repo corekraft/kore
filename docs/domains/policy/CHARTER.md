@@ -77,7 +77,7 @@ The domain is dormant: it has no lane until the owner ranks it or its item
   [ADR 0004](decisions/0004-fail-closed-application-admission-gate.md#decision),
   [ADR 0054](decisions/0054-application-admission-gate-closed-at-foundation.md#decision)
   and
-  [ADR 0067](../../decisions/0067-platform-readiness-manifest-and-evidence.md#decision).
+  [ADR 0067](../catalog-engine/decisions/0067-platform-readiness-manifest-and-evidence.md#decision).
   The chart `admission-gate` binds only the bootstrap group to the gate's
   writes, to the namespace activation label and to a read of the local signing
   key's Secret by name; the key itself is Images'.
@@ -132,7 +132,7 @@ or it would come as a filed capability request.
 - **Exempting a Pod from a closed gate by its owner reference.** Not offered:
   the closed gate spares the cluster's own controllers by identity, never by
   owner reference, which anyone can forge
-  ([ADR 0067](../../decisions/0067-platform-readiness-manifest-and-evidence.md#decision)).
+  ([ADR 0067](../catalog-engine/decisions/0067-platform-readiness-manifest-and-evidence.md#decision)).
 - **Promoting a constraint without its own evidence.** Not offered: a promotion
   needs a record, zero violations and evidence no older than 14 days for the
   environment it is validated in, and a constraint with no enforcement action is
@@ -141,7 +141,7 @@ or it would come as a filed capability request.
 - **Promoting the application gate to deny before its live proof.** Not offered
   yet: the gate goes to deny only after the gate-open step has run live and
   admitted an application ([ADR 0054](decisions/0054-application-admission-gate-closed-at-foundation.md#decision);
-  [ADR 0067](../../decisions/0067-platform-readiness-manifest-and-evidence.md#decision),
+  [ADR 0067](../catalog-engine/decisions/0067-platform-readiness-manifest-and-evidence.md#decision),
   Promotion stays separate).
 - **Violation messages in a promotion record or in the repository.** Not
   offered: a record keeps the audit timestamp and the violation count only
@@ -181,7 +181,7 @@ or it would come as a filed capability request.
   `kore-policy-templates` and `kore-policy-constraints` components in
   `infra/catalog/components.yaml`. The rerun rule is the catalog engine's: a
   rerun of bootstrap changes nothing, and a first run from an existing profile
-  converges ([ADR 0067](../../decisions/0067-platform-readiness-manifest-and-evidence.md#decision);
+  converges ([ADR 0067](../catalog-engine/decisions/0067-platform-readiness-manifest-and-evidence.md#decision);
   [AGENTS.md](../../../AGENTS.md#safety), Idempotent and resumable). ADR 0067 is
   the catalog engine's by classification; this charter cites it only for the
   gate's closing, the controller exemption and the evidence the gate writes.
@@ -207,9 +207,9 @@ or it would come as a filed capability request.
   [AGENTS.md](../../../AGENTS.md#platform), One owner per resource).
 - **Gate-check only closes.** Re-evaluating the readiness manifest can close the
   gate and record closed evidence; it never opens the gate
-  ([ADR 0067](../../decisions/0067-platform-readiness-manifest-and-evidence.md#decision)).
+  ([ADR 0067](../catalog-engine/decisions/0067-platform-readiness-manifest-and-evidence.md#decision)).
 - **The closed gate exempts the cluster's own controllers by identity, never by
-  owner reference** ([ADR 0067](../../decisions/0067-platform-readiness-manifest-and-evidence.md#decision)).
+  owner reference** ([ADR 0067](../catalog-engine/decisions/0067-platform-readiness-manifest-and-evidence.md#decision)).
 - **New constraints start in dryrun, the gate included.** A constraint leaves
   dryrun only through its own promotion record
   ([ADR 0017](decisions/0017-gatekeeper-policy-families-audit-first.md#decision);

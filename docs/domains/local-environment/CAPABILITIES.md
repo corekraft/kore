@@ -68,7 +68,7 @@ Minikube profile once, by hand.
 - **Products:** Local environment; Images, which publishes into the cluster and
   owns the registry it hosts; Catalog engine, which waits for the API server
   after k3d starts
-  ([ADR 0065](../../decisions/0065-restart-readiness-and-transient-kubectl-retry.md#decision)).
+  ([ADR 0065](../catalog-engine/decisions/0065-restart-readiness-and-transient-kubectl-retry.md#decision)).
 - **Items:** #2052 (open, untriaged): a flag-on run leaves flag-off resources
   behind, and the next `kore local up` breaks on them.
 - **Environments:** none activated; it has no flag.

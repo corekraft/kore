@@ -7,13 +7,13 @@ last-verified: 2026-11-08
 
 # ADR 0065: Restart readiness and transient kubectl retry
 
-Source: [`infra/plans/2-implementation.md`](../../infra/plans/2-implementation.md)
+Source: [`infra/plans/2-implementation.md`](../../../../infra/plans/2-implementation.md)
 
 Refines: [ADR 0035](0035-fail-fast-readiness-diagnosis.md). Failing fast still holds for permanent errors; only a provably transient API-server or webhook outage is waited out, within a bound, and then named.
 
-Implements: the _It just works_ principle in [`AGENTS.md`](../../AGENTS.md): `kore local up` converges on the first run from a stopped profile.
+Implements: the _It just works_ principle in [`AGENTS.md`](../../../../AGENTS.md): `kore local up` converges on the first run from a stopped profile.
 
-> Refined by [ADR 0076](../domains/local-environment/decisions/0076-k3d-replaces-minikube.md): the local environment runs on k3d, not Minikube.
+> Refined by [ADR 0076](../../local-environment/decisions/0076-k3d-replaces-minikube.md): the local environment runs on k3d, not Minikube.
 
 ## Context
 

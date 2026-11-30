@@ -258,7 +258,7 @@ through 11 also converge.
       and readiness checks. The schema requires at least one readiness check;
       StorageClass, ClusterRole, ClusterRoleBinding, and ConfigMap entries are
       proven by existence
-      ([ADR 0016](../../docs/decisions/0016-release-readiness-checks-drive-wait-and-status.md)).
+      ([ADR 0016](../../docs/domains/catalog-engine/decisions/0016-release-readiness-checks-drive-wait-and-status.md)).
 - [x] Implement topological sorting and cycle detection for the release graph.
 - [x] Add a render and validation operation that does not mutate a cluster.
 - [x] Install Gateway API CRDs before Istio resources that consume them.
@@ -296,7 +296,7 @@ through 11 also converge.
 - [x] Install Crossplane and the required composition functions. The
       `kore-crossplane-functions` release installs both Functions after Crossplane
       and before `kore-postgresql-api`, and waits for `Installed` and `Healthy`
-      ([ADR 0023](../../docs/decisions/0023-crossplane-functions-own-release-and-readiness.md)).
+      ([ADR 0023](../../docs/domains/catalog-engine/decisions/0023-crossplane-functions-own-release-and-readiness.md)).
       Live-verified 2026-11-08.
 - [x] Install External Secrets Operator.
 - [x] Install CloudNativePG.
@@ -376,14 +376,14 @@ through 11 also converge.
 ### Note
 
 CRD ownership is decided in
-[ADR 0011: Declare releases, ownership, and versions in the catalog](../../docs/decisions/0011-catalog-owned-releases-and-versions.md).
+[ADR 0011: Declare releases, ownership, and versions in the catalog](../../docs/domains/catalog-engine/decisions/0011-catalog-owned-releases-and-versions.md).
 
 ### Exit Criteria
 
 - [x] Every controller and CRD has exactly one catalog owner.
       _Every CRD a pinned chart renders is declared once, checked by `npm run
 test:upstream-charts`. Since #72
-      ([ADR 0057](../../docs/decisions/0057-runtime-crd-ownership.md)) runtime CRDs are
+      ([ADR 0057](../../docs/domains/catalog-engine/decisions/0057-runtime-crd-ownership.md)) runtime CRDs are
       owned by API group, validate rejects overlapping claims, and `platform status`
       audits the cluster: live, "all 119 CRDs have exactly one catalog owner" (it
       first found seven Gateway API CRDs unowned). It reports, it does not fail
@@ -425,7 +425,7 @@ within <timeout>: <reason>`).
       Gatekeeper/runtime policy is installed yet; image signature enforcement is the
       required bootstrap exception because it closes the image trust boundary.
       _`kore-postgresql-api` and `opa-authorizer` moved to the configuration phase
-      ([ADR 0027](../../docs/decisions/0027-bootstrap-installs-controllers-and-image-trust-only.md)). This was confirmed
+      ([ADR 0027](../../docs/domains/catalog-engine/decisions/0027-bootstrap-installs-controllers-and-image-trust-only.md)). This was confirmed
       in the third fresh-profile live bootstrap._
 
 ## Step 8: Networking, Certificates, and Secrets
@@ -462,7 +462,7 @@ API, cert-manager, SOPS with age, and External Secrets Operator.
 - [x] Define redaction rules so rendered output, dry runs, errors, and CI logs do
       not reveal secret values. `kore platform render` redacts Secret `data` and
       `stringData` and sensitive keys with the journal marker
-      ([ADR 0021](../../docs/decisions/0021-render-redaction-and-portability-rendering.md)).
+      ([ADR 0021](../../docs/domains/catalog-engine/decisions/0021-render-redaction-and-portability-rendering.md)).
 - [x] Add readiness and end-to-end tests for Gateway, TLS, and Secret materialization
       (offline: `gateway-proof.spec.ts`, `secret-materialization.spec.ts`; live:
       `gateway.integration.spec.ts`, 3 of 3 on 2026-11-09).

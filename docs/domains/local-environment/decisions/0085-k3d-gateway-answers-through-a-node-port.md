@@ -9,7 +9,7 @@ last-verified: 2026-11-12
 
 Source: [`infra/plans/9-k3d-local-cluster.md` § Step 4](../../../../infra/plans/9-k3d-local-cluster.md#step-4-remove-the-tunnel)
 
-Refines: [ADR 0016](../../../decisions/0016-release-readiness-checks-drive-wait-and-status.md),
+Refines: [ADR 0016](../../catalog-engine/decisions/0016-release-readiness-checks-drive-wait-and-status.md),
 [ADR 0076](0076-k3d-replaces-minikube.md).
 
 > Proposed refinement by [ADR 0131](0131-k3d-publishes-host-ports-on-the-loopback-address.md): the host port would bind the loopback address, not every interface, and drift would compare the host address.

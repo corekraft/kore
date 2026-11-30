@@ -10,9 +10,9 @@ last-verified: 2026-11-14
 Source: [`docs/vision.md` § The Portal: Backstage and Argo CD Out of the Box](../../../vision.md#the-portal-backstage-and-argo-cd-out-of-the-box)
 
 Refines: [ADR 0002](../../../decisions/0002-tool-responsibility-boundaries.md),
-[ADR 0011](../../../decisions/0011-catalog-owned-releases-and-versions.md),
-[ADR 0016](../../../decisions/0016-release-readiness-checks-drive-wait-and-status.md), and
-[ADR 0027](../../../decisions/0027-bootstrap-installs-controllers-and-image-trust-only.md).
+[ADR 0011](../../catalog-engine/decisions/0011-catalog-owned-releases-and-versions.md),
+[ADR 0016](../../catalog-engine/decisions/0016-release-readiness-checks-drive-wait-and-status.md), and
+[ADR 0027](../../catalog-engine/decisions/0027-bootstrap-installs-controllers-and-image-trust-only.md).
 
 ## Context
 

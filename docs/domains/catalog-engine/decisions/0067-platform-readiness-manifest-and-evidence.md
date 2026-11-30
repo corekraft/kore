@@ -7,9 +7,9 @@ last-verified: 2026-11-16
 
 # ADR 0067: Platform readiness manifest, evidence, and the closing gate
 
-Source: [`infra/plans/2-implementation.md` § Platform Bootstrap Completion Gate](../../infra/plans/2-implementation.md#platform-bootstrap-completion-gate)
+Source: [`infra/plans/2-implementation.md` § Platform Bootstrap Completion Gate](../../../../infra/plans/2-implementation.md#platform-bootstrap-completion-gate)
 
-Refines: [ADR 0054](../domains/policy/decisions/0054-application-admission-gate-closed-at-foundation.md) (the gate), [ADR 0056](0056-platform-image-inventory.md) (inventory as a prerequisite).
+Refines: [ADR 0054](../../policy/decisions/0054-application-admission-gate-closed-at-foundation.md) (the gate), [ADR 0056](../../../decisions/0056-platform-image-inventory.md) (inventory as a prerequisite).
 
 ## Context
 

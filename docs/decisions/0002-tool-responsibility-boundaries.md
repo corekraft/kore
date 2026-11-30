@@ -40,5 +40,5 @@ from.
 
 Infrastructure state stays independent of Helm release state and of controller
 reconciliation. No resource may be rendered by two Helm releases or by both
-Helm and OpenTofu (see [ADR 0011](0011-catalog-owned-releases-and-versions.md)).
+Helm and OpenTofu (see [ADR 0011](../domains/catalog-engine/decisions/0011-catalog-owned-releases-and-versions.md)).
 Adding a capability means choosing exactly one owning tool for it.

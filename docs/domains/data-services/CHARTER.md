@@ -154,7 +154,7 @@ unless it restates a rule cited beside it.
   ([ADR 0139](decisions/0139-each-database-gets-a-tls-route-in-its-own-namespace-for-postgres-17-and-18-behind-database-routes.md),
   proposed).
 - **Catalog engine** owns the Crossplane Functions release and its readiness
-  ([ADR 0023](../../decisions/0023-crossplane-functions-own-release-and-readiness.md#decision),
+  ([ADR 0023](../catalog-engine/decisions/0023-crossplane-functions-own-release-and-readiness.md#decision),
   accepted). The functions run this domain's composition.
 - **Operator portal and GitOps** runs the Argo CD that syncs the API's
   configuration-phase release by digest
