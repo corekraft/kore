@@ -94,3 +94,51 @@ describe("a read-only role's heredoc hides no write unless it is an allowed sess
     ).toMatchObject({ action: "block", rule: "role-read-only" });
   });
 });
+
+const BRIEF = "node skills/bin/harness.mjs decision post brief";
+const VERDICT =
+  "node skills/bin/harness.mjs decision post verdict --issue 12 --outside-product";
+const MARKDOWN =
+  "### Question\n- [ ] Which path?\nThe brief cites `src/a.ts:3` and $(not run)\nEOF";
+
+describe("a decision-brief role's decision post heredoc is data, not shell", () => {
+  it("lets a researcher post a brief whose body holds markdown and backticks", () => {
+    expect(bash("researcher", `${BRIEF} <<'EOF'\n${MARKDOWN}`)).toBeNull();
+  });
+
+  it("lets a challenger post a verdict with plain word arguments", () => {
+    expect(bash("challenger", `${VERDICT} <<'EOF'\n${MARKDOWN}`)).toBeNull();
+  });
+
+  it("refuses the same brief from a reader, which is given no decision post", () => {
+    expect(bash("reader", `${BRIEF} <<'EOF'\n${MARKDOWN}`)).toMatchObject({
+      action: "block",
+      rule: "role-read-only",
+    });
+  });
+
+  it("refuses a researcher's write on the line after the brief's terminator", () => {
+    expect(
+      bash("researcher", `${BRIEF} <<'EOF'\n${MARKDOWN}\ntouch x`),
+    ).toMatchObject({ action: "block", rule: "role-read-only" });
+  });
+
+  it("refuses a researcher's write chained after the brief's terminator", () => {
+    expect(
+      bash("researcher", `${BRIEF} <<'EOF'\n${MARKDOWN}\n; touch x`),
+    ).toMatchObject({ action: "block", rule: "role-read-only" });
+  });
+
+  it("refuses a substitution in an unquoted brief body, which the shell would run", () => {
+    expect(bash("researcher", `${BRIEF} <<EOF\n$(id)\nEOF`)).toMatchObject(
+      SUBSTITUTION,
+    );
+  });
+
+  it("refuses a brief with a quoted argument, which is not the plain shape", () => {
+    expect(bash("researcher", `${BRIEF} "a b" <<'EOF'\nx\nEOF`)).toMatchObject({
+      action: "block",
+      rule: "role-read-only",
+    });
+  });
+});

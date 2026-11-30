@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md
+// ADR: 0132
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { featureEnabled } from "../config/index.js";
 import {

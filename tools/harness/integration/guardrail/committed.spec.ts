@@ -98,7 +98,13 @@ describe("the committed inventory", () => {
       // New in plan 16, Step 4 (#1776): audit until a person activates them.
       "bare-agent-start-hc",
       "bare-glob",
+      // New in plan 18 (#2211, ADR 0195): audit until a person activates it.
+      "evidence-status",
       "flag-activation",
+      // New in plan 18 (#2228, Flow limits): a report rule in audit until a person activates it.
+      "flow-limits",
+      // New in plan 18 Step 3 (#2200, #2455): a report rule in audit until a person activates it.
+      "graph-check-whole",
       "idea-issue-body",
       "idea-issue-close",
       "idea-outcome",

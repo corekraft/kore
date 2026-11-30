@@ -62,6 +62,15 @@ describe("checkedLines", () => {
     expect(checkedLines(ADR, "")(4)).toBe(false);
   });
 
+  it("skips every line of a superseded ADR in a domain's decisions folder", () => {
+    vi.mocked(frontmatter).mockReturnValue({
+      keys: new Map([["status", { value: "superseded", line: 2 }]]),
+      errors: [],
+    });
+    const domain = "docs/domains/identity/decisions/0150-sessions.md";
+    expect(checkedLines(domain, "")(4)).toBe(false);
+  });
+
   it("checks an accepted ADR", () => {
     vi.mocked(frontmatter).mockReturnValue({
       keys: new Map([["status", { value: "accepted", line: 2 }]]),

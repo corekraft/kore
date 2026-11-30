@@ -26,12 +26,17 @@ import {
 import { acquire } from "./poll-lock.js";
 import { isTimestamp } from "./schema.js";
 import { readyEvents } from "./github-poll-ready.js";
+import { readPollCursor, writePollCursor } from "./poll-cursor.js";
 import { pollGithub } from "./github-poll.js";
 
 // Factories, not automocks: an automock loads the real module, which the budget charges to each test.
 vi.mock("./poll-lock.js", () => ({ acquire: vi.fn() }));
 vi.mock("./schema.js", () => ({ isTimestamp: vi.fn() }));
 vi.mock("./github-poll-ready.js", () => ({ readyEvents: vi.fn() }));
+vi.mock("./poll-cursor.js", () => ({
+  readPollCursor: vi.fn(),
+  writePollCursor: vi.fn(),
+}));
 
 const REPO = "corekraft/kore";
 
@@ -63,7 +68,9 @@ const eventReads = (runner: ReturnType<typeof fakeRunner>) =>
 beforeEach(() => {
   vi.mocked(isTimestamp).mockReturnValue(true);
   vi.mocked(acquire).mockResolvedValue(heldLock());
-  vi.mocked(readyEvents).mockResolvedValue([]);
+  vi.mocked(readyEvents).mockResolvedValue({ events: [] });
+  vi.mocked(readPollCursor).mockResolvedValue({});
+  vi.mocked(writePollCursor).mockResolvedValue();
 });
 
 describe("pollGithub: the lock", () => {
@@ -196,7 +203,7 @@ describe("pollGithub: what it records from label events", () => {
 describe("pollGithub: the issue.ready events it records", () => {
   it("merges the ready issues' events with the others, in time order", async () => {
     const { fake, poll } = setup({ issues: [ISSUE] });
-    vi.mocked(readyEvents).mockResolvedValue([READY]);
+    vi.mocked(readyEvents).mockResolvedValue({ events: [READY] });
     await poll();
     expect(fake.record.mock.calls).toEqual([
       ISSUE_CALLS[0],
@@ -207,7 +214,7 @@ describe("pollGithub: the issue.ready events it records", () => {
 
   it("records nothing again for a readiness the ledger already holds", async () => {
     const { fake, poll } = setup({});
-    vi.mocked(readyEvents).mockResolvedValue([READY]);
+    vi.mocked(readyEvents).mockResolvedValue({ events: [READY] });
     fake.list.mockResolvedValue({
       events: [known(READY.id ?? "", READY.occurredAt)],
       skipped: 0,

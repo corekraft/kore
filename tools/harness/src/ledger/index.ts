@@ -1,11 +1,25 @@
 export { pollGithub, type GithubPollResult } from "./github-poll.js";
 export { APPROVED_MARKER, REFUSED_MARKER } from "./github-owner-actions.js";
 export { pollSignals } from "./github-signals.js";
+export { pollBudget, type PollBudget } from "./github-gh.js";
+export {
+  json as ghJson,
+  list as ghList,
+  pagesUpTo as ghPagesUpTo,
+} from "./github-gh.js";
+export { BudgetSpent, underReserve } from "./github-rate.js";
+export { pollEvery, type PollLoop, type PollStep } from "./poll-loop.js";
+export { readSharedPollStamp, writePollStamp } from "./poll-stamp.js";
 export { followTerminals, type FollowEnd } from "./terminal-follow.js";
 export { lastReadings, planTerminals } from "./terminal-watch.js";
 export { hasOpenBackground } from "./background.js";
 export { hasOpenQuestion } from "./open-question.js";
-export { classifyDecisionReply, type DecisionReply } from "./decision-reply.js";
+export {
+  OWNER_ITEMS_ISSUE,
+  classifyDecisionReply,
+  isTaggedComment,
+  type DecisionReply,
+} from "./decision-reply.js";
 export {
   firstIdeaStateChange,
   ideaStates,

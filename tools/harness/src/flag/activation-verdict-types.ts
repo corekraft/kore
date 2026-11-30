@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0174-the-platform-turns-an-app-flag-on-from-evidence-it-collected-itself.md
+// ADR: 0174
 // The inputs, output and platform defaults of an activation window's verdict (activation-verdict.ts decides it).
 
 /** Where a series came from. An app's own series are never evidence. */

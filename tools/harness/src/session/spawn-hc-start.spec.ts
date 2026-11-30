@@ -39,6 +39,8 @@ const EXEC_ARGV = [
   "claude-sonnet-5-5",
   "--effort",
   "high",
+  "--name",
+  "image-trust-reader",
   OPERAND,
 ];
 

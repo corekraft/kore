@@ -13,6 +13,7 @@ export type {
   TerminalError,
   TerminalErrorKind,
   TerminalEvent,
+  TerminalNotice,
   Terminals,
   Waited,
   WaitTarget,

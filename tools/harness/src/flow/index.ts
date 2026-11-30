@@ -31,6 +31,12 @@ export type {
   HostPressure,
 } from "./host-pressure.js";
 export {
+  hookCpu,
+  type HookCpu,
+  type HookCpuRow,
+  type HookRun,
+} from "./hook-cpu.js";
+export {
   ownerDecisionWaits,
   type OwnerDecisionWait,
 } from "./owner-decision-wait.js";
@@ -64,20 +70,34 @@ export {
 } from "./proof-activation.js";
 export {
   constraintOf,
+  constraintWindowOf,
   type Constraint,
   type ConstraintInput,
   type WaitName,
   type WaitRow,
 } from "./constraint.js";
 export {
+  prWaitOf,
+  type HoursPercentiles,
+  type OpenFigures,
+  type OpenPull,
+  type PrWait,
+  type PrWaitPull,
+} from "./pr-wait.js";
+export type { ConstraintShares } from "./constraint-shares.js";
+export {
   flowLimitsOf,
   type FlagFacts,
   type FlowLimits,
   type Figure,
+  type GroupFigure,
   type LaneFigure,
   type LimitsInput,
   type PullRequestFacts,
   type ReviewFact,
+  type ShapeStage,
+  type StageFigure,
+  type WipGroups,
 } from "./flow-limits.js";
 export type { Span } from "./intervals.js";
 export type { Wip } from "./wip.js";
@@ -97,6 +117,7 @@ export {
   type RungCount,
   type RungHistory,
 } from "./ladder-climbs.js";
+export type { FirstLive } from "./ladder-first-live.js";
 export {
   ladderReport,
   type ItemFacts,
@@ -105,5 +126,12 @@ export {
   type LadderProblem,
   type LadderReport,
   type LadderRole,
+  type Reopen,
   type Revert,
 } from "./ladder-report.js";
+export {
+  revertedChanges,
+  type MainCommit,
+  type MergedPull,
+  type RevertedChange,
+} from "./reverted-changes.js";

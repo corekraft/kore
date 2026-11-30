@@ -5,7 +5,7 @@ import { promisify } from "node:util";
 import { test } from "vitest";
 import { findRoot } from "../../src/config/index.js";
 
-// Docs: docs/decisions/0166-an-app-is-a-service-with-a-two-file-record-in-kore-and-its-source-in-its-own-repository.md
+// ADR: 0166
 
 // The records Application and the ApplicationSet's CreateNamespace, rendered
 // with serviceRecords off and on (ADR 0166). No cluster: helm template only.

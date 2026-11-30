@@ -332,7 +332,7 @@ Decided in [ADR 0006: Use Istio ambient as the Gateway API implementation](../..
 
 ### Secrets
 
-Decided in [ADR 0009: Deliver secrets through External Secrets from encrypted sources](../../docs/decisions/0009-encrypted-secrets-through-external-secrets.md).
+Decided in [ADR 0009: Deliver secrets through External Secrets from encrypted sources](../../docs/domains/secrets/decisions/0009-encrypted-secrets-through-external-secrets.md).
 
 ### Storage and Retention
 

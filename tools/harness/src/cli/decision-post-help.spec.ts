@@ -1,0 +1,79 @@
+import { describe, expect, it } from "vitest";
+import { postHelp } from "./decision-post-help.js";
+
+// The post help record is data. These tests pin what it must say: that the sender and the model come
+// from the spawn environment and not the text, its operand, its exits, and that the ledger is append-only.
+
+describe("the decision post help record", () => {
+  it("states its purpose, when and whenNot as text", () => {
+    expect(postHelp.purpose.trim()).not.toBe("");
+    expect(postHelp.when.trim()).not.toBe("");
+    expect(postHelp.whenNot.trim()).not.toBe("");
+  });
+
+  it("says the sender line and the model come from the spawn environment, never the text", () => {
+    expect(postHelp.purpose).toContain("KORE_ROLE");
+    expect(postHelp.purpose).toContain("KORE_AGENT");
+    expect(postHelp.purpose).toContain("KORE_MODEL");
+    expect(postHelp.purpose).toMatch(/never from the text/);
+  });
+
+  it("names its one operand, brief, and says any other is refused", () => {
+    expect(postHelp.operand).toContain("brief");
+    expect(postHelp.operand).toMatch(/refused/);
+  });
+
+  it("gives examples that start with harness decision post and say what they show", () => {
+    expect(postHelp.examples.length).toBeGreaterThan(0);
+    for (const example of postHelp.examples) {
+      expect(example.command.startsWith("harness decision post ")).toBe(true);
+      expect(example.shows.trim()).not.toBe("");
+    }
+  });
+
+  it("lists exit 0 and exit 2 for the operand, each code once, with a meaning", () => {
+    const codes = postHelp.exits.map((exit) => exit.code);
+    expect(codes).toContain(0);
+    expect(codes).toContain(2);
+    expect(new Set(codes).size).toBe(codes.length);
+    for (const exit of postHelp.exits) {
+      expect(exit.meaning.trim()).not.toBe("");
+    }
+  });
+
+  it("says the route check and its resume run only with decision-two-way-check on, and that off the verdict posts as on main", () => {
+    expect(postHelp.purpose).toContain(
+      "With decision-two-way-check on, a verdict then has its brief's route checked",
+    );
+    expect(postHelp.purpose).toContain(
+      "With decision-two-way-check off, which is the default, a verdict is posted and recorded as it is on main: no route is checked and nothing is resumed.",
+    );
+    expect(postHelp.effects.detail).toContain(
+      "with decision-two-way-check on, it also appends one decision.route-checked event",
+    );
+  });
+
+  it("shows a verdict's --json object with reused when decision-two-way-check is on, and main's object when it is off", () => {
+    const verdictJson = postHelp.examples.find(
+      (example) =>
+        example.command.includes("verdict") &&
+        example.command.includes("--json"),
+    );
+    expect(verdictJson?.shows).toContain('"reused":true');
+    expect(verdictJson?.shows).toContain(
+      'with decision-two-way-check off it is {"number":2600,"url":"<URL>"}',
+    );
+  });
+
+  it("says it mutates GitHub and the ledger, and that the ledger is append-only", () => {
+    expect(postHelp.effects.kind).toBe("mutates");
+    expect(postHelp.effects.detail).toContain("shape:decision");
+    expect(postHelp.effects.detail).toContain("append-only");
+  });
+
+  it("names related commands as decision commands", () => {
+    for (const related of postHelp.seeAlso) {
+      expect(related.startsWith("decision ")).toBe(true);
+    }
+  });
+});

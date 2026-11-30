@@ -15,6 +15,25 @@ export {
 // The secret-path pattern: the decision router reuses it as a guard library entry (ADR 0120, ADR 0091).
 export { SECRET_PATH } from "./guard-secrets.js";
 export { HC_AUDIT, HC_LAUNCH_AUDIT } from "./guard-corpus-hc.js";
+export {
+  EVIDENCE_STATUS_ALLOWED,
+  EVIDENCE_STATUS_AUDIT,
+} from "./guard-corpus-evidence.js";
+// The resident hook server (#2354): the bundle serves it with --serve-hooks, and answers each request through these.
+export { answerRequest, type Answer, type Serving } from "./serve-answer.js";
+export { serveHooks } from "./serve-hooks.js";
+export { serveIo } from "./serve-io.js";
+// The hook-times file a hook run writes while hook-server is on, and `flow hooks` reads (#2354).
+export {
+  HOOK_TIMES_FILE,
+  parseHookTimes,
+  type HookTime,
+} from "./hook-time-file.js";
+export {
+  SERVE_FLAG,
+  type HookOutput,
+  type HookRequest,
+} from "./serve-protocol.js";
 import { feedback } from "./feedback.js";
 import { guard } from "./guard.js";
 import { hookCommand } from "./io.js";

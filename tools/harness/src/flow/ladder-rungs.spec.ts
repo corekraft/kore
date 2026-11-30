@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   capabilityRung,
+  firstLiveAt,
   type CapabilityFacts,
   type LadderItem,
 } from "./ladder-rungs.js";
@@ -211,5 +212,40 @@ describe("capabilityRung: the as-of time is the cutoff", () => {
     expect(capabilityRung(facts({ items: [decision(AS_OF)] }), AS_OF)).toBe(
       "decided",
     );
+  });
+});
+
+describe("firstLiveAt: the first moment a capability is live", () => {
+  it("is undefined while no flag has been activated on kore-vps", () => {
+    expect(firstLiveAt(facts())).toBeUndefined();
+  });
+
+  it("is the time of the flag's activation on kore-vps", () => {
+    expect(
+      firstLiveAt(
+        facts({ activations: [{ environment: "kore-vps", at: at(12) }] }),
+      ),
+    ).toEqual(at(12));
+  });
+
+  it("is the earliest kore-vps activation, whatever order the records come in", () => {
+    expect(
+      firstLiveAt(
+        facts({
+          activations: [
+            { environment: "kore-vps", at: at(15) },
+            { environment: "kore-vps", at: at(12) },
+          ],
+        }),
+      ),
+    ).toEqual(at(12));
+  });
+
+  it("ignores a local activation, which never makes a capability live", () => {
+    expect(
+      firstLiveAt(
+        facts({ activations: [{ environment: "local", at: at(3) }] }),
+      ),
+    ).toBeUndefined();
   });
 });

@@ -9,7 +9,7 @@ last-verified: 2026-11-25
 
 Source: [`infra/plans/2-implementation.md` § Step 9](../../infra/plans/2-implementation.md#step-9-workload-identity-application-image-trust-and-policy)
 
-Refines: [ADR 0165](0165-a-suborg-is-the-namespace-quota-and-trust-boundary-of-its-services.md) (one separate ClusterImagePolicy for application images) and [ADR 0166](0166-an-app-is-a-service-with-a-two-file-record-in-kore-and-its-source-in-its-own-repository.md) (admission binds an image to its record through the signature's source repository).
+Refines: [ADR 0165](../domains/suborgs/decisions/0165-a-suborg-is-the-namespace-quota-and-trust-boundary-of-its-services.md) (one separate ClusterImagePolicy for application images) and [ADR 0166](0166-an-app-is-a-service-with-a-two-file-record-in-kore-and-its-source-in-its-own-repository.md) (admission binds an image to its record through the signature's source repository).
 
 ## Context
 

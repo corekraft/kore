@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import type { CliDeps } from "../runtime/index.js";
-import { buildBrief } from "./brief.js";
+import { buildBrief, type ProductBrief } from "./brief.js";
 import { hcMessage } from "./backend.js";
 import {
   isHeld,
@@ -16,13 +16,16 @@ import {
   recordLaunch,
 } from "./spawn-record.js";
 
-/** The exec wrapper's argv: the main checkout's bundle, the role, its model and effort, and what follows: the brief, or --hold. */
+/** The exec wrapper's argv: the main checkout's bundle, the role, the session name, its model and effort, and what follows: the brief, or --hold. */
 function execArgv(
   bundle: string,
   launch: readonly string[],
-  role: string,
-  model: string,
-  effort: string,
+  values: {
+    readonly role: string;
+    readonly name: string;
+    readonly model: string;
+    readonly effort: string;
+  },
 ): string[] {
   return [
     "node",
@@ -30,11 +33,13 @@ function execArgv(
     "session",
     "exec",
     "--role",
-    role,
+    values.role,
     "--model",
-    model,
+    values.model,
     "--effort",
-    effort,
+    values.effort,
+    "--name",
+    values.name,
     ...launch,
   ];
 }
@@ -89,13 +94,7 @@ function runWrapper(
   const { requested, parent, terminals, reserved, group } = admitted;
   const { values } = requested;
   return terminals.run({
-    argv: execArgv(
-      join(main, "skills", "bin", "harness.mjs"),
-      launch,
-      values.role,
-      values.model,
-      values.effort,
-    ),
+    argv: execArgv(join(main, "skills", "bin", "harness.mjs"), launch, values),
     name: values.name,
     cwd: reserved.cwd,
     labels: {
@@ -112,11 +111,13 @@ function runWrapper(
 /**
  * Starts an admitted session: writes its starting record first, runs the exec wrapper as one hc run under the parent,
  * then settles the record with the terminal and records the launch. A run hc refuses closes the record as blocked.
- * A checked role's pane is verified and sent its brief before the launch is recorded.
+ * A checked role's pane is verified and sent its brief before the launch is recorded. `product` is the product
+ * documents an on-demand role's brief names, when its item carries a product (plan 18 Step 6, #2352).
  */
 export async function startSession(
   deps: CliDeps,
   admitted: Admitted,
+  product?: ProductBrief,
 ): Promise<{ terminal: string; verified?: string } | { error: string }> {
   const { requested, reserved, group } = admitted;
   const { values } = requested;
@@ -133,6 +134,7 @@ export async function startSession(
     name: values.name,
     role: values.role,
     ...(group === undefined ? {} : { group }),
+    ...(product === undefined ? {} : { product }),
   });
   const launch = await launchArgs(deps.fs, main, values, brief);
   const started = await runWrapper(admitted, main, launch);

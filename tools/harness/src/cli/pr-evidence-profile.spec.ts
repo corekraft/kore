@@ -8,6 +8,10 @@ import {
   writeEvidenceFor,
 } from "./pr-evidence-command.js";
 import { prNumber, repoOf } from "./judge-shared.js";
+import {
+  recordedOutcomeReader,
+  type RecordedOutcome,
+} from "../outcome/index.js";
 
 vi.mock("../evidence/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../evidence/index.js")>()),
@@ -34,9 +38,22 @@ vi.mock("./judge-shared.js", async (importOriginal) => ({
   prNumber: vi.fn(),
   repoOf: vi.fn(),
 }));
+vi.mock("../outcome/index.js", () => ({ recordedOutcomeReader: vi.fn() }));
 
 const HEAD = "0123456789abcdef0123456789abcdef01234567";
 const MERMAID = "graph TD\n  A --> B\n";
+const OUTCOME: RecordedOutcome = {
+  idea: "0004",
+  path: "docs/ideas/0004-roll-back-in-order.md",
+  result: "confirmed",
+  kind: "verification",
+  source: "live-run",
+  flag: "gateway-rollback-order",
+  environment: "kore-vps",
+  evidence: "https://github.com/corekraft/kore/issues/2199#issuecomment-1",
+  recorded: "2026-11-29",
+  summary: "Live phase 4 rollback converged on kore-vps.",
+};
 const PROFILE = {
   name: "code",
   from: "shape:impl",
@@ -165,5 +182,27 @@ describe("pr evidence prints the profile the section was written under", () => {
     expect(JSON.parse(line)).toMatchObject({
       profile: { name: "decision", from: "shape:decision" },
     });
+  });
+});
+
+describe("pr evidence reads a live proof's outcome through the outcome domain, for the idea the PR names", () => {
+  it("gives the writer the outcome reader over the root's ideas, which reads the idea the PR names", async () => {
+    vi.mocked(writeEvidence).mockResolvedValue({
+      head: HEAD,
+      runs: [],
+      profile: PROFILE,
+    });
+    const read = vi.fn(() => Promise.resolve(OUTCOME));
+    vi.mocked(recordedOutcomeReader).mockReturnValue(read);
+    const { context } = fixture(["npm test"]);
+    await prEvidenceRun(context);
+    expect(recordedOutcomeReader).toHaveBeenCalledWith(
+      context.deps.fs,
+      context.deps.clock,
+      "/repo",
+    );
+    const input = vi.mocked(writeEvidence).mock.calls[0]?.[1];
+    expect(await input?.recordedOutcome?.("4")).toBe(OUTCOME);
+    expect(read).toHaveBeenCalledWith("4");
   });
 });

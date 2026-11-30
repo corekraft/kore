@@ -21,6 +21,7 @@ const opener = vi.hoisted(() => ({
 vi.mock("./registry.js", () => ({ SessionRegistry: opener }));
 vi.mock("./names.js");
 vi.mock("./backend.js");
+vi.mock("./wait-hc.js");
 vi.mock("./output.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./output.js")>()),
   fail: vi.fn(),
@@ -42,6 +43,9 @@ let deps: FakeDeps;
 let registry: FakeRegistry;
 
 beforeEach(() => {
+  // Each test starts from fresh mocks here, not from the runner's config, so a
+  // refused name or a stub left by one test cannot reach the next one.
+  vi.resetAllMocks();
   deps = fakeDeps();
   registry = fakeRegistry();
   registry.read.mockResolvedValue(RECORD);

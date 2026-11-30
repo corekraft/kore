@@ -242,8 +242,13 @@ describe("adr supersede through the command table", () => {
 });
 
 describe("the adr command table", () => {
-  it("registers new and supersede, each declaring the flags it reads", () => {
-    expect(Object.keys(adrCommands)).toEqual(["new", "supersede"]);
+  it("registers new, supersede, show and move, each declaring the flags it reads", () => {
+    expect(Object.keys(adrCommands)).toEqual([
+      "new",
+      "supersede",
+      "show",
+      "move",
+    ]);
     expect(command("new").options).toEqual({
       title: "string",
       summary: "string",
@@ -256,6 +261,10 @@ describe("the adr command table", () => {
       old: "string",
       new: "string",
       "dry-run": "boolean",
+    });
+    expect(command("move").options).toEqual({
+      "dry-run": "boolean",
+      main: "string",
     });
   });
 });

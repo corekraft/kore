@@ -10,7 +10,7 @@ import {
 } from "../../src/config/index.js";
 import type { Repository } from "../../src/config/index.js";
 
-// Docs: docs/decisions/0165-a-suborg-is-the-namespace-quota-and-trust-boundary-of-its-services.md (image admission)
+// ADR: 0165 (image admission)
 // Issue 1556: application images in suborg namespaces are admitted only when the platform
 // workflow signed them from their record's repository, in enforce. It has its own flag,
 // which needs suborg-tenancy (the enrolled suborg namespaces), so the flag stays dark until

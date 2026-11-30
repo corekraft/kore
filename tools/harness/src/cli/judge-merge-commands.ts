@@ -265,14 +265,17 @@ async function runSendBack(context: CommandContext): Promise<number> {
   }
 }
 
+/** The one land: `judge merge`. `queue merge` lands each pull request through this same command. */
+export const mergeCommand: Command = {
+  summary: "squash-merge a PR's verified head, if the precheck passes",
+  operand: "pr",
+  options: { reviewer: "string" },
+  help: mergeHelp,
+  run: runMerge,
+};
+
 export const mergeCommands: Record<string, Command> = {
-  merge: {
-    summary: "squash-merge a PR's verified head, if the precheck passes",
-    operand: "pr",
-    options: { reviewer: "string" },
-    help: mergeHelp,
-    run: runMerge,
-  },
+  merge: mergeCommand,
   "send-back": {
     summary:
       "post the reason on a PR for its writer and record a send-back event",

@@ -7,7 +7,7 @@ import { promisify } from "node:util";
 import { afterEach, test } from "vitest";
 import { findRoot } from "../../src/config/index.js";
 
-// Docs: docs/decisions/0059-identity-policy-evidence.md
+// ADR: 0059
 // OPA loads the chart bundle with `--bundle /bundle` and exits on a bundle it
 // cannot load, so the authorizer pod never becomes ready and the Istio
 // provider (failOpen: false) denies the protected route. `opa eval` uses the

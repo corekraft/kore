@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0157-a-name-under-another-domain-is-served-after-an-http-01-proof-and-certificates-come-from-acme.md
+// ADR: 0157
 import { expect, test, vi, beforeEach } from "vitest";
 import { readdir, readFile } from "node:fs/promises";
 import {

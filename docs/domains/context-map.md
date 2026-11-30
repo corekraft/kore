@@ -142,6 +142,36 @@ A change to the layout is a change to this contract and to both scripts at once.
   script first and then by each domain researcher. Specs and plan rollups get
   no label.
 
+## Exempt from the product label
+
+The product label check (`harness products check`, #2284) does not report the
+open containers that span products. A container carries no single
+`product-<slug>` label, and the check recognises one in one of three ways:
+
+- A **spec** carries the `spec` label.
+- A **concept** rollup carries the `concept` label.
+- Any other container has neither a label nor a body marker, so the table below
+  names it, with its kind and why. The check never guesses from a title or a
+  body. A row whose issue is no longer open is itself a finding, so remove the
+  row when its issue closes, or when it gains its `concept` label.
+
+The kinds are `grilling-source` (filed for a grilling session), `delivery-rollup`
+(a ticket that lists gaps across products) and `concept` (a concept rollup that
+lacks its label).
+
+<!-- exempt:begin -->
+
+| Issue | Kind            | Reason                                                                                                                                                          |
+| ----- | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| #1122 | grilling-source | Filed for a grilling session: its body opens "Filed by the main session at the owner's request, for a grilling session"; it spans products and specs specify it |
+| #1146 | grilling-source | Filed for a grilling session, as #1122: spans products and specs specify it                                                                                     |
+| #1171 | grilling-source | Filed for a grilling session, as #1122: spans products and specs specify it                                                                                     |
+| #1221 | grilling-source | Filed for a grilling session, as #1122: spans products and specs specify it                                                                                     |
+| #1404 | delivery-rollup | Delivery rollup of three gaps across Names and certificates, Host and node, and Images; no body marker                                                          |
+| #1483 | concept         | Platform v1 concept 5; lacks the concept label, so it is listed here until #2285 adds the label                                                                 |
+
+<!-- exempt:end -->
+
 ## Domain products
 
 The 16 domains the owner settled. Each has one lane. Capabilities in short come
@@ -502,6 +532,27 @@ request brings its shared terms here (#2314). The shared terms today:
   ([glossary](../../GLOSSARY.md#work-graph)).
 - **App model:** service, suborg, suborg namespace, app record, grant
   ([glossary](../../GLOSSARY.md#app-model)).
+- **Change safety:** capacity budget and maintenance window, defined below
+  under [Change safety](#change-safety), not in the root glossary.
+
+### Change safety
+
+The two terms the suborgs and platform-releases charters use with the same
+meaning. Their accepted definitions were the root glossary's Change safety
+section; this map now holds them, and the root glossary no longer does (#2433).
+
+**Capacity budget**:
+What one cluster may commit to apps: what the node can allocate, less what the
+platform's own pods request. The suborg quotas together may use only a fixed
+share of it, so a rollout has headroom. An app that does not fit is refused
+before it is delivered.
+_Avoid_: Quota (a quota enforces one suborg's share of the budget, it is not the
+budget), limit
+
+**Maintenance window**:
+The announced time in which the one outage a host needs, a kernel reboot, is
+allowed to happen. Everything else about maintenance leaves apps up.
+_Avoid_: Downtime, outage window
 
 ## Terms with two meanings
 
@@ -516,7 +567,9 @@ these is a recommended merge.
 - **Soak:** the time a release stays active before a contract step may follow
   (Platform releases, _soak_); the time a flag stays on everywhere before it
   may retire (Evidence and activation, _flag soak_); the time a rollout must
-  hold its criteria (App flags and App release pipeline, _soak window_).
+  hold its criteria (App flags, _soak window_); the time a last-used release
+  must have run before a contract release (Database change safety, _soak
+  window_).
 - **Rollout:** how an app flag is exposed, with its criteria (App flags,
   _rollout_); a run that brings an environment to a release (Platform releases,
   _rollout run_).
@@ -536,6 +589,29 @@ these is a recommended merge.
 - **Candidate:** an image digest built and signed but not yet deployed
   (Images and App release pipeline); the ruleset that audit rules sync into
   before promotion (Factory delivery loop, ADR 0090).
+- **Flag:** a command-line option such as `--json` (Kore CLI, _command-line
+  flag_); a feature, environment or harness flag everywhere else
+  ([shared terms](#shared-terms)).
+- **Lock:** the environment lock a mutation holds (Kore CLI, _environment
+  lock_); a file of pinned versions or digests (Platform releases, _chart
+  lock_, _main chart lock_, _release chart lock_; Images, _release lock_).
+- **Enrollment:** putting a namespace or pod in the ambient mesh with its label
+  (Mesh and network security, _mesh enrollment_); Images' inclusion label for
+  Policy Controller image admission (ADR 0056), which is not mesh enrollment.
+- **Freshness:** whether old proof still fits a candidate (Evidence and
+  activation, _evidence freshness_); a backup's last-success record (Data
+  protection and recovery, _freshness record_).
+- **Identity:** a workload's SPIFFE identity on a mutual TLS connection (Mesh
+  and network security, _peer identity_); an age key that decrypts only the
+  canary database's backups (Data protection and recovery, _drill-only
+  identity_).
+- **Manifest:** the record beside an export or a backup (Data protection and
+  recovery, _manifest_); the flag manifest (shared) and an app's `flags.yaml`
+  (App flags, _app flags manifest_); and a rendered Kubernetes manifest.
+- **Host:** the machine the platform runs on: the rented server (Host and node,
+  _host_, _host playbook_), and the developer's machine in Local environment
+  (_host lease_, _host port mapping_); against a served hostname, the name a
+  service is reached at (Name serving, _default host_, _hostname owner_).
 
 ## What reaches the owner from this map
 

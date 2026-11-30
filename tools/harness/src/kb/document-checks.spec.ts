@@ -131,6 +131,17 @@ test("an ADR needs a date, and an ADR's date must be YYYY-MM-DD", () => {
   ]);
 });
 
+test("a domain's ADR is checked as an ADR, so it needs a date", () => {
+  const domain = "docs/domains/identity/decisions/0001-a.md";
+  const missing = new Map(ADR_KEYS);
+  missing.delete("date");
+  vi.mocked(frontmatter).mockReturnValue({ keys: missing, errors: [] });
+  checkFrontmatter(domain, "x", exists);
+  expect(vi.mocked(finding).mock.calls).toEqual([
+    [domain, 1, "frontmatter date is missing", "add a date: line"],
+  ]);
+});
+
 test("a superseded ADR needs superseded-by, and it must name an ADR that exists", () => {
   const keys = new Map(ADR_KEYS);
   keys.set("status", { value: "superseded", line: 2 });

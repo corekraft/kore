@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import type { CliDeps } from "../runtime/index.js";
+import { definitionPath } from "./role-source.js";
 
 /** One role's definition as claude's --agents takes it: the frontmatter's fields and the body as the prompt. */
 export interface AgentEntry {
@@ -82,7 +83,7 @@ export async function readRoleAgent(
       message: `${role} is not a role name: session exec reads the role's definition from .claude/agents/<role>.md, so a role is lowercase letters, digits and hyphens. Rerun with a defined role. Nothing was started.\n`,
     };
   }
-  const path = join(main, ".claude", "agents", `${role}.md`);
+  const path = join(main, definitionPath(role));
   let markdown: string;
   try {
     markdown = await deps.fs.readFile(path);

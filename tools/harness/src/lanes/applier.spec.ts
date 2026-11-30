@@ -65,8 +65,18 @@ describe("the bd arguments of each write", () => {
     expect(bdArgs(BLOCKS)).toEqual(["dep", "add", "kore-12", "kore-11"]);
   });
 
-  it("closes an item with its reason", () => {
-    expect(bdArgs(CLOSE)).toEqual(["close", "kore-7", "--reason=why"]);
+  it("closes an item with its reason and --force, so bd closes it even while its mirror still has open blockers", () => {
+    expect(bdArgs(CLOSE)).toEqual([
+      "close",
+      "kore-7",
+      "--reason=why",
+      "--force",
+    ]);
+  });
+
+  it("never passes --force to a create or a blocks edge, so only a close can override bd's blockers", () => {
+    expect(bdArgs(CREATE)).not.toContain("--force");
+    expect(bdArgs(BLOCKS)).not.toContain("--force");
   });
 
   it("throws a plain Error, not a LanesError, for a write it does not know, since that is a bug to propagate", () => {
@@ -122,10 +132,57 @@ describe("applying the writes through the runner", () => {
     expect(describeWrite).toHaveBeenCalledWith(BLOCKS);
   });
 
+  it("applies a close of an item whose bd mirror still has an open blocker, since GitHub closed it, instead of stopping", async () => {
+    // bd refuses a plain close of a blocked item and accepts the same close with --force.
+    const run = vi.fn<Runner["run"]>((_command, args) => {
+      const blockedRefusal =
+        args.includes("close") && !args.includes("--force");
+      return Promise.resolve(
+        blockedRefusal
+          ? { stdout: "", stderr: "cannot close blocked issue", code: 1 }
+          : { stdout: "", stderr: "", code: 0 },
+      );
+    });
+    const applied: BdWrite[] = [];
+    await applyWrites({ run }, "/repo", DB, [CLOSE], (write) =>
+      applied.push(write),
+    );
+    expect(run.mock.calls).toEqual([
+      [
+        "bd",
+        ["--db", DB, "close", "kore-7", "--reason=why", "--force"],
+        { cwd: "/repo" },
+      ],
+    ]);
+    expect(applied).toEqual([CLOSE]);
+  });
+
   it("says the earlier writes stayed applied and that a rerun is safe", async () => {
     const { runner } = runnerReturning({ code: 1, stderr: "boom" });
     await expect(applyWrites(runner, "/repo", DB, [CLOSE])).rejects.toThrow(
       /applied.*rerun/,
     );
+  });
+});
+
+describe("applying a bd-native id", () => {
+  it("sends a bd-native id to bd unchanged, one argument each, and the writes land without error", async () => {
+    const native: BdWrite[] = [
+      { ...CREATE, id: "kore-m7eh" },
+      { op: "blocks", blocked: "kore-m7eh", blocker: "kore-11" },
+      { op: "close", id: "kore-m7eh", reason: "why" },
+    ];
+    const { runner, run } = runnerReturning();
+    await expect(
+      applyWrites(runner, "/repo", DB, native),
+    ).resolves.toBeUndefined();
+    expect(run.mock.calls).toEqual(
+      native.map((write) => [
+        "bd",
+        ["--db", DB, ...bdArgs(write)],
+        { cwd: "/repo" },
+      ]),
+    );
+    expect(run.mock.calls[1]?.[1]).toContain("kore-m7eh");
   });
 });

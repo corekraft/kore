@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0058-registry-transport-tls.md
+// ADR: 0058
 import type { ClientRequest, IncomingMessage } from "node:http";
 import { request } from "node:https";
 import { expect, test, vi } from "vitest";

@@ -11,11 +11,16 @@ import { admit, type Admitted } from "./spawn-hc-admit.js";
 import { spawnHc } from "./spawn-hc.js";
 import { startSession } from "./spawn-hc-start.js";
 import { startLedgerWatch } from "./spawn-hc-watch.js";
+import { productBriefFor } from "./spawn-product.js";
+import { recordHostSample } from "./spawn-sample.js";
 import { FAILED, fail } from "./output.js";
+import type { ProductBrief } from "./brief.js";
 
 vi.mock("./spawn-hc-admit.js");
 vi.mock("./spawn-hc-start.js");
 vi.mock("./spawn-hc-watch.js");
+vi.mock("./spawn-product.js");
+vi.mock("./spawn-sample.js");
 vi.mock("./output.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./output.js")>()),
   fail: vi.fn(),
@@ -82,6 +87,78 @@ describe("spawnHc refuses what admission refuses, and starts nothing", () => {
       "hc did not start image-trust-reader: no.",
     );
     expect(startLedgerWatch).not.toHaveBeenCalled();
+    expect(recordHostSample).not.toHaveBeenCalled();
+  });
+});
+
+describe("spawnHc hands the on-demand product brief to startSession", () => {
+  const PRODUCT: ProductBrief = {
+    kind: "documents",
+    product: "backup",
+    files: ["docs/domains/backup/CHARTER.md"],
+  };
+
+  it("looks up the product with the role, the idea and the main checkout, after admission", async () => {
+    admitted.requested.idea = "#338";
+
+    await spawnHc(contextOf(deps));
+
+    expect(productBriefFor).toHaveBeenCalledExactlyOnceWith(
+      deps,
+      "/main",
+      "reader",
+      "#338",
+    );
+  });
+
+  it("passes the product the lookup returns to startSession as its third argument", async () => {
+    vi.mocked(productBriefFor).mockResolvedValue(PRODUCT);
+
+    await spawnHc(contextOf(deps));
+
+    expect(startSession).toHaveBeenCalledExactlyOnceWith(
+      deps,
+      admitted,
+      PRODUCT,
+    );
+  });
+
+  it("passes no product to startSession when the lookup returns none", async () => {
+    vi.mocked(productBriefFor).mockResolvedValue(undefined);
+
+    await spawnHc(contextOf(deps));
+
+    expect(startSession).toHaveBeenCalledExactlyOnceWith(
+      deps,
+      admitted,
+      undefined,
+    );
+    expect(vi.mocked(startSession).mock.calls[0]?.[2]).toBeUndefined();
+  });
+
+  it("looks up no product for a spawn admission refuses", async () => {
+    vi.mocked(admit).mockResolvedValue({ error: "no parent", code: FAILED });
+
+    await spawnHc(contextOf(deps));
+
+    expect(productBriefFor).not.toHaveBeenCalled();
+  });
+});
+
+describe("spawnHc takes one host sample for the session it started", () => {
+  it("samples the host for the started terminal, after the session starts and before the ledger watch", async () => {
+    await spawnHc(contextOf(deps));
+
+    expect(recordHostSample).toHaveBeenCalledExactlyOnceWith(
+      deps,
+      admitted.terminals,
+      { name: "image-trust-reader", terminal: "t2" },
+    );
+    expect(
+      vi.mocked(recordHostSample).mock.invocationCallOrder[0],
+    ).toBeLessThan(
+      vi.mocked(startLedgerWatch).mock.invocationCallOrder[0] ?? 0,
+    );
   });
 });
 

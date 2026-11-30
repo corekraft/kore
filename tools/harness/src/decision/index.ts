@@ -8,6 +8,7 @@ export {
   type Made,
 } from "./decision.js";
 export { decisionFlagOn } from "./flag.js";
+export { decisionTwoWayCheckOn } from "./two-way-flag.js";
 export { classify } from "./classify.js";
 export {
   DEFAULT_PERIOD_HOURS,
@@ -22,6 +23,12 @@ export {
   type RouteDecision,
   type RouteInput,
 } from "./two-way-check.js";
+export { decisionRoute, type GatedRoute } from "./two-way-route.js";
+export {
+  recordVerdictRoute,
+  type PostedRoute,
+  type RoutePorts,
+} from "./verdict-route-record.js";
 export { RESERVED_CATEGORIES, reservedCategory } from "./reserved.js";
 export {
   ASK_LABEL,
@@ -41,6 +48,26 @@ export {
   type MissingField,
 } from "./brief.js";
 export {
+  BRIEF_LABEL,
+  postBrief,
+  postVerdict,
+  type BriefPorts,
+  type PostedBrief,
+  type VerdictOptions,
+} from "./post.js";
+export {
+  type IssueComment,
+  type PostedVerdict,
+  type RecordedPort,
+  type VerdictEventKind,
+  type VerdictPorts,
+} from "./verdict-ports.js";
+export {
+  parseVerdictInput,
+  type VerdictDoor,
+  type VerdictInput,
+} from "./verdict-input.js";
+export {
   renderInbox,
   type InboxInput,
   type InboxItem,
@@ -55,6 +82,15 @@ export {
   type DigestModel,
   type TwoWayDigest,
 } from "./two-way-digest-render.js";
+export {
+  ownerApproved,
+  twoWayDigestItems,
+  type DigestComment,
+  type DigestDefault,
+  type DigestPull,
+  type DigestReview,
+  type TwoWayDigestInput,
+} from "./two-way-digest.js";
 export { spliceBlocks, type IssueBlock } from "./issue-blocks.js";
 export {
   writeIssueBlocks,

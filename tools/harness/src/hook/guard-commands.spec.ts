@@ -13,6 +13,9 @@ import { firstPositional, hasFlag, isKore } from "./guard-shell.js";
 import { block, warn, type Hit } from "./guard-verdict.js";
 
 vi.mock("./guard-agent-start.js", () => ({ checkAgentStart: vi.fn() }));
+vi.mock("./guard-evidence-status.js", () => ({
+  checkEvidenceStatus: vi.fn(),
+}));
 vi.mock("./guard-shell.js", () => ({
   firstPositional: vi.fn(),
   hasFlag: vi.fn(),
@@ -50,6 +53,7 @@ describe("module surface", () => {
       "checkAgentStart",
       "checkContext",
       "checkDestructive",
+      "checkEvidenceStatus",
       "checkHcWrite",
       "checkIdeaIssueBody",
       "checkIdeaIssueClose",

@@ -15,8 +15,7 @@ vi.mock("./flow-ladder-facts.js", () => ({ readLadder: vi.fn() }));
 const ASOF = "2026-12-10T00:00:00.000Z";
 const FILE = "docs/domains/knowledge/CAPABILITIES.md";
 const NOT_MEASURED = [
-  "falls from a reopened issue or a flag turned off: the ledger has no issue.reopened or flag-off event, so a fall is booked only for a revert on main of a listed item's pull request",
-  "the ADR path to decided: CAPABILITIES.md links no ADR yet, so no accepted ADR counts toward decided",
+  "falls from a flag turned off: the ledger has no flag-off event, so a flag turned off by hand is not counted as a fall",
 ];
 const PROBLEM =
   "#2343 has no role: its issue or pull request has no shape:decision, shape:contract or shape:impl label, so it counts toward no rung";
@@ -46,6 +45,14 @@ const REPORT: LadderReport = {
     ],
   },
   problems: [{ capability: "kb-check", item: 2343, message: PROBLEM }],
+  firstLive: {
+    product: "ship-an-app",
+    from: "2026-11-29T00:17:34.000Z",
+    live: false,
+    days: 12,
+    capability: null,
+    liveAt: null,
+  },
 };
 
 /** What the reads return: nothing listed, unless a spec names it. */
@@ -54,6 +61,9 @@ const READ = {
   problems: [],
   items: new Map(),
   reverts: [],
+  reopens: [],
+  closes: new Map(),
+  adrs: new Map(),
   proofs: new Map(),
   activations: new Map(),
   skipped: 0,
@@ -95,6 +105,7 @@ it("prints the rungs, the climbs and falls apart, the weeks, and the problems as
       `Capability ladder as of ${ASOF}; climbs count from the rungs held at 2026-11-28T23:59:59.999Z`,
       "Capabilities:",
       "  kb-check (knowledge): rung built, status built, matches",
+      "Time to first live capability, ship-an-app: none live yet; 12 days so far, counted from 2026-11-29T00:17:34.000Z",
       "Climbs and falls, never netted: climbs 3, falls 1",
       "  kore-local: climbs 3, falls 1",
       "Weeks:",
@@ -104,7 +115,6 @@ it("prints the rungs, the climbs and falls apart, the weeks, and the problems as
       `  kb-check: ${PROBLEM}`,
       "Not measured:",
       `  ${NOT_MEASURED[0]}`,
-      `  ${NOT_MEASURED[1]}`,
       "",
     ].join("\n"),
   );
@@ -136,6 +146,7 @@ it("prints the same figures as one JSON object, with the stated limits", async (
     },
     mismatches: [],
     problems: [{ capability: "kb-check", item: 2343, message: PROBLEM }],
+    firstLive: REPORT.firstLive,
     notMeasured: NOT_MEASURED,
     skippedLines: 0,
   });
@@ -199,6 +210,7 @@ it("prints a kb finding as a line with its file, line, message and fix", async (
 
 it("says that nothing is listed and that no rung moved, rather than printing empty lists", async () => {
   vi.mocked(ladderReport).mockReturnValue({
+    ...REPORT,
     capabilities: [],
     climbs: { overall: { climbs: 0, falls: 0 }, byProduct: {}, weeks: [] },
     problems: [],
@@ -209,7 +221,10 @@ it("says that nothing is listed and that no rung moved, rather than printing emp
 
   const printed = String(stdout.mock.calls[0]?.[0]);
   expect(printed).toContain(
-    "Capabilities: none listed in any CAPABILITIES.md\nClimbs and falls, never netted: climbs 0, falls 0\n",
+    "Capabilities: none listed in any CAPABILITIES.md\n",
+  );
+  expect(printed).toContain(
+    "Climbs and falls, never netted: climbs 0, falls 0\n",
   );
   expect(printed).toContain(
     "Weeks: no rung moved after the starting position\n",
@@ -235,6 +250,8 @@ it("computes the report as of the clock, from what it read", async () => {
     ...READ,
     capabilities: [],
     reverts: [{ reverted: "1111", at: new Date(ASOF) }],
+    reopens: [{ number: 2343, at: new Date(ASOF) }],
+    closes: new Map([[2343, new Date(ASOF)]]),
   };
   vi.mocked(readLadder).mockResolvedValue(reads);
   const { context } = contextOf();
@@ -246,6 +263,9 @@ it("computes the report as of the clock, from what it read", async () => {
       capabilities: [],
       items: reads.items,
       reverts: reads.reverts,
+      reopens: reads.reopens,
+      closes: reads.closes,
+      adrs: reads.adrs,
       proofs: reads.proofs,
       activations: reads.activations,
     },

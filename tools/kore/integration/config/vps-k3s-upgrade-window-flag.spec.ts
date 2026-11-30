@@ -4,8 +4,8 @@ import { join } from "node:path";
 import { test } from "vitest";
 import { flagEntry, findRoot, loadRepository } from "../../src/config/index.js";
 
-// Docs: docs/decisions/0148-a-flag-manifest-declares-each-flags-kind-environments-and-prerequisites.md
-// and docs/decisions/0151-host-and-k3s-changes-follow-the-same-safety-patterns-and-run-in-a-maintenance-window.md
+// ADR: 0148
+// ADR: 0151
 
 async function readRoot(path: string): Promise<string> {
   const root = await findRoot();

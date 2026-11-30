@@ -11,9 +11,19 @@ import {
 import { postEvidenceStatus, stateOf } from "./status.js";
 import { mergeBaseOf, runAtMergeBase } from "./merge-base.js";
 import { missingPartsOf, profileOf } from "./profile.js";
+import { runsOf } from "./write-runs.js";
 
 // The status binding of writeEvidence, split from write.spec.ts to keep both under the line budget.
-vi.mock("./section.js", () => ({
+vi.mock("./write-runs.js", () => ({
+  runsOf: vi.fn(),
+}));
+vi.mock("./scan.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./scan.js")>()),
+  findingsOf: vi.fn(() => []),
+  findingMessage: vi.fn(),
+}));
+vi.mock("./section.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./section.js")>()),
   digestOf: vi.fn(),
   hasDeclaration: vi.fn(),
   renderSection: vi.fn(),
@@ -29,6 +39,7 @@ vi.mock("./merge-base.js", () => ({
 }));
 vi.mock("./profile.js", () => ({
   briefOf: vi.fn(),
+  changeOf: vi.fn(async () => ({ docsOnly: false, structural: false })),
   missingPartsOf: vi.fn(),
   profileOf: vi.fn(),
 }));
@@ -40,6 +51,7 @@ const REPO = "corekraft/kore";
 const SECTION = "## Evidence (stubbed section)\n";
 const SPLICED = "Summary of the change.\n\n## Evidence\n\nRefs #2192\n";
 const DIGEST = `sha256:${"b".repeat(64)}`;
+const PASSING = { command: "npm test", code: 0, output: "ok\n" };
 
 const view = (): FakeResponse => ({
   match: (command, args) => command === "gh" && args[1] === "view",
@@ -51,11 +63,6 @@ const view = (): FakeResponse => ({
   },
 });
 
-const bash = (command: string, stdout: string, code = 0): FakeResponse => ({
-  match: (name, args) => name === "bash" && args[1] === `exec 2>&1\n${command}`,
-  result: { stdout, code },
-});
-
 // A diagram and a named test, the parts the stubbed code profile needs.
 const input = (commands: string[]): EvidenceInput => ({
   pr: PR,
@@ -64,6 +71,7 @@ const input = (commands: string[]): EvidenceInput => ({
   commands,
   tests: ["npx vitest run a"],
   diagram: { path: "diagram.mmd", read: () => Promise.resolve("graph TD\n") },
+  env: {},
   sign: (body) => ({ body }),
 });
 
@@ -87,6 +95,7 @@ beforeEach(() => {
   vi.mocked(digestOf).mockReturnValue(DIGEST);
   vi.mocked(stateOf).mockReturnValue("success");
   vi.mocked(postEvidenceStatus).mockResolvedValue(undefined);
+  vi.mocked(runsOf).mockResolvedValue([PASSING]);
   vi.mocked(mergeBaseOf).mockResolvedValue(
     "1111222233334444555566667777888899990000",
   );
@@ -99,7 +108,7 @@ beforeEach(() => {
 
 describe("writeEvidence binds the section to its head with a kore/evidence status", () => {
   it("posts the status for the head with the state of the runs and the digest of the section", async () => {
-    const runner = new FakeRunner([view(), bash("npm test", "ok\n")]);
+    const runner = new FakeRunner([view()]);
     await writeEvidence(runner, input(["npm test"]));
     expect(vi.mocked(digestOf)).toHaveBeenCalledWith(SECTION);
     expect(vi.mocked(postEvidenceStatus)).toHaveBeenCalledWith(runner, {
@@ -113,17 +122,16 @@ describe("writeEvidence binds the section to its head with a kore/evidence statu
   });
 
   it("reads the state from the runs it wrote, so a failing command yields a failure status", async () => {
-    const runner = new FakeRunner([view(), bash("npm run lint", "bad\n", 1)]);
+    const failing = { command: "npm run lint", code: 1, output: "bad\n" };
+    vi.mocked(runsOf).mockResolvedValue([failing]);
+    const runner = new FakeRunner([view()]);
     await writeEvidence(runner, input(["npm run lint"]));
-    expect(vi.mocked(stateOf)).toHaveBeenCalledWith([
-      { command: "npm run lint", code: 1, output: "bad\n" },
-    ]);
+    expect(vi.mocked(stateOf)).toHaveBeenCalledWith([failing]);
   });
 
   it("posts no status when the body edit fails, so a status never names a body that is not there", async () => {
     const runner = new FakeRunner([
       view(),
-      bash("npm test", "ok\n"),
       {
         match: (command, args) => command === "gh" && args[1] === "edit",
         result: { code: 1, stderr: "no edit" },
@@ -136,7 +144,7 @@ describe("writeEvidence binds the section to its head with a kore/evidence statu
   });
 
   it("lets a status post that fails name itself, after the body is written", async () => {
-    const runner = new FakeRunner([view(), bash("npm test", "ok\n")]);
+    const runner = new FakeRunner([view()]);
     vi.mocked(postEvidenceStatus).mockRejectedValue(
       new JudgeError("no status"),
     );

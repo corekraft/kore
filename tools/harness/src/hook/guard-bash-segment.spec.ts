@@ -11,6 +11,7 @@ import {
   checkAgentStart,
   checkContext,
   checkDestructive,
+  checkEvidenceStatus,
   checkIdeaIssueBody,
   checkIdeaIssueClose,
   checkNoVerify,
@@ -40,6 +41,7 @@ vi.mock("./guard-commands.js", () => ({
   checkContext: vi.fn(),
   checkHcWrite: vi.fn(),
   checkDestructive: vi.fn(),
+  checkEvidenceStatus: vi.fn(),
   checkIdeaIssueBody: vi.fn(),
   checkIdeaIssueClose: vi.fn(),
   checkNoVerify: vi.fn(),
@@ -89,6 +91,7 @@ beforeEach(() => {
     checkAgentStart,
     checkContext,
     checkDestructive,
+    checkEvidenceStatus,
     checkIdeaIssueBody,
     checkIdeaIssueClose,
     checkNoVerify,
@@ -153,6 +156,16 @@ describe("checkBashSegment rules", () => {
     expect(findings.filter((finding) => finding !== null)).toEqual([
       hit("no-verify"),
       hit("audit-deny"),
+    ]);
+  });
+
+  it("runs the evidence-status rule on a gh api call, and returns its finding", async () => {
+    vi.mocked(checkEvidenceStatus).mockReturnValue(hit("evidence-status"));
+    const segment = ["gh", "api", "repos/o/r/statuses/abc", "-f", "x=y"];
+    const findings = await checkBashSegment(segment, ctx);
+    expect(checkEvidenceStatus).toHaveBeenCalledWith("gh", segment.slice(1));
+    expect(findings.filter((finding) => finding !== null)).toEqual([
+      hit("evidence-status"),
     ]);
   });
 

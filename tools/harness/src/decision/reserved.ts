@@ -76,6 +76,18 @@ export const RESERVED_CATEGORIES: readonly ReservedCategory[] = [
     pattern:
       /\badvisor\b.*\b(definitions?|tier|reserved list|router|matcher|digest)\b|\b(reserved list|matcher|digest)\b|agents\/advisor|decision\/reserved/i,
   },
+  {
+    category: "product-scope",
+    covers:
+      "product scope, a one-way door that reaches the owner as a researched brief (ADR 0191)",
+    pattern: /\bproduct[- ]scope\b/i,
+  },
+  {
+    category: "architecture",
+    covers:
+      "architecture: a new dependency or external service, superseding an accepted ADR, or a change of who owns a resource; a refinement of an ADR is not architecture (ADR 0191)",
+    pattern: /\barchitect\w*\b/i,
+  },
 ];
 
 /** The name of the first reserved category the text matches, or undefined when none does. */

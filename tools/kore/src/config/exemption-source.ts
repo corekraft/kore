@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0066-opa-receives-peer-identity-via-xfcc.md (exemption by name)
+// ADR: 0066 (exemption by name)
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type {
@@ -66,11 +66,34 @@ export class FileExemptionSource implements ExemptionSource {
     const file = (await reading(dir, () => readdir(dir))).find((f) =>
       f.startsWith(prefix),
     );
-    if (!file) {
+    const path = file ? join(dir, file) : await this.movedPath(prefix);
+    if (!path) {
       return undefined;
     }
-    const text = await readFile(join(dir, file), "utf8");
+    const text = await readFile(path, "utf8");
     return /^status:\s*(\S+)/m.exec(text)?.[1];
+  }
+
+  /** The path docs/decisions/moved.md lists for an ADR moved into its domain (ADR 0193); undefined when none. */
+  private async movedPath(prefix: string): Promise<string | undefined> {
+    let index: string;
+    try {
+      index = await readFile(
+        join(this.root, "docs/decisions/moved.md"),
+        "utf8",
+      );
+    } catch (error) {
+      if ((error as { code?: unknown }).code === "ENOENT") {
+        return undefined;
+      }
+      throw error;
+    }
+    const number = prefix.slice(0, -1);
+    const listed = index
+      .split("\n")
+      .map((line) => /^- ADR (\d{4}) \([\w-]+\): \[`([^`]+)`\]/.exec(line))
+      .find((match) => match?.[1] === number)?.[2];
+    return listed ? join(this.root, listed) : undefined;
   }
 
   async applicationNamespaces(): Promise<string[]> {

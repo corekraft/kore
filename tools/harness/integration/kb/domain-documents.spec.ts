@@ -1,5 +1,5 @@
 // Domain documents read end to end: the real flow, front matter and capability parsers on fake trees, the Prettier forms they accept and the problems they report. The unit specs test each parser alone; this one proves they run together, and that kb-check reports no new finding for a domain document.
-// Docs: docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md
+// ADR: 0193
 
 import { expect, test } from "vitest";
 import {
@@ -118,12 +118,14 @@ test("a capability list reads as typed records, trailing commas and all", () => 
     {
       file: CAPABILITIES,
       domain: "knowledge",
+      line: 5,
       id: "kb-check",
       title: "Knowledge health check",
       status: "built",
       flag: { kind: "flag", name: "kb.health" },
       products: ["kore-local"],
       items: [2278],
+      decidedBy: [],
       environments: new Map([["local", "outcome 12"]]),
     },
   ]);
@@ -290,7 +292,7 @@ const BASE = {
   "docs/domains/context-map.md": "# Context map\n",
 };
 
-test("a malformed charter and capability list add no kb-check finding", () => {
+test("a malformed charter and capability list are kb-check findings, each naming its file, the capability and the fix", () => {
   const withBroken = findings(
     tree({
       ...BASE,
@@ -300,7 +302,24 @@ test("a malformed charter and capability list add no kb-check finding", () => {
       ),
     }),
   );
-  expect(withBroken).toEqual(findings(tree(BASE)));
+  // The context map has no front matter in this fixture, so its own finding is left out.
+  expect(
+    withBroken.filter((item) => item.file !== "docs/domains/context-map.md"),
+  ).toEqual([
+    {
+      file: CAPABILITIES,
+      line: 5,
+      message:
+        "capability kb-check: status shipped is not on the capability ladder",
+      fix: "use one of decided, contract, built, proven, live",
+    },
+    {
+      file: CHARTER,
+      line: 5,
+      message: "frontmatter owns is not a flow list",
+      fix: 'write owns as a flow list of globs over tracked paths, e.g. owns: ["tools/harness/src/kb/**"]',
+    },
+  ]);
 });
 
 test("a valid charter and capability list add no kb-check finding either", () => {

@@ -5,9 +5,11 @@
 // change the exit code.
 // Docs: infra/plans/4-knowledge.md#step-3-knowledge-health-check
 
+import { adrPathByNumber } from "../adr/index.js";
 import { FlagError, unprovenFlags, unprovenLine } from "../flag/index.js";
 import { run } from "../kb/index.js";
-import type { KbDeps } from "../kb/index.js";
+import type { KbDeps, TreeDeps } from "../kb/index.js";
+import { rankingCoverage } from "../plan/index.js";
 import { skillAudit } from "../skill/index.js";
 import { CommandError, type CliDeps } from "../runtime/index.js";
 import type { HookResult } from "./io.js";
@@ -27,6 +29,30 @@ async function git(
     );
   }
   return result.stdout;
+}
+
+/** Every file's newest commit date (YYYY-MM-DD), from one pass over the history, newest commit first. */
+async function commitDates(
+  deps: CliDeps,
+  root: string,
+): Promise<Map<string, string>> {
+  const out = await git(deps, root, [
+    "-c",
+    "core.quotePath=false",
+    "log",
+    "--format=%x00%cs",
+    "--name-only",
+  ]);
+  const dates = new Map<string, string>();
+  for (const commit of out.split("\0")) {
+    const [date = "", ...paths] = commit.split("\n");
+    for (const path of paths) {
+      if (path !== "" && !dates.has(path)) {
+        dates.set(path, date);
+      }
+    }
+  }
+  return dates;
 }
 
 /** The first line of a failure, as the flag audit reports a run that could not start. */
@@ -112,16 +138,21 @@ export async function kbCheck(
   const root = await deps.root();
   const tree = await readTree(deps, root);
   const lines: string[] = [];
-  const kbDeps: KbDeps = {
+  let history: Promise<Map<string, string>> | undefined;
+  const treeDeps: TreeDeps = {
     files: () => [...tree.keys()],
     read: (path) => tree.get(path) ?? null,
+  };
+  const kbDeps: KbDeps = {
+    ...treeDeps,
+    adrPath: (number) => adrPathByNumber(deps.fs, root, number),
+    // One git log for the whole history: a log per linked file took minutes on this repository.
     commitDate: async (path) =>
-      (
-        await git(deps, root, ["log", "-1", "--format=%cs", "--", path])
-      ).trim() || null,
+      (await (history ??= commitDates(deps, root))).get(path) ?? null,
     audit: () => skillAudit(deps.fs, root),
     flagAudit: () => flagAudit(deps, root),
     repositoryProblems: () => repositoryProblems(deps, root),
+    rankingProblems: async () => rankingCoverage(treeDeps),
     commands: () => deps.commands,
   };
   const flags = [

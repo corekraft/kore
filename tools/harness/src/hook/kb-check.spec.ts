@@ -7,10 +7,16 @@ import {
 } from "../flag/index.js";
 import type { CliDeps, RunResult, Runner } from "../runtime/index.js";
 import { CommandError } from "../runtime/index.js";
+import { adrPathByNumber } from "../adr/index.js";
 import { run, type KbDeps } from "../kb/index.js";
 import { skillAudit } from "../skill/index.js";
+import { rankingCoverage } from "../plan/index.js";
 import { kbCheck } from "./kb-check.js";
 
+vi.mock("../adr/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../adr/index.js")>()),
+  adrPathByNumber: vi.fn(),
+}));
 vi.mock("../flag/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../flag/index.js")>()),
   unprovenFlags: vi.fn(),
@@ -18,6 +24,7 @@ vi.mock("../flag/index.js", async (importOriginal) => ({
 }));
 vi.mock("../kb/index.js");
 vi.mock("../skill/index.js");
+vi.mock("../plan/index.js");
 
 const ROOT = "/repo";
 const FS = { readFile: vi.fn<(path: string) => Promise<string>>() };
@@ -97,6 +104,35 @@ describe("kbCheck: how it runs the knowledge check", () => {
   it("prints nothing and exits 0 when the check logs no finding", async () => {
     expect(await kbCheck(false, deps)).toEqual({ code: 0, stdout: "" });
   });
+
+  it("looks an ADR number up in the repository's decision folders, through the adr barrel", async () => {
+    vi.mocked(adrPathByNumber).mockResolvedValue("docs/decisions/0155-a.md");
+    await kbCheck(false, deps);
+
+    expect(await kbDepsOf().adrPath("0155")).toBe("docs/decisions/0155-a.md");
+    expect(adrPathByNumber).toHaveBeenCalledWith(FS, ROOT, "0155");
+  });
+});
+
+describe("kbCheck: the ranking check (#2613)", () => {
+  it("hands the ranking check the tracked files and each file's text, so a charter without its ranking entry is a finding", async () => {
+    const finding = {
+      file: "docs/domains/host-node/CAPABILITIES.md",
+      line: 5,
+      message: "capability node-registry-ca-trust has no ranking entry",
+      fix: "add its entry to docs/domains/ranking.yaml",
+    };
+    gitAnswers({ "ls-files": ok("docs/domains/ranking.yaml\0") });
+    FS.readFile.mockResolvedValue('{ "products": {} }');
+    vi.mocked(rankingCoverage).mockReturnValue([finding]);
+    await kbCheck(false, deps);
+
+    expect(await kbDepsOf().rankingProblems()).toEqual([finding]);
+    const [tree] = vi.mocked(rankingCoverage).mock.calls.at(0) ?? [];
+    expect(tree?.files()).toEqual(["docs/domains/ranking.yaml"]);
+    expect(tree?.read("docs/domains/ranking.yaml")).toBe('{ "products": {} }');
+    expect(tree?.read("docs/domains/missing.yaml")).toBeNull();
+  });
 });
 
 describe("kbCheck: the files it reads", () => {
@@ -153,32 +189,41 @@ describe("kbCheck: the files it reads", () => {
   });
 });
 
+const HISTORY_ARGS = [
+  "-c",
+  "core.quotePath=false",
+  "log",
+  "--format=%x00%cs",
+  "--name-only",
+];
+
 describe("kbCheck: the commit date of a file", () => {
-  it("returns the date of the last commit that touched the file", async () => {
-    gitAnswers({ "ls-files": ok(), log: ok("2026-01-02\n") });
+  it("returns the date of the newest commit that touched the file, from one git log of the whole history", async () => {
+    gitAnswers({
+      "ls-files": ok(),
+      "-c": ok("\x002026-01-05\n\nb.md\n\x002026-01-02\n\na.md\nb.md\n"),
+    });
     await kbCheck(false, deps);
 
     expect(await kbDepsOf().commitDate("a.md")).toBe("2026-01-02");
-    expect(git.mock.calls).toContainEqual([
-      "git",
-      ["log", "-1", "--format=%cs", "--", "a.md"],
-      { cwd: ROOT },
-    ]);
+    expect(await kbDepsOf().commitDate("b.md")).toBe("2026-01-05");
+    const logs = git.mock.calls.filter(([, args]) => args[0] === "-c");
+    expect(logs).toEqual([["git", HISTORY_ARGS, { cwd: ROOT }]]);
   });
 
   it("returns null when git has no commit for the file", async () => {
-    gitAnswers({ "ls-files": ok(), log: ok("\n") });
+    gitAnswers({ "ls-files": ok(), "-c": ok("\x002026-01-02\n\na.md\n") });
     await kbCheck(false, deps);
 
     expect(await kbDepsOf().commitDate("new.md")).toBeNull();
   });
 
   it("rejects with git's own reason when git log fails, rather than inventing a date", async () => {
-    gitAnswers({ "ls-files": ok(), log: ok("", 128, "fatal: bad\n") });
+    gitAnswers({ "ls-files": ok(), "-c": ok("", 128, "fatal: bad\n") });
     await kbCheck(false, deps);
 
     await expect(kbDepsOf().commitDate("a.md")).rejects.toThrow(
-      new CommandError("git log -1 --format=%cs -- a.md failed: fatal: bad"),
+      new CommandError(`git ${HISTORY_ARGS.join(" ")} failed: fatal: bad`),
     );
   });
 });

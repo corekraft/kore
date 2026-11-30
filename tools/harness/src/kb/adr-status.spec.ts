@@ -52,6 +52,16 @@ test("the lookup is null for an ADR with no frontmatter, no status or no file", 
   expect(adrLookup(FILES, read)("0999")).toBeNull();
 });
 
+test("a domain's ADR is found by its number in its own decisions folder", () => {
+  vi.mocked(frontmatter).mockReturnValue(keys({ status: "accepted" }));
+  const domain = "docs/domains/identity/decisions/0150-sessions.md";
+  expect(adrLookup([domain], read)("0150")).toEqual({
+    status: "accepted",
+    supersededBy: undefined,
+  });
+  expect(frontmatter).toHaveBeenCalledWith(domain, `text of ${domain}`);
+});
+
 test("a file outside docs/decisions is never read as an ADR", () => {
   vi.mocked(frontmatter).mockReturnValue(keys({ status: "accepted" }));
   expect(adrLookup(["docs/other/0037-a.md"], read)("0037")).toBeNull();

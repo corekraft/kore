@@ -2,6 +2,7 @@
 import {
   STARTING_POSITION,
   ladderReport,
+  type FirstLive,
   type LadderCapability,
   type LadderReport,
   type LadderWeek,
@@ -42,6 +43,8 @@ interface Printed {
   };
   mismatches: PrintedCapability[];
   problems: PrintedProblem[];
+  /** The time to first live capability of ship-an-app: the whole days from the merge of #2130, with no target. */
+  firstLive: FirstLive;
   /** What the counts do not measure. Always stated, so a zero is never read as none happened. */
   notMeasured: string[];
   /** Ledger lines that were not valid events and were left out. */
@@ -49,8 +52,7 @@ interface Printed {
 }
 
 const NOT_MEASURED = [
-  "falls from a reopened issue or a flag turned off: the ledger has no issue.reopened or flag-off event, so a fall is booked only for a revert on main of a listed item's pull request",
-  "the ADR path to decided: CAPABILITIES.md links no ADR yet, so no accepted ADR counts toward decided",
+  "falls from a flag turned off: the ledger has no flag-off event, so a flag turned off by hand is not counted as a fall",
 ];
 
 const capabilityOf = (capability: LadderCapability): PrintedCapability => ({
@@ -94,6 +96,7 @@ function printedOf(
         message: problem.message,
       })),
     ],
+    firstLive: report.firstLive,
     notMeasured: NOT_MEASURED,
     skippedLines,
   };
@@ -105,6 +108,15 @@ const rungCountLine = (count: RungCount) =>
 /** One capability's line: its rung, its status, and whether they match. */
 const capabilityLine = (capability: PrintedCapability) =>
   `  ${capability.id} (${capability.domain}): rung ${capability.rung ?? "none"}, status ${capability.status}, ${capability.mismatch ? "MISMATCH" : "matches"}`;
+
+/** The days in words: one day, or days. */
+const dayCount = (days: number) => `${days} ${days === 1 ? "day" : "days"}`;
+
+/** The time to first live line: the first live capability and its date, or the running count while none is live. */
+const firstLiveLine = (first: FirstLive) =>
+  first.live
+    ? `Time to first live capability, ${first.product}: ${dayCount(first.days)} from ${first.from}, reached by ${first.capability} on ${first.liveAt}`
+    : `Time to first live capability, ${first.product}: none live yet; ${dayCount(first.days)} so far, counted from ${first.from}`;
 
 /** One week's line: the overall climbs and falls, then each product that moved. */
 function weekLine(week: LadderWeek): string {
@@ -122,6 +134,7 @@ function text(printed: Printed): string {
     ...(printed.capabilities.length === 0
       ? ["Capabilities: none listed in any CAPABILITIES.md"]
       : ["Capabilities:", ...printed.capabilities.map(capabilityLine)]),
+    firstLiveLine(printed.firstLive),
     `Climbs and falls, never netted: ${rungCountLine(climbs.overall)}`,
     ...Object.entries(climbs.byProduct).map(
       ([product, count]) => `  ${product}: ${rungCountLine(count)}`,
@@ -184,6 +197,9 @@ export const ladder: Command = {
         capabilities: read.capabilities,
         items: read.items,
         reverts: read.reverts,
+        reopens: read.reopens,
+        closes: read.closes,
+        adrs: read.adrs,
         proofs: read.proofs,
         activations: read.activations,
       },

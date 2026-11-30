@@ -173,7 +173,7 @@ describe("execCommand: its operands", () => {
 
     expect(code).toBe(1);
     expect(deps.stderr).toHaveBeenCalledWith(
-      "session exec needs --role, --model and --effort, and one brief operand. Rerun with all of them.\n",
+      "session exec needs --role, --model, --effort and --name, and one brief operand. Rerun with all of them.\n",
     );
     expect(deps.runner.run).not.toHaveBeenCalled();
   });
@@ -190,7 +190,7 @@ describe("session exec refuses an empty role before it starts claude", () => {
 
     expect(code).toBe(1);
     expect(deps.stderr).toHaveBeenCalledWith(
-      "session exec needs --role, --model and --effort, and one brief operand. Rerun with all of them.\n",
+      "session exec needs --role, --model, --effort and --name, and one brief operand. Rerun with all of them.\n",
     );
     expect(claudeRuns(deps)).toStrictEqual([]);
   });

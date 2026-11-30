@@ -35,7 +35,11 @@ export const fullPage = (first: number, day: string, count = 100) =>
 /** The ready-for-agent search when no open issue carries the label. */
 const NO_READY_ISSUES = JSON.stringify({
   data: {
-    search: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [] },
+    search: {
+      issueCount: 0,
+      pageInfo: { hasNextPage: false, endCursor: null },
+      nodes: [],
+    },
   },
 });
 

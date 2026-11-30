@@ -4,7 +4,8 @@ import { loadRecovery } from "../ops/index.js";
 import type { Runner } from "../runtime/index.js";
 import { errorMessage } from "./probe.js";
 
-// Docs: docs/operations/backups.md, docs/decisions/0074-backup-freshness-row.md
+// Docs: docs/operations/backups.md
+// ADR: 0074
 
 export const backupStatusName = "backups";
 

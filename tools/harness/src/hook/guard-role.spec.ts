@@ -1,34 +1,21 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { readMayRun } from "./guard-role-allow.js";
 import { checkDelivery } from "./guard-role-delivery.js";
 import { checkProtected } from "./guard-role-protected.js";
-import {
-  notifiesFinish,
-  readOnly,
-  sendsToPane,
-  setsEnvironment,
-  useNotify,
-  writes,
-} from "./guard-role-writes.js";
-import { splitSegments } from "./guard-shell.js";
+import { checkReadOnlyBash } from "./guard-role-shell.js";
+import { readOnly, replNotRead } from "./guard-role-writes.js";
 import { checkRole } from "./guard-role.js";
 
-vi.mock("./guard-role-allow.js");
 vi.mock("./guard-role-delivery.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./guard-role-delivery.js")>()),
   checkDelivery: vi.fn(),
 }));
 vi.mock("./guard-role-protected.js");
+vi.mock("./guard-role-shell.js");
 vi.mock("./guard-role-writes.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./guard-role-writes.js")>()),
-  notifiesFinish: vi.fn(),
   readOnly: vi.fn(),
-  sendsToPane: vi.fn(),
-  setsEnvironment: vi.fn(),
-  useNotify: vi.fn(),
-  writes: vi.fn(),
+  replNotRead: vi.fn(),
 }));
-vi.mock("./guard-shell.js");
 
 const ROOT = "/repo";
 
@@ -39,10 +26,6 @@ const hit = (rule: string, message: string) => ({
   message,
 });
 
-/** Fake shell: segments split on `&&`, words on spaces. */
-const splitWords = (command: string) =>
-  command.split(" && ").map((s) => s.split(" "));
-
 /** Runs one tool call as the host does, for a role with no protected finding. */
 const call = (
   role: unknown,
@@ -50,23 +33,15 @@ const call = (
   input: Record<string, unknown>,
   cwd?: string,
 ) => checkRole(role, tool, input, ROOT, { cwd: cwd ?? ROOT });
-const bash = (role: string, command: string) => call(role, "Bash", { command });
 
 beforeEach(() => {
-  vi.mocked(splitSegments).mockImplementation(splitWords);
   vi.mocked(checkProtected).mockReturnValue(null);
   vi.mocked(checkDelivery).mockReturnValue(null);
-  vi.mocked(readMayRun).mockReturnValue(true);
-  vi.mocked(notifiesFinish).mockReturnValue(false);
-  vi.mocked(sendsToPane).mockReturnValue(false);
-  vi.mocked(setsEnvironment).mockReturnValue(false);
-  vi.mocked(writes).mockReturnValue(false);
+  vi.mocked(checkReadOnlyBash).mockReturnValue(null);
   vi.mocked(readOnly).mockImplementation((what) =>
     hit("role-read-only", `${what} changes files`),
   );
-  vi.mocked(useNotify).mockImplementation((what) =>
-    hit("role-read-only", `${what} types into a pane`),
-  );
+  vi.mocked(replNotRead).mockReturnValue(hit("role-read-only", "REPL"));
 });
 
 describe("checkRole: which sessions it bounds", () => {
@@ -99,87 +74,62 @@ describe("checkRole: which sessions it bounds", () => {
       { command: "gh pr merge 1" },
       { root: ROOT, cwd },
     );
+    expect(checkReadOnlyBash).not.toHaveBeenCalled();
   });
 });
 
-describe("checkRole: a read-only role's writes and file reads", () => {
+describe("checkRole: a read-only role's tools", () => {
   it("refuses every write tool from a read-only role", () => {
     expect(call("reader", "Edit", { file_path: "a.md" })).toMatchObject({
       rule: "role-read-only",
     });
   });
-});
 
-describe("checkRole: a read-only role's shell", () => {
-  it("refuses a command substitution", () => {
-    expect(bash("reader", "echo $(ls)")).toMatchObject({
+  it("refuses the REPL from a read-only role", () => {
+    expect(call("reader", "REPL", { code: "1" })).toMatchObject({
       rule: "role-read-only",
     });
   });
 
-  it("refuses a segment that sets a variable or changes shell state", () => {
-    vi.mocked(setsEnvironment).mockReturnValue(true);
+  it("hands a read-only role's Bash command to the read-only shell check, with its role", () => {
+    const shellHit = hit("role-read-only", "a write");
+    vi.mocked(checkReadOnlyBash).mockReturnValue(shellHit);
 
-    expect(bash("reader", "KORE_ROOT=/x cat f")).toMatchObject({
-      rule: "role-read-only",
-    });
+    expect(call("reader", "Bash", { command: "tee out" })).toBe(shellHit);
+    expect(checkReadOnlyBash).toHaveBeenCalledWith("reader", "tee out");
   });
 
-  it("points a spawned role's raw pane input at the finish notice", () => {
-    vi.mocked(sendsToPane).mockReturnValue(true);
-
-    expect(bash("reader", "herdr pane send-text w3:p1 x")).toMatchObject({
-      message: expect.stringContaining("types into a pane"),
-    });
-  });
-
-  it("refuses a write in the shell", () => {
-    vi.mocked(writes).mockReturnValue(true);
-
-    expect(bash("reader", "tee out")).toMatchObject({
-      rule: "role-read-only",
-    });
+  it("lets a read-only role read a file", () => {
+    expect(call("reader", "Read", { file_path: "a.md" })).toBeNull();
   });
 });
 
-describe("checkRole: a read-only role's allowlist", () => {
-  it("refuses a command the read allowlist does not name, for a reader", () => {
-    vi.mocked(readMayRun).mockReturnValue(false);
-
-    expect(bash("reader", "curl x")).toMatchObject({ rule: "role-read-only" });
-  });
-
-  it("refuses an unlisted read without saying it changes files", () => {
-    vi.mocked(readMayRun).mockReturnValue(false);
-
-    expect(bash("reader", "git merge-base a b")).toMatchObject({
+describe("checkRole: the factory roles (idea 0090)", () => {
+  it.each([
+    "answerer",
+    "griller",
+    "orchestrator",
+    "goal-check",
+    "release-gate",
+  ])("refuses every write tool from the factory role %s", (role) => {
+    expect(call(role, "Write", { file_path: "a.md" })).toMatchObject({
       rule: "role-read-only",
-      message: expect.stringContaining(
-        "`git merge-base a b`, which is not a known read-only command, is refused",
-      ),
-    });
-    expect(bash("reader", "git merge-base a b")).toMatchObject({
-      message: expect.not.stringContaining("changes files"),
     });
   });
 
-  it("gives the reader the read-only harness commands, with none that files or records", () => {
-    bash("reader", "node skills/bin/harness.mjs idea list");
-
-    const [readerCall] = vi.mocked(readMayRun).mock.calls;
-    expect(readerCall?.[1]).toContain("idea list");
-    expect(readerCall?.[1]).not.toContain("idea new");
+  it("hands a factory role's Bash command to the read-only shell check", () => {
+    call("evidence-freshness", "Bash", { command: "cat a" });
+    expect(checkReadOnlyBash).toHaveBeenCalledWith(
+      "evidence-freshness",
+      "cat a",
+    );
   });
 
-  it("lets a spawned role finish with its one notice, which no allowlist names", () => {
-    vi.mocked(readMayRun).mockReturnValue(false);
-    vi.mocked(notifiesFinish).mockReturnValue(true);
-
+  it("bounds the advisor as a read-only role", () => {
     expect(
-      bash(
-        "reader",
-        "node skills/bin/harness.mjs session notify w3:p1 --outcome done",
-      ),
-    ).toBeNull();
+      checkRole("advisor", "Write", { file_path: "a.md" }, ROOT),
+    ).toMatchObject({ rule: "role-read-only" });
+    checkRole("advisor", "Bash", { command: "cat a" }, ROOT);
+    expect(checkReadOnlyBash).toHaveBeenCalledWith("advisor", "cat a");
   });
 });

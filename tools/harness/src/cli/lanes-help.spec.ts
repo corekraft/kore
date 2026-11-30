@@ -39,4 +39,20 @@ describe("the help of lanes sync", () => {
     expect(syncHelp.effects.kind).toBe("mutates");
     expect(syncHelp.effects.detail).toMatch(/with --dry-run it reads/);
   });
+
+  it("says every pass ends with the whole-graph report, which is report only", () => {
+    expect(syncHelp.purpose).toMatch(/whole open graph/);
+    expect(syncHelp.purpose).toMatch(/never fails the sync/);
+    expect(syncHelp.effects.detail).toMatch(/graph-check --all/);
+  });
+
+  it("says a graph report that fails or finds something never changes exit 0", () => {
+    const exit0 = syncHelp.exits.find((exit) => exit.code === 0)?.meaning;
+    expect(exit0).toMatch(/graph report/);
+    expect(exit0).toMatch(/never changes this code/);
+  });
+
+  it("says the graph report goes to stderr under --json, so stdout stays one JSON array", () => {
+    expect(syncHelp.flags["dry-run"]).toMatch(/stderr/);
+  });
 });

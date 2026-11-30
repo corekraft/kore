@@ -1,0 +1,208 @@
+---
+status: active
+summary: The terms Names and certificates uses in its own sense, from the platform domain, its zones and the run-time value to the local and in-cluster CAs, issuers, ACME challenges, the platform DNS, the resolver file and the records external-dns writes; shared terms link to the context map.
+last-verified: 2026-11-30
+---
+
+# Names and certificates glossary
+
+The terms this domain defines. A term every domain uses with one meaning is a
+shared term in the [context map](../context-map.md#shared-terms). From it this
+domain uses the app model's service, suborg and app record, the flag terms
+(feature flag, environment flag, flag manifest, proof run), and the delivery
+loop's safety pattern. A word with another meaning elsewhere is listed as a
+pair under
+[Terms with two meanings](../context-map.md#terms-with-two-meanings): this
+domain reads _domain_ as a bought DNS domain (the _platform domain_ or a
+_foreign domain_), not as a group of capabilities or a code domain, and
+_Gateway_ in Name serving's sense.
+
+Name serving and Suborg tenancy read the _internal zone_ and the _default zone_
+with this domain's meaning. They are shared-term candidates for #2573 and stay
+defined below until it decides (see [Open questions](#open-questions)). The
+terms below that the root [glossary](../../../GLOSSARY.md#dns-and-the-domain)
+already holds link to it and keep its meaning, without a second definition.
+
+**Platform domain**:
+As defined in the root [glossary](../../../GLOSSARY.md#dns-and-the-domain); this
+domain keeps that meaning. The environment's `platform.domain` field names it,
+and locally it is `kore.internal` (ADR 0175).
+_Avoid_: Root domain, base domain
+
+**Placeholder domain**:
+As defined in the root [glossary](../../../GLOSSARY.md#dns-and-the-domain); this
+domain keeps that meaning. A managed environment's overlay declares it in place
+of the **Platform domain**.
+_Avoid_: Fake domain, dummy domain
+
+**Run-time value**:
+As defined in the root [glossary](../../../GLOSSARY.md#dns-and-the-domain); this
+domain keeps that meaning. The **Platform domain** is one on vps (ADR 0164,
+`proposed`).
+_Avoid_: Local config, env override
+
+**Default zone**:
+`<organizationId>.<platform domain>`: the zone every organization gets before
+it brings any domain, and the zone its services' default hosts sit in (ADR
+0042). The `Organization` object's `spec.zone` defaults to it.
+_Avoid_: Default domain, org subdomain
+
+**Delegated zone**:
+A zone, a whole domain or a subdomain, that an organization hands to the
+platform's DNS with NS records, so the platform writes records in it; a working
+delegation is the proof of control (ADR 0042). Decided, not built; ADR 0163
+(`proposed`) retires it for vps.
+_Avoid_: Custom domain, verified domain
+
+**Internal domain**:
+The domain internal names sit under: the **Platform domain** on a one-domain
+platform, and `internal.<platform domain>` with an external Gateway (spec
+#1612).
+_Avoid_: Private domain, tailnet domain
+
+**Internal zone**:
+`<organizationId>.<internal domain>`: the name an organization owns under the
+**Internal domain**, beside its **Default zone**, so suborg `api` owns
+`api.internal.example.com` on a platform with an external Gateway. On a
+one-domain platform the internal zone is the default zone. A suborg states its
+internal zone in its record, as it states its zone; the two never coincide
+where the domains differ.
+_Avoid_: Private zone, tailnet zone
+
+**Foreign domain**:
+As defined in the root [glossary](../../../GLOSSARY.md#dns-and-the-domain); this
+domain keeps that meaning. The platform never writes its DNS or holds a
+credential for it (ADRs 0157 and 0163, `proposed`).
+_Avoid_: Custom domain, external domain
+
+**Foreign name**:
+As defined in the root [glossary](../../../GLOSSARY.md#ingress); this domain
+keeps that meaning. Its proof is an **HTTP-01 challenge** (ADR 0157,
+`proposed`).
+_Avoid_: External domain, custom domain
+
+**Local CA**:
+The mkcert root that `kore trust install` trusts on the developer's machine and
+copies into the local cluster as `kore-local-ca-key-pair`, behind the
+`kore-local-ca` **Issuer** (ADR 0013). It is valid only for a local k3d
+environment.
+_Avoid_: Dev CA, self-signed certificate
+
+**In-cluster CA**:
+The root that cert-manager creates inside the vps cluster with
+`in-cluster-ca` on, under the **Local CA**'s names, so its key never leaves the
+cluster (ADR 0142).
+_Avoid_: vps CA, platform root
+
+**Host trust**:
+What `kore trust install` changes on the developer's machine: the **Local
+CA** in the system trust store. It is the one explicit, confirmed step that
+changes it.
+_Avoid_: Trust setup, certificate install
+
+**Issuer**:
+A cert-manager ClusterIssuer that signs certificates: `kore-local-ca` from the
+**Local CA** or the **In-cluster CA**, or an ACME issuer. The environment picks
+it; an app's chart names none (ADR 0006).
+_Avoid_: CA, signer
+
+**Staging issuer**:
+The ACME **Issuer** against Let's Encrypt's staging service, which every ACME
+path starts on; a recorded outcome moves it to the **Production issuer** (ADRs
+0157 and 0161, `proposed`).
+_Avoid_: Test issuer, fake issuer
+
+**Production issuer**:
+The ACME **Issuer** against Let's Encrypt's production service, whose
+certificates browsers trust and whose failures count against rate limits.
+Certificates move to it behind `acme-production` (#1640).
+_Avoid_: Live issuer, real issuer
+
+**DNS-01 challenge**:
+An ACME proof of control made by writing a TXT record in the zone through the
+DNS provider. The platform uses it for its own zone, including wildcards (ADR
+0161, `proposed`).
+_Avoid_: DNS validation, TXT proof
+
+**HTTP-01 challenge**:
+An ACME proof of control made by serving a token over port 80 at the name. The
+platform uses it for each **Foreign name**, one certificate per name (ADR 0157,
+`proposed`).
+_Avoid_: HTTP validation, web proof
+
+**Suborg wildcard**:
+The two certificates one suborg's names are served with,
+`*.<suborg>.<platform domain>` and `*.<suborg>.internal.<platform domain>`,
+issued by **DNS-01 challenge** (ADR 0161, `proposed`).
+_Avoid_: Org certificate, shared certificate
+
+**Platform wildcard**:
+The platform organization's wildcard certificate, `kore-platform-wildcard`
+in `kore-system`, which the shared Gateway's wildcard listener presents
+(`wildcard-certificate.yaml`, ADR 0132).
+_Avoid_: Shared certificate, gateway certificate
+
+**Default-host certificate**:
+The certificate `<service>-tls` for one service's default host, from the
+environment's **Issuer** (ADR 0042).
+_Avoid_: Service certificate, app TLS
+
+**Platform DNS**:
+The pinned DNS server in the cluster that answers the platform's zone, on
+loopback locally and on the tailnet address on vps, and owns the
+`coredns-custom` rewrite pods resolve through (ADRs 0132, 0135 and 0158,
+`proposed`; flag `platform-dns`).
+_Avoid_: Cluster DNS, CoreDNS
+
+**Resolver file**:
+The one host file `kore dns install` writes on macOS,
+`/etc/resolver/<platform domain>`, pointing the host's lookups for the platform's zone at the **Platform DNS**.
+Only a file carrying kore's first line is kore's.
+_Avoid_: Hosts entry, DNS config
+
+**Split DNS**:
+The tailnet setting that sends lookups for the **Internal zone** to the
+**Platform DNS**, made once by the owner in the Tailscale console (ADR 0158,
+`proposed`).
+_Avoid_: Conditional forwarding, private DNS
+
+**Deprecated alias**:
+`kore.local`, the local domain before `kore.internal`. ADR 0175 kept it as one
+bare listener; ADR 0176 removed it, and an overlay that still declares it fails
+validation.
+_Avoid_: Old domain, legacy name
+
+**Entry port**:
+The one host port a probe or readiness check reaches the platform Gateway on:
+443, the constant `gatewayEntryPort` (ADR 0176). The Gateway's in-cluster
+listener port is a different number no host reaches.
+_Avoid_: Gateway port, host port
+
+**Fixed record**:
+As defined in the root [glossary](../../../GLOSSARY.md#dns-and-the-domain); this
+domain keeps that meaning.
+_Avoid_: Static record, manual record
+
+**Route record**:
+As defined in the root [glossary](../../../GLOSSARY.md#dns-and-the-domain); this
+domain keeps that meaning. external-dns writes them (ADR 0162, `proposed`).
+_Avoid_: App record, dynamic record
+
+**Ownership record**:
+As defined in the root [glossary](../../../GLOSSARY.md#dns-and-the-domain); this
+domain keeps that meaning.
+_Avoid_: Registry record, marker record
+
+**Registration expiry**:
+The date the **Platform domain**'s registration lapses, read by RDAP; a notify
+goes out under 30 days (#1622, behind `domain-expiry-alert`).
+_Avoid_: Domain expiry, renewal date
+
+## Open questions
+
+- **Internal zone and Default zone** are shared-term candidates for #2573.
+  Name serving and Suborg tenancy read both with this domain's meaning, so they
+  are not moved to the context map's
+  [Shared terms](../context-map.md#shared-terms) here. The root glossary's
+  [Internal zone](../../../GLOSSARY.md#ingress) says "public zone" where this
+  domain says "Default zone"; #2573 decides the word and the move.

@@ -1,0 +1,234 @@
+---
+status: active
+summary: The capabilities Name serving offers, each with its status written by harness capability status from its evidence, its flag, the products it serves and its items; the shared Gateway, the database listener, ListenerSets and claims, and the two vps Gateways wait on #2551's decision.
+last-verified: 2026-11-29
+capabilities:
+  [
+    {
+      id: platform-gateway,
+      title: One platform Gateway in kore-system with a readiness check,
+      status: decided,
+      flag: none,
+      flag-reason: "Older than flags: the platform Gateway has run since ADR 0006 (2026-09-12), before ADR 0077 put changes behind flags; what implements it is ingress-agentgateway's",
+      products: [name-serving, golden-path, portal, names-on-vps],
+      items: [],
+      decided-by: [6, 81],
+      environments: {},
+    },
+    {
+      id: agentgateway-ingress,
+      title: agentgateway serves the Gateway API for ingress,
+      status: decided,
+      flag: ingress-agentgateway,
+      products: [name-serving, identity, names-on-vps],
+      items: [207, 208, 212],
+      decided-by: [81],
+      environments: { local: "idea 0002 outcome, live run on #207" },
+    },
+    {
+      id: gateway-class-change-release,
+      title: The Istio gateway proxy released when the Gateway class changes,
+      status: decided,
+      flag: gateway-class-change-release,
+      products: [name-serving, names-on-vps],
+      items: [207],
+      decided-by: [81],
+      environments: { local: "idea 0003 outcome, live run on #207" },
+    },
+    {
+      id: gateway-rollback-order,
+      title: A rollback to Istio ingress that reconciles first and names the operator's uninstall steps,
+      status: decided,
+      flag: gateway-rollback-order,
+      products: [name-serving, local-environment],
+      items: [207],
+      decided-by: [81],
+      environments: { local: "idea 0004 outcome, live run on #207" },
+    },
+    {
+      id: service-default-hostname,
+      title: Each delivered service served over HTTPS at its default host,
+      status: decided,
+      flag: none,
+      flag-reason: "Rides App release pipeline's delivery path, which platform-argocd-delivery gates: the workload chart renders nothing for a host unless the delivery ApplicationSet sets ingress.host, so no second flag guards it",
+      products:
+        [
+          name-serving,
+          names-certificates,
+          golden-path,
+          app-release,
+          ship-an-app,
+        ],
+      items: [1242],
+      decided-by: [42],
+      environments: {},
+    },
+    {
+      id: hostname-ownership-audit,
+      title: An audit that every route's host sits in its organization's zones and has one owner,
+      status: decided,
+      flag: platform-hostname-ownership,
+      products:
+        [name-serving, names-certificates, suborgs, suborg-sandbox, policy],
+      items: [1642],
+      decided-by: [42],
+      environments: {},
+    },
+  ]
+---
+
+# Name serving capabilities
+
+Each capability's `status` is written by `harness capability status --write`
+from its evidence, never by hand
+([ADR 0193](../../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md),
+Refinements of 2026-11-29). What each one offers and refuses is in the
+[charter](CHARTER.md).
+
+## platform-gateway
+
+`kore-gateway` in `kore-system` is the platform's one Gateway. The platform
+chart `kore-platform-config` renders it (`templates/gateway.yaml`) with its
+HTTPS listener, and its Service (`templates/gateway-service.yaml`) with the port
+and node port the overlay declares. During `kore platform up` and
+`kore local up`, `readiness-gateway.ts` waits until the Gateway is Accepted,
+has an address and is Programmed. A step that waits on a route waits until
+the route is Accepted with its references resolved. A failure names the unmet
+condition.
+
+- **Decided by** [ADR 0006](../../decisions/0006-istio-ambient-gateway-api.md)
+  (accepted), which made the Gateway API the platform's ingress API, and
+  [ADR 0081](decisions/0081-agentgateway-replaces-istio-ingress.md#decision)
+  (accepted), which keeps it while agentgateway serves it.
+- **Flag:** none. The platform Gateway is older than flags. Which
+  implementation serves it is `agentgateway-ingress`'s flag.
+- **Products:** Name serving itself; Golden-path app kit and Operator portal
+  and GitOps, whose routes attach to it; Names serve on vps, which proves it
+  end to end.
+- **Items:** none open.
+- **Environments:** none activated; it has no flag.
+
+## agentgateway-ingress
+
+With `ingress-agentgateway` on, the catalog installs `agentgateway-crds` and
+`agentgateway` at the version pinned in `infra/catalog/versions.yaml`, and the
+Gateway's class becomes agentgateway's. ztunnel stays for workload identity
+and mutual TLS. The ingress footprint was measured on k3d with the
+`ingress-*` modules in `tools/kore/src/platform/` and recorded as the idea's
+outcome.
+
+- **Decided by**
+  [ADR 0081](decisions/0081-agentgateway-replaces-istio-ingress.md#decision)
+  (accepted): "agentgateway serves Gateway API ingress."
+- **Flag:** `ingress-agentgateway`, on in local and off in vps and
+  managed-example.
+- **Products:** Name serving itself; Identity and access, whose identity chain
+  was re-proven behind it (#208, ADR 0066); Names serve on vps.
+- **Items:** #207 (the switch and its live proof), #208 (the identity chain)
+  and #212 (the measurement), all closed.
+- **Environments:** local, on idea 0002's confirmed live run (#207).
+
+## gateway-class-change-release
+
+When the Gateway's class changes from Istio to agentgateway, kore releases the
+Istio gateway proxy in phase 2 of the same run
+(`tools/kore/src/platform/gateway-class-change.ts`), so the Gateway is left
+with one owner.
+
+- **Decided by**
+  [ADR 0081](decisions/0081-agentgateway-replaces-istio-ingress.md#consequences)
+  (accepted), whose consequences keep `gateway-class-change-release` gating the
+  class change.
+- **Flag:** `gateway-class-change-release`, on in local.
+- **Products:** Name serving itself; Names serve on vps, where the class
+  changes when agentgateway turns on.
+- **Items:** #207, closed.
+- **Environments:** local, on idea 0003's confirmed live run (#207).
+
+## gateway-rollback-order
+
+With agentgateway turned off over a cluster that still runs it, kore refuses
+to reconcile the gated-off release. With `gateway-rollback-order` on, it
+reconciles every component first, so `kore-platform-config` re-renders with
+the flag off, and only then refuses. Either way it names the two
+`helm uninstall` steps the operator runs and exits non-zero. Kore never
+uninstalls the CRDs itself.
+
+- **Decided by**
+  [ADR 0081](decisions/0081-agentgateway-replaces-istio-ingress.md#consequences)
+  (accepted), "Rollback stays operator-run" and the refusal that moves later
+  under its own flag.
+- **Flag:** `gateway-rollback-order`, on in local.
+- **Products:** Name serving itself; Local environment, whose `kore local up`
+  runs the rollback.
+- **Items:** #207, closed.
+- **Environments:** local, on idea 0004's confirmed live run (#207).
+
+## service-default-hostname
+
+A delivered service gets the host `<service>.<organization>.<platform domain>`.
+The delivery ApplicationSet hands the golden-path workload chart its
+`ingress.host`, and the chart's `templates/ingress.yaml` renders a Gateway with
+one listener for that host, a certificate request and a route, all in the
+service namespace. With `platform-shared-gateway` on and the host inside the
+platform domain, the chart renders only a route on the shared Gateway. This
+capability is the Gateway and the route. The certificate request is Names and
+certificates', and #2553 moves it into a template that domain owns.
+
+- **Decided by**
+  [ADR 0042](../../decisions/0042-organization-domains-by-delegation.md#decision)
+  (accepted): "Every organization gets one default zone", "so a service is
+  reachable at `<service>.<organization>.<platform domain>`".
+  ADR 0042 is Names and certificates' ADR (`classification.yaml`).
+- **Flag:** none. It rides `platform-argocd-delivery`, App release pipeline's
+  flag: nothing renders without `ingress.host`, which only the ApplicationSet
+  sets.
+- **Products:** Name serving itself; Names and certificates, whose ADR and
+  zones decide the host and whose issuer signs its certificate (#2554);
+  Golden-path app kit, whose chart holds the template; App release pipeline,
+  whose ApplicationSet sets the host; Ship an app from push to flag-on.
+- **Items:** #1242 (one derivation of the Service host, paused).
+- **Environments:** none activated; it has no flag.
+
+## hostname-ownership-audit
+
+With `platform-hostname-ownership` on, the `kore-hostname-ownership-templates`
+and `kore-hostname-ownership` releases install the `KoreHostnameOwnership`
+template and its constraint. It reports a route whose host is outside its
+organization's zones, or already held by a route in another namespace. It runs
+in `dryrun`, so it reports and never refuses.
+
+- **Decided by**
+  [ADR 0042](../../decisions/0042-organization-domains-by-delegation.md#decision)
+  (accepted): "One owner per hostname", "starting in audit mode".
+- **Flag:** `platform-hostname-ownership`, off in every overlay.
+- **Products:** Name serving itself; Names and certificates, whose ADR
+  decides the rule and whose organization zones it checks against (#2554);
+  Suborg tenancy, whose suborgs hold the names; A suborg is a safe sandbox; Admission policy, whose engine and
+  promotion procedure it runs under.
+- **Items:** #1642 (read claims from the Service object and cover every
+  hostname-carrying kind, ADR 0159).
+- **Environments:** none activated.
+
+## Not yet a capability
+
+These are built or planned, but rest on ADRs 0133, 0134, 0136, 0159 and 0160,
+all `proposed`. A capability enters this list only once an accepted ADR or a
+closed decision item decides it; #2551 asks for that decision.
+
+- **The shared Gateway and its platform wildcard listener, admitting only
+  labelled namespaces** (ADRs 0133, 0134). Built behind
+  `platform-shared-gateway`, on in local after idea 0049's live run (#1210).
+- **A database passthrough listener on 5432** (ADR 0136). Built behind
+  `database-routes`, on in local (idea 0070, #1225).
+- **Service ListenerSets and hostname claims, with reserved names** (ADR 0159).
+  The claim rules (`hostname-claims.ts`), `kore validate`, the judge precheck's
+  claim check and `infra/catalog/reserved-hostnames.json` are built;
+  `service-listener-sets` is off everywhere. Items #1634, #1636, #1642, #1646,
+  #1653 and #1673.
+- **An internal Gateway on the tailnet and an external Gateway on public 443,
+  with limits** (ADR 0160). Built behind `external-gateway` and
+  `external-gateway-limits`, off everywhere; #1675 adds a per-client rate key.
+- **The gateway proxy's replicas and disruption budget** (ADR 0154,
+  `proposed`, platform-wide). Built behind `gateway-proxy-defaults`, off
+  everywhere.

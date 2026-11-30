@@ -1,6 +1,14 @@
 // Fixtures shared by the flow constraint command's specs: a command context with its output captured, a ledger, and the constraints constraintOf returns. A support file is not a unit, so it has no spec of its own (ADR 0098).
 import { vi } from "vitest";
-import type { Constraint, FlowLimits, WaitRow } from "../flow/index.js";
+import type {
+  Constraint,
+  ConstraintShares,
+  FlowLimits,
+  HoursPercentiles,
+  PrWait,
+  WaitRow,
+  WipGroups,
+} from "../flow/index.js";
 import type { LedgerEvent } from "../ledger/index.js";
 import { contextWith, fakeLedger } from "./command-support.js";
 import { openLedger } from "./ledger-commands.js";
@@ -19,6 +27,49 @@ export const LIMITS: FlowLimits = {
   darkUnprovenFlags: { count: 0, limit: 6, binds: false, flags: [] },
   proofCapacity: { proofsInWindow: 0, perWeek: null },
   provisional: true,
+};
+
+/** The work in progress per product and per shape stage every constraint carries in these specs: one product open, one implementation pull request open. */
+export const WIP: WipGroups = {
+  products: [
+    {
+      group: "product-factory",
+      basis: "product",
+      open: 1,
+      limit: 2,
+      binds: false,
+    },
+  ],
+  stages: [
+    { stage: "decision", open: 0 },
+    { stage: "contract", open: 0 },
+    { stage: "implementation", open: 1 },
+    { stage: "live proof", open: 0 },
+    { stage: "activation", open: 0 },
+  ],
+  unstaged: 0,
+};
+
+const NONE: HoursPercentiles = {
+  count: 0,
+  p50Hours: null,
+  p75Hours: null,
+  p90Hours: null,
+};
+
+/** The send-back share and host load every constraint carries in these specs: nothing merged and no host sample in range. */
+export const SHARES: ConstraintShares = {
+  sendBacksPerMergedChange: {
+    trailingDays: 7,
+    minMergedChanges: 5,
+    current: { status: "insufficient merged changes", merged: 0, needed: 5 },
+    trailingAverage: {
+      status: "insufficient merged changes",
+      merged: 0,
+      needed: 5,
+    },
+  },
+  hostPressure: { trailingDays: 7, samples: 0, levels: [] },
 };
 
 /** A ledger event that the command hands on to constraintOf, unread. */
@@ -75,6 +126,14 @@ export const idle = (wait: WaitRow["wait"]): WaitRow => ({
   totalSeconds: 0,
 });
 
+/** A PR wait with no pull request in it: nothing merged or open. */
+export const IDLE_PR: PrWait = {
+  resolved: [],
+  open: [],
+  merged: { all: NONE, twoWay: NONE, notTwoWay: NONE },
+  openPulls: { count: 0, twoWay: 0, notTwoWay: 0, oldest: null, byAge: [] },
+};
+
 /** constraintOf returns this constraint: the owner wait resolved for three hours, the slot wait idle. */
 export function ownerConstraint(): Constraint {
   const owner: WaitRow = {
@@ -92,6 +151,9 @@ export function ownerConstraint(): Constraint {
     rows: [owner, slot],
     largest: owner,
     limits: LIMITS,
+    wip: WIP,
+    ...SHARES,
+    prWait: IDLE_PR,
   };
 }
 
@@ -123,5 +185,8 @@ export function proofConstraint(): Constraint {
     rows: [owner, slot, kore, local],
     largest: local,
     limits: LIMITS,
+    wip: WIP,
+    ...SHARES,
+    prWait: IDLE_PR,
   };
 }

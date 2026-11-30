@@ -15,7 +15,6 @@ import {
   composeSuborgDelivery,
   platformClaimsStatus,
   platformDestroy,
-  platformRender,
   platformStatusReport,
   platformStop,
   platformUp,
@@ -33,7 +32,6 @@ import {
   appContext,
   flags,
   platformStatusCases,
-  renderCases,
   restoreCases,
 } from "./commands-infra-support.js";
 import { mutateAction } from "./context.js";
@@ -101,21 +99,6 @@ test.each(platformStatusCases)("%s", async (_title, rows, exitCode) => {
   expect(await platformCommand(context)).toBe(exitCode);
   expect(print).toHaveBeenCalledWith(rows, false);
 });
-
-test.each(renderCases)(
-  "%s",
-  async (_title, flagValues, directory, report, json) => {
-    flags(flagValues);
-    const context = fakeContext({
-      command: "platform",
-      action: "render",
-      json,
-    });
-    expect(await platformCommand(context)).toBe(0);
-    expect(platformRender).toHaveBeenCalledWith(repository, runner, directory);
-    expect(print).toHaveBeenCalledWith(report, json);
-  },
-);
 
 test("platform bootstrap and up run as environment mutations on their own handlers, up with the release's chart lock", async () => {
   flags({ "platform-chart-lock": "l.json" });

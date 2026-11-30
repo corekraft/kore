@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0174-the-platform-turns-an-app-flag-on-from-evidence-it-collected-itself.md
+// ADR: 0174
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Clock } from "../runtime/index.js";
 import { errno, fakeFileSystem } from "./flag-support.js";

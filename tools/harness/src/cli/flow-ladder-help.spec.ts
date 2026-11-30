@@ -35,20 +35,31 @@ describe("the flow ladder help record (#2179)", () => {
     expect(ladderHelp.effects.detail).toContain("writes nothing");
   });
 
-  it("says decided comes from closed decision items, and that the accepted-ADR path is not read yet", () => {
+  it("says decided comes from closed decision items or an accepted decided-by ADR, counted from the ADR's date", () => {
     expect(ladderHelp.purpose).toContain(
-      "decided when its decision items are all closed",
-    );
-    expect(ladderHelp.purpose).toContain(
-      "the accepted-ADR path to decided is not read yet",
+      "decided when its decision items are all closed, or an ADR it lists in decided-by is accepted, from the date the ADR gives",
     );
     expect(ladderHelp.purpose).not.toContain(
-      "an accepted ADR already decides it",
+      "the accepted-ADR path to decided is not read yet",
     );
   });
 
-  it("says what a fall books, and that every count states what it does not measure", () => {
-    expect(ladderHelp.purpose).toContain("A fall is booked only for a revert");
+  it("says the time to first live counts from the merge of #2130 with no target, and that a live capability stays counted", () => {
+    expect(ladderHelp.purpose).toContain("ship-an-app");
+    expect(ladderHelp.purpose).toContain(
+      "from the merge of #2130 at 2026-11-29T00:17:34Z",
+    );
+    expect(ladderHelp.purpose).toContain("It sets no target");
+    expect(ladderHelp.purpose).toContain("stays counted");
+  });
+
+  it("says what a fall books, that a second reopen of the same issue books no fall, and that every count states what it does not measure", () => {
+    expect(ladderHelp.purpose).toContain(
+      "A fall is booked for a revert on main of a listed item's pull request, and for a listed issue reopened after it closed",
+    );
+    expect(ladderHelp.purpose).toContain(
+      "The ledger records one close per issue, so a second reopen of the same issue books no fall",
+    );
     expect(ladderHelp.purpose).toContain(
       "Every count states what it does not measure",
     );

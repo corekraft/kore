@@ -78,3 +78,58 @@ describe("shellOutsideBodies drops only the body of an allowed session report or
     });
   });
 });
+
+const BRIEF = "node skills/bin/harness.mjs decision post brief";
+const VERDICT =
+  "node skills/bin/harness.mjs decision post verdict --issue 12 --outside-product";
+
+describe("shellOutsideBodies drops the body of an allowed decision post brief or verdict heredoc", () => {
+  it("drops a quoted brief body but keeps the shell after its terminator", () => {
+    expect(
+      shellOutsideBodies(
+        `${BRIEF} <<'EOF'\n### Question\n- [ ] x \`y\`\nEOF\ntee out`,
+      ),
+    ).toBe(`${BRIEF} <<'EOF'\ntee out`);
+  });
+
+  it("drops a quoted verdict body with plain word arguments", () => {
+    expect(shellOutsideBodies(`${VERDICT} <<'EOF'\n$(id)\nEOF`)).toBe(
+      `${VERDICT} <<'EOF'`,
+    );
+  });
+
+  it("keeps an unquoted brief body, which the shell expands", () => {
+    const command = `${BRIEF} <<EOF\n$(id)\nEOF`;
+    expect(shellOutsideBodies(command)).toBe(command);
+  });
+
+  describe("strips nothing for a decision heredoc outside the strict shape", () => {
+    it.each([
+      [
+        "another decision command",
+        "node skills/bin/harness.mjs decision make <<'EOF'\ntee out\nEOF",
+      ],
+      [
+        "another decision post subcommand",
+        "node skills/bin/harness.mjs decision post ask <<'EOF'\ntee out\nEOF",
+      ],
+      [
+        "a subcommand fused to a word",
+        "node skills/bin/harness.mjs decision post brief-x <<'EOF'\ntee out\nEOF",
+      ],
+      ["with a quoted argument", `${BRIEF} "a b" <<'EOF'\ntee out\nEOF`],
+      ["with a redirection", `${BRIEF} > out <<'EOF'\ntee out\nEOF`],
+      [
+        "with a substitution argument",
+        `${VERDICT} $(id) <<'EOF'\ntee out\nEOF`,
+      ],
+      ["with a chained command", `${BRIEF} <<'EOF'; ls\ntee out\nEOF`],
+      ["with a second opener", `${BRIEF} <<'EOF' <<'END'\ntee out\nEOF`],
+      ["with a double-quoted tag", `${BRIEF} <<"EOF"\ntee out\nEOF`],
+      ["for an indented heredoc", `${BRIEF} <<-'EOF'\ntee out\nEOF`],
+      ["with a command chained before", `ls; ${BRIEF} <<'EOF'\ntee out\nEOF`],
+    ])("%s", (_name, command) => {
+      expect(shellOutsideBodies(command)).toBe(command);
+    });
+  });
+});

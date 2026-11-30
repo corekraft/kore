@@ -26,7 +26,7 @@ Markdown file is the source; update both together.
 | Pillar                                           | What it means                                                                                                                                                                                                            | Builds on                                                                                                                                                                                                            |
 | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **One home for every app**                       | Nothing is a one-off: services follow one contract, and the platform components outside it are a listed, recorded set.                                                                                                   | [Plan 1](../infra/plans/1-initialize.md), [ADR 0002](decisions/0002-tool-responsibility-boundaries.md)                                                                                                               |
-| **Static frontends, small backends**             | Frontends are static builds hosted anywhere static. Each one gets a small, stateless backend for frontend (BFF) that holds its secrets and scales horizontally.                                                          | [ADR 0009](decisions/0009-encrypted-secrets-through-external-secrets.md), [ADR 0006](decisions/0006-istio-ambient-gateway-api.md)                                                                                    |
+| **Static frontends, small backends**             | Frontends are static builds hosted anywhere static. Each one gets a small, stateless backend for frontend (BFF) that holds its secrets and scales horizontally.                                                          | [ADR 0009](domains/secrets/decisions/0009-encrypted-secrets-through-external-secrets.md), [ADR 0006](decisions/0006-istio-ambient-gateway-api.md)                                                                                    |
 | **Organizations are tenants**                    | An organization is one tenant. It can hold sub-organizations (an umbrella of companies), and each one hosts its own services under its own domains.                                                                      | New: tenancy API                                                                                                                                                                                                     |
 | **Every dependency, scoped to the organization** | Object storage, a durable message bus, document, relational, and key-value stores are claims against platform APIs, isolated by organization.                                                                            | [ADR 0008](decisions/0008-crossplane-postgresql-platform-api.md), [ADR 0003](decisions/0003-separate-claims-and-retain-data.md)                                                                                      |
 | **A developer portal out of the box**            | Every tenant gets its own Backstage, Argo CD, and Keycloak (the platform Keycloak first, tenant Keycloaks later), wired to the tenancy model: each organization sees its own catalog and delivers its services from git. | New: portal, GitOps delivery                                                                                                                                                                                         |
@@ -71,11 +71,11 @@ Rules the model keeps:
 - **The tenant root is the isolation boundary.** Tenants share one cluster and
   are isolated per service environment namespace by mesh, network policy,
   quotas, and admission
-  ([ADR 0037](decisions/0037-tenant-isolation-by-namespace.md)).
+  ([ADR 0037](domains/suborgs/decisions/0037-tenant-isolation-by-namespace.md)).
 - **Sharing is an owner's grant.** Within a tenant, a service is shared only
   when its owner grants it, and a parent can block grants in its subtree. Only
   an operator grants across tenants
-  ([ADR 0039](decisions/0039-service-sharing-by-owner-grant.md)).
+  ([ADR 0039](domains/suborgs/decisions/0039-service-sharing-by-owner-grant.md)).
 - **Policy flows down and only tightens.** A sub-organization inherits members,
   quotas, allowed domains, and policy from its parent, and can narrow them but
   never widen them.
@@ -87,14 +87,14 @@ Rules the model keeps:
   environment gets its own namespace with a tenant label and an organization
   label, and the controller resolves ancestry from the model, so reorganizing
   companies never means moving workloads
-  ([ADR 0038](decisions/0038-organization-hierarchy-depth-and-labels.md)).
+  ([ADR 0038](domains/suborgs/decisions/0038-organization-hierarchy-depth-and-labels.md)).
 
 How it maps onto what Kore already does:
 
 | Concept      | Platform API (proposed)                                                                                            | Composes into                                                                                                                                                                                                                                                              |
 | ------------ | ------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Organization | `Organization.platform.kore.dev`, with a `parent` field and its domains                                            | RBAC groups, ResourceQuota and LimitRange defaults, delegated zones, a default zone, and a service base, Gatekeeper parameters                                                                                                                                             |
-| Service      | `Service.platform.kore.dev`, owned by one organization, with its hostnames                                         | A namespace per environment with ambient enrollment and image admission ([ADR 0025](decisions/0025-application-namespace-ambient-enrollment.md), [ADR 0032](decisions/0032-application-namespace-image-admission.md)); routes, certificates, and DNS records for its hosts |
+| Service      | `Service.platform.kore.dev`, owned by one organization, with its hostnames                                         | A namespace per environment with ambient enrollment and image admission ([ADR 0025](domains/mesh-security/decisions/0025-application-namespace-ambient-enrollment.md), [ADR 0032](decisions/0032-application-namespace-image-admission.md)); routes, certificates, and DNS records for its hosts |
 | Capability   | Data claims such as `PostgreSQLInstance`, and the other [data services](#data-services-scoped-to-the-organization) | Unchanged: services claim capabilities, and environments choose the implementation                                                                                                                                                                                         |
 
 These follow the pattern of the PostgreSQL API ([ADR
@@ -187,7 +187,7 @@ graph LR
   built from a pinned static-server base with the build inside it, signed and
   deployed by digest. GitHub Pages or object storage is a per-service escape
   hatch whose files sit outside signature admission
-  ([ADR 0045](decisions/0045-static-frontends-as-signed-images.md)).
+  ([ADR 0045](domains/golden-path/decisions/0045-static-frontends-as-signed-images.md)).
 - **Same site as its BFF.** The browser should reach the frontend and its BFF
   on one site, for example `auth.apps.example.com` and
   `auth.apps.example.com/api` through the Gateway, or
@@ -235,7 +235,7 @@ graph LR
   application once as a training run, with the same JDK, flags, and agent and
   no secrets, and bakes the resulting JDK AOT cache into the image beside
   Spring's ahead-of-time processing, so every pod starts from it
-  ([ADR 0046](decisions/0046-bff-jvm-with-agent-and-aot-cache.md)).
+  ([ADR 0046](domains/golden-path/decisions/0046-bff-jvm-with-agent-and-aot-cache.md)).
 - **Native image is an exception.** The agent cannot run inside a GraalVM
   native image, so a native build, with the OpenTelemetry Spring Boot starter
   instead, is allowed only as a recorded exception.
@@ -248,7 +248,7 @@ graph LR
   with at least two replicas and a disruption budget, and leaves the replica
   count out so Helm and Argo CD never fight it. KEDA follows for request-rate
   scaling; BFFs do not scale to zero
-  ([ADR 0047](decisions/0047-autoscaling-metrics-server-then-keda.md)).
+  ([ADR 0047](domains/golden-path/decisions/0047-autoscaling-metrics-server-then-keda.md)).
 
 ### Data and Capabilities
 
@@ -293,7 +293,7 @@ Rules every data service keeps:
   ([ADR 0048](decisions/0048-data-service-tenancy-tiers.md)).
 - **Retained and recoverable.** Data is retained by default, and each
   capability gets export and restore, as PostgreSQL has
-  ([ADR 0029](decisions/0029-local-export-and-restore.md)).
+  ([ADR 0029](domains/data-protection/decisions/0029-local-export-and-restore.md)).
 - **Open source locally.** The MongoDB server is licensed under the SSPL and
   Redis under RSALv2, SSPL, or AGPLv3, so the local implementations are open
   implementations of the same protocols, FerretDB and Valkey, and no image
@@ -567,13 +567,13 @@ numbers stay stable so earlier references still resolve.
 
 1. **Isolation tier.** Decided (ADR 0037): one shared cluster, a namespace per service
    environment, no Capsule, and vCluster as a later dedicated tier
-   ([ADR 0037](decisions/0037-tenant-isolation-by-namespace.md)).
+   ([ADR 0037](domains/suborgs/decisions/0037-tenant-isolation-by-namespace.md)).
 2. **Hierarchy depth.** Decided (ADR 0038): at most four levels below the tenant root,
    with tenant and organization labels on namespaces
-   ([ADR 0038](decisions/0038-organization-hierarchy-depth-and-labels.md)).
+   ([ADR 0038](domains/suborgs/decisions/0038-organization-hierarchy-depth-and-labels.md)).
 3. **Sharing.** Decided (ADR 0039): owner grants within a tenant, parents can block, and
    only operators grant across tenants
-   ([ADR 0039](decisions/0039-service-sharing-by-owner-grant.md)).
+   ([ADR 0039](domains/suborgs/decisions/0039-service-sharing-by-owner-grant.md)).
 4. **Argo CD for platform components.** Decided (ADR 0043): `kore` keeps the early phases,
    and the platform Argo CD owns the configuration phase except the image
    policy ([ADR 0043](decisions/0043-platform-configuration-through-argo-cd.md)).
@@ -585,13 +585,13 @@ numbers stay stable so earlier references still resolve.
    ([ADR 0041](decisions/0041-backstage-and-argo-cd-per-tenant.md)).
 7. **Default static host.** Decided (ADR 0045): in the cluster as a signed image, with
    GitHub Pages or object storage as a per-service escape hatch
-   ([ADR 0045](decisions/0045-static-frontends-as-signed-images.md)).
+   ([ADR 0045](domains/golden-path/decisions/0045-static-frontends-as-signed-images.md)).
 8. **BFF runtime.** Decided (ADR 0046): always the JVM with the Java agent, started from a
    build-time AOT cache; native image only by exception
-   ([ADR 0046](decisions/0046-bff-jvm-with-agent-and-aot-cache.md)).
+   ([ADR 0046](domains/golden-path/decisions/0046-bff-jvm-with-agent-and-aot-cache.md)).
 9. **Autoscaling source.** Decided (ADR 0047): metrics-server first, as a catalog Helm
    release, with autoscaling defaults in chart values; KEDA after
-   ([ADR 0047](decisions/0047-autoscaling-metrics-server-then-keda.md)).
+   ([ADR 0047](domains/golden-path/decisions/0047-autoscaling-metrics-server-then-keda.md)).
 10. **Usage and cost.** Chosen, proposed (ADR 0052): OpenCost and platform counters meter usage
     per organization for visibility, rolled up the tree; enforcement stays
     with quotas and there is no billing

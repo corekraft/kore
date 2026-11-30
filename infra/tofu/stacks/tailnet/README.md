@@ -1,7 +1,7 @@
 # Tailnet stack
 
 The tailnet's access policy and the tags of the kore machines
-([ADR 0141](../../../../docs/decisions/0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md):
+([ADR 0141](../../../../docs/domains/host-node/decisions/0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md):
 OpenTofu owns account-level state).
 
 - `kore-vps` is `tag:vps`, `kore-agents` is `tag:agents`.

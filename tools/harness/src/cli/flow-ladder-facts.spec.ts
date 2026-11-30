@@ -1,8 +1,7 @@
 // The reads behind flow ladder: the documents' text from the tracked files, each listed item's GitHub facts, the reverts on main, and each flag's proofs and activations. Every unit it calls is mocked here (ADR 0098); the runner is faked, so only the calls it would make reach the spec.
 import { beforeEach, expect, it, vi } from "vitest";
-import type { Capability } from "../kb/index.js";
+import { readDomainDocuments, type Capability } from "../kb/index.js";
 import type { CommandContext, Runner, RunResult } from "../runtime/index.js";
-import { readDomainDocuments } from "../kb/index.js";
 import { contextWith } from "./command-support.js";
 import { verificationProofs } from "./flow-constraint-proofs.js";
 import { readLadder } from "./flow-ladder-facts.js";
@@ -11,9 +10,13 @@ import { openLedger } from "./ledger-commands.js";
 vi.mock("../kb/index.js", () => ({ readDomainDocuments: vi.fn() }));
 vi.mock("./ledger-commands.js", () => ({ openLedger: vi.fn() }));
 vi.mock("./flow-constraint-proofs.js", () => ({ verificationProofs: vi.fn() }));
+vi.mock("./ladder-reads.js", () => ({ reopensOf: vi.fn(), closesOf: vi.fn() }));
+vi.mock("./ladder-adrs.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./ladder-adrs.js")>()),
+  decidedByAdrs: vi.fn(async () => new Map()),
+}));
 
 const ROOT = "/repo";
-const REPO = "corekraft/kore";
 const DOCUMENT = "docs/domains/knowledge/CAPABILITIES.md";
 const MERGE = "1111111111111111111111111111111111111111";
 const SHA = "3333333333333333333333333333333333333333";
@@ -43,7 +46,7 @@ const label = (name: string) => ({ name });
 const GITHUB = {
   "git ls-files -z": ok(`${DOCUMENT}\0`),
   "gh repo view --json nameWithOwner": ok(
-    JSON.stringify({ nameWithOwner: REPO }),
+    JSON.stringify({ nameWithOwner: "corekraft/kore" }),
   ),
   "gh api --method GET repos/corekraft/kore/issues/2278": ok(
     issue({
@@ -95,6 +98,8 @@ const capability = (overrides: Partial<Capability> = {}): Capability => ({
   flag: { kind: "flag", name: "kb.health" },
   products: ["kore-local"],
   items: [2278, 2343, 2400, 2401, 2402],
+  line: 1,
+  decidedBy: [],
   environments: new Map(),
   ...overrides,
 });
@@ -110,11 +115,7 @@ function contextOf(runner: Runner, readFile = vi.fn()) {
 
 /** A ledger that lists the given events, and the skipped count it reports with them. */
 function ledgerWith(events: Record<string, unknown>[], skipped = 0) {
-  return {
-    ledger: {
-      list: vi.fn().mockResolvedValue({ events, skipped }),
-    },
-  };
+  return { ledger: { list: vi.fn().mockResolvedValue({ events, skipped }) } };
 }
 
 beforeEach(() => {

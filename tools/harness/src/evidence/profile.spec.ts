@@ -57,10 +57,10 @@ describe("profileOf takes the evidence profile from the shape label, else the sa
   });
 
   it.each([
-    ["shape:contract", "code", true, "tests"],
+    ["shape:contract", "contract", true, "tests"],
     ["shape:dev-tooling", "code", true, "tests"],
     ["shape:decision", "decision", false, "brief"],
-    ["shape:live-proof", "live-proof", false, "outcome"],
+    ["shape:live-proof", "live-proof", false, "live-outcome"],
     ["shape:activation", "activation", false, "outcome"],
   ] as const)("maps %s to the %s profile", (label, name, diagram, proof) => {
     expect(profileOf([label], IMPL)).toEqual({
@@ -173,12 +173,12 @@ describe("missingPartsOf refuses a decision with no brief, and requires nothing 
     ).toEqual([]);
   });
 
-  it("requires nothing of a live-proof, whose outcome is recorded on kore-vps", () => {
+  it("requires nothing of a live-proof here, since its recorded kore-vps outcome is read by the writer", () => {
     const live = {
       name: "live-proof",
       from: "shape:live-proof",
       diagram: false,
-      proof: "outcome",
+      proof: "live-outcome",
     } as const;
     expect(
       missingPartsOf(live, { diagram: false, tests: [], body: IMPL }),
@@ -193,6 +193,111 @@ describe("missingPartsOf refuses a decision with no brief, and requires nothing 
         body: IMPL,
       }),
     ).toEqual([]);
+  });
+});
+
+const DOCS = { docsOnly: true, structural: false } as const;
+const STRUCTURAL = { docsOnly: true, structural: true } as const;
+const KB = "node skills/bin/harness.mjs hook kb-check --strict";
+
+describe("profileOf picks the docs-only profile when every changed path is documentation", () => {
+  it("takes the docs profile, with a stated diagram skip and no proof, when no shape label is set", () => {
+    vi.mocked(parseDeclaration).mockReturnValue(
+      declared("no-behaviour-change"),
+    );
+    expect(
+      profileOf([], "Safety pattern: no-behaviour-change\n", DOCS),
+    ).toEqual({
+      name: "docs",
+      from: "docs-only paths",
+      diagram: false,
+      proof: "none",
+    });
+  });
+
+  it("requires a diagram for a docs-only change to a plan's or ADR's structure or a flow", () => {
+    expect(profileOf([], IMPL, STRUCTURAL)).toEqual({
+      name: "docs",
+      from: "docs-only paths with a structure or flow change",
+      diagram: true,
+      proof: "none",
+    });
+  });
+
+  it("keeps the shape label's profile over a docs-only change", () => {
+    expect(profileOf(["shape:impl"], IMPL, DOCS)).toMatchObject({
+      name: "code",
+      from: "shape:impl",
+    });
+  });
+
+  it("takes the safety pattern's code profile when the change is not docs-only", () => {
+    vi.mocked(parseDeclaration).mockReturnValue(
+      declared("no-behaviour-change"),
+    );
+    expect(
+      profileOf([], IMPL, { docsOnly: false, structural: false }),
+    ).toMatchObject({
+      name: "code",
+      from: "safety pattern no-behaviour-change",
+    });
+  });
+
+  it("still refuses a body whose safety pattern cannot be read, even when docs-only", () => {
+    vi.mocked(parseDeclaration).mockReturnValue(
+      refused('Unknown safety pattern "sometimes".'),
+    );
+    expect(() => profileOf([], "Safety pattern: sometimes\n", DOCS)).toThrow(
+      JudgeError,
+    );
+  });
+});
+
+describe("missingPartsOf requires no local kb-check Run of a docs profile, and a diagram only for a structure or flow change", () => {
+  const docs = {
+    name: "docs",
+    from: "docs-only paths",
+    diagram: false,
+    proof: "none",
+  } as const;
+  const structural = {
+    name: "docs",
+    from: "docs-only paths with a structure or flow change",
+    diagram: true,
+    proof: "none",
+  } as const;
+
+  it("requires nothing of a docs profile whose --run names no kb-check, as CI check runs kb-check --strict on the head", () => {
+    expect(
+      missingPartsOf(docs, {
+        diagram: false,
+        tests: [],
+        commands: ["git diff --stat origin/main...HEAD"],
+        body: IMPL,
+      }),
+    ).toEqual([]);
+  });
+
+  it("requires nothing of a docs profile whose --run names kb-check, and no diagram or test", () => {
+    expect(
+      missingPartsOf(docs, {
+        diagram: false,
+        tests: [],
+        commands: [KB],
+        body: IMPL,
+      }),
+    ).toEqual([]);
+  });
+
+  it("refuses a structure or flow change that gives no diagram", () => {
+    const reasons = missingPartsOf(structural, {
+      diagram: false,
+      tests: [],
+      commands: [KB],
+      body: IMPL,
+    });
+    expect(reasons).toHaveLength(1);
+    expect(reasons[0]).toMatch(/Diagram part/);
   });
 });
 

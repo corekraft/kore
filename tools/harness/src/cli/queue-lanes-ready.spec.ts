@@ -12,10 +12,18 @@ import {
   type Ranking,
   type WorkGraph,
 } from "../plan/index.js";
-import { lanesReady, type ReadyItem } from "../queue/index.js";
+import {
+  flowLimitLines,
+  flowLimitRows,
+  lanesReady,
+  type FlowLimitReport,
+  type ReadyItem,
+} from "../queue/index.js";
+import type { FlowLimits } from "../flow/index.js";
 import { contextWith } from "./command-support.js";
 import { bdPriorities } from "./queue-bd.js";
 import { QueueError } from "./queue-error.js";
+import { flowLimitsOutcome } from "./queue-flow-limits.js";
 import { lanesReadyCommand } from "./queue-lanes-ready.js";
 import { repoName } from "./queue-gh.js";
 
@@ -31,9 +39,12 @@ vi.mock("../plan/index.js", async (importOriginal) => ({
 vi.mock("../queue/index.js", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   lanesReady: vi.fn(),
+  flowLimitRows: vi.fn(),
+  flowLimitLines: vi.fn(),
 }));
 vi.mock("./queue-bd.js", () => ({ bdPriorities: vi.fn() }));
 vi.mock("./queue-gh.js", () => ({ repoName: vi.fn() }));
+vi.mock("./queue-flow-limits.js", () => ({ flowLimitsOutcome: vi.fn() }));
 
 const ISSUES: IssueInput[] = [
   {
@@ -55,6 +66,7 @@ const NODE: GraphNode = {
   product: undefined,
   files: [],
   ownerAction: false,
+  spec: false,
 };
 const PRIORITIES = new Map([[4, 0]]);
 const READY: ReadyItem[] = [
@@ -73,6 +85,20 @@ const RANKING: Ranking = {
   ]),
   capabilities: new Map(),
 };
+const UNDER: FlowLimits = {
+  lanes: [],
+  approvedUnlanded: { count: 0, limit: 4, binds: false },
+  darkUnprovenFlags: { count: 1, limit: 6, binds: false, flags: ["app-flags"] },
+  proofCapacity: { proofsInWindow: 0, perWeek: null },
+  provisional: true,
+};
+/** What the row report returns for the figures under: the report the command passes to the line report. */
+const UNDER_REPORT: FlowLimitReport = {
+  rows: [],
+  laneCount: 0,
+  atLimit: false,
+};
+const READY_LINE = "#4 priority 0 unblocks 2 since 2026-11-02T00:00:00Z\n";
 
 function run(options: { operand?: string; json?: boolean } = {}) {
   const out: string[] = [];
@@ -113,6 +139,12 @@ beforeEach(() => {
   vi.mocked(bdPriorities).mockResolvedValue(PRIORITIES);
   vi.mocked(readRanking).mockResolvedValue(null);
   vi.mocked(lanesReady).mockReturnValue(READY);
+  vi.mocked(flowLimitRows).mockReturnValue(UNDER_REPORT);
+  vi.mocked(flowLimitLines).mockReturnValue(["LIMIT LINE"]);
+  vi.mocked(flowLimitsOutcome).mockResolvedValue({
+    mode: "audit",
+    limits: UNDER,
+  });
 });
 
 describe("queue lanes-ready", () => {
@@ -135,17 +167,20 @@ describe("queue lanes-ready", () => {
       ranking: null,
       products: new Map(),
     });
-    expect(session.out()).toBe(
-      "#4 priority 0 unblocks 2 since 2026-11-02T00:00:00Z\n",
-    );
+    expect(session.out().startsWith(READY_LINE)).toBe(true);
+    expect(flowLimitLines).toHaveBeenCalledWith(UNDER_REPORT, "audit");
+    expect(session.out().endsWith("LIMIT LINE\n")).toBe(true);
   });
 
-  it("prints the ready items as one JSON object under --json", async () => {
+  it("prints the ready items and the flow limits as one JSON object under --json", async () => {
     const session = run({ operand: "plan18-graph", json: true });
     await session.exit();
-    expect(session.out()).toBe(
-      `${JSON.stringify({ lane: "plan18-graph", ready: READY })}\n`,
-    );
+    expect(JSON.parse(session.out())).toEqual({
+      lane: "plan18-graph",
+      ready: READY,
+      flowLimits: { mode: "audit", ...UNDER_REPORT },
+    });
+    expect(flowLimitRows).toHaveBeenCalledWith(UNDER);
   });
 });
 
@@ -179,7 +214,7 @@ describe("queue lanes-ready: the ranking", () => {
     vi.mocked(lanesReady).mockReturnValue(expedite);
     const session = run({ operand: "plan18-graph", json: true });
     await session.exit();
-    expect(JSON.parse(session.out())).toEqual({
+    expect(JSON.parse(session.out())).toMatchObject({
       lane: "plan18-graph",
       ready: [expect.objectContaining({ class: "expedite", score: 26 })],
     });
@@ -201,12 +236,15 @@ describe("queue lanes-ready: no ranking and the lane's empty list", () => {
     vi.mocked(lanesReady).mockReturnValue([]);
     const text = run({ operand: "plan18-graph" });
     await text.exit();
-    expect(text.out()).toBe("No ready items in lane plan18-graph.\n");
+    expect(
+      text.out().startsWith("No ready items in lane plan18-graph.\n"),
+    ).toBe(true);
     const json = run({ operand: "plan18-graph", json: true });
     await json.exit();
-    expect(json.out()).toBe(
-      `${JSON.stringify({ lane: "plan18-graph", ready: [] })}\n`,
-    );
+    expect(JSON.parse(json.out())).toMatchObject({
+      lane: "plan18-graph",
+      ready: [],
+    });
   });
 });
 

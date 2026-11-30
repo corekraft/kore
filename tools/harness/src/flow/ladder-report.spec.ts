@@ -1,12 +1,17 @@
-// The capability ladder's report: each capability's rung as of the time, its facts as the rung reads them, the revert that drops an item from its rung, the mismatches and the problems. capabilityRung and ladderClimbs are the same domain's helpers, so they are mocked here (ADR 0098).
+// The capability ladder's report: each capability's rung as of the time, its facts as the rung reads them, the revert that drops an item from its rung, the mismatches, the problems and the time to first live. capabilityRung, firstLiveAt, ladderClimbs and firstLiveOf are the same domain's helpers, so they are mocked here (ADR 0098).
 import { beforeEach, expect, it, vi } from "vitest";
 import type { Capability } from "../kb/index.js";
-import { capabilityRung } from "./ladder-rungs.js";
+import { capabilityRung, firstLiveAt } from "./ladder-rungs.js";
 import { ladderClimbs } from "./ladder-climbs.js";
+import { firstLiveOf, type FirstLive } from "./ladder-first-live.js";
 import { ladderReport, type LadderInput } from "./ladder-report.js";
 
-vi.mock("./ladder-rungs.js", () => ({ capabilityRung: vi.fn() }));
+vi.mock("./ladder-rungs.js", () => ({
+  capabilityRung: vi.fn(),
+  firstLiveAt: vi.fn(),
+}));
 vi.mock("./ladder-climbs.js", () => ({ ladderClimbs: vi.fn() }));
+vi.mock("./ladder-first-live.js", () => ({ firstLiveOf: vi.fn() }));
 
 const ASOF = new Date("2026-12-10T00:00:00Z");
 const EPOCH = new Date(0);
@@ -20,6 +25,14 @@ const CLIMBS = {
   byProduct: {},
   weeks: [],
 };
+const OPEN_FIRST_LIVE: FirstLive = {
+  product: "ship-an-app",
+  from: "2026-11-29T00:17:34.000Z",
+  live: false,
+  days: 12,
+  capability: null,
+  liveAt: null,
+};
 
 const capability = (overrides: Partial<Capability> = {}): Capability => ({
   file: "docs/domains/knowledge/CAPABILITIES.md",
@@ -30,6 +43,8 @@ const capability = (overrides: Partial<Capability> = {}): Capability => ({
   flag: { kind: "flag", name: "kb.health" },
   products: ["kore-local"],
   items: [2278, 2343],
+  line: 1,
+  decidedBy: [],
   environments: new Map(),
   ...overrides,
 });
@@ -50,6 +65,8 @@ const input = (overrides: Partial<LadderInput> = {}): LadderInput => ({
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(capabilityRung).mockReturnValue("built");
+  vi.mocked(firstLiveAt).mockReturnValue(undefined);
+  vi.mocked(firstLiveOf).mockReturnValue(OPEN_FIRST_LIVE);
   vi.mocked(ladderClimbs).mockReturnValue(CLIMBS);
 });
 
@@ -285,4 +302,30 @@ it("books a capability's climbs to its first listed product, and gives a capabil
   const histories = vi.mocked(ladderClimbs).mock.calls[0]?.[0] ?? [];
   expect(histories.map((history) => history.capability)).toEqual(["kb-check"]);
   expect(histories[0]?.products).toEqual(["kore-local", "kore-vps"]);
+});
+
+it("gives each capability's first live moment to the time-to-live figure, with its products", () => {
+  const LIVE_AT = new Date("2026-12-05T10:00:00Z");
+  vi.mocked(firstLiveAt).mockReturnValue(LIVE_AT);
+
+  const report = ladderReport(
+    input({
+      capabilities: [
+        capability({ id: "kb-check", products: ["ship-an-app", "kore-local"] }),
+      ],
+    }),
+    ASOF,
+  );
+
+  expect(report.firstLive).toBe(OPEN_FIRST_LIVE);
+  expect(firstLiveOf).toHaveBeenCalledWith(
+    [
+      {
+        id: "kb-check",
+        products: ["ship-an-app", "kore-local"],
+        liveAt: LIVE_AT,
+      },
+    ],
+    ASOF,
+  );
 });

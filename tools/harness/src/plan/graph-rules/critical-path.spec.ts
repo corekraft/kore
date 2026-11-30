@@ -23,6 +23,14 @@ describe("criticalPathOf: the chain as data, for the graph-check report", () => 
     ).toBeUndefined();
   });
 
+  it("counts a spec issue in the chain, since only the shape rule skips spec issues", () => {
+    expect(
+      criticalPathOf(
+        graphOf([ticket(1, { spec: true }), ticket(2)], [link(1, 2)]),
+      ),
+    ).toEqual(expect.objectContaining({ tickets: [1, 2] }));
+  });
+
   it("returns undefined when no ticket is open", () => {
     expect(
       criticalPathOf(graphOf([ticket(1, { state: "closed" })], [])),

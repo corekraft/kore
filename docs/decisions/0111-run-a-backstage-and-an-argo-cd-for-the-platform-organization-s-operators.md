@@ -20,7 +20,7 @@ organization exists, and operators still need a portal and git delivery
 ([plan 15](../../infra/plans/15-next-horizon.md)). The split lets Next accept
 its part without accepting tenant tooling that has no tenant to serve, as was
 done for [ADR 0113](0113-run-a-keycloak-for-the-platform-organization-s-operators.md) and
-[ADR 0114](0114-give-the-platform-organization-default-dashboards-notify-only-alerts-and-default-retention.md).
+[ADR 0114](../domains/signals-alerts/decisions/0114-give-the-platform-organization-default-dashboards-notify-only-alerts-and-default-retention.md).
 
 ## Decision
 
@@ -50,7 +50,7 @@ ADR 0041 keeps the per-tenant clauses, which stay in Then.
   cannot take plugins. Release automation builds and signs it by digest with
   the tag's keyless identity and records it in `backstage-image.lock.json`,
   attached to the release like the template lock of
-  [ADR 0045](0045-static-frontends-as-signed-images.md) and verified entry by
+  [ADR 0045](../domains/golden-path/decisions/0045-static-frontends-as-signed-images.md) and verified entry by
   entry before upload. It is a separate lock and a step of the existing
   `release` job, so no signing job is added. No chart consumes it yet; the
   chart pin changes after the first tag run records a digest.

@@ -1,5 +1,5 @@
 // The capability item reader: each listed item comes back with its capability and product, the hand-written status comes back for the mismatch check, and the kb reader's problems come back unchanged. The kb reader is mocked, so this spec tests only the reader's own steps (ADR 0098).
-// Docs: docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md
+// ADR: 0193
 
 import { beforeEach, expect, test, vi } from "vitest";
 import {
@@ -25,12 +25,14 @@ beforeEach(() => {
 const capability = (overrides: Partial<Capability> = {}): Capability => ({
   file: FILE,
   domain: "knowledge",
+  line: 6,
   id: "kb-check",
   title: "Knowledge health check",
   status: "built",
   flag: { kind: "flag", name: "kb.health" },
   products: ["kore-local"],
   items: [2278, 2343],
+  decidedBy: [],
   environments: new Map(),
   ...overrides,
 });

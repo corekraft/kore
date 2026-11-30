@@ -1,0 +1,44 @@
+---
+status: proposed
+summary: A feature flag becomes eligible for retirement once it is on in every environment its manifest entry lists, each with its own outcome, for a soak with no revert; retirement is one contract-step pull request that deletes the flag, its off path and their tests, written through a harness flag retire tool that is built at horizon:then.
+date: 2026-11-20
+last-verified: 2026-11-30
+---
+
+# ADR 0149: A feature flag retires after it soaks on in every environment it applies to
+
+Source: [issue #1479](https://github.com/corekraft/kore/issues/1479), grilled against the owner interview record in [issue #1478](https://github.com/corekraft/kore/issues/1478) (decision 1).
+
+Refines: [ADR 0077](../../../decisions/0077-live-proof-gates-activation-not-merge.md), which says removing a flag is part of the contract step but gives no rule, and [ADR 0107](../../../decisions/0107-the-judge-precheck-accepts-a-contract-once-its-expand-step-is-proven.md).
+
+## Context
+
+Flags that stay on everywhere keep their off path, its tests and the conditionals in charts and code for ever. The owner decided that once vps v1 has soaked, flags that are on everywhere they apply become permanent: the flag, its off path and their tests are deleted. This is not v1 work (`horizon:then`).
+
+## Decision
+
+- **Eligibility** is read from the flag manifest ([ADR 0148](0148-a-flag-manifest-declares-each-flags-kind-environments-and-prerequisites.md)). A feature flag is eligible when it is on in every environment its entry lists, each with its own recorded outcome, for the soak after the latest of those activations, with no revert and no flag-off event for it in the ledger in that window. Environment and harness flags are never eligible.
+- **Retirement is one contract-step pull request.** Its expand steps are the activations (ADR 0107). It deletes the flag from every overlay and from the manifest, the code constant and its off path, the chart conditionals, the off-path tests, and any spec that lists the flag.
+- **The planned `flag retire` command owns the write.** It refuses an ineligible flag, removes the overlay and manifest entries, records a `flag.retired` ledger event and prints every remaining reference to the name for the writer to delete. Recorded outcomes stay: ledgers are append-only.
+- **Build it later.** The tool is built at `horizon:then`; this ADR fixes the rule now so no flag is added without an entry the rule can read.
+
+## Consequences
+
+- A retired flag cannot be turned off again as a rollback; after retirement the way back is a revert of the retirement pull request.
+- Contract steps wait for the soak, as the owner's rollback decision says.
+- `harness flow ladder` keeps a live capability counted after its flag is turned off by hand, because the ledger has no flag-off event, as the flow ladder help and its stated limits already say (`tools/harness/src/cli/flow-ladder-command.ts`, line 55). A flag-off event stays a later choice, once turning flags off is routine ([issue #2514](https://github.com/corekraft/kore/issues/2514)).
+
+## Open owner decisions
+
+- **The soak length.** The record gives none and no ADR or plan sets one. Proposal: 14 days. Nothing depends on it before `horizon:then`.
+
+## Refinement 2026-11-28: how `flag retire` reads the eligibility rule
+
+Source: [issue #1502](https://github.com/corekraft/kore/issues/1502), built in [PR #2093](https://github.com/corekraft/kore/pull/2093).
+
+Building the tool fixed three readings of the eligibility rule above.
+
+- **Any revert since the latest activation stands in for the per-flag "no revert and no flag-off event" check, and fails closed.** The ledger has no kind that records a flag being turned off, and its revert kinds (`main.revert`, `harness-change-reverted`) do not say which flag a revert touched. So the per-flag check cannot be read as written. Any `main.revert` or `harness-change-reverted` event at or after the latest `flag.activated` refuses the retirement. Why: refusing on a revert that may not concern the flag costs at most one more soak, while missing one that does would make a rolled-back flag permanent. The gap: a flag turned off by hand records no event, so an off spell inside the window goes unseen. Only the check that the flag is on in each overlay at retirement time sees it. Closing that gap, for example with a flag-off ledger kind, is left to the owner.
+- **"Every environment its entry lists" means `applies` minus `notApplicable`** ([ADR 0148](0148-a-flag-manifest-declares-each-flags-kind-environments-and-prerequisites.md)). Why: a not-applicable environment keeps the flag false by design and refuses to turn it on. Counting it would make the flag never eligible.
+- **The soak length is configuration in `.claude/harness.json` as `retireSoakDays`,** a whole number of days, at least 0, read through `flow/cost-config.ts`, the parser that owns that file. A config without it refuses the retirement; no length is assumed in code. The value is the proposed 14 days, and the length is still the open owner decision above. Why: the length is an open decision, so it cannot be fixed in code. It is not in `infra/catalog/flags.yaml` because the precheck treats catalog paths as cluster-facing. The harness config is tooling ([ADR 0099](../../../decisions/0099-the-judge-precheck-treats-developer-tooling-as-no-behaviour-change.md)).
+- **The soak clock starts at the latest `flag.activated` event** across the environments the flag applies to. Why: `harness flag activate` is the only way a flag turns on, and that event is its record. Taking the latest one means every environment has soaked the full length.

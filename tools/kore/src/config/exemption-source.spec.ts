@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0066-opa-receives-peer-identity-via-xfcc.md (exemption by name)
+// ADR: 0066 (exemption by name)
 import { beforeEach, expect, test, vi } from "vitest";
 import { readdir, readFile } from "node:fs/promises";
 import { FileExemptionSource } from "./exemption-source.js";
@@ -70,6 +70,26 @@ test("reports an ADR's status from its front matter, and undefined when no ADR h
   const source = new FileExemptionSource("/r");
   expect(await source.adrStatus(66)).toBe("accepted");
   expect(await source.adrStatus(5)).toBeUndefined();
+});
+
+test("finds a moved ADR through docs/decisions/moved.md and reports the status of the file it lists", async () => {
+  vi.mocked(readdir).mockResolvedValue(["0066-opa.md", "moved.md"] as never);
+  files.set(
+    "/r/docs/decisions/moved.md",
+    "# Moved decisions\n\n- ADR 0025 (mesh-security): [`docs/domains/mesh-security/decisions/0025-x.md`](../domains/mesh-security/decisions/0025-x.md)\n",
+  );
+  files.set(
+    "/r/docs/domains/mesh-security/decisions/0025-x.md",
+    "---\nstatus: accepted\n---\n# ADR\n",
+  );
+  const source = new FileExemptionSource("/r");
+  expect(await source.adrStatus(25)).toBe("accepted");
+  expect(await source.adrStatus(26)).toBeUndefined();
+});
+
+test("with no moved.md, an ADR missing from docs/decisions is undefined", async () => {
+  vi.mocked(readdir).mockResolvedValue(["0066-opa.md"] as never);
+  expect(await new FileExemptionSource("/r").adrStatus(25)).toBeUndefined();
 });
 
 test("application namespaces are the directories under apps/", async () => {

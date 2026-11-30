@@ -21,9 +21,37 @@ export { FrontierError, readReadyIssues } from "./ready-search.js";
 export { TICKET_QUEUE_FLAG, ticketQueueOn } from "./flag.js";
 export {
   lanesReady,
+  readyOrder,
+  itemsOf,
   type LanesReadyInput,
   type ReadyItem,
 } from "./lanes-ready.js";
+export {
+  planMergeQueue,
+  type MergeQueueInput,
+  type MergeQueuePlan,
+  type QueuedPr,
+  type QueueAction,
+  type QueueStep,
+} from "./merge-queue.js";
+export {
+  runMergeQueue,
+  type MergeQueueActions,
+  type MergeQueueRun,
+  type RunStep,
+  type StepOutcome,
+  type WriteResult,
+} from "./merge-queue-run.js";
+export { topProductOf } from "./priority.js";
+export {
+  UNBLOCKING_ADVICE,
+  flowLimitLines,
+  flowLimitRows,
+  type FlowLimitReport,
+  type LimitMode,
+  type LimitRow,
+  type Position,
+} from "./flow-limits.js";
 export {
   unblockOf,
   type Unblock,
