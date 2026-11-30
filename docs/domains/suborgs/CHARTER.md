@@ -43,7 +43,7 @@ owns:
 
 Many teams' services share one cluster, and a team that cannot trust another
 must not reach its workloads, read its Secrets or starve it of capacity
-([ADR 0037](../../decisions/0037-tenant-isolation-by-namespace.md#context)).
+([ADR 0037](decisions/0037-tenant-isolation-by-namespace.md#context)).
 Suborg tenancy is the domain that separates them. It runs the `Organization`
 and `Service` platform APIs, which own every tenant namespace: its labels, its
 quota and limits, the policies that deny traffic from other tenants and the
@@ -64,14 +64,14 @@ Decided by accepted ADRs, each with its capability id:
   resources in `platform.kore.dev`, with one composition per environment, own
   tenant namespaces; no second tenancy operator such as Capsule is installed.
   They are on in local, behind `platform-organization-service-apis`
-  ([ADR 0115](../../decisions/0115-scope-the-organization-and-service-platform-apis-to-the-cluster.md#decision),
-  [ADR 0037](../../decisions/0037-tenant-isolation-by-namespace.md#decision)).
+  ([ADR 0115](decisions/0115-scope-the-organization-and-service-platform-apis-to-the-cluster.md#decision),
+  [ADR 0037](decisions/0037-tenant-isolation-by-namespace.md#decision)).
 - **Tenant and organization labels** (`tenant-organization-labels`). Every
   namespace the APIs compose carries exactly two identity labels,
   `platform.kore.dev/tenant` and `platform.kore.dev/organization`. Each value
   is a label-safe identifier, and ancestry is read from the `Organization`
   resources, never parsed from a label
-  ([ADR 0038](../../decisions/0038-organization-hierarchy-depth-and-labels.md#decision)).
+  ([ADR 0038](decisions/0038-organization-hierarchy-depth-and-labels.md#decision)).
 - **Tenant namespace guardrails** (`tenant-namespace-guardrails`). Each tenant
   namespace gets a ResourceQuota and a LimitRange, the restricted Pod Security
   level and the image-admission include label. The quota has no default, so no
@@ -88,10 +88,10 @@ Decided by accepted ADRs, each with its capability id:
   NetworkPolicy that opens the owner's pods to the grantee's namespace only.
   Removing the grant removes both. `kore validate` refuses a grant that names
   no service of the environment, or names the service itself
-  ([ADR 0039](../../decisions/0039-service-sharing-by-owner-grant.md#decision)).
+  ([ADR 0039](decisions/0039-service-sharing-by-owner-grant.md#decision)).
   Built behind `suborg-network-policy`.
 
-Decided only in [ADR 0165](../../decisions/0165-a-suborg-is-the-namespace-quota-and-trust-boundary-of-its-services.md),
+Decided only in [ADR 0165](decisions/0165-a-suborg-is-the-namespace-quota-and-trust-boundary-of-its-services.md),
 which is still `proposed`, so none of these is a capability yet: a capability
 enters `CAPABILITIES.md` only once it is decided (ADR 0193, Refinements of
 2026-11-29). #2595 asks for the decision. Much of it is built behind
@@ -124,17 +124,17 @@ items.
 
 - **A tenant's own CRDs or cluster-scoped rights.** Tenants reach
   capabilities only through platform APIs
-  ([ADR 0037](../../decisions/0037-tenant-isolation-by-namespace.md#consequences)).
+  ([ADR 0037](decisions/0037-tenant-isolation-by-namespace.md#consequences)).
   A dedicated tier, a vCluster per tenant, is not offered today; it would come
   as a filed capability request, with its own ADR when a tenant first needs it
   (ADR 0037).
 - **A second tenancy operator.** Not offered: the platform APIs own tenant
   namespaces, RBAC and quotas, and a second operator would give them two
-  owners ([ADR 0037](../../decisions/0037-tenant-isolation-by-namespace.md#decision);
+  owners ([ADR 0037](decisions/0037-tenant-isolation-by-namespace.md#decision);
   [AGENTS.md](../../../AGENTS.md#platform), One owner per resource).
 - **A grant across tenants made by a tenant.** Not offered: only an operator
   grants access to a service or data in another tenant
-  ([ADR 0039](../../decisions/0039-service-sharing-by-owner-grant.md#decision)).
+  ([ADR 0039](decisions/0039-service-sharing-by-owner-grant.md#decision)).
   v1 has one tenant, so no cross-tenant grant exists yet.
 - **Organizations nested below the first level.** Not offered today; deeper
   nesting would come as a filed capability request. ADR 0038 allows four levels
@@ -218,29 +218,29 @@ items.
   namespace and its labels, quota and policies. No second operator, Argo CD or
   service creates them
   ([AGENTS.md](../../../AGENTS.md#platform), One owner per resource;
-  [ADR 0037](../../decisions/0037-tenant-isolation-by-namespace.md#decision)).
+  [ADR 0037](decisions/0037-tenant-isolation-by-namespace.md#decision)).
 - **Default deny between tenants.** Once `suborg-network-policy` is on, a
   tenant namespace admits no traffic from another unless a grant opens it, and
   revoking the grant closes it again. Until then v1 has one tenant, and
   #1559's negative test comes before the flag turns on
-  ([ADR 0037](../../decisions/0037-tenant-isolation-by-namespace.md#decision),
-  [ADR 0039](../../decisions/0039-service-sharing-by-owner-grant.md#consequences)).
+  ([ADR 0037](decisions/0037-tenant-isolation-by-namespace.md#decision),
+  [ADR 0039](decisions/0039-service-sharing-by-owner-grant.md#consequences)).
 - **Every exception is a recorded grant by the owner.** A grant names the
   grantee service and is written by the owning service. A parent cannot force
   one, and no tenant grants into another tenant
-  ([ADR 0039](../../decisions/0039-service-sharing-by-owner-grant.md#decision)).
+  ([ADR 0039](decisions/0039-service-sharing-by-owner-grant.md#decision)).
 - **No tenant reaches cluster scope.** Tenant objects stay namespaced, and
   only platform operators hold the cluster-scoped rights the APIs need
-  ([ADR 0037](../../decisions/0037-tenant-isolation-by-namespace.md#consequences);
-  [ADR 0115](../../decisions/0115-scope-the-organization-and-service-platform-apis-to-the-cluster.md#consequences)).
+  ([ADR 0037](decisions/0037-tenant-isolation-by-namespace.md#consequences);
+  [ADR 0115](decisions/0115-scope-the-organization-and-service-platform-apis-to-the-cluster.md#consequences)).
 - **Two labels, never a path.** A namespace carries the tenant and
   organization identifiers, each a DNS label of at most 63 characters, and
   ancestry is resolved from the model
-  ([ADR 0038](../../decisions/0038-organization-hierarchy-depth-and-labels.md#decision)).
+  ([ADR 0038](decisions/0038-organization-hierarchy-depth-and-labels.md#decision)).
 - **No second tenant before the negative test.** A test that proves one tenant
   can neither reach nor list another's workloads passes before a second tenant
   is admitted
-  ([ADR 0037](../../decisions/0037-tenant-isolation-by-namespace.md#consequences)).
+  ([ADR 0037](decisions/0037-tenant-isolation-by-namespace.md#consequences)).
 - **Data outlives its workloads.** Removing a service or a tenant never removes
   retained data; that takes the explicit command and its second opt-in
   ([ADR 0003](../../decisions/0003-separate-claims-and-retain-data.md#decision);
@@ -337,10 +337,10 @@ Requests filed against this domain come from Name serving (#1634, the
 
 This domain's ADRs, from
 [`docs/decisions/classification.yaml`](../../decisions/classification.yaml):
-[ADR 0037](../../decisions/0037-tenant-isolation-by-namespace.md),
-[ADR 0038](../../decisions/0038-organization-hierarchy-depth-and-labels.md),
-[ADR 0039](../../decisions/0039-service-sharing-by-owner-grant.md) and
-[ADR 0115](../../decisions/0115-scope-the-organization-and-service-platform-apis-to-the-cluster.md)
+[ADR 0037](decisions/0037-tenant-isolation-by-namespace.md),
+[ADR 0038](decisions/0038-organization-hierarchy-depth-and-labels.md),
+[ADR 0039](decisions/0039-service-sharing-by-owner-grant.md) and
+[ADR 0115](decisions/0115-scope-the-organization-and-service-platform-apis-to-the-cluster.md)
 (`accepted`), and
-[ADR 0165](../../decisions/0165-a-suborg-is-the-namespace-quota-and-trust-boundary-of-its-services.md)
+[ADR 0165](decisions/0165-a-suborg-is-the-namespace-quota-and-trust-boundary-of-its-services.md)
 (`proposed`). They move into `decisions/` here with #2434.

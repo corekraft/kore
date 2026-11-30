@@ -7,7 +7,7 @@ last-verified: 2026-11-08
 
 # ADR 0009: Deliver secrets through External Secrets from encrypted sources
 
-Source: [`infra/plans/1-initialize.md` § Secrets](../../infra/plans/1-initialize.md#secrets)
+Source: [`infra/plans/1-initialize.md` § Secrets](../../../../infra/plans/1-initialize.md#secrets)
 
 ## Context
 

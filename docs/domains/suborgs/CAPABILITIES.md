@@ -82,9 +82,9 @@ installed. Creating either object needs cluster-scoped rights, so tenants reach
 them through delivery, never directly.
 
 - **Decided by**
-  [ADR 0115](../../decisions/0115-scope-the-organization-and-service-platform-apis-to-the-cluster.md#decision)
+  [ADR 0115](decisions/0115-scope-the-organization-and-service-platform-apis-to-the-cluster.md#decision)
   and
-  [ADR 0037](../../decisions/0037-tenant-isolation-by-namespace.md#decision)
+  [ADR 0037](decisions/0037-tenant-isolation-by-namespace.md#decision)
   (accepted).
 - **Flag:** `platform-organization-service-apis`. With it off the chart is not
   installed.
@@ -104,7 +104,7 @@ Nothing parses ancestry from a label: the controller reads it from the
 namespaces.
 
 - **Decided by**
-  [ADR 0038](../../decisions/0038-organization-hierarchy-depth-and-labels.md#decision)
+  [ADR 0038](decisions/0038-organization-hierarchy-depth-and-labels.md#decision)
   (accepted).
 - **Flag:** `platform-organization-service-apis`.
 - **Products:** Suborg tenancy itself; A suborg is a safe sandbox, whose proof
@@ -124,7 +124,7 @@ Organization composition is the one owner of the namespace and every label
 on it.
 
 - **Decided by**
-  [ADR 0037](../../decisions/0037-tenant-isolation-by-namespace.md#decision)
+  [ADR 0037](decisions/0037-tenant-isolation-by-namespace.md#decision)
   (accepted): each namespace gets quotas and limit ranges, Gatekeeper
   constraints and the restricted Pod Security level. That the namespace is
   per suborg is ADR 0165's (`proposed`).
@@ -149,7 +149,7 @@ API are denied. The ranges come from the environment, and the chart refuses to
 render without the service range.
 
 - **Decided by**
-  [ADR 0037](../../decisions/0037-tenant-isolation-by-namespace.md#decision)
+  [ADR 0037](decisions/0037-tenant-isolation-by-namespace.md#decision)
   (accepted): traffic between tenants is denied by default. Open internet
   egress as the v1 default is the owner's, recorded in ADR 0165.
 - **Flag:** `suborg-network-policy` (requires `suborg-tenancy`).
@@ -172,7 +172,7 @@ its rules at the next sync. `kore validate` refuses a grant that names no
 service of the environment, or names the service itself.
 
 - **Decided by**
-  [ADR 0039](../../decisions/0039-service-sharing-by-owner-grant.md#decision)
+  [ADR 0039](decisions/0039-service-sharing-by-owner-grant.md#decision)
   (accepted), whose first use is the `allowFrom` list (its Acceptance, 2026-11-20).
 - **Flag:** `suborg-network-policy`. The validation of grants runs with
   `kore validate` whatever the flag.
@@ -187,7 +187,7 @@ service of the environment, or names the service itself.
 ## Not yet a capability
 
 These capabilities rest on
-[ADR 0165](../../decisions/0165-a-suborg-is-the-namespace-quota-and-trust-boundary-of-its-services.md),
+[ADR 0165](decisions/0165-a-suborg-is-the-namespace-quota-and-trust-boundary-of-its-services.md),
 which is `proposed`. A capability enters the list above only once an accepted
 ADR or a closed `shape:decision` item decides it. #2595 asks for that
 decision. Once it closes, each entry below is added with its `decided-by`, and

@@ -587,6 +587,10 @@ these is a recommended merge.
 - **Manifest:** the record beside an export or a backup (Data protection and
   recovery, _manifest_); the flag manifest (shared) and an app's `flags.yaml`
   (App flags, _app flags manifest_); and a rendered Kubernetes manifest.
+- **Host:** the machine the platform runs on: the rented server (Host and node,
+  _host_, _host playbook_), and the developer's machine in Local environment
+  (_host lease_, _host port mapping_); against a served hostname, the name a
+  service is reached at (Name serving, _default host_, _hostname owner_).
 
 ## What reaches the owner from this map
 

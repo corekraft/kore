@@ -25,7 +25,7 @@ unless they hold retained data ([storage classes](../../README.md#storage-classe
 ## Declared node count, reserves and committed fraction
 
 An environment states what its one-node budget is made of
-([ADR 0152](../decisions/0152-one-node-capacity-is-a-declared-budget-that-quotas-enforce-and-memory-favours-the-cluster.md)),
+([ADR 0152](../domains/host-node/decisions/0152-one-node-capacity-is-a-declared-budget-that-quotas-enforce-and-memory-favours-the-cluster.md)),
 so the feasibility check, the disruption budget and the capacity budget read
 the same facts. The fields are in the overlay and the
 [schema](../../infra/environments/schema.json):

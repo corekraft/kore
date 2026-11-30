@@ -100,7 +100,7 @@ collection needs a pin. The provider's OS install and the Tailscale sign-in
 approval stay manual.
 
 - **Decided by**
-  [ADR 0141](../../decisions/0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md#decision)
+  [ADR 0141](decisions/0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md#decision)
   (accepted).
 - **Flag:** none. It is the host layer, and it changes the host only when the
   owner runs `vps-apply`.
@@ -122,7 +122,7 @@ signed in to the tailnet. The tailnet's access policy and machine tags are
 OpenTofu's, in `infra/tofu/stacks/tailnet`.
 
 - **Decided by**
-  [ADR 0141](../../decisions/0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md#decision)
+  [ADR 0141](decisions/0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md#decision)
   (accepted).
 - **Flag:** none. The rollback timer guards each new firewall instead.
 - **Products:** Host and node itself; Names serve on vps, whose internal path
@@ -143,9 +143,9 @@ controller's kubeconfig to `~/.kube/kore-vps.yaml` with the context
 `kore-vps`; it never enters the repository.
 
 - **Decided by**
-  [ADR 0141](../../decisions/0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md#decision)
+  [ADR 0141](decisions/0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md#decision)
   ("Later roles (Incus, k3s) join it") and
-  [ADR 0142](../../decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md#context)
+  [ADR 0142](decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md#context)
   (the cluster's facts), both accepted.
 - **Flag:** none. It is the node every flag runs on.
 - **Products:** Host and node itself; Host maintenance with no hand, which
@@ -166,7 +166,7 @@ for the `agent` account, a local mkcert CA trusted in the system store, a
 backed up.
 
 - **Decided by**
-  [ADR 0141](../../decisions/0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md#decision)
+  [ADR 0141](decisions/0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md#decision)
   (accepted): Ansible owns the host's layer, Incus among it.
 - **Flag:** none. It sits outside the cluster.
 - **Products:** Host and node itself; Factory delivery loop, whose panes run
@@ -185,7 +185,7 @@ release mirror. Every feature flag is listed and `false`. `mise run validate`
 checks it in CI beside `local` and `managed-example`.
 
 - **Decided by**
-  [ADR 0142](../../decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md#decision)
+  [ADR 0142](decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md#decision)
   (accepted), which refines
   [ADR 0012](../../decisions/0012-environment-overlays-hold-provider-specifics.md).
 - **Flag:** none. The overlay turns nothing on by itself.
@@ -207,7 +207,7 @@ them changed. While the Secret is absent the task skips and says the registry
 is not deployed yet. With the flag off it changes nothing.
 
 - **Decided by**
-  [ADR 0142](../../decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md#consequences)
+  [ADR 0142](decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md#consequences)
   (accepted). The owner's answer of 2026-11-20 on #1479, which removed the
   by-hand export, is recorded in ADR 0151 (`proposed`); ADR 0142's
   Consequences already state it.
@@ -224,9 +224,9 @@ is not deployed yet. With the flag off it changes nothing.
 These rest on ADRs that are `proposed`. A capability enters the list above
 only once an accepted ADR or a closed `shape:decision` item decides it.
 #2594 asks for the decision on
-[ADR 0151](../../decisions/0151-host-and-k3s-changes-follow-the-same-safety-patterns-and-run-in-a-maintenance-window.md)
+[ADR 0151](decisions/0151-host-and-k3s-changes-follow-the-same-safety-patterns-and-run-in-a-maintenance-window.md)
 and
-[ADR 0152](../../decisions/0152-one-node-capacity-is-a-declared-budget-that-quotas-enforce-and-memory-favours-the-cluster.md),
+[ADR 0152](decisions/0152-one-node-capacity-is-a-declared-budget-that-quotas-enforce-and-memory-favours-the-cluster.md),
 and on the one window's day and hour. The last three wait on their own
 domains' ADRs. Once each is decided, it is added with its `decided-by`, and
 the status command writes its rung.
