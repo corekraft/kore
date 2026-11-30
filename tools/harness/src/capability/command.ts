@@ -18,7 +18,7 @@ export type StatusMode = "read-only" | "write" | "check";
 /** The file-system methods a status run calls: it lists the decision folders to resolve each decided-by ADR, reads each CAPABILITIES.md and writes the ones that differ. */
 export type StatusFileSystem = Pick<
   FileSystem,
-  "readFile" | "writeFile" | "isDirectory" | "readdir"
+  "exists" | "readFile" | "writeFile" | "isDirectory" | "readdir"
 >;
 
 /** What a run reads and writes: the repository root, the file system, the tree and the evidence source. */

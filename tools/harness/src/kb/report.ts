@@ -10,7 +10,7 @@ import type { Finding } from "./markdown.js";
 import { staleDocuments, type HistoryDeps } from "./stale.js";
 
 export interface KbDeps extends HistoryDeps {
-  /** The path of the ADR a bare `ADR: NNNN` marker or a capability's decided-by names, in either decision folder; rejects when the number names no single ADR. */
+  /** The path of the ADR a bare `ADR: NNNN` marker or a capability's decided-by names, in the folder its classification gives; rejects when the number names no single ADR. */
   adrPath(number: string): Promise<string>;
   /** The skill audit: its report text, and whether a skill is over budget or invalid. */
   audit?(): Promise<{ text: string; failing: boolean }>;

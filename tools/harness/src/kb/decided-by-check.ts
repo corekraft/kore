@@ -1,7 +1,11 @@
-// kb-check's decided-by check: each ADR number a capability lists in decided-by must resolve through the ADR lookup to one ADR in either decision folder. The parser reads the numbers only, so a reader whose tree holds no ADRs, such as measure's ladder, keeps the capability (ADR 0193).
+// kb-check's decided-by check: each ADR number a capability lists in decided-by must resolve through the ADR lookup to one ADR at its classified home. The parser reads the numbers only, so a reader whose tree holds no ADRs, such as measure's ladder, keeps the capability (ADR 0193).
 // ADR: 0193
 
-import { AdrDuplicateError, AdrNotFoundError } from "../adr/index.js";
+import {
+  AdrDuplicateError,
+  AdrHomeError,
+  AdrNotFoundError,
+} from "../adr/index.js";
 import type { AdrPathOf } from "./adr-markers.js";
 import type { Capability } from "./domain-capabilities.js";
 import { readDomainDocuments } from "./domain-documents.js";
@@ -50,6 +54,9 @@ async function numberProblem(
         `capability ${id} decided-by names ADR ${number}, which is in more than one file: ${error.paths.join(", ")}`,
         FIX_DUPLICATE,
       );
+    }
+    if (error instanceof AdrHomeError) {
+      return finding(file, line, error.problem, error.fix);
     }
     throw error;
   }
