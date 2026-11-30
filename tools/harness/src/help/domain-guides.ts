@@ -23,7 +23,7 @@ export const domainGuides: Record<DomainName, DomainGuide> = {
   adr: {
     purpose:
       "Creates, supersedes and moves architecture decision records under docs/decisions and each domain's decisions folder, and keeps their index.",
-    flow: "Run adr new to write the next numbered record and its index entry, adr show to print the path of a record from its number wherever it lives, adr supersede when a newer record replaces an older one, and adr move to move one domain's records into its folder with every link rewritten.",
+    flow: "Run adr new to write the next numbered record and its index entry (with --domain, into the domain's folder once its charter is on origin/main), adr show to print the path of a record from its number wherever it lives, adr supersede when a newer record replaces an older one, and adr move to move one domain's records into its folder with every link rewritten.",
   },
   guardrail: {
     purpose:
