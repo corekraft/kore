@@ -9,7 +9,7 @@ last-verified: 2026-11-19
 
 Source: [GitHub issue #1220](https://github.com/corekraft/kore/issues/1220), under #1195 (databases by name); the plan is [`infra/plans/15-next-horizon.md` § Step 5](../../../../infra/plans/15-next-horizon.md#step-5-platform-argo-cd-delivery-from-git).
 
-Refines: [ADR 0132](../../../decisions/0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md), which names port 5432 as the database entry point and leaves how its mapping and listener are declared to this step.
+Refines: [ADR 0132](../../names-certificates/decisions/0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md), which names port 5432 as the database entry point and leaves how its mapping and listener are declared to this step.
 
 ## Context
 

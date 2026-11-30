@@ -7,9 +7,9 @@ last-verified: 2026-11-23
 
 # ADR 0042: Bring organization domains by delegation, with one platform default zone each
 
-Source: [`docs/vision.md` § Domains and Hosts](../vision.md#domains-and-hosts)
+Source: [`docs/vision.md` § Domains and Hosts](../../../vision.md#domains-and-hosts)
 
-Refines: [ADR 0012](0012-environment-overlays-hold-provider-specifics.md), which
+Refines: [ADR 0012](../../../decisions/0012-environment-overlays-hold-provider-specifics.md), which
 gains a per-environment platform domain and DNS provider.
 
 > Proposed refinement by [ADR 0132](0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md): the local platform domain is `kore.internal`, answered by a platform DNS in the cluster; the separateness rule and the platform's ownership of `<org-id>.kore.internal` only are unchanged.
@@ -45,7 +45,7 @@ still need working hosts.
 - **One owner per hostname.** A Gatekeeper constraint rejects any route whose
   host is outside the owning organization's zones or already owned by another
   service, starting in audit mode
-  ([ADR 0017](../domains/policy/decisions/0017-gatekeeper-policy-families-audit-first.md)).
+  ([ADR 0017](../../policy/decisions/0017-gatekeeper-policy-families-audit-first.md)).
 - **The `Organization` API checks delegation** through a Crossplane function,
   as the PostgreSQL API composes today. ExternalDNS writes records inside
   delegated zones, and cert-manager issues certificates for them, including

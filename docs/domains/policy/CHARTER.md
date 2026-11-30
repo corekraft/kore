@@ -169,7 +169,7 @@ or it would come as a filed capability request.
 - **Name serving** owns the hostname constraint (#1642), its
   `kore-hostname-ownership*` charts and its tests. The `kore-policy-sync` chart
   here replicates only what that constraint reads (HTTPRoutes, Namespaces and
-  Organizations, [ADR 0042](../../decisions/0042-organization-domains-by-delegation.md#decision)),
+  Organizations, [ADR 0042](../names-certificates/decisions/0042-organization-domains-by-delegation.md#decision)),
   and it is gated by `platform-hostname-ownership`, which is Name serving's flag.
 - **Mesh and network security** owns the `KoreMeshEnrollment` constraint, and
   **Secrets** owns `KoreSecrets`, with their `mesh-*` and `sec-*` test objects.

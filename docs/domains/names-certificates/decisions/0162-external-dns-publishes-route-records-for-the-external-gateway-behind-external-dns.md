@@ -9,7 +9,7 @@ last-verified: 2026-11-20
 
 Source: [#1483](https://github.com/corekraft/kore/issues/1483), decision 10 of the owner interview record [#1478](https://github.com/corekraft/kore/issues/1478), and the answerer's reasoning on #1483 (2026-11-20)
 
-Refines: [ADR 0042](0042-organization-domains-by-delegation.md) (ExternalDNS writes records inside delegated zones), [ADR 0077](0077-live-proof-gates-activation-not-merge.md) (a new dark flag)
+Refines: [ADR 0042](0042-organization-domains-by-delegation.md) (ExternalDNS writes records inside delegated zones), [ADR 0077](../../../decisions/0077-live-proof-gates-activation-not-merge.md) (a new dark flag)
 
 ## Context
 
@@ -28,7 +28,7 @@ but the tailnet, so public 443 is closed; opening it is concept 4's change.
 
 - **A new catalog component behind the flag `external-dns`.** The chart is
   pinned, the image is pinned by digest and copied through the signed mirror
-  ([ADR 0044](0044-managed-platform-images-from-the-mirror.md)). The flag is off
+  ([ADR 0044](../../../decisions/0044-managed-platform-images-from-the-mirror.md)). The flag is off
   in every overlay and counts toward the vps "all on" set. It requires the
   external Gateway flag (name from concept 4), so it cannot be activated while
   public 443 is closed.
@@ -54,7 +54,7 @@ but the tailnet, so public 443 is closed; opening it is concept 4's change.
   from cert-manager's. The record is a 300-second TTL, reconciled every 5 minutes.
 - **Provider is an overlay value.** Local runs external-dns with the `inmemory`
   provider (no credentials, no network), chosen by the local overlay as a chart
-  value ([ADR 0012](0012-environment-overlays-hold-provider-specifics.md)); vps
+  value ([ADR 0012](../../../decisions/0012-environment-overlays-hold-provider-specifics.md)); vps
   chooses `cloudflare`.
 - **Failure is an infrastructure event.** If Cloudflare is unreachable, the token
   is revoked or external-dns is down, existing records persist at Cloudflare and

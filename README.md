@@ -59,7 +59,7 @@ test's hostname, which both use the literal `platform`, so changing it moves the
 derived hosts and not those two. A values file or chart default that repeated the
 domain would be a second owner, so none do; a service host is
 `<service>.<organizationId>.<domain>`
-([ADR 0042](docs/decisions/0042-organization-domains-by-delegation.md)). A
+([ADR 0042](docs/domains/names-certificates/decisions/0042-organization-domains-by-delegation.md)). A
 check renders the platform Gateway and the routes attached to it and fails when
 a route host has no listener hostname that serves it.
 
@@ -173,7 +173,7 @@ turning the flag on for a cluster created without them fails the drift check
 with the recreate instruction (`kore local down --prune`, then `kore local up`).
 The `kore-dns` namespace is exempt from image enrollment so the DNS answers
 before anything else
-([ADR 0132](docs/decisions/0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md)).
+([ADR 0132](docs/domains/names-certificates/decisions/0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md)).
 
 For the local profile, the focused cluster lifecycle commands are:
 
