@@ -1,26 +1,32 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   DecisionError,
+  decisionTwoWayCheckOn,
   postVerdict,
+  recordVerdictRoute,
   type VerdictPorts,
 } from "../decision/index.js";
 import { numberedIssue } from "../idea/index.js";
 import { contextWith, fakeLedger } from "./command-support.js";
 import { postCommands } from "./decision-post-commands.js";
+import { routePorts } from "./decision-post-route.js";
 import { openLedger } from "./ledger-commands.js";
 
-// `decision post verdict` is the unit with postVerdict mocked: each test asserts what the command hands
-// postVerdict (its ports, the stdin text and the flags), what its ports do with gh and the ledger, and
-// the exit codes. The brief operand is in decision-post-commands.spec.ts.
+// `decision post verdict` is the unit with postVerdict and the route's ports mocked: each test asserts what the
+// command hands postVerdict (its ports, the stdin text and the flags), what its own verdict ports do with gh and the
+// ledger, and the exit codes. The brief operand is in decision-post-commands.spec.ts.
 
 vi.mock("../decision/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../decision/index.js")>()),
   postVerdict: vi.fn(),
+  recordVerdictRoute: vi.fn(),
+  decisionTwoWayCheckOn: vi.fn(),
 }));
 vi.mock("../idea/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../idea/index.js")>()),
   numberedIssue: vi.fn(),
 }));
+vi.mock("./decision-post-route.js", () => ({ routePorts: vi.fn() }));
 vi.mock("./ledger-commands.js");
 
 const ROOT = "/repo";
@@ -30,6 +36,13 @@ const ENV = {
   KORE_MODEL: "claude-haiku-5-5",
 };
 const TEXT = "the verdict read from stdin";
+const DIGEST = "d".repeat(64);
+/** The route's ports, as the mocked routePorts builds them; the command hands them on beside the verdict's. */
+const ROUTE_PORTS = {
+  comments: vi.fn(),
+  recorded: vi.fn(),
+  recordRoute: vi.fn(),
+};
 const BRIEF_BODY = "the brief issue body as GitHub holds it";
 const VERDICT_URL =
   "https://github.com/corekraft/kore/issues/2241#issuecomment-9";
@@ -106,7 +119,13 @@ beforeEach(() => {
     door: "two-way",
     escalates: false,
     outsideProduct: false,
+    reused: false,
+    session: "challenge-2252",
+    digest: DIGEST,
   });
+  vi.mocked(recordVerdictRoute).mockResolvedValue(undefined);
+  vi.mocked(decisionTwoWayCheckOn).mockResolvedValue(false);
+  vi.mocked(routePorts).mockReturnValue(ROUTE_PORTS);
 });
 
 describe("decision post verdict: the operand and --issue", () => {
@@ -146,10 +165,13 @@ describe("decision post verdict: what it hands postVerdict", () => {
         env: ENV,
         brief: expect.any(Function),
         comment: expect.any(Function),
+        comments: ROUTE_PORTS.comments,
+        recorded: ROUTE_PORTS.recorded,
         record: expect.any(Function),
+        recordRoute: ROUTE_PORTS.recordRoute,
       },
       TEXT,
-      { issue: 2241, outsideProduct: true },
+      { issue: 2241, outsideProduct: true, twoWayCheck: false },
     );
   });
 
@@ -161,6 +183,7 @@ describe("decision post verdict: what it hands postVerdict", () => {
     expect(postVerdict).toHaveBeenCalledWith(expect.any(Object), TEXT, {
       issue: 2241,
       outsideProduct: false,
+      twoWayCheck: false,
     });
   });
 });
@@ -246,6 +269,7 @@ describe("decision post verdict: the comment and record ports", () => {
         role: "challenger",
         session: "challenge-2252",
         writerModel: "claude-haiku-5-5",
+        digest: DIGEST,
       }),
     ).toEqual({ ok: true });
     expect(write).toHaveBeenCalledWith(

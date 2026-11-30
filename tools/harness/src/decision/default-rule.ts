@@ -7,7 +7,7 @@
 import { classifyDecisionReply, type DecisionReply } from "../ledger/index.js";
 import type { BriefResult } from "./brief.js";
 import { briefDigest, parseVerdict } from "./markers.js";
-import { checkRoute } from "./two-way-check.js";
+import { decisionRoute } from "./two-way-route.js";
 
 /** The hours past a brief's posting time before its decision is due: the owner's period, set 2026-11-29. */
 export const DEFAULT_PERIOD_HOURS = 24;
@@ -47,6 +47,8 @@ export interface DefaultInput {
   readonly verdicts: readonly string[];
   /** The session that wrote the brief. */
   readonly author: string;
+  /** Whether decision-two-way-check is on; with it off a due two-way door is one-way (#2254). */
+  readonly twoWayOn: boolean;
 }
 
 /**
@@ -149,14 +151,17 @@ function recheck(
   option: string,
 ): DefaultOutcome {
   const { current, stale } = verdictsFor(input, briefDigest(input.body));
-  const route = checkRoute({
-    brief,
-    matched: input.matched,
-    reserved: input.reserved,
-    verdicts: current,
-    issue: input.issue,
-    author: input.author,
-  });
+  const route = decisionRoute(
+    {
+      brief,
+      matched: input.matched,
+      reserved: input.reserved,
+      verdicts: current,
+      issue: input.issue,
+      author: input.author,
+    },
+    input.twoWayOn,
+  );
   if (route.route === "two-way") {
     return { outcome: "default", option, reasons: route.reasons };
   }
