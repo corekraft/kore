@@ -34,6 +34,11 @@ describe("the decision answer help record", () => {
     expect(decisionAnswerHelp.flags["dry-run"]).toMatch(/closing no issue/);
   });
 
+  it("names the gh label list read that a hold or question makes, and no sentence runs into the next", () => {
+    expect(decisionAnswerHelp.effects.detail).toMatch(/gh label list/);
+    expect(decisionAnswerHelp.effects.detail).not.toMatch(/[a-z]\.[A-Z]/);
+  });
+
   it("gives examples that start with harness decision answer and say what they show", () => {
     expect(decisionAnswerHelp.examples.length).toBeGreaterThan(0);
     for (const example of decisionAnswerHelp.examples) {
