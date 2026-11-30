@@ -393,6 +393,126 @@ A retro finding in a fixed form that a tool files as an idea. It is not an idea
 until filed.
 _Avoid_: Suggestion, recommendation
 
+## Delivery loop
+
+**Idea**:
+A proposed change, stated with the outcome it is expected to produce. The
+start of the delivery loop.
+_Avoid_: Feature request, task
+
+**Safe delivery**:
+A change that can land on trunk without exposing users to unproven behaviour.
+_Avoid_: Safe to deploy
+
+**Safety pattern**:
+The declared reason a change is safe to land on trunk: no behaviour change,
+feature flagged, dark launched, branch by abstraction, or expand and contract.
+_Avoid_: Merge strategy
+
+**Two-way door**:
+A change or decision that is behind an off flag or changes no behaviour, is
+undone completely by a revert, has no external effect and destroys or
+supersedes nothing. Something other than its author judges it so.
+_Avoid_: Low-risk, safe decision
+
+**One-way door**:
+A change or decision that fails any part of the two-way-door test. It never
+takes a default and waits for the owner.
+_Avoid_: Risky change
+
+**Decision brief**:
+The one-page form in which a decision reaches the owner: question, options,
+evidence, recommendation, reversibility and what was tried to make it
+reversible, what it unblocks, and its default if it is a two-way door.
+_Avoid_: Proposal, RFC
+
+**Default on silence**:
+A two-way-door decision taking its recommended option when the owner has not
+answered by its stated date.
+_Avoid_: Auto-approval, lazy consensus
+
+**Owner inbox**:
+The one place the owner reads decisions waiting for them, sorted by how many
+items each unblocks.
+_Avoid_: Owner queue, needs-the-owner list
+
+**Friction**:
+Anything that makes Kore fail to just work for its user; treated as a breaking
+point.
+_Avoid_: Papercut, nice-to-have
+
+## Agent roles
+
+**Orchestrator**:
+The role that drives an approved idea to an outcome, filled by a tool rather
+than an agent.
+_Avoid_: Planner, manager, lead
+
+**Challenger**:
+The role that tests a decision brief on a different model from its
+researcher, judges whether it is a two-way door, and adds its strongest
+counter-argument. One from outside the product also tests every brief that
+reaches the owner.
+_Avoid_: Reviewer, critic
+
+**Main session**:
+The session the owner attends, which starts role sessions and talks to them. It
+has no agent definition, holds the owner's token and is never spawned.
+_Avoid_: Orchestrator session, orchestrating session, driver
+
+**Terminal**:
+A process run by hc: it has a parent, labels and a live or finished state, and
+is addressed as `t7` or `kore-agents/t7`. A session is one terminal. The harness
+reads a terminal's status from hc, never from its screen.
+_Avoid_: Process, shell
+
+**Report**:
+A session's result as a file, `.kore/report/<session>.json`, written with the
+next `seq` before a one-line notice names the file to its parent. Only a report
+makes a session done; a terminal that stopped with no report is blocked.
+_Avoid_: Result line, result scrape
+
+**Reader**:
+An agent that only reads and summarizes for another agent.
+_Avoid_: Explorer, researcher
+
+**Writer**:
+An agent that changes files for one piece of work.
+_Avoid_: Implementer, coder
+
+**Follow-up**:
+A message sent to a writer session after its brief, by the main session or a
+tool. hc's tag names its sender, so the message carries its provenance without a
+typed line. A GitHub comment a tool writes keeps its sender line.
+_Avoid_: Nudge, ping
+
+**Judge**:
+An agent that decides whether a change is a safe delivery under its declared
+safety pattern, merges it through the merge tool, and, when it is not, sends it
+back to its writer through the orchestrator with the reason.
+_Avoid_: Approver, Reviewer (a separate role)
+
+**Precheck**:
+The deterministic evidence a change is checked against before any judgement. A
+failing precheck sends the change back by itself.
+_Avoid_: Lint, gate
+
+**Tool**:
+A deterministic script that does a step in place of an agent, and may launch
+agents.
+_Avoid_: Helper, utility
+
+## Harness commands
+
+**Help guide**:
+The `--help` output of the `harness` command, in three layers: the root guide
+(`harness --help`), a domain guide (`harness <domain> --help`) and a command
+guide (`harness <domain> <command> --help`). The root and domain guides are
+declared in the help domain. Each command guide and its flags come from the
+command's help record, kept beside the command, so a flag cannot drift from its
+description.
+_Avoid_: Usage text, man page
+
 ## Terms with two meanings
 
 These words mean something else elsewhere. The context map's
