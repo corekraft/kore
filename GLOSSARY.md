@@ -582,12 +582,6 @@ that carries it, using only release chart and image locks, to produce that
 flag's outcome.
 _Avoid_: Test run, canary
 
-**Flag soak**:
-The time a flag stays on in every environment it applies to, with no revert,
-before it may be retired. Not the soak of a release, which
-[Platform releases' glossary](docs/domains/platform-releases/GLOSSARY.md) defines.
-_Avoid_: Burn-in, soak
-
 **Retirement**:
 Deleting a feature flag, its off path and their tests once it has soaked.
 _Avoid_: Cleanup, removal
@@ -598,29 +592,9 @@ _Avoid_: Cleanup, removal
 How a thing on the box comes back after the box is lost: rebuilt from git, rebuilt from elsewhere, regenerated, or backed up. Each thing on the box has exactly one.
 _Avoid_: Backup tier, recovery tier
 
-**Backup target**:
-The S3-compatible store that backups are written to, declared once for an environment with a kind, interim or off-host.
-_Avoid_: Backup bucket, backup destination
-
-**Interim target**:
-A backup target that does not survive the loss of the box. Backups written to it prove the mechanics, not the protection, and every report names it as such.
-_Avoid_: Local target, test target
-
-**Off-host target**:
-A backup target that survives the loss of the box. A service with data does not go public until the environment has one.
-_Avoid_: Remote target, cloud target
-
-**Restorable backup**:
-The newest backup of a database when its manifest matches the object in the target, it is under 24 hours old, and a restore drill of the mechanism has passed recently. Only a restorable backup satisfies a contract release or a destroy.
-_Avoid_: Fresh backup, valid backup
-
 **Recovery kit**:
 The keys and credentials the owner holds off the box and off the controller so that every backup stays readable and the box can be rebuilt. The repository lists where each is held, never a value.
 _Avoid_: Key backup, escrow
-
-**Canary database**:
-A platform-owned synthetic database with fixed rows, backed up like any other, whose restore is verified weekly without a person. It holds no real data.
-_Avoid_: Test database, drill database
 
 **Recovery hold**:
 The state of a rebuilt environment in which no application is synced until its databases are restored. It is lifted by the restore, never by the application.
@@ -628,29 +602,9 @@ _Avoid_: Maintenance mode, freeze
 
 ## Ingress
 
-**Internal Gateway**:
-The Gateway that answers only on the tailnet. Every service is reachable through it by default, and every platform name lives behind it.
-_Avoid_: Private gateway, tailnet gateway
-
-**External Gateway**:
-The Gateway that answers on the public internet. A service reaches it only when its spec says so, and only for the hostnames it claims.
-_Avoid_: Public gateway, edge gateway
-
-**Hostname claim**:
-A hostname a service lists in its spec so the platform serves it. The first claim merged wins and holds the name exclusively until the record or its suborg is removed.
-_Avoid_: Hostname request, domain registration
-
-**Reserved name**:
-A label no service may claim and no suborg may take, kept in one file the owner reviews.
-_Avoid_: Blocked name, protected name
-
 **Foreign name**:
 A claimed hostname under a domain the platform does not own. It is served only on the External Gateway, and only after a certificate authority has proved that its public DNS points at the platform.
 _Avoid_: External domain, custom domain
-
-**Internal name**:
-The name every service has under the internal zone of its suborg. It never reaches public DNS.
-_Avoid_: Private name, tailnet name
 
 **Internal zone**:
 The name an organization owns under the internal domain, beside its public zone: `<organizationId>.<internal domain>`, so suborg `api` owns `api.internal.example.com` on a platform with an external Gateway. On a one-domain platform the internal zone is the public zone. A suborg states its internal zone in its record, as it states its zone; the two never coincide where the domains differ.
@@ -754,20 +708,6 @@ The platform's change to an application record in git that points it at a
 it touches nothing but the digest and its attestation references.
 _Avoid_: Deploy, promotion
 
-## App flag activation
-
-**Activation window**:
-The period over which the platform reads an app flag's evidence set before it turns the flag on. A window ends `confirmed`, `refuted` or `inconclusive`; missing evidence is never `confirmed`.
-_Avoid_: Soak, canary
-
-**Evidence set**:
-The fixed signals the platform produces and reads in an activation window, the same for every app. Series an app pushes about itself are not part of it.
-_Avoid_: Health check, metrics
-
-**App flag outcome**:
-The platform-written, append-only record of one activation window's verdict and evidence for an app's flag. It is not an Outcome, which closes an idea.
-_Avoid_: Flag proof, verdict
-
 ## Work graph
 
 **Shape**:
@@ -801,11 +741,6 @@ _Avoid_: Integration test, acceptance test
 The single ordered line in which approved pull requests land, one at a time,
 each brought up to date with main and re-proven before it merges.
 _Avoid_: Auto-merge, merge train
-
-**Proof rehearsal**:
-The local run of a flag's tests and renders at the head commit that must pass
-before the flag takes a live-proof slot. It never runs anything live.
-_Avoid_: Dry run, shadow migration
 
 **Resume state**:
 The written note a parked piece of work keeps on its issue: what was done,

@@ -66,7 +66,7 @@ and is not part of Next.
   with `platform-portal` on and an address set, `kore platform up` provisions
   one email contact point and a root policy. No address is written in the
   repository. The wiring that carries fired alerts to the contact point is
-  built behind `platform-portal` ([ADR 0128](../../docs/decisions/0128-forward-fired-service-alerts-from-the-metrics-store-to-grafana-s-alert-manager.md),
+  built behind `platform-portal` ([ADR 0128](../../docs/domains/signals-alerts/decisions/0128-forward-fired-service-alerts-from-the-metrics-store-to-grafana-s-alert-manager.md),
   #1117); what remains is the live delivery proof.
 - **Footprint breach (blocks Step 1, only if it happens).** Decided 2026-11-17
   (owner, [#1107](https://github.com/corekraft/kore/issues/1107)): a footprint
@@ -165,7 +165,7 @@ changes no cluster resource.
 - [x] **Accept the Next ADRs** through write-adr: 0037, 0038, 0042 (the default
       zone), 0043, 0045, 0046, 0047, and the Next ADRs split out of 0040 and 0051
       ([ADR 0113](../../docs/decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md),
-      [ADR 0114](../../docs/decisions/0114-give-the-platform-organization-default-dashboards-notify-only-alerts-and-default-retention.md)),
+      [ADR 0114](../../docs/domains/signals-alerts/decisions/0114-give-the-platform-organization-default-dashboards-notify-only-alerts-and-default-retention.md)),
       and the new Next ADR from the first item (ADR 0111). Accept nothing
       outside Next. #609 marked the Next clauses in place; ADR 0113 and 0114
       split them out as ADR 0111 did for 0041, and 0040 and 0051 stay

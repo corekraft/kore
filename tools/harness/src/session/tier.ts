@@ -1,6 +1,7 @@
 import type { CommandContext, CommandHelp } from "../runtime/index.js";
-import { resolveTier } from "./agent-definition.js";
+import { resolveTier, undefinedRoleError } from "./agent-definition.js";
 import { USAGE_ERROR, fail } from "./output.js";
+import { FACTORY_ROLES } from "./role-source.js";
 
 /** `session tier <role>`: the model and effort a spawn launches the role at, read from its definition. Read-only. */
 export async function tier({
@@ -15,6 +16,14 @@ export async function tier({
       USAGE_ERROR,
       "Missing the role: run `session tier <role>`.",
     );
+  }
+  // The same refusal spawn gives to a factory role while factory-roles is off, which names the flag (ADR 0198).
+  // Any other role with no definition keeps resolveTier's refusal, which names the file to create.
+  const undefinedRole = FACTORY_ROLES.includes(operand)
+    ? await undefinedRoleError(deps, operand)
+    : undefined;
+  if (undefinedRole !== undefined) {
+    return fail(deps, json, USAGE_ERROR, undefinedRole);
   }
   const found = await resolveTier(deps, operand, {});
   if ("error" in found) {
@@ -36,7 +45,7 @@ export const tierHelp: CommandHelp = {
     "To run a session at a different tier, pass --model or --effort to session spawn. This command reads the definition only and overrides nothing.",
   flags: {},
   operand:
-    "The role whose agent definition is read, such as writer. A role whose definition does not declare a model or effort is refused.",
+    "The role whose agent definition is read, such as writer. A role with no definition, such as a factory role while factory-roles is off, or whose definition does not declare a model or effort, is refused.",
   examples: [
     {
       command: "harness session tier writer",
@@ -54,7 +63,7 @@ export const tierHelp: CommandHelp = {
     {
       code: 2,
       meaning:
-        "a usage error: no role is given, or the role's definition does not declare a model or effort (a role with no definition declares none)",
+        "a usage error: no role is given, the role has no definition (a factory role while factory-roles is off names the flag), or its definition does not declare a model or effort",
     },
   ],
   effects: {

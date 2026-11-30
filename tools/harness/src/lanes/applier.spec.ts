@@ -164,3 +164,25 @@ describe("applying the writes through the runner", () => {
     );
   });
 });
+
+describe("applying a bd-native id", () => {
+  it("sends a bd-native id to bd unchanged, one argument each, and the writes land without error", async () => {
+    const native: BdWrite[] = [
+      { ...CREATE, id: "kore-m7eh" },
+      { op: "blocks", blocked: "kore-m7eh", blocker: "kore-11" },
+      { op: "close", id: "kore-m7eh", reason: "why" },
+    ];
+    const { runner, run } = runnerReturning();
+    await expect(
+      applyWrites(runner, "/repo", DB, native),
+    ).resolves.toBeUndefined();
+    expect(run.mock.calls).toEqual(
+      native.map((write) => [
+        "bd",
+        ["--db", DB, ...bdArgs(write)],
+        { cwd: "/repo" },
+      ]),
+    );
+    expect(run.mock.calls[1]?.[1]).toContain("kore-m7eh");
+  });
+});

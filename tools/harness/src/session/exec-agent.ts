@@ -1,5 +1,11 @@
 import { join } from "node:path";
 import type { CliDeps } from "../runtime/index.js";
+import {
+  FACTORY_ROLES,
+  FACTORY_ROLES_FLAG,
+  definitionPath,
+  factoryRolesOn,
+} from "./role-source.js";
 
 /** One role's definition as claude's --agents takes it: the frontmatter's fields and the body as the prompt. */
 export interface AgentEntry {
@@ -67,9 +73,11 @@ export function agentsJson(role: string, entry: AgentEntry): string {
 
 /**
  * Reads the role's definition from the main checkout's .claude/agents, never a
- * worktree's, and returns the --agents JSON for it. A role name that could point
+ * worktree's, or from its .claude/factory while factory-roles is on in that
+ * checkout's local overlay, and returns the --agents JSON for it. A role name that could point
  * outside that directory, a missing file, or a file with no description is refused
- * with a message naming it; any other read error is rethrown.
+ * with a message naming it, and a missing factory role while factory-roles is off
+ * with the flag named; any other read error is rethrown.
  */
 export async function readRoleAgent(
   deps: Pick<CliDeps, "fs">,
@@ -82,12 +90,20 @@ export async function readRoleAgent(
       message: `${role} is not a role name: session exec reads the role's definition from .claude/agents/<role>.md, so a role is lowercase letters, digits and hyphens. Rerun with a defined role. Nothing was started.\n`,
     };
   }
-  const path = join(main, ".claude", "agents", `${role}.md`);
+  const factoryOn = await factoryRolesOn(deps.fs, main);
+  const path = join(main, definitionPath(role, factoryOn));
   let markdown: string;
   try {
     markdown = await deps.fs.readFile(path);
   } catch (error) {
     if ((error as { code?: unknown } | null)?.code === "ENOENT") {
+      // A factory-only role is refused with its flag named: a .claude/agents file for it would start it unflagged (ADR 0198).
+      if (!factoryOn && FACTORY_ROLES.includes(role)) {
+        return {
+          ok: false,
+          message: `The ${role} role is a factory role, defined under .claude/factory and started only while the ${FACTORY_ROLES_FLAG} flag is on in the local overlay of the main checkout ${main}, so session exec reads no definition for it. Nothing was started.\n`,
+        };
+      }
       return {
         ok: false,
         message: `The ${role} role has no agent definition: ${path} was not found in the main checkout ${main}. Add it there, then rerun. Nothing was started.\n`,

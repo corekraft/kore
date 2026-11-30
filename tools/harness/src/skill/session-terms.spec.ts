@@ -79,8 +79,8 @@ describe("the session rules in AGENTS.md", () => {
     expect(agents).toContain("`sender: <role> <session> (<command>)` line");
   });
 
-  it("names only the token a role terminal is handed, not a sandbox", () => {
-    expect(agents).toContain("which hands them their token;");
+  it("names only the token a judge terminal is handed, not a sandbox", () => {
+    expect(agents).toContain("which hands it the kore-judge token.");
     expect(agents).not.toContain("sandbox");
   });
 });

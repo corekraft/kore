@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.36.0](https://github.com/corekraft/kore/compare/v0.35.0...v0.36.0) (2026-11-30)
+
+
+### Features
+
+* **decision:** record the two-way route beside each verdict behind an off flag ([#2605](https://github.com/corekraft/kore/issues/2605)) ([187a567](https://github.com/corekraft/kore/commit/187a5674ef7b742ed5909b05d2e6fa0b94d04551))
+* **guardrail:** register graph-check-whole in the inventory in audit mode ([#2614](https://github.com/corekraft/kore/issues/2614)) ([14d92ea](https://github.com/corekraft/kore/commit/14d92ea9d8e7b07ca7c97f504d44322cd0f6dbce)), closes [#2455](https://github.com/corekraft/kore/issues/2455)
+* **harness:** docs-only evidence needs no local kb-check run, as CI check runs it ([#2649](https://github.com/corekraft/kore/issues/2649)) ([e8196e8](https://github.com/corekraft/kore/commit/e8196e8645e2587b2e33809628e0b552948ae0f3))
+
+
+### Bug fixes
+
+* **domains:** rank the two names-certificates capabilities ([#2651](https://github.com/corekraft/kore/issues/2651)) ([8743d98](https://github.com/corekraft/kore/commit/8743d9897e16da61fd73d4c3e29f172f291a376a))
+* **judge:** read coverage from the split check.yml suite jobs ([#2647](https://github.com/corekraft/kore/issues/2647)) ([6e4a8ae](https://github.com/corekraft/kore/commit/6e4a8aec1eb969dc944b62bc314479b2688abe88))
+
+
+### Documentation
+
+* **domains:** add the names and certificates charter, capabilities and glossary ([#2639](https://github.com/corekraft/kore/issues/2639)) ([f3641fb](https://github.com/corekraft/kore/commit/f3641fb3b0d3c88442dc60bfeeef3a2b1ca7a9c3)), closes [#2299](https://github.com/corekraft/kore/issues/2299)
+
 ## [0.35.0](https://github.com/corekraft/kore/compare/v0.34.0...v0.35.0) (2026-11-30)
 
 

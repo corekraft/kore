@@ -224,7 +224,7 @@ profile only when such an export still matches its manifest.
 digest, decrypts through `age --identity` (or `SOPS_AGE_KEY_FILE`; Kore never
 reads the key), and refuses a database that already holds tables unless
 `--overwrite-data --yes` replaces it. See
-[ADR 0029](docs/decisions/0029-local-export-and-restore.md).
+[ADR 0029](docs/domains/data-protection/decisions/0029-local-export-and-restore.md).
 
 ### Rotating registry credentials
 
@@ -365,6 +365,8 @@ Run `kore --help` for every flag; the usage text in `tools/kore/src/cli/usage.ts
 is the source of truth.
 
 `kore local fetch-lock --output <file> [--commit <sha>]` is read-only: it writes the main chart lock of a commit (default: the checkout's HEAD) from its `charts-main` artifact, which is kept 30 days, to the path you name, so a local proof can pass it to `--platform-chart-lock`. It names the cause and the fix when the artifact has expired or is missing, or when `gh` is not signed in. `--require-fresh-lock` still gates the proof. A managed environment refuses this lock: `platform up` takes only the `platform-charts.lock.json` attached to a release.
+
+`kore platform render --offline` may take the same `--platform-chart-lock` and `--platform-template-lock` as `platform up`. With neither, the render is unchanged, so `harness proof rehearse` still works without them; a given lock is composed as `platform up` composes it. Making the locks required is a later contract step.
 
 | Command         | Does                                                                                                                                                                                                                                                                                                                                                           |
 | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

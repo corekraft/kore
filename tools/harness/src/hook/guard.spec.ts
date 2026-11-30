@@ -35,6 +35,7 @@ vi.mock("./guard-evaluate.js", () => ({
   withWriterBudget: vi.fn((verdict: unknown) => Promise.resolve(verdict)),
 }));
 vi.mock("./guard-host-shell.js", () => ({
+  factoryRolesFor: vi.fn(),
   helpExemptOn: vi.fn(),
   hostFacts: vi.fn(),
   terminalNotice: vi.fn(),

@@ -677,7 +677,7 @@ PostgreSQL claim backed locally by CloudNativePG.
 - [x] Define and test an explicit purge path.
 - [x] Implement a local export and restore proof before treating platform destroy as
       recoverable. `kore data export` and `kore data restore`
-      ([ADR 0029](../../docs/decisions/0029-local-export-and-restore.md)) cover the
+      ([ADR 0029](../../docs/domains/data-protection/decisions/0029-local-export-and-restore.md)) cover the
       CloudNativePG database only; export refuses while other retained volumes exist.
       Live round trip 2026-11-08, recorded in the third fresh-profile entry below.
 
