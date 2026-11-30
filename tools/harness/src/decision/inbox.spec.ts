@@ -135,6 +135,7 @@ describe("runDecisionInbox writes the inbox and the folded digest through the bl
         since: SINCE,
         inbox: "INBOX TEXT",
         digest: digestOf("DIGEST TEXT"),
+        held: [],
         written: true,
       },
     });
@@ -233,7 +234,14 @@ describe("runDecisionInbox takes the digest window from the owner-items issue", 
       { cwd: CWD },
     );
     expect(digestWindowStart).toHaveBeenCalledWith(
-      [{ login: OWNER, body: "approve", at: "2026-11-10T09:00:00Z" }],
+      [
+        {
+          id: 0,
+          login: OWNER,
+          body: "approve",
+          at: "2026-11-10T09:00:00Z",
+        },
+      ],
       OWNER,
       "2026-11-30T12:00:00.000Z",
     );
@@ -284,6 +292,7 @@ describe("runDecisionInbox with a dry run prints and writes nothing", () => {
         since: SINCE,
         inbox: "INBOX TEXT",
         digest: digestOf("DIGEST TEXT"),
+        held: [],
         written: false,
       },
     });
