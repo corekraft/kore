@@ -1,5 +1,6 @@
 import {
   APPROVAL_REFUSAL,
+  formatSender,
   MODEL_VARIABLE,
   ROLE_VARIABLE,
   carriesApproval,
@@ -294,4 +295,72 @@ export async function postVerdict(
     verdict,
     event: { ...event, digest },
   });
+}
+
+/** The command a reading's sender line names (#2259). */
+export const READING_COMMAND = "decision post-reading";
+
+export interface ReadingPorts {
+  /** The spawn environment the sender line and the model are read from. */
+  readonly env: Readonly<Record<string, string | undefined>>;
+  /** Posts the reading as one comment on the decision's issue, and returns its URL. */
+  readonly comment: (body: string) => Promise<string>;
+  /** The marker that names the writing session and its model, rendered as a brief's writer marker is. */
+  readonly marker: (writer: Writer) => string;
+}
+
+export interface PostedReading {
+  readonly url: string;
+}
+
+/**
+ * Posts one reading on a decision's issue: the reading is read from stdin, and its sender line and model marker
+ * come from the spawn environment, never the text. Refused with nothing posted when the reading is empty, the body
+ * carries guardrail approval syntax, or the session cannot be named or its model is missing or not a model name.
+ */
+export async function postReading(
+  ports: ReadingPorts,
+  body: string,
+): Promise<PostedReading> {
+  const text = withoutSender(body.replace(/\r\n/g, "\n")).trim();
+  if (text === "") {
+    throw new DecisionError(
+      "The reading is empty, so nothing is posted. Write the reading on stdin, then rerun.",
+    );
+  }
+  if (carriesApproval(body)) {
+    throw new DecisionError(APPROVAL_REFUSAL);
+  }
+  const { sender, writer } = readingWriterOf(ports.env);
+  const url = await ports.comment(
+    `${formatSender(sender)}\n${ports.marker(writer)}\n${text}`,
+  );
+  return { url };
+}
+
+/**
+ * The reading's sender and writer, read from the spawn environment. Refused when the session cannot be named
+ * or its model is missing or not a model name.
+ */
+function readingWriterOf(env: ReadingPorts["env"]): {
+  sender: Sender;
+  writer: Writer;
+} {
+  const sender = senderFrom(env, READING_COMMAND);
+  if ("error" in sender) {
+    throw new DecisionError(sender.error);
+  }
+  if (sender.session === undefined) {
+    throw new DecisionError(
+      `${ROLE_VARIABLE} is not set, so the reading cannot name the session that wrote it. Post it from a session spawned with \`harness session spawn\`, which sets its role, name and model, then rerun.`,
+    );
+  }
+  return {
+    sender,
+    writer: {
+      role: sender.session.role,
+      session: sender.session.name,
+      model: modelOf(env, "reading"),
+    },
+  };
 }
