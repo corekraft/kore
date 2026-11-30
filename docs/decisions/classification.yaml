@@ -947,4 +947,14 @@
       "home": "factory",
       "why": "Sets how CI's secret scan reads a pull request's commits (factory item #1978); refines platform's 0030 without a repository-wide rule.",
     },
+  "0198":
+    {
+      "home": "factory",
+      "why": "Sets how factory roles start from their own definitions behind a flag, a factory run-time rule.",
+    },
+  "0199":
+    {
+      "home": "factory",
+      "why": "The judge precheck treats the .codex/skills links as developer tooling.",
+    },
 }
