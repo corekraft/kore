@@ -56,7 +56,7 @@ Each line below is decided by an accepted ADR and names its capability id in
   ([ADR 0076](decisions/0076-k3d-replaces-minikube.md#decision); the
   registry is Images', see Next to other domains).
 - **Worktrees that share a cluster share its locks**
-  (`local-shared-cluster-locks`). The cluster lock is a host file, not a Lease
+  (`local-shared-cluster-locks`). The [environment lock](../context-map.md#from-kore-cli) is a host file, not a Lease
   in the cluster; the exclusive host lease is taken before it, and `session
 spawn` refuses a writer while it is held
   ([ADR 0094](decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md#decision)).
@@ -82,7 +82,7 @@ and the image tag reuse and registry tag pruning that ADR 0094 also decides
 - **Migrating existing Minikube data.** ADR 0076 has no migration path for
   existing local data; the operator deletes the old Minikube profile once, by
   hand.
-- **A cluster lock held in the cluster.** A Lease was rejected: it cannot guard
+- **An environment lock held in the cluster.** A Lease was rejected: it cannot guard
   `up` on a missing or stopped cluster, and it needs a working API server
   ([ADR 0094](decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md#decision)).
 - **The `kore.local` listener and the 8443 mapping.** They are removed
@@ -139,12 +139,12 @@ and the image tag reuse and registry tag pruning that ADR 0094 also decides
 
 - **The local environment is one k3d cluster.** Minikube is not its provider
   ([ADR 0076](decisions/0076-k3d-replaces-minikube.md#decision)).
-- **One cluster lock per cluster, a host file.** Mutations wait for a live
+- **One environment lock per cluster, a host file.** Mutations wait for a live
   holder, then are refused naming it; the lock is never a Lease in the cluster
   ([ADR 0094](decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md#decision);
   [AGENTS.md](../../../AGENTS.md#safety), Idempotent and resumable: mutations
   are serialized per environment).
-- **The host lease comes before the cluster lock.** `kore local up` and the
+- **The host lease comes before the environment lock.** `kore local up` and the
   live integration specs take it first, and `session spawn` refuses a new
   writer while it is held
   ([ADR 0094](decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md#decision)).
