@@ -301,11 +301,10 @@ this charter lists its own files one by one.
     `vps-disk-alert-rules.spec.ts`: Signals and alerts'.
   - `infra/charts/platform-config/templates/mesh-policy.yaml` and the mesh's
     inbound capture: Mesh and network security's.
-- Unowned by any charter: `infra/charts/service-observability/Chart.yaml`,
-  `values.yaml` and `values.schema.json`. They hold the Service alert group
-  settings and the alert destination, which Signals and alerts' rules read. The
-  map's Code line gives this domain only the dashboards in that chart, and Signals'
-  charter claims its rules template alone, so this charter claims none of the three.
+  - `infra/charts/service-observability/Chart.yaml`, `values.yaml` and
+    `values.schema.json`: Signals and alerts'. They hold the Service alert group
+    settings and the alert destination, which its rules read; this domain's Code
+    line names only the dashboards in that chart.
 
 ## Capability requests
 
