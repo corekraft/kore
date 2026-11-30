@@ -14,6 +14,10 @@ owns:
     "infra/observability/config/templates/istio-telemetry.yaml",
     "infra/observability/config/templates/tempo-storage.yaml",
     "infra/observability/config/tests/services.test.yaml",
+    "infra/observability/config/tests/platform.test.yaml",
+    "infra/observability/config/Chart.yaml",
+    "infra/observability/config/values.yaml",
+    "infra/observability/config/templates/prometheus-rules.yaml",
     "infra/charts/otlp-route/**",
     "infra/charts/service-observability/files/dashboard.json",
     "infra/charts/service-observability/templates/dashboards.yaml",
@@ -144,7 +148,8 @@ refused here: they stay filed.
   ([ADR 0062](../../decisions/0062-telemetry-proofs-and-mesh-identity.md#decision)
   names the scrape, and the bypass is #2118).
 - **A decision log that keeps a secret header.** Restates a decided rule: the
-  records keep only the secret headers masked
+  authorizer's decision records keep only the secret headers masked. Identity owns
+  that log (see Next to other domains)
   ([ADR 0062](../../decisions/0062-telemetry-proofs-and-mesh-identity.md#decision)).
 
 ## Next to other domains
@@ -154,11 +159,19 @@ refused here: they stay filed.
   `infra/observability/config/templates/platform-alert-rules.yaml`,
   `prometheus-disk-rules.yaml`, `files/rules/platform.yaml` and
   `infra/charts/service-observability/templates/rules.yaml`, and this domain owns
-  none of them.
+  none of them. This domain claims the chart's `Chart.yaml`, `values.yaml`,
+  `templates/prometheus-rules.yaml` and `tests/platform.test.yaml` (see Owned
+  code). Signals and alerts owns the alert thresholds and the rule content inside
+  them.
 - **Mesh and network security** owns the scrape bypass (#2118) that lets Prometheus
   reach a meshed pod, the mesh policy beside it and the decision to enrol the
   data plane. This domain files a request there when a scrape needs to reach a
   meshed pod.
+- **Identity and access** owns the OPA authorizer's decision log (the
+  `opa-decision-path*` modules, and ADR 0062's decision logs). The log keeps only
+  the secret headers masked, so each record keeps `traceparent` and
+  `x-request-id`. This domain's pipeline carries those records to Loki and finds
+  them by trace id; it does not own the log or its masking.
 - **Golden-path app kit** owns the BFF's OpenTelemetry agent and its pinning
   ([ADR 0046](../golden-path/decisions/0046-bff-jvm-with-agent-and-aot-cache.md#decision)).
   The agent sends to this domain's Collector, and the pipeline behind it is this
@@ -207,7 +220,9 @@ refused here: they stay filed.
   apps-to-Collector rule
   ([ADR 0062](../../decisions/0062-telemetry-proofs-and-mesh-identity.md#decision)).
 - **Correlation is by trace id.** Tempo links a trace to its Loki logs filtered by
-  trace id, and each record keeps `traceparent` and `x-request-id`
+  trace id. The authorizer's decision records keep `traceparent` and
+  `x-request-id`, so the same query finds them; Identity owns those records (see
+  Next to other domains)
   ([ADR 0062](../../decisions/0062-telemetry-proofs-and-mesh-identity.md#decision)).
 - **Host senders post by name through the route, never a forward.** No host caller
   starts a port-forward to the Collector, and a send with `otlp-route` off is
@@ -230,8 +245,16 @@ refused here: they stay filed.
 
 The `owns:` globs above are the claim; the ownership check reads them. Each glob
 is one the context map's Code line gives this domain, or this domain's own folder
-or contract tests. Matching has no negation, so where another charter holds part
-of a tree, this charter lists its own files one by one.
+or contract tests, except four specs. The map's Code line names no spec, so these
+four go beyond it: `tools/kore/src/platform/platform.otlp-endpoint.spec.ts`,
+`tools/kore/integration/platform/otlp-route.spec.ts`,
+`tools/kore/integration/platform/otlp-route-delivery.spec.ts` and
+`tools/kore/integration/config/grafana-dashboard-sidecar.spec.ts`. Each tests a
+module the Code line does give this domain (the OTLP endpoint, the route chart
+and the dashboard sidecar), and a spec goes with the module it tests. The vps
+observability values' spec is not claimed, because its tree is not in the Code
+line. Matching has no negation, so where another charter holds part of a tree,
+this charter lists its own files one by one.
 
 - `docs/domains/telemetry/**`: this folder.
 - `infra/observability/agent/**`, `collector/**` and `operator/**`: the node
@@ -244,7 +267,17 @@ of a tree, this charter lists its own files one by one.
   `istio-telemetry.yaml`, `tempo-storage.yaml`: the dashboards' ConfigMap, the
   mesh `Telemetry` resource and the trace store.
 - `infra/observability/config/tests/services.test.yaml`: the test of the recording
-  rules. The test of the alert rules, `platform.test.yaml`, is not claimed here.
+  rules.
+- `infra/observability/config/Chart.yaml` and `values.yaml`: the chart's metadata
+  and its values. The values hold this domain's trace sampling rate and the disk
+  alert thresholds, which Signals and alerts owns (issue #1516, ADR 0114).
+- `infra/observability/config/templates/prometheus-rules.yaml`: the ConfigMap that
+  mounts every file in `files/rules/`, so it carries this domain's recording rules
+  and Signals' alert rules. Signals' charter disclaims it, so it has one owner.
+- `infra/observability/config/tests/platform.test.yaml`: the test of the platform
+  rule file. Signals and alerts owns the alert rules it checks and their
+  thresholds; this domain claims the test file, because no other charter does and
+  the map gives the tree to this domain.
 - `infra/charts/otlp-route/**`: the route chart.
 - `infra/charts/service-observability/files/dashboard.json` and
   `templates/dashboards.yaml`: the dashboards. Its `rules.yaml` is Signals'.
@@ -268,15 +301,11 @@ of a tree, this charter lists its own files one by one.
     `vps-disk-alert-rules.spec.ts`: Signals and alerts'.
   - `infra/charts/platform-config/templates/mesh-policy.yaml` and the mesh's
     inbound capture: Mesh and network security's.
-- Straddling: each file below sits in a tree another charter also touches. Each is
-  a carve-out to settle on this charter's pull request:
-  - `infra/observability/config/Chart.yaml` and `values.yaml`, and
-    `infra/charts/service-observability/Chart.yaml`, `values.yaml` and
-    `values.schema.json`: the chart's values hold the disk alert thresholds and
-    the alert group settings Signals and alerts owns.
-  - `infra/observability/config/templates/prometheus-rules.yaml`: it renders every
-    file in `files/rules/`, so it carries Signals' alert rules with this domain's
-    recording rules.
+- Unowned by any charter: `infra/charts/service-observability/Chart.yaml`,
+  `values.yaml` and `values.schema.json`. They hold the Service alert group
+  settings and the alert destination, which Signals and alerts' rules read. The
+  map's Code line gives this domain only the dashboards in that chart, and Signals'
+  charter claims its rules template alone, so this charter claims none of the three.
 
 ## Capability requests
 
@@ -301,9 +330,6 @@ the requests above.
 
 ## Open questions
 
-- **Which straddling files does this domain take?** The chart's `Chart.yaml`,
-  `values.yaml` and `prometheus-rules.yaml` carry Signals' settings and alerts.
-  The owner decides whether they move here, stay as they are, or are split.
 - **Does the local observability values' handover move to Telemetry?** The local
   environment charter holds `grafana`, `loki`, `otel-agent`, `otel-collector`,
   `prometheus` and `tempo` under `infra/environments/local/**` until this domain
@@ -336,7 +362,7 @@ the requests above.
 - **Which homonym and shared-term pairs go on the context map's list (#2573)?**
   The map's list does not name these, and this charter does not claim them as
   listed:
-  - _proof_: an Evidence and activation **Proof** (a proof run that clears a flag)
+  - _proof_: an Evidence and activation **Proof** (a [proof run](../../../GLOSSARY.md#flags-and-production) that clears a flag)
     and a Telemetry proof (an offline or opt-in spec that proves the pipeline,
     ADR 0062). The glossary's **Telemetry proof** takes the second sense.
   - _tenant_: a Suborg tenancy **Tenant** and **Tenant root**, which ADR 0050 uses

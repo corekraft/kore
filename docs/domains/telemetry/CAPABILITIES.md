@@ -124,16 +124,16 @@ and with `otlp-route` off the send is refused, naming the flag.
   [ADR 0146](../../decisions/0146-the-otlp-port-forward-is-retired-host-telemetry-is-sent-by-name.md#decision)
   (accepted): "Host senders post by name", and "With `otlp-route` off, the send is
   refused". It refines ADR 0062 and ADR 0140.
-- **Flag:** `otlp-route`, declared in `infra/catalog/flags.yaml`, which applies in
-  local, vps and managed-example and is not applicable on vps. Off wherever no
-  recorded outcome turns it on.
+- **Flag:** `otlp-route`, declared in `infra/catalog/flags.yaml`. The manifest
+  applies it to local and managed-example and marks it not applicable on vps. It is
+  off wherever no recorded outcome turns it on.
 - **Products:** Telemetry itself. Host and node runs the host the sender is on, and
   names this capability in its charter, but files no request against it.
 - **Items:** none open.
-- **Environments:** local, from the live run recorded on
+- **Environments:** local is on, from the live run recorded on
   [idea 0071](../../ideas/0071-otlp-route-works-live-in-local.md), which names the
   flag as on in local. Local evidence counts no higher than `built` (ADR 0188).
-  Off on vps and in managed-example.
+  managed-example is in the flag's scope and is off, and vps is not applicable.
 
 ## Not yet a capability
 

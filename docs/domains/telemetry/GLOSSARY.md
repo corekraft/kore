@@ -8,14 +8,16 @@ last-verified: 2026-11-30
 
 The terms this domain defines. A term every domain uses with one meaning is a
 shared term in the [context map](../context-map.md#shared-terms). From it this
-domain uses the flag terms (feature flag, flag manifest, proof run) and the
-delivery loop's safety pattern, all in the
-[root glossary](../../../GLOSSARY.md#flags-and-production). Two words this
-domain uses also mean other things elsewhere, and each is read in this domain's
-sense: _gateway_ (the OpenTelemetry gateway Collector here, not the Name serving
-Gateway, a pair the [context map](../context-map.md#terms-with-two-meanings)
-lists) and _proof_ (a telemetry proof here, not an Evidence and activation proof,
-an open question in the charter).
+domain uses the flag terms (feature flag, flag manifest,
+[proof run](../../../GLOSSARY.md#flags-and-production)) and the delivery loop's
+[safety pattern](../../../GLOSSARY.md#delivery-loop), all in the
+[root glossary](../../../GLOSSARY.md). Three words this domain uses also mean
+other things elsewhere, and each is read in this domain's sense: _gateway_ (the
+OpenTelemetry gateway Collector here, not the Name serving Gateway, a pair the
+[context map](../context-map.md#terms-with-two-meanings) lists), _proof_ (a
+telemetry proof here, not an Evidence and activation proof, an open question in
+the charter) and _host_ (the machine a host sender runs on, a homonym the
+[context map](../context-map.md#terms-with-two-meanings) lists).
 
 **OTLP**:
 The OpenTelemetry protocol in which an app or a host sends its logs, metrics and
@@ -66,7 +68,7 @@ back from the `trace_id` structured metadata (ADR 0062).
 _Avoid_: Correlation id, trace link
 
 **Host sender**:
-A process on a host, such as the synthetic telemetry send, that posts its signals
+A process on a [host](../context-map.md#terms-with-two-meanings), such as the synthetic telemetry send, that posts its signals
 to the organization's OTLP name through the route (ADR 0146). It is not a pod.
 _Avoid_: Port-forward caller, host client
 
@@ -74,7 +76,7 @@ _Avoid_: Port-forward caller, host client
 An offline spec that pins the pipeline's wiring, or the one opt-in spec that posts
 synthetic OTLP and reads each backend back (ADR 0062). It proves the pipeline; it
 clears nothing, so it is not an activation proof.
-_Avoid_: Proof run, proof slot (those are Evidence and activation's)
+_Avoid_: [proof run](../../../GLOSSARY.md#flags-and-production), proof slot (those are Evidence and activation's)
 
 **OBI**:
 The eBPF instrumentation that the paused items #1134 to #1137 name: the facts
