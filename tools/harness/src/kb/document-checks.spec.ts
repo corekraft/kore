@@ -21,9 +21,10 @@ const PLAN_KEYS: [string, { value: string; line: number }][] = [
 ];
 const ADR_KEYS: [string, { value: string; line: number }][] = [
   ["status", { value: "accepted", line: 2 }],
-  ["date", { value: "2026-09-13", line: 3 }],
-  ["summary", { value: "Decides the thing.", line: 4 }],
-  ["last-verified", { value: "2026-11-07", line: 5 }],
+  ["scope", { value: "platform", line: 3 }],
+  ["date", { value: "2026-09-13", line: 4 }],
+  ["summary", { value: "Decides the thing.", line: 5 }],
+  ["last-verified", { value: "2026-11-07", line: 6 }],
 ];
 const exists = vi.fn<(path: string) => boolean>();
 
@@ -131,6 +132,49 @@ test("an ADR needs a date, and an ADR's date must be YYYY-MM-DD", () => {
   ]);
 });
 
+test("a root ADR with scope: platform passes", () => {
+  vi.mocked(frontmatter).mockReturnValue({
+    keys: new Map(ADR_KEYS),
+    errors: [],
+  });
+  expect(checkFrontmatter(ADR, "x", exists)).toEqual([]);
+  expect(finding).not.toHaveBeenCalled();
+});
+
+test("a root ADR without scope: platform is an error that names the file and the fix", () => {
+  const keys = new Map(ADR_KEYS);
+  keys.delete("scope");
+  vi.mocked(frontmatter).mockReturnValue({ keys, errors: [] });
+  expect(checkFrontmatter(ADR, "x", exists)).toEqual([PROBLEM]);
+  expect(vi.mocked(finding).mock.calls).toEqual([
+    [
+      ADR,
+      1,
+      "frontmatter scope is missing",
+      "add scope: platform to its front matter",
+    ],
+  ]);
+});
+
+test("a root ADR scoped to another area is reported on its scope line", () => {
+  const keys = new Map(ADR_KEYS);
+  keys.set("scope", { value: "identity", line: 3 });
+  vi.mocked(frontmatter).mockReturnValue({ keys, errors: [] });
+  expect(checkFrontmatter(ADR, "x", exists)).toEqual([PROBLEM]);
+  expect(vi.mocked(finding).mock.calls).toEqual([
+    [ADR, 3, "frontmatter scope is identity", "use scope: platform"],
+  ]);
+});
+
+test("a domain's ADR needs no scope, since its folder names its area", () => {
+  const domain = "docs/domains/identity/decisions/0001-a.md";
+  const keys = new Map(ADR_KEYS);
+  keys.delete("scope");
+  vi.mocked(frontmatter).mockReturnValue({ keys, errors: [] });
+  expect(checkFrontmatter(domain, "x", exists)).toEqual([]);
+  expect(finding).not.toHaveBeenCalled();
+});
+
 test("a domain's ADR is checked as an ADR, so it needs a date", () => {
   const domain = "docs/domains/identity/decisions/0001-a.md";
   const missing = new Map(ADR_KEYS);
@@ -211,6 +255,12 @@ test("problems come in line order, and missing keys come after them", () => {
     [ADR, 3, "frontmatter last-verified is yesterday", "use a YYYY-MM-DD date"],
     [ADR, 1, "frontmatter date is missing", "add a date: line"],
     [ADR, 1, "frontmatter summary is missing", "add a summary: line"],
+    [
+      ADR,
+      1,
+      "frontmatter scope is missing",
+      "add scope: platform to its front matter",
+    ],
   ]);
 });
 

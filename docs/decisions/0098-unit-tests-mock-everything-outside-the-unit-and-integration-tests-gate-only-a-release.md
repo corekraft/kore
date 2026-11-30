@@ -1,5 +1,6 @@
 ---
 status: accepted
+scope: platform
 summary: A unit test exercises one class or function with every behaving dependency mocked; integration tests of real domains run only in CI and gate the release tag; cluster suites are renamed live tests.
 date: 2026-11-12
 last-verified: 2026-11-12

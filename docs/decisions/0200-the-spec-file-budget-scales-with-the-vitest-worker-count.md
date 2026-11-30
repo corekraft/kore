@@ -1,5 +1,6 @@
 ---
 status: accepted
+scope: platform
 summary: The per-file spec budget is one second at two workers and grows in proportion above that, so four workers get two seconds; the package budget stays as ADR 0106 sets it.
 date: 2026-11-30
 last-verified: 2026-11-30
