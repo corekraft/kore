@@ -52,7 +52,13 @@ beforeEach(() => {
   }));
   vi.mocked(migrationCarrier).mockResolvedValue({
     failures: [],
-    plan: { release: "none" } as never,
+    plan: {
+      release: "none",
+      migrationsPath: null,
+      migrations: [],
+      contract: null,
+      n1: "not-applicable",
+    },
   });
 });
 

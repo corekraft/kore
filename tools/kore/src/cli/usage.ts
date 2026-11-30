@@ -175,7 +175,7 @@ With --plaintext-scan the eval scans every tracked file for a plaintext secret
 value, encrypted or not, since an application repository holds none (ADR 0167).
 TruffleHog 3.99.7, pinned and on PATH, finds literal tokens, and a detector
 finds private-key headers and SOPS documents. Each finding fails the candidate
-as <path>:<line>: <rule>, and no value is ever printed. The scan runs only with
+with the form <path>:<line>: <rule>, and no value is ever printed. The scan runs only with
 the flag, which is off, so an eval without --plaintext-scan is unchanged.
 
 The report is JSON: verdict (pass or fail), failures, warnings, and on a pass

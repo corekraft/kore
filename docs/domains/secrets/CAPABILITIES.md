@@ -144,7 +144,6 @@ capabilities:
       title: "A deterministic eval of the platform workflow fails a candidate whose application repository holds a secret value, plaintext or encrypted",
       status: decided,
       flag: app-repository-plaintext-scan,
-      flag-reason: "A new failing check in an eval of the platform workflow can fail an existing candidate, so the scan is off behind its flag until the platform workflow passes --plaintext-scan",
       products: [secrets, app-release, ship-an-app],
       items: [2589],
       decided-by: [167],
