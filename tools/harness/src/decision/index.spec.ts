@@ -87,6 +87,7 @@ describe("the decision barrel", () => {
       "decisionTwoWayCheckOn",
       "defaultDecisions",
       "makeDecision",
+      "matchedBy",
       "openOwnerQuestions",
       "ownerApproved",
       "parseBrief",

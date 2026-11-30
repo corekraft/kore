@@ -10,6 +10,7 @@ export {
 export { decisionFlagOn } from "./flag.js";
 export { decisionTwoWayCheckOn } from "./two-way-flag.js";
 export { classify } from "./classify.js";
+export { matchedBy } from "./matcher.js";
 export {
   DEFAULT_PERIOD_HOURS,
   decideDefault,
