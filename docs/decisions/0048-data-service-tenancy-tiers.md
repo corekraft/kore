@@ -41,4 +41,4 @@ capacity is a cost and capacity decision.
   tier.
 - Moving a tenant between tiers migrates its data and needs an export and
   restore path per capability, as PostgreSQL has
-  ([ADR 0029](0029-local-export-and-restore.md)).
+  ([ADR 0029](../domains/data-protection/decisions/0029-local-export-and-restore.md)).

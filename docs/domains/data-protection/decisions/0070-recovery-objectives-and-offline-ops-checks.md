@@ -7,7 +7,7 @@ last-verified: 2026-11-18
 
 # ADR 0070: Declare recovery objectives and check upgrades offline
 
-Source: [`infra/plans/2-implementation.md` § Step 15](../../infra/plans/2-implementation.md#step-15-operational-hardening-and-release)
+Source: [`infra/plans/2-implementation.md` § Step 15](../../../../infra/plans/2-implementation.md#step-15-operational-hardening-and-release)
 
 Refines: [ADR 0029](0029-local-export-and-restore.md) (scheduled backups and
 object storage wait for the managed environment).
@@ -46,7 +46,7 @@ cluster, which AGENTS.md forbids merging unproven.
 - **Live proofs are opt-in.** `npm run test:integration:ops` runs the restore
   spec; `npm run test:upstream-charts` includes the CRD comparison.
 
-> Refined 2026-11-18 by [ADR 0098](0098-unit-tests-mock-everything-outside-the-unit-and-integration-tests-gate-only-a-release.md): the restore test is a `*.live.spec.ts`, because cluster suites are renamed live tests. `infra/catalog/recovery.yaml` names `tools/kore/src/ops/data-restore.live.spec.ts`, and validation rejects any other suffix.
+> Refined 2026-11-18 by [ADR 0098](../../../decisions/0098-unit-tests-mock-everything-outside-the-unit-and-integration-tests-gate-only-a-release.md): the restore test is a `*.live.spec.ts`, because cluster suites are renamed live tests. `infra/catalog/recovery.yaml` names `tools/kore/src/ops/data-restore.live.spec.ts`, and validation rejects any other suffix.
 
 ## Consequences
 

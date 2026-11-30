@@ -7,9 +7,9 @@ last-verified: 2026-11-11
 
 # ADR 0081: agentgateway replaces Istio ingress
 
-Source: [`infra/plans/13-agentgateway-ingress.md` § Step 1](../../infra/plans/13-agentgateway-ingress.md#step-1-decide-and-pin)
+Source: [`infra/plans/13-agentgateway-ingress.md` § Step 1](../../../../infra/plans/13-agentgateway-ingress.md#step-1-decide-and-pin)
 
-Refines: [ADR 0006](0006-istio-ambient-gateway-api.md).
+Refines: [ADR 0006](../../../decisions/0006-istio-ambient-gateway-api.md).
 
 ## Context
 

@@ -30,7 +30,7 @@ Apache 2.0, with no commercial-use restriction.
   record and every span with its full body and attributes.
 - **Nothing is sampled away from the archive.** The components that emit
   spans sample every request: agentgateway at the edge
-  ([ADR 0081](0081-agentgateway-replaces-istio-ingress.md)), each service's
+  ([ADR 0081](../domains/name-serving/decisions/0081-agentgateway-replaces-istio-ingress.md)), each service's
   own agent, and waypoints only where a service already needs L7 policy. The
   Collector sends every span they emit to the archive even where the hot tier
   samples. The archive cannot hold spans no component emits.
@@ -49,7 +49,7 @@ Apache 2.0, with no commercial-use restriction.
   SeaweedFS documents as refusing deletion or change by any user, root
   included, until retention ends. Each indexed batch has a digest that is
   signed and recorded, as
-  data exports are ([ADR 0029](0029-local-export-and-restore.md)). Gaps in the
+  data exports are ([ADR 0029](../domains/data-protection/decisions/0029-local-export-and-restore.md)). Gaps in the
   sequence are detected and reported.
 - **Secrets never enter.** The Collector strips secrets and tokens before
   either tier, and tenants can add their own masking rules for personal data.

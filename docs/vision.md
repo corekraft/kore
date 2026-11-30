@@ -293,7 +293,7 @@ Rules every data service keeps:
   ([ADR 0048](decisions/0048-data-service-tenancy-tiers.md)).
 - **Retained and recoverable.** Data is retained by default, and each
   capability gets export and restore, as PostgreSQL has
-  ([ADR 0029](decisions/0029-local-export-and-restore.md)).
+  ([ADR 0029](domains/data-protection/decisions/0029-local-export-and-restore.md)).
 - **Open source locally.** The MongoDB server is licensed under the SSPL and
   Redis under RSALv2, SSPL, or AGPLv3, so the local implementations are open
   implementations of the same protocols, FerretDB and Valkey, and no image

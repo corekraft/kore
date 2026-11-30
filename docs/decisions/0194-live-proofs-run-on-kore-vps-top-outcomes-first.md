@@ -9,7 +9,7 @@ last-verified: 2026-11-28
 
 Source: [`infra/plans/18-product-lanes.md` § Live proofs on kore-vps](../../infra/plans/18-product-lanes.md#live-proofs-on-kore-vps)
 
-Refines: [ADR 0188](0188-local-proof-clears-a-flag-for-every-non-local-environment.md)
+Refines: [ADR 0188](../domains/evidence-activation/decisions/0188-local-proof-clears-a-flag-for-every-non-local-environment.md)
 
 ## Context
 

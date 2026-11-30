@@ -9,9 +9,9 @@ last-verified: 2026-11-20
 
 Source: [#1485](https://github.com/corekraft/kore/issues/1485), decision 15 of the owner interview record [#1478](https://github.com/corekraft/kore/issues/1478), and the owner's answer on #1485 (2026-11-20): "the platform may turn an app flag on when it meets its criteria, as long as the exposure is a controlled rollout (feature flag, canary or dark launch), since something has to be on to produce the data"
 
-Refines: [ADR 0077](0077-live-proof-gates-activation-not-merge.md) (live proof gates activation)
+Refines: [ADR 0077](../../../decisions/0077-live-proof-gates-activation-not-merge.md) (live proof gates activation)
 
-Revises: [ADR 0120](0120-recommended-decisions-go-to-an-advisor-reserved-decisions-to-the-owner.md) (its reserved list names "turning a flag on"), and the AGENTS.md rule that only `harness flag activate` turns a flag on
+Revises: [ADR 0120](../../../decisions/0120-recommended-decisions-go-to-an-advisor-reserved-decisions-to-the-owner.md) (its reserved list names "turning a flag on"), and the AGENTS.md rule that only `harness flag activate` turns a flag on
 
 ## Context
 

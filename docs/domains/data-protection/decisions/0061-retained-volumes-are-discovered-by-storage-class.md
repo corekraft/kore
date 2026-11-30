@@ -7,11 +7,11 @@ last-verified: 2026-11-16
 
 # ADR 0061: Discover retained volumes by storage class
 
-Source: [`infra/plans/2-implementation.md` § Step 10](../../infra/plans/2-implementation.md#step-10-storage-and-postgresql-platform-api)
+Source: [`infra/plans/2-implementation.md` § Step 10](../../../../infra/plans/2-implementation.md#step-10-storage-and-postgresql-platform-api)
 
-Refines: [ADR 0020](0020-postgresql-api-scoped-rbac-status-and-retention.md), [ADR 0003](0003-separate-claims-and-retain-data.md)
+Refines: [ADR 0020](../../../decisions/0020-postgresql-api-scoped-rbac-status-and-retention.md), [ADR 0003](../../../decisions/0003-separate-claims-and-retain-data.md)
 
-> Refined by [ADR 0076](0076-k3d-replaces-minikube.md): the local environment runs on k3d, not Minikube.
+> Refined by [ADR 0076](../../../decisions/0076-k3d-replaces-minikube.md): the local environment runs on k3d, not Minikube.
 
 ## Context
 

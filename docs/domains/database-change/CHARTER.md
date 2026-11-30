@@ -75,7 +75,7 @@ takes then.
   built (#1564, #1535); the gate that reads the soak, the revert history and
   whether the database has a restorable backup, as Data protection and
   recovery defines it
-  ([ADR 0155](../../decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md#decision),
+  ([ADR 0155](../data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md#decision),
   #1652), is #1579.
 - **A shadow migration before the real one** (`shadow-migration`). An earlier
   PreSync hook runs the release's migrations, schema or data, on a copy of the

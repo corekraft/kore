@@ -7,7 +7,7 @@ last-verified: 2026-11-16
 
 # ADR 0074: Report backup freshness against the recovery point objective
 
-Source: [`infra/plans/2-implementation.md` § Step 15](../../infra/plans/2-implementation.md#step-15-operational-hardening-and-release)
+Source: [`infra/plans/2-implementation.md` § Step 15](../../../../infra/plans/2-implementation.md#step-15-operational-hardening-and-release)
 
 Refines: [ADR 0070](0070-recovery-objectives-and-offline-ops-checks.md) (the
 declared objective now has a runtime check) and

@@ -7,28 +7,28 @@ last-verified: 2026-11-24
 
 # ADR 0114: Give the platform organization default dashboards, notify-only alerts and default retention
 
-Source: [`infra/plans/15-next-horizon.md` § Step 1](../../infra/plans/15-next-horizon.md#step-1-accept-the-next-adrs)
+Source: [`infra/plans/15-next-horizon.md` § Step 1](../../../../infra/plans/15-next-horizon.md#step-1-accept-the-next-adrs)
 
 Refines: ADR 0051
 
 ## Context
 
-[ADR 0051](0051-telemetry-retention-and-alerting.md) mixes two horizons. Tenant
+[ADR 0051](../../../decisions/0051-telemetry-retention-and-alerting.md) mixes two horizons. Tenant
 alert routing and per-tenant retention overrides need the tenancy model, so
 they arrive in Then. Default dashboards, notify-only alerts, default retention
 and platform alerts need none, and services in the platform organization need
-them in Next ([plan 15](../../infra/plans/15-next-horizon.md)). The split lets
+them in Next ([plan 15](../../../../infra/plans/15-next-horizon.md)). The split lets
 Next accept its part without accepting tenant tooling that has no tenant to
 serve, as was done for
-[ADR 0111](0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md)
-and [ADR 0113](0113-run-a-keycloak-for-the-platform-organization-s-operators.md).
+[ADR 0111](../../../decisions/0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md)
+and [ADR 0113](../../../decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md).
 
 ## Decision
 
 - **Per-service dashboards and default alerts** are provisioned in the
   platform Grafana. Default alerts start notify-only until their thresholds are
   measured (audit before enforce,
-  [ADR 0017](0017-gatekeeper-policy-families-audit-first.md)).
+  [ADR 0017](../../../decisions/0017-gatekeeper-policy-families-audit-first.md)).
 - **Default retention:** logs 14 days and traces 7 days.
 - **Metrics keep one platform retention** until Mimir arrives.
 - **Alertmanager serves the platform organization only,** for operator alerts
@@ -46,7 +46,7 @@ ADR 0051 keeps the per-tenant clauses, which stay in Then.
 
 ## Refinement 2026-11-23: vps sets each store's retention
 
-Source: [GitHub issue #1532](https://github.com/corekraft/kore/issues/1532), under [#1513](https://github.com/corekraft/kore/issues/1513), whose [PR #1927](https://github.com/corekraft/kore/pull/1927) sets the vps values; [ADR 0174](0174-the-platform-turns-an-app-flag-on-from-evidence-it-collected-itself.md) needs them to be explicit.
+Source: [GitHub issue #1532](https://github.com/corekraft/kore/issues/1532), under [#1513](https://github.com/corekraft/kore/issues/1513), whose [PR #1927](https://github.com/corekraft/kore/pull/1927) sets the vps values; [ADR 0174](../../evidence-activation/decisions/0174-the-platform-turns-an-app-flag-on-from-evidence-it-collected-itself.md) needs them to be explicit.
 
 On vps, the Next defaults above take these values, one per store, as set by #1513:
 

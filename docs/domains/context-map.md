@@ -577,6 +577,16 @@ these is a recommended merge.
 - **Enrollment:** putting a namespace or pod in the ambient mesh with its label
   (Mesh and network security, _mesh enrollment_); Images' inclusion label for
   Policy Controller image admission (ADR 0056), which is not mesh enrollment.
+- **Freshness:** whether old proof still fits a candidate (Evidence and
+  activation, _evidence freshness_); a backup's last-success record (Data
+  protection and recovery, _freshness record_).
+- **Identity:** a workload's SPIFFE identity on a mutual TLS connection (Mesh
+  and network security, _peer identity_); an age key that decrypts only the
+  canary database's backups (Data protection and recovery, _drill-only
+  identity_).
+- **Manifest:** the record beside an export or a backup (Data protection and
+  recovery, _manifest_); the flag manifest (shared) and an app's `flags.yaml`
+  (App flags, _app flags manifest_); and a rendered Kubernetes manifest.
 
 ## What reaches the owner from this map
 
