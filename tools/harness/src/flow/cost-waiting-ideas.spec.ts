@@ -295,3 +295,33 @@ describe("idea rows: the first event through minOf", () => {
     expect(row?.leadTimeSeconds).toBe(1800);
   });
 });
+
+describe("idea rows: events grouped by idea once (#2753)", () => {
+  beforeEach(() => {
+    vi.mocked(cumulativeOf).mockReturnValue({
+      tokens: 0,
+      dollars: 0,
+      unpriced: [],
+    });
+  });
+
+  it("reads each event's idea a fixed number of times, not once per idea, so the rows grow with the events", () => {
+    let reads = 0;
+    const events: LedgerEvent[] = [];
+    for (let idea = 1; idea <= 60; idea++) {
+      for (let minute = 0; minute < 5; minute++) {
+        const stamped = event(String(idea), "token.split", minute);
+        Object.defineProperty(stamped, "idea", {
+          enumerable: true,
+          get: () => {
+            reads++;
+            return String(idea);
+          },
+        });
+        events.push(stamped);
+      }
+    }
+    ideaRowsIn(events, [0, Infinity], OPTIONS);
+    expect(reads).toBeLessThanOrEqual(events.length * 4);
+  });
+});
