@@ -107,6 +107,7 @@ function input(overrides: Partial<AnswerInput> = {}): AnswerInput {
     comments: [owner("approve", T1)],
     graph: [],
     env: {},
+    readingRules: true,
     ...overrides,
   };
 }

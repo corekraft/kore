@@ -78,6 +78,7 @@ export async function decideOne(
       brief: "brief" in parsed ? parsed.brief : undefined,
       comments: comments.value,
       twoWay: route,
+      readingRules: twoWayOn,
       graph,
       env: context.deps.env,
     }),

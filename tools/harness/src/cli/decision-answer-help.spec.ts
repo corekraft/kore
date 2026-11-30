@@ -161,4 +161,16 @@ describe("the decision answer help's reading and overlay rules (#2259)", () => {
       /reads the local overlay's decision-two-way-check flag, the repository's name/,
     );
   });
+
+  it("says the reading rules act only with decision-two-way-check on, and that with it off an approve closes on the recommendation and free text is not handled yet, as on main", () => {
+    expect(decisionAnswerHelp.purpose).toMatch(
+      /The reading rules act only with decision-two-way-check on: with it off, the default, an approve closes on the recommendation and free text with a reading is not handled yet, as on main\./,
+    );
+  });
+
+  it("says in its effects that with decision-two-way-check off a reading changes nothing, as on main", () => {
+    expect(decisionAnswerHelp.effects.detail).toMatch(
+      /with decision-two-way-check off a reading changes nothing, as on main/,
+    );
+  });
 });

@@ -124,6 +124,7 @@ function input(overrides: Partial<AnswerInput> = {}): AnswerInput {
     graph: [],
     env: {},
     twoWay: true,
+    readingRules: true,
     ...overrides,
   };
 }

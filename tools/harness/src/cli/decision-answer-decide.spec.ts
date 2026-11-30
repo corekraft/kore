@@ -83,6 +83,24 @@ describe("decideOne reads the route the decision's body and comments give, with 
     );
   });
 
+  it("hands decideAnswer readingRules on with the flag, so the reading rules act", async () => {
+    await decideOne(context(), REPO, [DECISION], DECISION, true);
+
+    expect(decideAnswer).toHaveBeenCalledWith(
+      expect.objectContaining({ readingRules: true }),
+    );
+  });
+
+  it("hands decideAnswer readingRules off without the flag, so a reading does not change main's answer", async () => {
+    vi.mocked(twoWayOf).mockReturnValue(true);
+
+    await decideOne(context(), REPO, [DECISION], DECISION, false);
+
+    expect(decideAnswer).toHaveBeenCalledWith(
+      expect.objectContaining({ readingRules: false }),
+    );
+  });
+
   it("returns decideAnswer's action as its value", async () => {
     const result = await decideOne(
       context(),
@@ -124,6 +142,7 @@ describe("decideOne hands decideAnswer what the decision and its comments give",
       brief: BRIEF,
       comments: [{ body: "approve", at: "2026-11-30T10:00:00Z" }],
       twoWay: false,
+      readingRules: false,
       graph,
       env: { KORE_ROLE: "lead" },
     });

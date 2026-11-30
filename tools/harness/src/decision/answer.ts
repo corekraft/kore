@@ -55,6 +55,11 @@ export interface AnswerInput {
    * reads as one-way.
    */
   readonly twoWay?: boolean;
+  /**
+   * Whether the reading rules act (#2259): decision-two-way-check is on. Off, which is main's answer, a reading is
+   * ignored: an approve closes on the recommendation and free text is not handled yet. Undefined reads as off.
+   */
+  readonly readingRules?: boolean;
   /** The issues graph read, which the unblock counter walks to find each dependent and ready issue. */
   readonly graph: GraphIssues;
   /** The spawn environment the sender line is read from. */
@@ -306,7 +311,7 @@ function readingActionOf(
   by: "free-text" | "approve",
 ): AnswerAction | undefined {
   const reading = readingOf(input.issue, input.comments, latest);
-  if (reading === undefined) {
+  if (input.readingRules !== true || reading === undefined) {
     return undefined;
   }
   if (by === "free-text" && input.twoWay !== true) {
