@@ -54,6 +54,9 @@ describe("decision answer on a reject", () => {
       dependents: [13, 14],
       ready: [],
       triaged: [13],
+      remove: [],
+      triageAdd: ["needs-triage"],
+      triageRemove: ["ready-for-agent"],
     });
     expect(out()).toBe(`${LINE}\n`);
   });
@@ -77,6 +80,9 @@ describe("decision answer on a reject", () => {
       dependents: [13, 14],
       ready: [],
       triaged: [13],
+      remove: [],
+      triageAdd: ["needs-triage"],
+      triageRemove: ["ready-for-agent"],
     });
     expect(out()).toBe(`${LINE}\n`);
   });
@@ -103,6 +109,9 @@ describe("decision answer reports a reject in each output form", () => {
           dependents: [13, 14],
           ready: [],
           triaged: [13],
+          remove: [],
+          triageAdd: ["needs-triage"],
+          triageRemove: ["ready-for-agent"],
         },
       ],
       skipped: 0,
@@ -126,6 +135,9 @@ describe("decision answer reports a reject in each output form", () => {
       dependents: [13, 14],
       ready: [],
       triaged: [13],
+      remove: [],
+      triageAdd: ["needs-triage"],
+      triageRemove: ["ready-for-agent"],
     });
     expect(out()).toBe(`${LINE}\n`);
   });
@@ -149,6 +161,9 @@ describe("decision answer on an approve", () => {
       dependents: [13],
       ready: [14],
       triaged: [],
+      remove: [],
+      triageAdd: [],
+      triageRemove: [],
     });
     expect(out()).toBe(`${LINE}\n`);
   });

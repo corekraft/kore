@@ -1,12 +1,20 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Runner } from "../runtime/index.js";
-import { ANSWER_COMMAND, applyAnswer, type AnswerClose } from "./answer.js";
+import { ANSWER_COMMAND, type AnswerClose } from "./answer.js";
+import { applyAnswer } from "./answer-apply.js";
 import { applyReject, type AnswerReject } from "./answer-reject.js";
+import type { AnswerLabels } from "./answer-hold.js";
+import { applyLabels, liftPause } from "./answer-hold-apply.js";
 
 vi.mock("./answer-reject.js", () => ({
   applyReject: vi.fn(),
   isRejectAnswer: vi.fn(),
   rejectOf: vi.fn(),
+}));
+
+vi.mock("./answer-hold-apply.js", () => ({
+  applyLabels: vi.fn(),
+  liftPause: vi.fn(),
 }));
 
 const DECISION = 2300;
@@ -115,5 +123,98 @@ describe("applyAnswer performs the action through the injected runner", () => {
       ["gh", ["issue", "close", "2300", "--repo", REPO], { cwd: CWD }],
     ]);
     expect(result).toEqual({ ok: true, commentUrl: undefined });
+  });
+});
+
+const LABELS: AnswerLabels = {
+  outcome: "labels",
+  issue: DECISION,
+  comment: undefined,
+  add: [],
+  remove: ["decision:paused"],
+  message: "the message",
+};
+
+describe("applyAnswer hands a label action to applyLabels, which runs no gh call of its own", () => {
+  it("a labels action goes to applyLabels with the same runner and target, and its result is returned", async () => {
+    const run = vi.fn<Runner["run"]>();
+    const runner: Runner = { run };
+    vi.mocked(applyLabels).mockResolvedValueOnce({
+      ok: true,
+      commentUrl: undefined,
+    });
+
+    const result = await applyAnswer(runner, { repo: REPO, cwd: CWD }, LABELS);
+
+    expect(applyLabels).toHaveBeenCalledWith(
+      runner,
+      { repo: REPO, cwd: CWD },
+      LABELS,
+    );
+    expect(run).not.toHaveBeenCalled();
+    expect(result).toEqual({ ok: true, commentUrl: undefined });
+  });
+});
+
+describe("applyAnswer lifts a pause after the comment and before the close", () => {
+  it("a close of a paused decision removes decision:paused after its comment and before it closes", async () => {
+    const steps: string[] = [];
+    const run = vi.fn<Runner["run"]>(async (_command, args) => {
+      steps.push(args[1] ?? "");
+      return args[1] === "comment"
+        ? { stdout: `${URL}\n`, stderr: "", code: 0 }
+        : { stdout: "", stderr: "", code: 0 };
+    });
+    const runner: Runner = { run };
+    vi.mocked(liftPause).mockImplementationOnce(async () => {
+      steps.push("lift");
+      return undefined;
+    });
+
+    const result = await applyAnswer(
+      runner,
+      { repo: REPO, cwd: CWD },
+      { ...CLOSE, resume: true },
+    );
+
+    expect(liftPause).toHaveBeenCalledWith(
+      runner,
+      { repo: REPO, cwd: CWD },
+      DECISION,
+    );
+    expect(steps).toEqual(["comment", "lift", "close"]);
+    expect(result).toEqual({ ok: true, commentUrl: URL });
+  });
+
+  it("a failed lift stops the close, and the error names the rerun", async () => {
+    const run = vi.fn<Runner["run"]>();
+    run.mockResolvedValueOnce({ stdout: `${URL}\n`, stderr: "", code: 0 });
+    const runner: Runner = { run };
+    vi.mocked(liftPause).mockResolvedValueOnce(
+      "gh issue edit failed for #2300: nope.",
+    );
+
+    const result = await applyAnswer(
+      runner,
+      { repo: REPO, cwd: CWD },
+      { ...CLOSE, resume: true },
+    );
+
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(result).toEqual({
+      ok: false,
+      error: "gh issue edit failed for #2300: nope.",
+    });
+  });
+
+  it("a close with no pause to lift never touches the labels", async () => {
+    const run = vi.fn<Runner["run"]>();
+    run.mockResolvedValueOnce({ stdout: `${URL}\n`, stderr: "", code: 0 });
+    run.mockResolvedValueOnce({ stdout: "", stderr: "", code: 0 });
+    const runner: Runner = { run };
+
+    await applyAnswer(runner, { repo: REPO, cwd: CWD }, CLOSE);
+
+    expect(liftPause).not.toHaveBeenCalled();
   });
 });
