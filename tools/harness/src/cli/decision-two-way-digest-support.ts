@@ -101,6 +101,7 @@ function unreachedFileSystem(): FileSystem {
       new Error("the digest reads the ledger through its list, never the file"),
     );
   return {
+    readLines: vi.fn<FileSystem["readLines"]>(),
     readFile: refuse,
     writeFile: refuse,
     createFile: refuse,

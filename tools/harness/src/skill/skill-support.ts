@@ -1,3 +1,4 @@
+import { vi } from "vitest";
 // Fakes shared by the skill domain's unit specs. A support file is not a unit,
 // so it needs no spec of its own (ADR 0098).
 import type { CliDeps, FileSystem } from "../runtime/index.js";
@@ -23,6 +24,7 @@ export function fakeFileSystem(files: Record<string, string> = {}): FileSystem {
     return [...new Set(names)];
   };
   return {
+    readLines: vi.fn<FileSystem["readLines"]>(),
     readFile: (path) =>
       path in files
         ? Promise.resolve(files[path] ?? "")

@@ -1,3 +1,4 @@
+import { vi } from "vitest";
 import type { CliDeps } from "../runtime/index.js";
 import { FakeRunner } from "./runner-support.js";
 
@@ -19,6 +20,7 @@ export function planHarness(files: Record<string, string>) {
     },
     fs: {
       hasGlobMatch: () => Promise.resolve(false),
+      readLines: vi.fn(),
       readFile: (path) => {
         const key = path.slice(ROOT.length + 1);
         return path.startsWith(`${ROOT}/`) && key in files

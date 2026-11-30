@@ -1,3 +1,4 @@
+import { vi } from "vitest";
 // A typed CliDeps for the precheck specs: the runner is the caller's mock, and every other
 // dependency is a stub that rejects, so a precheck that reaches for one fails the test.
 import type { CliDeps, FileSystem, Runner } from "../runtime/index.js";
@@ -14,6 +15,7 @@ const untouched = (name: string) => (): Promise<never> =>
   Promise.reject(new Error(`the precheck does not use ${name}`));
 
 const fileSystem: FileSystem = {
+  readLines: vi.fn<FileSystem["readLines"]>(),
   readFile: untouched("readFile"),
   writeFile: untouched("writeFile"),
   createFile: untouched("createFile"),

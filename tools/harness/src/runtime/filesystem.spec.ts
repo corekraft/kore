@@ -1,3 +1,4 @@
+import { createReadStream } from "node:fs";
 import {
   appendFile,
   glob,
@@ -10,6 +11,7 @@ import {
   stat,
   writeFile,
 } from "node:fs/promises";
+import { createInterface } from "node:readline";
 import { dirname } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { nodeFileSystem } from "./filesystem.js";
@@ -21,8 +23,82 @@ import {
   fakeStats,
 } from "./filesystem-support.js";
 
+vi.mock("node:fs");
 vi.mock("node:fs/promises");
 vi.mock("node:path");
+vi.mock("node:readline");
+
+/** A readline interface's async iterator over `lines`. */
+function linesOf(lines: string[]) {
+  return {
+    async *[Symbol.asyncIterator]() {
+      yield* lines;
+    },
+  };
+}
+
+/** A read stream as the fake sees it: only the `destroy` the reader calls. */
+function fakeReadStream() {
+  return { destroy: vi.fn() };
+}
+
+describe("nodeFileSystem.readLines", () => {
+  it("reads the file as UTF-8 through readline, yielding each line in order", async () => {
+    const input = fakeReadStream();
+    vi.mocked(createReadStream).mockReturnValue(input as never);
+    vi.mocked(createInterface).mockReturnValue(
+      linesOf(['{"id":"e1"}', '{"id":"e2"}']) as never,
+    );
+    const lines: string[] = [];
+    for await (const line of nodeFileSystem.readLines("/r/ledger.jsonl")) {
+      lines.push(line);
+    }
+    expect(lines).toEqual(['{"id":"e1"}', '{"id":"e2"}']);
+    expect(vi.mocked(createReadStream).mock.calls).toEqual([
+      ["/r/ledger.jsonl", { encoding: "utf8" }],
+    ]);
+    expect(vi.mocked(createInterface).mock.calls).toEqual([
+      [{ input, crlfDelay: Infinity }],
+    ]);
+  });
+
+  it("opens nothing until the first line is asked for", async () => {
+    vi.mocked(createReadStream).mockReturnValue(fakeReadStream() as never);
+    vi.mocked(createInterface).mockReturnValue(linesOf(["one"]) as never);
+    const iterator = nodeFileSystem
+      .readLines("/r/ledger.jsonl")
+      [Symbol.asyncIterator]();
+    expect(vi.mocked(createReadStream)).not.toHaveBeenCalled();
+    expect(await iterator.next()).toEqual({ value: "one", done: false });
+    expect(vi.mocked(createReadStream)).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejects the first read with the reader's error, so a missing file is not an empty read", async () => {
+    vi.mocked(createReadStream).mockReturnValue(fakeReadStream() as never);
+    vi.mocked(createInterface).mockReturnValue({
+      [Symbol.asyncIterator]: () => ({
+        next: () => Promise.reject(errnoError("ENOENT")),
+      }),
+    } as never);
+    const iterator = nodeFileSystem
+      .readLines("/r/none.jsonl")
+      [Symbol.asyncIterator]();
+    await expect(iterator.next()).rejects.toMatchObject({ code: "ENOENT" });
+  });
+
+  it("closes the file when the caller stops before the last line", async () => {
+    const input = fakeReadStream();
+    vi.mocked(createReadStream).mockReturnValue(input as never);
+    vi.mocked(createInterface).mockReturnValue(
+      linesOf(["one", "two"]) as never,
+    );
+    for await (const line of nodeFileSystem.readLines("/r/ledger.jsonl")) {
+      expect(line).toBe("one");
+      break;
+    }
+    expect(input.destroy).toHaveBeenCalledTimes(1);
+  });
+});
 
 describe("nodeFileSystem: reading and writing whole files", () => {
   it("reads a file as UTF-8 text", async () => {

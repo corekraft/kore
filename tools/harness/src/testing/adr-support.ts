@@ -49,6 +49,9 @@ export class MemoryFs implements FileSystem {
     }
     return path.slice(ROOT.length + 1);
   }
+  async *readLines(path: string): AsyncIterable<string> {
+    yield* (await this.readFile(path)).split("\n");
+  }
   readFile(path: string): Promise<string> {
     const text = this.files.get(this.rel(path));
     return text === undefined

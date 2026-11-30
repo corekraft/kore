@@ -58,6 +58,7 @@ export function fsFor() {
   const readFile = vi.fn<FileSystem["readFile"]>(() => Promise.resolve("{}"));
   const writeFile = vi.fn<FileSystem["writeFile"]>(() => Promise.resolve());
   const fs: FileSystem = {
+    readLines: vi.fn<FileSystem["readLines"]>(),
     readFile,
     writeFile,
     createFile: vi.fn<FileSystem["createFile"]>(),

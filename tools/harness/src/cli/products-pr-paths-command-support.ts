@@ -1,3 +1,4 @@
+import { vi } from "vitest";
 import type { CliDeps, FileSystem } from "../runtime/index.js";
 
 /**
@@ -10,6 +11,7 @@ export function fileSystemOver(files: Record<string, string>): FileSystem {
       new Error(`products pr-paths called ${method}, which it must not`),
     );
   return {
+    readLines: vi.fn<FileSystem["readLines"]>(),
     readFile: (path) =>
       files[path] === undefined
         ? Promise.reject(new Error(`no file at ${path}`))

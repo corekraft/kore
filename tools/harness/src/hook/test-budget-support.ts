@@ -78,6 +78,7 @@ export function depsOf({ files }: World) {
     stdin: vi.fn(notUsed),
     root: vi.fn(async () => ROOT),
     fs: {
+      readLines: vi.fn(),
       readFile: vi.fn(async (path: string) => {
         const text = files[path];
         if (text === undefined) {
