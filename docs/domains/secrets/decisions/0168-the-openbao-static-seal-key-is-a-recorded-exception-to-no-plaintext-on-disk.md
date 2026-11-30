@@ -1,8 +1,8 @@
 ---
-status: proposed
+status: accepted
 summary: The vps OpenBao unseals itself with a static seal whose 32-byte key is a root-only plaintext file on the node's root filesystem, a recorded exception to "secrets never touch disk in plaintext", because unattended recovery after the weekly reboot and that rule cannot both hold on one node with no off-box KMS.
-date: 2026-11-20
-last-verified: 2026-11-23
+date: 2026-11-30
+last-verified: 2026-11-30
 ---
 
 # ADR 0168: The OpenBao static seal key is a recorded exception to no plaintext on disk
@@ -10,6 +10,10 @@ last-verified: 2026-11-23
 Source: [issue #1484](https://github.com/corekraft/kore/issues/1484), the owner's decision of 2026-11-20 on the secret backend, under the platform v1 interview record [#1478](https://github.com/corekraft/kore/issues/1478).
 
 Refines: [ADR 0009](0009-encrypted-secrets-through-external-secrets.md) and the rule "secrets never touch disk or git in plaintext" in `AGENTS.md`. Builds on [ADR 0141](../../host-node/decisions/0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md) (Ansible owns the host).
+
+## Status
+
+Accepted on 2026-11-30 by the owner on [issue #2588](https://github.com/corekraft/kore/issues/2588), as written. Proposed 2026-11-20.
 
 ## Context
 
