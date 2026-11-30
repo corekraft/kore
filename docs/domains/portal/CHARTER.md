@@ -13,16 +13,18 @@ owns:
     "infra/charts/platform-config/templates/backup-facts.yaml",
     "infra/charts/platform-config/templates/namespaces.yaml",
     "infra/charts/platform-config/templates/secret-store.yaml",
-    "infra/environments/*/values/argocd.yaml",
-    "infra/environments/*/values/mirror/argocd.yaml",
-    "infra/environments/*/values/platform-backstage.yaml",
-    "infra/environments/*/values/mirror/platform-backstage.yaml",
-    "infra/environments/*/values/platform-config.yaml",
+    "infra/environments/common/values/argocd.yaml",
+    "infra/environments/common/values/platform-backstage.yaml",
+    "infra/environments/vps/values/mirror/argocd.yaml",
+    "infra/environments/vps/values/mirror/platform-backstage.yaml",
+    "infra/environments/vps/values/platform-config.yaml",
+    "infra/environments/managed-example/values/mirror/argocd.yaml",
+    "infra/environments/managed-example/values/mirror/platform-backstage.yaml",
+    "infra/environments/managed-example/values/platform-config.yaml",
     "tools/kore/src/platform/backstage-*",
     "tools/kore/src/platform/portal-secrets*",
     "tools/kore/integration/config/backstage-dockerfile.spec.ts",
     "tools/kore/integration/config/backstage-image-lock.spec.ts",
-    "tools/kore/integration/config/platform-argocd-delivery-flag.spec.ts",
     "tools/kore/integration/config/platform-backstage-*",
     "tools/kore/integration/config/platform-config-delivery-chart*",
     "tools/kore/integration/config/platform-config-delivery-project*",
@@ -30,7 +32,6 @@ owns:
     "tools/kore/integration/config/platform-config-delivery-values*",
     "tools/kore/integration/config/platform-portal-flag.spec.ts",
     "tools/kore/integration/config/portal-chart-values.spec.ts",
-    "tools/kore/integration/platform/argocd-release-render.spec.ts",
     "tools/kore/integration/platform/portal-host-rendering.spec.ts",
     "tools/*/integration/contracts/portal/**",
   ]
@@ -156,17 +157,29 @@ unless it restates a rule cited beside it.
 
 - **App release pipeline** owns the golden-path delivery chart and the
   ApplicationSet that generates each service's Application, and the
-  `service-delivery-by-digest` capability. This domain runs the Argo CD those
-  Applications live in. Its watch on an Application's health (#1577) reads this
-  domain's Argo CD.
+  `service-delivery-by-digest` capability. Its rule that every delivered workload
+  runs a signed digest is its own
+  ([App release pipeline charter](../app-release/CHARTER.md), "Deploy by signed
+  digest"). This domain runs the Argo CD those Applications live in, which syncs
+  them from git by digest, and image admission still decides what runs
+  ([ADR 0111](../../decisions/0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md#decision);
+  [ADR 0004](../../decisions/0004-fail-closed-application-admission-gate.md#decision)).
+  Its watch on an Application's health (#1577) reads this domain's Argo CD.
 - **Platform releases** owns the rule that an Argo CD-owned release never rolls
-  back through Helm (#1541, #2122), the chart locks that feed the handover
-  (`chart-lock-fetch*`, `chart-lock-drift*`) and the configuration pods' sizing
-  (#1600).
+  back through Helm (#1541, #2122), the chart-lock modules `chart-lock-fetch*`
+  and `chart-lock-drift*`, and the platform pods' sizing (#1600). Its charter
+  claims each in its `owns:` and its rules
+  ([Platform releases charter](../platform-releases/CHARTER.md), "One rollback
+  owner per release" and "Every platform pod sized from the measurement").
 - **Catalog engine** owns the `readiness*` family, including
-  `readiness-argocd*`, which judges an Application's health before admission
-  opens, and the catalog's `components.yaml`, where the `argocd`, Backstage
-  and config-delivery releases are declared.
+  `readiness-argocd*`, and the catalog's `components.yaml`, where the `argocd`,
+  Backstage and config-delivery releases are declared. Admission waits on Argo
+  CD health: `kore platform up` waits for each Argo CD-owned Application to be
+  synced and healthy before the admission gate opens, so admission stays closed
+  until every prerequisite is ready
+  ([ADR 0043](../../decisions/0043-platform-configuration-through-argo-cd.md#decision);
+  [ADR 0004](../../decisions/0004-fail-closed-application-admission-gate.md#decision)).
+  `readiness-argocd*` judges that health.
 - **Name serving** owns the gateway templates in `kore-platform-config`
   (`gateway*.yaml`), the shared Gateway, and every route. Backstage's route
   (`platform-backstage` `route.yaml`) is this domain's, and it attaches to Name
@@ -209,10 +222,6 @@ unless it restates a rule cited beside it.
   deploys only what was built from the repository
   ([ADR 0043](../../decisions/0043-platform-configuration-through-argo-cd.md#decision);
   [AGENTS.md](../../../AGENTS.md#platform), Deploy what was verified).
-- **Service workloads are delivered by signed digest.** Argo CD syncs them from
-  git by digest, and image admission still decides what runs
-  ([ADR 0111](../../decisions/0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md#decision);
-  [ADR 0004](../../decisions/0004-fail-closed-application-admission-gate.md#decision)).
 - **Backstage reads clusters as the user.** Its Kubernetes plugin uses the
   operator's OIDC token, so Kubernetes RBAC applies
   ([ADR 0111](../../decisions/0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md#decision)).
@@ -224,11 +233,6 @@ unless it restates a rule cited beside it.
 - **Only the platform operators' group may change Argo CD.** Its Keycloak group
   is the one that may change the platform Argo CD
   ([ADR 0043](../../decisions/0043-platform-configuration-through-argo-cd.md#decision)).
-- **Admission waits on Argo CD health.** `kore platform up` waits for each
-  Argo CD-owned Application to be synced and healthy before the admission gate
-  opens, so admission stays closed until every prerequisite is ready
-  ([ADR 0043](../../decisions/0043-platform-configuration-through-argo-cd.md#decision);
-  [ADR 0004](../../decisions/0004-fail-closed-application-admission-gate.md#decision)).
 - **Secrets never touch disk or git in plaintext.** Credentials reach Argo CD and
   Backstage through the cluster, and nothing here writes a credential to a file
   or to git
@@ -238,11 +242,7 @@ unless it restates a rule cited beside it.
   reads, `platform-portal` and `platform-argocd-delivery`, are off wherever no
   recorded outcome turns them on, and only `harness flag activate` turns one on,
   after a recorded live outcome for that flag and environment
-  ([AGENTS.md](../../../AGENTS.md#platform), It just works;
-  [ADR 0077](../../decisions/0077-live-proof-gates-activation-not-merge.md#decision)).
-- **Applications stay provider-neutral.** A chart here names no cloud or
-  provider; a provider's specifics belong to the environment
-  ([AGENTS.md](../../../AGENTS.md#platform), Applications stay provider-neutral).
+  ([ADR 0077](../../decisions/0077-live-proof-gates-activation-not-merge.md#decision)).
 - **Every mutation names its environment and context.** `kore` applies the Argo
   CD install and each Application to the configured context of the named
   environment, never the current one
@@ -267,17 +267,25 @@ holds part of a tree, this charter lists its own files one by one.
   `namespaces.yaml`, `secret-store.yaml` and `backup-facts.yaml` templates. The
   chart's gateway templates, mesh policy, wildcard certificate and shared
   helpers are not claimed here (see below).
-- `infra/environments/*/values/`: `argocd.yaml`, `platform-backstage.yaml` and
-  `platform-config.yaml` in every overlay and mirror.
+- The overlay values, named file by file so none reaches
+  `infra/environments/local/**`, which the context map gives Local environment:
+  `argocd.yaml` and `platform-backstage.yaml` in `common`, and their `mirror`
+  copies in `vps` and `managed-example`; and `platform-config.yaml` in `vps` and
+  `managed-example`.
 - `images/backstage/**`: the Backstage image's source and build.
 - `tools/kore/src/platform/backstage-*` and `portal-secrets*`: the Backstage
   OIDC and the portal's secret handling.
 - The integration specs named in `owns:` for Backstage, the config-delivery
-  charts, the platform-argocd-delivery flag, the portal flag and the portal's
-  chart values, and `tools/*/integration/contracts/portal/**`, the contract tests
-  this domain writes as a requester
+  charts, the portal flag and the portal's chart values, and
+  `tools/*/integration/contracts/portal/**`, the contract tests this domain
+  writes as a requester
   ([ADR 0192](../../decisions/0192-work-is-shaped-as-decision-contract-flagged-implementation-live-proof-and-activation.md)).
 - Not claimed:
+  - `tools/kore/integration/config/platform-argocd-delivery-flag.spec.ts` and
+    `tools/kore/integration/platform/argocd-release-render.spec.ts`: they wait on
+    the owner of `platform-argocd-delivery` (see open questions).
+  - `infra/environments/local/**`: Local environment's, including its
+    `platform-config.yaml`.
   - `infra/charts/platform-config/templates/gateway*.yaml`: Name serving's.
   - `infra/charts/platform-config/templates/mesh-policy.yaml`: Mesh and network
     security's.
@@ -294,9 +302,9 @@ holds part of a tree, this charter lists its own files one by one.
 - Straddling: each file below sits in a tree the context map starts another
   domain from. Each is a carve-out to settle as a follow-up on this charter's
   pull request:
-  - `infra/charts/platform-config/values.yaml` and
-    `infra/environments/*/values/platform-config.yaml` hold the values of every
-    template in `kore-platform-config`, the gateway and mesh values included.
+  - `infra/charts/platform-config/values.yaml` and the vps and managed-example
+    `platform-config.yaml` overlays hold the values of every template in
+    `kore-platform-config`, the gateway and mesh values included.
   - `infra/charts/platform-config/templates/namespaces.yaml` labels the
     `kore-system` namespace the shared Gateway reads (`platform.kore.dev/shared-gateway`).
     The label is rendered here; the listener that reads it is Name serving's.
@@ -331,7 +339,23 @@ map's, and each is already a filed issue or a map row.
   `infra/catalog/flags.yaml`. App release pipeline's charter names it for service
   delivery, and this charter names it for the Argo CD install and the
   configuration handover. Neither charter says which domain owns the flag. This
-  charter does not claim the catalog entry.
+  charter does not claim the catalog entry, nor the flag's integration spec or
+  the Argo CD render spec.
+- **Which homonym pairs go on the context map's list (#2573)?** Four words this
+  glossary uses in its own sense also mean something else in another glossary or
+  charter, and none is on the context map's homonym list yet. The candidates, each
+  with its two senses:
+  - _application_: an Argo CD Application here, not the **App record** of the app
+    model ([GLOSSARY.md](GLOSSARY.md), the opening paragraph).
+  - _operator_: a platform operator here, not a Kubernetes operator
+    ([GLOSSARY.md](GLOSSARY.md), the opening paragraph).
+  - _catalog_: Backstage's catalog, where each service is a **Catalog entity**
+    ([GLOSSARY.md](GLOSSARY.md)), and the catalog engine's catalog,
+    `components.yaml` and `readiness.yaml`, in the next-to lines above.
+  - _configuration handover_: the move of a configuration release to Argo CD
+    ([GLOSSARY.md](GLOSSARY.md)), not the root glossary's **Handover**, which
+    passes a case between sessions.
+  Nothing is merged or filed here. #2573 decides which pairs the context map lists.
 - **Who owns the shared files no charter claims?** `infra/charts/platform-config/templates/_helpers.tpl`
   holds the gateway helpers (Name serving's) beside the namespace and secret
   helpers this domain renders. `tools/kore/src/platform/chart-delivery.ts`

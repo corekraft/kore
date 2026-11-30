@@ -159,8 +159,9 @@ release. The releases are `opa-authorizer`, `kore-postgresql-api`,
   "One owner, declared in the catalog", and "Published charts are immutable".
 - **Flag:** `platform-argocd-delivery`, the same flag as `argocd-installed-in-core`.
 - **Products:** Operator portal and GitOps itself; Platform releases, whose
-  configuration pods and rollback rule it hands to Argo CD; Name serving, whose
-  gateway templates ride `kore-platform-config`; Names and certificates, whose
+  rollback refusal reads which releases Argo CD owns (#1541, #2122); Name
+  serving, whose gateway templates ride `kore-platform-config`; Names and
+  certificates, whose
   `kore-local-tls` is handed over; Secrets, whose secret store renders in the
   chart; Mesh and network security, whose mesh policy renders in it; Data
   services, whose PostgreSQL API is one of the releases; Admission policy, whose
