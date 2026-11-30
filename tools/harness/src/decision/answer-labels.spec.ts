@@ -11,7 +11,7 @@ import {
 // No module is mocked, since it imports nothing.
 const LABELS: DecisionLabel[] = [ONE_WAY_WAIT_LABEL, PAUSED_DECISION_LABEL];
 
-describe("the decision answer's label names are the ones the decision default and the inbox read", () => {
+describe("the decision answer's two labels have fixed names, and each has a spec to create it from", () => {
   it("names a hold's label decision:one-way-wait and a question's label decision:paused", () => {
     expect(ONE_WAY_WAIT_LABEL).toBe("decision:one-way-wait");
     expect(PAUSED_DECISION_LABEL).toBe("decision:paused");

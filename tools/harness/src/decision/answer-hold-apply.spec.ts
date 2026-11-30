@@ -180,6 +180,58 @@ describe("liftPause removes decision:paused from its decision with one issue edi
   });
 });
 
+describe("editLabels treats a label gh reports as already existing as present, though the list missed it", () => {
+  it("a label the list missed is not an error: gh says it already exists, so the run goes on to the issue edit", async () => {
+    const { runner, run } = runnerWith(
+      listOf(SHAPE_LABEL),
+      failed(
+        `label with name "${ONE_WAY_WAIT_LABEL}" already exists; use \`--force\` to update its color and description`,
+      ),
+      ok(),
+    );
+
+    expect(
+      await editLabels(
+        runner,
+        { repo: REPO, cwd: CWD },
+        DECISION,
+        [ONE_WAY_WAIT_LABEL],
+        [],
+      ),
+    ).toBeUndefined();
+    expect(run.mock.calls).toEqual([
+      ["gh", LIST_ARGS, { cwd: CWD }],
+      createOf(ONE_WAY_WAIT_LABEL),
+      ["gh", [...EDIT_ARGS, "--add-label", ONE_WAY_WAIT_LABEL], { cwd: CWD }],
+    ]);
+  });
+
+  it("a rerun after the list missed a label adds it once and creates nothing it does not lack", async () => {
+    const { runner, run } = runnerWith(
+      listOf(SHAPE_LABEL),
+      failed(`label with name "${ONE_WAY_WAIT_LABEL}" already exists`),
+      failed(`label with name "${PAUSED_DECISION_LABEL}" already exists`),
+      ok(),
+    );
+
+    expect(
+      await editLabels(
+        runner,
+        { repo: REPO, cwd: CWD },
+        DECISION,
+        [ONE_WAY_WAIT_LABEL, PAUSED_DECISION_LABEL],
+        [],
+      ),
+    ).toBeUndefined();
+    expect(run.mock.calls.map(([, args]) => args[1])).toEqual([
+      "list",
+      "create",
+      "create",
+      "edit",
+    ]);
+  });
+});
+
 describe("editLabels names what failed and the next step", () => {
   it("a failed label list names the repository, and edits nothing", async () => {
     const { runner, run } = runnerWith(failed("boom"));

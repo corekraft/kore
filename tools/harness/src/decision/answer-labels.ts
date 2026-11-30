@@ -1,7 +1,8 @@
 // The two labels a decision answer sets on an open shape:decision issue (plan 18, #2258): a hold makes
 // the decision a one-way wait, and a question pauses its default. Their own file, so answer-hold.ts and
 // answer-hold-apply.ts share the names and how each label is created, without importing each other.
-// The decision default and the inbox read these labels; this file only names and describes them.
+// Only `decision answer` sets these labels. Nothing reads them yet: the readers come with the inbox (#2262)
+// and `decision default` (#2264). This file only names and describes them.
 
 /** The label a hold sets: the decision is a one-way wait and never takes its default. */
 export const ONE_WAY_WAIT_LABEL = "decision:one-way-wait";

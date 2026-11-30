@@ -11,6 +11,12 @@ import {
 } from "./answer-labels.js";
 import type { AnswerTarget, ApplyResult } from "./answer.js";
 
+/**
+ * What gh says when a label create finds the label already there. gh label list is capped at 500, so a label
+ * past the cap is listed as missing; its create then says this, and the label is present, not an error.
+ */
+const ALREADY_EXISTS = /already exists/i;
+
 type Obj = Record<string, unknown>;
 const isObj = (value: unknown): value is Obj =>
   typeof value === "object" && value !== null;
@@ -84,6 +90,9 @@ async function createMissing(
       { cwd: target.cwd },
     );
     if (created.code !== 0) {
+      if (ALREADY_EXISTS.test(created.stderr)) {
+        continue;
+      }
       return `gh label create failed for ${name}: ${created.stderr.trim()}. Check \`gh auth status\`, then rerun the answer: it creates only the labels still missing.`;
     }
   }
