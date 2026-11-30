@@ -402,8 +402,12 @@ _Avoid_: Provenance, report
 
 **Candidate**:
 An image digest that release automation built and signed but that is not yet
-deployed. Two builders make one: the **Platform workflow**, from an application's
-main branch, and the app pipeline. A newer candidate supersedes a queued one.
+deployed. Images produces it ([images glossary](docs/domains/images/GLOSSARY.md))
+and the App release pipeline turns it into a **Bump**. A newer candidate
+supersedes a queued one. Candidate also names the Factory delivery loop's
+ruleset that audit rules sync into before promotion (ADR 0090); the two senses
+are listed under the context map's
+[terms with two meanings](docs/domains/context-map.md#terms-with-two-meanings).
 _Avoid_: Release candidate, build, artifact, release (alone)
 
 **Bump**:
