@@ -1,0 +1,134 @@
+name: full
+
+on:
+  workflow_dispatch:
+    inputs:
+      test_workers:
+        description: "vitest workers for the two unit jobs (#2584): 2, 3 or 4; this workflow defaults to 4"
+        type: choice
+        options: ["2", "3", "4"]
+        default: "4"
+
+permissions:
+  contents: read
+
+# The full suites and their coverage (#2238). The one trigger is a manual dispatch, and no input names
+# a commit: a run checks out the branch it was dispatched on, at that branch's head, so its head is the
+# commit it tested. The kore and harness unit suites (with their coverage thresholds) and the static
+# checks run as parallel jobs; `full` gates them and passes only when all three passed. Nothing in this
+# repository dispatches it yet.
+jobs:
+  unit-kore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      MISE_TASK_RUN_AUTO_INSTALL: "false"
+      KORE_TEST_WORKERS: ${{ inputs.test_workers || '4' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b # v5.2.7
+        with:
+          install: true
+          install_args: node npm
+          cache: true
+      - name: Install CLI dependencies
+        run: npm ci --prefix tools/kore
+      - name: Install harness dependencies
+        run: npm ci --prefix tools/harness
+      - name: Build harness bundle
+        run: mise run harness-build
+      - name: Kore and reference app unit tests
+        run: mise run test-kore
+
+  unit-harness:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      MISE_TASK_RUN_AUTO_INSTALL: "false"
+      KORE_TEST_WORKERS: ${{ inputs.test_workers || '4' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b # v5.2.7
+        with:
+          install: true
+          install_args: node npm
+          cache: true
+      - name: Install CLI dependencies
+        run: npm ci --prefix tools/kore
+      - name: Install harness dependencies
+        run: npm ci --prefix tools/harness
+      - name: Build harness bundle
+        run: mise run harness-build
+      - name: Harness unit tests
+        run: mise run harness-test
+
+  static-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      MISE_TASK_RUN_AUTO_INSTALL: "false"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b # v5.2.7
+        with:
+          install: true
+          install_args: node npm opa gator helm promtool opentofu
+          cache: true
+      - name: Install CLI dependencies
+        run: npm ci --prefix tools/kore
+      - name: Install harness dependencies
+        run: npm ci --prefix tools/harness
+      - name: Build harness bundle
+        run: mise run harness-build
+      - name: Typecheck
+        run: npm --prefix tools/kore run check
+      - name: Harness tests
+        run: mise run test-hooks
+      - name: Harness typecheck and lint
+        run: mise run harness-check
+      - name: Policy tests
+        run: mise run test-opa
+      - name: Gatekeeper policy tests
+        run: mise run test-gatekeeper
+      - name: Test Prometheus rules
+        run: mise run test-promtool
+      - name: Validate catalogs
+        run: mise run validate
+      - name: Validate OpenTofu stacks
+        run: mise run validate-tofu
+      - name: Knowledge base
+        run: mise run kb-check -- --strict
+
+  # The full-suite gate: the run is green only when every full-suite job passed on the branch's head.
+  full:
+    needs: [unit-kore, unit-harness, static-checks]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Fail unless every full-suite job passed
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          failed="$(jq -r 'to_entries[] | select(.value.result != "success" and .value.result != "skipped") | "\(.key): \(.value.result)"' <<<"$NEEDS")"
+          if [ -n "$failed" ]; then
+            echo "These jobs did not pass; open each one for its failing step:"
+            echo "$failed"
+            exit 1
+          fi
+          echo "Every full-suite job passed."
