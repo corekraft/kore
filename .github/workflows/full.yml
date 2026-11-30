@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       test_workers:
-        description: "vitest workers for the two unit jobs (#2584): 2, 3 or 4; this workflow defaults to 4"
+        description: "vitest workers for the two unit jobs (#2584): 2, 3 or 4; a pull request runs 4"
         type: choice
         options: ["2", "3", "4"]
         default: "4"
@@ -12,11 +12,12 @@ on:
 permissions:
   contents: read
 
-# The full suites and their coverage (#2238). The one trigger is a manual dispatch, and no input names
-# a commit: a run checks out the branch it was dispatched on, at that branch's head, so its head is the
-# commit it tested. The kore and harness unit suites (with their coverage thresholds) and the static
-# checks run as parallel jobs; `full` gates them and passes only when all three passed. Nothing in this
-# repository dispatches it yet.
+# The full suites and their coverage, once per landing (#2238). The one trigger is a manual dispatch,
+# and no input names a commit: a run checks out the branch it was dispatched on, at that branch's head,
+# so its head is the commit it tested. harness queue merge dispatches it for the pull request head it is
+# about to land, and the judge reads the `full` job's conclusion for that head. The kore and harness
+# unit suites (with their coverage thresholds) and the static checks run as parallel jobs; `full` gates
+# them and passes only when all three passed.
 jobs:
   unit-kore:
     runs-on: ubuntu-latest
@@ -112,7 +113,8 @@ jobs:
       - name: Knowledge base
         run: mise run kb-check -- --strict
 
-  # The full-suite gate: the run is green only when every full-suite job passed on the branch's head.
+  # The full-suite gate: the dispatched run is green only when every full-suite job passed on the branch's head.
+  # harness queue merge reads this job's conclusion for the head it is about to land, and the judge reads it for coverage.
   full:
     needs: [unit-kore, unit-harness, static-checks]
     if: always()
