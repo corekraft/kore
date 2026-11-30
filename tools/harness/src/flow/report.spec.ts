@@ -85,6 +85,8 @@ describe("buildReport scope and ideas", () => {
   });
 });
 
+const anyFn = expect.any(Function);
+
 describe("buildReport unmapped events and reports", () => {
   it("counts unattributed events as unmapped when the report covers every idea", () => {
     fakeTally();
@@ -117,7 +119,7 @@ describe("buildReport unmapped events and reports", () => {
       [orphan],
       WINDOW,
       42,
-      { hasStage: expect.any(Function), hasRole: expect.any(Function) },
+      { mergedAt: anyFn, hasStage: anyFn, hasRole: anyFn },
     );
   });
 
@@ -162,9 +164,9 @@ describe("buildReport attribution", () => {
     coverIdea(ev(1, "issue.opened", { number: 1 }));
     run([]);
     const checks = vi.mocked(measureAttribution).mock.calls[0]?.[4];
-    expect(checks?.hasStage(writer(2, "pane.spawned"), [])).toBe(true);
+    expect(checks?.hasStage(writer(2, "pane.spawned"), undefined)).toBe(true);
     expect(
-      checks?.hasStage(ev(3, "tool.start", { source: "github" }), []),
+      checks?.hasStage(ev(3, "tool.start", { source: "github" }), undefined),
     ).toBe(false);
     expect(checks?.hasRole(writer(2, "pane.spawned"))).toBe(true);
     for (const [, isMerge] of vi.mocked(firstTime).mock.calls) {

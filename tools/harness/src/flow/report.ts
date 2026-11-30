@@ -322,11 +322,8 @@ export function buildReport(
       window,
       landed,
       {
-        hasStage: (event, own) =>
-          stageOf(
-            event,
-            firstTime(own, (e) => e.kind === "pr.merged"),
-          ) !== undefined,
+        mergedAt: (own) => firstTime(own, (e) => e.kind === "pr.merged"),
+        hasStage: (event, mergedAt) => stageOf(event, mergedAt) !== undefined,
         hasRole: roleResolver(events),
       },
     ),
