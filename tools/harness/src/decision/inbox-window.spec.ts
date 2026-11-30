@@ -45,6 +45,15 @@ describe("digestWindowStart starts the window at the owner's last untagged comme
     expect(digestWindowStart(comments, OWNER, NOW)).toBe(FLOOR);
   });
 
+  it("starts the window seven days back when a newer untagged comment replaces an older one that stretched it", () => {
+    const comments = [
+      comment(OWNER, "first reply", "2026-11-10T09:00:00Z"),
+      comment(OWNER, "later reply", "2026-11-28T09:00:00Z"),
+    ];
+
+    expect(digestWindowStart(comments, OWNER, NOW)).toBe(FLOOR);
+  });
+
   it("takes the owner's latest untagged comment, not the first one written", () => {
     const comments = [
       comment(OWNER, "first reply", "2026-11-05T08:00:00Z"),

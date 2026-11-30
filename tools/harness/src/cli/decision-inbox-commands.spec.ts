@@ -109,7 +109,7 @@ describe("decision inbox hands the run what it reads", () => {
     expect(hint).not.toMatch(/Pass a later/);
   });
 
-  it("hands the digest reads the exact limit hint: the window moves only earlier with an owner comment, so none shortens it, and a later window is read with two-way-digest", async () => {
+  it("hands the digest reads the exact limit hint: the window starts at the earlier of the owner's latest untagged comment's day and seven days back, so posting an untagged comment can shorten it, and a later window is read with two-way-digest", async () => {
     const { ctx } = context({}, false);
     vi.mocked(runDecisionInbox).mockImplementation(async (_runner, input) => {
       await input.readDigest(SINCE);
@@ -120,7 +120,7 @@ describe("decision inbox hands the run what it reads", () => {
     await run()?.run(ctx);
 
     expect(vi.mocked(readDigestSource).mock.calls[0]?.[4]).toBe(
-      "The decision inbox cannot shorten its window, so it writes nothing. An untagged owner comment on #1923 moves the window start, but only earlier (to its day, when that is more than seven days back), so no comment shortens it. Read a later window with `harness decision two-way-digest --since <day>`, which prints it without touching #1923.",
+      "The decision inbox cannot shorten its window, so it writes nothing. The window starts at the earlier of the day of the owner's latest untagged comment on #1923 and seven days back, so posting an untagged comment there brings the start to at most seven days back, which can shorten a window an older comment stretched. Read a later window with `harness decision two-way-digest --since <day>`, which prints it without touching #1923.",
     );
   });
 });

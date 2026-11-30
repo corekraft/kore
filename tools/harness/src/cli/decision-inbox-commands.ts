@@ -22,10 +22,12 @@ const WRITTEN =
 const DRY_RUN = "Dry run: nothing written.\n";
 /**
  * What a listing at the limit tells the inbox's user: the inbox takes no --since, so it cannot shorten its window.
- * An untagged owner comment on #1923 moves the window start only earlier, so it cannot shorten the window either.
+ * The window starts at the earlier of the day of the owner's latest untagged comment on #1923 and seven days back
+ * (digestWindowStart), so an untagged comment there brings the start to at most seven days back: it can shorten a
+ * window an older comment stretched.
  */
 const LIMIT_HINT =
-  "The decision inbox cannot shorten its window, so it writes nothing. An untagged owner comment on #1923 moves the window start, but only earlier (to its day, when that is more than seven days back), so no comment shortens it. Read a later window with `harness decision two-way-digest --since <day>`, which prints it without touching #1923.";
+  "The decision inbox cannot shorten its window, so it writes nothing. The window starts at the earlier of the day of the owner's latest untagged comment on #1923 and seven days back, so posting an untagged comment there brings the start to at most seven days back, which can shorten a window an older comment stretched. Read a later window with `harness decision two-way-digest --since <day>`, which prints it without touching #1923.";
 
 /** Prints a refusal as the command's message, plus a JSON object first under --json. */
 function fail(
