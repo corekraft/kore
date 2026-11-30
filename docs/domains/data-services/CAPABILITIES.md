@@ -10,8 +10,7 @@ capabilities:
       status: decided,
       flag: none,
       flag-reason: "No flag of its own: ADR 0008 decides the claim with none. The release that renders the API is delivered under platform-argocd-delivery, which Operator portal and GitOps owns.",
-      products:
-        [data-services, golden-path, portal, database-change, data-protection],
+      products: [data-services, golden-path, database-change, data-protection],
       items: [],
       decided-by: [8],
       environments: {},
@@ -22,7 +21,7 @@ capabilities:
       status: decided,
       flag: none,
       flag-reason: "No flag of its own: ADR 0020 decides the rights, the status and the labels with none. The discovery that reads the labels is Data protection's capability under ADR 0061.",
-      products: [data-services, data-protection, local-environment],
+      products: [data-services, data-protection],
       items: [],
       decided-by: [20],
       environments: {},
@@ -70,9 +69,9 @@ from the claim, and the claim lives in the application's release.
   ([Operator portal and GitOps](../portal/CAPABILITIES.md), `config-phase-delivered-by-argocd`)
   belongs to that domain.
 - **Products:** Data services itself; Golden-path app kit, whose BFF claims a
-  database; Operator portal and GitOps, whose Backstage database rides the
-  claim; Database change safety, which migrates the database; Data protection
-  and recovery, which backs it up.
+  database; Database change safety, which migrates the database; Data protection
+  and recovery, which backs it up. The map's Operator portal row files only
+  against Identity, so portal is not a product here.
 - **Items:** none open.
 - **Environments:** none activated; it has no flag of its own.
 
@@ -88,8 +87,9 @@ database's health onto the claim, and labels the volumes the claim keeps.
   `Cluster`'s volumes carry the retention label.
 - **Flag:** none of its own.
 - **Products:** Data services itself; Data protection and recovery, whose
-  retained-data discovery reads the labels; Local environment, whose destroy
-  refuses to remove retained data.
+  retained-data discovery reads the labels. The map's Local environment row does
+  not file against Data services, so it is not a product here; see the open
+  question in the [charter](CHARTER.md#open-questions).
 - **Items:** none open. Discovery of what is retained, and what `app down`
   reports, is Data protection's capability
   ([ADR 0061](../data-protection/decisions/0061-retained-volumes-are-discovered-by-storage-class.md#decision),

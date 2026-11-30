@@ -17,7 +17,9 @@ credential and the runtime credential are
 [Database change safety's](../database-change/GLOSSARY.md): this domain renders
 those two roles and does not define them. A word with another meaning elsewhere
 is listed under [Terms with two meanings](../context-map.md#terms-with-two-meanings):
-here _tier_ means a data service's tenancy level, and _dedicated_ a store that one
+here _tier_ means a data service's tenancy level. _Dedicated_ is not listed there
+yet; the charter's [open question on the homonym list](CHARTER.md#open-questions)
+(#2573) decides whether it is, and until then _dedicated store_ names a store one
 tenant root gets for itself.
 
 **PostgreSQL platform API**:

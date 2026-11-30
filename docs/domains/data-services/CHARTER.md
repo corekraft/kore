@@ -137,11 +137,12 @@ unless it restates a rule cited beside it.
   proposed). This domain renders the DDL and DML roles in its composition; that
   domain decides what the roles may do.
 - **Data protection and recovery** owns backups and restores of retained
-  databases ([ADR 0155](../data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md#decision),
+  databases ([ADR 0029](../data-protection/decisions/0029-local-export-and-restore.md#decision),
+  accepted; [ADR 0155](../data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md#decision),
   proposed),
-  and the discovery of retained resources
-  ([ADR 0061](../data-protection/decisions/0061-retained-volumes-are-discovered-by-storage-class.md#decision)).
-  It reads the retention labels this domain renders.
+  and the discovery of retained resources, including what `kore app down` keeps
+  and reports ([ADR 0061](../data-protection/decisions/0061-retained-volumes-are-discovered-by-storage-class.md#decision),
+  accepted). It reads the retention labels this domain renders.
 - **Suborg tenancy** owns the Organization and Service platform APIs
   ([ADR 0115](../../decisions/0115-scope-the-organization-and-service-platform-apis-to-the-cluster.md#decision))
   and the suborg namespace a claim lives in
@@ -186,14 +187,9 @@ unless it restates a rule cited beside it.
   database's phase and a `DatabaseHealthy` condition, so a failure is reported
   instead of waiting on an auto-ready claim
   ([ADR 0020](../../decisions/0020-postgresql-api-scoped-rbac-status-and-retention.md#decision)).
-- **A claim's volumes carry its retention policy.** The Cluster's volumes are
+- **The claim's volumes carry the retention label.** The Cluster's volumes are
   labelled `platform.kore.dev/retention` with the claim's policy
   ([ADR 0020](../../decisions/0020-postgresql-api-scoped-rbac-status-and-retention.md#decision)).
-- **Removing a workload leaves its data.** `kore app down` removes only the
-  workload release and never deletes a retained resource
-  ([ADR 0020](../../decisions/0020-postgresql-api-scoped-rbac-status-and-retention.md#decision));
-  destroying retained data needs consent, and more for retained data
-  ([AGENTS.md](../../../AGENTS.md#safety), Destruction requires consent).
 - **The password reaches the app by reference only.** `PGPASSWORD` comes from a
   `secretKeyRef`, and the connection Secret carries the password Secret's name,
   never its value ([ADR 0024](../../decisions/0024-reference-app-database-access.md#decision);
@@ -268,10 +264,12 @@ Requests filed against Data services, per the context map and the open issues:
 - **Golden-path app kit:** a shared session store, if #1841 chooses PostgreSQL.
   It is conditional on that choice.
 
-Database change safety is a neighbour, not a requester: the role split it
-decides is built, and this domain only renders the roles. No new request was
-found while drafting this charter. The unclaimed files are open questions, not
-requests.
+Database change safety files against this domain under
+[ADR 0171](../database-change/decisions/0171-app-migrations-run-before-the-rollout-expand-first-and-contract-after-the-soak.md)
+(the map's row `database-change | data-services (ADR 0171)`). The role split it
+decides is built, and this domain only renders the roles. No filed request text
+was found while drafting this charter, so none is listed above. The unclaimed
+files are open questions, not requests.
 
 ## Open questions
 
@@ -309,6 +307,12 @@ requests.
   _tier_, which the context map already lists, and _dedicated store_ against
   Suborgs' **Dedicated tier**, which it does not yet list.
   [#2573](https://github.com/corekraft/kore/issues/2573) decides the list.
+- **Who asks for the edge to Operator portal and Local environment?** The map's
+  Operator portal row files only against Identity, and its Local environment row
+  files against images, names-certificates, cli and catalog-engine. Neither files
+  against this domain, so neither is a product in
+  [CAPABILITIES.md](CAPABILITIES.md). Either may ask for the edge through the
+  context map; if one does, the capability's products list gains it.
 
 ## Decisions
 
