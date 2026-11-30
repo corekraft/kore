@@ -91,7 +91,7 @@ unless it restates a rule cited beside it.
   tenant root.** Not offered today; the tiers are
   [ADR 0048](../../decisions/0048-data-service-tenancy-tiers.md) (proposed). The
   Organization resource that a tenant root would request one through belongs to
-  Suborg tenancy ([ADR 0115](../../decisions/0115-scope-the-organization-and-service-platform-apis-to-the-cluster.md#decision),
+  Suborg tenancy ([ADR 0115](../suborgs/decisions/0115-scope-the-organization-and-service-platform-apis-to-the-cluster.md#decision),
   accepted).
 - **Document, key-value, Kafka and object stores.** Not offered today; their
   implementations are [ADR 0049](../../decisions/0049-data-store-implementations.md)
@@ -144,9 +144,9 @@ unless it restates a rule cited beside it.
   and reports ([ADR 0061](../data-protection/decisions/0061-retained-volumes-are-discovered-by-storage-class.md#decision),
   accepted). It reads the retention labels this domain renders.
 - **Suborg tenancy** owns the Organization and Service platform APIs
-  ([ADR 0115](../../decisions/0115-scope-the-organization-and-service-platform-apis-to-the-cluster.md#decision))
+  ([ADR 0115](../suborgs/decisions/0115-scope-the-organization-and-service-platform-apis-to-the-cluster.md#decision))
   and the suborg namespace a claim lives in
-  ([ADR 0165](../../decisions/0165-a-suborg-is-the-namespace-quota-and-trust-boundary-of-its-services.md),
+  ([ADR 0165](../suborgs/decisions/0165-a-suborg-is-the-namespace-quota-and-trust-boundary-of-its-services.md),
   proposed).
 - **Name serving** owns the shared Gateway and the `postgres` listener on it
   ([ADR 0136](../name-serving/decisions/0136-the-shared-gateway-serves-database-routes-on-a-loopback-5432-passthrough-listener-behind-database-routes.md),
@@ -236,7 +236,7 @@ negation, so no glob reaches a file another charter owns.
     ([ADR 0024](../../decisions/0024-reference-app-database-access.md#decision)),
     but the Code line does not name the path. See open questions.
   - `infra/charts/platform-apis/`: the Organization and Service compositions,
-    Suborg tenancy's ([ADR 0115](../../decisions/0115-scope-the-organization-and-service-platform-apis-to-the-cluster.md#decision)).
+    Suborg tenancy's ([ADR 0115](../suborgs/decisions/0115-scope-the-organization-and-service-platform-apis-to-the-cluster.md#decision)).
   - `cluster/backup-*` and the `export*` modules: Data protection and recovery's.
   - The configuration-phase release that carries the API and its Argo CD
     Application: Operator portal and GitOps'

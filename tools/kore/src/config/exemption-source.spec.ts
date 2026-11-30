@@ -87,6 +87,15 @@ test("finds a moved ADR through docs/decisions/moved.md and reports the status o
   expect(await source.adrStatus(26)).toBeUndefined();
 });
 
+test("an ADR moved.md lists at a file that is not in the checkout is undefined, as a missing ADR", async () => {
+  vi.mocked(readdir).mockResolvedValue(["moved.md"] as never);
+  files.set(
+    "/r/docs/decisions/moved.md",
+    "- ADR 0025 (mesh-security): [`docs/domains/mesh-security/decisions/0025-x.md`](../domains/mesh-security/decisions/0025-x.md)\n",
+  );
+  expect(await new FileExemptionSource("/r").adrStatus(25)).toBeUndefined();
+});
+
 test("with no moved.md, an ADR missing from docs/decisions is undefined", async () => {
   vi.mocked(readdir).mockResolvedValue(["0066-opa.md"] as never);
   expect(await new FileExemptionSource("/r").adrStatus(25)).toBeUndefined();
