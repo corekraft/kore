@@ -74,3 +74,24 @@ describe("the decision help records", () => {
     ]);
   });
 });
+
+describe("the ask record's outside-product text", () => {
+  it("says the outside-product check refuses a brief with no counted verdict, and that it is off by default", () => {
+    expect(help.askHelp.purpose).toContain(
+      "While decision-ask-outside-product is also on in the local overlay (off by default), a brief issue with no counted outside-product verdict is refused the same way, naming decision post verdict --outside-product;",
+    );
+  });
+
+  it("says the question quotes each counter-argument under its verdict heading, with its text quoted line by line", () => {
+    expect(help.askHelp.purpose).toContain(
+      "a brief with one is asked with its counter-arguments quoted under the question: the outside-product verdict's first, then the in-product verdict's when it differs. Each quote opens with `Strongest counter-argument from the <outside-product|in-product> verdict (challenger session <session>, <verdict comment URL>):` and gives its text line by line, each line after `> `, a blank line as a bare `>`.",
+    );
+  });
+
+  it("names the outside-product refusal under exit 1, with nothing posted", () => {
+    const refusal = help.askHelp.exits.find((exit) => exit.code === 1);
+    expect(refusal?.meaning).toContain(
+      "a brief has no counted outside-product verdict while decision-ask-outside-product is on",
+    );
+  });
+});
