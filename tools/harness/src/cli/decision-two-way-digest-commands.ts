@@ -7,6 +7,7 @@ import {
   twoWayDigestItems,
   type DigestDefault,
   type DigestPull,
+  type TwoWayDigest,
 } from "../decision/index.js";
 import {
   revertedChanges,
@@ -32,7 +33,7 @@ const USAGE = 2;
 const PR_LIMIT = 1000;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const PR_FIELDS =
-  "number,title,body,labels,mergedAt,mergeCommit,reviews,comments";
+  "number,title,body,labels,mergedAt,mergeCommit,headRefOid,reviews,comments";
 
 type Obj = Record<string, unknown>;
 const isObj = (value: unknown): value is Obj =>
@@ -125,6 +126,7 @@ function pullOf(raw: Obj): { pull: DigestPull; merged: MergedPull } {
       body: text(raw["body"]),
       labels: names(raw["labels"]),
       mergedAt,
+      head: text(raw["headRefOid"]),
       reviews: entries(raw["reviews"]).map((review) => ({
         author: text(obj(review["author"])["login"]),
         state: text(review["state"]),
@@ -231,6 +233,49 @@ async function readWindow(
   return { defaults, ...pulls, commits };
 }
 
+/** The window's three reads, as readWindow returns them on success. */
+type WindowRead = Exclude<Awaited<ReturnType<typeof readWindow>>, string>;
+
+/**
+ * The digest of one window: the defaults and the unasked merges, each merge carrying the link to its
+ * evidence (one read-only status read per merge), the reverts marked, and the falls the ladder reports.
+ * A refused read returns its message, and no digest.
+ */
+async function windowDigest(
+  context: CommandContext,
+  {
+    since,
+    owner,
+    repo,
+    read,
+  }: { since: string; owner: string; repo: string; read: WindowRead },
+): Promise<TwoWayDigest | string> {
+  const reverted = new Set(
+    revertedChanges(read.merged, read.commits).map((change) => change.number),
+  );
+  const items = await twoWayDigestItems({
+    since,
+    owner,
+    defaults: read.defaults,
+    pulls: read.pulls,
+    reverted,
+    runner: context.deps.runner,
+    repo,
+  });
+  if (typeof items === "string") {
+    return items;
+  }
+  const falls = await readFalls(context);
+  if (typeof falls === "string") {
+    return falls;
+  }
+  return renderTwoWayDigest({
+    since,
+    items,
+    falls: twoWayDigestFalls({ since, falls }),
+  });
+}
+
 const twoWayDigest: Command = {
   summary:
     "list the two-way decisions that defaulted and the pull requests merged without the owner's approval since a day, read-only",
@@ -268,24 +313,10 @@ const twoWayDigest: Command = {
     if (typeof read === "string") {
       return fail(context, read, FAILED);
     }
-    const reverted = new Set(
-      revertedChanges(read.merged, read.commits).map((change) => change.number),
-    );
-    const falls = await readFalls(context);
-    if (typeof falls === "string") {
-      return fail(context, falls, FAILED);
+    const digest = await windowDigest(context, { since, owner, repo, read });
+    if (typeof digest === "string") {
+      return fail(context, digest, FAILED);
     }
-    const digest = renderTwoWayDigest({
-      since,
-      items: twoWayDigestItems({
-        since,
-        owner,
-        defaults: read.defaults,
-        pulls: read.pulls,
-        reverted,
-      }),
-      falls: twoWayDigestFalls({ since, falls }),
-    });
     deps.stdout(
       json ? `${JSON.stringify(digest.model)}\n` : `${digest.text}\n`,
     );

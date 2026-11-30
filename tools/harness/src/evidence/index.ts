@@ -14,3 +14,10 @@ export {
   type EvidenceAuditInput,
 } from "./audit.js";
 export { judgeEvidence, type JudgeEvidenceInput } from "./judge-evidence.js";
+export {
+  evidenceLinkOf,
+  evidenceStatusOf,
+  type EvidenceLink,
+  type EvidenceStatusRead,
+  type MergedEvidenceInput,
+} from "./digest-link.js";
