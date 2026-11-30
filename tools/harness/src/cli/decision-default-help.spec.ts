@@ -1,0 +1,54 @@
+import { describe, expect, it } from "vitest";
+import { decisionDefaultHelp } from "./decision-default-help.js";
+
+// The decision default help record is data. These tests pin what it must say: that the command acts only when
+// both flags are on and audits otherwise, that --dry-run writes nothing, that it never activates a flag,
+// merges or dispatches, its exits, and that its examples name the command.
+
+describe("the decision default help record", () => {
+  it("states its purpose, when and whenNot as text", () => {
+    expect(decisionDefaultHelp.purpose.trim()).not.toBe("");
+    expect(decisionDefaultHelp.when.trim()).not.toBe("");
+    expect(decisionDefaultHelp.whenNot.trim()).not.toBe("");
+  });
+
+  it("says it acts only when decision-default-on-silence and decision-two-way-check are both on, and audits otherwise", () => {
+    expect(decisionDefaultHelp.purpose).toMatch(
+      /only when decision-default-on-silence and decision-two-way-check are both on/,
+    );
+    expect(decisionDefaultHelp.purpose).toMatch(/With either off it audits/);
+  });
+
+  it("says it never activates a flag, merges a pull request or dispatches a workflow", () => {
+    expect(decisionDefaultHelp.purpose).toMatch(
+      /never activates a flag, merges a pull request or dispatches a workflow/,
+    );
+    expect(decisionDefaultHelp.effects.detail).toMatch(
+      /no flag, pull request or workflow is touched/,
+    );
+  });
+
+  it("describes --dry-run as deciding and printing and writing nothing", () => {
+    expect(decisionDefaultHelp.flags["dry-run"]).toMatch(/writes nothing/);
+  });
+
+  it("gives examples that start with harness decision default and say what they show", () => {
+    expect(decisionDefaultHelp.examples.length).toBeGreaterThan(0);
+    for (const example of decisionDefaultHelp.examples) {
+      expect(example.command.startsWith("harness decision default")).toBe(true);
+      expect(example.shows.trim()).not.toBe("");
+    }
+  });
+
+  it("names exit 0 for a decided run and exit 1 for a refusal or a failed step", () => {
+    expect(decisionDefaultHelp.exits.map((exit) => exit.code)).toEqual([0, 1]);
+    expect(decisionDefaultHelp.exits[1]?.meaning).toMatch(
+      /decision-two-way-check flag is malformed/,
+    );
+  });
+
+  it("does not say a tick runs it, since no tick calls the command yet", () => {
+    expect(decisionDefaultHelp.when).not.toMatch(/tick/);
+    expect(decisionDefaultHelp.purpose).not.toMatch(/the tick/);
+  });
+});

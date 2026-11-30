@@ -11,6 +11,8 @@ import * as twoWayDigest from "./two-way-digest-render.js";
 import * as inboxRender from "./inbox-render.js";
 import * as twoWayCheck from "./two-way-check.js";
 import * as defaultRule from "./default-rule.js";
+import * as defaultFlag from "./default-flag.js";
+import * as defaultRun from "./default.js";
 import * as twoWayFlag from "./two-way-flag.js";
 import * as twoWayRoute from "./two-way-route.js";
 import * as verdictRouteRecord from "./verdict-route-record.js";
@@ -38,6 +40,8 @@ vi.mock("./classify.js", () => ({
 vi.mock("./ask.js");
 vi.mock("./brief.js");
 vi.mock("./default-rule.js");
+vi.mock("./default-flag.js");
+vi.mock("./default.js");
 vi.mock("./inbox-render.js");
 vi.mock("./issue-blocks.js");
 vi.mock("./issue-blocks-write.js");
@@ -59,6 +63,7 @@ describe("the decision barrel", () => {
       "ASK_LABEL",
       "BRIEF_LABEL",
       "DECISION_FLAG",
+      "DEFAULT_FLAG",
       "DEFAULT_PERIOD_HOURS",
       "DIGEST_BLOCK",
       "DIGEST_LINE_CAP",
@@ -76,10 +81,13 @@ describe("the decision barrel", () => {
       "classify",
       "decideAnswer",
       "decideDefault",
+      "decisionDefaultOn",
       "decisionFlagOn",
       "decisionRoute",
       "decisionTwoWayCheckOn",
+      "defaultDecisions",
       "makeDecision",
+      "matchedBy",
       "openOwnerQuestions",
       "ownerApproved",
       "parseBrief",
@@ -122,6 +130,8 @@ describe("the decision barrel's re-exports", () => {
     expect(barrel.decideDefault).toBe(defaultRule.decideDefault);
     expect(barrel.decisionRoute).toBe(twoWayRoute.decisionRoute);
     expect(barrel.decisionTwoWayCheckOn).toBe(twoWayFlag.decisionTwoWayCheckOn);
+    expect(barrel.decisionDefaultOn).toBe(defaultFlag.decisionDefaultOn);
+    expect(barrel.defaultDecisions).toBe(defaultRun.defaultDecisions);
     expect(barrel.recordVerdictRoute).toBe(
       verdictRouteRecord.recordVerdictRoute,
     );
