@@ -3,6 +3,7 @@
 // their reviews and comments, and the commits on main that revert them. It writes nothing.
 import {
   renderTwoWayDigest,
+  twoWayDigestFalls,
   twoWayDigestItems,
   type DigestDefault,
   type DigestPull,
@@ -20,6 +21,7 @@ import {
   type LedgerEvent,
 } from "../ledger/index.js";
 import type { Command, CommandContext } from "../runtime/index.js";
+import { readFalls } from "./decision-two-way-digest-falls.js";
 import { twoWayDigestHelp } from "./decision-two-way-digest-help.js";
 import { openLedger } from "./ledger-commands.js";
 import { ownerLogin } from "./poll-helpers.js";
@@ -269,6 +271,10 @@ const twoWayDigest: Command = {
     const reverted = new Set(
       revertedChanges(read.merged, read.commits).map((change) => change.number),
     );
+    const falls = await readFalls(context);
+    if (typeof falls === "string") {
+      return fail(context, falls, FAILED);
+    }
     const digest = renderTwoWayDigest({
       since,
       items: twoWayDigestItems({
@@ -278,6 +284,7 @@ const twoWayDigest: Command = {
         pulls: read.pulls,
         reverted,
       }),
+      falls: twoWayDigestFalls({ since, falls }),
     });
     deps.stdout(
       json ? `${JSON.stringify(digest.model)}\n` : `${digest.text}\n`,

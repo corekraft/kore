@@ -46,6 +46,7 @@ const LIVE: FirstLive = {
 
 /** The report with no capability listed, so only the time-to-live line varies. */
 const reportWith = (firstLive: FirstLive): LadderReport => ({
+  falls: [],
   capabilities: [],
   climbs: { overall: { climbs: 0, falls: 0 }, byProduct: {}, weeks: [] },
   problems: [],

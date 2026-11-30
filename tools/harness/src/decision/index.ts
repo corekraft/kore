@@ -76,6 +76,7 @@ export {
   DIGEST_LINE_CAP,
   renderTwoWayDigest,
   type DigestCount,
+  type DigestFall,
   type DigestItem,
   type DigestKind,
   type DigestMark,
@@ -84,9 +85,11 @@ export {
 } from "./two-way-digest-render.js";
 export {
   ownerApproved,
+  twoWayDigestFalls,
   twoWayDigestItems,
   type DigestComment,
   type DigestDefault,
+  type DigestFallInput,
   type DigestPull,
   type DigestReview,
   type TwoWayDigestInput,

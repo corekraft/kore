@@ -111,8 +111,10 @@ export {
 export {
   STARTING_POSITION,
   ladderClimbs,
+  ladderFalls,
   type FactsObservation,
   type LadderClimbs,
+  type LadderFall,
   type LadderWeek,
   type RungCount,
   type RungHistory,

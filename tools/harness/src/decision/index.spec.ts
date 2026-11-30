@@ -85,6 +85,7 @@ describe("the decision barrel", () => {
       "renderWriterMarker",
       "reservedCategory",
       "spliceBlocks",
+      "twoWayDigestFalls",
       "twoWayDigestItems",
       "writeIssueBlocks",
     ]);

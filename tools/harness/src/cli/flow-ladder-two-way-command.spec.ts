@@ -45,6 +45,7 @@ const COMMIT = {
 
 /** A ladder report with nothing listed, so only the two-way share is under test. */
 const EMPTY_REPORT: LadderReport = {
+  falls: [],
   capabilities: [],
   climbs: { overall: { climbs: 0, falls: 0 }, byProduct: {}, weeks: [] },
   problems: [],
