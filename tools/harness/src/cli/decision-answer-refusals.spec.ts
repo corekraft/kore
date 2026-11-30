@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { applyAnswer, decideAnswer } from "../decision/index.js";
 import { ghJson } from "../ledger/index.js";
 import { GraphReadError, readGraphIssues } from "../plan/index.js";
+import { lineOf } from "./decision-answer-lines.js";
 import {
   close,
   harness,
@@ -11,7 +12,8 @@ import {
 } from "./decision-answer-support.js";
 
 // The refusals and failures of `decision answer`: a reply the brief does not answer, a run with nothing
-// to act on, and a read or close that fails. Each asserts the exit code and that nothing was closed.
+// to act on, and a read or close that fails. Each asserts the exit code and that nothing was closed. The
+// text of a refused line is decision-answer-lines.spec.ts's, so lineOf is mocked here.
 
 vi.mock("../decision/index.js");
 vi.mock("../ledger/index.js");
@@ -19,27 +21,34 @@ vi.mock("../plan/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../plan/index.js")>()),
   readGraphIssues: vi.fn(),
 }));
+vi.mock("./decision-answer-lines.js", () => ({
+  lineOf: vi.fn(),
+}));
+
+const LINE = "the line lineOf prints for the report";
 
 beforeEach(() => {
   setUpDecisions();
+  vi.mocked(lineOf).mockReturnValue(LINE);
 });
 
 describe("decision answer: refusals", () => {
-  it("refuses a reply the brief does not answer: it closes nothing, names the reason on stderr, and exits 1", async () => {
-    vi.mocked(decideAnswer).mockReturnValue({
-      outcome: "refused",
-      reason:
-        "The reply names option C, which is not one of #12's options (A, B): reply with one of them.",
-    });
+  it("refuses a reply the brief does not answer: it closes nothing, prints its line on stderr, and exits 1", async () => {
+    const reason =
+      "The reply names option C, which is not one of #12's options (A, B): reply with one of them.";
+    vi.mocked(decideAnswer).mockReturnValue({ outcome: "refused", reason });
     const { ctx, out, err } = harness();
 
     expect(await run()?.run(ctx)).toBe(1);
 
     expect(applyAnswer).not.toHaveBeenCalled();
+    expect(lineOf).toHaveBeenCalledWith({
+      issue: 12,
+      outcome: "refused",
+      reason,
+    });
     expect(out()).toBe("");
-    expect(err()).toBe(
-      "#12: The reply names option C, which is not one of #12's options (A, B): reply with one of them.\n",
-    );
+    expect(err()).toBe(`${LINE}\n`);
   });
 
   it("with no owner reply on any open decision, closes nothing and says so", async () => {

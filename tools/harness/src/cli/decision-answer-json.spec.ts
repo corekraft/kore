@@ -37,6 +37,9 @@ const APPROVED_REPORT = {
   dependents: [13],
   ready: [14],
   triaged: [],
+  remove: [],
+  triageAdd: [],
+  triageRemove: [],
 };
 
 describe("decision answer --json", () => {
@@ -99,6 +102,9 @@ describe("decision answer --json", () => {
           dependents: [13],
           ready: [14],
           triaged: [],
+          remove: [],
+          triageAdd: [],
+          triageRemove: [],
         },
       ],
       skipped: 0,

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { applyAnswer, decideAnswer, parseBrief } from "../decision/index.js";
 import { ghJson } from "../ledger/index.js";
 import { readGraphIssues } from "../plan/index.js";
+import { lineOf } from "./decision-answer-lines.js";
 import {
   REPO,
   URL,
@@ -13,10 +14,10 @@ import {
   stubReads,
 } from "./decision-answer-support.js";
 
-// The command is the unit: the gh reads, the graph reader, the brief parser, the decision and the close
-// are mocked, so each test asserts what the command reads and hands them, what it prints, and what it
-// must not write. The refusals and failures are in decision-answer-refusals.spec.ts, the --json form in
-// decision-answer-json.spec.ts.
+// The command is the unit: the gh reads, the graph reader, the brief parser, the decision, the close and the
+// line each report is printed by are mocked, so each test asserts what the command reads and hands them, what
+// it prints, and what it must not write. The text of a line is decision-answer-lines.spec.ts's. The refusals
+// and failures are in decision-answer-refusals.spec.ts, the --json form in decision-answer-json.spec.ts.
 
 vi.mock("../decision/index.js");
 vi.mock("../ledger/index.js");
@@ -24,9 +25,26 @@ vi.mock("../plan/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../plan/index.js")>()),
   readGraphIssues: vi.fn(),
 }));
+vi.mock("./decision-answer-lines.js", () => ({
+  lineOf: vi.fn(),
+}));
+
+const LINE = "the line lineOf prints for the report";
+
+describe("decision answer's usage summary names every reply it acts on, with its labels", () => {
+  it("names the decision:one-way-wait label a hold adds and the decision:paused label a question adds", () => {
+    const summary = run()?.summary ?? "";
+
+    expect(summary).toMatch(
+      /hold makes it a one-way wait \(decision:one-way-wait\)/,
+    );
+    expect(summary).toMatch(/question pauses its default \(decision:paused\)/);
+  });
+});
 
 beforeEach(() => {
   setUpDecisions();
+  vi.mocked(lineOf).mockReturnValue(LINE);
 });
 
 describe("decision answer: what it reads", () => {
@@ -115,10 +133,17 @@ describe("decision answer: what it writes", () => {
       { repo: REPO, cwd: "/repo" },
       approve,
     );
-    expect(out()).toBe(`Closed #12: ${URL}\n`);
+    expect(lineOf).toHaveBeenCalledWith(
+      expect.objectContaining({
+        outcome: "closed",
+        issue: 12,
+        commentUrl: URL,
+      }),
+    );
+    expect(out()).toBe(`${LINE}\n`);
   });
 
-  it("with --dry-run decides and prints the comment it would post, and posts and closes nothing", async () => {
+  it("with --dry-run decides and reports the comment it would post, and posts and closes nothing", async () => {
     vi.mocked(decideAnswer).mockReturnValue(close(12));
     const { ctx, runner, out } = harness({ "dry-run": true });
 
@@ -126,9 +151,15 @@ describe("decision answer: what it writes", () => {
 
     expect(applyAnswer).not.toHaveBeenCalled();
     expect(runner.run).not.toHaveBeenCalled();
-    expect(out()).toBe(
-      "Would close #12, posting:\nsender: the main session (decision answer)\nAnswered: approve.\n",
+    expect(lineOf).toHaveBeenCalledWith(
+      expect.objectContaining({
+        outcome: "would-close",
+        issue: 12,
+        comment:
+          "sender: the main session (decision answer)\nAnswered: approve.",
+      }),
     );
+    expect(out()).toBe(`${LINE}\n`);
   });
 
   it("closes an issue whose answer is already on it with no new comment, so a rerun posts nothing twice", async () => {
@@ -146,11 +177,18 @@ describe("decision answer: what it writes", () => {
       expect.anything(),
       expect.objectContaining({ comment: undefined }),
     );
-    expect(out()).toBe(
-      "Closed #12: already answered, so nothing new was posted.\n",
+    expect(lineOf).toHaveBeenCalledWith(
+      expect.objectContaining({
+        outcome: "closed",
+        issue: 12,
+        commentUrl: null,
+      }),
     );
+    expect(out()).toBe(`${LINE}\n`);
   });
+});
 
+describe("decision answer: what it reports for a reply it does not act on", () => {
   it("reports a reply that is not approve or an option as not handled, and closes nothing", async () => {
     const message =
       "Not handled yet: the owner's hold reply on #12 closes nothing; only approve and option <X> close a decision.";
@@ -164,6 +202,11 @@ describe("decision answer: what it writes", () => {
     expect(await run()?.run(ctx)).toBe(0);
 
     expect(applyAnswer).not.toHaveBeenCalled();
-    expect(out()).toBe(`#12: ${message}\n`);
+    expect(lineOf).toHaveBeenCalledWith({
+      issue: 12,
+      outcome: "not-handled",
+      message,
+    });
+    expect(out()).toBe(`${LINE}\n`);
   });
 });
