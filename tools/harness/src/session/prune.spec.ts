@@ -85,8 +85,7 @@ beforeEach(() => {
 describe("session prune lists the worktrees a prune would remove", () => {
   it("reads git worktree list once, in the main checkout, and parses its output", async () => {
     await prune(context());
-    expect(run).toHaveBeenCalledTimes(1);
-    expect(run).toHaveBeenCalledWith("git", LIST, { cwd: MAIN });
+    expect(run.mock.calls).toStrictEqual([["git", LIST, { cwd: MAIN }]]);
     expect(parseWorktreeList).toHaveBeenCalledWith(PORCELAIN);
   });
 
