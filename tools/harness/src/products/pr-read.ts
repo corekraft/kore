@@ -46,11 +46,14 @@ async function gh(
   return result;
 }
 
+/** Whether a value is a plain object, so its fields can be read by name. */
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 /** A value as a plain object, or undefined when it is not one. */
 function recordOf(value: unknown): Record<string, unknown> | undefined {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : undefined;
+  return isRecord(value) ? value : undefined;
 }
 
 /** The body and changed paths in gh's JSON for a pull request; refuses output it cannot read, or a file list gh may have cut short. */
