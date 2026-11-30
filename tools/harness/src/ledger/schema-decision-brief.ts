@@ -20,12 +20,18 @@ export const DECISION_DOORS = ["two-way", "one-way"] as const;
 export type DecisionDoor = (typeof DECISION_DOORS)[number];
 
 const MODEL = /^[a-z0-9][a-z0-9._-]{0,99}$/;
+const DIGEST = /^[0-9a-f]{64}$/;
 const DOOR_HINT = `must be one of ${DECISION_DOORS.join(", ")}`;
 const BOOLEAN_HINT = "must be true or false";
+
+/** The kinds that name the brief digest a verdict was given on: the verdict and its route check (#2254). */
+const DIGEST_KINDS: readonly Kind[] = [...VERDICT_KINDS, ...ROUTE_CHECK_KINDS];
 
 const isDoor = (value: unknown): value is DecisionDoor =>
   DECISION_DOORS.some((door) => door === value);
 const isFlag = (value: unknown) => typeof value === "boolean";
+const isDigest = (value: unknown) =>
+  typeof value === "string" && DIGEST.test(value);
 
 /**
  * The fields the decision brief events carry. A brief and a verdict name the model that wrote
@@ -69,6 +75,14 @@ const FIELD_RULES = [
     kinds: ROUTE_CHECK_KINDS,
   },
   {
+    field: "digest",
+    check: isDigest,
+    hint: "must be the brief's SHA-256 digest: 64 lowercase hex digits",
+    kinds: DIGEST_KINDS,
+    // A verdict from before it carried its digest still reads; a route check and a new verdict always name one.
+    omittableOn: VERDICT_KINDS,
+  },
+  {
     field: "wouldDefault",
     check: isFlag,
     hint: BOOLEAN_HINT,
@@ -77,14 +91,15 @@ const FIELD_RULES = [
 ] as const;
 
 /**
- * The session that wrote a brief or verdict is required on those kinds, as its marker names it.
+ * The session that wrote a brief or verdict is required on those kinds, as its marker names it; a route
+ * check names the challenger whose verdict it routed, so a rerun finds it by that session (#2254).
  * The check is `() => true` because the generic name rule already checks a session that is present.
  */
 export const DECISION_BRIEF_SESSION_RULE = {
   field: "session",
   check: () => true,
   hint: "must name the writer's session",
-  requiredOn: WRITER_KINDS,
+  requiredOn: [...WRITER_KINDS, ...ROUTE_CHECK_KINDS],
 } as const;
 
 /** Every field the decision brief events carry, with the writer's session required on the writer kinds. */
@@ -107,6 +122,8 @@ export interface DecisionBriefOrigin {
   checkDoor: DecisionDoor;
   /** decision.route-checked: the door the challenger gave. */
   challengerDoor: DecisionDoor;
+  /** decision.verdict and decision.route-checked: the SHA-256 digest of the brief the verdict was given on. */
+  digest: string;
   /** decision.defaulted: true when the default only would have closed the decision (audit mode). */
   wouldDefault: boolean;
 }

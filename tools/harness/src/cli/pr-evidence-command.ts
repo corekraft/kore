@@ -28,7 +28,7 @@ import { signedBody, withoutSender } from "../sender/index.js";
 import { failed, prNumber, repoOf } from "./judge-shared.js";
 
 const USAGE =
-  "Run `harness pr evidence <pr> --run <command>... [--diagram <file>] [--test '<command>'...] [--json]`, once per command. A code profile needs --diagram and --test; a docs-only profile needs a --run that names kb-check.";
+  "Run `harness pr evidence <pr> --run <command>... [--diagram <file>] [--test '<command>'...] [--json]`, once per command. A code profile needs --diagram and --test; a docs-only profile needs no --test and no local kb-check, as CI check runs it.";
 
 /**
  * The context the guard reads for a Bash call run in the root, built as the hook builds it: an

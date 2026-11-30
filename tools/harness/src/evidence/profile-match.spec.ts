@@ -146,18 +146,10 @@ describe("profileFindings for the docs-only profile", () => {
     ).toEqual([]);
   });
 
-  it("finds a docs-only section whose Run names no kb-check, naming the flag that supplies it", () => {
+  it("accepts a docs-only section whose Run names no kb-check, as CI check runs kb-check --strict on the head", () => {
     expect(
       profileFindings(42, DOCS, section(DIAGRAM_SKIP, NO_PROOF_SKIP)),
-    ).toEqual([
-      {
-        item: PROFILE_ITEM,
-        file: "PR body",
-        detail:
-          "the docs profile (from docs-only paths) needs a kb-check Run, and the Evidence section names none",
-        fix: "run harness pr evidence 42 with --run '<kb-check command>'",
-      },
-    ]);
+    ).toEqual([]);
   });
 
   it("finds a structural docs-only section whose Diagram part is its stated skip", () => {
