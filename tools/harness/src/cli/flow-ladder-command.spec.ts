@@ -37,6 +37,7 @@ const PROBLEM =
 
 /** The report the ladder computes: one capability that matches its rung, a week in which it climbed three and fell one, and an item with no role. */
 const REPORT: LadderReport = {
+  falls: [],
   capabilities: [
     {
       id: "kb-check",

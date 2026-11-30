@@ -3,6 +3,7 @@ import { parseDeclaration } from "../judge/index.js";
 import { readSender } from "../sender/index.js";
 import {
   ownerApproved,
+  twoWayDigestFalls,
   twoWayDigestItems,
   type DigestDefault,
   type DigestPull,
@@ -231,5 +232,64 @@ describe("twoWayDigestItems: merges without an owner approval", () => {
       reverted: new Set([2300]),
     });
     expect(item?.mark).toBe("reverted");
+  });
+});
+
+describe("twoWayDigestFalls: the falls of the window", () => {
+  it("lists each fall from the window's first day on, dated by its day, with its capability, product and rung lost", () => {
+    const falls = twoWayDigestFalls({
+      since: SINCE,
+      falls: [
+        {
+          capability: "before-window",
+          product: "kore",
+          rung: "built",
+          at: "2026-11-21T23:59:59.000Z",
+        },
+        {
+          capability: "first-day",
+          product: "ship-an-app",
+          rung: "contract",
+          at: "2026-11-22T00:00:00.000Z",
+        },
+        {
+          capability: "later",
+          product: "kore",
+          rung: "decided",
+          at: "2026-11-30T12:00:00.000Z",
+        },
+      ],
+    });
+
+    expect(falls).toEqual([
+      {
+        date: "2026-11-22",
+        capability: "first-day",
+        product: "ship-an-app",
+        rung: "contract",
+      },
+      {
+        date: "2026-11-30",
+        capability: "later",
+        product: "kore",
+        rung: "decided",
+      },
+    ]);
+  });
+
+  it("returns no fall when none fell from the window's first day on", () => {
+    const falls = twoWayDigestFalls({
+      since: SINCE,
+      falls: [
+        {
+          capability: "before-window",
+          product: "kore",
+          rung: "built",
+          at: "2026-11-21T23:59:59.000Z",
+        },
+      ],
+    });
+
+    expect(falls).toEqual([]);
   });
 });
