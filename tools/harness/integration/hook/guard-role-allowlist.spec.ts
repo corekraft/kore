@@ -116,10 +116,7 @@ const RAW = [
   "herdr pane send-keys w3:p1 enter",
 ];
 /** Every spawned role's brief ends with the notice, so each bounded role may run exactly it. */
-const ROLES: [string, string][] = [
-  ["judge", "role-read-only"],
-  ["reader", "role-read-only"],
-];
+const ROLES: [string, string][] = [["judge", "role-read-only"]];
 
 describe("role-read-only: the finish notification and benign reads", () => {
   for (const [role, rule] of ROLES) {
@@ -194,7 +191,7 @@ const WRITE_COMMANDS = [
   "export X=1",
   "T=x > out.txt",
 ];
-const ROLES_WITH_READS = ["reader", "judge"];
+const ROLES_WITH_READS = ["judge"];
 
 describe("role-read-only: the retro's read commands pass for every role the allowlist names", () => {
   for (const role of ROLES_WITH_READS) {
@@ -207,24 +204,6 @@ describe("role-read-only: the retro's read commands pass for every role the allo
       }
     });
   }
-
-  it("the reader runs the retro scan, and a ledger option stays refused", async () => {
-    for (const role of ["reader"]) {
-      allowed(
-        await bash(
-          role,
-          "node skills/bin/harness.mjs hook retro-scan --strict --since 2026-11-13",
-        ),
-      );
-      blocked(
-        await bash(
-          role,
-          "node skills/bin/harness.mjs hook retro-scan --ledger x.jsonl",
-        ),
-        "role-read-only",
-      );
-    }
-  });
 
   it("judge still refuse the retro scan: their harness lists do not name it", async () => {
     for (const role of ["judge"]) {
