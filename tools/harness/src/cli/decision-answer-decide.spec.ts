@@ -4,6 +4,7 @@ import {
   parseBrief,
   twoWayOf,
   type AnswerAction,
+  type DecisionBrief,
 } from "../decision/index.js";
 import { ghJson } from "../ledger/index.js";
 import type { IssueInput } from "../plan/index.js";
@@ -28,6 +29,8 @@ const DECISION: IssueInput = {
   blockedBy: [],
 };
 const ACTION: AnswerAction = { outcome: "none", reason: "no owner reply" };
+// Only the recommendation is read from it here, so the rest of the brief is left out.
+const BRIEF = { recommendation: "A: Postgres" } as DecisionBrief;
 
 function context() {
   const runner = { run: vi.fn() };
@@ -88,5 +91,37 @@ describe("decideOne decides nothing when the comments cannot be read", () => {
     expect(result).toEqual({ error: "gh issue view failed: not found" });
     expect(twoWayOf).not.toHaveBeenCalled();
     expect(decideAnswer).not.toHaveBeenCalled();
+  });
+});
+
+describe("decideOne hands decideAnswer what the decision and its comments give", () => {
+  it("hands decideAnswer the issue, its state, its brief, its comments, its route, the graph and the spawn environment", async () => {
+    vi.mocked(parseBrief).mockReturnValue({ brief: BRIEF });
+    vi.mocked(ghJson).mockResolvedValue({
+      comments: [{ body: "approve", createdAt: "2026-11-30T10:00:00Z" }],
+    });
+    const graph = [DECISION];
+
+    await decideOne(context(), REPO, graph, DECISION, false);
+
+    expect(decideAnswer).toHaveBeenCalledWith({
+      issue: 12,
+      state: "open",
+      brief: BRIEF,
+      comments: [{ body: "approve", at: "2026-11-30T10:00:00Z" }],
+      twoWay: false,
+      graph,
+      env: { KORE_ROLE: "lead" },
+    });
+  });
+
+  it("hands decideAnswer no brief for a decision whose body is no brief, so no reply is acted on", async () => {
+    vi.mocked(parseBrief).mockReturnValue({ missing: [] });
+
+    await decideOne(context(), REPO, [DECISION], DECISION, false);
+
+    expect(decideAnswer).toHaveBeenCalledWith(
+      expect.objectContaining({ brief: undefined }),
+    );
   });
 });

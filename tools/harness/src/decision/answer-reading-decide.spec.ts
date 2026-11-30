@@ -10,6 +10,12 @@ import {
   type AnswerInput,
 } from "./answer.js";
 import { isRejectAnswer } from "./answer-reject.js";
+import {
+  labelOf,
+  namedOptionOf,
+  readingOf,
+  type ReadingAt,
+} from "./answer-reading.js";
 import type { DecisionBrief } from "./brief.js";
 import { READING_COMMAND } from "./post.js";
 
@@ -38,6 +44,11 @@ vi.mock("./answer-hold.js", () => ({
   liftOf: vi.fn(),
   questionOf: vi.fn(),
   resumeOf: vi.fn(),
+}));
+vi.mock("./answer-reading.js", () => ({
+  labelOf: vi.fn(),
+  namedOptionOf: vi.fn(),
+  readingOf: vi.fn(),
 }));
 vi.mock("./post.js", () => ({
   READING_COMMAND: "decision post reading",
@@ -80,12 +91,28 @@ const REPLIES: Record<string, DecisionReply> = {
   [FREE_TEXT]: { kind: "free-text" },
 };
 
+/** The option letters labelOf reads from the brief's options. */
+const LETTERS: Record<string, string> = {
+  "A: the object store, costs more": "A",
+  "B: the local disk, costs less": "B",
+};
+
 function owner(body: string, at: string): AnswerComment {
   return { body, at };
 }
 
 function reading(text: string, at: string): AnswerComment {
   return owner(`${READING_SENDER}\n${text}`, at);
+}
+
+/** Makes readingOf return this reading, posted at this time, and namedOptionOf name this option (undefined for none). */
+function readingNames(text: string, at: string, option: string | undefined) {
+  const found: ReadingAt = {
+    body: reading(text, at).body,
+    at: Date.parse(at),
+  };
+  vi.mocked(readingOf).mockReturnValue(found);
+  vi.mocked(namedOptionOf).mockReturnValue(option);
 }
 
 function input(overrides: Partial<AnswerInput> = {}): AnswerInput {
@@ -114,6 +141,7 @@ beforeEach(() => {
     body: `sender: the main session (${command})\n${body}`,
   }));
   vi.mocked(isRejectAnswer).mockReturnValue(false);
+  vi.mocked(labelOf).mockImplementation((option) => LETTERS[option] ?? "");
   vi.mocked(unblockInputOf).mockReturnValue(UNBLOCK_INPUT);
   vi.mocked(unblockOf).mockReturnValue({
     dependents: new Set<number>(),
@@ -124,6 +152,8 @@ beforeEach(() => {
 
 describe("decideAnswer closes a two-way decision on the option its reading names", () => {
   it("a two-way decision closes on the option its reading names, on the next run", () => {
+    readingNames(READ_AS_B, T2, "B");
+
     const action = decideAnswer(
       input({ comments: [owner(FREE_TEXT, T1), reading(READ_AS_B, T2)] }),
     );
@@ -138,6 +168,8 @@ describe("decideAnswer closes a two-way decision on the option its reading names
   });
 
   it("a rerun after the reading's answer is posted closes with no new comment", () => {
+    readingNames(READ_AS_B, T2, "B");
+
     const action = decideAnswer(
       input({
         comments: [
@@ -158,6 +190,8 @@ describe("decideAnswer closes a two-way decision on the option its reading names
   });
 
   it("a reading that names no option of the brief is refused, and names the options it could name", () => {
+    readingNames("read it with care", T2, undefined);
+
     const action = decideAnswer(
       input({
         comments: [owner(FREE_TEXT, T1), reading("read it with care", T2)],
@@ -172,6 +206,8 @@ describe("decideAnswer closes a two-way decision on the option its reading names
   });
 
   it("a reading that names an option the brief does not have is refused, and names the options", () => {
+    readingNames("read as option C with X capped", T2, "C");
+
     const action = decideAnswer(
       input({
         comments: [
@@ -191,6 +227,8 @@ describe("decideAnswer closes a two-way decision on the option its reading names
 
 describe("decideAnswer waits on a one-way decision's reading for an untagged approve", () => {
   it("a one-way decision with a reading does nothing until an untagged approve follows it", () => {
+    readingNames(READ_AS_B, T2, "B");
+
     const action = decideAnswer(
       input({
         twoWay: false,
@@ -207,6 +245,8 @@ describe("decideAnswer waits on a one-way decision's reading for an untagged app
   });
 
   it("an untagged approve after the reading closes the one-way decision on the option the reading names", () => {
+    readingNames(READ_AS_B, T2, "B");
+
     const action = decideAnswer(
       input({
         twoWay: false,
@@ -226,8 +266,13 @@ describe("decideAnswer waits on a one-way decision's reading for an untagged app
       ready: [],
     });
   });
+});
 
+describe("decideAnswer falls back when no reading qualifies (#2259)", () => {
   it("an approve posted before the reading closes on the recommendation, not on the reading", () => {
+    // readingOf returns nothing here: a reading that comes after an approve is not the answer.
+    vi.mocked(readingOf).mockReturnValue(undefined);
+
     const action = decideAnswer(
       input({
         comments: [
@@ -248,6 +293,9 @@ describe("decideAnswer waits on a one-way decision's reading for an untagged app
   });
 
   it("a reading posted before the latest free-text reply is never acted on, and the free text is not handled yet", () => {
+    // readingOf returns nothing here: a reading older than the free-text reply is not read.
+    vi.mocked(readingOf).mockReturnValue(undefined);
+
     const action = decideAnswer(
       input({ comments: [reading(READ_AS_B, T1), owner(FREE_TEXT, T2)] }),
     );

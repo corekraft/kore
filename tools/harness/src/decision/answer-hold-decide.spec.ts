@@ -16,6 +16,7 @@ import {
   type AnswerInput,
 } from "./answer.js";
 import { isRejectAnswer } from "./answer-reject.js";
+import { labelOf, namedOptionOf, readingOf } from "./answer-reading.js";
 import type { DecisionBrief } from "./brief.js";
 import { READING_COMMAND } from "./post.js";
 
@@ -43,6 +44,11 @@ vi.mock("./answer-hold.js", () => ({
   liftOf: vi.fn(),
   questionOf: vi.fn(),
   resumeOf: vi.fn(),
+}));
+vi.mock("./answer-reading.js", () => ({
+  labelOf: vi.fn(),
+  namedOptionOf: vi.fn(),
+  readingOf: vi.fn(),
 }));
 vi.mock("./post.js", () => ({
   READING_COMMAND: "decision post reading",
@@ -83,6 +89,12 @@ const REPLIES: Record<string, DecisionReply> = {
   "maybe, check the flag": { kind: "free-text" },
 };
 
+/** The option letters labelOf reads from the brief's options. */
+const LETTERS: Record<string, string> = {
+  "A: the object store, costs more": "A",
+  "B: the local disk, costs less": "B",
+};
+
 function owner(body: string, at: string): AnswerComment {
   return { body, at };
 }
@@ -114,6 +126,7 @@ beforeEach(() => {
   vi.mocked(isRejectAnswer).mockImplementation((body) =>
     body.includes("Rejected: the decision closes as not planned."),
   );
+  vi.mocked(labelOf).mockImplementation((option) => LETTERS[option] ?? "");
   vi.mocked(unblockInputOf).mockReturnValue(UNBLOCK_INPUT);
   vi.mocked(unblockOf).mockReturnValue({
     dependents: new Set<number>(),
@@ -239,9 +252,12 @@ describe("decideAnswer leaves a paused one-way decision's pause for its approve,
     T2,
   );
   const FREE = owner("maybe, check the flag", T1);
+  const FOUND = { body: READING.body, at: Date.parse(T2) };
 
   it("a two-way reading on a paused decision closes with resume, and liftOf is not used", () => {
     vi.mocked(resumeOf).mockReturnValue({ resume: true });
+    vi.mocked(readingOf).mockReturnValue(FOUND);
+    vi.mocked(namedOptionOf).mockReturnValue("B");
 
     expect(
       decideAnswer(input({ twoWay: true, comments: [FREE, READING] })),
@@ -251,6 +267,8 @@ describe("decideAnswer leaves a paused one-way decision's pause for its approve,
 
   it("a one-way reading on a paused decision does nothing: no pause is lifted and no resume is set", () => {
     vi.mocked(resumeOf).mockReturnValue({ resume: true });
+    vi.mocked(readingOf).mockReturnValue(FOUND);
+    vi.mocked(namedOptionOf).mockReturnValue("B");
 
     expect(
       decideAnswer(input({ twoWay: false, comments: [FREE, READING] })),
@@ -265,6 +283,8 @@ describe("decideAnswer leaves a paused one-way decision's pause for its approve,
 
   it("an untagged approve after a one-way reading on a paused decision closes with resume", () => {
     vi.mocked(resumeOf).mockReturnValue({ resume: true });
+    vi.mocked(readingOf).mockReturnValue(FOUND);
+    vi.mocked(namedOptionOf).mockReturnValue("B");
 
     expect(
       decideAnswer(
