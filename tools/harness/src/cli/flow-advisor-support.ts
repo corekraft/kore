@@ -4,7 +4,7 @@ import type { FlowReport } from "../flow/index.js";
 
 type AdvisorFields = Pick<
   FlowReport,
-  "advisorQuality" | "ownerRoutes" | "waitingOnPerson"
+  "advisorQuality" | "ownerRoutes" | "waitingOnPerson" | "evidenceAudit"
 >;
 
 /**
@@ -41,6 +41,13 @@ export const EMPTY_ADVISOR: AdvisorFields &
     waitingSeconds: 0,
     perQuestionSeconds: null,
   },
+  evidenceAudit: {
+    wouldRefuse: 0,
+    falseRefusals: 0,
+    realRefusals: 0,
+    unjudged: 0,
+    wouldPassMissing: 0,
+  },
 };
 
 /** A range with a refuted advisor, routed questions and a question that waited. */
@@ -69,5 +76,12 @@ export const POPULATED_ADVISOR: AdvisorFields = {
     unanswered: 1,
     waitingSeconds: 920,
     perQuestionSeconds: 460,
+  },
+  evidenceAudit: {
+    wouldRefuse: 8,
+    falseRefusals: 4,
+    realRefusals: 4,
+    unjudged: 0,
+    wouldPassMissing: 4,
   },
 };

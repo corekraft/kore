@@ -9,7 +9,7 @@ last-verified: 2026-11-11
 
 Source: [`infra/plans/8-harness-measurement.md` § Step 1](../../infra/plans/8-harness-measurement.md#step-1-scaffold-the-harness-package)
 
-Refines: [ADR 0001](0001-kore-typescript-cli.md) and the hook layout from
+Refines: [ADR 0001](../domains/cli/decisions/0001-kore-typescript-cli.md) and the hook layout from
 [`infra/plans/3-agent-harness.md`](../../infra/plans/3-agent-harness.md).
 
 ## Context

@@ -7,12 +7,12 @@ last-verified: 2026-11-23
 
 # ADR 0025: Application namespaces are created and enrolled by `kore app up`
 
-Source: [`infra/plans/2-implementation.md` § Step 9](../../infra/plans/2-implementation.md)
+Source: [`infra/plans/2-implementation.md` § Step 9](../../../../infra/plans/2-implementation.md)
 
-Refines: [ADR 0017](0017-gatekeeper-policy-families-audit-first.md) (the
-`KoreMeshEnrollment` rule) and [ADR 0007](0007-workload-identity-and-layered-authorization.md).
+Refines: [ADR 0017](../../../decisions/0017-gatekeeper-policy-families-audit-first.md) (the
+`KoreMeshEnrollment` rule) and [ADR 0007](../../../decisions/0007-workload-identity-and-layered-authorization.md).
 
-> Refined by [ADR 0165](0165-a-suborg-is-the-namespace-quota-and-trust-boundary-of-its-services.md): a suborg's namespace is created and labelled by the Organization composition, so `kore app up` keeps only the reference app's namespace.
+> Refined by [ADR 0165](../../../decisions/0165-a-suborg-is-the-namespace-quota-and-trust-boundary-of-its-services.md): a suborg's namespace is created and labelled by the Organization composition, so `kore app up` keeps only the reference app's namespace.
 
 ## Context
 

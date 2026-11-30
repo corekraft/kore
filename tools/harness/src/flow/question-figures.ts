@@ -1,7 +1,9 @@
-// The figures about owner questions and the advisor (#859, #862; ADR 0120), computed together
+// The figures about owner questions and the advisor (#859, #862; ADR 0120), and the advisor's
+// verdicts on judge-evidence's would-refuses (#2406), computed together
 // from the named events and the window, so the flow report's builder names one call for them.
 import type { LedgerEvent } from "../ledger/index.js";
 import { advisorQuality, type AdvisorQuality } from "./advisor-quality.js";
+import { evidenceAudit, type EvidenceAudit } from "./evidence-audit.js";
 import {
   DEFAULT_QUESTION_DAYS,
   ownerQuestions,
@@ -20,6 +22,8 @@ export interface QuestionFigures {
   ownerRoutes: OwnerRoutes;
   /** Seconds questions waited on a person, apart from every stage's waiting (ADR 0120, #862). */
   waitingOnPerson: WaitingOnPerson;
+  /** judge-evidence's would-refuse events by the advisor's verdict, and its would-pass-missing count (#2406). */
+  evidenceAudit: EvidenceAudit;
 }
 
 /** The question and advisor figures over the window; the owner questions' trailing days end at the window's start. */
@@ -36,5 +40,6 @@ export function questionFigures(
     advisorQuality: advisorQuality(events, window),
     ownerRoutes: ownerRoutes(events, window),
     waitingOnPerson: waitingOnPerson(events, window, asOf),
+    evidenceAudit: evidenceAudit(events, window),
   };
 }

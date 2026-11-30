@@ -39,7 +39,7 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
 ## What it offers
 
 Everything below is decided in
-[ADR 0171](../../decisions/0171-app-migrations-run-before-the-rollout-expand-first-and-contract-after-the-soak.md),
+[ADR 0171](decisions/0171-app-migrations-run-before-the-rollout-expand-first-and-contract-after-the-soak.md),
 which is still `proposed`. So none of it is a capability yet: a capability
 enters `CAPABILITIES.md` only once it is decided (ADR 0193, Refinements of
 2026-11-29). #2505 asks for the decision; each line names the capability id it
@@ -240,5 +240,5 @@ to flag-on.
 
 This domain's ADRs, from
 [`docs/decisions/classification.yaml`](../../decisions/classification.yaml):
-[ADR 0171](../../decisions/0171-app-migrations-run-before-the-rollout-expand-first-and-contract-after-the-soak.md)
+[ADR 0171](decisions/0171-app-migrations-run-before-the-rollout-expand-first-and-contract-after-the-soak.md)
 (`proposed`). It moves into `decisions/` here with #2423.

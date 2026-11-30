@@ -81,14 +81,31 @@ interface Judged {
   summary: string;
 }
 
-/** The hypothesis metric judged on its own, or, for a tier change, held against send-backs too. */
+/** The primary's judgement with the guard metric measured over the same windows and printed after it; the guard decides nothing. */
+function withGuard(
+  events: LedgerEvent[],
+  guard: { metric: string; changedAt: Date; windowDays: number },
+  judged: Judged,
+): Judged {
+  const { before, after } = measureChange(events, guard);
+  return {
+    ...judged,
+    guard: { metric: guard.metric, before, after },
+    summary: `${judged.summary} Guard metric ${guard.metric} went from ${figure(before)} to ${figure(after)}.`,
+  };
+}
+
+/**
+ * The hypothesis metric judged on its own, with any guard metric's figures printed beside it, or,
+ * for a tier change, held against send-backs too.
+ */
 function judgeIdea(
   events: LedgerEvent[],
   harness: Hypothesis,
   changedAt: Date,
   threshold: number,
 ): Judged {
-  const { metric, direction, window, tier } = harness;
+  const { metric, direction, window, tier, guardMetric: guarded } = harness;
   const windowDays = Number.parseInt(window, 10);
   const { before, after } = measureChange(events, {
     metric,
@@ -98,14 +115,27 @@ function judgeIdea(
   const cost = judgeChange({ direction, before, after, threshold });
   const noise = `noise threshold ${Math.round(threshold * 1000) / 10}%`;
   const span = `${window} before ${changedAt.toISOString()} against the ${window} after`;
+  const primary = `${metric} went from ${figure(before)} to ${figure(after)} (expected ${direction}, ${noise}): ${cost.reason}.`;
   if (tier === undefined) {
-    return {
-      result: cost.result,
-      before,
-      after,
-      evidence: `ledger flow metric ${metric}: ${span}`,
-      summary: `${metric} went from ${figure(before)} to ${figure(after)} (expected ${direction}, ${noise}): ${cost.reason}.`,
-    };
+    return guarded === undefined
+      ? {
+          result: cost.result,
+          before,
+          after,
+          evidence: `ledger flow metric ${metric}: ${span}`,
+          summary: primary,
+        }
+      : withGuard(
+          events,
+          { metric: guarded, changedAt, windowDays },
+          {
+            result: cost.result,
+            before,
+            after,
+            evidence: `ledger flow metrics ${metric} and guard ${guarded}: ${span}`,
+            summary: primary,
+          },
+        );
   }
   const { guardMetric } = tier;
   const sent = measureChange(events, {

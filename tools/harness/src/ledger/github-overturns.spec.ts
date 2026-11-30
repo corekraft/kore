@@ -20,6 +20,9 @@ vi.mock("./github-owner-actions.js", () => ({
   REFUSED_MARKER: "<!-- harness:left-for-person -->",
 }));
 vi.mock("../sender/index.js", () => ({ readSender: vi.fn() }));
+vi.mock("./github-verdicts.js", () => ({
+  verdictEvents: vi.fn(() => []),
+}));
 
 const OWNER = "junners";
 const REPO = "corekraft/kore";

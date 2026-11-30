@@ -1,0 +1,61 @@
+import { expect, test, vi } from "vitest";
+import { composeChartDelivery } from "./chart-delivery.js";
+import { composeGoldenPathDelivery } from "./golden-path-delivery.js";
+import { composePlatformDelivery } from "./platform-delivery.js";
+import { composeSuborgDelivery } from "./suborg-delivery.js";
+import { fakeRepository, fakeRunner } from "./platform-support.js";
+
+vi.mock("./chart-delivery.js");
+vi.mock("./golden-path-delivery.js");
+vi.mock("./suborg-delivery.js");
+
+const repository = fakeRepository();
+const charts = fakeRepository({}, "/charts");
+const golden = fakeRepository({}, "/golden");
+const withURL = fakeRepository({}, "/url");
+
+test("the platform delivery composes the chart lock, then the template lock on that result, then the Kore URL on that, so each release gets the repository the one before it made", async () => {
+  const { runner } = fakeRunner();
+  vi.mocked(composeChartDelivery).mockResolvedValue(charts);
+  vi.mocked(composeGoldenPathDelivery).mockResolvedValue(golden);
+  vi.mocked(composeSuborgDelivery).mockResolvedValue(withURL);
+
+  const composed = await composePlatformDelivery(repository, runner, {
+    chartLock: "charts.lock.json",
+    templateLock: "templates.lock.json",
+  });
+
+  expect(composed).toBe(withURL);
+  expect(composeChartDelivery).toHaveBeenCalledWith(
+    repository,
+    "charts.lock.json",
+  );
+  expect(composeGoldenPathDelivery).toHaveBeenCalledWith(
+    charts,
+    runner,
+    "templates.lock.json",
+  );
+  expect(composeSuborgDelivery).toHaveBeenCalledWith(golden, runner);
+  const [chart] = vi.mocked(composeChartDelivery).mock.invocationCallOrder;
+  const [template] = vi.mocked(composeGoldenPathDelivery).mock
+    .invocationCallOrder;
+  const [suborg] = vi.mocked(composeSuborgDelivery).mock.invocationCallOrder;
+  expect(chart).toBeLessThan(template ?? Infinity);
+  expect(template).toBeLessThan(suborg ?? Infinity);
+});
+
+test("a refused chart lock stops the platform delivery before the template lock is read, so no release gets values from a partial composition", async () => {
+  const { runner } = fakeRunner();
+  vi.mocked(composeChartDelivery).mockRejectedValue(
+    new Error("--platform-chart-lock <file> is required"),
+  );
+
+  await expect(
+    composePlatformDelivery(repository, runner, {
+      chartLock: undefined,
+      templateLock: "templates.lock.json",
+    }),
+  ).rejects.toThrow("--platform-chart-lock <file> is required");
+  expect(composeGoldenPathDelivery).not.toHaveBeenCalled();
+  expect(composeSuborgDelivery).not.toHaveBeenCalled();
+});

@@ -62,7 +62,7 @@ the only chart lock activation reads.
   [ADR 0044](../../decisions/0044-managed-platform-images-from-the-mirror.md)'s
   amendment (accepted), "the configuration-phase charts are published by digest
   at release", and
-  [ADR 0138](../../decisions/0138-publish-signed-configuration-charts-from-main-for-local-proofs.md)
+  [ADR 0138](decisions/0138-publish-signed-configuration-charts-from-main-for-local-proofs.md)
   (accepted): "The release chart lock is the one attached to the release."
 - **Flag:** none. The job runs in the release workflow and changes nothing in a
   cluster by itself; the judge precheck treats that workflow as developer
@@ -85,7 +85,7 @@ attached to a release. `kore local` fetches that artifact for a commit
 proof in minutes, not after a release.
 
 - **Decided by**
-  [ADR 0138](../../decisions/0138-publish-signed-configuration-charts-from-main-for-local-proofs.md)
+  [ADR 0138](decisions/0138-publish-signed-configuration-charts-from-main-for-local-proofs.md)
   (accepted).
 - **Flag:** none. ADR 0138 adds no flag: no kore code checks a chart signer, so
   a flag for the second identity would gate nothing.
@@ -113,7 +113,7 @@ refusal. A release missing from the lock or the packaging fails closed.
   [ADR 0043](../../decisions/0043-platform-configuration-through-argo-cd.md)'s
   lock-drift amendment (accepted, #1349, #1354, #1355), and kept as the gate a
   main lock passes by
-  [ADR 0138](../../decisions/0138-publish-signed-configuration-charts-from-main-for-local-proofs.md)
+  [ADR 0138](decisions/0138-publish-signed-configuration-charts-from-main-for-local-proofs.md)
   (accepted): "`--require-fresh-lock` stays the gate".
 - **Flag:** none. It only reads, and it runs before any cluster work.
 - **Products:** Platform releases itself; Local environment, whose `kore local`
@@ -125,9 +125,9 @@ refusal. A release missing from the lock or the packaging fails closed.
 ## Not yet a capability
 
 These are built or planned, but rest on
-[ADR 0150](../../decisions/0150-platform-releases-reach-vps-by-a-recorded-rollout-and-roll-back-by-revert.md)
+[ADR 0150](decisions/0150-platform-releases-reach-vps-by-a-recorded-rollout-and-roll-back-by-revert.md)
 and
-[ADR 0153](../../decisions/0153-rollback-goes-through-the-release-owner-and-host-maintenance-never-drains.md),
+[ADR 0153](decisions/0153-rollback-goes-through-the-release-owner-and-host-maintenance-never-drains.md),
 and on the platform pod line of
 [ADR 0152](../../decisions/0152-one-node-capacity-is-a-declared-budget-that-quotas-enforce-and-memory-favours-the-cluster.md).
 All three are `proposed`. A capability enters this list only once an accepted
