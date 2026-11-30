@@ -34,7 +34,7 @@ The owner decided on 2026-11-20 that applications live in their own repositories
 - **A release file reverts alone.** Rollback is a `git revert` of the record ([decision 7](https://github.com/corekraft/kore/issues/1478)), never a `helm rollback` under Argo CD. Digests and flag state sit only in the release file, so a revert of a release change never touches the spec file.
 - **The platform is the only owner of flag state.** The application declares its flags and reads their state at run time; the release file holds the on or off state, and no overlay carries flag state for an application.
 - **Deleting a record prunes workloads only.** It never removes a database, a retained volume, a Secret or the suborg namespace. Data removal is a separate explicit command with the second opt-in ([ADR 0003](0003-separate-claims-and-retain-data.md)).
-- **The reference app stays outside the model.** It is a platform smoke app in the `reference` namespace that `kore app up` owns ([ADR 0025](0025-application-namespace-ambient-enrollment.md), [ADR 0063](0063-lifecycle-resume-and-release-only-app-up.md) unchanged).
+- **The reference app stays outside the model.** It is a platform smoke app in the `reference` namespace that `kore app up` owns ([ADR 0025](../domains/mesh-security/decisions/0025-application-namespace-ambient-enrollment.md), [ADR 0063](0063-lifecycle-resume-and-release-only-app-up.md) unchanged).
 
 ## Consequences
 

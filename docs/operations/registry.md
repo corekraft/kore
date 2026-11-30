@@ -86,7 +86,7 @@ kore-registry get pvc`; `kore platform status` does not report its usage.
 With the `registry-tag-pruning` flag on and the `registry-revert-keep` flag on
 (both off in every overlay), `kore local up` spares, whatever their per-run
 tags' age, every digest a revert needs
-([ADR 0153](../decisions/0153-rollback-goes-through-the-release-owner-and-host-maintenance-never-drains.md)):
+([ADR 0153](../domains/platform-releases/decisions/0153-rollback-goes-through-the-release-owner-and-host-maintenance-never-drains.md)):
 each service's last three distinct digests in the release lock's git history
 (`infra/catalog/images.lock.json`), every digest still soaking, and the
 `.sig` and `.att` tags of each kept digest. Until activation is recorded

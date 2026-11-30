@@ -72,7 +72,7 @@ JSON-compatible YAML with Node's own JSON parser, and it composes k3d, Helm,
 kubectl, OpenTofu and the controllers without taking over their reconciliation.
 
 - **Decided by**
-  [ADR 0001](../../decisions/0001-kore-typescript-cli.md#decision) (accepted)
+  [ADR 0001](decisions/0001-kore-typescript-cli.md#decision) (accepted)
   and platform-wide
   [ADR 0002](../../decisions/0002-tool-responsibility-boundaries.md#decision)
   (accepted): "`kore` composes these tools and never takes over their
@@ -116,7 +116,7 @@ DaemonSet that surges onto a `hostPort`, and a disruption budget that covers
 every replica.
 
 - **Decided by**
-  [ADR 0036](../../decisions/0036-rollout-feasibility-and-container-smoke.md#decision)
+  [ADR 0036](decisions/0036-rollout-feasibility-and-container-smoke.md#decision)
   (accepted).
 - **Flag:** none. An opt-in offline check; it never touches a cluster.
 - **Products:** the Kore CLI itself; Platform releases, whose rollouts it
@@ -131,7 +131,7 @@ kore-owned local chart under docker by digest, read-only, and requires it to
 stay up about five seconds with no `address already in use` or fatal log line.
 
 - **Decided by**
-  [ADR 0036](../../decisions/0036-rollout-feasibility-and-container-smoke.md#decision)
+  [ADR 0036](decisions/0036-rollout-feasibility-and-container-smoke.md#decision)
   (accepted).
 - **Flag:** none. An opt-in check under local docker; it never touches a
   cluster.

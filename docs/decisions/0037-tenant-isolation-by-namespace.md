@@ -9,7 +9,7 @@ last-verified: 2026-11-23
 
 Source: [`docs/vision.md` § Tenancy Model](../vision.md#tenancy-model)
 
-Refines: [ADR 0025](0025-application-namespace-ambient-enrollment.md), once the
+Refines: [ADR 0025](../domains/mesh-security/decisions/0025-application-namespace-ambient-enrollment.md), once the
 `Service` API exists.
 
 > Refined by [ADR 0165](0165-a-suborg-is-the-namespace-quota-and-trust-boundary-of-its-services.md): the namespace is per suborg, not per service environment; the isolation layers, quotas and negative-test requirement here still stand.

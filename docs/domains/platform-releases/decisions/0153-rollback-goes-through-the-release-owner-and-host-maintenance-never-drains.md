@@ -7,9 +7,9 @@ last-verified: 2026-11-20
 
 # ADR 0153: Rollback goes through the release owner and host maintenance never drains
 
-Source: [`infra/plans/15-next-horizon.md` § Step 5](../../infra/plans/15-next-horizon.md#step-5-platform-argo-cd-delivery-from-git)
+Source: [`infra/plans/15-next-horizon.md` § Step 5](../../../../infra/plans/15-next-horizon.md#step-5-platform-argo-cd-delivery-from-git)
 
-Builds on [ADR 0043](0043-platform-configuration-through-argo-cd.md) (the catalog names each release's owner), [ADR 0141](0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md) and [ADR 0094](0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md).
+Builds on [ADR 0043](../../../decisions/0043-platform-configuration-through-argo-cd.md) (the catalog names each release's owner), [ADR 0141](../../../decisions/0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md) and [ADR 0094](../../../decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md).
 
 Status is `proposed`. It was settled in shape in the grilling of issue #1480 against the owner interview record of #1478 (decisions 3, 6, 7, 8); the owner then decided the parked numbers on #1480 (2026-11-20), and they are recorded below. The ADR stays `proposed` until the owner accepts it.
 

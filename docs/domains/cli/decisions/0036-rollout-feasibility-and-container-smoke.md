@@ -7,7 +7,7 @@ last-verified: 2026-11-24
 
 # ADR 0036: Rollout feasibility and container smoke before live contact
 
-Source: [`infra/plans/2-implementation.md` § Step 7](../../infra/plans/2-implementation.md)
+Source: [`infra/plans/2-implementation.md` § Step 7](../../../../infra/plans/2-implementation.md)
 
 ## Context
 

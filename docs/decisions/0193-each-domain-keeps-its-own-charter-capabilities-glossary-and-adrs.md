@@ -2,7 +2,7 @@
 status: accepted
 summary: The repository moves from a single context to one folder per domain under docs/domains, with its ADRs physically moved there, so agents read by progressive disclosure.
 date: 2026-11-28
-last-verified: 2026-11-29
+last-verified: 2026-11-30
 ---
 
 # ADR 0193: Each domain keeps its own charter, capabilities, glossary and ADRs
@@ -33,8 +33,9 @@ progressive disclosure over tagging ADRs in place.
 ## Consequences
 
 - The move is expand, move, contract: tools first find an ADR by number in
-  either place, then domains move one at a time by script with every link
-  rewritten, then the fallback is removed.
+  either place, then domains move in batches of up to five per pull request,
+  each by script with every link rewritten, then the fallback is removed
+  (refined 2026-11-30, see Refinements).
 - Links in GitHub issues and comments cannot be rewritten;
   `docs/decisions/moved.md` maps each moved number to its new home.
 - A term defined in two domains goes to the owner rather than being merged.
@@ -190,3 +191,18 @@ Settled while building the script that moves one domain's ADRs:
 - **The move stages what it changes:** `git mv` for each ADR, then `git add`
   for each rewritten file, so moved.md is tracked when kb-check runs. A failed
   run is discarded and rerun from fresh main, as a conflicting move is.
+
+## Refinements (2026-11-30, batched moves, #2423 to #2427)
+
+Recorded from the owner's decision of 2026-11-30:
+
+- **Moves run in batches of up to five domains per pull request,** in chain
+  order, the tracer first and the largest last. Each domain in a batch moves by
+  `harness adr move <slug>`, the idempotent script, from fresh origin/main.
+- **Why:** each move rewrites `docs/index.md`, `docs/decisions/moved.md` and the
+  root `GLOSSARY.md`. One pull request per domain would conflict on those three
+  files at every step; a batch touches them once. Each domain still runs the
+  same script, so a domain's result is the same whether it moves alone or in a
+  batch.
+- The first batch is database-change, mesh-security, cli and platform-releases,
+  one pull request for #2423, #2424, #2426 and #2427.
