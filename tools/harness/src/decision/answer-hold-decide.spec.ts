@@ -16,13 +16,20 @@ import {
   type AnswerInput,
 } from "./answer.js";
 import { isRejectAnswer } from "./answer-reject.js";
-import { labelOf, namedOptionOf, readingOf } from "./answer-reading.js";
+import {
+  namedOptionOf,
+  optionNameOf,
+  optionNamed,
+  readingOf,
+} from "./answer-reading.js";
 import type { DecisionBrief } from "./brief.js";
 import { READING_COMMAND } from "./post.js";
 
 // decideAnswer dispatches a hold, a question and a pause lift to answer-hold.ts, so those are mocked here
 // with the rest of the answer's collaborators: this spec tests only what decideAnswer hands over and returns.
 
+// The option readers reach this spec through answer-reading.ts's re-export of option-name.ts, which option-name.spec.ts tests.
+vi.mock("./option-name.js");
 vi.mock("../ledger/index.js", () => ({
   classifyDecisionReply: vi.fn(),
 }));
@@ -47,15 +54,14 @@ vi.mock("./answer-hold.js", () => ({
 }));
 vi.mock("./answer-reading.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./answer-reading.js")>()),
-  labelOf: vi.fn(),
   namedOptionOf: vi.fn(),
+  optionNameOf: vi.fn(),
+  optionNamed: vi.fn(),
   readingOf: vi.fn(),
   spawnOf: vi.fn(() => ({ outcome: "spawn", issue: 2300 })),
 }));
 vi.mock("./answer-researcher.js");
-vi.mock("./post.js", () => ({
-  READING_COMMAND: "decision post reading",
-}));
+vi.mock("./post.js", () => ({ READING_COMMAND: "decision post reading" }));
 
 const DECISION = 2300;
 const T1 = "2026-11-29T10:00:00.000Z";
@@ -87,12 +93,6 @@ const REPLIES: Record<string, DecisionReply> = {
   hold: { kind: "hold" },
   "is it safe?": { kind: "question" },
   "maybe, check the flag": { kind: "free-text" },
-};
-
-/** The option letters labelOf reads from the brief's options. */
-const LETTERS: Record<string, string> = {
-  "A: the object store, costs more": "A",
-  "B: the local disk, costs less": "B",
 };
 
 function owner(body: string, at: string): AnswerComment {
@@ -127,7 +127,10 @@ beforeEach(() => {
   vi.mocked(isRejectAnswer).mockImplementation((body) =>
     body.includes("Rejected: the decision closes as not planned."),
   );
-  vi.mocked(labelOf).mockImplementation((option) => LETTERS[option] ?? "");
+  vi.mocked(optionNameOf).mockImplementation((option) => option.charAt(0));
+  vi.mocked(optionNamed).mockImplementation((options, name) =>
+    options.find((option) => option.charAt(0) === name.toUpperCase()),
+  );
   vi.mocked(unblockInputOf).mockReturnValue(UNBLOCK_INPUT);
   vi.mocked(unblockOf).mockReturnValue({
     dependents: new Set<number>(),

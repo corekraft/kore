@@ -1,5 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { parseBrief } from "./brief.js";
+
+// brief.ts reads an option's letter through optionLetterOf, which option-name.spec.ts tests. This stand-in reads no
+// letter, so every listed line is an option, as a list with no lettered line reads.
+vi.mock("./option-name.js", () => ({ optionLetterOf: vi.fn() }));
 
 /**
  * A decision issue body as GitHub renders the brief form (ADR 0191). Every section but the
