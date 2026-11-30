@@ -30,25 +30,29 @@ describe("judge precheck check results", () => {
     expect(report(h)).toMatchObject({ checks: { scan: { result: "fail" } } });
   });
 
-  it.each(["Harness tests", "Unit tests"])(
-    "fails when the %s step failed even though the other passed",
-    async (failed) => {
-      const h = scenario({
-        steps: ["Unit tests", "Harness tests"].map((name) => ({
-          name,
-          conclusion: name === failed ? "failure" : "success",
-        })),
-      });
-      expect(await precheck(h)).toBe(1);
-      expect(report(h)).toMatchObject({
-        checks: { coverage: { result: "fail" } },
-      });
-    },
-  );
-
-  it("does not pass coverage when a step is absent from the run", async () => {
+  it("fails coverage when the full job of the head's run failed", async () => {
     const h = scenario({
-      steps: [{ name: "Harness tests", conclusion: "success" }],
+      fullJobs: [{ name: "full", conclusion: "failure" }],
+    });
+    expect(await precheck(h)).toBe(1);
+    expect(report(h)).toMatchObject({
+      checks: { coverage: { result: "fail" } },
+    });
+  });
+
+  it("does not pass coverage when the run has no full job", async () => {
+    const h = scenario({
+      fullJobs: [{ name: "fast", conclusion: "success" }],
+    });
+    expect(await precheck(h)).toBe(1);
+    expect(report(h)).toMatchObject({
+      checks: { coverage: { result: "missing" } },
+    });
+  });
+
+  it("does not pass coverage when no full run was dispatched for the head", async () => {
+    const h = scenario({
+      runs: [{ databaseId: 900, headSha: "fff0000", url: "https://x/900" }],
     });
     expect(await precheck(h)).toBe(1);
     expect(report(h)).toMatchObject({
