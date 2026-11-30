@@ -175,6 +175,12 @@ describe("the decision answer help's reading and overlay rules (#2259)", () => {
     );
   });
 
+  it("lists the session registry among the reads in its effects, after the GitHub reads and before the no-ledger clause", () => {
+    expect(decisionAnswerHelp.effects.detail).toMatch(
+      /direct dependents from GitHub, reads the session registry for a free-text reply's researcher, and reads no ledger\./,
+    );
+  });
+
   it("says in its effects that with decision-free-text-readback off a reading changes nothing, as on main", () => {
     expect(decisionAnswerHelp.effects.detail).toMatch(
       /with decision-free-text-readback off a reading changes nothing, as on main/,

@@ -64,7 +64,7 @@ describe("decision answer hands a free-text reply's spawn on once per reply", ()
   it("passes the spawn to the spawn step exactly once for the reply, with the runner and the repository", async () => {
     vi.mocked(decideOne).mockResolvedValue({ value: SPAWN });
     vi.mocked(spawnedOf).mockResolvedValue({
-      value: { ...REPORT, outcome: "spawned" },
+      value: { ...REPORT, outcome: "spawned", remove: [] },
     });
     const { ctx } = harness();
 
@@ -95,7 +95,9 @@ describe("decision answer hands a free-text reply's spawn on once per reply", ()
 
   it("a dry run is passed on as a dry run, and reports the researcher it would start", async () => {
     vi.mocked(decideOne).mockResolvedValue({ value: SPAWN });
-    const would = { value: { ...REPORT, outcome: "would-spawn" as const } };
+    const would = {
+      value: { ...REPORT, outcome: "would-spawn" as const, remove: [] },
+    };
     vi.mocked(spawnedOf).mockResolvedValue(would);
     const { ctx } = harness({ "dry-run": true });
 

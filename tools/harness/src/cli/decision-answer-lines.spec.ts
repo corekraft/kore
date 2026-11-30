@@ -44,6 +44,53 @@ describe("lineOf says a rerun found its researcher already running, and starts n
   });
 });
 
+describe("lineOf says a spawn on a paused decision lifts its pause, in text", () => {
+  const SPAWN_LINE =
+    "to read back the owner's reply on #2300: it posts its reading with decision post reading, and nothing closes until then.";
+
+  it("says a live spawn that lifted a paused decision's pause names decision:paused as removed", () => {
+    const report: Reported = {
+      issue: 2300,
+      outcome: "spawned",
+      name: "reading-2300-1764410405",
+      reason: "one researcher reads the owner's reply back",
+      remove: ["decision:paused"],
+    };
+
+    expect(lineOf(report)).toBe(
+      `Spawned reading-2300-1764410405 ${SPAWN_LINE} Its pause is lifted: decision:paused removed.`,
+    );
+  });
+
+  it("says a dry run of a spawn on a paused decision names decision:paused as would be removed, and that its pause would be lifted", () => {
+    const report: Reported = {
+      issue: 2300,
+      outcome: "would-spawn",
+      name: "reading-2300-1764410405",
+      reason: "one researcher reads the owner's reply back",
+      remove: ["decision:paused"],
+    };
+
+    expect(lineOf(report)).toBe(
+      `Would spawn reading-2300-1764410405 ${SPAWN_LINE} Its pause would be lifted: decision:paused would be removed.`,
+    );
+  });
+
+  it("says a spawn on a decision that is not paused lifts no pause, so its line names none", () => {
+    const report: Reported = {
+      issue: 2300,
+      outcome: "spawned",
+      name: "reading-2300-1764410405",
+      reason: "one researcher reads the owner's reply back",
+      remove: [],
+    };
+
+    expect(lineOf(report)).toBe(
+      `Spawned reading-2300-1764410405 ${SPAWN_LINE}`,
+    );
+  });
+});
+
 describe("lineOf prints an approve or option close as completed", () => {
   it("names the comment's URL after the closed issue", () => {
     const report: Reported = {

@@ -3,6 +3,7 @@
 // decision-answer-commands.ts so that file stays within its line budget.
 import {
   applyAnswer,
+  PAUSED_DECISION_LABEL,
   type AnswerSpawn,
   type AnswerTarget,
 } from "../decision/index.js";
@@ -11,6 +12,14 @@ import { SessionRegistry } from "../session/index.js";
 import type { Result } from "./decision-answer-decide.js";
 import type { Reported } from "./decision-answer-lines.js";
 import { researcherPortOf } from "./decision-answer-researcher.js";
+
+/**
+ * The labels a live spawn or a dry run of one removes: decision:paused when the spawn lifts a paused decision's pause,
+ * which applyAnswer does before the researcher starts. A rerun lifts nothing, so its report never calls this.
+ */
+function removedOf(action: AnswerSpawn): string[] {
+  return action.resume === true ? [PAUSED_DECISION_LABEL] : [];
+}
 
 /**
  * Starts the researcher the spawn names, through applyAnswer and the researcher port the runner gives: one spawn
@@ -43,12 +52,16 @@ export async function spawnedOf(
     };
   }
   if (dryRun) {
-    return { value: { ...named, outcome: "would-spawn" } };
+    return {
+      value: { ...named, outcome: "would-spawn", remove: removedOf(action) },
+    };
   }
   const researcher = researcherPortOf(deps.runner, target.cwd);
   const done = await applyAnswer(deps.runner, target, action, researcher);
   if (!done.ok) {
     return { error: done.error };
   }
-  return { value: { ...named, outcome: "spawned" } };
+  return {
+    value: { ...named, outcome: "spawned", remove: removedOf(action) },
+  };
 }

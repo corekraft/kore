@@ -12,7 +12,8 @@ import { spawnedOf } from "./decision-answer-spawned.js";
 // reply already has a researcher session, open or closed, starts nothing and reports it already spawned. A closed
 // one is reported with closed set, since it posted no reading, so the lead can act.
 
-vi.mock("../decision/index.js", () => ({
+vi.mock("../decision/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../decision/index.js")>()),
   applyAnswer: vi.fn(),
 }));
 vi.mock("./decision-answer-researcher.js", () => ({
@@ -40,6 +41,8 @@ const REPORT = {
   name: "reading-2300-1764410405",
   reason: SPAWN.reason,
 };
+/** The spawn on a paused decision: the pause is lifted before the researcher starts (contributor.md, decision answer). */
+const SPAWN_PAUSED: AnswerSpawn = { ...SPAWN, resume: true };
 
 /** A session record under the reply's name: open when closedAt is undefined, closed otherwise. */
 function recordOf(closedAt?: string): SessionRecord {
@@ -83,7 +86,7 @@ describe("spawnedOf starts the reply's researcher once through applyAnswer, and 
     expect(applyAnswer).toHaveBeenCalledTimes(1);
     expect(applyAnswer).toHaveBeenCalledWith(RUNNER, TARGET, SPAWN, RESEARCHER);
     expect(result).toEqual({
-      value: { ...REPORT, outcome: "spawned" },
+      value: { ...REPORT, outcome: "spawned", remove: [] },
     });
   });
 
@@ -94,7 +97,7 @@ describe("spawnedOf starts the reply's researcher once through applyAnswer, and 
 
     expect(applyAnswer).not.toHaveBeenCalled();
     expect(result).toEqual({
-      value: { ...REPORT, outcome: "would-spawn" },
+      value: { ...REPORT, outcome: "would-spawn", remove: [] },
     });
   });
 
@@ -108,6 +111,59 @@ describe("spawnedOf starts the reply's researcher once through applyAnswer, and 
     const result = await spawnedOf(DEPS, TARGET, false, SPAWN);
 
     expect(result).toEqual({ error: message });
+  });
+});
+
+describe("spawnedOf reports the pause a spawn on a paused decision lifts, in text and --json", () => {
+  it("a live spawn on a paused decision reports decision:paused as removed, since the pause is lifted before the researcher starts", async () => {
+    registryHolding(undefined);
+    vi.mocked(researcherPortOf).mockReturnValue(RESEARCHER);
+    vi.mocked(applyAnswer).mockResolvedValueOnce({
+      ok: true,
+      commentUrl: undefined,
+    });
+
+    const result = await spawnedOf(DEPS, TARGET, false, SPAWN_PAUSED);
+
+    expect(applyAnswer).toHaveBeenCalledWith(
+      RUNNER,
+      TARGET,
+      SPAWN_PAUSED,
+      RESEARCHER,
+    );
+    expect(result).toStrictEqual({
+      value: {
+        ...REPORT,
+        outcome: "spawned",
+        remove: ["decision:paused"],
+      },
+    });
+  });
+
+  it("a dry run of a spawn on a paused decision reports decision:paused as would-be removed, and lifts nothing", async () => {
+    registryHolding(undefined);
+
+    const result = await spawnedOf(DEPS, TARGET, true, SPAWN_PAUSED);
+
+    expect(applyAnswer).not.toHaveBeenCalled();
+    expect(result).toStrictEqual({
+      value: {
+        ...REPORT,
+        outcome: "would-spawn",
+        remove: ["decision:paused"],
+      },
+    });
+  });
+
+  it("a rerun on a paused decision lifts nothing, so its report names no removal", async () => {
+    registryHolding(recordOf(undefined));
+
+    const result = await spawnedOf(DEPS, TARGET, false, SPAWN_PAUSED);
+
+    expect(applyAnswer).not.toHaveBeenCalled();
+    expect(result).toStrictEqual({
+      value: { ...REPORT, outcome: "already-spawned", closed: false },
+    });
   });
 });
 

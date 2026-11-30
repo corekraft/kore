@@ -24,6 +24,8 @@ export type Reported =
       readonly outcome: "spawned" | "would-spawn";
       readonly name: string;
       readonly reason: string;
+      /** Removed from the decision: decision:paused, when the spawn lifts a paused decision's pause before it starts (#2259). */
+      readonly remove: readonly string[];
     }
   | {
       readonly issue: number;
@@ -131,6 +133,16 @@ function wouldLabelOf(
     : `Would label #${issue}: ${changes.join(", ")}.`;
 }
 
+/** The sentence a spawn adds when it lifts a paused decision's pause, or would lift it in a dry run; empty when it lifts none. */
+function liftedOf(remove: readonly string[], dry: boolean): string {
+  if (remove.length === 0) {
+    return "";
+  }
+  return dry
+    ? ` Its pause would be lifted: ${changesOf([], remove, true)}.`
+    : ` Its pause is lifted: ${changesOf([], remove, false)}.`;
+}
+
 /** The one line a reported decision prints in text: the close it made, or the reason it did not act. */
 export function lineOf(report: Reported): string {
   if (report.outcome === "already-spawned") {
@@ -139,8 +151,9 @@ export function lineOf(report: Reported): string {
       : `Already spawned ${report.name} for #${report.issue}: its session is still open, so no second researcher was started. Nothing closes until its reading is posted.`;
   }
   if (report.outcome === "spawned" || report.outcome === "would-spawn") {
-    const started = report.outcome === "spawned" ? "Spawned" : "Would spawn";
-    return `${started} ${report.name} to read back the owner's reply on #${report.issue}: it posts its reading with decision post reading, and nothing closes until then.`;
+    const dry = report.outcome === "would-spawn";
+    const started = dry ? "Would spawn" : "Spawned";
+    return `${started} ${report.name} to read back the owner's reply on #${report.issue}: it posts its reading with decision post reading, and nothing closes until then.${liftedOf(report.remove, dry)}`;
   }
   if (report.outcome === "closed") {
     const where =

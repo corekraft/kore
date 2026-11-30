@@ -14,6 +14,7 @@ import {
   labelOf,
   namedOptionOf,
   readingOf,
+  spawnOf,
   type ReadingAt,
 } from "./answer-reading.js";
 import type { DecisionBrief } from "./brief.js";
@@ -51,6 +52,7 @@ vi.mock("./answer-reading.js", async (importOriginal) => ({
   labelOf: vi.fn(),
   namedOptionOf: vi.fn(),
   readingOf: vi.fn(),
+  spawnOf: vi.fn(),
 }));
 vi.mock("./post.js", () => ({
   READING_COMMAND: "decision post reading",
@@ -202,7 +204,7 @@ describe("decideAnswer with decision-free-text-readback off, and decision-two-wa
       issue: DECISION,
       message: NOT_HANDLED,
     });
-    expect(action.outcome).not.toBe("spawn");
+    expect(spawnOf).not.toHaveBeenCalled();
   });
 
   it("free text with no reading on a paused decision lifts the pause and starts no researcher, as on main", () => {
@@ -219,7 +221,7 @@ describe("decideAnswer with decision-free-text-readback off, and decision-two-wa
     const action = decideAnswer(input({ comments: [owner(FREE_TEXT, T1)] }));
 
     expect(action).toEqual({ ...lift, note: NOT_HANDLED });
-    expect(action.outcome).not.toBe("spawn");
+    expect(spawnOf).not.toHaveBeenCalled();
   });
 
   it("free text after a reading is not handled yet on a two-way decision, since the flag is off", () => {
@@ -237,6 +239,7 @@ describe("decideAnswer with decision-free-text-readback off, and decision-two-wa
       issue: DECISION,
       message: NOT_HANDLED,
     });
+    expect(spawnOf).not.toHaveBeenCalled();
   });
 
   it("free text after a reading on a paused decision lifts the pause and is not handled yet, as on main", () => {
@@ -257,5 +260,6 @@ describe("decideAnswer with decision-free-text-readback off, and decision-two-wa
 
     expect(liftOf).toHaveBeenCalledWith(expect.anything(), lift.message);
     expect(action).toEqual({ ...lift, note: NOT_HANDLED });
+    expect(spawnOf).not.toHaveBeenCalled();
   });
 });
