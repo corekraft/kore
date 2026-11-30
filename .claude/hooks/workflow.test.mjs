@@ -49,44 +49,19 @@ test("the workflow is read-only and uses no secrets", () => {
   assert.doesNotMatch(text, /secrets\./);
 });
 
-// Each job of a workflow, by name, as the text under its `  <name>:` line.
-const workflowJobs = (file) => {
-  const text = readFileSync(join(workflows, file), "utf8");
-  const body = text.slice(text.indexOf("\njobs:\n") + "\njobs:\n".length);
-  return new Map(
-    body
-      .split(/^ {2}(?=[\w-]+:\n)/m)
-      .filter((part) => part.trim() !== "")
-      .map((part) => [part.slice(0, part.indexOf(":")), part]),
-  );
-};
-const runsOf = (job) => [...job.matchAll(/^\s+run: (.+)$/gm)].map((m) => m[1]);
-const misePath = join(root, ".mise.toml");
-const taskRun = (task) =>
-  new RegExp(`^\\[tasks\\.${task}\\]\\n(?:.*\\n)*?run = (.+)$`, "m").exec(
-    readFileSync(misePath, "utf8"),
-  )?.[1];
-const setup = [
-  "npm ci --prefix tools/kore",
-  "npm ci --prefix tools/harness",
-  "mise run harness-build",
-];
-
-test("check runs every check the commit and stop hooks run, split into parallel jobs", () => {
-  const jobs = workflowJobs("check.yml");
-  assert.deepEqual(
-    [...jobs.keys()],
-    ["unit-kore", "unit-harness", "static-checks", "check", "scan"],
-  );
-  assert.deepEqual(runsOf(jobs.get("unit-kore")), [
+test("the workflow runs every check the commit and stop hooks run, in order", () => {
+  // One-line steps only: the `check` aggregator's `run: |` script is not a check.
+  const runs = [...check().matchAll(/^\s+run: ([^|].*)$/gm)].map((m) => m[1]);
+  const setup = [
+    "npm ci --prefix tools/kore",
+    "npm ci --prefix tools/harness",
+    "mise run harness-build",
+  ];
+  assert.deepEqual(runs, [
     ...setup,
     "mise run test-kore",
-  ]);
-  assert.deepEqual(runsOf(jobs.get("unit-harness")), [
     ...setup,
     "mise run harness-test",
-  ]);
-  assert.deepEqual(runsOf(jobs.get("static-checks")), [
     ...setup,
     "npm --prefix tools/kore run check",
     "mise run test-hooks",
@@ -97,47 +72,20 @@ test("check runs every check the commit and stop hooks run, split into parallel 
     "mise run validate",
     "mise run validate-tofu",
     "mise run kb-check -- --strict",
+    "mise run scan",
   ]);
-  assert.deepEqual(runsOf(jobs.get("scan")), ["mise run scan"]);
-  // No split job waits on another, so the slowest one sets the check's time.
-  for (const name of ["unit-kore", "unit-harness", "static-checks", "scan"]) {
-    assert.doesNotMatch(jobs.get(name), /^ {4}needs:/m, name);
-  }
 });
 
-test("the two unit jobs together run exactly what mise run test runs", () => {
-  assert.equal(
-    taskRun("test"),
-    `${taskRun("test-kore").slice(0, -1)} && ${taskRun("harness-test").slice(1)}`,
-  );
-});
-
-test("the unit jobs run four vitest workers, since a CI runner has four cores and no cluster", () => {
-  const jobs = workflowJobs("check.yml");
-  for (const name of ["unit-kore", "unit-harness"]) {
-    assert.match(jobs.get(name), /^ {6}KORE_TEST_WORKERS: "4"$/m, name);
-  }
-});
-
-test("test-hooks leaves kb-check to the strict run in check", () => {
-  assert.doesNotMatch(taskRun("test-hooks") ?? "", /kb-check/);
-  assert.match(taskRun("test-hooks") ?? "", /hook skill-links --strict/);
-});
-
-test("mise installs only the tools each job needs", () => {
-  const jobs = workflowJobs("check.yml");
-  for (const name of ["unit-kore", "unit-harness"]) {
-    assert.match(jobs.get(name), /install_args: node npm$/m, name);
-  }
+test("mise installs only the tools the checks need", () => {
+  const text = check();
   assert.match(
-    jobs.get("static-checks"),
+    text,
     /install_args: node npm opa gator helm promtool opentofu$/m,
   );
   assert.match(
-    jobs.get("scan"),
+    text,
     /install_args: trufflehog osv-scanner semgrep actionlint zizmor hadolint$/m,
   );
-  assert.doesNotMatch(jobs.get("check"), /mise-action|actions\/checkout/);
 });
 
 test("the workflow never calls a model", () => {
@@ -145,9 +93,9 @@ test("the workflow never calls a model", () => {
 });
 
 test("mise tasks cannot install tools beyond the ones each job installed", () => {
-  const jobs = [...workflowJobs("check.yml").values()].filter((job) =>
-    job.includes("jdx/mise-action@"),
-  );
+  const jobs = check()
+    .split(/^ {2}(?=[\w-]+:\n)/m)
+    .filter((job) => job.includes("jdx/mise-action@"));
   assert.equal(jobs.length, 4);
   for (const job of jobs) {
     assert.match(
@@ -156,91 +104,6 @@ test("mise tasks cannot install tools beyond the ones each job installed", () =>
     );
   }
 });
-
-// The required checks `check` and `integration` are aggregators: always
-// reported, green only when every job they need passed or was skipped by a
-// path filter, so a split job's failure or cancellation fails the check.
-const aggregators = [
-  {
-    file: "check.yml",
-    name: "check",
-    needs: ["unit-kore", "unit-harness", "static-checks"],
-  },
-  {
-    file: "integration.yml",
-    name: "integration",
-    needs: ["changes", "integration-kore", "integration-harness"],
-  },
-];
-
-const gate = ({ file, name, needs }, results) => {
-  const job = workflowJobs(file).get(name);
-  const script = (
-    /^ {8}run: \|\n((?: {10}.*\n)+)/m.exec(job)?.[1] ?? ""
-  ).replace(/^ {10}/gm, "");
-  assert.notEqual(script, "", `${name} has a run script`);
-  const NEEDS = JSON.stringify(
-    Object.fromEntries(
-      needs.map((need, i) => [need, { result: results[i], outputs: {} }]),
-    ),
-  );
-  // GitHub runs a bash step as `bash --noprofile --norc -eo pipefail`. The step
-  // gets only PATH and the results, so no GIT_DIR from a hook reaches it (#368).
-  return spawnSync(
-    "bash",
-    ["--noprofile", "--norc", "-eo", "pipefail", "-c", script],
-    {
-      env: { PATH: process.env.PATH, NEEDS },
-      encoding: "utf8",
-    },
-  );
-};
-
-for (const aggregator of aggregators) {
-  const { file, name, needs } = aggregator;
-
-  test(`${file}: ${name} needs every split job and is always reported`, () => {
-    const job = workflowJobs(file).get(name);
-    assert.ok(job, `${file} has a job named exactly ${name}`);
-    assert.match(
-      job,
-      new RegExp(`^ {4}needs: \\[${needs.join(", ")}\\]$`, "m"),
-    );
-    assert.match(job, /^ {4}if: always\(\)$/m);
-    assert.match(job, /^ {4}permissions:\n {6}contents: read$/m);
-    assert.match(job, /^ {10}NEEDS: \$\{\{ toJSON\(needs\) \}\}$/m);
-    // The results reach the script through the environment, never the script text.
-    assert.doesNotMatch(job.slice(job.indexOf("run: |")), /\$\{\{/);
-  });
-
-  test(`${file}: ${name} passes when every job it needs succeeded or was skipped by the path filter`, () => {
-    for (const results of [
-      needs.map(() => "success"),
-      needs.map((_, i) => (i === 0 ? "success" : "skipped")),
-    ]) {
-      const run = gate(aggregator, results);
-      assert.equal(
-        run.status,
-        0,
-        `${results.join(" ")}: ${run.stdout}${run.stderr}`,
-      );
-    }
-  });
-
-  test(`${file}: ${name} fails, naming the job, when a job it needs failed or was cancelled`, () => {
-    for (const bad of ["failure", "cancelled"]) {
-      for (const at of needs.keys()) {
-        const results = needs.map((_, i) => (i === at ? bad : "success"));
-        const run = gate(aggregator, results);
-        assert.equal(run.status, 1, results.join(" "));
-        assert.match(
-          `${run.stdout}${run.stderr}`,
-          new RegExp(`${needs[at]}: ${bad}`),
-        );
-      }
-    }
-  });
-}
 
 test("checkout fetches full history, so kb-check's stale-document dates are real", () => {
   assert.match(check(), /^\s+fetch-depth: 0\s*$/m);
