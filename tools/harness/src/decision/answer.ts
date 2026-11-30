@@ -2,7 +2,8 @@
 // open shape:decision issue. Only approve and option <X> close a decision; every other reply is
 // reported as not handled yet. decideAnswer is pure: it returns the close action and its comment.
 // applyAnswer performs that action through the injected runner. An answer already on the issue is
-// never posted twice: a rerun only closes the issue, when it is still open.
+// never posted twice: a rerun only closes the issue, when it is still open and no owner reply is
+// newer than the answer.
 import type { IssueInput } from "../plan/index.js";
 import { classifyDecisionReply, type DecisionReply } from "../ledger/index.js";
 import { unblockInputOf, unblockOf } from "../queue/index.js";
@@ -106,8 +107,10 @@ function readyLine(ready: readonly number[]): string {
   return `Directly ready: ${ready.length === 0 ? "none" : refs(ready)}.`;
 }
 
-/** The owner's latest reply that reads as one. A comment a session wrote is never the owner's, so it is skipped unread. */
-function latestReply(input: AnswerInput): DecisionReply | undefined {
+/** The owner's latest reply that reads as one, with its time. A comment a session wrote is never the owner's, so it is skipped unread. */
+function latestReply(
+  input: AnswerInput,
+): { readonly reply: DecisionReply; readonly at: number } | undefined {
   let latest:
     { readonly reply: DecisionReply; readonly at: number } | undefined;
   for (const comment of input.comments) {
@@ -123,14 +126,22 @@ function latestReply(input: AnswerInput): DecisionReply | undefined {
       latest = { reply, at };
     }
   }
-  return latest?.reply;
+  return latest;
 }
 
-/** Whether an answer this command posted is already on the issue. */
-function answered(comments: readonly AnswerComment[]): boolean {
-  return comments.some(
-    (comment) => readSender(comment.body)?.command === ANSWER_COMMAND,
-  );
+/** The time of the latest answer this command posted on the issue, or undefined when none is posted. */
+function answeredAt(comments: readonly AnswerComment[]): number | undefined {
+  let latest: number | undefined;
+  for (const comment of comments) {
+    if (readSender(comment.body)?.command !== ANSWER_COMMAND) {
+      continue;
+    }
+    const at = Date.parse(comment.at);
+    if (latest === undefined || at > latest) {
+      latest = at;
+    }
+  }
+  return latest;
 }
 
 /** The open issues that transitively wait on this one, and the direct ones that closing it makes ready, each in ascending order. */
@@ -169,9 +180,10 @@ function closeWith(input: AnswerInput, outcome: string): AnswerAction {
 /**
  * What to do with one open decision's reply (#2256). A closed issue, a body that is no brief, and
  * a decision with no owner reply yield nothing. An answer already on an open issue closes it with
- * no new comment. Otherwise the owner's latest reply decides: approve closes on the recommendation,
- * option X on that option (refused when the brief does not name it), and any other reply is not
- * handled yet.
+ * no new comment, but only while no owner reply is newer than that answer: a reopened decision the
+ * owner has replied to since is read afresh. Otherwise the owner's latest reply decides: approve
+ * closes on the recommendation, option X on that option (refused when the brief does not name it),
+ * and any other reply is not handled yet.
  */
 export function decideAnswer(input: AnswerInput): AnswerAction {
   const { issue, brief } = input;
@@ -181,7 +193,12 @@ export function decideAnswer(input: AnswerInput): AnswerAction {
   if (brief === undefined) {
     return none(`#${issue} carries no decision brief, so no reply closes it`);
   }
-  if (answered(input.comments)) {
+  const latest = latestReply(input);
+  const postedAt = answeredAt(input.comments);
+  if (
+    postedAt !== undefined &&
+    (latest === undefined || postedAt >= latest.at)
+  ) {
     return {
       outcome: "close",
       issue,
@@ -189,10 +206,10 @@ export function decideAnswer(input: AnswerInput): AnswerAction {
       ...countedOf(input),
     };
   }
-  const reply = latestReply(input);
-  if (reply === undefined) {
+  if (latest === undefined) {
     return none(`no owner reply on #${issue} yet, so nothing is answered`);
   }
+  const reply = latest.reply;
   if (reply.kind === "approve") {
     return closeWith(
       input,

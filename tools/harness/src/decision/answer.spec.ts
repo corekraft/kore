@@ -25,6 +25,7 @@ vi.mock("../sender/index.js", () => ({
 const DECISION = 2300;
 const T1 = "2026-11-29T10:00:00.000Z";
 const T2 = "2026-11-29T11:00:00.000Z";
+const T3 = "2026-11-29T12:00:00.000Z";
 const SENDER = `sender: the main session (${ANSWER_COMMAND})`;
 const UNBLOCK_INPUT = { edges: [], open: new Set<number>() };
 
@@ -265,6 +266,70 @@ describe("decideAnswer is idempotent and refuses what it cannot sign", () => {
     expect(action).toEqual({
       outcome: "refused",
       reason: "KORE_ROLE is set but KORE_AGENT is not.",
+    });
+  });
+});
+
+describe("decideAnswer reads a posted answer against the owner's latest reply", () => {
+  it.each([
+    ["reject", "reject"],
+    ["hold", "hold"],
+  ])(
+    "a reopened decision with a later %s reply is not closed, though an answer is already on it",
+    (body, label) => {
+      const posted = owner(
+        `${SENDER}\nAnswered: approve, so the decision closes on its recommendation, A.`,
+        T2,
+      );
+
+      const action = decideAnswer(
+        input({ comments: [owner("approve", T1), posted, owner(body, T3)] }),
+      );
+
+      expect(action).toEqual({
+        outcome: "not-handled",
+        issue: DECISION,
+        message: `Not handled yet: the owner's ${label} reply on #2300 closes nothing; only approve and option <X> close a decision.`,
+      });
+      expect(signedBody).not.toHaveBeenCalled();
+    },
+  );
+
+  it("an answer newer than the latest owner reply closes without a new comment, even after an earlier reject", () => {
+    const posted = owner(
+      `${SENDER}\nAnswered: approve, so the decision closes on its recommendation, A.`,
+      T3,
+    );
+
+    const action = decideAnswer(
+      input({ comments: [owner("reject", T1), owner("approve", T2), posted] }),
+    );
+
+    expect(action).toEqual({
+      outcome: "close",
+      issue: DECISION,
+      comment: undefined,
+      dependents: [],
+      ready: [],
+    });
+    expect(signedBody).not.toHaveBeenCalled();
+  });
+
+  it("a reopened decision with a later option reply is answered again with a new comment", () => {
+    const posted = owner(
+      `${SENDER}\nAnswered: approve, so the decision closes on its recommendation, A.`,
+      T2,
+    );
+
+    const action = decideAnswer(
+      input({
+        comments: [owner("approve", T1), posted, owner("option B", T3)],
+      }),
+    );
+
+    expect(action).toMatchObject({
+      outcome: "close",
+      comment: `${SENDER}\nAnswered: option B, so the decision closes on B: the local disk, costs less.\nUnblocks no open issue.\nDirectly ready: none.`,
     });
   });
 });

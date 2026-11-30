@@ -17,6 +17,10 @@ describe("the decision answer help record", () => {
     expect(decisionAnswerHelp.purpose).toMatch(/posts nothing twice/);
   });
 
+  it("does not say a tick runs it, since no tick calls the command yet", () => {
+    expect(decisionAnswerHelp.when).not.toMatch(/tick/);
+  });
+
   it("says it mutates, and that --dry-run writes nothing", () => {
     expect(decisionAnswerHelp.effects.kind).toBe("mutates");
     expect(decisionAnswerHelp.flags["dry-run"]).toMatch(/closing no issue/);

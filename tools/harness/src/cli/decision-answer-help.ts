@@ -4,8 +4,8 @@ import type { CommandHelp } from "../runtime/index.js";
 
 export const decisionAnswerHelp: CommandHelp = {
   purpose:
-    "Acts on the owner's latest reply on each open shape:decision issue. An approve closes the decision on its recommendation, and an option X closes it on that option; each close posts one comment under the sender line first, naming the outcome, the open issues it transitively unblocks, and the ones now directly ready. Any other reply is reported as not handled yet and closes nothing. A decision whose answer is already on the issue closes with no new comment, so a rerun posts nothing twice. A reply that names an option the brief does not have is refused, and exits 1.",
-  when: "When the owner has replied to an open decision and the reply should close it: the tick runs it, or run it from the terminal to act on the replies now.",
+    "Acts on the owner's latest reply on each open shape:decision issue. An approve closes the decision on its recommendation, and an option X closes it on that option; each close posts one comment under the sender line first, naming the outcome, the open issues it transitively unblocks, and the ones now directly ready. Any other reply is reported as not handled yet and closes nothing. A decision whose answer is already on the issue closes with no new comment, so a rerun posts nothing twice, unless the owner has replied since that answer: that reply is read afresh. A reply that names an option the brief does not have is refused, and exits 1.",
+  when: "When the owner has replied to an open decision and the reply should close it: run it from the terminal to act on the replies now.",
   whenNot:
     "When you want to see what a reply would do without closing anything: run it with --dry-run. A decision the owner has not answered is left open, and the advisor's own decisions are made with decision make, not answered here.",
   flags: {

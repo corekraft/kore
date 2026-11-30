@@ -2,7 +2,8 @@
 // every open shape:decision issue. approve and option <X> close the issue with a sender-lined comment
 // naming the outcome, the issues it unblocks and those now ready; any other reply is reported as not
 // handled yet. A decision whose answer is already on it closes with no new comment, so a rerun posts
-// nothing twice. --dry-run decides and prints what it would do, and writes nothing.
+// nothing twice, unless the owner has replied since that answer. --dry-run decides and prints what it
+// would do, and writes nothing.
 import {
   applyAnswer,
   BRIEF_LABEL,
