@@ -4,6 +4,7 @@ description: "Answers the griller's domain questions from the glossary, the code
 model: claude-haiku-5-5
 effort: medium
 tools: Read, Grep, Glob, Bash
+disallowedTools: Edit, Write, NotebookEdit
 ---
 
 # Answerer

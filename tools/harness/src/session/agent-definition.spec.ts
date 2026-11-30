@@ -64,6 +64,17 @@ describe("parseDefinition reads the launch settings from the frontmatter", () =>
     });
   });
 
+  it("reads disallowedTools, splitting and trimming the list the way tools is read", () => {
+    expect(
+      parseDefinition(
+        "---\ntools: Read, Grep\ndisallowedTools: Edit, Write ,NotebookEdit\n---",
+      ),
+    ).toEqual({
+      tools: ["Read", "Grep"],
+      disallowedTools: ["Edit", "Write", "NotebookEdit"],
+    });
+  });
+
   it("strips one matching pair of quotes around a value", () => {
     const quoted = "---\nmodel: \"claude-sonnet-5-5\"\neffort: 'low'\n---";
     expect(parseDefinition(quoted)).toEqual({

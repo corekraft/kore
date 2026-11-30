@@ -4,6 +4,7 @@ description: "Turns an idea or observation into reviewed tickets through grill-w
 model: claude-sonnet-5-5
 effort: high
 tools: Read, Grep, Glob, Bash, Skill
+disallowedTools: Edit, Write, NotebookEdit
 ---
 
 # Griller

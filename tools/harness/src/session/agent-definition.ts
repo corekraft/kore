@@ -7,6 +7,7 @@ export interface Definition {
   model?: string;
   effort?: string;
   tools?: string[];
+  disallowedTools?: string[];
 }
 
 const FRONTMATTER = /^---\n([\s\S]*?)\n---/;
@@ -19,18 +20,26 @@ function field(frontmatter: string, key: string): string | undefined {
     : value.replace(/^(["'])(.*)\1$/, "$2");
 }
 
-/** Reads model, effort and tools from a definition's frontmatter; never throws on malformed content. */
+/** Reads model, effort, tools and disallowedTools from a definition's frontmatter; never throws on malformed content. */
 export function parseDefinition(markdown: string): Definition {
   const frontmatter = FRONTMATTER.exec(markdown)?.[1] ?? "";
   const model = field(frontmatter, "model");
   const effort = field(frontmatter, "effort");
   const tools = field(frontmatter, "tools");
+  const disallowedTools = field(frontmatter, "disallowedTools");
   return {
     ...(model === undefined ? {} : { model }),
     ...(effort === undefined ? {} : { effort }),
     ...(tools === undefined
       ? {}
       : { tools: tools.split(",").map((tool) => tool.trim()) }),
+    ...(disallowedTools === undefined
+      ? {}
+      : {
+          disallowedTools: disallowedTools
+            .split(",")
+            .map((tool) => tool.trim()),
+        }),
   };
 }
 

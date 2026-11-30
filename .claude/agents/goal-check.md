@@ -4,6 +4,7 @@ description: "Compares an idea's stated goal with observed evidence from its nam
 model: claude-haiku-5-5
 effort: medium
 tools: Read, Grep, Glob, Bash
+disallowedTools: Edit, Write, NotebookEdit
 ---
 
 # Goal Check

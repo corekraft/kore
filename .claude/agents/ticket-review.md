@@ -4,6 +4,7 @@ description: "Judges whether one ticket fits one small writer, or returns it wit
 model: claude-haiku-5-5
 effort: medium
 tools: Read, Grep, Glob, Bash
+disallowedTools: Edit, Write, NotebookEdit
 ---
 
 # Ticket Review
