@@ -1,5 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { decisionTwoWayCheckOn, type AnswerSpawn } from "../decision/index.js";
+import {
+  decisionFreeTextReadbackOn,
+  decisionTwoWayCheckOn,
+  type AnswerSpawn,
+} from "../decision/index.js";
 import { readGraphIssues } from "../plan/index.js";
 import { decideOne, repoName } from "./decision-answer-decide.js";
 import { lineOf } from "./decision-answer-lines.js";
@@ -14,8 +18,8 @@ import {
 
 // The command is the unit (#2259, slice 3): the per-decision answer (decideOne), the spawn step (spawnedOf) and the
 // line each report is printed by are mocked. What is asserted: one free-text reply hands its spawn to the spawn
-// step exactly once, a rerun hands it nothing, a dry run is passed on as a dry run, and with decision-two-way-check
-// off each reply is read with the reading rules off, as on main. The spawn's own calls are
+// step exactly once, a rerun hands it nothing, a dry run is passed on as a dry run, and with decision-free-text-readback
+// off each reply is read with the reading rules off, as on main, whatever decision-two-way-check says. The spawn's own calls are
 // decision-answer-spawned.spec.ts's and decision-answer-researcher.spec.ts's.
 
 vi.mock("../decision/index.js");
@@ -105,9 +109,12 @@ describe("decision answer hands a free-text reply's spawn on once per reply", ()
     );
     expect(lineOf).toHaveBeenCalledWith(would.value);
   });
+});
 
-  it("with decision-two-way-check off, each reply is read with the reading rules off, as on main", async () => {
-    vi.mocked(decisionTwoWayCheckOn).mockResolvedValue(false);
+describe("decision answer's reading rules follow decision-free-text-readback, not the two-way check", () => {
+  it("with decision-free-text-readback off, each reply is read with the reading rules off and starts no researcher, as on main, even with decision-two-way-check on", async () => {
+    vi.mocked(decisionTwoWayCheckOn).mockResolvedValue(true);
+    vi.mocked(decisionFreeTextReadbackOn).mockResolvedValue(false);
     vi.mocked(decideOne).mockResolvedValue({
       value: { outcome: "not-handled", issue: 12, message: "Not handled yet" },
     });
@@ -120,9 +127,28 @@ describe("decision answer hands a free-text reply's spawn on once per reply", ()
       REPO,
       [issue(12)],
       expect.objectContaining({ number: 12 }),
-      false,
+      { twoWayOn: true, readingOn: false },
     );
     expect(spawnedOf).not.toHaveBeenCalled();
     expect(readGraphIssues).toHaveBeenCalledTimes(1);
+  });
+
+  it("with decision-free-text-readback on, each reply is read with the reading rules on, beside the two-way route", async () => {
+    vi.mocked(decisionTwoWayCheckOn).mockResolvedValue(true);
+    vi.mocked(decisionFreeTextReadbackOn).mockResolvedValue(true);
+    vi.mocked(decideOne).mockResolvedValue({
+      value: { outcome: "not-handled", issue: 12, message: "Not handled yet" },
+    });
+    const { ctx } = harness();
+
+    await run()?.run(ctx);
+
+    expect(decideOne).toHaveBeenCalledWith(
+      ctx,
+      REPO,
+      [issue(12)],
+      expect.objectContaining({ number: 12 }),
+      { twoWayOn: true, readingOn: true },
+    );
   });
 });

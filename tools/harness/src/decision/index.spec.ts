@@ -15,6 +15,7 @@ import * as defaultFlag from "./default-flag.js";
 import * as defaultRun from "./default.js";
 import * as twoWayFlag from "./two-way-flag.js";
 import * as researchFirstFlag from "./research-first-flag.js";
+import * as freeTextReadbackFlag from "./free-text-readback-flag.js";
 import * as twoWayRoute from "./two-way-route.js";
 import * as verdictRouteRecord from "./verdict-route-record.js";
 import * as answer from "./answer.js";
@@ -54,6 +55,7 @@ vi.mock("./post.js");
 vi.mock("./two-way-check.js");
 vi.mock("./two-way-digest-render.js");
 vi.mock("./research-first-flag.js");
+vi.mock("./free-text-readback-flag.js");
 vi.mock("./two-way-flag.js");
 vi.mock("./two-way-route.js");
 vi.mock("./verdict-route-record.js");
@@ -95,6 +97,7 @@ describe("the decision barrel", () => {
       "decideDefault",
       "decisionDefaultOn",
       "decisionFlagOn",
+      "decisionFreeTextReadbackOn",
       "decisionResearchFirstOn",
       "decisionRoute",
       "decisionTwoWayCheckOn",
@@ -151,6 +154,9 @@ describe("the decision barrel's re-exports", () => {
     expect(barrel.decisionTwoWayCheckOn).toBe(twoWayFlag.decisionTwoWayCheckOn);
     expect(barrel.decisionResearchFirstOn).toBe(
       researchFirstFlag.decisionResearchFirstOn,
+    );
+    expect(barrel.decisionFreeTextReadbackOn).toBe(
+      freeTextReadbackFlag.decisionFreeTextReadbackOn,
     );
     expect(barrel.decisionDefaultOn).toBe(defaultFlag.decisionDefaultOn);
     expect(barrel.defaultDecisions).toBe(defaultRun.defaultDecisions);

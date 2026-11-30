@@ -116,6 +116,7 @@
       "decision-ask-outside-product": false,
       "decision-default-on-silence": false,
       "decision-research-first": false,
+      "decision-free-text-readback": false,
       "decision-advisor": true
     },
   "imageInventory": "audit",

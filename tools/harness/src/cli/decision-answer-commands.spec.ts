@@ -1,5 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { applyAnswer, decisionTwoWayCheckOn } from "../decision/index.js";
+import {
+  applyAnswer,
+  decisionFreeTextReadbackOn,
+  decisionTwoWayCheckOn,
+} from "../decision/index.js";
 import { FlagError } from "../flag/index.js";
 import { readGraphIssues } from "../plan/index.js";
 import { decideOne, repoName } from "./decision-answer-decide.js";
@@ -54,7 +58,7 @@ describe("decision answer's usage summary names every reply it acts on, with its
     const summary = run()?.summary ?? "";
 
     expect(summary).toMatch(
-      /with decision-two-way-check on, free text with no reading starts one researcher/,
+      /with decision-free-text-readback on, free text with no reading starts one researcher/,
     );
     expect(summary).toMatch(/a rerun starts no second one, open or closed/);
   });
@@ -97,7 +101,7 @@ describe("decision answer: what it reads", () => {
       REPO,
       graph,
       issue(12),
-      false,
+      { twoWayOn: false, readingOn: false },
     );
   });
 });
@@ -213,8 +217,37 @@ describe("decision answer: the two-way flag it hands decideOne (#2259)", () => {
       REPO,
       expect.anything(),
       expect.objectContaining({ number: 12 }),
-      true,
+      { twoWayOn: true, readingOn: false },
     );
+  });
+
+  it("reads the free-text readback flag from the local overlay under the checkout's root, and hands it to decideOne as readingOn", async () => {
+    vi.mocked(decisionFreeTextReadbackOn).mockResolvedValue(true);
+    const { ctx, fs } = harness();
+
+    await run()?.run(ctx);
+
+    expect(decisionFreeTextReadbackOn).toHaveBeenCalledWith(fs, "/repo");
+    expect(decideOne).toHaveBeenCalledWith(
+      expect.anything(),
+      REPO,
+      expect.anything(),
+      expect.objectContaining({ number: 12 }),
+      { twoWayOn: false, readingOn: true },
+    );
+  });
+
+  it("refuses with the overlay's message and exit 1, deciding nothing, when the readback flag is malformed", async () => {
+    vi.mocked(decisionFreeTextReadbackOn).mockRejectedValue(
+      new FlagError("the local overlay is malformed"),
+    );
+    const { ctx, err } = harness();
+
+    expect(await run()?.run(ctx)).toBe(1);
+
+    expect(err()).toBe("the local overlay is malformed\n");
+    expect(decideOne).not.toHaveBeenCalled();
+    expect(applyAnswer).not.toHaveBeenCalled();
   });
 
   it("refuses with the overlay's message and exit 1, deciding and writing nothing, when the flag cannot be read", async () => {

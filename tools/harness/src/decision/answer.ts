@@ -59,7 +59,7 @@ export interface AnswerInput {
    */
   readonly twoWay?: boolean;
   /**
-   * Whether the reading rules act (#2259): decision-two-way-check is on. Off, main's answer, a reading is ignored
+   * Whether the reading rules act (#2259): decision-free-text-readback is on. Off, main's answer, a reading is ignored
    * and free text is not handled yet. Undefined reads as off.
    */
   readonly readingRules?: boolean;
