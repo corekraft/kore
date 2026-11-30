@@ -2,21 +2,25 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   APPROVAL_REFUSAL,
   carriesApproval,
+  formatSender,
   senderFrom,
+  withoutSender,
   type Sender,
 } from "../sender/index.js";
 import { DecisionError } from "./decision.js";
 import { postReading, READING_COMMAND, type ReadingPorts } from "./post.js";
 import type { Writer } from "./markers.js";
 
-// postReading is the unit: the sender reader and the approval check are mocked, and the ports (the comment
-// and the model marker) are fakes, so each test asserts what postReading hands the comment port and every
-// refusal calls neither the comment nor the marker. The sender line and the stripping of a typed sender line are real.
+// postReading is the unit: the sender reader, the sender line, the typed-sender stripper and the approval check
+// are mocked, and the ports (the comment and the model marker) are fakes, so each test asserts what postReading
+// hands each of them, what it posts, and that every refusal calls neither the comment nor the marker.
 
 vi.mock("../sender/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../sender/index.js")>()),
   carriesApproval: vi.fn(),
+  formatSender: vi.fn(),
   senderFrom: vi.fn(),
+  withoutSender: vi.fn(),
 }));
 
 const ENV = {
@@ -32,6 +36,7 @@ const SENDER: Sender = {
   command: READING_COMMAND,
   session: { role: "researcher", name: "reader-2259" },
 };
+const SENDER_LINE = "sender: researcher reader-2259 (decision post reading)";
 
 /** The ports postReading is given: the comment port answers with the URL, the marker port renders the fake marker. */
 function portsWith(env: Record<string, string | undefined> = ENV): {
@@ -48,28 +53,29 @@ function portsWith(env: Record<string, string | undefined> = ENV): {
   };
 }
 
-/** The sender and approval reads a reading that is posted sees: its spawn-environment sender, and no approval. */
+/** The reads a reading that is posted sees: its spawn-environment sender, its sender line, and no approval or typed sender. */
 function readingSenderIsSet(): void {
   vi.mocked(senderFrom).mockReturnValue(SENDER);
   vi.mocked(carriesApproval).mockReturnValue(false);
+  vi.mocked(formatSender).mockReturnValue(SENDER_LINE);
+  vi.mocked(withoutSender).mockImplementation((text: string) => text);
 }
 
 describe("postReading posts a reading", () => {
   beforeEach(readingSenderIsSet);
 
-  it("names its own sender command, decision post-reading, when it reads the sender", async () => {
+  it("names its own sender command, decision post reading, when it reads the sender", async () => {
     const { ports } = portsWith();
     await postReading(ports, TEXT);
-    expect(senderFrom).toHaveBeenCalledWith(ENV, "decision post-reading");
+    expect(senderFrom).toHaveBeenCalledWith(ENV, "decision post reading");
   });
 
-  it("posts one comment: the sender line, then the model marker, then the reading text, and returns its URL", async () => {
+  it("formats the sender line from the sender it read, then posts one comment: the sender line, the model marker, then the reading text, and returns its URL", async () => {
     const { ports, comment } = portsWith();
     const posted = await postReading(ports, TEXT);
+    expect(formatSender).toHaveBeenCalledWith(SENDER);
     expect(comment).toHaveBeenCalledTimes(1);
-    expect(comment).toHaveBeenCalledWith(
-      `sender: researcher reader-2259 (decision post-reading)\n${MARKER}\n${TEXT}`,
-    );
+    expect(comment).toHaveBeenCalledWith(`${SENDER_LINE}\n${MARKER}\n${TEXT}`);
     expect(posted).toEqual({ url: URL });
   });
 
@@ -83,12 +89,19 @@ describe("postReading posts a reading", () => {
     });
   });
 
-  it("drops a sender line the body types, so the spawn environment's line is the only one posted", async () => {
+  it("posts the text withoutSender returns, so a sender line the body types is dropped", async () => {
+    const typed = `sender: the main session (gh x)\n${TEXT}`;
+    vi.mocked(withoutSender).mockReturnValue(TEXT);
     const { ports, comment } = portsWith();
-    await postReading(ports, `sender: the main session (gh x)\n${TEXT}`);
-    expect(comment).toHaveBeenCalledWith(
-      `sender: researcher reader-2259 (decision post-reading)\n${MARKER}\n${TEXT}`,
-    );
+    await postReading(ports, typed);
+    expect(withoutSender).toHaveBeenCalledWith(typed);
+    expect(comment).toHaveBeenCalledWith(`${SENDER_LINE}\n${MARKER}\n${TEXT}`);
+  });
+
+  it("normalises CRLF line endings before the typed sender line is stripped", async () => {
+    const { ports } = portsWith();
+    await postReading(ports, "first\r\nsecond");
+    expect(withoutSender).toHaveBeenCalledWith("first\nsecond");
   });
 });
 
@@ -119,14 +132,14 @@ describe("postReading refuses a reading", () => {
     expect(comment).not.toHaveBeenCalled();
   });
 
-  it("refuses with nothing posted when KORE_MODEL is not a model name", async () => {
+  it("refuses with nothing posted when KORE_MODEL is not a model name, and the refusal names the reading", async () => {
     const { ports, comment } = portsWith({
       ...ENV,
       KORE_MODEL: "Not A Model",
     });
     await expect(postReading(ports, TEXT)).rejects.toThrow(
       new DecisionError(
-        'KORE_MODEL "Not A Model" is not a model name a brief can carry: use lowercase letters, digits, ".", "_" and "-", starting with a letter or digit, such as claude-haiku-5-5.',
+        'KORE_MODEL "Not A Model" is not a model name a reading can carry: use lowercase letters, digits, ".", "_" and "-", starting with a letter or digit, such as claude-haiku-5-5.',
       ),
     );
     expect(comment).not.toHaveBeenCalled();

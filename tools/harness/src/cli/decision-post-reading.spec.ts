@@ -4,9 +4,9 @@ import { numberedIssue } from "../idea/index.js";
 import type { ReadingPorts } from "../decision/index.js";
 import type { Command } from "../runtime/index.js";
 import { contextWith } from "./command-support.js";
-import { postReadingCommands } from "./decision-post-reading.js";
+import { postCommands } from "./decision-post-commands.js";
 
-// `decision post-reading` is the unit with postReading mocked: each test asserts what the command hands
+// `decision post reading` is the unit with postReading mocked: each test asserts what the command hands
 // postReading (its ports and the stdin text), what its comment port does with gh, the output, and the exit codes.
 
 vi.mock("../decision/index.js", async (importOriginal) => ({
@@ -27,7 +27,7 @@ const ENV = {
 const TEXT = "the reading read from stdin";
 const URL = "https://github.com/corekraft/kore/issues/2259#issuecomment-7";
 
-/** A command context for the reading, with the flags and stdin the test gives and a runner that answers with the reply. */
+/** A command context for the reading operand, with the flags and stdin the test gives and a runner that answers with the reply. */
 function context({
   stdin = TEXT,
   run = vi.fn(() =>
@@ -49,10 +49,10 @@ function context({
     stderr: vi.fn<(text: string) => void>(),
     env: ENV,
   };
-  return { ctx: contextWith(deps, options, json), deps, run };
+  return { ctx: contextWith(deps, options, json, "reading"), deps, run };
 }
 
-const command: Command = postReadingCommands["post-reading"] as Command;
+const command: Command = postCommands["post"] as Command;
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -63,7 +63,7 @@ beforeEach(() => {
   vi.mocked(postReading).mockResolvedValue({ url: URL });
 });
 
-describe("decision post-reading posts the reading", () => {
+describe("decision post reading posts the reading", () => {
   it("posts the stdin reading through postReading and prints one line with the URL", async () => {
     const { ctx, deps } = context();
     const code = await command.run(ctx);
@@ -105,13 +105,13 @@ describe("decision post-reading posts the reading", () => {
   });
 });
 
-describe("decision post-reading refuses", () => {
+describe("decision post reading refuses", () => {
   it("refuses a missing --issue with exit 2 and nothing posted", async () => {
     const { ctx, deps } = context({ options: {} });
     const code = await command.run(ctx);
     expect(code).toBe(2);
     expect(deps.stderr).toHaveBeenCalledWith(
-      "decision post-reading needs --issue <number>: the decision's issue, such as --issue 2259, with the reading on stdin.\n",
+      "decision post reading needs --issue <number>: the decision's issue, such as --issue 2259, with the reading on stdin.\n",
     );
     expect(postReading).not.toHaveBeenCalled();
   });

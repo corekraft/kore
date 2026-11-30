@@ -1,5 +1,6 @@
-// `decision post-reading --issue <n>` (#2259): a reading read from stdin, posted as one sender-lined comment on
-// decision <n> under the recorded model marker. Nothing is recorded in the ledger.
+// `decision post reading --issue <n>` (#2259): a reading read from stdin, posted as one sender-lined comment on
+// decision <n> under the recorded model marker. Nothing is recorded in the ledger. The post command in
+// decision-post-commands.ts dispatches this operand, so the post group stays in one file.
 import {
   DecisionError,
   postReading,
@@ -7,9 +8,7 @@ import {
   type ReadingPorts,
 } from "../decision/index.js";
 import { numberedIssue } from "../idea/index.js";
-import type { Command, CommandContext } from "../runtime/index.js";
-import { postCommands } from "./decision-post-commands.js";
-import { postReadingHelp } from "./decision-post-reading-help.js";
+import type { CommandContext } from "../runtime/index.js";
 
 const FAILED = 1;
 const USAGE = 2;
@@ -54,56 +53,43 @@ function readingPorts(
   };
 }
 
-const postReadingCommand: Command = {
-  summary:
-    "post a reading from stdin as one sender-lined comment on a decision's issue, under the recorded model marker",
-  options: { issue: "string" },
-  help: postReadingHelp,
-  async run(context) {
-    const { options, deps, json } = context;
-    const issue =
-      typeof options["issue"] === "string" ? options["issue"].trim() : "";
-    if (issue === "") {
-      return fail(
-        context,
-        "decision post-reading needs --issue <number>: the decision's issue, such as --issue 2259, with the reading on stdin.",
-        USAGE,
-      );
+/**
+ * `decision post reading --issue <n>`: a reading on decision <n>, read from stdin and posted as one comment under
+ * the sender line and the recorded model. Returns the exit code.
+ */
+export async function postOneReading(context: CommandContext): Promise<number> {
+  const { options, deps, json } = context;
+  const issue =
+    typeof options["issue"] === "string" ? options["issue"].trim() : "";
+  if (issue === "") {
+    return fail(
+      context,
+      "decision post reading needs --issue <number>: the decision's issue, such as --issue 2259, with the reading on stdin.",
+      USAGE,
+    );
+  }
+  if (!/^[1-9]\d*$/.test(issue)) {
+    return fail(
+      context,
+      `--issue "${issue}" is not an issue number: give the number alone, such as 2259.`,
+      USAGE,
+    );
+  }
+  try {
+    const posted = await postReading(
+      readingPorts(context, await deps.root(), Number(issue)),
+      await deps.stdin(),
+    );
+    deps.stdout(
+      json
+        ? `${JSON.stringify({ number: Number(issue), url: posted.url })}\n`
+        : `Posted reading on issue #${issue}: ${posted.url}\n`,
+    );
+    return 0;
+  } catch (error) {
+    if (error instanceof DecisionError) {
+      return fail(context, error.message, FAILED);
     }
-    if (!/^[1-9]\d*$/.test(issue)) {
-      return fail(
-        context,
-        `--issue "${issue}" is not an issue number: give the number alone, such as 2259.`,
-        USAGE,
-      );
-    }
-    try {
-      const posted = await postReading(
-        readingPorts(context, await deps.root(), Number(issue)),
-        await deps.stdin(),
-      );
-      deps.stdout(
-        json
-          ? `${JSON.stringify({ number: Number(issue), url: posted.url })}\n`
-          : `Posted reading on issue #${issue}: ${posted.url}\n`,
-      );
-      return 0;
-    } catch (error) {
-      if (error instanceof DecisionError) {
-        return fail(context, error.message, FAILED);
-      }
-      throw error;
-    }
-  },
-};
-
-/** The post-reading command alone. */
-export const postReadingCommands: Record<string, Command> = {
-  "post-reading": postReadingCommand,
-};
-
-/** The post group the owner barrel merges: `post brief`, `post verdict` and `post-reading` (#2259). */
-export const postGroupCommands: Record<string, Command> = {
-  ...postCommands,
-  ...postReadingCommands,
-};
+    throw error;
+  }
+}

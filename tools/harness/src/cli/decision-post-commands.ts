@@ -1,6 +1,7 @@
 // `decision post brief` (ADR 0191, #2251): a researcher's decision brief, read from stdin, filed as a
 // shape:decision issue under its sender line and recorded model, then decision.brief-posted is recorded.
-// The ledger opens before anything is filed, so a missing ledger files nothing.
+// The ledger opens before anything is filed, so a missing ledger files nothing. `decision post reading`
+// (#2259) posts a reading on a decision's issue and is dispatched to decision-post-reading.ts.
 import {
   DecisionError,
   decisionTwoWayCheckOn,
@@ -14,11 +15,14 @@ import {
 } from "../decision/index.js";
 import { FlagError } from "../flag/index.js";
 import { IdeaError, numberedIssue } from "../idea/index.js";
-import type { Ledger } from "../ledger/index.js";
 import type { Command, CommandContext } from "../runtime/index.js";
 import * as help from "./decision-post-help.js";
+import { postOneReading } from "./decision-post-reading.js";
 import { routePorts } from "./decision-post-route.js";
-import { openLedger } from "./ledger-commands.js";
+import { type Opened, openLedger } from "./ledger-commands.js";
+
+/** The ledger openLedger opens, named through its result so this file needs no import of its own. */
+type Ledger = Extract<Opened, { ledger: unknown }>["ledger"];
 
 const FAILED = 1;
 const USAGE = 2;
@@ -269,7 +273,7 @@ async function postOneVerdict(context: CommandContext) {
 
 const post: Command = {
   summary:
-    "file a decision brief from stdin as a shape:decision issue, or post a challenger's verdict on one from stdin, under the sender line and the recorded model, and record the event",
+    "file a decision brief from stdin as a shape:decision issue, post a challenger's verdict on one or a reading on a decision's issue from stdin, under the sender line and the recorded model, and record the event for a brief or verdict",
   operand: "kind",
   options: { issue: "string", "outside-product": "boolean" },
   help: help.postHelp,
@@ -278,10 +282,13 @@ const post: Command = {
     if (operand === "verdict") {
       return postOneVerdict(context);
     }
+    if (operand === "reading") {
+      return postOneReading(context);
+    }
     if (operand !== "brief") {
       return fail(
         context,
-        "decision post takes one operand, brief or verdict: run `harness decision post brief < brief.md`, or `harness decision post verdict --issue <n> < verdict.md`, with the body on stdin.",
+        "decision post takes one operand, brief, verdict or reading: run `harness decision post brief < brief.md`, `harness decision post verdict --issue <n> < verdict.md`, or `harness decision post reading --issue <n> < reading.md`, with the body on stdin.",
         USAGE,
       );
     }

@@ -85,7 +85,7 @@ function incomplete(missing: readonly MissingField[]): string {
 
 /**
  * The sender and the writer marker's fields, read from the environment. Refused, with the fix, when
- * the session cannot be named or its model is missing or not a model name a brief can carry.
+ * the session cannot be named or its model is missing or not a model name its kind (brief, verdict or reading) can carry.
  */
 function modelOf(env: BriefPorts["env"], what: string): string {
   const model = env[MODEL_VARIABLE] ?? "";
@@ -96,7 +96,7 @@ function modelOf(env: BriefPorts["env"], what: string): string {
   }
   if (!MODEL.test(model)) {
     throw new DecisionError(
-      `${MODEL_VARIABLE} "${model}" is not a model name a brief can carry: use lowercase letters, digits, ".", "_" and "-", starting with a letter or digit, such as claude-haiku-5-5.`,
+      `${MODEL_VARIABLE} "${model}" is not a model name a ${what} can carry: use lowercase letters, digits, ".", "_" and "-", starting with a letter or digit, such as claude-haiku-5-5.`,
     );
   }
   return model;
@@ -298,7 +298,7 @@ export async function postVerdict(
 }
 
 /** The command a reading's sender line names (#2259). */
-export const READING_COMMAND = "decision post-reading";
+export const READING_COMMAND = "decision post reading";
 
 export interface ReadingPorts {
   /** The spawn environment the sender line and the model are read from. */
