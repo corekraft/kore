@@ -9,6 +9,7 @@ import * as ideaMetricsModule from "./idea-metrics.js";
 import { frictionMetrics, ideaMetrics } from "./idea-metrics.js";
 import { retroProposalsDropped } from "./retro-dropped.js";
 import { categoryReport } from "./send-back-categories.js";
+import { maxOf, minOf } from "./fold.js";
 import { inWindow, type Span } from "./scope.js";
 import { median } from "./wip.js";
 
@@ -43,6 +44,27 @@ vi.mock("./friction.js");
 vi.mock("./outcomes.js");
 vi.mock("./retro-dropped.js");
 vi.mock("./github-waits.js");
+// The real fold is spread-free; this double folds the same way, so the site's result is what it passes in.
+const fold = vi.hoisted(() => ({
+  least: (values: Iterable<number>) => {
+    let m = Infinity;
+    for (const v of values) {
+      m = Math.min(m, v);
+    }
+    return m;
+  },
+  greatest: (values: Iterable<number>) => {
+    let m = -Infinity;
+    for (const v of values) {
+      m = Math.max(m, v);
+    }
+    return m;
+  },
+}));
+vi.mock("./fold.js", () => ({
+  minOf: vi.fn(fold.least),
+  maxOf: vi.fn(fold.greatest),
+}));
 vi.mock("./scope.js");
 vi.mock("./wip.js");
 
@@ -125,6 +147,25 @@ describe("ideaMetrics lead time", () => {
       medianSeconds: 42,
       maxSeconds: null,
     });
+  });
+
+  it("takes the maximum of the ideas' seconds through maxOf, and reports what maxOf returns", () => {
+    const byIdea = new Map([idea(1, 0, 10), idea(2, 0, 40), idea(3, 0, 20)]);
+    const { leadTime } = ideaMetrics(byIdea, WINDOW);
+    expect(maxOf).toHaveBeenCalledWith([10, 40, 20]);
+    expect(leadTime.maxSeconds).toBe(40);
+  });
+
+  it("takes an idea's first event through minOf, never spreading its events, and measures from what it returns", () => {
+    vi.mocked(minOf).mockReturnValueOnce(T0 + 40_000);
+    const own = [
+      at(5, "tool.end", { idea: "#1" }),
+      at(0, "issue.opened", { number: 1, idea: "#1" }),
+      at(100, "issue.closed", { number: 1, idea: "#1" }),
+    ];
+    const { leadTime } = ideaMetrics(new Map([["#1", own]]), WINDOW);
+    expect(minOf).toHaveBeenCalledWith([T0 + 5_000, T0, T0 + 100_000]);
+    expect(leadTime.ideas).toEqual([{ idea: "#1", seconds: 60 }]);
   });
 });
 

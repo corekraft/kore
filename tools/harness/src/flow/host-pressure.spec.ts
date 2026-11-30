@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { LedgerEvent } from "../ledger/index.js";
-import { time } from "./github-waits.js";
-import { inWindow } from "./scope.js";
+import { maxOf } from "./fold.js";
 import { median } from "./wip.js";
 import {
   DEFAULT_HOST_DAYS,
@@ -9,9 +8,25 @@ import {
   hostPressure,
 } from "./host-pressure.js";
 
-vi.mock("./github-waits.js");
-vi.mock("./scope.js");
+// Plain stubs, not spies: a spy records every call, and the 30k case reads each sample's time.
+vi.mock("./github-waits.js", () => ({
+  time: (e: LedgerEvent) => Number(e.id),
+}));
+vi.mock("./scope.js", () => ({
+  inWindow: ([from, to]: [number, number], at: number) => at >= from && at < to,
+}));
 vi.mock("./wip.js");
+// The real fold is spread-free; this double folds the same way, so the site's result is what it passes in.
+const fold = vi.hoisted(() => ({
+  greatest: (values: Iterable<number>) => {
+    let m = -Infinity;
+    for (const v of values) {
+      m = Math.max(m, v);
+    }
+    return m;
+  },
+}));
+vi.mock("./fold.js", () => ({ maxOf: vi.fn(fold.greatest) }));
 
 const DAY = 86_400_000;
 const GIB = 1024 ** 3;
@@ -37,10 +52,6 @@ const run = (events: LedgerEvent[], window = WINDOW, days = 5) =>
   hostPressure(events, window, { trailingDays: days, asOf: ASOF });
 
 beforeEach(() => {
-  vi.mocked(time).mockImplementation((e) => Number(e.id));
-  vi.mocked(inWindow).mockImplementation(
-    ([from, to], at) => at >= from && at < to,
-  );
   vi.mocked(median).mockImplementation((values) => {
     const s = [...values].sort((a, b) => a - b);
     const mid = Math.floor(s.length / 2);
@@ -198,6 +209,29 @@ describe("hostPressure worse than baseline", () => {
   it("defaults to several trailing days", () => {
     expect(DEFAULT_HOST_DAYS).toBe(7);
     expect(MIN_BASELINE_SAMPLES).toBe(3);
+  });
+});
+
+describe("hostPressure over 30k samples on one level", () => {
+  // Copying the list on each append is quadratic: 30k appends take about 5 s, so this fails at
+  // its 2000 ms timeout there, and takes milliseconds appending in place.
+  it("groups 30k samples under one level, in one pass and without copying the level's list", () => {
+    const r = run(
+      Array<LedgerEvent>(30_000).fill(sample(6 * DAY, { sessions: 1 })),
+    );
+    expect(r.levels.map((l) => [l.sessions, l.samples])).toEqual([[1, 30_000]]);
+  }, 2000);
+});
+
+describe("hostPressure peak through maxOf", () => {
+  it("takes the peak of a level's readings through maxOf and reports what maxOf returns", () => {
+    const r = run([
+      sample(6 * DAY, { swap: 1 }),
+      sample(7 * DAY, { swap: 5 }),
+      sample(8 * DAY, { swap: 3 }),
+    ]);
+    expect(maxOf).toHaveBeenCalledWith([1, 5, 3]);
+    expect(r.levels[0]?.swap).toMatchObject({ peak: 5 });
   });
 });
 
