@@ -149,7 +149,7 @@ it, or it would come as a filed capability request.
   is already met by `ambient-mesh-mtls`, which Mesh offers, so none is open.
 - **Operator portal and GitOps** owns Backstage and Argo CD, which show the
   operators what they may see. They read operator sign-in from this domain
-  ([ADR 0180](../../decisions/0180-backstage-reads-the-argo-cd-view-as-its-own-service-account-gated-by-the-operators-policy.md);
+  ([ADR 0180](../portal/decisions/0180-backstage-reads-the-argo-cd-view-as-its-own-service-account-gated-by-the-operators-policy.md);
   the map's row `portal | identity`). Portal also owns `kore-platform-config`,
   including the wildcard certificate template that renders Keycloak's
   certificate. Identity provides the sign-in and the realm; Portal decides what
@@ -350,7 +350,7 @@ This domain's ADRs, from
 [ADR 0113](../../decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md),
 all `accepted`. [ADR 0040](../../decisions/0040-keycloak-human-identity.md) is
 classified here and is `proposed`: its per-tenant clauses are not a capability
-until it is accepted. [ADR 0059](../../decisions/0059-identity-policy-evidence.md)
+until it is accepted. [ADR 0059](../policy/decisions/0059-identity-policy-evidence.md)
 is classified to Admission policy, and its OPA bundle part is this domain's, as
 the [policy charter](../policy/CHARTER.md#next-to-other-domains) records. They
 move into `decisions/` here with #2440.

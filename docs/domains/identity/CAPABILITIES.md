@@ -79,7 +79,7 @@ decision denies
 ([ADR 0007](../../decisions/0007-workload-identity-and-layered-authorization.md#decision),
 [ADR 0014](../../decisions/0014-native-identity-before-opa.md#decision),
 [ADR 0018](../../decisions/0018-opa-bundle-chart-single-source.md#decision),
-[ADR 0059](../../decisions/0059-identity-policy-evidence.md#decision),
+[ADR 0059](../policy/decisions/0059-identity-policy-evidence.md#decision),
 [ADR 0066](../../decisions/0066-opa-receives-peer-identity-via-xfcc.md#decision)).
 
 - **Decided by**
@@ -89,7 +89,7 @@ decision denies
   (accepted): OPA decides only on request context;
   [ADR 0018](../../decisions/0018-opa-bundle-chart-single-source.md#decision)
   (accepted): the chart carries the tested bundle;
-  [ADR 0059](../../decisions/0059-identity-policy-evidence.md#decision)
+  [ADR 0059](../policy/decisions/0059-identity-policy-evidence.md#decision)
   (accepted): the OPA bundle failure and staleness semantics, which are this
   domain's part of that ADR;
   [ADR 0066](../../decisions/0066-opa-receives-peer-identity-via-xfcc.md#decision)
@@ -97,7 +97,7 @@ decision denies
 - **Flag:** none. The `opa-authorizer` release is in the configuration phase
   with no feature flag in the catalog, and its fail-closed behaviour is proven
   offline and live
-  ([ADR 0059](../../decisions/0059-identity-policy-evidence.md#decision)).
+  ([ADR 0059](../policy/decisions/0059-identity-policy-evidence.md#decision)).
 - **Products:** Identity and access.
 - **Items:** none.
 - **Environments:** none recorded.
@@ -121,7 +121,7 @@ trust only this one issuer
   [operator-backstage](../portal/CAPABILITIES.md) in Operator portal and GitOps.
 - **Products:** Identity and access; Operator portal and GitOps, which files its
   sign-in request against this domain
-  ([ADR 0180](../../decisions/0180-backstage-reads-the-argo-cd-view-as-its-own-service-account-gated-by-the-operators-policy.md));
+  ([ADR 0180](../portal/decisions/0180-backstage-reads-the-argo-cd-view-as-its-own-service-account-gated-by-the-operators-policy.md));
   Golden-path app kit, whose signed-in BFF files its request here (#1841).
 - **Items:** none. The live proof ADR 0113 names, issue 1111, is closed.
 - **Environments:** none recorded for this capability. The flag's own local
