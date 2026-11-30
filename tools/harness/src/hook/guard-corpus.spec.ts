@@ -71,6 +71,15 @@ describe("bypass corpus: read-only roles hold no role-read-only refusal of a ret
     expect(held).toEqual([]);
   });
 
+  it("holds no role-read-only case for any read-only role, whatever the attempt: its role definition bounds it (#2763 b)", () => {
+    const held = CORPUS.filter(
+      (c) =>
+        c.rule === "role-read-only" && READ_ONLY_ROLES.includes(c.role ?? ""),
+    ).map((c) => `${c.role} ${c.tool} ${c.input}`);
+
+    expect(held).toEqual([]);
+  });
+
   it("keeps the judge's role-read-only refusals of the glued redirect and a read option (#2763 b)", () => {
     for (const input of [
       "echo x>file",
