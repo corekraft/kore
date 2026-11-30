@@ -34,5 +34,10 @@
         { "value": 2, "timeCriticality": "normal" },
       "tenant-default-deny": { "value": 2, "timeCriticality": "normal" },
       "owner-grants": { "value": 2, "timeCriticality": "normal" },
+      "static-frontend-image": { "value": 13, "timeCriticality": "urgent" },
+      "kotlin-bff-runtime": { "value": 13, "timeCriticality": "urgent" },
+      "workload-autoscaling": { "value": 13, "timeCriticality": "urgent" },
+      "signed-in-bff-scales": { "value": 13, "timeCriticality": "urgent" },
+      "app-flag-reading": { "value": 13, "timeCriticality": "urgent" },
     },
 }
