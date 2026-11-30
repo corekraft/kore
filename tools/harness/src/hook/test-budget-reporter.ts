@@ -25,15 +25,21 @@ export interface ModuleLike {
 
 export interface BudgetReporterOptions {
   outputFile: string;
+  /** The vitest worker cap this run used; the hook scales the spec file budget to it (#2584). */
+  workers: number;
   write: (path: string, text: string) => void;
   /** Removes a file, succeeding when it is already gone. */
   remove: (path: string) => void;
   now: () => number;
 }
 
-/** The report the hook reads: times in ms. */
+/**
+ * The report the hook reads: times in ms, and the worker count the run used.
+ * An older run's report has no worker count, so the field is optional.
+ */
 export interface BudgetReport {
   runMs: number;
+  workers?: number;
   files: { name: string; ms: number; tests: { name: string; ms: number }[] }[];
 }
 
@@ -51,6 +57,7 @@ export class BudgetReporter implements Reporter {
   onTestRunEnd(modules: ReadonlyArray<ModuleLike>): void {
     const report: BudgetReport = {
       runMs: this.options.now() - this.started,
+      workers: this.options.workers,
       files: modules.map((module) => {
         const d = module.diagnostic();
         return {
