@@ -26,6 +26,8 @@ export interface DigestItem {
   readonly product: string | undefined;
   /** The evidence link; undefined when none was recorded. */
   readonly evidence: string | undefined;
+  /** Why there is no evidence link, as the --json model carries it; undefined when there is a link or none was asked. */
+  readonly evidenceReason?: string | undefined;
   readonly mark: DigestMark;
 }
 
