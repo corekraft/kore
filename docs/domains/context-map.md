@@ -538,8 +538,8 @@ request brings its shared terms here (#2314). The shared terms today:
   Operator portal, Backstage, Platform organization, Constraint, Dryrun, Deny,
   Admission gate, Namespace activation, Platform namespace, Composition, Database
   claim, Reference app, Retention label, Local environment, Local overlay,
-  Profile and Host lease, defined once below under
-  [Shared domain terms](#shared-domain-terms).
+  Profile and Host lease, Platform domain, Run-time value and Foreign name,
+  defined once below under [Shared domain terms](#shared-domain-terms).
 
 ### Change safety
 
@@ -679,6 +679,27 @@ integration specs take it before their cluster lock, and `session spawn`
 refuses a new writer while it is held
 ([ADR 0094](local-environment/decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md#decision)).
 _Avoid_: Host lock, machine lock
+
+#### From Names and certificates
+
+**Platform domain**:
+The one bought domain the platform serves apps under, held as a single zone at
+the DNS provider. Every suborg's default names derive from it. Its real value is
+a run-time value; the repository holds only the placeholder domain.
+_Avoid_: Root domain, base domain
+
+**Run-time value**:
+A setting supplied by the environment of the machine that runs Kore and never
+committed, for a fact that is public but kept out of the repository, such as
+the platform domain or the host's public address. It is not a secret, so it is
+not encrypted.
+_Avoid_: Local config, env override
+
+**Foreign name**:
+A claimed hostname under a domain the platform does not own. It is served only
+on the External Gateway, and only after a certificate authority has proved that
+its public DNS points at the platform.
+_Avoid_: External domain, custom domain
 
 ## Terms with two meanings
 
