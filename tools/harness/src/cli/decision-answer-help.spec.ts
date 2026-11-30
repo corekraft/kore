@@ -94,15 +94,15 @@ describe("the decision answer help examples and exits", () => {
     expect(json?.shows).toMatch(/the labels it would add and remove/);
   });
 
-  it("says an approve-all reply, or free text with no reading after it, closes nothing, and on a paused decision lifts the pause as well as being not handled yet", () => {
+  it("says an approve-all reply, or free text with no reading after it while decision-free-text-readback is off, closes nothing, and on a paused decision lifts the pause as well as being not handled yet", () => {
     expect(decisionAnswerHelp.purpose).toMatch(
-      /Any other reply \(approve all, or free text with no reading after it\) closes nothing: it is reported as not handled yet, and on a paused decision it also lifts the pause/,
+      /Any other reply \(approve all, or free text with no reading after it while decision-free-text-readback is off\) closes nothing: it is reported as not handled yet, and on a paused decision it also lifts the pause/,
     );
   });
 
   it("says free text closes nothing by itself: a reading after it closes a two-way decision, and a one-way one waits for an untagged approve after that reading", () => {
     expect(decisionAnswerHelp.purpose).toMatch(
-      /Free text closes nothing by itself: a reading a session posts after it \(decision post reading\) closes a two-way decision on the option it names with read as option <X>, and a one-way decision closes only once an untagged approve follows that reading/,
+      /Free text closes nothing by itself\. With decision-free-text-readback on, a free-text reply with no reading after it starts one researcher \(session spawn, role researcher, not waited for\), once per reply.*The researcher's reading \(decision post reading\) then closes a two-way decision on the option it names with read as option <X>, and a one-way decision closes only once an untagged approve follows that reading/,
     );
   });
 
@@ -156,21 +156,63 @@ describe("the decision answer help's reading and overlay rules (#2259)", () => {
     expect(one?.meaning).toMatch(/decision-two-way-check flag is malformed/);
   });
 
-  it("says in its effects that it reads the local overlay's decision-two-way-check flag, and no ledger", () => {
-    expect(decisionAnswerHelp.effects.detail).toMatch(
-      /reads the local overlay's decision-two-way-check flag, the repository's name/,
+  it("says a malformed local overlay's decision-free-text-readback flag is among its exit 1 refusals", () => {
+    const one = decisionAnswerHelp.exits.find((exit) => exit.code === 1);
+    expect(one?.meaning).toMatch(
+      /decision-free-text-readback flag is malformed/,
     );
   });
 
-  it("says the reading rules act only with decision-two-way-check on, and that with it off an approve closes on the recommendation and free text is not handled yet, as on main", () => {
+  it("says in its effects that it reads the local overlay's decision-two-way-check and decision-free-text-readback flags, and no ledger", () => {
+    expect(decisionAnswerHelp.effects.detail).toMatch(
+      /reads the local overlay's decision-two-way-check and decision-free-text-readback flags, the repository's name/,
+    );
+  });
+
+  it("says the reading rules act only with decision-free-text-readback on, and that with it off an approve closes on the recommendation and free text is not handled yet, as on main", () => {
     expect(decisionAnswerHelp.purpose).toMatch(
-      /The reading rules act only with decision-two-way-check on: with it off, the default, an approve closes on the recommendation and free text with a reading is not handled yet, as on main\./,
+      /The reading rules act only with decision-free-text-readback on: with it off, the default, an approve closes on the recommendation and free text with a reading is not handled yet, as on main\./,
     );
   });
 
-  it("says in its effects that with decision-two-way-check off a reading changes nothing, as on main", () => {
+  it("lists the session registry among the reads in its effects, after the GitHub reads and before the no-ledger clause", () => {
     expect(decisionAnswerHelp.effects.detail).toMatch(
-      /with decision-two-way-check off a reading changes nothing, as on main/,
+      /direct dependents from GitHub, reads the session registry for a free-text reply's researcher, and reads no ledger\./,
     );
+  });
+
+  it("says in its effects that with decision-free-text-readback off a reading changes nothing, as on main", () => {
+    expect(decisionAnswerHelp.effects.detail).toMatch(
+      /with decision-free-text-readback off a reading changes nothing, as on main/,
+    );
+  });
+});
+
+describe("decisionAnswerHelp says what a free-text reply's researcher does, and what a rerun does", () => {
+  it("says a free-text reply with no reading starts one researcher, lifts a paused pause at that spawn, and a rerun finds it already spawned", () => {
+    expect(decisionAnswerHelp.purpose).toMatch(/starts one researcher/);
+    expect(decisionAnswerHelp.purpose).toMatch(
+      /pause is lifted first, since the owner's reply is not a question/,
+    );
+    expect(decisionAnswerHelp.purpose).toMatch(
+      /by its session name, open or closed: it reports it already spawned and starts no second researcher/,
+    );
+    expect(decisionAnswerHelp.purpose).toMatch(
+      /researcher that closed without posting a reading is named as closed without one, so the lead can act/,
+    );
+  });
+
+  it("says a researcher that cannot be spawned exits 1, and a spawned or already spawned researcher exits 0", () => {
+    expect(decisionAnswerHelp.exits[0]?.meaning).toMatch(
+      /listed as spawned, or as already spawned on a rerun/,
+    );
+    expect(decisionAnswerHelp.exits[1]?.meaning).toMatch(
+      /a researcher session cannot be spawned/,
+    );
+  });
+
+  it("says its effects include the researcher's session spawn and the session registry a rerun reads", () => {
+    expect(decisionAnswerHelp.effects.detail).toMatch(/session spawn/);
+    expect(decisionAnswerHelp.effects.detail).toMatch(/session registry/);
   });
 });

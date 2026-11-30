@@ -61,7 +61,10 @@ beforeEach(() => {
 
 describe("decideOne reads the route the decision's body and comments give, with the flag", () => {
   it("asks twoWayOf for the route from the decision's body and its comment bodies, with the flag on", async () => {
-    await decideOne(context(), REPO, [DECISION], DECISION, true);
+    await decideOne(context(), REPO, [DECISION], DECISION, {
+      twoWayOn: true,
+      readingOn: true,
+    });
 
     expect(twoWayOf).toHaveBeenCalledWith(
       { issue: 12, body: "a brief", comments: ["the owner's reply"] },
@@ -72,7 +75,10 @@ describe("decideOne reads the route the decision's body and comments give, with 
   it("hands decideAnswer the two-way route twoWayOf gives, so a two-way decision is two-way", async () => {
     vi.mocked(twoWayOf).mockReturnValue(true);
 
-    await decideOne(context(), REPO, [DECISION], DECISION, true);
+    await decideOne(context(), REPO, [DECISION], DECISION, {
+      twoWayOn: true,
+      readingOn: true,
+    });
 
     expect(decideAnswer).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -83,18 +89,24 @@ describe("decideOne reads the route the decision's body and comments give, with 
     );
   });
 
-  it("hands decideAnswer readingRules on with the flag, so the reading rules act", async () => {
-    await decideOne(context(), REPO, [DECISION], DECISION, true);
+  it("hands decideAnswer readingRules on with the readback flag, so the reading rules act", async () => {
+    await decideOne(context(), REPO, [DECISION], DECISION, {
+      twoWayOn: true,
+      readingOn: true,
+    });
 
     expect(decideAnswer).toHaveBeenCalledWith(
       expect.objectContaining({ readingRules: true }),
     );
   });
 
-  it("hands decideAnswer readingRules off without the flag, so a reading does not change main's answer", async () => {
+  it("hands decideAnswer readingRules off without the readback flag, so a reading does not change main's answer", async () => {
     vi.mocked(twoWayOf).mockReturnValue(true);
 
-    await decideOne(context(), REPO, [DECISION], DECISION, false);
+    await decideOne(context(), REPO, [DECISION], DECISION, {
+      twoWayOn: false,
+      readingOn: false,
+    });
 
     expect(decideAnswer).toHaveBeenCalledWith(
       expect.objectContaining({ readingRules: false }),
@@ -102,15 +114,38 @@ describe("decideOne reads the route the decision's body and comments give, with 
   });
 
   it("returns decideAnswer's action as its value", async () => {
-    const result = await decideOne(
-      context(),
-      REPO,
-      [DECISION],
-      DECISION,
-      false,
-    );
+    const result = await decideOne(context(), REPO, [DECISION], DECISION, {
+      twoWayOn: false,
+      readingOn: false,
+    });
 
     expect(result).toEqual({ value: ACTION });
+  });
+});
+
+describe("decideOne takes the reading rules from decision-free-text-readback, not from the two-way check", () => {
+  it("with the two-way check on and the readback flag off, hands decideAnswer a two-way route and readingRules off", async () => {
+    vi.mocked(twoWayOf).mockReturnValue(true);
+
+    await decideOne(context(), REPO, [DECISION], DECISION, {
+      twoWayOn: true,
+      readingOn: false,
+    });
+
+    expect(decideAnswer).toHaveBeenCalledWith(
+      expect.objectContaining({ twoWay: true, readingRules: false }),
+    );
+  });
+
+  it("takes readingRules from the readback flag alone, not from the two-way check", async () => {
+    await decideOne(context(), REPO, [DECISION], DECISION, {
+      twoWayOn: false,
+      readingOn: true,
+    });
+
+    expect(decideAnswer).toHaveBeenCalledWith(
+      expect.objectContaining({ readingRules: true }),
+    );
   });
 });
 
@@ -118,7 +153,10 @@ describe("decideOne decides nothing when the comments cannot be read", () => {
   it("returns the gh read's error, and asks neither twoWayOf nor decideAnswer", async () => {
     vi.mocked(ghJson).mockResolvedValue("gh issue view failed: not found");
 
-    const result = await decideOne(context(), REPO, [DECISION], DECISION, true);
+    const result = await decideOne(context(), REPO, [DECISION], DECISION, {
+      twoWayOn: true,
+      readingOn: true,
+    });
 
     expect(result).toEqual({ error: "gh issue view failed: not found" });
     expect(twoWayOf).not.toHaveBeenCalled();
@@ -134,7 +172,10 @@ describe("decideOne hands decideAnswer what the decision and its comments give",
     });
     const graph = [DECISION];
 
-    await decideOne(context(), REPO, graph, DECISION, false);
+    await decideOne(context(), REPO, graph, DECISION, {
+      twoWayOn: false,
+      readingOn: false,
+    });
 
     expect(decideAnswer).toHaveBeenCalledWith({
       issue: 12,
@@ -151,7 +192,10 @@ describe("decideOne hands decideAnswer what the decision and its comments give",
   it("hands decideAnswer no brief for a decision whose body is no brief, so no reply is acted on", async () => {
     vi.mocked(parseBrief).mockReturnValue({ missing: [] });
 
-    await decideOne(context(), REPO, [DECISION], DECISION, false);
+    await decideOne(context(), REPO, [DECISION], DECISION, {
+      twoWayOn: false,
+      readingOn: false,
+    });
 
     expect(decideAnswer).toHaveBeenCalledWith(
       expect.objectContaining({ brief: undefined }),

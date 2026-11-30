@@ -14,14 +14,16 @@ import {
   labelOf,
   namedOptionOf,
   readingOf,
+  spawnOf,
   type ReadingAt,
 } from "./answer-reading.js";
 import type { DecisionBrief } from "./brief.js";
 import { READING_COMMAND } from "./post.js";
 
-// decideAnswer with decision-two-way-check off (#2259): the reading rules do not act, so the answer is main's.
-// An approve closes on the recommendation, and free text after a reading is not handled yet, as on main. The
-// collaborators are mocked, so this spec tests only what decideAnswer hands over and returns.
+// decideAnswer with decision-free-text-readback off (#2259) while decision-two-way-check is on: the reading rules
+// do not act, so the answer is main's. An approve closes on the recommendation, free text is reported not handled
+// yet (and lifts a pause), and no researcher is spawned. The collaborators are mocked, so this spec tests only what
+// decideAnswer hands over and returns.
 
 vi.mock("../ledger/index.js", () => ({
   classifyDecisionReply: vi.fn(),
@@ -45,10 +47,12 @@ vi.mock("./answer-hold.js", () => ({
   questionOf: vi.fn(),
   resumeOf: vi.fn(),
 }));
-vi.mock("./answer-reading.js", () => ({
+vi.mock("./answer-reading.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./answer-reading.js")>()),
   labelOf: vi.fn(),
   namedOptionOf: vi.fn(),
   readingOf: vi.fn(),
+  spawnOf: vi.fn(),
 }));
 vi.mock("./post.js", () => ({
   READING_COMMAND: "decision post reading",
@@ -116,7 +120,7 @@ function input(overrides: Partial<AnswerInput> = {}): AnswerInput {
     comments: [owner(FREE_TEXT, T1)],
     graph: [],
     env: {},
-    twoWay: false,
+    twoWay: true,
     readingRules: false,
     ...overrides,
   };
@@ -144,7 +148,7 @@ beforeEach(() => {
   vi.mocked(resumeOf).mockReturnValue({});
 });
 
-describe("decideAnswer with decision-two-way-check off closes an approve on the recommendation (#2259)", () => {
+describe("decideAnswer with decision-free-text-readback off, and decision-two-way-check on, closes an approve on the recommendation (#2259)", () => {
   it("an approve after a reading closes on the recommendation, not on the option the reading names", () => {
     readingNamesB(T2);
 
@@ -191,7 +195,35 @@ describe("decideAnswer with decision-two-way-check off closes an approve on the 
   });
 });
 
-describe("decideAnswer with decision-two-way-check off reports free text after a reading as not handled yet (#2259)", () => {
+describe("decideAnswer with decision-free-text-readback off, and decision-two-way-check on, reports free text as not handled yet (#2259)", () => {
+  it("free text with no reading after it is not handled yet, and starts no researcher, since the readback flag is off", () => {
+    const action = decideAnswer(input({ comments: [owner(FREE_TEXT, T1)] }));
+
+    expect(action).toEqual({
+      outcome: "not-handled",
+      issue: DECISION,
+      message: NOT_HANDLED,
+    });
+    expect(spawnOf).not.toHaveBeenCalled();
+  });
+
+  it("free text with no reading on a paused decision lifts the pause and starts no researcher, as on main", () => {
+    const lift: AnswerLabels = {
+      outcome: "labels",
+      issue: DECISION,
+      comment: undefined,
+      add: [],
+      remove: ["decision:paused"],
+      message: `${NOT_HANDLED} Its pause is lifted: decision:paused is removed.`,
+    };
+    vi.mocked(liftOf).mockReturnValueOnce(lift);
+
+    const action = decideAnswer(input({ comments: [owner(FREE_TEXT, T1)] }));
+
+    expect(action).toEqual({ ...lift, note: NOT_HANDLED });
+    expect(spawnOf).not.toHaveBeenCalled();
+  });
+
   it("free text after a reading is not handled yet on a two-way decision, since the flag is off", () => {
     readingNamesB(T2);
 
@@ -207,6 +239,7 @@ describe("decideAnswer with decision-two-way-check off reports free text after a
       issue: DECISION,
       message: NOT_HANDLED,
     });
+    expect(spawnOf).not.toHaveBeenCalled();
   });
 
   it("free text after a reading on a paused decision lifts the pause and is not handled yet, as on main", () => {
@@ -227,5 +260,6 @@ describe("decideAnswer with decision-two-way-check off reports free text after a
 
     expect(liftOf).toHaveBeenCalledWith(expect.anything(), lift.message);
     expect(action).toEqual({ ...lift, note: NOT_HANDLED });
+    expect(spawnOf).not.toHaveBeenCalled();
   });
 });
