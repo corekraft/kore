@@ -821,10 +821,11 @@ that needs no kore-vps run. The owner's only touch is the last item.
       metric is false refusals, judged by the advisor on each would-refuse.
       The checklist item with the `evidence.would-refuse` and
       `evidence.would-pass-missing` ledger events merged (#2399, #2206), and
-      the AGENTS.md line and harness idea 0099 merged (#2403, #2208). Measuring
+      the AGENTS.md line and harness idea 0099 merged (#2403, #2208), and idea
+      0099's outcome is recorded as confirmed (#2608, #2208). Measuring
       its false refusals and would-pass-missing count in the flow report and
       outcome summary moved to #2406 by the advisor decision on #2208. This
-      item stays open.
+      item stays open until #2406 lands.
 - [x] A guard hook refuses a `kore/evidence` status posted any other way, in
       audit. It and `judge-evidence` both edit the guardrail inventory, so
       they are one ticket or linked by `edge:hot-file`. Merged in #2451 (#2211), in audit.
@@ -838,8 +839,10 @@ that needs no kore-vps run. The owner's only touch is the last item.
       one batch in the decision inbox (Step 2); the owner's one `approve all`
       runs `guardrail activate` for each. The owner pre-approved `approve all`
       for both evidence guardrails on 2026-11-28, effective once #2215 closes on
-      its proof; if it fails nothing is activated (#2217). The audit gate is #2212, and the guardrail
-      request batch #2215.
+      its proof; if it fails nothing is activated (#2217). The audit gate passed:
+      after the last false refusal (#2566), 20 consecutive audited pull requests
+      recorded no would-refuse (#2608, #2212). The guardrail request batch is
+      #2215.
 - [ ] The owner's digest links each merged change's evidence, so the owner can
       look without being asked.
 
