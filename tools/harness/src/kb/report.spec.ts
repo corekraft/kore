@@ -148,6 +148,24 @@ test("repository problems are printed and counted with the findings", async () =
   ]);
 });
 
+test("a ranking problem is printed and counted with the findings, so --strict fails on it (#2613)", async () => {
+  const unranked = {
+    file: "docs/domains/host-node/CAPABILITIES.md",
+    line: 5,
+    message: "capability node-registry-ca-trust has no ranking entry",
+    fix: "add its entry to docs/domains/ranking.yaml",
+  };
+  const rankingProblems = () => Promise.resolve([unranked]);
+  expect(await runWith([], { rankingProblems })).toEqual({
+    status: 0,
+    lines: [
+      format(unranked),
+      "kb-check: 1 finding (warn mode; --strict fails on them)",
+    ],
+  });
+  expect((await runWith(["--strict"], { rankingProblems })).status).toBe(1);
+});
+
 test("staleness is printed as a warning, never fails --strict, and suppresses the clean line", async () => {
   vi.mocked(staleDocuments).mockResolvedValue([stale]);
   for (const argv of [[], ["--strict"]]) {

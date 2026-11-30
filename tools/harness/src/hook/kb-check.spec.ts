@@ -10,6 +10,7 @@ import { CommandError } from "../runtime/index.js";
 import { adrPathByNumber } from "../adr/index.js";
 import { run, type KbDeps } from "../kb/index.js";
 import { skillAudit } from "../skill/index.js";
+import { rankingCoverage } from "../plan/index.js";
 import { kbCheck } from "./kb-check.js";
 
 vi.mock("../adr/index.js", async (importOriginal) => ({
@@ -23,6 +24,7 @@ vi.mock("../flag/index.js", async (importOriginal) => ({
 }));
 vi.mock("../kb/index.js");
 vi.mock("../skill/index.js");
+vi.mock("../plan/index.js");
 
 const ROOT = "/repo";
 const FS = { readFile: vi.fn<(path: string) => Promise<string>>() };
@@ -109,6 +111,27 @@ describe("kbCheck: how it runs the knowledge check", () => {
 
     expect(await kbDepsOf().adrPath("0155")).toBe("docs/decisions/0155-a.md");
     expect(adrPathByNumber).toHaveBeenCalledWith(FS, ROOT, "0155");
+  });
+});
+
+describe("kbCheck: the ranking check (#2613)", () => {
+  it("hands the ranking check the tracked files and each file's text, so a charter without its ranking entry is a finding", async () => {
+    const finding = {
+      file: "docs/domains/host-node/CAPABILITIES.md",
+      line: 5,
+      message: "capability node-registry-ca-trust has no ranking entry",
+      fix: "add its entry to docs/domains/ranking.yaml",
+    };
+    gitAnswers({ "ls-files": ok("docs/domains/ranking.yaml\0") });
+    FS.readFile.mockResolvedValue('{ "products": {} }');
+    vi.mocked(rankingCoverage).mockReturnValue([finding]);
+    await kbCheck(false, deps);
+
+    expect(await kbDepsOf().rankingProblems()).toEqual([finding]);
+    const [tree] = vi.mocked(rankingCoverage).mock.calls.at(0) ?? [];
+    expect(tree?.files()).toEqual(["docs/domains/ranking.yaml"]);
+    expect(tree?.read("docs/domains/ranking.yaml")).toBe('{ "products": {} }');
+    expect(tree?.read("docs/domains/missing.yaml")).toBeNull();
   });
 });
 

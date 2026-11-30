@@ -734,10 +734,6 @@ _Avoid_: Registration, service manifest
 The half of an app record that says what a service is and may do: its suborg, repository, components, resources, grants, hostnames and gateway.
 _Avoid_: Service definition
 
-**Release file**:
-The half of an app record that says what runs: the signed digest of each component and the on or off state of each flag. Only the platform writes it.
-_Avoid_: Lock, deploy file
-
 **Suborg**:
 An organization one level below the tenant root. It is the namespace, quota and trust boundary of its services, the second label of their hostnames, and may be a short-lived sandbox that is torn down whole.
 _Avoid_: Team, project, tenant
@@ -777,30 +773,11 @@ The platform's change to an application record in git that points it at a
 it touches nothing but the digest and its attestation references.
 _Avoid_: Deploy, promotion
 
-**App flag**:
-A flag an application declares in its own repository (name, default off, owner,
-safety pattern) and reads at run time. The platform alone holds its on/off state
-and alone turns it on, from live evidence and a recorded outcome. A flag in an
-environment overlay is a platform flag, not an app flag.
-_Avoid_: Feature toggle, runtime flag
-
-**Rollout**:
-How an **App flag** is exposed in a controlled way: a kind (flag, canary or dark
-launch), the criteria that must hold and a **Soak window**, all declared by the
-app. The platform turns the flag on only when a rollout's criteria hold.
-_Avoid_: Release, launch
-
 **Soak window**:
-The time a rollout must hold its criteria before the platform acts on it, set
-per rollout and as short as hours. It is also the time a release named as
-last-used must have run before a **Contract release** may follow. There is no
-fixed minimum.
+The time a release named as last-used must have run before a **Contract release**
+may follow. There is no fixed minimum. Not a rollout's soak window, which App
+flags defines ([its glossary](docs/domains/app-flags/GLOSSARY.md)).
 _Avoid_: Bake time, cooldown
-
-**Dark deploy**:
-Rolling a **Candidate** out with every flag it introduces off, so the new code
-runs and the new behaviour does not.
-_Avoid_: Silent deploy
 
 **Expand migration**:
 A schema change that the previous release still runs correctly against. A

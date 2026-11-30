@@ -60,7 +60,10 @@ const PUBLIC_NAMES = [
   "planNext",
   "planStatus",
   "planTick",
+  "prefillRanking",
   "productRank",
+  "rankingCoverage",
+  "rankingCoverageFindings",
   "rankingText",
   "readActivePlans",
   "readGraphIssues",
@@ -68,6 +71,7 @@ const PUBLIC_NAMES = [
   "readRanking",
   "refusalBodyOf",
   "refusalMarkerOf",
+  "singleProductRank",
   "upcomingSteps",
 ];
 

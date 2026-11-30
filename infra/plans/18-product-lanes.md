@@ -471,10 +471,10 @@ the rest once the form and the role definitions merge.
 - [ ] A decision that fails the two-way-door test goes back to the researcher
       first, to find a flag, a split, a staged step or a reversible
       alternative that makes it pass. Only what still fails reaches the owner,
-      and its brief says what was tried. This is #2471.
+      and its brief says what was tried. This is #2471; the challenger definition sends a failing part back to the researcher before the owner (#2630).
 - [ ] The challenger's strongest counter-argument is part of the brief, and
       a brief reaching the owner has also passed a challenger from outside the
-      product. This is #2472.
+      product. This is #2472; the challenger definition limits an outside challenge to the brief and the context map (#2630).
 - [ ] The owner's untagged reply on a decision issue, through
       `ledger/github-owner-actions.ts`: `approve` or `option <X>` closes it
       and lists the issues it unblocks; `reject` closes it, lists them as
@@ -637,7 +637,7 @@ No step here needs a live run; every check runs locally.
       item or argues for a permanent "never" goes to the owner, in one batched
       brief. Moving owned code between two merged charters is architecture.
       One charter ticket per domain, 24 with the dormant ones (#2287 to #2302,
-      #2332 to #2339). Charters merged so far: App flags (#2497, #2289), App release pipeline (#2501, #2288), Database change safety (#2507, #2291), Mesh and network security (#2510, #2302), Kore CLI (#2523, #2338), Platform releases (#2530, #2295), Signals and alerts (#2546, #2300), Name serving (#2552, #2298), Evidence and activation (#2562, #2296), Data protection and recovery (#2574, #2297), Secrets (#2590, #2293), Host and node (#2598, #2294) and Suborg tenancy (#2597, #2292). The batched owner brief is #2306.
+      #2332 to #2339). Charters merged so far: App flags (#2497, #2289), App release pipeline (#2501, #2288), Database change safety (#2507, #2291), Mesh and network security (#2510, #2302), Kore CLI (#2523, #2338), Platform releases (#2530, #2295), Signals and alerts (#2546, #2300), Name serving (#2552, #2298), Evidence and activation (#2562, #2296), Data protection and recovery (#2574, #2297), Secrets (#2590, #2293), Host and node (#2598, #2294), Suborg tenancy (#2597, #2292) and Golden-path app kit (#2623, #2290). The batched owner brief is #2306.
 - [x] `CAPABILITIES.md` front matter is JSON-compatible YAML: a
       `capabilities:` list of `id` (unique across domains), `title`, `status`
       (`decided`, `contract`, `built`, `proven`, `live`), `flag` (or `none`
@@ -715,7 +715,7 @@ from main by its script, never rebased by hand, and lands through
       regenerate `docs/index.md`. The tracer is the domain with the fewest
       ADRs and links; the largest goes last. The script fails on an ADR missing
       from the list, and a check fails on any link that no longer resolves. The move script merged (#2565, #2315);
-      the per-domain moves are #2421 to #2445.
+      the per-domain moves are #2421 to #2445, and the tracer, App flags, moved its ADR into its domain and split its terms (#2600, #2421), followed by App release pipeline (#2626, #2422).
 - [ ] The root `GLOSSARY.md` becomes the context map's term index; domain
       terms move to their domain glossary. A term with one meaning used by
       several domains is defined once as a shared term; one with different
@@ -821,10 +821,11 @@ that needs no kore-vps run. The owner's only touch is the last item.
       metric is false refusals, judged by the advisor on each would-refuse.
       The checklist item with the `evidence.would-refuse` and
       `evidence.would-pass-missing` ledger events merged (#2399, #2206), and
-      the AGENTS.md line and harness idea 0099 merged (#2403, #2208). Measuring
+      the AGENTS.md line and harness idea 0099 merged (#2403, #2208), and idea
+      0099's outcome is recorded as confirmed (#2608, #2208). Measuring
       its false refusals and would-pass-missing count in the flow report and
       outcome summary moved to #2406 by the advisor decision on #2208. This
-      item stays open.
+      item stays open until #2406 lands.
 - [x] A guard hook refuses a `kore/evidence` status posted any other way, in
       audit. It and `judge-evidence` both edit the guardrail inventory, so
       they are one ticket or linked by `edge:hot-file`. Merged in #2451 (#2211), in audit.
@@ -838,8 +839,10 @@ that needs no kore-vps run. The owner's only touch is the last item.
       one batch in the decision inbox (Step 2); the owner's one `approve all`
       runs `guardrail activate` for each. The owner pre-approved `approve all`
       for both evidence guardrails on 2026-11-28, effective once #2215 closes on
-      its proof; if it fails nothing is activated (#2217). The audit gate is #2212, and the guardrail
-      request batch #2215.
+      its proof; if it fails nothing is activated (#2217). The audit gate passed:
+      after the last false refusal (#2566), 20 consecutive audited pull requests
+      recorded no would-refuse (#2608, #2212). The guardrail request batch is
+      #2215.
 - [ ] The owner's digest links each merged change's evidence, so the owner can
       look without being asked.
 
@@ -940,7 +943,7 @@ grounding, is the graph grilling record.
   item in the owner-items inbox, the owner ranks the five cross-domain products
   and capabilities, capabilities inherit their product's value unless
   overridden, and a harness command writes the file only from the owner's
-  untagged reply. It never defaults on silence. The first ranking file was written from the owner's decision relayed on #2226 rather than an untagged reply on #1923 (#2601); see Step 6.
+  untagged reply. It never defaults on silence. The first ranking file was written from the owner's decision relayed on #2226 rather than an untagged reply on #1923 (#2601); see Step 6. A capability that serves exactly one ranked product is pre-filled with that product's rank, so a new charter capability of that kind needs its entry in `docs/domains/ranking.yaml` in the same PR: `kb-check --strict`, which CI `check` runs, fails the charter PR without it (#2613). An owner's override sets a different value on that entry, and the check never fails an override; the release gate's spec still reads each such entry as its product's rank.
 - **Computed priority** is the sum of value × time-criticality over every
   ranked cross-domain product or capability an item transitively unblocks,
   divided by its own size, which is 1 for every ticket. `lanes-ready` sorts by
