@@ -6,7 +6,7 @@ measurement: harness ledger list --kind decision.route-checked against the verdi
 safety-pattern: feature-flagged
 date: 2026-11-30
 issue: 2254
-parent: 2222
+parent: #2222
 outcome: confirmed
 ---
 
