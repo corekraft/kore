@@ -6,7 +6,12 @@ owns:
   [
     "docs/domains/images/**",
     "tools/kore/src/images/**",
-    "tools/kore/integration/images/**",
+    "tools/kore/integration/images/local-*",
+    "tools/kore/integration/images/registry-*",
+    "tools/kore/integration/images/approved-images-*",
+    "tools/kore/integration/images/cosign-*",
+    "tools/kore/integration/images/image-lock*",
+    "tools/kore/integration/images/managed-lock*",
     "tools/*/integration/contracts/images/**",
     "infra/catalog/images.lock.json",
     "infra/catalog/seeds.yaml",
@@ -142,6 +147,10 @@ none goes to the batched refusal brief #2306.
   k3d, and the local image modules in `tools/kore/src/images/`
   ([Local environment](../local-environment/CHARTER.md#next-to-other-domains)).
   Local environment calls these and owns none of them.
+- **Data protection** owns `tools/kore/integration/images/kore-backup-image.docker.spec.ts`,
+  the spec of the `kore-backup` image's contents and behaviour. Images builds and
+  signs that image by digest and owns none of its spec
+  ([Data protection](../data-protection/CHARTER.md#next-to-other-domains)).
 - **Platform releases** owns the chart lock and the `charts` and `charts-main`
   jobs of the release workflow. Images owns the release image lock and the
   platform mirror, including the lock-digests module that keeps the previous
@@ -228,7 +237,10 @@ each one. The open questions list the globs that a charter or the map contests.
   check. Map: "image modules in `tools/kore/src/images/` stay with Images". Local
   environment names its local modules Images'; Platform releases names
   `lock-digests.ts` Images'.
-- `tools/kore/integration/images/**`: the integration specs of those modules.
+- `tools/kore/integration/images/local-*`, `registry-*`, `approved-images-*`,
+  `cosign-*`, `image-lock*` and `managed-lock*`: the integration specs of those
+  modules. `kore-backup-*` in that folder is Data protection's, not Images'
+  ([Data protection](../data-protection/CHARTER.md#next-to-other-domains)).
 - `tools/*/integration/contracts/images/**`: the contract tests this domain writes
   as a requester ([ADR 0192](../../decisions/0192-work-is-shaped-as-decision-contract-flagged-implementation-live-proof-and-activation.md#decision)).
 - `infra/catalog/images.lock.json`: the release image lock. Map: "Images' charter
@@ -328,6 +340,10 @@ For the owner and the challenger:
    ADR 0170 is `proposed`, and it is the trust basis for the admission-by-signer
    offer the map names. The owner decides whether the build waits for it or the
    charter names the basis as provisional.
+7. **A new file in `tools/kore/integration/images/` with another prefix.** The
+   owns globs list six prefixes, and the owns matcher has no exclusion syntax. A
+   new spec file whose name starts with none of them is owned by no domain until
+   a glob is added here or in its domain's charter.
 
 For the naming pass (#2573), homonym and shared-term candidates the map does not
 list, and unowned files:
