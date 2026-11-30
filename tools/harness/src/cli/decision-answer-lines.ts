@@ -19,6 +19,12 @@ interface CloseLabels {
 
 /** What the command reports for one decision it acted on. A refusal names what is wrong and closes nothing. */
 export type Reported =
+  | {
+      readonly issue: number;
+      readonly outcome: "spawned" | "would-spawn";
+      readonly name: string;
+      readonly reason: string;
+    }
   | ({
       readonly issue: number;
       readonly outcome: "closed";
@@ -119,6 +125,10 @@ function wouldLabelOf(
 
 /** The one line a reported decision prints in text: the close it made, or the reason it did not act. */
 export function lineOf(report: Reported): string {
+  if (report.outcome === "spawned" || report.outcome === "would-spawn") {
+    const started = report.outcome === "spawned" ? "Spawned" : "Would spawn";
+    return `${started} ${report.name} to read back the owner's reply on #${report.issue}: it posts its reading with decision post reading, and nothing closes until then.`;
+  }
   if (report.outcome === "closed") {
     const where =
       report.commentUrl ?? "already answered, so nothing new was posted.";

@@ -45,7 +45,8 @@ vi.mock("./answer-hold.js", () => ({
   questionOf: vi.fn(),
   resumeOf: vi.fn(),
 }));
-vi.mock("./answer-reading.js", () => ({
+vi.mock("./answer-reading.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./answer-reading.js")>()),
   labelOf: vi.fn(),
   namedOptionOf: vi.fn(),
   readingOf: vi.fn(),

@@ -22,7 +22,8 @@ vi.mock("../plan/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../plan/index.js")>()),
   readGraphIssues: vi.fn(),
 }));
-vi.mock("./decision-answer-decide.js", () => ({
+vi.mock("./decision-answer-decide.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./decision-answer-decide.js")>()),
   decideOne: vi.fn(),
 }));
 vi.mock("./decision-answer-lines.js", () => ({

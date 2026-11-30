@@ -45,7 +45,8 @@ vi.mock("./answer-hold.js", () => ({
   questionOf: vi.fn(),
   resumeOf: vi.fn(),
 }));
-vi.mock("./answer-reading.js", () => ({
+vi.mock("./answer-reading.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./answer-reading.js")>()),
   labelOf: vi.fn(),
   namedOptionOf: vi.fn(),
   readingOf: vi.fn(),
@@ -60,9 +61,6 @@ const T2 = "2026-11-29T11:00:00.000Z";
 const T3 = "2026-11-29T12:00:00.000Z";
 const SENDER = `sender: the main session (${ANSWER_COMMAND})`;
 const UNBLOCK_INPUT = { edges: [], open: new Set<number>() };
-const NOT_HANDLED =
-  "Not handled yet: the owner's free-text reply on #2300 closes nothing; only approve and option <X> close a decision.";
-const LIFT = `${NOT_HANDLED} Its pause is lifted: decision:paused is removed.`;
 
 const BRIEF: DecisionBrief = {
   question: "Which store holds the backups?",
@@ -204,23 +202,22 @@ describe("decideAnswer hands a question to questionOf, and never to holdOf", () 
 });
 
 describe("decideAnswer lifts a pause on the owner's non-question reply", () => {
-  it("a free-text reply is handed to liftOf with the line that says the pause is lifted, and its result carries the reply's not-handled note for a dry run", () => {
-    const lift: AnswerLabels = {
-      outcome: "labels",
-      issue: DECISION,
-      comment: undefined,
-      add: [],
-      remove: ["decision:paused"],
-      message: LIFT,
-    };
-    vi.mocked(liftOf).mockReturnValueOnce(lift);
+  it("a free-text reply on a paused decision spawns its researcher and carries the lift in the same action, since the reply is not a question", () => {
+    vi.mocked(resumeOf).mockReturnValue({ resume: true });
 
     const action = decideAnswer(
-      input({ comments: [owner("maybe, check the flag", T1)] }),
+      input({
+        readingRules: true,
+        comments: [owner("maybe, check the flag", T1)],
+      }),
     );
 
-    expect(liftOf).toHaveBeenCalledWith(expect.anything(), LIFT);
-    expect(action).toEqual({ ...lift, note: NOT_HANDLED });
+    expect(liftOf).not.toHaveBeenCalled();
+    expect(action).toMatchObject({
+      outcome: "spawn",
+      issue: DECISION,
+      resume: true,
+    });
   });
 });
 

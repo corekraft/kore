@@ -102,7 +102,7 @@ describe("the decision answer help examples and exits", () => {
 
   it("says free text closes nothing by itself: a reading after it closes a two-way decision, and a one-way one waits for an untagged approve after that reading", () => {
     expect(decisionAnswerHelp.purpose).toMatch(
-      /Free text closes nothing by itself: a reading a session posts after it \(decision post reading\) closes a two-way decision on the option it names with read as option <X>, and a one-way decision closes only once an untagged approve follows that reading/,
+      /Free text closes nothing by itself\. With decision-two-way-check on, a free-text reply with no reading after it starts one researcher \(session spawn, role researcher, not waited for\), once per reply.*The researcher's reading \(decision post reading\) then closes a two-way decision on the option it names with read as option <X>, and a one-way decision closes only once an untagged approve follows that reading/,
     );
   });
 

@@ -24,6 +24,22 @@ const text = (value: unknown): string =>
 const entries = (value: unknown): Obj[] =>
   Array.isArray(value) ? value.map(obj) : [];
 
+/** The repository's name, read from gh. */
+export async function repoName(
+  context: CommandContext,
+): Promise<Result<string>> {
+  const view = await ghJson(context.deps.runner, "repo view", [
+    "repo",
+    "view",
+    "--json",
+    "nameWithOwner",
+  ]);
+  if (typeof view === "string") {
+    return { error: view };
+  }
+  return { value: text(obj(view)["nameWithOwner"]) };
+}
+
 /** The comments on one decision, as decideAnswer reads them. */
 async function readComments(
   context: CommandContext,

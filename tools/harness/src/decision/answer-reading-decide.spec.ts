@@ -45,7 +45,8 @@ vi.mock("./answer-hold.js", () => ({
   questionOf: vi.fn(),
   resumeOf: vi.fn(),
 }));
-vi.mock("./answer-reading.js", () => ({
+vi.mock("./answer-reading.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./answer-reading.js")>()),
   labelOf: vi.fn(),
   namedOptionOf: vi.fn(),
   readingOf: vi.fn(),
@@ -63,8 +64,6 @@ const READING_SENDER = `sender: the main session (${READING_COMMAND})`;
 const READ_AS_B = "read as option B with X capped; acting on it";
 const UNBLOCK_INPUT = { edges: [], open: new Set<number>() };
 const FREE_TEXT = "maybe, check the flag";
-const NOT_HANDLED =
-  "Not handled yet: the owner's free-text reply on #2300 closes nothing; only approve and option <X> close a decision.";
 const READ_CLOSE = `${SENDER}\nAnswered: the reading on #2300 reads option B, so the decision closes on B: the local disk, costs less.\nUnblocks no open issue.\nDirectly ready: none.`;
 const APPROVE_CLOSE = `${SENDER}\nAnswered: approve, so the decision closes on its recommendation, A.\nUnblocks no open issue.\nDirectly ready: none.`;
 
@@ -293,7 +292,7 @@ describe("decideAnswer falls back when no reading qualifies (#2259)", () => {
     });
   });
 
-  it("a reading posted before the latest free-text reply is never acted on, and the free text is not handled yet", () => {
+  it("a reading posted before the latest free-text reply is never acted on, and the free text starts one researcher to read it back", () => {
     // readingOf returns nothing here: a reading older than the free-text reply is not read.
     vi.mocked(readingOf).mockReturnValue(undefined);
 
@@ -301,11 +300,7 @@ describe("decideAnswer falls back when no reading qualifies (#2259)", () => {
       input({ comments: [reading(READ_AS_B, T1), owner(FREE_TEXT, T2)] }),
     );
 
-    expect(action).toEqual({
-      outcome: "not-handled",
-      issue: DECISION,
-      message: NOT_HANDLED,
-    });
+    expect(action).toMatchObject({ outcome: "spawn", issue: DECISION });
   });
 
   it("a reading with no owner reply before it yields nothing", () => {
