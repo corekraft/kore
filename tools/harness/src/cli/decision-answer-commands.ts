@@ -9,7 +9,10 @@ import {
   applyAnswer,
   BRIEF_LABEL,
   decideAnswer,
+  PAUSED_DECISION_LABEL,
   parseBrief,
+  READY_LABEL,
+  TRIAGE_LABEL,
   type AnswerAction,
   type AnswerComment,
   type AnswerLabels,
@@ -206,19 +209,20 @@ async function act(
   const closedAs: ClosedAs =
     action.outcome === "reject" ? "not planned" : "completed";
   const triaged = action.outcome === "reject" ? action.direct : [];
-  const ready = action.outcome === "close" ? action.ready : [];
+  // The labels the close changes: decision:paused when it lifts a pause, and a reject's triage labels when it sent any.
+  const closed = {
+    issue,
+    closedAs,
+    comment: action.comment ?? null,
+    dependents: action.dependents,
+    ready: action.outcome === "close" ? action.ready : [],
+    triaged,
+    remove: action.resume === true ? [PAUSED_DECISION_LABEL] : [],
+    triageAdd: triaged.length > 0 ? [TRIAGE_LABEL] : [],
+    triageRemove: triaged.length > 0 ? [READY_LABEL] : [],
+  };
   if (dryRun) {
-    return {
-      value: {
-        issue,
-        outcome: "would-close",
-        closedAs,
-        comment: action.comment ?? null,
-        dependents: action.dependents,
-        ready,
-        triaged,
-      },
-    };
+    return { value: { ...closed, outcome: "would-close" } };
   }
   const done = await applyAnswer(
     context.deps.runner,
@@ -230,14 +234,9 @@ async function act(
   }
   return {
     value: {
-      issue,
+      ...closed,
       outcome: "closed",
-      closedAs,
-      comment: action.comment ?? null,
       commentUrl: done.commentUrl ?? null,
-      dependents: action.dependents,
-      ready,
-      triaged,
     },
   };
 }

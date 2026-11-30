@@ -123,6 +123,7 @@ export {
 } from "./answer.js";
 export { applyAnswer } from "./answer-apply.js";
 export type { AnswerReject } from "./answer-reject.js";
+export { READY_LABEL, TRIAGE_LABEL } from "./answer-reject.js";
 export type { AnswerLabels } from "./answer-hold.js";
 export {
   ONE_WAY_WAIT_LABEL,

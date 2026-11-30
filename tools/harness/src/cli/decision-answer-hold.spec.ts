@@ -27,7 +27,7 @@ vi.mock("./decision-answer-lines.js", () => ({
 
 const LINE = "the line lineOf prints for the report";
 const HELD =
-  "#12 is a one-way wait: it will not take its default and waits for the owner's reply.";
+  "#12 gets decision:one-way-wait: it is a one-way wait and will not take its default, and it waits for the owner's reply.";
 const HOLD_COMMENT =
   "sender: the main session (decision answer)\nHeld: the decision is a one-way wait, so it will not take its default.";
 const HOLD: AnswerAction = {

@@ -25,6 +25,8 @@ const HOLD_TEXT =
   "Held: the decision is a one-way wait, so it will not take its default. It stays open, labelled decision:one-way-wait, until the owner replies approve, option <X> or reject.";
 const HOLD_MESSAGE =
   "#2300 is a one-way wait: it will not take its default and waits for the owner's reply.";
+const HOLD_MESSAGE_ADDED =
+  "#2300 gets decision:one-way-wait: it is a one-way wait and will not take its default, and it waits for the owner's reply.";
 const PAUSE_LIFTED = " Its pause is lifted: decision:paused is removed.";
 
 function input(overrides: Partial<AnswerInput> = {}): AnswerInput {
@@ -71,7 +73,7 @@ describe("holdOf makes an open decision a one-way wait with a signed comment tha
       comment: `${SENDER}\n${HOLD_TEXT}`,
       add: ["decision:one-way-wait"],
       remove: [],
-      message: HOLD_MESSAGE,
+      message: HOLD_MESSAGE_ADDED,
     });
   });
 
@@ -125,7 +127,7 @@ describe("holdOf adds nothing a rerun already has on the decision", () => {
       comment: undefined,
       add: ["decision:one-way-wait"],
       remove: [],
-      message: HOLD_MESSAGE,
+      message: HOLD_MESSAGE_ADDED,
     });
     expect(signedBody).not.toHaveBeenCalled();
   });
@@ -156,7 +158,7 @@ describe("holdOf adds nothing a rerun already has on the decision", () => {
       comment: `${SENDER}\n${HOLD_TEXT}`,
       add: ["decision:one-way-wait"],
       remove: ["decision:paused"],
-      message: `${HOLD_MESSAGE}${PAUSE_LIFTED}`,
+      message: `${HOLD_MESSAGE_ADDED}${PAUSE_LIFTED}`,
     });
   });
 });
@@ -183,7 +185,7 @@ describe("questionOf pauses the default until the owner's next non-question repl
       add: ["decision:paused"],
       remove: [],
       message:
-        "#2300 is paused: its default waits until the owner's next reply that is not a question.",
+        "#2300 gets decision:paused: its default waits until the owner's next reply that is not a question.",
     });
     expect(signedBody).not.toHaveBeenCalled();
   });

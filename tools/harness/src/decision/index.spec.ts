@@ -17,6 +17,7 @@ import * as verdictRouteRecord from "./verdict-route-record.js";
 import * as answer from "./answer.js";
 import * as answerApply from "./answer-apply.js";
 import * as answerLabels from "./answer-labels.js";
+import * as answerReject from "./answer-reject.js";
 
 vi.mock("./decision.js", () => ({
   CATEGORY_NAME: /^x$/,
@@ -63,7 +64,9 @@ describe("the decision barrel", () => {
       "DecisionError",
       "ONE_WAY_WAIT_LABEL",
       "PAUSED_DECISION_LABEL",
+      "READY_LABEL",
       "RESERVED_CATEGORIES",
+      "TRIAGE_LABEL",
       "applyAnswer",
       "askOwner",
       "briefDigest",
@@ -127,5 +130,7 @@ describe("the decision barrel's re-exports", () => {
     expect(barrel.PAUSED_DECISION_LABEL).toBe(
       answerLabels.PAUSED_DECISION_LABEL,
     );
+    expect(barrel.TRIAGE_LABEL).toBe(answerReject.TRIAGE_LABEL);
+    expect(barrel.READY_LABEL).toBe(answerReject.READY_LABEL);
   });
 });

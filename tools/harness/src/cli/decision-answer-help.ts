@@ -16,17 +16,17 @@ export const decisionAnswerHelp: CommandHelp = {
     {
       command: "harness decision answer --dry-run",
       shows:
-        "one line per answered decision: a would-close with the comment it would post, a Would label line for a hold or question naming the labels it would add and remove (a hold with the comment it would post), or a not-handled reply; a refused reply goes to stderr",
+        "one line per answered decision: a would-close with the comment it would post, naming decision:paused as would be removed when it lifts a pause and, for a reject, the triage labels its dependents would get; a Would label line for a hold or question naming the labels it would add and remove (a hold with the comment it would post), or a not-handled reply; a refused reply goes to stderr",
     },
     {
       command: "harness decision answer --dry-run --json",
       shows:
-        "the answers as one object: dryRun true, each answer with its outcome, comment, dependents, ready and triaged issues, or for a hold or question the labels it would add and remove, with the comment a hold would post and, when a reply lifts a paused decision's pause, its note, and skipped, the count of decisions with no owner reply",
+        "the answers as one object: dryRun true, each answer with its outcome, comment, dependents, ready and triaged issues, and the labels it removes (decision:paused when it lifts a pause) with the triage labels a reject gives each triaged issue (triageAdd, triageRemove); or for a hold or question the labels it would add and remove, with the comment a hold would post and, when a reply lifts a paused decision's pause, its note, and skipped, the count of decisions with no owner reply",
     },
     {
       command: "harness decision answer",
       shows:
-        "Closed #2264 with the URL of the comment that names the outcome, for each decision the owner approved or answered with an option; a rejected decision reads Closed #N as not planned",
+        "Closed #2264 with the URL of the comment that names the outcome, for each decision the owner approved or answered with an option; a rejected decision reads Closed #N as not planned, and a paused decision's close names decision:paused as removed, as in Closed #N (decision:paused removed)",
     },
   ],
   exits: [

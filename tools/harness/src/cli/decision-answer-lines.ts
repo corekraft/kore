@@ -1,13 +1,25 @@
-// The report of `decision answer` (plan 18, #2256; reject, #2257): what the command reports for each
-// decision it acted on, and the one text line each prints. Beside the command file, so that file stays
-// within the line budget. Pure: it reads nothing and writes nothing.
+// The report of `decision answer` (plan 18, #2256; reject, #2257; hold and question, #2258): what the command
+// reports for each decision it acted on, and the one text line each prints. Beside the command file, so that file stays
+// within the line budget. Pure: it reads nothing and writes nothing. Every report names each label the command
+// adds or removes, in text and in --json: the decision's own (decision:paused, lifted by a close), and for a
+// reject the labels its direct dependents get.
 
 /** How a decision closes: completed on its approved or chosen outcome, or not planned when the owner rejected it. */
 export type ClosedAs = "completed" | "not planned";
 
+/** The labels a close changes: the decision's removed labels, and the labels each dependent sent to triage gets. */
+interface CloseLabels {
+  /** Removed from the decision: decision:paused, when the close lifts a paused decision's pause. */
+  readonly remove: readonly string[];
+  /** Added to each direct dependent a reject sent to triage: needs-triage, or none. */
+  readonly triageAdd: readonly string[];
+  /** Removed from each such dependent: ready-for-agent, or none. */
+  readonly triageRemove: readonly string[];
+}
+
 /** What the command reports for one decision it acted on. A refusal names what is wrong and closes nothing. */
 export type Reported =
-  | {
+  | ({
       readonly issue: number;
       readonly outcome: "closed";
       readonly closedAs: ClosedAs;
@@ -16,8 +28,8 @@ export type Reported =
       readonly dependents: readonly number[];
       readonly ready: readonly number[];
       readonly triaged: readonly number[];
-    }
-  | {
+    } & CloseLabels)
+  | ({
       readonly issue: number;
       readonly outcome: "would-close";
       readonly closedAs: ClosedAs;
@@ -25,7 +37,7 @@ export type Reported =
       readonly dependents: readonly number[];
       readonly ready: readonly number[];
       readonly triaged: readonly number[];
-    }
+    } & CloseLabels)
   | {
       readonly issue: number;
       readonly outcome: "labelled";
@@ -58,11 +70,36 @@ function headOf(issue: number, closedAs: ClosedAs): string {
   return closedAs === "completed" ? `#${issue}` : `#${issue} as not planned`;
 }
 
-/** The line that names the direct dependents a reject sent to triage; empty when it sent none. */
-function triageOf(triaged: readonly number[]): string {
-  return triaged.length === 0
-    ? ""
-    : `\nSent to triage: ${triaged.map((number) => `#${number}`).join(", ")}.`;
+/** Each label named with its change: added or removed, or would be, in a dry run. */
+function changesOf(
+  add: readonly string[],
+  remove: readonly string[],
+  dry: boolean,
+): string {
+  const added = dry ? "would be added" : "added";
+  const removed = dry ? "would be removed" : "removed";
+  return [
+    ...add.map((label) => `${label} ${added}`),
+    ...remove.map((label) => `${label} ${removed}`),
+  ].join(", ");
+}
+
+/** The labels a close removes from the decision, named in parentheses after its number; empty when it removes none. */
+function removedOf(remove: readonly string[], dry: boolean): string {
+  return remove.length === 0 ? "" : ` (${changesOf([], remove, dry)})`;
+}
+
+/** The line that names the dependents a reject sent to triage and the labels each gets; empty when it sent none. */
+function triageOf(
+  report: CloseLabels & { readonly triaged: readonly number[] },
+  dry: boolean,
+): string {
+  if (report.triaged.length === 0) {
+    return "";
+  }
+  const sent = dry ? "Would send" : "Sent";
+  const numbers = report.triaged.map((number) => `#${number}`).join(", ");
+  return `\n${sent} to triage: ${numbers} (${changesOf(report.triageAdd, report.triageRemove, dry)}).`;
 }
 
 /** The labels a dry run would change, named as the change it would make: nothing is labelled, so no line says it is. */
@@ -85,12 +122,13 @@ export function lineOf(report: Reported): string {
   if (report.outcome === "closed") {
     const where =
       report.commentUrl ?? "already answered, so nothing new was posted.";
-    return `Closed ${headOf(report.issue, report.closedAs)}: ${where}${triageOf(report.triaged)}`;
+    return `Closed ${headOf(report.issue, report.closedAs)}${removedOf(report.remove, false)}: ${where}${triageOf(report, false)}`;
   }
   if (report.outcome === "would-close") {
+    const head = `${headOf(report.issue, report.closedAs)}${removedOf(report.remove, true)}`;
     return report.comment === null
-      ? `Would close ${headOf(report.issue, report.closedAs)}: already answered, so nothing would be posted.${triageOf(report.triaged)}`
-      : `Would close ${headOf(report.issue, report.closedAs)}, posting:\n${report.comment}`;
+      ? `Would close ${head}: already answered, so nothing would be posted.${triageOf(report, true)}`
+      : `Would close ${head}, posting:\n${report.comment}${triageOf(report, true)}`;
   }
   if (report.outcome === "labelled") {
     return report.commentUrl === null

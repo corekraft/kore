@@ -18,7 +18,7 @@ import type { DecisionBrief } from "./brief.js";
 export const TRIAGE_LABEL = "needs-triage";
 
 /** The label that marks an issue ready for a writer; a rejected decision's direct dependent loses it. */
-const READY_LABEL = "ready-for-agent";
+export const READY_LABEL = "ready-for-agent";
 
 /** The line that opens a reject answer's comment, which an answer already on the issue is recognized by. */
 const REJECT_OPENER = "Rejected: the decision closes as not planned.";

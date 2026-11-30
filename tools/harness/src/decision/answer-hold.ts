@@ -80,9 +80,14 @@ function recordedHoldOf(
   return latest;
 }
 
-/** The line a hold reports, saying the decision is a one-way wait and that its pause was lifted when a question had paused it. */
-function holdMessage(issue: number, lifted: boolean): string {
-  const base = `#${issue} is a one-way wait: it will not take its default and waits for the owner's reply.`;
+/**
+ * The line a hold reports: the label it adds, named when it adds one, and that its pause was lifted when a
+ * question had paused it. A hold that adds no label says the decision is a one-way wait already.
+ */
+function holdMessage(issue: number, added: boolean, lifted: boolean): string {
+  const base = added
+    ? `#${issue} gets ${ONE_WAY_WAIT_LABEL}: it is a one-way wait and will not take its default, and it waits for the owner's reply.`
+    : `#${issue} is a one-way wait: it will not take its default and waits for the owner's reply.`;
   return lifted
     ? `${base} Its pause is lifted: decision:paused is removed.`
     : base;
@@ -123,7 +128,7 @@ export function holdOf(input: AnswerInput, at: number): AnswerAction {
     comment,
     add,
     remove,
-    message: holdMessage(input.issue, remove.length > 0),
+    message: holdMessage(input.issue, add.length > 0, remove.length > 0),
   };
 }
 
@@ -144,7 +149,7 @@ export function questionOf(input: AnswerInput): AnswerAction {
     comment: undefined,
     add: [PAUSED_DECISION_LABEL],
     remove: [],
-    message: `#${input.issue} is paused: its default waits until the owner's next reply that is not a question.`,
+    message: `#${input.issue} gets ${PAUSED_DECISION_LABEL}: its default waits until the owner's next reply that is not a question.`,
   };
 }
 
