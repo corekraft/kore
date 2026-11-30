@@ -70,12 +70,8 @@ describe("tierFromFlags", () => {
     );
   });
 
-  it("rejects a guard metric without a tier change", () => {
-    expect(() => tierFromFlags({ guardMetric: TIER_GUARD_METRIC })).toThrow(
-      new IdeaError(
-        "--guard-metric needs --tier-change; add it, or leave the guard flag out.",
-      ),
-    );
+  it("makes no tier of a guard metric without a tier change, which any harness idea may declare (#2406)", () => {
+    expect(tierFromFlags({ guardMetric: TIER_GUARD_METRIC })).toBeUndefined();
   });
 
   it("rejects a field beyond model and effort", () => {

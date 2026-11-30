@@ -359,7 +359,7 @@ than the scan counted, it is `insufficient`. The terminal reading of both is `in
 terminal reads and no raw terminal sends, and the ledger records no terminal read. Merged-change figures, tokens and the other figures are not split. A
 terminal's finish is noticed almost at once and its stall is a blocked or error event, so compare each source
 with its own history. The `terminal` key is not a hypothesis metric until an idea names one. Report version 41
-added `terminal`.
+added `terminal`, and version 42 `evidenceAudit`.
 
 `tierShares` in the JSON form (report version 9) gives, per role, the launches by
 `tierSource`, with launches from before it was recorded as their own `unknown`
@@ -1469,6 +1469,14 @@ guard-metric: rework.sendBacksPerIdea
 cost metric other than tokens per idea falling, a guard other than judge
 send-backs, and a `tier-change` field beyond `model` or `effort`.
 
+Any other harness idea may declare a `guard-metric` too (#2406): a flow report
+metric, other than its hypothesis metric, that must not worsen. `harness
+evaluate` measures it over the same windows and prints its figures after the
+hypothesis metric's in the outcome summary; the hypothesis metric alone decides
+the result. `kb-check` refuses a guard on an idea that is not `kind: harness`,
+one that is not a flow report metric, and one that is the hypothesis metric. An
+idea with no `guard-metric` reads and evaluates as before.
+
 `harness approve` classes a tier idea as reversible only when the declared
 change is a frontmatter edit of `model` or `effort` and send-backs have a
 trailing average to compare against; a change touching anything else is left
@@ -1563,6 +1571,20 @@ verdict that passes with the evidence missing is also an
 `evidence.would-pass-missing` event; a rerun at the same head writes neither
 again. A failed evidence read is an `evidence-unreadable` reason, never an
 error that stops the judge. `pr check` shows the same findings as audit items.
+
+The advisor judges each would-refuse real or false with `harness decision make`
+under the `evidence-verdict` category: the question names the pull request and
+head of one `evidence.would-refuse` event, and the decision starts with `REAL:`
+or `FALSE:`. `ledger poll-github` reads those comments on each decided issue and
+records an `evidence.verdict` event with the pull request, the head and `real` or
+`false`, never the text (#2406). `evidenceAudit` in the flow report's JSON form,
+and one line of its text, gives the would-refuse events in the range,
+`falseRefusals` and `realRefusals` among them, and `unjudged`: a would-refuse is
+paired with the latest verdict on the same pull request and head (an
+abbreviated head matches), and one with no verdict is unjudged, never false.
+`wouldPassMissing` counts the `evidence.would-pass-missing` events in the range.
+They are judge-evidence's primary metric, `evidenceAudit.falseRefusals`, and its
+guard metric, `evidenceAudit.wouldPassMissing`.
 
 ## Guard replay
 
