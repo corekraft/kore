@@ -10,7 +10,6 @@
 import { checkDelivery } from "./guard-role-delivery.js";
 import {
   DELIVERY_ROLES,
-  FLAGGED_ROLES,
   READ_ONLY_ROLES,
   REPORTING_ROLES,
 } from "./guard-roles.js";
@@ -20,17 +19,10 @@ import { readOnly, replNotRead, WRITE_TOOLS } from "./guard-role-writes.js";
 import { type Finding } from "./guard-verdict.js";
 
 const READ_ONLY_ROLE_SET = new Set<string>(READ_ONLY_ROLES);
-const FLAGGED_ROLE_SET = new Set<string>(FLAGGED_ROLES);
 
-/** The role this session is bounded as, or undefined: no role, a role no group names, or a flagged role while factory-roles is off. */
-function boundRole(
-  agentType: unknown,
-  factoryRoles: boolean,
-): string | undefined {
+/** The role this session is bounded as, or undefined: no role, or a role no group names. */
+function boundRole(agentType: unknown): string | undefined {
   if (typeof agentType !== "string") {
-    return undefined;
-  }
-  if (FLAGGED_ROLE_SET.has(agentType) && !factoryRoles) {
     return undefined;
   }
   return DELIVERY_ROLES.has(agentType) || READ_ONLY_ROLE_SET.has(agentType)
@@ -40,8 +32,7 @@ function boundRole(
 
 /**
  * The role bounds for one tool call; null when the session has no bounded role or the call is within it.
- * `cwd` is the directory the call runs in (the root by default); `helpExempt` is gated-help-exempt (#973);
- * `factoryRoles` is factory-roles, without which a flagged role (the live advisor) is not bounded here.
+ * `cwd` is the directory the call runs in (the root by default); `helpExempt` is gated-help-exempt (#973).
  */
 export function checkRole(
   agentType: unknown,
@@ -51,10 +42,9 @@ export function checkRole(
   {
     cwd = root,
     helpExempt = false,
-    factoryRoles = false,
-  }: { cwd?: string; helpExempt?: boolean; factoryRoles?: boolean } = {},
+  }: { cwd?: string; helpExempt?: boolean } = {},
 ): Finding {
-  const role = boundRole(agentType, factoryRoles);
+  const role = boundRole(agentType);
   if (role === undefined) {
     return null;
   }
