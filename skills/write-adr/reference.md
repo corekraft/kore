@@ -23,7 +23,7 @@ are no `Status` or `Date` bullets.
 
 Title `# ADR NNNN: <decision>`, a `Source:` line linking the plan section (with
 its `#anchor`), an optional `Refines:` line, then Context, Decision,
-Consequences. `docs/decisions/0001-kore-typescript-cli.md` is the model.
+Consequences. `docs/domains/cli/decisions/0001-kore-typescript-cli.md` is the model.
 
 ## Classification list
 
