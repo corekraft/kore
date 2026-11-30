@@ -61,8 +61,22 @@ test("reads the listed exemptions from the catalog file", async () => {
   expect(await new FileExemptionSource("/r").listed()).toEqual([entry]);
 });
 
+/** Answers each directory listing the test names; a directory it does not name is missing. */
+function listDirs(listings: Record<string, unknown[]>): void {
+  vi.mocked(readdir).mockImplementation(async (path) => {
+    const entries = listings[path as string];
+    if (entries === undefined) {
+      throw enoent();
+    }
+    return entries as never;
+  });
+}
+
 test("reports an ADR's status from its front matter, and undefined when no ADR has the number", async () => {
-  vi.mocked(readdir).mockResolvedValue(["0066-opa.md", "0067-x.md"] as never);
+  listDirs({
+    "/r/docs/decisions": ["0066-opa.md", "0067-x.md"],
+    "/r/docs/domains": [],
+  });
   files.set(
     "/r/docs/decisions/0066-opa.md",
     "---\nstatus: accepted\nsummary: s\n---\n# ADR\n",
@@ -70,6 +84,45 @@ test("reports an ADR's status from its front matter, and undefined when no ADR h
   const source = new FileExemptionSource("/r");
   expect(await source.adrStatus(66)).toBe("accepted");
   expect(await source.adrStatus(5)).toBeUndefined();
+});
+
+test("finds an ADR in its domain's decisions folder and reads the status from that file, skipping domains with no decisions folder", async () => {
+  listDirs({
+    "/r/docs/decisions": ["0066-opa.md"],
+    "/r/docs/domains": [
+      { name: "mesh-security", isDirectory: () => true },
+      { name: "context-map.md", isDirectory: () => false },
+      { name: "cli", isDirectory: () => true },
+    ],
+    "/r/docs/domains/mesh-security/decisions": [
+      "0025-application-namespace-ambient-enrollment.md",
+    ],
+  });
+  files.set(
+    "/r/docs/domains/mesh-security/decisions/0025-application-namespace-ambient-enrollment.md",
+    "---\nstatus: accepted\nsummary: s\n---\n# ADR\n",
+  );
+  const source = new FileExemptionSource("/r");
+  expect(await source.adrStatus(25)).toBe("accepted");
+  expect(await source.adrStatus(5)).toBeUndefined();
+});
+
+test("a number found in two decisions folders is an error that names both files, never a silent pick", async () => {
+  listDirs({
+    "/r/docs/decisions": ["0025-old.md"],
+    "/r/docs/domains": [{ name: "mesh-security", isDirectory: () => true }],
+    "/r/docs/domains/mesh-security/decisions": [
+      "0025-application-namespace-ambient-enrollment.md",
+    ],
+  });
+  files.set("/r/docs/decisions/0025-old.md", "---\nstatus: proposed\n---\n");
+  files.set(
+    "/r/docs/domains/mesh-security/decisions/0025-application-namespace-ambient-enrollment.md",
+    "---\nstatus: accepted\n---\n",
+  );
+  await expect(new FileExemptionSource("/r").adrStatus(25)).rejects.toThrow(
+    "exemption check: ADR 0025 is in more than one file: /r/docs/decisions/0025-old.md, /r/docs/domains/mesh-security/decisions/0025-application-namespace-ambient-enrollment.md; keep one",
+  );
 });
 
 test("application namespaces are the directories under apps/", async () => {
