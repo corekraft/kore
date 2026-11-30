@@ -55,14 +55,14 @@ function portsFor() {
   const record = vi.fn<VerdictPorts["record"]>(() =>
     Promise.resolve({ ok: true as const }),
   );
-  const ports = {
+  const ports: VerdictPorts = {
     env: {},
-    brief: vi.fn(() => Promise.resolve("")),
+    brief: vi.fn<VerdictPorts["brief"]>(() => Promise.resolve("")),
     comment,
     comments,
     recorded,
     record,
-  } as VerdictPorts;
+  };
   return { ports, comment, comments, recorded, record };
 }
 
