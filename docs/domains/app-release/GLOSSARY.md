@@ -9,10 +9,8 @@ last-verified: 2026-11-29
 The terms this domain defines. A term every domain uses with one meaning is a
 shared term in the [context map](../context-map.md#shared-terms). From it this
 domain uses the app model terms (service, app record), the flag terms (feature
-flag, flag manifest, proof run) and the work graph's merge queue. The release
-file, the half of an app record only the platform writes, is defined in the
-[root glossary](../../../GLOSSARY.md#app-model). A word with another meaning elsewhere is listed as
-a pair under
+flag, flag manifest, proof run) and the work graph's merge queue. A word with
+another meaning elsewhere is listed as a pair under
 [Terms with two meanings](../context-map.md#terms-with-two-meanings). This
 domain reads _candidate_ in Images' sense, an image digest built and signed but
 not yet deployed, and _soak window_ in App flags' sense.
@@ -33,6 +31,13 @@ The signed digest of one component that a service's release file names. When
 present, the **Delivery ApplicationSet** deploys it in place of the
 **Template digest**.
 _Avoid_: Image tag, lock digest
+
+**Release file**:
+The half of an app record that says what runs: the signed digest of each
+component and the on or off state of each flag. Only the platform writes it.
+The other half, the spec file, is defined in the
+[root glossary](../../../GLOSSARY.md#app-model).
+_Avoid_: Lock, deploy file
 
 **Delivery pass**:
 One run of the platform's delivery step for one app: poll its repository for a
