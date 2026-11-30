@@ -29,8 +29,22 @@ const DECISION: IssueInput = {
   blockedBy: [],
 };
 const ACTION: AnswerAction = { outcome: "none", reason: "no owner reply" };
-// Only the recommendation is read from it here, so the rest of the brief is left out.
-const BRIEF = { recommendation: "A: Postgres" } as DecisionBrief;
+const BRIEF: DecisionBrief = {
+  question: "Which store does the ledger use?",
+  category: "product-scope",
+  options: ["A: Postgres", "B: SQLite"],
+  evidence: ["#2200"],
+  recommendation: "A: Postgres",
+  tests: {
+    flagOrNoChange: true,
+    revertable: true,
+    noExternalEffect: true,
+    destroysNothing: true,
+  },
+  reversibility: "a migration can move back to SQLite",
+  unblocks: [13],
+  default: { kind: "none" },
+};
 
 function context() {
   const runner = { run: vi.fn() };
