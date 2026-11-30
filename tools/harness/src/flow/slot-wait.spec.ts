@@ -1,6 +1,21 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { LedgerEvent } from "../ledger/index.js";
+import { minOf } from "./fold.js";
 import { slotWaits } from "./slot-wait.js";
+
+// A plain counting stub for the event time, not a spy, so a case can count the stamps read.
+// An event's stamp is its time in milliseconds.
+const clock = vi.hoisted(() => ({ calls: 0 }));
+vi.mock("./github-waits.js", () => ({
+  time: (e: { occurredAt: string }) => {
+    clock.calls += 1;
+    return Number(e.occurredAt);
+  },
+}));
+
+beforeEach(() => {
+  clock.calls = 0;
+});
 
 /** The as-of time in milliseconds; every span that is still open runs to it. */
 const ASOF = new Date(900_000);
@@ -16,8 +31,8 @@ function ready(
     id,
     source: "github",
     kind: "issue.ready",
-    occurredAt: new Date(ms).toISOString(),
-    recordedAt: new Date(ms).toISOString(),
+    occurredAt: String(ms),
+    recordedAt: String(ms),
     number,
   };
 }
@@ -33,13 +48,45 @@ function launch(
     id: `session.launch:${agent}:${ms}`,
     source: "terminal",
     kind: "session.launch",
-    occurredAt: new Date(ms).toISOString(),
-    recordedAt: new Date(ms).toISOString(),
+    occurredAt: String(ms),
+    recordedAt: String(ms),
     agent,
     role: "writer",
     ...(idea === undefined ? {} : { idea }),
   };
 }
+
+// The real fold is spread-free; this double folds the same way, so the site's result is what it passes in.
+const fold = vi.hoisted(() => ({
+  least: (values: Iterable<number>) => {
+    let m = Infinity;
+    for (const v of values) {
+      m = Math.min(m, v);
+    }
+    return m;
+  },
+}));
+vi.mock("./fold.js", () => ({ minOf: vi.fn(fold.least) }));
+
+describe("slotWaits: the first spawn through minOf, each stamp read once", () => {
+  it("takes a readiness's first spawn through minOf, never spreading the spawns, and ends the span where minOf says", () => {
+    vi.mocked(minOf).mockReturnValueOnce(400_000);
+    const waits = slotWaits(
+      [ready(100_000), launch(500_000, "#7"), launch(300_000, "#7")],
+      ASOF,
+    );
+    expect(minOf).toHaveBeenCalledWith([500_000, 300_000]);
+    expect(waits.resolved).toEqual([[100_000, 400_000]]);
+  });
+
+  it("reads each event's stamp once", () => {
+    slotWaits(
+      [ready(100_000), launch(300_000, "#7"), launch(500_000, "#8")],
+      ASOF,
+    );
+    expect(clock.calls).toBe(3);
+  });
+});
 
 describe("slotWaits: resolved and open spans (plan 18, step 1a)", () => {
   it("returns one resolved span from the readiness to the first spawn for the issue", () => {

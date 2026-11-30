@@ -1,6 +1,20 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { LedgerEvent } from "../ledger/index.js";
 import { proofActivationWaits, type ProofStart } from "./proof-activation.js";
+
+// A plain counting stub for the event time, not a spy: a spy records each call, and the large
+// case reads 30k stamps. An event's stamp is its time in milliseconds.
+const clock = vi.hoisted(() => ({ calls: 0 }));
+vi.mock("./github-waits.js", () => ({
+  time: (e: { occurredAt: string }) => {
+    clock.calls += 1;
+    return Number(e.occurredAt);
+  },
+}));
+
+beforeEach(() => {
+  clock.calls = 0;
+});
 
 /** The window is [0, 1000000) milliseconds; the as-of time is 900000. */
 const WINDOW: [number, number] = [0, 1_000_000];
@@ -24,12 +38,32 @@ function activation(ms: number, environment: string, flag = FLAG): LedgerEvent {
     id: `flag.activated:${flag}@${environment}:${ms}`,
     source: "claude",
     kind: "flag.activated",
-    occurredAt: new Date(ms).toISOString(),
-    recordedAt: new Date(ms).toISOString(),
+    occurredAt: String(ms),
+    recordedAt: String(ms),
     idea: "12",
     label: `${flag}@${environment}`,
   };
 }
+
+describe("proofActivationWaits over 30k marks on one label", () => {
+  // Copying a label's marks on each append is quadratic: 30k appends take about 5 s, so this
+  // fails at its 2000 ms timeout there, and takes milliseconds appending in place.
+  it("ends the proof's span at the first of 30k activations on its label, reading each stamp once and without copying the label's marks", () => {
+    const events = Array<LedgerEvent>(30_000).fill(
+      activation(200_000, "local"),
+    );
+    const waits = proofActivationWaits(
+      [proof(100_000, "local")],
+      events,
+      WINDOW,
+      ASOF,
+    );
+    expect(waits.environments).toEqual([
+      { environment: "local", resolved: [[100_000, 200_000]], open: [] },
+    ]);
+    expect(clock.calls).toBe(30_000);
+  }, 2000);
+});
 
 describe("proofActivationWaits: resolved and open spans (plan 18)", () => {
   it("returns one resolved span from the proof to the activation in the same environment", () => {

@@ -1,5 +1,6 @@
 // The proof-to-activation wait (plan 18, step 1): the spans from a recorded live outcome or a clearance for an environment to flag.activated for that flag there. Local and kore-vps are reported apart. Pure: the proofs, the events, the window and the as-of time come in; nothing is read from the ledger, the idea records or the clock. An activation is read by its label `<flag>@<environment>`, since flag.activated carries no environment field (the ruling on #2164).
 import type { LedgerEvent } from "../ledger/index.js";
+import { time } from "./github-waits.js";
 import type { Span } from "./intervals.js";
 
 /**
@@ -48,8 +49,14 @@ function marksByLabel(
   events: LedgerEvent[],
 ): Map<string, Mark[]> {
   const marks = new Map<string, Mark[]>();
-  const add = (label: string, mark: Mark) =>
-    marks.set(label, [...(marks.get(label) ?? []), mark]);
+  const add = (label: string, mark: Mark) => {
+    const list = marks.get(label);
+    if (list) {
+      list.push(mark);
+    } else {
+      marks.set(label, [mark]);
+    }
+  };
   for (const proof of proofs) {
     add(labelOf(proof.flag, proof.environment), {
       at: proof.at.getTime(),
@@ -58,7 +65,7 @@ function marksByLabel(
   }
   for (const event of events) {
     if (event.kind === "flag.activated" && event.label !== undefined) {
-      add(event.label, { at: Date.parse(event.occurredAt), starts: false });
+      add(event.label, { at: time(event), starts: false });
     }
   }
   return marks;
@@ -113,8 +120,12 @@ function environmentWaits(
   const open: Span[] = [];
   for (const label of labels) {
     const waits = spansOf(marks.get(label) ?? [], window, clipEnd);
-    resolved.push(...waits.resolved);
-    open.push(...waits.open);
+    for (const span of waits.resolved) {
+      resolved.push(span);
+    }
+    for (const span of waits.open) {
+      open.push(span);
+    }
   }
   const byStart = (a: Span, b: Span) => a[0] - b[0] || a[1] - b[1];
   return {

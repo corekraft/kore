@@ -1,10 +1,32 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { maxOf, minOf } from "./fold.js";
 import { clipMs } from "./scope.js";
 import { widen, wipOf } from "./wip.js";
 import { Tally, type StageTotals } from "./tally.js";
 
 vi.mock("./scope.js");
 vi.mock("./wip.js");
+// The real fold is spread-free; this double folds the same way, so the site's result is what it passes in.
+const fold = vi.hoisted(() => ({
+  least: (values: Iterable<number>) => {
+    let m = Infinity;
+    for (const v of values) {
+      m = Math.min(m, v);
+    }
+    return m;
+  },
+  greatest: (values: Iterable<number>) => {
+    let m = -Infinity;
+    for (const v of values) {
+      m = Math.max(m, v);
+    }
+    return m;
+  },
+}));
+vi.mock("./fold.js", () => ({
+  minOf: vi.fn(fold.least),
+  maxOf: vi.fn(fold.greatest),
+}));
 
 const NO_WIP = { peak: 0, average: 0 };
 
@@ -74,6 +96,21 @@ describe("Tally.endIdea and range", () => {
     tally.present("judge", 5, 40);
     tally.endIdea();
     expect(tally.range()).toEqual([5, 100]);
+  });
+
+  it("takes the earliest start and latest end of the open intervals through minOf and maxOf, and reports what they return", () => {
+    const tally = new Tally([-Infinity, 100]);
+    tally.beginIdea();
+    vi.mocked(widen).mockReturnValueOnce([20, 30]);
+    tally.present("write", 20, 30);
+    tally.endIdea();
+    tally.beginIdea();
+    vi.mocked(widen).mockReturnValueOnce([5, 40]);
+    tally.present("write", 5, 40);
+    tally.endIdea();
+    expect(tally.range()).toEqual([5, 100]);
+    expect(minOf).toHaveBeenCalledWith([20, 5]);
+    expect(maxOf).toHaveBeenCalledWith([30, 40]);
   });
 
   it("hands each stage's open intervals and the range to wipOf", () => {
