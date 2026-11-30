@@ -8,7 +8,7 @@ import {
   type OwnerComment,
 } from "./default-rule.js";
 import { briefDigest, parseVerdict, type Verdict } from "./markers.js";
-import { checkRoute, type RouteDecision } from "./two-way-check.js";
+import { decisionRoute, type GatedRoute } from "./two-way-route.js";
 
 vi.mock("../ledger/index.js", () => ({
   classifyDecisionReply: vi.fn(),
@@ -18,8 +18,8 @@ vi.mock("./markers.js", async (importOriginal) => ({
   parseVerdict: vi.fn(),
   briefDigest: vi.fn(),
 }));
-vi.mock("./two-way-check.js", () => ({
-  checkRoute: vi.fn(),
+vi.mock("./two-way-route.js", () => ({
+  decisionRoute: vi.fn(),
 }));
 
 const ISSUE = 2263;
@@ -80,12 +80,14 @@ function input(overrides: Partial<DefaultInput> = {}): DefaultInput {
     reserved: ["product-scope", "architecture"],
     verdicts: [],
     author: AUTHOR,
+    twoWayOn: true,
     ...overrides,
   };
 }
 
-const PASS: RouteDecision = {
+const PASS: GatedRoute = {
   route: "two-way",
+  audited: "two-way",
   reasons: [
     "all four tests pass, the matcher names no reserved category but product scope or architecture, and both challengers say two-way",
   ],
@@ -112,7 +114,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(briefDigest).mockReturnValue(CURRENT);
   vi.mocked(classifyDecisionReply).mockReturnValue(undefined);
-  vi.mocked(checkRoute).mockReturnValue(PASS);
+  vi.mocked(decisionRoute).mockReturnValue(PASS);
   vi.mocked(parseVerdict).mockReturnValue(undefined);
 });
 
@@ -127,7 +129,7 @@ describe("a decision that is not yet due", () => {
     const outcome = decideDefault(input({ now: "2026-11-29T12:00:00.000Z" }));
 
     expect(outcome.outcome).toBe("wait");
-    expect(checkRoute).not.toHaveBeenCalled();
+    expect(decisionRoute).not.toHaveBeenCalled();
   });
 
   it("waits while the default date is ahead, even when the period has passed", () => {
@@ -140,7 +142,7 @@ describe("a decision that is not yet due", () => {
     );
 
     expect(outcome.outcome).toBe("wait");
-    expect(checkRoute).not.toHaveBeenCalled();
+    expect(decisionRoute).not.toHaveBeenCalled();
   });
 
   it("is not due at the instant the period ends, since it must be past", () => {
@@ -169,7 +171,7 @@ describe("silence broken by the owner", () => {
     const outcome = decideDefault(input({ comments: [comment("reply")] }));
 
     expect(outcome.outcome).toBe("wait");
-    expect(checkRoute).not.toHaveBeenCalled();
+    expect(decisionRoute).not.toHaveBeenCalled();
   });
 
   it("reads each comment with its own body, issue and time, as the classifier takes them", () => {
@@ -215,7 +217,7 @@ describe("silence broken by the owner", () => {
     const outcome = decideDefault(input({ paused: true }));
 
     expect(outcome.outcome).toBe("wait");
-    expect(checkRoute).not.toHaveBeenCalled();
+    expect(decisionRoute).not.toHaveBeenCalled();
   });
 });
 
@@ -251,8 +253,9 @@ describe("a due and silent decision whose brief cannot take a default", () => {
 
 describe("a due and silent decision that fails the re-check", () => {
   it("is one-way with the route check's own reasons when it says one-way", () => {
-    vi.mocked(checkRoute).mockReturnValue({
+    vi.mocked(decisionRoute).mockReturnValue({
       route: "one-way",
+      audited: "one-way",
       reasons: ["the matcher names destruction, which is reserved"],
     });
 
@@ -266,8 +269,9 @@ describe("a due and silent decision that fails the re-check", () => {
 
   it("is one-way, and says so, when the brief changed since its verdict", () => {
     vi.mocked(parseVerdict).mockReturnValue(readVerdict(OLD));
-    vi.mocked(checkRoute).mockReturnValue({
+    vi.mocked(decisionRoute).mockReturnValue({
       route: "one-way",
+      audited: "one-way",
       reasons: ["no in-product challenger says two-way"],
     });
 
@@ -284,9 +288,28 @@ describe("a due and silent decision that fails the re-check", () => {
 
     decideDefault(input({ verdicts: ["current verdict", "stale verdict"] }));
 
-    expect(checkRoute).toHaveBeenCalledWith(
+    expect(decisionRoute).toHaveBeenCalledWith(
       expect.objectContaining({ verdicts: ["current verdict"] }),
+      true,
     );
+  });
+});
+
+describe("a due and silent two-way decision while the two-way check is off", () => {
+  it("is one-way, with the reason the flag gives, since the route is asked with the flag off", () => {
+    vi.mocked(decisionRoute).mockReturnValue({
+      route: "one-way",
+      audited: "two-way",
+      reasons: ["decision-two-way-check is off"],
+    });
+
+    const outcome = decideDefault(input({ twoWayOn: false }));
+
+    expect(decisionRoute).toHaveBeenCalledWith(expect.anything(), false);
+    expect(outcome).toEqual({
+      outcome: "one-way",
+      reasons: ["decision-two-way-check is off"],
+    });
   });
 });
 
@@ -302,13 +325,14 @@ describe("a due and silent decision that passes the re-check", () => {
   it("re-checks against the current matcher, reserved list and author", () => {
     decideDefault(input({ matched: undefined, reserved: ["product-scope"] }));
 
-    expect(checkRoute).toHaveBeenCalledWith(
+    expect(decisionRoute).toHaveBeenCalledWith(
       expect.objectContaining({
         issue: ISSUE,
         matched: undefined,
         reserved: ["product-scope"],
         author: AUTHOR,
       }),
+      true,
     );
   });
 });

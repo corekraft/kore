@@ -103,6 +103,8 @@ describe("the committed inventory", () => {
       "flag-activation",
       // New in plan 18 (#2228, Flow limits): a report rule in audit until a person activates it.
       "flow-limits",
+      // New in plan 18 Step 3 (#2200, #2455): a report rule in audit until a person activates it.
+      "graph-check-whole",
       "idea-issue-body",
       "idea-issue-close",
       "idea-outcome",
