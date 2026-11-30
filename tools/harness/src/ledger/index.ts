@@ -1,11 +1,13 @@
 export { pollGithub, type GithubPollResult } from "./github-poll.js";
 export { APPROVED_MARKER, REFUSED_MARKER } from "./github-owner-actions.js";
 export { decisionOverturnEvents } from "./github-decision-overturns.js";
+export { DEFAULT_DECISION, overturnEvents } from "./github-overturns.js";
 export { pollSignals } from "./github-signals.js";
 export { pollBudget, type PollBudget } from "./github-gh.js";
 export {
   json as ghJson,
   list as ghList,
+  pages as ghPages,
   pagesUpTo as ghPagesUpTo,
 } from "./github-gh.js";
 export { BudgetSpent, underReserve } from "./github-rate.js";

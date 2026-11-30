@@ -3,6 +3,7 @@ import {
   STARTING_POSITION,
   ladderReport,
   twoWayDoorShare,
+  type DefaultShare,
   type FirstLive,
   type LadderCapability,
   type LadderReport,
@@ -16,6 +17,10 @@ import { ladderHelp } from "./flow-ladder-help.js";
 import { readLadder } from "./flow-ladder-facts.js";
 import { REVERTS_FROM, readTwoWayDoors } from "./flow-ladder-two-way.js";
 import { twoWayLines } from "./flow-ladder-two-way-print.js";
+import {
+  defaultShareLines,
+  readDefaultShare,
+} from "./flow-ladder-default-share.js";
 
 /** One capability as printed: the rung it reaches now, and whether its status matches it. */
 interface PrintedCapability {
@@ -51,6 +56,8 @@ interface Printed {
   firstLive: FirstLive;
   /** The share of merged changes that declared a two-way door, by week of merge; declared from each PR body, never a checker's verdict. */
   twoWayDoors: TwoWayDoorShare;
+  /** The share of decisions closed by default, by week of the default, with the reverted and the audit would-defaults counted apart (#2189). */
+  defaultShare: DefaultShare;
   /** What the counts do not measure. Always stated, so a zero is never read as none happened. */
   notMeasured: string[];
   /** Ledger lines that were not valid events and were left out. */
@@ -60,6 +67,7 @@ interface Printed {
 const NOT_MEASURED = [
   "falls from a flag turned off: the ledger has no flag-off event, so a flag turned off by hand is not counted as a fall",
   `reverts that landed before ${REVERTS_FROM}: main's commits are read from then, so a revert of a two-way door before it is not counted`,
+  "superseding decisions: a default that a later decision supersedes is not counted as reverted, since the supersedes link is not read until #2777",
 ];
 
 const capabilityOf = (capability: LadderCapability): PrintedCapability => ({
@@ -83,7 +91,7 @@ function printedOf(
   asOf: Date,
   findings: readonly Finding[],
   skippedLines: number,
-  twoWayDoors: TwoWayDoorShare,
+  shares: { twoWayDoors: TwoWayDoorShare; defaultShare: DefaultShare },
 ): Printed {
   const capabilities = report.capabilities.map(capabilityOf);
   return {
@@ -105,7 +113,8 @@ function printedOf(
       })),
     ],
     firstLive: report.firstLive,
-    twoWayDoors,
+    twoWayDoors: shares.twoWayDoors,
+    defaultShare: shares.defaultShare,
     notMeasured: NOT_MEASURED,
     skippedLines,
   };
@@ -152,6 +161,7 @@ function text(printed: Printed): string {
       ? ["Weeks: no rung moved after the starting position"]
       : ["Weeks:", ...climbs.weeks.map(weekLine)]),
     ...twoWayLines(printed.twoWayDoors),
+    ...defaultShareLines(printed.defaultShare),
     ...(printed.mismatches.length === 0
       ? ["Mismatches: none"]
       : [
@@ -184,7 +194,7 @@ function text(printed: Printed): string {
 export const ladder: Command = {
   help: ladderHelp,
   summary:
-    "print each capability's rung, its climbs and falls per week overall and per product, the declared two-way door share by week, and the mismatches and problems; writes nothing",
+    "print each capability's rung, its climbs and falls per week overall and per product, the declared two-way door share and the default share by week, and the mismatches and problems; writes nothing",
   options: {
     ledger: "string",
     "chart-lock": "string",
@@ -220,13 +230,14 @@ export const ladder: Command = {
       return fail(two.error, 1);
     }
     const twoWayDoors = twoWayDoorShare(two.changes, two.commits, REVERTS_FROM);
-    const printed = printedOf(
-      report,
-      asOf,
-      read.problems,
-      read.skipped,
+    const defaults = await readDefaultShare(context);
+    if ("error" in defaults) {
+      return fail(defaults.error, 1);
+    }
+    const printed = printedOf(report, asOf, read.problems, read.skipped, {
       twoWayDoors,
-    );
+      defaultShare: defaults.share,
+    });
     deps.stdout(json ? `${JSON.stringify(printed)}\n` : text(printed));
     return 0;
   },

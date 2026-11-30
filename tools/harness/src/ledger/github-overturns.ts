@@ -21,7 +21,8 @@ import type { EventInput } from "./schema.js";
  * compared: any session of the role may decide.
  */
 export interface DecisionSender {
-  readonly role: string;
+  /** The role a decision's sender line names. Undefined matches any sender of the command, the main session included. */
+  readonly role?: string;
   readonly command: string;
 }
 
@@ -31,6 +32,14 @@ const ADVISOR_DECISION: DecisionSender = {
   command: "decision make",
 };
 
+/**
+ * The sender line `decision default` posts a default under. No role: a default may come from any session,
+ * or the main session, which names no session at all (decision/default.ts signs it with the spawn environment).
+ */
+export const DEFAULT_DECISION: DecisionSender = {
+  command: "decision default",
+};
+
 const bodyOf = (c: Raw): string =>
   typeof c["body"] === "string" ? c["body"] : "";
 
@@ -38,7 +47,7 @@ const isDecision = (body: string, decision: DecisionSender): boolean => {
   const sender = readSender(body);
   return (
     sender !== undefined &&
-    sender.session?.role === decision.role &&
+    (decision.role === undefined || sender.session?.role === decision.role) &&
     sender.command === decision.command
   );
 };

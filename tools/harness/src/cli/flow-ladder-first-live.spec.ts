@@ -18,6 +18,10 @@ vi.mock("../flow/index.js", () => ({
   STARTING_POSITION: new Date("2026-11-28T23:59:59.999Z"),
 }));
 vi.mock("./flow-ladder-facts.js", () => ({ readLadder: vi.fn() }));
+vi.mock("./flow-ladder-default-share.js", () => ({
+  readDefaultShare: vi.fn(async () => ({ share: { weeks: [] } })),
+  defaultShareLines: vi.fn(() => []),
+}));
 vi.mock("./flow-ladder-two-way.js", () => ({
   readTwoWayDoors: vi.fn(),
   REVERTS_FROM: "2026-11-08",

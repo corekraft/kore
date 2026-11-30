@@ -138,6 +138,14 @@ export {
   type RevertedChange,
 } from "./reverted-changes.js";
 export {
+  defaultShare,
+  type ClosedDecision,
+  type DefaultEvent,
+  type DefaultShare,
+  type DefaultShareInput,
+  type DefaultWeek,
+} from "./default-share.js";
+export {
   twoWayDoorShare,
   type MergedChange,
   type TwoWayDoorShare,
