@@ -76,7 +76,21 @@ function portsFor() {
   const supersede = vi.fn<BriefPorts["supersede"]>(() =>
     Promise.resolve({ ok: true as const }),
   );
-  const ports: BriefPorts = { env: ENV, file, record, issueLabels, supersede };
+  const filedWithTitle = vi.fn<BriefPorts["filedWithTitle"]>(() =>
+    Promise.resolve({ issues: [] }),
+  );
+  const briefRecorded = vi.fn<BriefPorts["briefRecorded"]>(() =>
+    Promise.resolve(false),
+  );
+  const ports: BriefPorts = {
+    env: ENV,
+    file,
+    record,
+    issueLabels,
+    supersede,
+    filedWithTitle,
+    briefRecorded,
+  };
   return { ports, file, record };
 }
 

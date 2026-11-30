@@ -15,7 +15,7 @@ import {
   type MissingField,
 } from "./brief.js";
 import { DecisionError } from "./decision.js";
-import { renderBrief, type Writer } from "./markers.js";
+import { briefDigest, renderBrief, type Writer } from "./markers.js";
 import {
   checkSuperseded,
   recordSupersession,
@@ -38,6 +38,14 @@ export const POST_COMMAND = "decision post brief";
 /** A model name the writer marker and the ledger can carry: the same rule the ledger checks. */
 const MODEL = /^[a-z0-9][a-z0-9._-]{0,99}$/;
 
+/** A brief issue as GitHub holds it: its number, URL, title and body. */
+export interface FiledBrief {
+  readonly number: number;
+  readonly url: string;
+  readonly title: string;
+  readonly body: string;
+}
+
 export interface BriefPorts extends SupersessionPorts {
   /** The spawn environment the sender line and the model are read from. */
   readonly env: Readonly<Record<string, string | undefined>>;
@@ -55,6 +63,15 @@ export interface BriefPorts extends SupersessionPorts {
     session: string;
     writerModel: string;
   }) => Promise<{ ok: true } | { ok: false; message: string }>;
+  /**
+   * The shape:decision issues GitHub holds whose title contains this one, in any state, with their bodies. A rerun
+   * of a brief with --supersedes finds the same brief among them; an error names the fix (#2777).
+   */
+  readonly filedWithTitle: (
+    title: string,
+  ) => Promise<{ issues: readonly FiledBrief[] } | { error: string }>;
+  /** Whether the ledger holds decision.brief-posted for this issue, so a rerun records it only when a run left it out. */
+  readonly briefRecorded: (number: number) => Promise<boolean>;
 }
 
 /** What a brief names beside its body: the earlier decision it supersedes, when it names one (#2777). */
@@ -130,7 +147,8 @@ function titleOf(brief: DecisionBrief): string {
  * session cannot be named, its model is missing or not a model name, the body carries guardrail
  * approval syntax, or the decision it supersedes is not a shape:decision issue. When the issue is filed
  * but its event is not recorded, the refusal gives its URL and says not to file it again. With a
- * supersedes, decision.superseded is recorded after decision.brief-posted (#2777).
+ * supersedes, decision.superseded is recorded after decision.brief-posted, and a rerun of the same brief
+ * finds it already filed and records only the events that are missing (#2777).
  */
 export async function postBrief(
   ports: BriefPorts,
@@ -152,11 +170,59 @@ export async function postBrief(
   }
   const text = withoutSender(body.replace(/\r\n/g, "\n")).trim();
   const title = titleOf(brief);
-  const filed = await ports.file({
+  const rendered = renderBrief(sender, writer, text);
+  // A rerun that names a supersedes may find its brief already filed: it then files nothing, and records only
+  // the events a failed run left out (#2777).
+  const resumed =
+    supersedes === undefined
+      ? undefined
+      : await filedAlready(ports, title, rendered);
+  const filed =
+    resumed ??
+    (await ports.file({ title, body: rendered, label: BRIEF_LABEL }));
+  if (resumed === undefined || !(await ports.briefRecorded(filed.number))) {
+    await recordBrief(ports, filed, brief, writer);
+  }
+  if (supersedes !== undefined) {
+    await recordSupersession(ports, filed, supersedes);
+  }
+  return {
+    number: filed.number,
+    url: filed.url,
+    category: brief.category,
     title,
-    body: renderBrief(sender, writer, text),
-    label: BRIEF_LABEL,
-  });
+  };
+}
+
+/**
+ * The brief already filed under this title with this body, when GitHub holds one. A body is matched by its digest,
+ * so a changed brief is a new brief and is filed as usual. Refused, with the fix, when GitHub cannot list them.
+ */
+async function filedAlready(
+  ports: BriefPorts,
+  title: string,
+  rendered: string,
+): Promise<{ number: number; url: string } | undefined> {
+  const listed = await ports.filedWithTitle(title);
+  if ("error" in listed) {
+    throw new DecisionError(listed.error);
+  }
+  const digest = briefDigest(rendered);
+  const match = listed.issues.find(
+    (issue) => issue.title === title && briefDigest(issue.body) === digest,
+  );
+  return match === undefined
+    ? undefined
+    : { number: match.number, url: match.url };
+}
+
+/** Records decision.brief-posted for a filed brief; refused with its URL when the ledger refuses it. */
+async function recordBrief(
+  ports: BriefPorts,
+  filed: { number: number; url: string },
+  brief: DecisionBrief,
+  writer: Writer,
+): Promise<void> {
   const recorded = await ports.record({
     number: filed.number,
     label: brief.category,
@@ -169,13 +235,4 @@ export async function postBrief(
       `The brief was filed at ${filed.url}, but its event was not recorded: ${recorded.message} Do not file it again.`,
     );
   }
-  if (supersedes !== undefined) {
-    await recordSupersession(ports, filed, supersedes);
-  }
-  return {
-    number: filed.number,
-    url: filed.url,
-    category: brief.category,
-    title,
-  };
 }

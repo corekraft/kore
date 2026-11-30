@@ -61,7 +61,7 @@ describe("recordSupersession: decision.superseded is recorded for the filed brie
     expect(supersede).toHaveBeenCalledWith({ number: 2600, supersedes: 2189 });
   });
 
-  it("refuses an unrecorded supersession with the brief's URL, the reason, and not to file the brief again", async () => {
+  it("refuses an unrecorded supersession with the brief's URL, the reason, and the rerun that records only decision.superseded", async () => {
     const supersede = vi.fn(() =>
       Promise.resolve({ ok: false as const, message: "the ledger is full." }),
     );
@@ -70,7 +70,7 @@ describe("recordSupersession: decision.superseded is recorded for the filed brie
       recordSupersession({ supersede }, FILED, 2189),
     ).rejects.toThrow(
       new RegExp(
-        `${FILED.url}[\\s\\S]*decision\\.superseded was not recorded[\\s\\S]*the ledger is full[\\s\\S]*Do not file it again`,
+        `${FILED.url}[\\s\\S]*decision\\.superseded was not recorded[\\s\\S]*the ledger is full[\\s\\S]*rerun the same command with --supersedes 2189 and the same brief[\\s\\S]*records only decision\\.superseded`,
       ),
     );
   });

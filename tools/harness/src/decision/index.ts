@@ -71,6 +71,7 @@ export {
   postBrief,
   type BriefOptions,
   type BriefPorts,
+  type FiledBrief,
   type PostedBrief,
 } from "./post-brief.js";
 export {

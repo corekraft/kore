@@ -6,6 +6,7 @@ import {
   DecisionError,
   type BriefOptions,
   type BriefPorts,
+  type FiledBrief,
 } from "../decision/index.js";
 import type { CommandContext } from "../runtime/index.js";
 import type { Opened } from "./ledger-commands.js";
@@ -25,6 +26,7 @@ export function briefPorts(
   const result: BriefPorts = {
     env: deps.env,
     ...supersessionPorts(context, root, ledger),
+    ...resumePorts(context, root, ledger),
     async file({ title, body, label }) {
       // The body goes in on stdin, so a long brief never reaches the argument list.
       const done = await deps.runner.run(
@@ -113,6 +115,86 @@ export function supersessionPorts(
         : { ok: false, message: written.message };
     },
   };
+}
+
+/**
+ * The ports a rerun of a brief with --supersedes reads to find the brief already filed (#2777): the brief issues
+ * GitHub holds under the title, through gh, and whether the ledger holds decision.brief-posted for an issue.
+ */
+export function resumePorts(
+  context: CommandContext,
+  root: string,
+  ledger: Ledger,
+): Pick<BriefPorts, "filedWithTitle" | "briefRecorded"> {
+  const { deps } = context;
+  return {
+    async filedWithTitle(title) {
+      // The title is one quoted phrase in GitHub's search; a double quote is dropped, and the match is exact.
+      const done = await deps.runner.run(
+        "gh",
+        [
+          "issue",
+          "list",
+          "--label",
+          BRIEF_LABEL,
+          "--state",
+          "all",
+          "--search",
+          `in:title "${title.replace(/"/g, "")}"`,
+          "--limit",
+          "100",
+          "--json",
+          "number,url,title,body",
+        ],
+        { cwd: root },
+      );
+      if (done.code !== 0) {
+        return {
+          error: `gh issue list failed: ${done.stderr.trim()}. Check \`gh auth status\`, then rerun the same command; nothing is filed.`,
+        };
+      }
+      const issues = issuesOf(done.stdout);
+      return issues === undefined
+        ? {
+            error:
+              "gh issue list printed no issue list, so a brief filed under this title cannot be found. Check GitHub, then rerun the same command; nothing is filed.",
+          }
+        : { issues };
+    },
+    async briefRecorded(number) {
+      const { events } = await ledger.list({ kind: "decision.brief-posted" });
+      return events.some((event) => event.number === number);
+    },
+  };
+}
+
+/** The issues of a `gh issue list --json number,url,title,body` reply, or undefined when any entry is not one. */
+function issuesOf(stdout: string): FiledBrief[] | undefined {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(stdout);
+  } catch {
+    return undefined;
+  }
+  if (!Array.isArray(parsed) || !parsed.every(isFiledIssue)) {
+    return undefined;
+  }
+  return parsed;
+}
+
+function isFiledIssue(value: unknown): value is FiledBrief {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "number" in value &&
+    typeof value.number === "number" &&
+    "url" in value &&
+    typeof value.url === "string" &&
+    "title" in value &&
+    typeof value.title === "string" &&
+    "body" in value &&
+    typeof value.body === "string"
+  );
 }
 
 /** The label names of a `gh issue view --json labels` reply, or undefined when it names none. */

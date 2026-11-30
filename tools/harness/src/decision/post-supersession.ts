@@ -41,7 +41,8 @@ export async function checkSuperseded(
 
 /**
  * Records decision.superseded for the filed brief. Refused, with its URL and the reason, when the event is not
- * recorded: the brief stands, so it is not filed again.
+ * recorded. The refusal names the rerun that records it: the same brief with the same --supersedes finds the
+ * brief already filed and records only the missing event, so the brief is never filed twice (#2777).
  */
 export async function recordSupersession(
   ports: Pick<SupersessionPorts, "supersede">,
@@ -54,7 +55,7 @@ export async function recordSupersession(
   });
   if (!superseded.ok) {
     throw new DecisionError(
-      `The brief was filed at ${filed.url}, and decision.brief-posted was recorded, but decision.superseded was not recorded: ${superseded.message} Do not file it again; the supersession of #${supersedes} is not on record until its event is, so fix the ledger error named above.`,
+      `The brief was filed at ${filed.url}, and decision.brief-posted was recorded, but decision.superseded was not recorded: ${superseded.message} Fix the ledger error named above, then rerun the same command with --supersedes ${supersedes} and the same brief: it finds the brief already filed and records only decision.superseded, so do not file the brief by hand.`,
     );
   }
 }

@@ -14,7 +14,7 @@ export const postHelp: CommandHelp = {
     "outside-product":
       "For the verdict operand: the challenger was outside the product, so it tested the brief from the context map alone. Recorded on the verdict and the ledger event. Absent means false.",
     supersedes:
-      "For the brief operand: the number of the earlier decision this brief replaces, such as 2189. That issue must be labelled shape:decision and GitHub must be able to read it, or nothing is filed. Once the brief is filed, decision.superseded is recorded with both issue numbers, so a default on the earlier decision counts as reverted in flow ladder (#2777). Refused for the verdict and reading operands, and absent means the brief supersedes none.",
+      "For the brief operand: the number of the earlier decision this brief replaces, such as 2189. That issue must be labelled shape:decision and GitHub must be able to read it, or nothing is filed. Once the brief is filed, decision.superseded is recorded with both issue numbers, so a default on the earlier decision counts as reverted in flow ladder (#2777). If decision.superseded is not recorded, rerun the same brief with the same --supersedes: it is found already filed, so only the missing event is recorded and the brief is not filed twice. Refused for the verdict and reading operands, and absent means the brief supersedes none.",
   },
   operand:
     "The kind of post: brief files a decision brief; verdict posts a challenger's verdict on the brief given by --issue; reading posts a reading on the decision given by --issue. Any other operand is refused with the usage line.",
