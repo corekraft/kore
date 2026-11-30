@@ -178,24 +178,24 @@ lacks its label).
 The 16 domains the owner settled. Each has one lane. Capabilities in short come
 from the map; each charter states them in full.
 
-| Slug                | Capabilities, in short                                                                                    |
-| ------------------- | --------------------------------------------------------------------------------------------------------- |
-| images              | Signed, attested candidates; admission by signer at a SHA; vps registry refilled by digest                |
-| app-release         | Candidate to bump PR with no human; checklist merge; automatic revert; reverts before bumps               |
-| app-flags           | Per-app flag state mounted into the pod                                                                   |
-| golden-path         | BFF and static frontend read flags; a signed-in BFF scales                                                |
-| database-change     | Shadow-rehearsed migrations; recorded break-glass; contract only after soak and a fresh backup            |
-| suborgs             | Services per suborg; no data loss on delete; sandbox teardown; declared egress                            |
-| secrets             | OpenBao per suborg; scoped, rotated secrets; values off argv and disk; token rotation reaches its users   |
-| host-node           | Eviction before OOM; windowed k3s upgrades; rehearsal k3s; one port table; host backup target; the window |
-| platform-releases   | Measured memory sizing; one rollback owner per release                                                    |
-| evidence-activation | Outcomes, clearances with provenance, activation windows, flag governance and retirement                  |
-| data-protection     | Daily backup, restore, scratch clone, OpenBao snapshot, ledger copy, restorable proof                     |
-| name-serving        | Gateways and listeners per suborg; served from the record; hostname ownership                             |
-| names-certificates  | Internal zone on the tailnet; ACME DNS-01 and HTTP-01; public records; registration expiry                |
-| signals-alerts      | Disk and volume alerts; the single notify-only alert path and its contract                                |
-| factory             | Spawn with guards; fixed advisor handoff; merge on the principles verdict; writer token limit             |
-| mesh-security       | Ambient enrollment; inbound capture and its bypass trade-offs                                             |
+| Slug                | Capabilities, in short                                                                                             |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| images              | Signed, attested candidates; admission by signer at a SHA; vps registry refilled by digest                         |
+| app-release         | Candidate to bump PR with no human; checklist merge; automatic revert; reverts before bumps                        |
+| app-flags           | Per-app flag state mounted into the pod                                                                            |
+| golden-path         | BFF and static frontend read flags; a signed-in BFF scales                                                         |
+| database-change     | Shadow-rehearsed migrations; recorded break-glass; contract only after soak and a fresh backup                     |
+| suborgs             | Services per suborg; no data loss on delete; sandbox teardown; declared egress                                     |
+| secrets             | OpenBao per suborg; scoped, rotated secrets; values off argv and disk; token rotation reaches its users            |
+| host-node           | Eviction before OOM; windowed k3s upgrades; rehearsal k3s; one port table; host backup target; the window          |
+| platform-releases   | Measured memory sizing; one rollback owner per release                                                             |
+| evidence-activation | Clearances with provenance, what a verification outcome proves, activation windows, flag governance and retirement |
+| data-protection     | Daily backup, restore, scratch clone, OpenBao snapshot, ledger copy, restorable proof                              |
+| name-serving        | Gateways and listeners per suborg; served from the record; hostname ownership                                      |
+| names-certificates  | Internal zone on the tailnet; ACME DNS-01 and HTTP-01; public records; registration expiry                         |
+| signals-alerts      | Disk and volume alerts; the single notify-only alert path and its contract                                         |
+| factory             | Spawn with guards; fixed advisor handoff; merge on the principles verdict; writer token limit                      |
+| mesh-security       | Ambient enrollment; inbound capture and its bypass trade-offs                                                      |
 
 ## Dormant domains
 
@@ -464,7 +464,7 @@ and each charter corrects them.
 | suborg-sandbox      | images, suborgs, secrets, name-serving                                                                                                             |
 | host-maintenance    | host-node, platform-releases                                                                                                                       |
 | rebuild-the-box     | images, host-node, data-protection                                                                                                                 |
-| names-on-vps        | host-node, name-serving, names-certificates                                                                                                        |
+| names-on-vps        | host-node, name-serving, names-certificates, signals-alerts (#2709)                                                                                |
 | app-release         | images (#1565, #1568, #2502), app-flags (#1578), database-change (ADR 0171), portal (#1577), factory (ADR 0187)                                    |
 | app-flags           | golden-path (#2494), app-release (#2495)                                                                                                           |
 | golden-path         | app-flags (#1572, #1573), identity (#1841), telemetry (ADR 0046), data-services (ADR 0024)                                                         |
@@ -472,7 +472,7 @@ and each charter corrects them.
 | suborgs             | secrets (ADR 0167), name-serving (#1634), images (ADR 0181), mesh-security (#1583)                                                                 |
 | secrets             | host-node (ADR 0168)                                                                                                                               |
 | platform-releases   | host-node (ADR 0152), portal (#1541, #2122), catalog-engine (ADR 0150), images (the release image lock), factory (the signer guard's per-job gate) |
-| evidence-activation | app-flags (#1524), signals-alerts (#1530), telemetry (the evidence set)                                                                            |
+| evidence-activation | app-flags (#1571), signals-alerts (#1530), telemetry (the evidence set)                                                                            |
 | data-protection     | host-node (#1668), secrets (#1659), signals-alerts (#1665), data-services (ADR 0155)                                                               |
 | name-serving        | names-certificates (#1634, #1636), host-node (#1628)                                                                                               |
 | names-certificates  | secrets (#1998), signals-alerts (#1622)                                                                                                            |
