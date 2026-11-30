@@ -59,6 +59,7 @@ test("the workflow runs every check the commit and stop hooks run, in order", ()
   ];
   assert.deepEqual(runs, [
     ...setup,
+    ...setup,
     "mise run test-kore",
     ...setup,
     "mise run harness-test",
@@ -96,7 +97,7 @@ test("mise tasks cannot install tools beyond the ones each job installed", () =>
   const jobs = check()
     .split(/^ {2}(?=[\w-]+:\n)/m)
     .filter((job) => job.includes("jdx/mise-action@"));
-  assert.equal(jobs.length, 4);
+  assert.equal(jobs.length, 5);
   for (const job of jobs) {
     assert.match(
       job,
