@@ -54,6 +54,13 @@ describe("askOwner with decision-research-first off", () => {
     expect(signedBody).toHaveBeenCalledWith(ENV, "decision ask", QUESTION_TEXT);
     expect(p.label).toHaveBeenCalledWith(TARGET, "needs-info");
     expect(p.post).toHaveBeenCalledWith(TARGET, "SIGNED QUESTION");
+    expect(p.record).toHaveBeenCalledWith({
+      idea: "0008",
+      label: "credentials",
+      route: "owner",
+      signal: "reserved-category",
+      number: 878,
+    });
     expect(asked.commentUrl).toBe(COMMENT);
   });
 
