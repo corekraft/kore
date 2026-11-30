@@ -5,8 +5,9 @@ import { parseDefinition } from "./agent-definition.js";
 import { displayName } from "./models.js";
 
 const ROOT = join(import.meta.dirname, "../../../..");
+const FACTORY_ADRS = "docs/domains/factory/decisions/";
 const adr = readFileSync(
-  join(ROOT, "docs/decisions/0078-agent-roles-run-as-herdr-panes.md"),
+  join(ROOT, FACTORY_ADRS + "0078-agent-roles-run-as-herdr-panes.md"),
   "utf8",
 );
 
@@ -171,7 +172,7 @@ describe("the judge states which safety patterns merge without the owner", () =>
   );
 
   it("judge links ADR 0099 instead of copying the rule", () => {
-    expect(body("judge")).toMatch(/\(\.\.\/\.\.\/docs\/decisions\/0099-/);
+    expect(body("judge")).toContain(`(../../${FACTORY_ADRS}0099-`);
   });
 });
 
@@ -233,7 +234,7 @@ describe("the advisor definition", () => {
 
   it("never downgrades a reserved question, and links ADR 0120 instead of copying its list", () => {
     expect(body()).toMatch(/escalate/);
-    expect(body()).toMatch(/\(\.\.\/\.\.\/docs\/decisions\/0120-/);
+    expect(body()).toContain(`(../../${FACTORY_ADRS}0120-`);
   });
 });
 
@@ -319,7 +320,7 @@ describe("the judgment definition", () => {
   it("ends with the fenced plan and links ADR 0121 instead of copying its plan form", () => {
     expect(body()).toContain("PLAN-JSON");
     expect(body()).toContain("END-PLAN-JSON");
-    expect(body()).toMatch(/\(\.\.\/\.\.\/docs\/decisions\/0121-/);
+    expect(body()).toContain(`(../../${FACTORY_ADRS}0121-`);
   });
 
   it("refuses to spawn, edit, merge, label, approve, record an outcome, turn a flag on or answer a reserved decision", () => {

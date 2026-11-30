@@ -130,7 +130,7 @@ request, unless it restates a rule cited beside it.
   the ApplicationSet (#1242).
 - **Factory delivery loop** owns the merge tool and the `kore-judge` identity a
   bump merges through
-  ([ADR 0187](../../decisions/0187-a-deterministic-merge-tool-merges-on-the-principles-review-verdict.md)).
+  ([ADR 0187](../factory/decisions/0187-a-deterministic-merge-tool-merges-on-the-principles-review-verdict.md)).
 - **Ship an app from push to flag-on** proves the whole path end to end (#1580
   in local, #1581 on vps).
 
@@ -155,9 +155,9 @@ request, unless it restates a rule cited beside it.
   [ADR 0077](../../decisions/0077-live-proof-gates-activation-not-merge.md#decision)).
 - **A merge goes through the judge's path.** A delivery pull request merges only
   through the judge
-  ([ADR 0109](../../decisions/0109-the-judge-approves-a-pull-request-through-its-own-tool-before-it-merges.md),
+  ([ADR 0109](../factory/decisions/0109-the-judge-approves-a-pull-request-through-its-own-tool-before-it-merges.md),
   and
-  [ADR 0187](../../decisions/0187-a-deterministic-merge-tool-merges-on-the-principles-review-verdict.md)'s
+  [ADR 0187](../factory/decisions/0187-a-deterministic-merge-tool-merges-on-the-principles-review-verdict.md)'s
   merge tool once `factory-merge` is on), never by a raw `gh pr merge`.
 - **Validated before any render.** A release file is schema-checked before
   anything renders or reaches a cluster, and a bad digest is refused, naming the

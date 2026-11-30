@@ -186,7 +186,7 @@ unless it restates a rule cited beside it.
 - **Data protection and recovery** asks for a platform rollout that changes a
   database or OpenBao to be refused unless it is restorable (#1655).
 - **Factory delivery loop** treats the release workflow as developer tooling
-  ([ADR 0105](../../decisions/0105-the-judge-precheck-treats-the-release-workflow-as-developer-tooling.md)).
+  ([ADR 0105](../factory/decisions/0105-the-judge-precheck-treats-the-release-workflow-as-developer-tooling.md)).
   It owns the signer guard, whose per-job gate admits `charts-main` (#1370), and
   the merge path every release pull request takes.
 - **Host maintenance with no hand** needs every release back to Ready after a
