@@ -62,13 +62,24 @@ function tagged() {
   return { budget, runners };
 }
 
-/** One poll over fakes; the ledger answers the decision.made listing with `decisions`. */
-function setup(decisions: LedgerEvent[] = [], budget?: PollBudget) {
+/**
+ * One poll over fakes; the ledger answers the decision.made listing with `decisions` and the
+ * decision.defaulted listing with `defaulted`.
+ */
+function setup(
+  decisions: LedgerEvent[] = [],
+  budget?: PollBudget,
+  defaulted: LedgerEvent[] = [],
+) {
   const runner = fakeRunner();
   const fake = fakeLedger();
+  const listed: Partial<Record<string, LedgerEvent[]>> = {
+    "decision.made": decisions,
+    "decision.defaulted": defaulted,
+  };
   fake.list.mockImplementation((filter) =>
     Promise.resolve({
-      events: filter.kind === "decision.made" ? decisions : [],
+      events: listed[filter.kind ?? ""] ?? [],
       skipped: 0,
     }),
   );
@@ -154,6 +165,53 @@ describe("pollSignals: the owner's reopens of a decision the default closed (#22
     expect(fake.record).toHaveBeenCalledTimes(1);
     expect(fake.record).toHaveBeenCalledWith(reopened);
     expect(result).toEqual({ ok: true, recorded: 1, events: [reopened] });
+  });
+});
+
+describe("pollSignals: the decisions a default closed name their issues (#2265)", () => {
+  it("reads the decision.defaulted events, so a decision the default closed enters the overturns pass", async () => {
+    const CLOSED: LedgerEvent = {
+      schema: 1,
+      id: "defaulted-1",
+      source: "claude",
+      kind: "decision.defaulted",
+      occurredAt: T,
+      recordedAt: T,
+      number: 863,
+      wouldDefault: false,
+    };
+    const { runner, fake, poll } = setup([], undefined, [CLOSED]);
+    vi.mocked(decisionIssues).mockReturnValue([863]);
+
+    await poll();
+
+    expect(fake.list).toHaveBeenCalledWith({ kind: "decision.defaulted" });
+    expect(decisionIssues).toHaveBeenCalledWith([CLOSED]);
+    expect(fromOverturns).toHaveBeenCalledWith(
+      runner,
+      REPO,
+      OWNER,
+      [863],
+      undefined,
+    );
+  });
+
+  it("leaves an audit's would-default out of the overturns pass, since its default closed nothing", async () => {
+    const AUDIT: LedgerEvent = {
+      schema: 1,
+      id: "defaulted-2",
+      source: "claude",
+      kind: "decision.defaulted",
+      occurredAt: T,
+      recordedAt: T,
+      number: 864,
+      wouldDefault: true,
+    };
+    const { poll } = setup([DECISION], undefined, [AUDIT]);
+
+    await poll();
+
+    expect(decisionIssues).toHaveBeenCalledWith([DECISION]);
   });
 });
 
