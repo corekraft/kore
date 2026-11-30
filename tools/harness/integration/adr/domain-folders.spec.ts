@@ -3,7 +3,12 @@
 
 import { describe, expect, it } from "vitest";
 import { run } from "../../src/cli/index.js";
-import { ADR_NEW as NEW, adrFile, fixture } from "../../src/testing/index.js";
+import {
+  ADR_NEW as NEW,
+  FakeRunner,
+  adrFile,
+  fixture,
+} from "../../src/testing/index.js";
 
 const DOMAIN = "docs/domains/identity/decisions/0150-sessions.md";
 const THIRD_LINE =
@@ -79,5 +84,47 @@ describe("harness adr supersede of a domain's ADR", () => {
       "scope: platform",
       "summary: Existing.",
     ]);
+  });
+});
+
+describe("harness adr new --domain", () => {
+  const DOMAIN_NEW =
+    "docs/domains/identity/decisions/0151-harness-tools-are-great.md";
+  const ROOT_NEW = "docs/decisions/0151-harness-tools-are-great.md";
+
+  it("writes into the domain's folder and indexes it there when its charter is on origin/main", async () => {
+    const f = withDomainAdr();
+    expect(await run([...NEW, "--domain", "identity"], f.deps)).toBe(0);
+    expect(f.fs.files.has(DOMAIN_NEW)).toBe(true);
+    expect(f.fs.files.has(ROOT_NEW)).toBe(false);
+    const lines = (f.fs.files.get("docs/index.md") ?? "").split("\n");
+    expect(lines[lines.indexOf(DOMAIN_LINE) + 1]).toBe(
+      "- [`docs/domains/identity/decisions/0151-harness-tools-are-great.md`](domains/identity/decisions/0151-harness-tools-are-great.md) — Tools are great.",
+    );
+  });
+
+  it("writes at the root, and says why, when the charter is not on origin/main", async () => {
+    const f = withDomainAdr();
+    f.deps.runner = new FakeRunner([
+      {
+        match: (command, args) => command === "git" && args[0] === "cat-file",
+        result: { code: 1 },
+      },
+    ]);
+    expect(await run([...NEW, "--domain", "identity"], f.deps)).toBe(0);
+    expect(f.fs.files.has(ROOT_NEW)).toBe(true);
+    expect(f.fs.files.has(DOMAIN_NEW)).toBe(false);
+    expect(f.out()).toMatch(
+      /^Note: docs\/domains\/identity\/CHARTER\.md is not on origin\/main, so the ADR is written in docs\/decisions, not docs\/domains\/identity\/decisions\./,
+    );
+  });
+
+  it("refuses a --domain that is not a slug, and writes nothing", async () => {
+    const f = withDomainAdr();
+    expect(await run([...NEW, "--domain", "Identity"], f.deps)).toBe(1);
+    expect(f.err()).toBe(
+      '"Identity" is not a domain slug; pass one from docs/domains/context-map.md, such as cli.\n',
+    );
+    expect(f.fs.files.has(ROOT_NEW)).toBe(false);
   });
 });

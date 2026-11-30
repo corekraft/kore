@@ -1,5 +1,6 @@
 import type { Command } from "../runtime/index.js";
 import { AdrError, Adrs, type AdrReport } from "./adr.js";
+import { charterOnMain, domainSlug } from "./domain.js";
 import { adrPathByNumber } from "./lookup.js";
 import { moveCommand } from "./move-command.js";
 import { Supersession } from "./supersede.js";
@@ -8,7 +9,8 @@ const REQUIRED = ["title", "summary", "status", "source"] as const;
 
 function describe(report: AdrReport): string {
   const verb = report.dryRun ? "Would write" : "Wrote";
-  return `${report.files
+  const note = report.note === undefined ? "" : `${report.note}\n`;
+  return `${note}${report.files
     .map(
       (f) =>
         `${verb} ${f.path} (lines ${f.lines[0]?.number}-${f.lines.at(-1)?.number})`,
@@ -34,6 +36,19 @@ function repoRoot(deps: Deps): Promise<string> {
   return deps.root().catch((cause: unknown) => {
     throw new AdrError(cause instanceof Error ? cause.message : String(cause));
   });
+}
+
+/** The --domain choice: its checked slug and whether its charter is on the main ref; none when the flag is absent. */
+async function domainChoice(
+  deps: Deps,
+  root: string,
+  value: unknown,
+): Promise<{ slug: string; charterOnMain: boolean } | undefined> {
+  if (typeof value !== "string") {
+    return undefined;
+  }
+  const slug = domainSlug(value.trim());
+  return { slug, charterOnMain: await charterOnMain(deps.runner, root, slug) };
 }
 
 /** Runs a command body, turning an expected AdrError into exit code 1. */
@@ -65,12 +80,13 @@ const newAdr: Command = {
     status: "string",
     source: "string",
     refines: "string",
+    domain: "string",
     "dry-run": "boolean",
   },
   help: {
     purpose:
-      "Creates the next numbered ADR under docs/decisions, numbered one past the highest ADR in docs/decisions and in every domain's decisions folder, with its frontmatter (status, scope: platform, summary, dates), its title, a Source link to a plan, and empty Context, Decision and Consequences sections, and adds its entry to the Decisions section of docs/index.md.",
-    when: "When a significant decision is settled and a future change would need its reason. When a plan step refines an earlier decision, record the reason in a new ADR and name the one it refines with --refines.",
+      "Creates the next numbered ADR, numbered one past the highest ADR in docs/decisions and in every domain's decisions folder, with its frontmatter (status, scope: platform, summary, dates), its title, a Source link to a plan, and empty Context, Decision and Consequences sections, and adds its entry to the Decisions section of docs/index.md. It goes in docs/decisions, or with --domain in docs/domains/<slug>/decisions once that domain's charter is on origin/main; otherwise it goes in docs/decisions and the output says why.",
+    when: "When a significant decision is settled and a future change would need its reason. When a plan step refines an earlier decision, record the reason in a new ADR and name the one it refines with --refines. When the decision belongs to one domain, name it with --domain.",
     whenNot:
       "When the decision replaces an older ADR: create the new one here, then run adr supersede on the old one. Every run creates a new number, so when an ADR for the decision already exists, read docs/decisions instead. The command refuses --status superseded, which only adr supersede sets.",
     flags: {
@@ -84,6 +100,8 @@ const newAdr: Command = {
         "The plan the decision comes from: a path from the repository root with an optional #heading slug, such as infra/plans/17-harness-help-guide.md#step-1-help-guide. A slug must name a heading in that plan.",
       refines:
         "The ADR this one refines, written into its body as the Refines: line. The value is not checked, so write it as a number or a link.",
+      domain:
+        "The domain slug from docs/domains/context-map.md whose decisions folder the ADR goes in. The folder is used only when docs/domains/<slug>/CHARTER.md is on origin/main, checked with git; otherwise the ADR goes in docs/decisions and the output says why. A blank or non-slug value is refused.",
       "dry-run":
         "Reports the lines it would write, with their numbers, and creates or changes no file.",
     },
@@ -93,6 +111,12 @@ const newAdr: Command = {
           'harness adr new --title "Help lives beside each command" --summary "Each command declares its help where it is defined." --status accepted --source infra/plans/17-harness-help-guide.md#step-1-help-guide',
         shows:
           "the new ADR file and the docs/index.md line it adds, with their line numbers, printed under Wrote",
+      },
+      {
+        command:
+          'harness adr new --title "Sessions expire" --summary "Sessions expire after twelve hours." --status accepted --source infra/plans/17-harness-help-guide.md#step-1-help-guide --domain identity',
+        shows:
+          "the ADR under docs/domains/identity/decisions when the identity charter is on origin/main, or under docs/decisions with a Note line saying why when it is not",
       },
       {
         command:
@@ -109,7 +133,7 @@ const newAdr: Command = {
       {
         code: 1,
         meaning:
-          "a required flag is missing or blank, the status is not proposed or accepted, the summary breaks its rule, the source file or heading does not exist, or docs/index.md is missing or has no Decisions heading; stderr names the fix",
+          "a required flag is missing or blank, the status is not proposed or accepted, the summary breaks its rule, the source file or heading does not exist, --domain is not a domain slug, or docs/index.md is missing or has no Decisions heading; stderr names the fix",
       },
       {
         code: 2,
@@ -120,7 +144,7 @@ const newAdr: Command = {
     effects: {
       kind: "mutates",
       detail:
-        "creates the next docs/decisions/NNNN-<slug>.md and adds its entry to docs/index.md; with --dry-run it writes nothing",
+        "creates the next docs/decisions/NNNN-<slug>.md, or with --domain docs/domains/<slug>/decisions/NNNN-<slug>.md when the domain's charter is on origin/main, and adds its entry to docs/index.md; with --dry-run it writes nothing",
     },
     seeAlso: ["adr supersede"],
   },
@@ -134,8 +158,16 @@ const newAdr: Command = {
           ? options["refines"].trim()
           : undefined;
       const root = await repoRoot(deps);
+      const domain = await domainChoice(deps, root, options["domain"]);
       const report = await new Adrs(deps.fs, deps.clock, root).create(
-        { title, summary, status, source, ...(refines ? { refines } : {}) },
+        {
+          title,
+          summary,
+          status,
+          source,
+          ...(refines ? { refines } : {}),
+          ...(domain === undefined ? {} : { domain }),
+        },
         options["dry-run"] === true,
       );
       deps.stdout(json ? `${JSON.stringify(report)}\n` : describe(report));
