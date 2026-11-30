@@ -71,11 +71,12 @@ describe("harness adr supersede of a domain's ADR", () => {
     expect(
       (f.fs.files.get("docs/decisions/0001-first.md") ?? "")
         .split("\n")
-        .slice(0, 4),
+        .slice(0, 5),
     ).toEqual([
       "---",
       "status: superseded",
       `superseded-by: ${DOMAIN}`,
+      "scope: platform",
       "summary: Existing.",
     ]);
   });
