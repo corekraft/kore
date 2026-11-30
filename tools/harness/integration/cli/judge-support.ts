@@ -2,7 +2,6 @@ import { createHash } from "node:crypto";
 import { run } from "../../src/cli/index.js";
 import { testHarness } from "../../src/testing/index.js";
 import type { FakeResponse } from "../../src/testing/index.js";
-import { runJobs, type RunJob } from "./judge-jobs-support.js";
 
 /** Where the harness bundle sits in the fake checkout; the judge finds the ledger from here. */
 export const REPO = "corekraft/kore";
@@ -54,8 +53,10 @@ export interface Scenario {
   /** The manifest at the merge base and at the head, for a diff that touches tools/kore/package.json. */
   manifest?: ManifestSides;
   env?: Record<string, string>;
-  /** The CI run's jobs; defaults to a green run, see runJobs. */
-  jobs?: RunJob[];
+  /** The jobs of the head's full run, read by gh run view; a green full job by default. */
+  fullJobs?: { name: string; conclusion: string }[];
+  /** The dispatched check.yml runs gh run list returns; the head's own run by default. */
+  runs?: { databaseId: number; headSha: string; url: string }[];
   diff?: string;
   git?: boolean;
   /** The origin remote of the main checkout. */
@@ -191,6 +192,32 @@ function bodyOf(s: Scenario): { section: string | undefined; body: string } {
   return { section, body: s.body ?? `${section ?? ""}\n\n${DECLARATION}` };
 }
 
+/** The head's full run as gh answers it: the dispatched run list, and that run's view with a green full job by default. */
+function fullRunResponses(s: Scenario): FakeResponse[] {
+  return [
+    {
+      match: (c, a) => c === "gh" && a[0] === "run" && a[1] === "list",
+      result: {
+        stdout: JSON.stringify(
+          s.runs ?? [
+            { databaseId: 777, headSha: s.headSha ?? HEAD_SHA, url: RUN_URL },
+          ],
+        ),
+      },
+    },
+    {
+      match: (c, a) => c === "gh" && a[0] === "run" && a[1] === "view",
+      result: {
+        stdout: JSON.stringify({
+          status: "completed",
+          url: RUN_URL,
+          jobs: s.fullJobs ?? [{ name: "full", conclusion: "success" }],
+        }),
+      },
+    },
+  ];
+}
+
 export function scenario(s: Scenario = {}) {
   const { section, body } = bodyOf(s);
   const responses: FakeResponse[] = [
@@ -235,14 +262,7 @@ export function scenario(s: Scenario = {}) {
     },
     ...manifestResponses(s.manifest, s.headSha ?? HEAD_SHA),
     ...evidenceResponses(s, section),
-    {
-      match: (c, a) => c === "gh" && a[0] === "run" && a[1] === "view",
-      result: {
-        stdout: JSON.stringify({
-          jobs: s.jobs ?? runJobs(),
-        }),
-      },
-    },
+    ...fullRunResponses(s),
   ];
   const h = testHarness({
     env: s.env ?? {},

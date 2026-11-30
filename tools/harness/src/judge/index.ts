@@ -2,7 +2,13 @@ export { PATTERNS, parseDeclaration, type Pattern } from "./declaration.js";
 export { applyChecklist, modesFrom, type ItemModes } from "./checklist.js";
 export type { ItemVerdict } from "./checks.js";
 export { JudgeError } from "./errors.js";
-export { reviewCheck, type PrComment, type PrView } from "./checks.js";
+export {
+  FULL_JOB,
+  FULL_WORKFLOW,
+  reviewCheck,
+  type PrComment,
+  type PrView,
+} from "./checks.js";
 export { auditDeclaration, type Audit } from "./declaration-audit.js";
 export { harnessFreshness, type Freshness } from "./freshness.js";
 export {

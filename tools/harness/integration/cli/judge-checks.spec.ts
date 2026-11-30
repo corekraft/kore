@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { run } from "../../src/cli/index.js";
-import { runJobs } from "./judge-jobs-support.js";
 import {
   REVIEW_OK,
   passing,
@@ -31,25 +30,29 @@ describe("judge precheck check results", () => {
     expect(report(h)).toMatchObject({ checks: { scan: { result: "fail" } } });
   });
 
-  it.each([{ kore: "failure" }, { harness: "failure" }])(
-    "fails when a coverage suite failed even though the other passed (%o)",
-    async (conclusions) => {
-      const h = scenario({ jobs: runJobs(conclusions) });
-      expect(await precheck(h)).toBe(1);
-      expect(report(h)).toMatchObject({
-        checks: { coverage: { result: "fail" } },
-      });
-    },
-  );
-
-  it("does not pass coverage when the static checks' Harness tests step is the only one", async () => {
+  it("fails coverage when the full job of the head's run failed", async () => {
     const h = scenario({
-      jobs: [
-        {
-          name: "static-checks",
-          steps: [{ name: "Harness tests", conclusion: "success" }],
-        },
-      ],
+      fullJobs: [{ name: "full", conclusion: "failure" }],
+    });
+    expect(await precheck(h)).toBe(1);
+    expect(report(h)).toMatchObject({
+      checks: { coverage: { result: "fail" } },
+    });
+  });
+
+  it("does not pass coverage when the run has no full job", async () => {
+    const h = scenario({
+      fullJobs: [{ name: "fast", conclusion: "success" }],
+    });
+    expect(await precheck(h)).toBe(1);
+    expect(report(h)).toMatchObject({
+      checks: { coverage: { result: "missing" } },
+    });
+  });
+
+  it("does not pass coverage when no full run was dispatched for the head", async () => {
+    const h = scenario({
+      runs: [{ databaseId: 900, headSha: "fff0000", url: "https://x/900" }],
     });
     expect(await precheck(h)).toBe(1);
     expect(report(h)).toMatchObject({
