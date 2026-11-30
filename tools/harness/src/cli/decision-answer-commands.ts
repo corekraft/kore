@@ -1,16 +1,21 @@
 // `decision answer [--dry-run] [--json]` (plan 18, #2256): acts on the owner's latest classified reply on
 // every open shape:decision issue. approve and option <X> close the issue with a sender-lined comment
-// naming the outcome, the issues it unblocks and those now ready; any other reply is reported as not
-// handled yet. A decision whose answer is already on it closes with no new comment, so a rerun posts
+// naming the outcome, the issues it unblocks and those now ready. A hold adds decision:one-way-wait and a
+// question adds decision:paused, and both leave the issue open. Any other reply (free text, approve all)
+// is reported as not handled yet, and on a paused decision also lifts the pause. A decision whose answer is already on it closes with no new comment, so a rerun posts
 // nothing twice, unless the owner has replied since that answer. --dry-run decides and prints what it
 // would do, and writes nothing.
 import {
   applyAnswer,
   BRIEF_LABEL,
   decideAnswer,
+  PAUSED_DECISION_LABEL,
   parseBrief,
+  READY_LABEL,
+  TRIAGE_LABEL,
   type AnswerAction,
   type AnswerComment,
+  type AnswerLabels,
 } from "../decision/index.js";
 import { ghJson } from "../ledger/index.js";
 import {
@@ -140,6 +145,47 @@ async function decide(
   };
 }
 
+/** Labels a hold or a question through applyAnswer, or reports the labels and comment it would write under --dry-run. */
+async function labelled(
+  context: CommandContext,
+  repo: string,
+  dryRun: boolean,
+  issue: number,
+  action: AnswerLabels,
+): Promise<Result<Reported>> {
+  const { message, add, remove } = action;
+  if (dryRun) {
+    return {
+      value: {
+        issue,
+        outcome: "would-label",
+        add,
+        remove,
+        comment: action.comment ?? null,
+        note: action.note ?? null,
+      },
+    };
+  }
+  const done = await applyAnswer(
+    context.deps.runner,
+    { repo, cwd: await context.deps.root() },
+    action,
+  );
+  if (!done.ok) {
+    return { error: done.error };
+  }
+  return {
+    value: {
+      issue,
+      outcome: "labelled",
+      message,
+      add,
+      remove,
+      commentUrl: done.commentUrl ?? null,
+    },
+  };
+}
+
 /** Closes one decision through applyAnswer, or reports what it would do under --dry-run. */
 async function act(
   context: CommandContext,
@@ -156,23 +202,27 @@ async function act(
   if (action.outcome === "refused") {
     return { value: { issue, outcome: "refused", reason: action.reason } };
   }
+  if (action.outcome === "labels") {
+    return labelled(context, repo, dryRun, issue, action);
+  }
   // A reject closes as not planned and reports the direct dependents it sent to triage; an approve or option closes as completed.
   const closedAs: ClosedAs =
     action.outcome === "reject" ? "not planned" : "completed";
   const triaged = action.outcome === "reject" ? action.direct : [];
-  const ready = action.outcome === "close" ? action.ready : [];
+  // The labels the close changes: decision:paused when it lifts a pause, and a reject's triage labels when it sent any.
+  const closed = {
+    issue,
+    closedAs,
+    comment: action.comment ?? null,
+    dependents: action.dependents,
+    ready: action.outcome === "close" ? action.ready : [],
+    triaged,
+    remove: action.resume === true ? [PAUSED_DECISION_LABEL] : [],
+    triageAdd: triaged.length > 0 ? [TRIAGE_LABEL] : [],
+    triageRemove: triaged.length > 0 ? [READY_LABEL] : [],
+  };
   if (dryRun) {
-    return {
-      value: {
-        issue,
-        outcome: "would-close",
-        closedAs,
-        comment: action.comment ?? null,
-        dependents: action.dependents,
-        ready,
-        triaged,
-      },
-    };
+    return { value: { ...closed, outcome: "would-close" } };
   }
   const done = await applyAnswer(
     context.deps.runner,
@@ -184,14 +234,9 @@ async function act(
   }
   return {
     value: {
-      issue,
+      ...closed,
       outcome: "closed",
-      closedAs,
-      comment: action.comment ?? null,
       commentUrl: done.commentUrl ?? null,
-      dependents: action.dependents,
-      ready,
-      triaged,
     },
   };
 }
@@ -256,7 +301,7 @@ function printAnswers(
 
 const answer: Command = {
   summary:
-    "act on the owner's latest reply on each open shape:decision issue: approve or option <X> closes it with a sender-lined comment naming what it unblocks; reject closes it as not planned and sends its direct dependents to triage; --dry-run decides and prints, writing nothing",
+    "act on the owner's latest reply on each open shape:decision issue: approve or option <X> closes it with a sender-lined comment naming what it unblocks; reject closes it as not planned and sends its direct dependents to triage; hold makes it a one-way wait (decision:one-way-wait) and question pauses its default (decision:paused), both left open; --dry-run decides and prints, writing nothing",
   options: { "dry-run": "boolean" },
   help: decisionAnswerHelp,
   async run(context) {

@@ -17,6 +17,9 @@ vi.mock("../idea/index.js", () => ({
   }),
 }));
 vi.mock("../plan/index.js");
+vi.mock("../decision/index.js", () => ({
+  openOwnerQuestions: vi.fn(() => []),
+}));
 vi.mock("./ledger-commands.js");
 
 const ROOT = "/repo";

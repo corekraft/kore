@@ -7,6 +7,13 @@ const COMMENT =
 const REJECT_COMMENT =
   "sender: the main session (decision answer)\nRejected: the decision closes as not planned.\nAffected, not unblocked: none.\nSent to triage: #13.";
 
+/** The labels a reject sent to triage gets: needs-triage added and ready-for-agent removed. */
+const TRIAGE = {
+  triageAdd: ["needs-triage"],
+  triageRemove: ["ready-for-agent"],
+};
+const NO_TRIAGE = { triageAdd: [], triageRemove: [] };
+
 describe("lineOf prints an approve or option close as completed", () => {
   it("names the comment's URL after the closed issue", () => {
     const report: Reported = {
@@ -18,6 +25,8 @@ describe("lineOf prints an approve or option close as completed", () => {
       dependents: [13],
       ready: [14],
       triaged: [],
+      remove: [],
+      ...NO_TRIAGE,
     };
 
     expect(lineOf(report)).toBe(`Closed #12: ${URL}`);
@@ -33,6 +42,8 @@ describe("lineOf prints an approve or option close as completed", () => {
       dependents: [],
       ready: [],
       triaged: [],
+      remove: [],
+      ...NO_TRIAGE,
     };
 
     expect(lineOf(report)).toBe(
@@ -49,6 +60,8 @@ describe("lineOf prints an approve or option close as completed", () => {
       dependents: [],
       ready: [],
       triaged: [],
+      remove: [],
+      ...NO_TRIAGE,
     };
     const answered: Reported = { ...posting, comment: null };
 
@@ -59,8 +72,49 @@ describe("lineOf prints an approve or option close as completed", () => {
   });
 });
 
-describe("lineOf prints a reject as not planned, and names the dependents sent to triage", () => {
-  it("names the closed issue as not planned, its URL, and the triage line", () => {
+describe("lineOf names the decision:paused label a close lifts, real and dry", () => {
+  it("names decision:paused as removed when a paused decision's close lifts its pause", () => {
+    const report: Reported = {
+      issue: 12,
+      outcome: "closed",
+      closedAs: "completed",
+      comment: COMMENT,
+      commentUrl: URL,
+      dependents: [],
+      ready: [],
+      triaged: [],
+      remove: ["decision:paused"],
+      ...NO_TRIAGE,
+    };
+
+    expect(lineOf(report)).toBe(`Closed #12 (decision:paused removed): ${URL}`);
+  });
+
+  it("names decision:paused as would be removed in a dry run of a paused close, with the comment it would post", () => {
+    const posting: Reported = {
+      issue: 12,
+      outcome: "would-close",
+      closedAs: "completed",
+      comment: COMMENT,
+      dependents: [],
+      ready: [],
+      triaged: [],
+      remove: ["decision:paused"],
+      ...NO_TRIAGE,
+    };
+    const answered: Reported = { ...posting, comment: null };
+
+    expect(lineOf(posting)).toBe(
+      `Would close #12 (decision:paused would be removed), posting:\n${COMMENT}`,
+    );
+    expect(lineOf(answered)).toBe(
+      "Would close #12 (decision:paused would be removed): already answered, so nothing would be posted.",
+    );
+  });
+});
+
+describe("lineOf prints a reject's triage line with the labels each sent issue gets", () => {
+  it("names the closed issue as not planned, its URL, and the triage line with the labels each sent issue gets", () => {
     const report: Reported = {
       issue: 12,
       outcome: "closed",
@@ -70,10 +124,12 @@ describe("lineOf prints a reject as not planned, and names the dependents sent t
       dependents: [],
       ready: [],
       triaged: [13, 14],
+      remove: [],
+      ...TRIAGE,
     };
 
     expect(lineOf(report)).toBe(
-      `Closed #12 as not planned: ${URL}\nSent to triage: #13, #14.`,
+      `Closed #12 as not planned: ${URL}\nSent to triage: #13, #14 (needs-triage added, ready-for-agent removed).`,
     );
   });
 
@@ -87,12 +143,35 @@ describe("lineOf prints a reject as not planned, and names the dependents sent t
       dependents: [],
       ready: [],
       triaged: [],
+      remove: [],
+      ...NO_TRIAGE,
     };
 
     expect(lineOf(report)).toBe(`Closed #12 as not planned: ${URL}`);
   });
 
-  it("a dry run of an already answered reject says so, and still names who would be sent to triage", () => {
+  it("names decision:paused removed and the triage labels when a paused reject closes", () => {
+    const report: Reported = {
+      issue: 12,
+      outcome: "closed",
+      closedAs: "not planned",
+      comment: REJECT_COMMENT,
+      commentUrl: URL,
+      dependents: [],
+      ready: [],
+      triaged: [13],
+      remove: ["decision:paused"],
+      ...TRIAGE,
+    };
+
+    expect(lineOf(report)).toBe(
+      `Closed #12 as not planned (decision:paused removed): ${URL}\nSent to triage: #13 (needs-triage added, ready-for-agent removed).`,
+    );
+  });
+});
+
+describe("lineOf names the triage labels a dry run of a reject would change", () => {
+  it("a dry run of an already answered reject says so, and names the triage labels it would change", () => {
     const report: Reported = {
       issue: 12,
       outcome: "would-close",
@@ -101,14 +180,16 @@ describe("lineOf prints a reject as not planned, and names the dependents sent t
       dependents: [],
       ready: [],
       triaged: [13],
+      remove: [],
+      ...TRIAGE,
     };
 
     expect(lineOf(report)).toBe(
-      "Would close #12 as not planned: already answered, so nothing would be posted.\nSent to triage: #13.",
+      "Would close #12 as not planned: already answered, so nothing would be posted.\nWould send to triage: #13 (needs-triage would be added, ready-for-agent would be removed).",
     );
   });
 
-  it("a dry run of a reject with a comment prints the comment, which already names the triage", () => {
+  it("a dry run of a reject with a comment names the triage labels beside the comment, and the pause it would lift", () => {
     const report: Reported = {
       issue: 12,
       outcome: "would-close",
@@ -117,10 +198,12 @@ describe("lineOf prints a reject as not planned, and names the dependents sent t
       dependents: [],
       ready: [],
       triaged: [13],
+      remove: ["decision:paused"],
+      ...TRIAGE,
     };
 
     expect(lineOf(report)).toBe(
-      `Would close #12 as not planned, posting:\n${REJECT_COMMENT}`,
+      `Would close #12 as not planned (decision:paused would be removed), posting:\n${REJECT_COMMENT}\nWould send to triage: #13 (needs-triage would be added, ready-for-agent would be removed).`,
     );
   });
 });

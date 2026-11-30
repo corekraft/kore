@@ -113,7 +113,6 @@ export {
 } from "./markers.js";
 export {
   ANSWER_COMMAND,
-  applyAnswer,
   decideAnswer,
   type AnswerAction,
   type AnswerClose,
@@ -122,4 +121,12 @@ export {
   type AnswerTarget,
   type ApplyResult,
 } from "./answer.js";
+export { applyAnswer } from "./answer-apply.js";
 export type { AnswerReject } from "./answer-reject.js";
+export { READY_LABEL, TRIAGE_LABEL } from "./answer-reject.js";
+export type { AnswerLabels } from "./answer-hold.js";
+export {
+  ONE_WAY_WAIT_LABEL,
+  PAUSED_DECISION_LABEL,
+  type DecisionLabel,
+} from "./answer-labels.js";

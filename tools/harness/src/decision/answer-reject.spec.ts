@@ -2,9 +2,17 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { unblockInputOf, unblockOf, type UnblockEdge } from "../queue/index.js";
 import { signedBody } from "../sender/index.js";
 import { ANSWER_COMMAND } from "./answer-command.js";
+import { resumeOf } from "./answer-hold.js";
 import { rejectOf } from "./answer-reject.js";
 import type { AnswerInput } from "./answer.js";
 import type { DecisionBrief } from "./brief.js";
+
+vi.mock("./answer-hold.js", () => ({
+  resumeOf: vi.fn(),
+}));
+vi.mock("./answer-hold-apply.js", () => ({
+  liftPause: vi.fn(),
+}));
 
 vi.mock("../queue/index.js", () => ({
   unblockInputOf: vi.fn(),
@@ -129,6 +137,19 @@ describe("rejectOf closes the decision as not planned, sending its direct depend
       outcome: "reject",
       direct: [],
     });
+  });
+});
+
+describe("rejectOf carries resume when the decision is paused, so the pause lifts before the close", () => {
+  it("a paused decision's reject carries resume, and an unpaused one carries none", () => {
+    vi.mocked(resumeOf).mockReturnValueOnce({ resume: true });
+    expect(rejectOf(input(), BRIEF, false)).toMatchObject({
+      outcome: "reject",
+      resume: true,
+    });
+
+    vi.mocked(resumeOf).mockReturnValueOnce({});
+    expect(rejectOf(input(), BRIEF, false)).not.toHaveProperty("resume");
   });
 });
 
