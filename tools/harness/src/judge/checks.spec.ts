@@ -73,7 +73,7 @@ describe("parsePrView reads comments and checks", () => {
     ).toBe("");
   });
 
-  it("reads each status check's name, status, conclusion and details URL", () => {
+  it("reads each status check's name, status, conclusion, details URL and start time", () => {
     const parsed = parsePrView(
       JSON.stringify({
         statusCheckRollup: [
@@ -82,6 +82,7 @@ describe("parsePrView reads comments and checks", () => {
             status: "COMPLETED",
             conclusion: "SUCCESS",
             detailsUrl: RUN_URL,
+            startedAt: "2026-11-14T09:00:00Z",
           },
         ],
       }),
@@ -92,6 +93,7 @@ describe("parsePrView reads comments and checks", () => {
         status: "COMPLETED",
         conclusion: "SUCCESS",
         url: RUN_URL,
+        startedAt: "2026-11-14T09:00:00Z",
       },
     ]);
   });
