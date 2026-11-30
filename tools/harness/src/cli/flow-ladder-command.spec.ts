@@ -1,21 +1,36 @@
 // The flow ladder command: it reads the ladder and prints the report as text or as --json, the same figures both ways. The reads and the report are mocked (ADR 0098); the command's own printing and its flags are what these specs test.
 import { beforeEach, expect, it, vi } from "vitest";
-import { ladderReport, type LadderReport } from "../flow/index.js";
+import {
+  ladderReport,
+  twoWayDoorShare,
+  type LadderReport,
+  type TwoWayDoorShare,
+} from "../flow/index.js";
 import { contextWith } from "./command-support.js";
 import { ladder } from "./flow-ladder-command.js";
 import { readLadder } from "./flow-ladder-facts.js";
+import { readTwoWayDoors } from "./flow-ladder-two-way.js";
 
 // STARTING_POSITION is a constant, so it stays real here; the report and the reads are mocked.
 vi.mock("../flow/index.js", () => ({
   ladderReport: vi.fn(),
+  twoWayDoorShare: vi.fn(),
   STARTING_POSITION: new Date("2026-11-28T23:59:59.999Z"),
 }));
 vi.mock("./flow-ladder-facts.js", () => ({ readLadder: vi.fn() }));
+vi.mock("./flow-ladder-two-way.js", () => ({
+  readTwoWayDoors: vi.fn(),
+  REVERTS_FROM: "2026-11-08",
+}));
+vi.mock("./flow-ladder-two-way-print.js", () => ({
+  twoWayLines: () => ["two-way lines"],
+}));
 
 const ASOF = "2026-12-10T00:00:00.000Z";
 const FILE = "docs/domains/knowledge/CAPABILITIES.md";
 const NOT_MEASURED = [
   "falls from a flag turned off: the ledger has no flag-off event, so a flag turned off by hand is not counted as a fall",
+  "reverts that landed before 2026-11-08: main's commits are read from then, so a revert of a two-way door before it is not counted",
 ];
 const PROBLEM =
   "#2343 has no role: its issue or pull request has no shape:decision, shape:contract or shape:impl label, so it counts toward no rung";
@@ -55,6 +70,9 @@ const REPORT: LadderReport = {
   },
 };
 
+/** The two-way door share the figures give the command; its text is printed by flow-ladder-two-way-print. */
+const SHARE = { revertsFrom: "2026-11-08" } as TwoWayDoorShare;
+
 /** What the reads return: nothing listed, unless a spec names it. */
 const READ = {
   capabilities: [],
@@ -91,6 +109,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(readLadder).mockResolvedValue(READ);
   vi.mocked(ladderReport).mockReturnValue(REPORT);
+  vi.mocked(readTwoWayDoors).mockResolvedValue({ changes: [], commits: [] });
+  vi.mocked(twoWayDoorShare).mockReturnValue(SHARE);
 });
 
 it("prints the rungs, the climbs and falls apart, the weeks, and the problems as text", async () => {
@@ -110,11 +130,12 @@ it("prints the rungs, the climbs and falls apart, the weeks, and the problems as
       "  kore-local: climbs 3, falls 1",
       "Weeks:",
       "  2026-11-30: climbs 3, falls 1; kore-local: climbs 3, falls 1",
+      "two-way lines",
       "Mismatches: none",
       "Problems:",
       `  kb-check: ${PROBLEM}`,
       "Not measured:",
-      `  ${NOT_MEASURED[0]}`,
+      ...NOT_MEASURED.map((limit) => `  ${limit}`),
       "",
     ].join("\n"),
   );
@@ -147,6 +168,7 @@ it("prints the same figures as one JSON object, with the stated limits", async (
     mismatches: [],
     problems: [{ capability: "kb-check", item: 2343, message: PROBLEM }],
     firstLive: REPORT.firstLive,
+    twoWayDoors: SHARE,
     notMeasured: NOT_MEASURED,
     skippedLines: 0,
   });

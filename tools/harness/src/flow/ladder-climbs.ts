@@ -58,7 +58,7 @@ function placeOf(rung: CapabilityStatus | undefined): number {
 }
 
 /** The Monday, in UTC, that starts the week of a time, as yyyy-mm-dd. */
-function weekOf(time: number): string {
+export function weekOf(time: number): string {
   const date = new Date(time);
   const sinceMonday = (date.getUTCDay() + 6) % 7;
   const monday = new Date(

@@ -67,6 +67,16 @@ function parseComment(c: Record<string, unknown>): PrComment {
   };
 }
 
+/** One entry of the PR's status check rollup, as gh lists it. */
+export interface RollupCheck {
+  name: string;
+  status: string;
+  conclusion: string;
+  url: string;
+  /** When the check run started; empty when gh gives none. */
+  startedAt: string;
+}
+
 export interface PrView {
   /** The commit the PR's base branch points at now; the merge base is found from it. */
   baseSha: string;
@@ -76,7 +86,7 @@ export interface PrView {
   headCommittedAt: string | undefined;
   /** The commit the PR's branch points at now. */
   headSha: string;
-  rollup: { name: string; status: string; conclusion: string; url: string }[];
+  rollup: RollupCheck[];
 }
 
 /** The workflow job that holds CI, and the one that holds the scans. */
@@ -116,6 +126,7 @@ export function parsePrView(stdout: string): PrView | undefined {
         status: text(c["status"]),
         conclusion: text(c["conclusion"]),
         url: text(c["detailsUrl"]),
+        startedAt: text(c["startedAt"]),
       })),
     };
   } catch {
@@ -130,8 +141,31 @@ function fromConclusion(status: string, conclusion: string): CheckResult {
   return conclusion.toUpperCase() === "SUCCESS" ? "pass" : "fail";
 }
 
+/** The run id in a check's details URL; 0 when the URL names none. */
+function runId(url: string): number {
+  return Number(/\/actions\/runs\/(\d+)/.exec(url)?.[1] ?? 0);
+}
+
+/** When a check run started, in milliseconds; 0 when gh gives no start time. */
+function startedMs(entry: RollupCheck): number {
+  const ms = Date.parse(entry.startedAt);
+  return Number.isNaN(ms) ? 0 : ms;
+}
+
+/**
+ * The newest rollup entry named `name`. A head can carry several runs of a check (a rerun after
+ * a fixed main, or a reopened PR), and gh lists the old ones first, so the highest run id wins;
+ * a rerun inside one run shares its id, so the later start decides between those.
+ */
+function newest(view: PrView, name: string): RollupCheck | undefined {
+  return view.rollup
+    .filter((c) => c.name === name)
+    .sort((a, b) => runId(a.url) - runId(b.url) || startedMs(a) - startedMs(b))
+    .at(-1);
+}
+
 function job(view: PrView, name: string): Check {
-  const found = view.rollup.find((c) => c.name === name);
+  const found = newest(view, name);
   if (found === undefined) {
     return { result: "missing", detail: `no "${name}" check on the PR` };
   }
@@ -218,7 +252,7 @@ async function coverage(
   repo: string,
   pr: PrView,
 ): Promise<Check> {
-  const url = pr.rollup.find((c) => c.name === CI_JOB)?.url ?? "";
+  const url = newest(pr, CI_JOB)?.url ?? "";
   const run = /\/actions\/runs\/(\d+)/.exec(url)?.[1];
   if (run === undefined) {
     return {

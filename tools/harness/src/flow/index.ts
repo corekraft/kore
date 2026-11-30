@@ -135,3 +135,9 @@ export {
   type MergedPull,
   type RevertedChange,
 } from "./reverted-changes.js";
+export {
+  twoWayDoorShare,
+  type MergedChange,
+  type TwoWayDoorShare,
+  type TwoWayWeek,
+} from "./two-way-door-share.js";
