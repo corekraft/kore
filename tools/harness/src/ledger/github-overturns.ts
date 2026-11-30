@@ -1,10 +1,16 @@
 // The owner's replies to advisor decisions (ADR 0120). An untagged comment by the owner's login,
-// the first after an advisor decision on the same issue, records advisor.overturned. Only ids,
-// issue numbers and times are kept: never a body or a login. The same comments carry the
-// advisor's verdicts on evidence would-refuses, read in github-verdicts.ts.
+// the first after an advisor decision on the same issue, records advisor.overturned. The same pass
+// reads each decision the decision default closed for the owner's reopens and body edits of it
+// (github-decision-overturns.ts). Only ids, issue numbers and times are kept: never a body or a
+// login. The same comments carry the advisor's verdicts on evidence would-refuses, read in
+// github-verdicts.ts.
 import type { Runner } from "../runtime/index.js";
 import { readSender } from "../sender/index.js";
-import { pages, when, type Raw } from "./github-gh.js";
+import { asRecord, json, pages, when, type Raw } from "./github-gh.js";
+import {
+  decisionOverturnEvents,
+  defaultedAt,
+} from "./github-decision-overturns.js";
 import { APPROVED_MARKER, REFUSED_MARKER } from "./github-owner-actions.js";
 import { BudgetSpent } from "./github-rate.js";
 import { verdictEvents } from "./github-verdicts.js";
@@ -105,9 +111,107 @@ function lapOf(issues: number[], after: number | undefined): number[] {
       ];
 }
 
+/** The first body edits one read holds; an issue edited more often than this fails the read, naming it. */
+const EDITS = 100;
+
+const EDITS_QUERY = `query($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) { issue(number: $number) { userContentEdits(first: ${EDITS}) { totalCount nodes { editedAt editor { login } } } } } }`;
+
+/** The body edits of one issue, as GraphQL lists them, or the message of what failed or did not fit in one read. */
+async function editsOf(
+  runner: Runner,
+  repo: string,
+  issue: number,
+): Promise<Raw[] | string> {
+  const [owner = "", name = ""] = repo.split("/");
+  const answer = await json(runner, `api graphql issue #${issue} edits`, [
+    "api",
+    "graphql",
+    "-f",
+    `query=${EDITS_QUERY}`,
+    "-f",
+    `owner=${owner}`,
+    "-f",
+    `name=${name}`,
+    "-F",
+    `number=${issue}`,
+  ]);
+  if (typeof answer === "string") {
+    return answer;
+  }
+  const connection = asRecord(
+    asRecord(asRecord(asRecord(answer)["data"])["repository"])["issue"],
+  )["userContentEdits"];
+  const nodes = asRecord(connection)["nodes"];
+  const totalCount = asRecord(connection)["totalCount"];
+  if (!Array.isArray(nodes) || typeof totalCount !== "number") {
+    return `gh api graphql did not print the body edits of issue #${issue}; the gh version may have changed its output.`;
+  }
+  if (totalCount > nodes.length) {
+    return `Issue #${issue} has ${totalCount} body edits, more than the ${EDITS} one read holds, so the owner's edits cannot all be recorded. Edit the decision's body less, or raise EDITS in github-overturns.ts.`;
+  }
+  return nodes.map(asRecord);
+}
+
 /**
- * The overturns recorded on each decided issue, read from its comments, and the advisor's
- * evidence verdicts the same comments carry (#2406). Each issue is listed
+ * The decision.overturned events of one decided issue whose default closed it. Its timeline events and body
+ * edits are read only then: a decision no default closed can record none, so the read is spent on the few
+ * that were.
+ */
+async function defaultedOverturns(
+  runner: Runner,
+  repo: string,
+  owner: string,
+  issue: number,
+  comments: Raw[],
+): Promise<EventInput[] | string> {
+  const events = await pages(
+    runner,
+    `api issues/${issue}/events`,
+    `repos/${repo}/issues/${issue}/events`,
+  );
+  if (typeof events === "string") {
+    return events;
+  }
+  const edits = await editsOf(runner, repo, issue);
+  if (typeof edits === "string") {
+    return edits;
+  }
+  return decisionOverturnEvents(issue, { comments, events, edits }, owner);
+}
+
+/** The events one decided issue records: its advisor overturns and evidence verdicts, and its decision.overturned ones. */
+async function recordsOf(
+  runner: Runner,
+  repo: string,
+  owner: string,
+  issue: number,
+): Promise<EventInput[] | string> {
+  const comments = await pages(
+    runner,
+    `api issues/${issue}/comments`,
+    `repos/${repo}/issues/${issue}/comments`,
+  );
+  if (typeof comments === "string") {
+    return comments;
+  }
+  const overturns =
+    defaultedAt(comments) === undefined
+      ? []
+      : await defaultedOverturns(runner, repo, owner, issue, comments);
+  if (typeof overturns === "string") {
+    return overturns;
+  }
+  return [
+    ...overturnEvents(issue, comments, owner, ADVISOR_DECISION),
+    ...verdictEvents(comments),
+    ...overturns,
+  ];
+}
+
+/**
+ * The overturns recorded on each decided issue, read from its comments, the advisor's evidence
+ * verdicts the same comments carry (#2406), and the decision.overturned events of an issue whose
+ * decision the default closed (#2265, read from its timeline events and body edits). Each issue is listed
  * whole, not since a time, because the decision may be older than the poll's window; a listing
  * that fails returns its message, so the poll fails with its cause. The issues are read in one
  * lap, lowest number first, resuming after `after`: when the runner refuses a call because the
@@ -125,13 +229,9 @@ export async function fromOverturns(
   const out: EventInput[] = [];
   let resume = after;
   for (const [done, issue] of lap.entries()) {
-    let comments: Raw[] | string;
+    let found: EventInput[] | string;
     try {
-      comments = await pages(
-        runner,
-        `api issues/${issue}/comments`,
-        `repos/${repo}/issues/${issue}/comments`,
-      );
+      found = await recordsOf(runner, repo, owner, issue);
     } catch (error) {
       if (!(error instanceof BudgetSpent)) {
         throw error;
@@ -146,13 +246,10 @@ export async function fromOverturns(
         warning: `The overturns pass spent its share of the poll's gh request budget (${error.limit} calls) after ${done} of ${lap.length} decided issues. ${next}, so each decided issue's comments are read once a lap of a few polls.`,
       };
     }
-    if (typeof comments === "string") {
-      return comments;
+    if (typeof found === "string") {
+      return found;
     }
-    out.push(
-      ...overturnEvents(issue, comments, owner, ADVISOR_DECISION),
-      ...verdictEvents(comments),
-    );
+    out.push(...found);
     resume = issue;
   }
   return { events: out };

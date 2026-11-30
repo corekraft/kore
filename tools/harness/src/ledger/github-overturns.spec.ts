@@ -19,6 +19,10 @@ vi.mock("./github-owner-actions.js", () => ({
   APPROVED_MARKER: "<!-- harness:auto-approved -->",
   REFUSED_MARKER: "<!-- harness:left-for-person -->",
 }));
+vi.mock("./github-decision-overturns.js", () => ({
+  defaultedAt: vi.fn(),
+  decisionOverturnEvents: vi.fn(),
+}));
 vi.mock("../sender/index.js", () => ({ readSender: vi.fn() }));
 vi.mock("./github-verdicts.js", () => ({
   verdictEvents: vi.fn(() => []),
