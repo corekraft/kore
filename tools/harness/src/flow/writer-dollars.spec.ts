@@ -4,7 +4,9 @@ import type { ModelPrice } from "./writer-prices.js";
 import {
   NO_COUNTS,
   priceCounts,
+  readingsOf,
   spendBefore,
+  spendFromReadings,
   type Counts,
 } from "./writer-dollars.js";
 import { event } from "./writer-cost-support.js";
@@ -175,5 +177,42 @@ describe("writer dollars: spend before a time", () => {
     );
 
     expect([...spend.keys()].sort()).toEqual(["a-writer", "main-s"]);
+  });
+});
+
+describe("writer dollars: readings read once, answered from them", () => {
+  const LEDGER: LedgerEvent[] = [
+    split(100, "a-writer", "claude-haiku-5-5", { input: 10 }),
+    split(100, "b-writer", "claude-haiku-5-5", { input: 5 }),
+    split(100, "a-writer", "claude-haiku-5-5", { input: 20 }),
+    split(300, "b-writer", "claude-opus-5-5", { output: 3 }),
+    split(200, "a-writer", "claude-opus-5-5", { input: 7 }),
+    event(150, "token.split", { session: "main-s", model: "m3", lowInput: 7 }),
+  ];
+
+  it("answers the spend before each time the way spendBefore does, ties and key order included", () => {
+    const readings = readingsOf(LEDGER, STAGE_WRITE);
+
+    for (const before of [0, 100, 101, 150, 200, 250, 1000]) {
+      const whole = spendBefore(LEDGER, before, STAGE_WRITE);
+
+      expect(spendFromReadings(readings, before)).toEqual(whole);
+      expect([...spendFromReadings(readings, before).keys()]).toEqual([
+        ...whole.keys(),
+      ]);
+    }
+  });
+
+  it("answers one session from its own readings alone, as the whole ledger answers it", () => {
+    const readings = readingsOf(LEDGER, STAGE_WRITE);
+
+    for (const session of ["a-writer", "b-writer", "main-s"]) {
+      const own = readings.filter((reading) => reading.key === session);
+      for (const before of [0, 100, 150, 250, 1000]) {
+        expect(spendFromReadings(own, before).get(session)).toEqual(
+          spendBefore(LEDGER, before, STAGE_WRITE).get(session),
+        );
+      }
+    }
   });
 });
