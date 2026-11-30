@@ -10,6 +10,7 @@ vi.mock("./cost.js");
 vi.mock("./cost-config.js");
 vi.mock("./report.js");
 vi.mock("./send-back-share.js");
+vi.mock("./two-way-door-share.js");
 vi.mock("./stages.js");
 
 describe("flow barrel", () => {
@@ -42,6 +43,7 @@ describe("flow barrel", () => {
         "proofActivationWaits",
         "revertedChanges",
         "slotWaits",
+        "twoWayDoorShare",
       ].sort(),
     );
   });

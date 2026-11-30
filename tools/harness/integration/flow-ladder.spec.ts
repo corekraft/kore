@@ -109,6 +109,20 @@ const responses = [
       }),
     },
   },
+  // The two-way door share reads the merged listing and main's commits too. Neither holds a change the assertions below read, so both are empty.
+  {
+    match: (command: string, args: readonly string[]) =>
+      command === "gh" && args[0] === "pr" && args[1] === "list",
+    result: { stdout: "[]" },
+  },
+  {
+    match: (command: string, args: readonly string[]) =>
+      command === "gh" &&
+      args
+        .join(" ")
+        .startsWith("api --method GET repos/corekraft/kore/commits?"),
+    result: { stdout: "[]" },
+  },
 ];
 
 /** The harness with the documents, the ledger and a clock after every event, so the ladder reads them as of ASOF. */
