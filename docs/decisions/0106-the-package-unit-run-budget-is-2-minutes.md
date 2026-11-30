@@ -1,5 +1,6 @@
 ---
 status: accepted
+scope: platform
 summary: A package's whole unit run must finish under 120 s instead of 20 s, a ceiling against regression on the owner's decision of 2026-11-14.
 date: 2026-11-14
 last-verified: 2026-11-14

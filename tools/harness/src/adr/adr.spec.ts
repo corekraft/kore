@@ -41,6 +41,7 @@ const adrBody = (refines: string[] = []) =>
   [
     "---",
     "status: proposed",
+    "scope: platform",
     "summary: Tools are great.",
     `date: ${DATE}`,
     `last-verified: ${DATE}`,

@@ -1,5 +1,6 @@
 ---
 status: proposed
+scope: platform
 summary: After the loss of kore-vps every thing on the box has one protection class (rebuilt from git, rebuilt from elsewhere, regenerated, or backed up); images come back from GHCR by digest, data from the controller-run restore, and a recovery hold keeps every app unsynced until its databases are restored, so a rebuilt box never serves an empty database.
 date: 2026-11-21
 last-verified: 2026-11-21

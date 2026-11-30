@@ -1,5 +1,6 @@
 ---
 status: accepted
+scope: platform
 summary: An integration spec may replace a domain's own modules that talk to the cluster with scripted replies, while still importing only through barrels and never stubbing another domain's internals; this refines ADR 0098.
 date: 2026-11-14
 last-verified: 2026-11-14

@@ -104,6 +104,7 @@ export class Adrs {
     const body = [
       "---",
       `status: ${input.status}`,
+      "scope: platform",
       `summary: ${input.summary}`,
       `date: ${date}`,
       `last-verified: ${date}`,
