@@ -20,9 +20,12 @@ const FAILED = 1;
 const WRITTEN =
   "Wrote the decision inbox and the two-way digest into the owner-items issue.\n";
 const DRY_RUN = "Dry run: nothing written.\n";
-/** What a listing at the limit tells the inbox's user: the inbox takes no --since, so it cannot shorten its window. */
+/**
+ * What a listing at the limit tells the inbox's user: the inbox takes no --since, so it cannot shorten its window.
+ * An untagged owner comment on #1923 moves the window start only earlier, so it cannot shorten the window either.
+ */
 const LIMIT_HINT =
-  "The decision inbox cannot shorten its window, so it writes nothing: read a later window with `harness decision two-way-digest --since <day>`, which prints it without touching #1923.";
+  "The decision inbox cannot shorten its window, so it writes nothing. An untagged owner comment on #1923 moves the window start, but only earlier (to its day, when that is more than seven days back), so no comment shortens it. Read a later window with `harness decision two-way-digest --since <day>`, which prints it without touching #1923.";
 
 /** Prints a refusal as the command's message, plus a JSON object first under --json. */
 function fail(

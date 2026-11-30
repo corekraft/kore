@@ -108,6 +108,21 @@ describe("decision inbox hands the run what it reads", () => {
     expect(hint).toMatch(/decision two-way-digest --since/);
     expect(hint).not.toMatch(/Pass a later/);
   });
+
+  it("hands the digest reads the exact limit hint: the window moves only earlier with an owner comment, so none shortens it, and a later window is read with two-way-digest", async () => {
+    const { ctx } = context({}, false);
+    vi.mocked(runDecisionInbox).mockImplementation(async (_runner, input) => {
+      await input.readDigest(SINCE);
+      return ok(true);
+    });
+    vi.mocked(readDigestSource).mockResolvedValue("read refused");
+
+    await run()?.run(ctx);
+
+    expect(vi.mocked(readDigestSource).mock.calls[0]?.[4]).toBe(
+      "The decision inbox cannot shorten its window, so it writes nothing. An untagged owner comment on #1923 moves the window start, but only earlier (to its day, when that is more than seven days back), so no comment shortens it. Read a later window with `harness decision two-way-digest --since <day>`, which prints it without touching #1923.",
+    );
+  });
 });
 
 describe("decision inbox refuses a malformed two-way overlay as decision post does", () => {
