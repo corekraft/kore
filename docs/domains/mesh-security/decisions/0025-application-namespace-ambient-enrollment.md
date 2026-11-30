@@ -10,7 +10,7 @@ last-verified: 2026-11-23
 Source: [`infra/plans/2-implementation.md` § Step 9](../../../../infra/plans/2-implementation.md)
 
 Refines: [ADR 0017](../../policy/decisions/0017-gatekeeper-policy-families-audit-first.md) (the
-`KoreMeshEnrollment` rule) and [ADR 0007](../../../decisions/0007-workload-identity-and-layered-authorization.md).
+`KoreMeshEnrollment` rule) and [ADR 0007](../../identity/decisions/0007-workload-identity-and-layered-authorization.md).
 
 > Refined by [ADR 0165](../../suborgs/decisions/0165-a-suborg-is-the-namespace-quota-and-trust-boundary-of-its-services.md): a suborg's namespace is created and labelled by the Organization composition, so `kore app up` keeps only the reference app's namespace.
 

@@ -7,7 +7,7 @@ last-verified: 2026-11-08
 
 # ADR 0010: Make the OpenTelemetry Collector the only telemetry ingress
 
-Source: [`infra/plans/1-initialize.md` § Observability](../../infra/plans/1-initialize.md#observability)
+Source: [`infra/plans/1-initialize.md` § Observability](../../../../infra/plans/1-initialize.md#observability)
 
 ## Context
 

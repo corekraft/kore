@@ -7,7 +7,7 @@ last-verified: 2026-11-14
 
 # ADR 0053: Keep a forensic telemetry archive in Quickwit on the object store
 
-Source: [`docs/vision.md` § Observability Out of the Box](../vision.md#observability-out-of-the-box)
+Source: [`docs/vision.md` § Observability Out of the Box](../../../vision.md#observability-out-of-the-box)
 
 Refines: [ADR 0019](0019-telemetry-pipeline-wiring.md),
 [ADR 0050](0050-tenant-telemetry-isolation.md), and
@@ -30,7 +30,7 @@ Apache 2.0, with no commercial-use restriction.
   record and every span with its full body and attributes.
 - **Nothing is sampled away from the archive.** The components that emit
   spans sample every request: agentgateway at the edge
-  ([ADR 0081](../domains/name-serving/decisions/0081-agentgateway-replaces-istio-ingress.md)), each service's
+  ([ADR 0081](../../name-serving/decisions/0081-agentgateway-replaces-istio-ingress.md)), each service's
   own agent, and waypoints only where a service already needs L7 policy. The
   Collector sends every span they emit to the archive even where the hot tier
   samples. The archive cannot hold spans no component emits.
@@ -41,15 +41,15 @@ Apache 2.0, with no commercial-use restriction.
 - **Quickwit indexes the archive on the object store.** Quickwit, pinned to an
   exact version, reads the Kafka topics and writes one index per tenant root
   into the object store
-  ([ADR 0049](../domains/data-services/decisions/0049-data-store-implementations.md)), shared or the tenant's
-  dedicated store ([ADR 0048](../domains/data-services/decisions/0048-data-service-tenancy-tiers.md)). Every
+  ([ADR 0049](../../data-services/decisions/0049-data-store-implementations.md)), shared or the tenant's
+  dedicated store ([ADR 0048](../../data-services/decisions/0048-data-service-tenancy-tiers.md)). Every
   message and attribute is searchable.
 - **Tamper-evident.** Archive buckets are created with S3 Object Lock and
   versioning enabled and a default retention in COMPLIANCE mode, which
   SeaweedFS documents as refusing deletion or change by any user, root
   included, until retention ends. Each indexed batch has a digest that is
   signed and recorded, as
-  data exports are ([ADR 0029](../domains/data-protection/decisions/0029-local-export-and-restore.md)). Gaps in the
+  data exports are ([ADR 0029](../../data-protection/decisions/0029-local-export-and-restore.md)). Gaps in the
   sequence are detected and reported.
 - **Secrets never enter.** The Collector strips secrets and tokens before
   either tier, and tenants can add their own masking rules for personal data.

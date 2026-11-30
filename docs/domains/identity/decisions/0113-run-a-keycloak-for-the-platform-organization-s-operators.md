@@ -7,7 +7,7 @@ last-verified: 2026-11-20
 
 # ADR 0113: Run a Keycloak for the platform organization's operators
 
-Source: [`infra/plans/15-next-horizon.md` § Step 1](../../infra/plans/15-next-horizon.md#step-1-accept-the-next-adrs)
+Source: [`infra/plans/15-next-horizon.md` § Step 1](../../../../infra/plans/15-next-horizon.md#step-1-accept-the-next-adrs)
 
 Refines: ADR 0040
 
@@ -17,10 +17,10 @@ Refines: ADR 0040
 tenant root needs the tenancy model, so it arrives in Then. The platform
 organization's own Keycloak needs none: in Next only the platform organization
 exists, and the portal needs a sign-in before any tenant does
-([plan 15](../../infra/plans/15-next-horizon.md)). The split lets Next accept
+([plan 15](../../../../infra/plans/15-next-horizon.md)). The split lets Next accept
 its part without accepting tenant tooling that has no tenant to serve, as was
-done for [ADR 0111](../domains/portal/decisions/0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md)
-and [ADR 0114](../domains/signals-alerts/decisions/0114-give-the-platform-organization-default-dashboards-notify-only-alerts-and-default-retention.md).
+done for [ADR 0111](../../portal/decisions/0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md)
+and [ADR 0114](../../signals-alerts/decisions/0114-give-the-platform-organization-default-dashboards-notify-only-alerts-and-default-retention.md).
 
 ## Decision
 

@@ -320,7 +320,7 @@ Decided in [ADR 0008: Expose PostgreSQL as a namespaced Crossplane platform API]
 
 ### Workload Identity and Authorization
 
-Decided in [ADR 0007: Derive identity from ServiceAccounts and layer authorization](../../docs/decisions/0007-workload-identity-and-layered-authorization.md).
+Decided in [ADR 0007: Derive identity from ServiceAccounts and layer authorization](../../docs/domains/identity/decisions/0007-workload-identity-and-layered-authorization.md).
 
 ### Image Provenance and Registry Trust
 
@@ -340,7 +340,7 @@ Decided in [ADR 0003: Separate claims from workloads and retain data by default]
 
 ### Observability
 
-Decided in [ADR 0010: Make the OpenTelemetry Collector the only telemetry ingress](../../docs/decisions/0010-opentelemetry-collector-ingestion.md).
+Decided in [ADR 0010: Make the OpenTelemetry Collector the only telemetry ingress](../../docs/domains/telemetry/decisions/0010-opentelemetry-collector-ingestion.md).
 
 ## Repository and Release Topology
 

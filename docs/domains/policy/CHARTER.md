@@ -186,7 +186,7 @@ or it would come as a filed capability request.
   the catalog engine's by classification; this charter cites it only for the
   gate's closing, the controller exemption and the evidence the gate writes.
 - **Identity and access** (dormant) owns OPA, `infra/policies/opa/**`, and the
-  workload-identity rule ([ADR 0007](../../decisions/0007-workload-identity-and-layered-authorization.md)).
+  workload-identity rule ([ADR 0007](../identity/decisions/0007-workload-identity-and-layered-authorization.md)).
 - **Golden-path app kit** and **App release pipeline** own the workload charts
   and the delivery whose workloads the gate admits or refuses. **Host and node**
   owns the node capacity that ADR 0154's defaults assume.
