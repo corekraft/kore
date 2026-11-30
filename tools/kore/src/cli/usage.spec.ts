@@ -107,7 +107,7 @@ test("usage names the locks platform render may be given, and says that neither 
     "kore platform render --offline [--platform-chart-lock <platform-charts.lock.json>] [--platform-template-lock <template-images.lock.json>]",
   );
   expect(usage).toContain(
-    "with neither lock the render is unchanged; a given lock is composed as platform up composes it",
+    "with neither lock the render is unchanged; a given lock is composed the way platform up composes it",
   );
 });
 
