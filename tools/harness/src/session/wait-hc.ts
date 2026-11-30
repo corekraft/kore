@@ -36,14 +36,22 @@ function blocked(record: SessionRecord, summary: string): ReportWait {
   };
 }
 
-/** The report in the terminal's checkout, when its seq is above the last one this wait consumed. */
+/**
+ * The seq a report must pass to settle this session: the last one the wait consumed, or the one the checkout
+ * already held when the session was spawned, whichever is higher. Only a report above it was written by this session.
+ */
+function seqFloor(record: SessionRecord): number {
+  return Math.max(record.reportSeq ?? 0, record.reportBaseline ?? 0);
+}
+
+/** The report in the terminal's checkout, when its seq is above the floor of this session. */
 async function unread(
   deps: WaitDeps,
   cwd: string,
   record: SessionRecord,
 ): Promise<Report | undefined> {
   const report = await readReport(deps.fs, reportPath(cwd, record.name));
-  return report !== undefined && report.seq > (record.reportSeq ?? 0)
+  return report !== undefined && report.seq > seqFloor(record)
     ? report
     : undefined;
 }

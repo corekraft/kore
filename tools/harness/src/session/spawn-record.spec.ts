@@ -2,10 +2,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { mainRoot } from "../runtime/index.js";
 import { fakeDeps, type FakeDeps } from "./deps-support.js";
 import type { SessionRecord } from "./registry.js";
+import { readReport, reportPath } from "./report-file.js";
 import {
   noteUnstamped,
   recordIdeaLabels,
   recordLaunch,
+  reportBaselineOf,
   unstampedWarning,
 } from "./spawn-record.js";
 import { issueLabels } from "./spawn-labels.js";
@@ -27,6 +29,7 @@ vi.mock("../runtime/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../runtime/index.js")>()),
   mainRoot: vi.fn(),
 }));
+vi.mock("./report-file.js");
 vi.mock("./spawn-labels.js", () => ({ issueLabels: vi.fn() }));
 
 const SPAWNED = {
@@ -44,6 +47,39 @@ beforeEach(() => {
   deps = fakeDeps();
   vi.mocked(mainRoot).mockResolvedValue("/main");
   ledger.record.mockResolvedValue(undefined);
+});
+
+describe("reportBaselineOf is the seq of the report a checkout already holds under a session name", () => {
+  const PATH = "/repo/.kore/report/image-trust-reader.json";
+  const REPORT = {
+    seq: 3,
+    outcome: "done" as const,
+    summary: "Opened PR #5.",
+    at: "2026-01-02T03:04:05.000Z",
+  };
+
+  it("is that report's seq, read from the report file of that name in the checkout", async () => {
+    vi.mocked(reportPath).mockReturnValueOnce(PATH);
+    vi.mocked(readReport).mockResolvedValueOnce(REPORT);
+
+    expect(await reportBaselineOf(deps.fs, "/repo", "image-trust-reader")).toBe(
+      3,
+    );
+    expect(reportPath).toHaveBeenCalledExactlyOnceWith(
+      "/repo",
+      "image-trust-reader",
+    );
+    expect(readReport).toHaveBeenCalledExactlyOnceWith(deps.fs, PATH);
+  });
+
+  it("is undefined when the checkout holds no report under that name, so the new session starts from nothing", async () => {
+    vi.mocked(reportPath).mockReturnValueOnce(PATH);
+    vi.mocked(readReport).mockResolvedValueOnce(undefined);
+
+    expect(
+      await reportBaselineOf(deps.fs, "/repo", "image-trust-reader"),
+    ).toBeUndefined();
+  });
 });
 
 describe("the warning for a spawn that names no idea", () => {
