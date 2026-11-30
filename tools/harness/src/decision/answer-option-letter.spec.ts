@@ -123,6 +123,9 @@ function input(overrides: Partial<AnswerInput> = {}): AnswerInput {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  // The label reader returns each option's whole text. Without an implementation labelOf returns undefined, and the
+  // spec would fail on a TypeError instead of on the refusal the merge base gives for the same reply.
+  vi.mocked(labelOf).mockImplementation((option) => option);
   vi.mocked(readSender).mockImplementation((body) => {
     const match = /^sender: [^\n(]*\(([^)\n]+)\)/.exec(body);
     return match === null ? undefined : { command: match[1] ?? "" };

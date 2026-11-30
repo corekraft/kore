@@ -95,13 +95,15 @@ describe("optionNamed finds the option a reply or a reading names (#2846)", () =
     expect(optionNamed(OPTIONS_2769, "a", labelOf)).toBe(OPTIONS_2769[0]);
   });
 
-  it("finds an option by its whole label, as before, when the brief names its options A: and B:", () => {
+  it("finds a lettered option by its whole label, in any case, when the label is not a letter", () => {
     const options = [
-      "A: the object store, costs more",
-      "B: the local disk, costs less",
+      "(a) Keep both stores: the object store and the disk",
+      "(b) Local disk only: it costs less",
     ];
 
-    expect(optionNamed(options, "B", labelOf)).toBe(options[1]);
+    expect(optionNamed(options, "(B) LOCAL DISK ONLY", labelOf)).toBe(
+      options[1],
+    );
   });
 
   it("finds an option that opens with no letter by its whole label, in any case", () => {

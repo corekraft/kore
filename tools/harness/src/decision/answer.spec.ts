@@ -10,16 +10,15 @@ import {
 } from "./answer.js";
 import { isRejectAnswer, rejectOf } from "./answer-reject.js";
 import { resumeOf } from "./answer-hold.js";
-import { labelOf } from "./answer-reading.js";
+import { optionNameOf, optionNamed } from "./answer-reading.js";
 import type { DecisionBrief } from "./brief.js";
-vi.mock("../ledger/index.js", () => ({
-  classifyDecisionReply: vi.fn(),
-}));
+vi.mock("../ledger/index.js", () => ({ classifyDecisionReply: vi.fn() }));
 // REPLY_LABELS stays real: the reply labels name the other replies. spawnOf and the researcher's name and brief are mocked.
 vi.mock("./answer-reading.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./answer-reading.js")>()),
-  labelOf: vi.fn(),
   namedOptionOf: vi.fn(),
+  optionNameOf: vi.fn(),
+  optionNamed: vi.fn(),
   readingOf: vi.fn(),
   spawnOf: vi.fn(),
 }));
@@ -108,7 +107,10 @@ const LABELS: Record<string, string> = {
 
 beforeEach(() => {
   vi.resetAllMocks();
-  vi.mocked(labelOf).mockImplementation((option) => LABELS[option] ?? "");
+  vi.mocked(optionNameOf).mockImplementation((option) => LABELS[option] ?? "");
+  vi.mocked(optionNamed).mockImplementation((options, name) =>
+    options.find((option) => LABELS[option] === name.toUpperCase()),
+  );
   vi.mocked(readSender).mockImplementation((body) => {
     const match = /^sender: [^\n(]*\(([^)\n]+)\)/.exec(body);
     return match === null ? undefined : { command: match[1] ?? "" };

@@ -16,12 +16,17 @@ const OPTIONS_2763 = [
   "**(e) Narrow no-merge refusal for read-only roles that hold a PR-write token**, by extending `role-no-merge` to them. Downside: ADR 0091 freezes guard growth.",
 ];
 
-const OPTIONS_2769 = [
-  "**(a) The proposed shape, in four slices, with the amendments in the Recommendation.** `harness session prune` is read-only by default: it prints would-remove and kept-with-reason.",
-  "**(b) Prune only a named worktree: `harness session prune <name> [--apply]`.** Same checks, same one-way door at `--apply`, but each removal names one worktree.",
-  "**(c) Dry run only; a person removes by hand.** P1 to P3 are two-way and the harness destroys nothing.",
-  "**(d) Keep `session close --remove-worktree` as it is and do not delete that flag.** Main downside: it keeps the command that failed 467 of 1,166 times (40%) alive.",
+// #2769's Options section as its brief writes it, bullets and the Rejected bullet included.
+const SECTION_2769 = [
+  "- **(a) The proposed shape, in four slices, with the amendments in the Recommendation.** `harness session prune` is read-only by default: it prints would-remove and kept-with-reason, and `--apply` removes. It touches only worktrees under the main root's `.claude/worktrees/`. `--apply` removes a worktree and force-deletes its local branch only when a merged PR has that branch at the worktree HEAD and the worktree is clean (the checks in `removeMergedWorktree`, `tools/harness/src/session/close-worktree.ts:111`, which `session close --remove-worktree` runs today, `close-hc-command.ts:22`). It keeps, each with a reason: dirty or unmerged worktrees, any whose hc terminal is live, the main checkout, detached worktrees, and any outside that folder. Slices: P1 extract the check, P2 parse `git worktree list --porcelain`, P3 dry-run classify, P4 the command with `--apply`. P1 to P3 are two-way doors and can start now. P4 (`--apply`) is a one-way door and waits for the owner. Main downside: `--apply` deletes local directories and branch refs by a rule, so its blind spots (ignored files, live terminals) must be closed before the owner approves it.",
+  "- **(b) Prune only a named worktree: `harness session prune <name> [--apply]`.** Same checks, same one-way door at `--apply`, but each removal names one worktree, so a wrong rule removes at most that one. Main downside: the 77 worktrees in `.claude/worktrees/` stay until someone names each one, which is the pile-up #2676 section 11 says must not happen.",
+  "- **(c) Dry run only; a person removes by hand.** P1 to P3 are two-way and the harness destroys nothing. Main downside: removal becomes manual `git worktree remove` and `git branch -D` for every merged worktree, which is the friction #2676 section 11 is meant to remove, and it is error-prone.",
+  "- **(d) Keep `session close --remove-worktree` as it is and do not delete that flag.** Main downside: it keeps the command that failed 467 of 1,166 times (40%) alive, and it contradicts #2676 section 11, which deletes `session close`.",
+  "- Rejected: a sweep on merge (a hook removes worktrees with no person running anything). It is destruction on a trigger and is harder to stop than (a).",
 ];
+
+/** The four lettered options of #2769, without their bullets: the Rejected bullet is no option. */
+const OPTIONS_2769 = SECTION_2769.slice(0, 4).map((line) => line.slice(2));
 
 const OPTIONS_2770 = [
   "(e) Accept section 10 as written. The refusal stops and no rule id replaces it, so writers may edit `skills/bin`, `.claude/hooks`, the settings and `.claude`.",
@@ -80,10 +85,8 @@ describe("parseBrief reads only the lettered option lines of the open decisions 
     expect(optionsOf(OPTIONS_2763.join("\n\n"))).toEqual(OPTIONS_2763);
   });
 
-  it("reads each bulleted option of #2769 without its bullet, keeping its bold label and letter", () => {
-    const bulleted = OPTIONS_2769.map((line) => `- ${line}`).join("\n");
-
-    expect(optionsOf(bulleted)).toEqual(OPTIONS_2769);
+  it("reads each bulleted option of #2769 without its bullet, and drops the Rejected bullet, which opens no letter", () => {
+    expect(optionsOf(SECTION_2769.join("\n"))).toEqual(OPTIONS_2769);
   });
 
   it("drops the prose after the bulleted options of #2770, which opens no letter, and keeps the lettered options in their order", () => {
