@@ -6,7 +6,7 @@ closed. The decision is [ADR 0192](../decisions/0192-work-is-shaped-as-decision-
 the graph decisions in
 [plan 18](../../infra/plans/18-product-lanes.md#graph-and-running-decisions-2026-11-28-grilling)
 record the reasons. A **contract test** is defined in the
-[glossary](../../GLOSSARY.md#work-graph).
+[context map](../domains/context-map.md#work-graph).
 
 ## The convention
 

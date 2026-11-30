@@ -44,7 +44,7 @@ amended by the owner's
 [domain map decisions](../../infra/plans/18-product-lanes.md#domain-map-decisions-owner-2026-11-28-on-recommendation)
 and the domains grilling of 2026-11-28 (spec #2157). The terms used here
 (domain, dormant domain, domain product, cross-domain product, charter) are
-defined in the [root glossary](../../GLOSSARY.md#product-lanes).
+defined in [Product lanes](#product-lanes), below in this map.
 
 ## Slugs
 
@@ -516,25 +516,26 @@ charter's; the front-matter parser (#2278) reads it.
 
 ## Shared terms
 
-A term with one meaning in every domain is defined once and every domain
-glossary links to it. Until the glossary split, those definitions stay in the
-root glossary, which becomes this map's term index; each domain's move pull
-request brings its shared terms here (#2314). The shared terms today:
+A term with one meaning in every domain is defined once, in this map, and every
+domain glossary links to it. The root glossary is this map's term index; each
+domain's move pull request brings its shared terms here (#2314). The shared
+terms today:
 
 - **Product lanes:** capability, domain, dormant domain, domain product,
-  cross-domain product, charter, context map, platform-wide ADR
-  ([glossary](../../GLOSSARY.md#product-lanes)), and code domain
-  ([glossary](../../GLOSSARY.md#testing)).
-- **Lane:** defined below under [Lane](#lane), since the root glossary's
-  product-lane terms use it without defining it.
-- **Delivery loop:** ADR and outcome ([glossary](../../GLOSSARY.md#delivery-loop));
-  idea, safety pattern, two-way door, one-way door, decision brief, default on
-  silence and owner inbox, defined below under [Delivery loop](#delivery-loop).
+  cross-domain product, charter, context map and platform-wide ADR, defined
+  below under [Product lanes](#product-lanes), and code domain, defined below
+  under [Testing](#testing).
+- **Lane:** defined below under [Lane](#lane), since the product-lane terms use
+  it without defining it.
+- **Delivery loop:** ADR, idea, safety pattern, two-way door, one-way door,
+  decision brief, default on silence and owner inbox, defined below under
+  [Delivery loop](#delivery-loop); outcome stays in the
+  [root glossary](../../GLOSSARY.md#delivery-loop).
 - **Flags:** feature flag, environment flag, harness flag, flag manifest, proof
   run, retirement, defined below under [Flags](#flags).
 - **Work graph:** shape, needed-to-build edge, needed-to-prove edge, hot-file
-  edge, contract test, merge queue
-  ([glossary](../../GLOSSARY.md#work-graph)).
+  edge, contract test and merge queue, defined below under
+  [Work graph](#work-graph).
 - **App model:** service, suborg, suborg namespace, app record, grant, defined
   below under [App model](#app-model).
 - **Change safety:** capacity budget and maintenance window, defined below
@@ -554,7 +555,7 @@ request brings its shared terms here (#2314). The shared terms today:
 The line of work the factory runs for one product: its own backlog, researcher,
 challenger, judge and workers. A domain product's lane builds one domain, and a
 cross-domain product's lane owns the integration of the domains it needs
-([glossary](../../GLOSSARY.md#product-lanes)). The factory runs one lane per
+([Product lanes](#product-lanes)). The factory runs one lane per
 product ([ADR 0190](../decisions/0190-lanes-are-products-built-from-capabilities.md)).
 
 ### Change safety
@@ -583,7 +584,8 @@ one it comes from uses it in the same sense. The glossary of the domain each
 heading names links to this section rather than repeating the definitions; the
 Delivery loop terms come from the factory glossary, and the Flags and App model
 terms from the Evidence and activation, Suborg tenancy and App release pipeline
-glossaries and the root glossary, which now links here.
+glossaries and the root glossary, which now links here. The Product lanes,
+Testing and Work graph terms, and ADR, come from the root glossary.
 
 #### From Operator portal and GitOps
 
@@ -749,6 +751,12 @@ _Avoid_: Slim image, minimal image
 
 #### Delivery loop
 
+**ADR**:
+An architecture decision record in `docs/decisions`: one numbered Markdown file
+holding a decision, the context behind it and its consequences, listed in
+`docs/index.md`.
+_Avoid_: Design doc, decision log
+
 **Idea**:
 A proposed change, stated with the outcome it is expected to produce. The
 start of the delivery loop.
@@ -839,6 +847,118 @@ _Avoid_: Registration, service manifest
 **Grant**:
 An entry in a service's spec that lets another named service in another suborg reach it. Without one, traffic between suborgs is denied.
 _Avoid_: Allow rule, exception
+
+#### Product lanes
+
+**Capability**:
+One thing the platform offers, said in user terms, such as "an operator
+restores a database into a scratch copy". It climbs from decided to contract,
+built behind a flag, proven and live.
+_Avoid_: Feature, story
+
+**Domain**:
+A set of capabilities that share vocabulary, invariants and data, and change
+together. It is found by grouping capabilities, never by folder, and it owns
+the code it declares.
+_Avoid_: Code domain, area, topic lane
+
+**Dormant domain**:
+A domain with no open work. It has a charter, capabilities, a glossary and
+ADRs, but no lane until work arrives.
+_Avoid_: Inactive domain, legacy area
+
+**Domain product**:
+The lane that builds one domain. It is the domain, with its own backlog,
+researcher, challenger, judge and workers.
+_Avoid_: Topic lane, team
+
+**Cross-domain product**:
+A lane that owns a result needing several domains. It owns only the
+integration: the end-to-end contract, the glue, the end-to-end live proof and
+the activation. It asks domains for capabilities and never changes their code.
+_Avoid_: Epic, integration team
+
+**Charter**:
+A domain's statement of what it offers and refuses, its invariants and the
+code it owns.
+_Avoid_: Mission, README
+
+**Context map**:
+The list of domains and cross-domain products, how they depend on each other,
+the terms they share and the terms that mean different things in different
+domains.
+_Avoid_: Domain map, architecture diagram
+
+**Platform-wide ADR**:
+An ADR that sets a rule for how the whole repository or factory works, or binds
+many domains. It stays at the root; every other ADR lives with its domain.
+_Avoid_: Global ADR, shared ADR
+
+#### Testing
+
+**Unit**:
+One class, or one function treated as a class with a single method. It is the
+thing a unit test exercises.
+_Avoid_: Module, component
+
+**Unit test**:
+A test of one unit alone. Everything the unit depends on that has behaviour is
+replaced with a mock, including pure helpers and other units in its own
+domain. Only types, error classes and constants are real. Unit tests gate
+every commit.
+_Avoid_: Fast test, spec
+
+**Integration test**:
+A test that real units from built domains work together. It may run local
+processes and use files, but never a cluster or the network. It may replace a
+domain's own cluster-facing modules with scripted replies. Integration tests
+never gate a commit. They gate a merge only for a change to the commit
+hooks, and a failing one stops a release.
+_Avoid_: Script test, wiring test, bundle test
+
+**Live test**:
+A test that creates, changes or destroys a cluster. It runs only when asked.
+_Avoid_: Integration test, live spec, e2e test
+
+**Code domain**:
+A group of units with one area of responsibility inside one tool. Units in
+other code domains reach it only through its public surface. It sits inside
+one domain's owned code. Older ADRs and plans call it a domain.
+_Avoid_: Domain (that is the capability grouping), package, layer
+
+#### Work graph
+
+**Shape**:
+The one kind of step a ticket is in a capability's chain: decision, contract,
+implementation, live proof or activation, or developer tooling outside any
+chain.
+_Avoid_: Ticket type, category
+
+**Needed-to-build edge**:
+A blocked-by link without which the blocked ticket cannot be written. Any edge
+into a ticket that is not a live proof or an activation.
+_Avoid_: Hard dependency
+
+**Needed-to-prove edge**:
+A blocked-by link that only a proof needs: an edge into a live-proof or
+activation ticket. The build it belongs to proceeds against a stub.
+_Avoid_: Soft dependency
+
+**Hot-file edge**:
+A blocked-by link that exists only because two tickets change the same file,
+so they never run at once.
+_Avoid_: Merge conflict, lock
+
+**Contract test**:
+A test of the boundary between two products, written and owned by the
+product that asks for a capability and passed by the product that provides
+it before the request closes.
+_Avoid_: Integration test, acceptance test
+
+**Merge queue**:
+The single ordered line in which approved pull requests land, one at a time,
+each brought up to date with main and re-proven before it merges.
+_Avoid_: Auto-merge, merge train
 
 ## Terms with two meanings
 
