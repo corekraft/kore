@@ -29,18 +29,3 @@ test.each(renderCases)(
     expect(print).toHaveBeenCalledWith(report, json);
   },
 );
-
-test("platform render --offline hands the chart and template locks it is given to the render, as platform up is", async () => {
-  flags({
-    offline: true,
-    "platform-chart-lock": "c.json",
-    "platform-template-lock": "t.json",
-  });
-  const context = fakeContext({ command: "platform", action: "render" });
-  expect(await platformCommand(context)).toBe(0);
-  expect(platformRender).toHaveBeenCalledWith(repository, runner, undefined, {
-    offline: true,
-    chartLock: "c.json",
-    templateLock: "t.json",
-  });
-});

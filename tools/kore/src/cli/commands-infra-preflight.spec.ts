@@ -1,6 +1,7 @@
 import { expect, test, vi } from "vitest";
 import {
-  composePlatformDelivery,
+  composeChartDelivery,
+  composeGoldenPathDelivery,
   platformPreflight,
   platformUp,
 } from "../platform/index.js";
@@ -20,7 +21,8 @@ test("platform up preflights the run with both locks it was given, before compos
     "platform-chart-lock": "c.json",
     "platform-template-lock": "t.json",
   });
-  vi.mocked(composePlatformDelivery).mockResolvedValue(repository);
+  vi.mocked(composeChartDelivery).mockResolvedValue(repository);
+  vi.mocked(composeGoldenPathDelivery).mockResolvedValue(repository);
   const context = fakeContext({ command: "platform", action: "up" });
   await platformCommand(context);
   await actionsOf().up!(context, sharedRunner);
@@ -30,7 +32,7 @@ test("platform up preflights the run with both locks it was given, before compos
   });
   const [preflight] = vi.mocked(platformPreflight).mock.invocationCallOrder;
   expect(preflight).toBeLessThan(
-    vi.mocked(composePlatformDelivery).mock.invocationCallOrder[0] ?? Infinity,
+    vi.mocked(composeChartDelivery).mock.invocationCallOrder[0] ?? Infinity,
   );
   expect(preflight).toBeLessThan(
     vi.mocked(platformUp).mock.invocationCallOrder[0] ?? Infinity,
@@ -46,6 +48,6 @@ test("a refused preflight stops platform up before any lock is composed, so the 
   await expect(actionsOf().up!(context, sharedRunner)).rejects.toThrow(
     "stopped before any change",
   );
-  expect(composePlatformDelivery).not.toHaveBeenCalled();
+  expect(composeChartDelivery).not.toHaveBeenCalled();
   expect(platformUp).not.toHaveBeenCalled();
 });

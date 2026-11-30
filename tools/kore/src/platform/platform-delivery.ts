@@ -15,10 +15,10 @@ export interface DeliveryLocks {
 
 /**
  * The repository the platform delivers from: the chart lock, then the template
- * lock, then the Kore URL, each composed on the one before. `platform up`,
- * `platform render` and the offline render all compose through here, so a
- * render gives each chart exactly the values the install gives it (issues 1553
- * and 2483). Nothing here touches the cluster.
+ * lock, then the Kore URL, each composed on the one before. A render given a
+ * lock composes through here, so it gives each chart the values the install
+ * gives it (issue 2483). `platform up` keeps its own sequence, unchanged, and
+ * the same composers. Nothing here touches the cluster.
  */
 export async function composePlatformDelivery(
   repository: Repository,

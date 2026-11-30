@@ -11,7 +11,7 @@ import {
 } from "./helm.js";
 import { redactManifest } from "./render-redaction.js";
 import { platformRender } from "./render.js";
-import { composePlatformDelivery } from "./platform-delivery.js";
+import { composeSuborgDelivery } from "./suborg-delivery.js";
 import {
   fakeComponent,
   fakeRepository,
@@ -31,7 +31,7 @@ vi.mock("./helm.js", () => ({
   withAbsoluteChart: vi.fn(),
 }));
 vi.mock("./render-redaction.js", () => ({ redactManifest: vi.fn() }));
-vi.mock("./platform-delivery.js", () => ({ composePlatformDelivery: vi.fn() }));
+vi.mock("./suborg-delivery.js", () => ({ composeSuborgDelivery: vi.fn() }));
 
 const repository = fakeRepository({}, "/repo");
 const chart = fakeComponent({ name: "reference" });
@@ -49,55 +49,22 @@ beforeEach(() => {
   vi.mocked(envOption).mockReturnValue({});
   vi.mocked(manifestSource).mockReturnValue("/repo/manifests/crds");
   vi.mocked(absolute).mockImplementation((_repo, path) => `/abs/${path}`);
-  vi.mocked(composePlatformDelivery).mockImplementation(async (repo) => repo);
+  vi.mocked(composeSuborgDelivery).mockImplementation(async (repo) => repo);
 });
 
-test("the render composes the delivery through the same composition up installs from, so a read-only render gives each chart the values up gives it", async () => {
+test("the render composes the Kore URL before it renders, so a read-only render gives each chart the URL up gives it", async () => {
   const composed = {
     ...repository,
     suborgDelivery: { repoURL: "https://github.com/corekraft/kore.git" },
   };
-  vi.mocked(composePlatformDelivery).mockResolvedValue(composed);
+  vi.mocked(composeSuborgDelivery).mockResolvedValue(composed);
   vi.mocked(orderedComponents).mockReturnValue([chart]);
   const { runner } = fakeRunner(() => "");
 
   await platformRender(repository, runner);
 
-  expect(composePlatformDelivery).toHaveBeenCalledWith(repository, runner, {
-    chartLock: undefined,
-    templateLock: undefined,
-  });
+  expect(composeSuborgDelivery).toHaveBeenCalledWith(repository, runner);
   expect(helmTemplateArgs).toHaveBeenCalledWith(composed, chart);
-});
-
-test("an offline render hands the chart and template locks it is given to the delivery composition", async () => {
-  vi.mocked(orderedComponents).mockReturnValue([chart]);
-  const { runner } = fakeRunner(() => "");
-
-  await platformRender(repository, runner, undefined, {
-    offline: true,
-    chartLock: "platform-charts.lock.json",
-    templateLock: "template-images.lock.json",
-  });
-
-  expect(composePlatformDelivery).toHaveBeenCalledWith(repository, runner, {
-    chartLock: "platform-charts.lock.json",
-    templateLock: "template-images.lock.json",
-  });
-});
-
-test("a refused lock stops the render before the output directory is created or any chart is templated", async () => {
-  vi.mocked(composePlatformDelivery).mockRejectedValue(
-    new Error("--platform-template-lock <file> is required"),
-  );
-  vi.mocked(orderedComponents).mockReturnValue([chart]);
-  const { runner, run } = fakeRunner(() => "");
-
-  await expect(
-    platformRender(repository, runner, "rendered", { offline: true }),
-  ).rejects.toThrow("--platform-template-lock <file> is required");
-  expect(mkdir).not.toHaveBeenCalled();
-  expect(run).not.toHaveBeenCalled();
 });
 
 test("a chart is written to the output directory only after it is redacted, with owner-only permissions", async () => {
@@ -246,15 +213,12 @@ test("an offline render still composes the Kore URL before it renders", async ()
     ...repository,
     suborgDelivery: { repoURL: "https://github.com/corekraft/kore.git" },
   };
-  vi.mocked(composePlatformDelivery).mockResolvedValue(composed);
+  vi.mocked(composeSuborgDelivery).mockResolvedValue(composed);
   vi.mocked(orderedComponents).mockReturnValue([chart]);
   const { runner } = fakeRunner(() => "");
 
   await platformRender(repository, runner, undefined, { offline: true });
 
-  expect(composePlatformDelivery).toHaveBeenCalledWith(repository, runner, {
-    chartLock: undefined,
-    templateLock: undefined,
-  });
+  expect(composeSuborgDelivery).toHaveBeenCalledWith(repository, runner);
   expect(helmTemplateArgs).toHaveBeenCalledWith(composed, chart);
 });

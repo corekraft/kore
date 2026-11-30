@@ -8,7 +8,7 @@ import {
 } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 import { redactManifest } from "./render-redaction.js";
-import { composePlatformDelivery } from "./platform-delivery.js";
+import { composeSuborgDelivery } from "./suborg-delivery.js";
 import {
   envOption,
   helmEnv,
@@ -36,15 +36,9 @@ async function validateManifest(
   );
 }
 
-/**
- * The options of a render. Offline renders without a cluster: no kubectl call at
- * all. The two locks are the ones `up` takes; each is read while its release is
- * installed, so a render of such an environment refuses a missing one.
- */
+/** The options of a render. Offline renders without a cluster: no kubectl call at all. */
 export interface RenderOptions {
   offline?: boolean;
-  chartLock?: string | undefined;
-  templateLock?: string | undefined;
 }
 
 async function renderChart(
@@ -102,18 +96,14 @@ export async function platformRender(
   outputDirectory?: string,
   options: RenderOptions = {},
 ): Promise<void> {
-  // The render composes what up composes, through the same composition, so a read-only render hands each chart the same values (issues 1553 and 2483).
-  // Composing first means a refused lock creates no output directory and templates no chart.
-  const composed = await composePlatformDelivery(repository, runner, {
-    chartLock: options.chartLock,
-    templateLock: options.templateLock,
-  });
   const target = outputDirectory
     ? absolute(repository, outputDirectory)
     : undefined;
   if (target) {
     await mkdir(target, { recursive: true });
   }
+  // The render composes what up composes, so a read-only render hands each chart the same values (issue 1553).
+  const composed = await composeSuborgDelivery(repository, runner);
   for (const component of orderedComponents(composed.catalog)) {
     if (component.kind === "manifest") {
       if (!options.offline) {

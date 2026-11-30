@@ -11,7 +11,8 @@ import {
 import {
   bootstrapControllers,
   closeGateIfDegraded,
-  composePlatformDelivery,
+  composeChartDelivery,
+  composeSuborgDelivery,
   platformClaimsStatus,
   platformDestroy,
   platformStatusReport,
@@ -101,16 +102,13 @@ test.each(platformStatusCases)("%s", async (_title, rows, exitCode) => {
 
 test("platform bootstrap and up run as environment mutations on their own handlers, up with the release's chart lock", async () => {
   flags({ "platform-chart-lock": "l.json" });
-  vi.mocked(composePlatformDelivery).mockResolvedValue(repository);
+  vi.mocked(composeSuborgDelivery).mockResolvedValue(repository);
   const context = fakeContext({ command: "platform", action: "up" });
   await platformCommand(context);
   await actionsOf().bootstrap!(context, runner);
   await actionsOf().up!(context, runner);
   expect(bootstrapControllers).toHaveBeenCalledWith(repository, runner);
-  expect(composePlatformDelivery).toHaveBeenCalledWith(repository, runner, {
-    chartLock: "l.json",
-    templateLock: undefined,
-  });
+  expect(composeChartDelivery).toHaveBeenCalledWith(repository, "l.json");
   expect(platformUp).toHaveBeenCalledWith(repository, runner);
 });
 
