@@ -1,6 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { CliDeps, CommandContext, Runner } from "../runtime/index.js";
+import type {
+  CliDeps,
+  CommandContext,
+  FileSystem,
+  Runner,
+} from "../runtime/index.js";
 import { mainRoot, nodeLinks } from "../runtime/index.js";
+import { FakeTerminals } from "../terminal/index.js";
 import { terminalsFor } from "./backend.js";
 import { classifyWorktrees, type WorktreeVerdict } from "./close-worktree.js";
 import { describeFailure } from "./describe-failure.js";
@@ -49,19 +55,40 @@ const KEPT_MAIN: WorktreeVerdict = {
   reason: "/main is the main checkout, which a prune never removes.",
 };
 const WOULD_REMOVE: WorktreeVerdict = { verdict: "would remove" };
-const TERMINALS = { kind: "terminals" } as unknown as ReturnType<
-  typeof terminalsFor
->;
+const TERMINALS = new FakeTerminals();
+/** Every member of the file system as a stub: prune reads no file, so none is ever called. */
+const FILE_SYSTEM: FileSystem = {
+  readFile: vi.fn(),
+  readLines: vi.fn(),
+  writeFile: vi.fn(),
+  createFile: vi.fn(),
+  appendFile: vi.fn(),
+  exists: vi.fn(),
+  readdir: vi.fn(),
+  remove: vi.fn(),
+  readlink: vi.fn(),
+  mtimeMs: vi.fn(),
+  isDirectory: vi.fn(),
+  readHead: vi.fn(),
+  readFrom: vi.fn(),
+  hasGlobMatch: vi.fn(),
+};
 
 const run = vi.fn<Runner["run"]>();
 const out: string[] = [];
 const err: string[] = [];
-const deps = {
+const deps: CliDeps = {
   runner: { run },
+  clock: { now: vi.fn(), sleep: vi.fn() },
+  fs: FILE_SYSTEM,
+  root: vi.fn(),
+  ids: { next: vi.fn() },
+  env: {},
   cwd: MAIN,
+  stdin: vi.fn(),
   stdout: (text: string) => out.push(text),
   stderr: (text: string) => err.push(text),
-} as unknown as CliDeps;
+};
 const context = (json = false): CommandContext => ({
   json,
   deps,
