@@ -9,7 +9,7 @@ last-verified: 2026-11-20
 
 Source: [GitHub issue #1486](https://github.com/corekraft/kore/issues/1486), under #1478 (decisions 12, 14 and 15).
 
-Refines: [ADR 0077](0077-live-proof-gates-activation-not-merge.md), which makes a recorded live proof the gate for turning a flag on, and [ADR 0127](0127-an-owner-waiver-recorded-in-an-outcome-counts-as-proof-for-a-flag.md), which names the sources an outcome may carry. Builds on [ADR 0140](0140-otlp-is-routed-by-name-to-the-standard-collector-receiver-behind-otlp-route.md) and [ADR 0128](0128-forward-fired-service-alerts-from-the-metrics-store-to-grafana-s-alert-manager.md).
+Refines: [ADR 0077](../../../decisions/0077-live-proof-gates-activation-not-merge.md), which makes a recorded live proof the gate for turning a flag on, and [ADR 0127](0127-an-owner-waiver-recorded-in-an-outcome-counts-as-proof-for-a-flag.md), which names the sources an outcome may carry. Builds on [ADR 0140](../../../decisions/0140-otlp-is-routed-by-name-to-the-standard-collector-receiver-behind-otlp-route.md) and [ADR 0128](../../signals-alerts/decisions/0128-forward-fired-service-alerts-from-the-metrics-store-to-grafana-s-alert-manager.md).
 
 ## Context
 

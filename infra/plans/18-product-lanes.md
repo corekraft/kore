@@ -721,7 +721,9 @@ from main by its script, never rebased by hand, and lands through
       moved its ADR into its domain and split its terms (#2600, #2421), followed by
       App release pipeline (#2626, #2422). The batch of Database change safety,
       Mesh and network security, Kore CLI and Platform releases is one pull
-      request for #2423, #2424, #2426 and #2427.
+      request for #2423, #2424, #2426 and #2427. The batch of Signals and
+      alerts, Name serving, Evidence and activation and Data protection and
+      recovery is one pull request for #2428, #2429, #2430 and #2431.
 - [ ] The root `GLOSSARY.md` becomes the context map's term index; domain
       terms move to their domain glossary. A term with one meaning used by
       several domains is defined once as a shared term; one with different

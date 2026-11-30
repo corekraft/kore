@@ -7,7 +7,7 @@ last-verified: 2026-11-22
 
 # ADR 0177: Service alert rules are Grafana-managed rules over the Prometheus datasource
 
-Source: [`infra/plans/15-next-horizon.md` § Parked Owner Questions](../../infra/plans/15-next-horizon.md#parked-owner-questions)
+Source: [`infra/plans/15-next-horizon.md` § Parked Owner Questions](../../../../infra/plans/15-next-horizon.md#parked-owner-questions)
 
 Refines: [ADR 0128](0128-forward-fired-service-alerts-from-the-metrics-store-to-grafana-s-alert-manager.md)
 

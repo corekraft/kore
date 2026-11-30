@@ -270,7 +270,7 @@ Dark launch means on only in `local`.
    `node skills/bin/harness.mjs outcome record`, with the idea, the verification kind, the live-run source, the result, the flag, its environment, the evidence and a summary (`harness outcome record --help` names each option).
    When the owner has waived the live run in a GitHub comment, record the waiver
    instead, with the owner-waiver source and the comment as evidence (verification
-   only, [ADR 0127](../decisions/0127-an-owner-waiver-recorded-in-an-outcome-counts-as-proof-for-a-flag.md));
+   only, [ADR 0127](../domains/evidence-activation/decisions/0127-an-owner-waiver-recorded-in-an-outcome-counts-as-proof-for-a-flag.md));
    a waiver never stands in for the live run a cluster-facing
    `no-behaviour-change` needs before merge, and a production environment such
    as vps does not accept one ([ADR 0147](../decisions/0147-vps-v1-is-every-applicable-flag-proven-live-one-per-run-from-release-locks.md)): only a live run turns a flag on there.
@@ -294,7 +294,7 @@ Dark launch means on only in `local`.
    (`node skills/bin/harness.mjs flag retire <name>`, which `harness flag retire --help`
    names): the command refuses until then, removes the flag from the overlays and the
    manifest, records a `flag.retired` event, and prints each reference to delete
-   ([ADR 0149](../decisions/0149-a-feature-flag-retires-after-it-soaks-on-in-every-environment-it-applies-to.md)).
+   ([ADR 0149](../domains/evidence-activation/decisions/0149-a-feature-flag-retires-after-it-soaks-on-in-every-environment-it-applies-to.md)).
 
 ## Evaluating a harness idea
 

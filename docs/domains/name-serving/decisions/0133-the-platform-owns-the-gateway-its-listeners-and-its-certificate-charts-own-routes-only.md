@@ -7,20 +7,20 @@ last-verified: 2026-11-19
 
 # ADR 0133: The platform owns the Gateway, its listeners and its certificate; charts own routes only
 
-Source: [`infra/plans/15-next-horizon.md` § Step 5](../../infra/plans/15-next-horizon.md#step-5-platform-argo-cd-delivery-from-git)
+Source: [`infra/plans/15-next-horizon.md` § Step 5](../../../../infra/plans/15-next-horizon.md#step-5-platform-argo-cd-delivery-from-git)
 
-Refines: [ADR 0085](0085-k3d-gateway-answers-through-a-node-port.md).
+Refines: [ADR 0085](../../../decisions/0085-k3d-gateway-answers-through-a-node-port.md).
 
 ## Context
 
 The golden-path and Backstage charts each say the platform Gateway in
 `kore-system` "is not touched, so it keeps one owner". That wording predates
-the shared platform Gateway that [ADR 0132](0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md)
+the shared platform Gateway that [ADR 0132](../../../decisions/0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md)
 puts behind `*.platform.<domain>`. The shared Gateway needs one owner for its
 listeners and its certificate, and the service charts need to attach routes to
 it without creating a Gateway each.
 
-[ADR 0085](0085-k3d-gateway-answers-through-a-node-port.md) fixes the Gateway's
+[ADR 0085](../../../decisions/0085-k3d-gateway-answers-through-a-node-port.md) fixes the Gateway's
 Service port and node port in the platform chart's overlay, and the platform
 chart already owns the Gateway resource. Nothing yet says who owns the listeners
 added to it or its wildcard certificate.

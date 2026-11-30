@@ -1,9 +1,9 @@
 # Backups and Recovery Point Objective
 
 How retained data is protected and how Kore tells you when the protection is stale
-([ADR 0074](../decisions/0074-backup-freshness-row.md),
-[ADR 0029](../decisions/0029-local-export-and-restore.md),
-[ADR 0070](../decisions/0070-recovery-objectives-and-offline-ops-checks.md)).
+([ADR 0074](../domains/data-protection/decisions/0074-backup-freshness-row.md),
+[ADR 0029](../domains/data-protection/decisions/0029-local-export-and-restore.md),
+[ADR 0070](../domains/data-protection/decisions/0070-recovery-objectives-and-offline-ops-checks.md)).
 
 ## Target
 
@@ -51,7 +51,7 @@ and ADR 0029. The restore time objective is measured by the opt-in spec
 ## vps
 
 **Planned.** The vps environment will back up its retained data on a schedule
-([ADR 0155](../decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md),
+([ADR 0155](../domains/data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md),
 with the rebuild in [ADR 0156](../decisions/0156-the-box-is-rebuilt-from-git-ghcr-and-backups-under-a-recovery-hold.md)).
 The backup job is not built yet. The controller's credential apply and prune are
 built dark behind `database-backups`, and both backup flags are off in every

@@ -11,7 +11,7 @@ shared term in the [context map](../context-map.md#shared-terms): from it this
 domain uses the delivery loop terms (safety pattern, two-way door), the flag
 terms (feature flag, flag manifest, proof run) and the app model terms
 (service, app record). Data protection and recovery defines **Restorable
-backup** ([ADR 0155](../../decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md#decision),
+backup** ([ADR 0155](../data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md#decision),
 What restorable means; #1652), which the contract release gate reads and never
 restates. A word with another meaning
 elsewhere is listed as a pair under

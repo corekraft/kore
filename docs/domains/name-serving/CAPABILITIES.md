@@ -98,7 +98,7 @@ condition.
 
 - **Decided by** [ADR 0006](../../decisions/0006-istio-ambient-gateway-api.md)
   (accepted), which made the Gateway API the platform's ingress API, and
-  [ADR 0081](../../decisions/0081-agentgateway-replaces-istio-ingress.md#decision)
+  [ADR 0081](decisions/0081-agentgateway-replaces-istio-ingress.md#decision)
   (accepted), which keeps it while agentgateway serves it.
 - **Flag:** none. The platform Gateway is older than flags. Which
   implementation serves it is `agentgateway-ingress`'s flag.
@@ -118,7 +118,7 @@ and mutual TLS. The ingress footprint was measured on k3d with the
 outcome.
 
 - **Decided by**
-  [ADR 0081](../../decisions/0081-agentgateway-replaces-istio-ingress.md#decision)
+  [ADR 0081](decisions/0081-agentgateway-replaces-istio-ingress.md#decision)
   (accepted): "agentgateway serves Gateway API ingress."
 - **Flag:** `ingress-agentgateway`, on in local and off in vps and
   managed-example.
@@ -136,7 +136,7 @@ Istio gateway proxy in phase 2 of the same run
 with one owner.
 
 - **Decided by**
-  [ADR 0081](../../decisions/0081-agentgateway-replaces-istio-ingress.md#consequences)
+  [ADR 0081](decisions/0081-agentgateway-replaces-istio-ingress.md#consequences)
   (accepted), whose consequences keep `gateway-class-change-release` gating the
   class change.
 - **Flag:** `gateway-class-change-release`, on in local.
@@ -155,7 +155,7 @@ the flag off, and only then refuses. Either way it names the two
 uninstalls the CRDs itself.
 
 - **Decided by**
-  [ADR 0081](../../decisions/0081-agentgateway-replaces-istio-ingress.md#consequences)
+  [ADR 0081](decisions/0081-agentgateway-replaces-istio-ingress.md#consequences)
   (accepted), "Rollback stays operator-run" and the refusal that moves later
   under its own flag.
 - **Flag:** `gateway-rollback-order`, on in local.

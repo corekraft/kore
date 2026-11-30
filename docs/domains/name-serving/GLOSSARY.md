@@ -28,8 +28,8 @@ this domain uses each in that sense, never its own:
 
 Both domains use the internal zone with one meaning, so it belongs in the
 context map's [Shared terms](../context-map.md#shared-terms). That move is a
-follow-up for the context map's owner. The terms below that the root glossary
-already holds keep its meaning; #2429 moves them here.
+follow-up for the context map's owner. The terms below were split out of the
+root glossary by #2429 and keep its meaning.
 
 **Platform Gateway**:
 `kore-gateway` in `kore-system`: the Gateway API Gateway the platform chart
