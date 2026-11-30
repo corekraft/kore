@@ -80,6 +80,119 @@ describe("gatherChecks reads CI, scan and the review", () => {
   });
 });
 
+/** The URL of one run of a workflow, by its run id. */
+const runUrl = (id: number) =>
+  `https://github.com/corekraft/kore/actions/runs/${id}/job/1`;
+
+describe("gatherChecks reads the newest check run on the head", () => {
+  it("passes CI when the newest run passed, though an older run listed first failed", async () => {
+    runner.run.mockResolvedValue(ok(suiteRun("success", "success")));
+    const pr = view({
+      rollup: [
+        rollupCheck("check", "COMPLETED", "FAILURE", runUrl(100)),
+        rollupCheck("check", "COMPLETED", "SUCCESS", runUrl(200)),
+      ],
+      comments: clean,
+    });
+    expect((await gather(pr)).ci).toEqual({ result: "pass" });
+  });
+
+  it("fails CI when the newest run failed, though an older run listed first passed", async () => {
+    runner.run.mockResolvedValue(ok(suiteRun("success", "success")));
+    const pr = view({
+      rollup: [
+        rollupCheck("check", "COMPLETED", "SUCCESS", runUrl(100)),
+        rollupCheck("check", "COMPLETED", "FAILURE", runUrl(200)),
+      ],
+    });
+    expect((await gather(pr)).ci).toEqual({
+      result: "fail",
+      detail: "check: FAILURE",
+    });
+  });
+
+  it("is pending CI when the newest run is still running, though an older run passed", async () => {
+    runner.run.mockResolvedValue(ok(suiteRun("success", "success")));
+    const pr = view({
+      rollup: [
+        rollupCheck("check", "COMPLETED", "SUCCESS", runUrl(100)),
+        rollupCheck("check", "IN_PROGRESS", "", runUrl(200)),
+      ],
+    });
+    expect((await gather(pr)).ci).toEqual({
+      result: "pending",
+      detail: "check: IN_PROGRESS",
+    });
+  });
+});
+
+describe("gatherChecks picks the newest run by run id, then by start time", () => {
+  it("takes the highest run id, not the last one listed", async () => {
+    runner.run.mockResolvedValue(ok(suiteRun("success", "success")));
+    const pr = view({
+      rollup: [
+        rollupCheck("check", "COMPLETED", "FAILURE", runUrl(200)),
+        rollupCheck("check", "COMPLETED", "SUCCESS", runUrl(100)),
+      ],
+    });
+    expect((await gather(pr)).ci).toEqual({
+      result: "fail",
+      detail: "check: FAILURE",
+    });
+  });
+
+  it("takes the later start when two check runs of one workflow run share the head", async () => {
+    runner.run.mockResolvedValue(ok(suiteRun("success", "success")));
+    const pr = view({
+      rollup: [
+        rollupCheck(
+          "check",
+          "COMPLETED",
+          "FAILURE",
+          runUrl(100),
+          "2026-11-14T09:00:00Z",
+        ),
+        rollupCheck(
+          "check",
+          "COMPLETED",
+          "SUCCESS",
+          runUrl(100),
+          "2026-11-14T10:00:00Z",
+        ),
+      ],
+    });
+    expect((await gather(pr)).ci).toEqual({ result: "pass" });
+  });
+});
+
+describe("gatherChecks reads scan and coverage from the newest run", () => {
+  it("reads scan from its newest run too", async () => {
+    const pr = view({
+      rollup: [
+        rollupCheck("scan", "COMPLETED", "FAILURE", runUrl(100)),
+        rollupCheck("scan", "COMPLETED", "SUCCESS", runUrl(200)),
+      ],
+    });
+    expect((await gather(pr)).scan).toEqual({ result: "pass" });
+  });
+
+  it("reads coverage from the run of the newest CI check, not the first listed", async () => {
+    runner.run.mockResolvedValue(ok(suiteRun("success", "success")));
+    const pr = view({
+      rollup: [
+        rollupCheck("check", "COMPLETED", "FAILURE", runUrl(100)),
+        rollupCheck("check", "COMPLETED", "SUCCESS", runUrl(200)),
+      ],
+    });
+    expect((await gather(pr)).coverage).toEqual({ result: "pass" });
+    expect(runner.run).toHaveBeenCalledExactlyOnceWith(
+      "gh",
+      ["run", "view", "200", "--repo", "corekraft/kore", "--json", "jobs"],
+      { cwd: "/repo" },
+    );
+  });
+});
+
 describe("gatherChecks reads coverage from the CI run", () => {
   it("is missing, and calls no gh, when CI has no run URL", async () => {
     runner.run.mockClear();
