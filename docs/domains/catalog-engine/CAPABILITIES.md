@@ -42,7 +42,7 @@ capabilities:
       title: The admission gate opens only on a passing and recorded readiness manifest,
       status: decided,
       flag: none,
-      flag-reason: Decided 2026-11-08 before ADR 0077 (2026-11-11) tied cluster-facing changes to live proof and a flag. ADR 0067 names no feature flag and the gate it opens is the admission policy gate,
+      flag-reason: Decided 2026-11-08 before ADR 0077 (2026-11-11) tied cluster-facing changes to live proof and a flag. ADR 0067 names no feature flag and the admission gate it opens is Admission policy's,
       products: [catalog-engine],
       items: [],
       decided-by: [67],
@@ -164,9 +164,9 @@ declares, derived from the file and never written by hand.
 - **Decided by** [ADR 0011](../../decisions/0011-catalog-owned-releases-and-versions.md#decision)
   (accepted).
 - **Flag:** none. See the reason in the front matter.
-- **Products:** the catalog engine. Platform releases files a sizing request
-  against this order, which the charter lists under capability requests; it is
-  not seeded here.
+- **Products:** the catalog engine. Platform releases' request to apply the
+  sizing values in this order (ADR 0150) is an open request, not a decision. The
+  charter lists it under capability requests, and it is not seeded here.
 - **Items:** none filed.
 - **Environments:** none; a `flag: none` capability has no activation.
 
@@ -201,7 +201,7 @@ and is not seeded as a capability here.
 
 The versioned readiness manifest in `infra/catalog/readiness.yaml` runs in one
 evaluation and is recorded as evidence before the admission gate opens.
-`platform gate-check` can only close the gate.
+`platform gate-check` can only close the admission gate.
 
 - **Decided by** [ADR 0067](../../decisions/0067-platform-readiness-manifest-and-evidence.md#decision)
   (accepted).

@@ -87,12 +87,12 @@ name each one. Modules with neither are under _Built, not yet decided_.
 - **Readiness checks that wait and report.** Every release declares at least
   one readiness check, and the wait and `status` read the same checks
   ([ADR 0016](../../decisions/0016-release-readiness-checks-drive-wait-and-status.md#decision)).
-  Admission opens only when the versioned readiness manifest in
-  `infra/catalog/readiness.yaml` passes and its evidence is recorded; the
-  closing gate belongs to the engine
+  The engine owns the versioned readiness manifest in
+  `infra/catalog/readiness.yaml` and the evidence it records when it passes.
+  Admission policy owns the admission gate, which opens on that evidence
   ([ADR 0067](../../decisions/0067-platform-readiness-manifest-and-evidence.md#decision)).
   A `readiness-argocd*` check judges each Argo CD-owned Application's health
-  before the gate opens
+  before the admission gate opens
   ([Operator portal and GitOps charter](../portal/CHARTER.md);
   [ADR 0043](../portal/decisions/0043-platform-configuration-through-argo-cd.md#decision)).
 - **Fail-fast diagnosis.** A watcher runs beside each wait and reads pod state
@@ -144,7 +144,7 @@ accepted ADR, so not yet a capability
   repository).
 - **A release with no readiness check.** The schema and the validation both
   reject an empty list ([ADR 0016](../../decisions/0016-release-readiness-checks-drive-wait-and-status.md#decision)).
-- **A gate opened before the readiness manifest passes.** Admission stays closed
+- **An admission gate opened before the readiness manifest passes.** Admission stays closed
   until every prerequisite proves ready
   ([ADR 0067](../../decisions/0067-platform-readiness-manifest-and-evidence.md#decision);
   [AGENTS.md](../../../AGENTS.md#platform), Fail closed).
@@ -171,9 +171,9 @@ accepted ADR, so not yet a capability
   them. The bounded retry of transient kubectl mutations that ADR 0065 decides
   runs in the CLI's runner (`runtime/retry*`)
   ([CLI charter](../cli/CHARTER.md)).
-- **Admission policy** owns the gate's constraints and its probes. The readiness
-  manifest that decides when the gate opens is the engine's
-  ([context map](../context-map.md)).
+- **Admission policy** owns the admission gate, its constraints and its probes.
+  The readiness manifest and its evidence are the engine's, and the admission
+  gate opens on that evidence ([context map](../context-map.md)).
 - **Operator portal and GitOps** runs Argo CD and owns its configuration; the
   `readiness-argocd*` check that judges its health is the engine's.
 - **Names and certificates** owns the certificate and issuer rules; the checks
@@ -201,8 +201,10 @@ accepted ADR, so not yet a capability
 - **One set of readiness checks waits and reports.** Every component declares
   at least one check, and the wait and status read the same set
   ([ADR 0016](../../decisions/0016-release-readiness-checks-drive-wait-and-status.md#decision)).
-- **Admission stays closed until every prerequisite proves ready.** The gate
-  opens only when the readiness manifest passes, and its evidence is recorded
+- **The readiness manifest records evidence only when it passes.** Every
+  prerequisite must prove ready in one evaluation before the engine records the
+  manifest's evidence, and the admission gate that Admission policy owns stays
+  closed without that record
   ([ADR 0067](../../decisions/0067-platform-readiness-manifest-and-evidence.md#decision);
   [AGENTS.md](../../../AGENTS.md#platform), Fail closed).
 - **A failure fails fast and names its cause.** The watcher fails the wait with
@@ -279,11 +281,13 @@ disposition is an open question.
 
 ## Capability requests
 
-Filed against it, by [Platform releases](../platform-releases/CHARTER.md):
+Filed against it, by [Platform releases](../platform-releases/CHARTER.md). Both
+are open requests, not decisions, so neither is a capability here:
 
 - Threading whether delivery is installed through `reconcileConfiguration`,
   `reconcileComponent` and `recoverUndeployedRelease` (#2122).
-- Applying the sizing values in the catalog's order (cited to ADR 0150).
+- Applying the sizing values in the catalog's order (cited to ADR 0150). An open
+  request.
 
 Filed by this domain: none. The open questions below are for #2573 to settle
 before any request is filed.
@@ -309,10 +313,9 @@ They move into this folder with #2442; the links above change with the move.
 Two decisions this domain leans on are not its own:
 
 - [ADR 0063](../../decisions/0063-lifecycle-resume-and-release-only-app-up.md),
-  homed here: its recovery decision stays the catalog engine's. Its code,
-  `release-recovery.ts`, is Platform releases' and is not claimed here. This
-  charter links the decision and claims nothing, as the CLI charter does for
-  ADR 0065's retry.
+  homed here and linked, not claimed. Its code, `release-recovery.ts`, is
+  Platform releases' and is not claimed here. This charter links the decision
+  and claims no file for it, as the CLI charter does for ADR 0065's retry.
 - [ADR 0002](../../decisions/0002-tool-responsibility-boundaries.md), platform-wide.
 
 ADRs 0086 and 0088 are dated 2026-11-12, after
@@ -349,15 +352,19 @@ these blocks this draft; each is left as drafted.
   accepted ADR. Both are claimed, because the Code line names them.
 - **Homonyms and shared terms the context map does not list.** Each needs a
   glossary entry in the glossary slice, with the map's rule applied:
-  - **Catalog** (the repository's `infra/catalog` and this domain) and
-    **catalog entity**.
+  - **Catalog** (the repository's `infra/catalog` and this domain), and
+    **catalog entity**, which the map gives to Operator portal's Backstage entry
+    for a service.
   - **Configuration phase** (ADR 0027's `configuration` phase).
   - **Generation**: the `platform.kore.dev/activation-generation` label that
     bootstrap writes.
-  - **Readiness manifest** (`infra/catalog/readiness.yaml`, ADR 0067) and
-    **flag manifest** (`infra/catalog/flags.yaml` and `config/flag-manifest`).
-  - **Claim**: a component's claim on CRD groups (ADR 0057) and ADR 0086's
-    claims that bind later.
+  - **Flag manifest** (`infra/catalog/flags.yaml` and `config/flag-manifest`),
+    and whether it is the readiness manifest (`infra/catalog/readiness.yaml`,
+    ADR 0067). The readiness manifest is one more sense of the map's listed
+    Manifest term, an addition to that entry, not a new homonym.
+  - **Claim**: a component's claim on CRD groups (ADR 0057), ADR 0086's claims
+    that bind later, and the map's shared term **Database claim**, the likeliest
+    clash.
   - **Resume**: the engine's resume (ADR 0063) and the CLI's interrupted
     operation in the journal.
   - **Owner**: the one owner per resource (AGENTS.md) and the `releaseOwner`

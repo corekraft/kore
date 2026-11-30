@@ -14,8 +14,9 @@ terms are used here in their shared sense, defined once in the
 [context map](../context-map.md#shared-domain-terms): **Admission gate** and
 **Argo CD**.
 
-Nothing here is listed in the context map's
-[Terms with two meanings](../context-map.md#terms-with-two-meanings). The
+The context map's [Terms with two meanings](../context-map.md#terms-with-two-meanings)
+lists Manifest. **Readiness manifest** below is one more sense of that listed
+term, an addition for the map's owner to take, not a new homonym. The other
 homonyms this domain meets that the map does not list are open questions below,
 for [#2573](https://github.com/corekraft/kore/issues/2573) to settle, and no
 entry here claims them as listed.
@@ -45,8 +46,9 @@ _Avoid_: Health probe (a Kubernetes probe is a different thing), healthcheck
 
 **Readiness manifest**:
 The versioned file `infra/catalog/readiness.yaml`, evaluated in one run. Its
-recorded evidence is what opens the admission gate (ADR 0067). Whether it is
-the same term as the flag manifest is an open question below.
+recorded evidence is what opens the admission gate (ADR 0067). It is one more
+sense of the map's listed Manifest term, not a new homonym. Whether it is the
+same term as the flag manifest is an open question below.
 _Avoid_: Readiness file, gate config
 
 **Fail-fast watcher**:
@@ -104,22 +106,24 @@ _Avoid_: Masking, scrubbing
 
 ## Open questions
 
-These words are used by this domain, and the map does not list them as a pair
-or as shared. Each stays open for #2573 to settle. None is claimed as listed in
-the map, and none is defined here.
+These words are used by this domain and are not defined above. The map does not
+list them as a pair. Each stays open for #2573 to settle, and none is claimed
+as a listed pair.
 
-- **Catalog**: the repository's `infra/catalog` and this domain, and the catalog
-  entity that a release is declared as.
+- **Catalog**: the repository's `infra/catalog` and this domain.
+- **Catalog entity**: the map gives this term to Operator portal, for Backstage's
+  entry for a service. That is not a catalog release, which this domain calls a
+  component, so the clash is named for #2573 to settle.
 - **Configuration phase**: the phase ADR 0027 names for the releases that come
   after bootstrap.
 - **Generation**: the `platform.kore.dev/activation-generation` label that
   bootstrap writes.
-- **Readiness manifest** and **flag manifest**: `infra/catalog/readiness.yaml`
-  (ADR 0067) and the flag manifest (`infra/catalog/flags.yaml` and
-  `config/flag-manifest`). The map lists the flag manifest as a shared term, so
-  whether the two words name one thing needs the owner's ruling.
-- **Claim**: a component's claim on CRD groups (ADR 0057), and the claims that
-  bind later (ADR 0086).
+- **Flag manifest**: `infra/catalog/flags.yaml` and `config/flag-manifest`. The
+  map lists the flag manifest as a shared term, so whether it and the readiness
+  manifest (ADR 0067) name one thing needs the owner's ruling.
+- **Claim**: a component's claim on CRD groups (ADR 0057), the claims that bind
+  later (ADR 0086), and the map's shared term **Database claim**, the likeliest
+  clash.
 - **Resume**: the engine's resume (ADR 0063), and the Kore CLI's interrupted
   operation in the journal.
 - **Owner**: the one owner per resource (AGENTS.md), and the `releaseOwner` fact
