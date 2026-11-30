@@ -1,6 +1,20 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Kind, LedgerEvent } from "../ledger/index.js";
 import { ownerDecisionWaits } from "./owner-decision-wait.js";
+
+// A plain counting stub for the event time, not a spy: a spy records each call, and the 600k case
+// reads 600k stamps. An event's stamp is its time in milliseconds.
+const clock = vi.hoisted(() => ({ calls: 0 }));
+vi.mock("./github-waits.js", () => ({
+  time: (e: { occurredAt: string }) => {
+    clock.calls += 1;
+    return Number(e.occurredAt);
+  },
+}));
+
+beforeEach(() => {
+  clock.calls = 0;
+});
 
 /** The window is [0, 1000000) milliseconds; the as-of time is 900000. */
 const WINDOW: [number, number] = [0, 1_000_000];
@@ -20,8 +34,8 @@ function issue(
     id: `${kind}:${number}:${ms}`,
     source: "github",
     kind,
-    occurredAt: new Date(ms).toISOString(),
-    recordedAt: new Date(ms).toISOString(),
+    occurredAt: String(ms),
+    recordedAt: String(ms),
     number,
     ...(kind === "issue.closed" ? {} : { label }),
   };
@@ -31,35 +45,24 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/** The ISO time of a millisecond since the epoch, below ten minutes; built by hand, since Date.toISOString costs a microsecond. */
-function isoOf(ms: number): string {
-  const sec = Math.floor(ms / 1000);
-  const pad = (n: number, width: number) => String(n).padStart(width, "0");
-  return `1970-01-01T00:${pad(Math.floor(sec / 60), 2)}:${pad(sec % 60, 2)}.${pad(ms % 1000, 3)}Z`;
-}
-
-describe("ownerDecisionWaits over 600k events on one issue", () => {
-  it("pairs 600k events of one issue into 300k resolved spans in order, without copying the issue's list", () => {
-    const events = Array.from({ length: 600_000 }, (_, i): LedgerEvent => {
-      const kind: Kind = i % 2 === 0 ? "issue.labelled" : "issue.unlabelled";
-      const when = isoOf(i);
-      return {
-        schema: 1,
-        id: kind,
-        source: "github",
-        kind,
-        occurredAt: when,
-        recordedAt: when,
-        number: 7,
-        label: OWNER,
-      } as LedgerEvent;
+describe("ownerDecisionWaits over 30k events on one issue", () => {
+  // Copying an issue's list on each append is quadratic: 30k appends take about 5 s, so
+  // this fails at its 2000 ms timeout there, and takes a few milliseconds appending in place.
+  it("reads all 30k events of one issue into its one span, reading each stamp once and without copying the issue's list", () => {
+    const added = {
+      kind: "issue.labelled",
+      occurredAt: "1",
+      number: 7,
+      label: OWNER,
+    } as LedgerEvent;
+    const events = Array<LedgerEvent>(30_000).fill(added);
+    events[29_999] = { ...added, kind: "issue.unlabelled", occurredAt: "2" };
+    expect(ownerDecisionWaits(events, WINDOW, ASOF)).toEqual({
+      resolved: [[1, 2]],
+      open: [],
     });
-    const waits = ownerDecisionWaits(events, WINDOW, ASOF);
-    expect(waits.resolved).toHaveLength(300_000);
-    expect(waits.resolved[0]).toEqual([0, 1]);
-    expect(waits.resolved.at(-1)).toEqual([599_998, 599_999]);
-    expect(waits.open).toEqual([]);
-  }, 6000);
+    expect(clock.calls).toBe(30_000);
+  }, 2000);
 });
 
 describe("ownerDecisionWaits: resolved and open spans (plan 18)", () => {

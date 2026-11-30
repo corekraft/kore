@@ -122,11 +122,12 @@ export function hostPressure(
   const earlier = samples.filter((e) => inWindow(trailing, time(e)));
   const groups = new Map<string, LedgerEvent[]>();
   for (const e of inRange) {
-    const list = groups.get(keyOf(e));
+    const key = keyOf(e);
+    const list = groups.get(key);
     if (list) {
       list.push(e);
     } else {
-      groups.set(keyOf(e), [e]);
+      groups.set(key, [e]);
     }
   }
   const levels = [...groups.values()].map((now): HostLevel => {

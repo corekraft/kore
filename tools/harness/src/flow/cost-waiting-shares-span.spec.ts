@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { LedgerEvent } from "../ledger/index.js";
 import { ideaSpanSeconds } from "./cost-waiting-shares-span.js";
+import { maxOf, minOf } from "./fold.js";
 
 // The event time is mocked: an event's occurredAt is its time in milliseconds.
 vi.mock("./github-waits.js", () => ({
@@ -32,14 +33,14 @@ vi.mock("./fold.js", () => ({
   maxOf: vi.fn(fold.greatest),
 }));
 
-describe("an idea's span over 600k events", () => {
-  it("is the seconds from the first of 600k events to the last, without spreading them into arguments", () => {
-    const events = [
-      event("7", 1_000),
-      ...Array<LedgerEvent>(599_998).fill(event("7", 2_000)),
-      event("7", 601_000),
-    ];
-    expect(ideaSpanSeconds(events, "7")).toBe(600);
+describe("an idea's span through minOf and maxOf", () => {
+  it("folds the idea's times through minOf and maxOf, never spreading them, and measures the span from what they return", () => {
+    vi.mocked(minOf).mockReturnValueOnce(4_000);
+    vi.mocked(maxOf).mockReturnValueOnce(10_000);
+    const events = [event("7", 5_000), event("8", 9_000), event("7", 1_000)];
+    expect(ideaSpanSeconds(events, "7")).toBe(6);
+    expect(minOf).toHaveBeenCalledWith([5_000, 1_000]);
+    expect(maxOf).toHaveBeenCalledWith([5_000, 1_000]);
   });
 });
 

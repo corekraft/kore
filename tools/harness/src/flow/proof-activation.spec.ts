@@ -1,6 +1,20 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { LedgerEvent } from "../ledger/index.js";
 import { proofActivationWaits, type ProofStart } from "./proof-activation.js";
+
+// A plain counting stub for the event time, not a spy: a spy records each call, and the large
+// case reads 30k stamps. An event's stamp is its time in milliseconds.
+const clock = vi.hoisted(() => ({ calls: 0 }));
+vi.mock("./github-waits.js", () => ({
+  time: (e: { occurredAt: string }) => {
+    clock.calls += 1;
+    return Number(e.occurredAt);
+  },
+}));
+
+beforeEach(() => {
+  clock.calls = 0;
+});
 
 /** The window is [0, 1000000) milliseconds; the as-of time is 900000. */
 const WINDOW: [number, number] = [0, 1_000_000];
@@ -24,48 +38,31 @@ function activation(ms: number, environment: string, flag = FLAG): LedgerEvent {
     id: `flag.activated:${flag}@${environment}:${ms}`,
     source: "claude",
     kind: "flag.activated",
-    occurredAt: new Date(ms).toISOString(),
-    recordedAt: new Date(ms).toISOString(),
+    occurredAt: String(ms),
+    recordedAt: String(ms),
     idea: "12",
     label: `${flag}@${environment}`,
   };
 }
 
-/** The ISO time of a millisecond since the epoch, below ten minutes; built by hand, since Date.toISOString costs a microsecond. */
-function isoOf(ms: number): string {
-  const sec = Math.floor(ms / 1000);
-  const pad = (n: number, width: number) => String(n).padStart(width, "0");
-  return `1970-01-01T00:${pad(Math.floor(sec / 60), 2)}:${pad(sec % 60, 2)}.${pad(ms % 1000, 3)}Z`;
-}
-
-describe("proofActivationWaits over 600k marks on one label", () => {
-  it("pairs 300k proofs with the activation after each into 300k resolved spans, without copying the label's marks", () => {
-    const proofs = Array.from({ length: 300_000 }, (_, i): ProofStart => ({
-      idea: "12",
-      flag: FLAG,
-      environment: "local",
-      at: new Date(2 * i),
-    }));
-    const events = Array.from({ length: 300_000 }, (_, i): LedgerEvent => {
-      const when = isoOf(2 * i + 1);
-      return {
-        schema: 1,
-        id: "flag.activated",
-        source: "claude",
-        kind: "flag.activated",
-        occurredAt: when,
-        recordedAt: when,
-        idea: "12",
-        label: `${FLAG}@local`,
-      };
-    });
-    const waits = proofActivationWaits(proofs, events, WINDOW, ASOF);
-    const [local] = waits.environments;
-    expect(local?.resolved).toHaveLength(300_000);
-    expect(local?.resolved[0]).toEqual([0, 1]);
-    expect(local?.resolved.at(-1)).toEqual([599_998, 599_999]);
-    expect(local?.open).toEqual([]);
-  }, 6000);
+describe("proofActivationWaits over 30k marks on one label", () => {
+  // Copying a label's marks on each append is quadratic: 30k appends take about 5 s, so this
+  // fails at its 2000 ms timeout there, and takes milliseconds appending in place.
+  it("ends the proof's span at the first of 30k activations on its label, reading each stamp once and without copying the label's marks", () => {
+    const events = Array<LedgerEvent>(30_000).fill(
+      activation(200_000, "local"),
+    );
+    const waits = proofActivationWaits(
+      [proof(100_000, "local")],
+      events,
+      WINDOW,
+      ASOF,
+    );
+    expect(waits.environments).toEqual([
+      { environment: "local", resolved: [[100_000, 200_000]], open: [] },
+    ]);
+    expect(clock.calls).toBe(30_000);
+  }, 2000);
 });
 
 describe("proofActivationWaits: resolved and open spans (plan 18)", () => {

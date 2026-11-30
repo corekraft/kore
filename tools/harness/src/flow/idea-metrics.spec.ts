@@ -9,7 +9,7 @@ import * as ideaMetricsModule from "./idea-metrics.js";
 import { frictionMetrics, ideaMetrics } from "./idea-metrics.js";
 import { retroProposalsDropped } from "./retro-dropped.js";
 import { categoryReport } from "./send-back-categories.js";
-import { maxOf } from "./fold.js";
+import { maxOf, minOf } from "./fold.js";
 import { inWindow, type Span } from "./scope.js";
 import { median } from "./wip.js";
 
@@ -43,11 +43,7 @@ vi.mock("./cost.js");
 vi.mock("./friction.js");
 vi.mock("./outcomes.js");
 vi.mock("./retro-dropped.js");
-// A plain stub for time, not a spy: a spy records every call, and the 600k case reads each event's time.
-vi.mock("./github-waits.js", () => ({
-  time: (e: LedgerEvent) => Date.parse(e.occurredAt),
-  firstTime: vi.fn(),
-}));
+vi.mock("./github-waits.js");
 // The real fold is spread-free; this double folds the same way, so the site's result is what it passes in.
 const fold = vi.hoisted(() => ({
   least: (values: Iterable<number>) => {
@@ -75,15 +71,12 @@ vi.mock("./wip.js");
 const WINDOW: Span = [T0, T0 + 1_000_000];
 
 beforeEach(() => {
+  vi.mocked(time).mockImplementation((e: LedgerEvent) =>
+    Date.parse(e.occurredAt),
+  );
   vi.mocked(firstTime).mockImplementation((events, match) => {
-    let least: number | undefined;
-    for (const e of events) {
-      if (match(e)) {
-        const when = time(e);
-        least = least === undefined || when < least ? when : least;
-      }
-    }
-    return least;
+    const times = events.filter(match).map((e) => time(e));
+    return times.length === 0 ? undefined : Math.min(...times);
   });
   vi.mocked(inWindow).mockImplementation(
     (window: Span, when: number) => when >= window[0] && when < window[1],
@@ -163,14 +156,16 @@ describe("ideaMetrics lead time", () => {
     expect(leadTime.maxSeconds).toBe(40);
   });
 
-  it("measures one idea of 600k events from its first event, without spreading them into arguments", () => {
+  it("takes an idea's first event through minOf, never spreading its events, and measures from what it returns", () => {
+    vi.mocked(minOf).mockReturnValueOnce(T0 + 40_000);
     const own = [
+      at(5, "tool.end", { idea: "#1" }),
       at(0, "issue.opened", { number: 1, idea: "#1" }),
-      ...Array<LedgerEvent>(599_998).fill(at(5, "tool.end", { idea: "#1" })),
       at(100, "issue.closed", { number: 1, idea: "#1" }),
     ];
     const { leadTime } = ideaMetrics(new Map([["#1", own]]), WINDOW);
-    expect(leadTime.ideas).toEqual([{ idea: "#1", seconds: 100 }]);
+    expect(minOf).toHaveBeenCalledWith([T0 + 5_000, T0, T0 + 100_000]);
+    expect(leadTime.ideas).toEqual([{ idea: "#1", seconds: 60 }]);
   });
 });
 

@@ -3,6 +3,7 @@
 // closes. A span still open at the as-of time runs to it. Pure: the events, the window and the
 // as-of time come in; nothing is read from GitHub or the clock.
 import type { LedgerEvent } from "../ledger/index.js";
+import { time } from "./github-waits.js";
 import type { Span } from "./intervals.js";
 
 /**
@@ -25,16 +26,23 @@ const WAIT_KINDS = new Set<LedgerEvent["kind"]>([
   "issue.closed",
 ]);
 
-/** The events of each issue that can start or end a span, keyed by issue number. */
-function byIssue(events: LedgerEvent[]): LedgerEvent[][] {
-  const groups = new Map<number, LedgerEvent[]>();
+/** An issue event with its time, read once. */
+interface Stamped {
+  event: LedgerEvent;
+  at: number;
+}
+
+/** The events of each issue that can start or end a span, each with its time, keyed by issue number. */
+function byIssue(events: LedgerEvent[]): Stamped[][] {
+  const groups = new Map<number, Stamped[]>();
   for (const event of events) {
     if (event.number !== undefined && WAIT_KINDS.has(event.kind)) {
+      const stamped = { event, at: time(event) };
       const list = groups.get(event.number);
       if (list) {
-        list.push(event);
+        list.push(stamped);
       } else {
-        groups.set(event.number, [event]);
+        groups.set(event.number, [stamped]);
       }
     }
   }
@@ -54,17 +62,14 @@ const endsSpan = (event: LedgerEvent) =>
 
 /** One issue's spans, its events in time order and read up to `clipEnd`. */
 function issueWaits(
-  events: LedgerEvent[],
+  events: Stamped[],
   window: Span,
   clipEnd: number,
 ): OwnerDecisionWait {
-  const sorted = [...events].sort(
-    (a, b) => Date.parse(a.occurredAt) - Date.parse(b.occurredAt),
-  );
+  const sorted = [...events].sort((a, b) => a.at - b.at);
   const resolved: Span[] = [];
   let since: number | undefined;
-  for (const event of sorted) {
-    const at = Date.parse(event.occurredAt);
+  for (const { event, at } of sorted) {
     if (at > clipEnd) {
       break;
     }

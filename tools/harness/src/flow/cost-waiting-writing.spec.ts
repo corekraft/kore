@@ -69,13 +69,15 @@ beforeEach(() => {
   links({});
 });
 
-describe("writing: 600k readings of one writer", () => {
-  it("charges one writer's 600k readings to its idea, without copying the writer's readings", () => {
+describe("writing: 30k readings of one writer", () => {
+  // Copying the list on each append is quadratic: 30k appends take about 5 s, so this fails at
+  // its 2000 ms timeout there, and takes milliseconds appending in place.
+  it("charges one writer's 30k readings to its idea, without copying the writer's readings", () => {
     links({ w1: { number: 9, idea: "#7" } });
-    const readings = Array<LedgerEvent>(600_000).fill(split(1, "w1"));
+    const readings = Array<LedgerEvent>(30_000).fill(split(1, "w1"));
     const { byIdea } = writingIn([writer("w1"), ...readings], WINDOW, OPTIONS);
     expect(byIdea).toEqual(
-      new Map([["#7", { tokens: 60_000_000, dollars: 300_000, unpriced: [] }]]),
+      new Map([["#7", { tokens: 3_000_000, dollars: 15_000, unpriced: [] }]]),
     );
   }, 2000);
 });

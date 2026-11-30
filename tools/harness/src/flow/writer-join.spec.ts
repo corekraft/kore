@@ -21,18 +21,20 @@ import { mergedTierJoins } from "./writer-join.js";
 import { event } from "./writer-cost-support.js";
 import type { LedgerEvent } from "../ledger/index.js";
 
-describe("mergedTierJoins: 600k merged changes on one tier", () => {
-  it("joins every merged change of the tier, keeping all 600k numbers without copying the tier's list", () => {
+describe("mergedTierJoins: 30k merged changes on one tier", () => {
+  // Copying the list on each append is quadratic: 30k appends take about 5 s, so this fails at
+  // its 2000 ms timeout there, and takes milliseconds appending in place.
+  it("joins every merged change of the tier, keeping all 30k numbers without copying the tier's list", () => {
     const events: LedgerEvent[] = [
       launch(100, "h-writer", "w1:p1", HAIKU),
       linked(200, 100, "h-writer"),
-      ...Array<LedgerEvent>(600_000).fill(
+      ...Array<LedgerEvent>(30_000).fill(
         event(1500, "pr.merged", { number: 100 }),
       ),
     ];
     const { joined, numbers, unjoinable } = mergedTierJoins(events, WINDOW);
-    expect(joined.get(HAIKU)).toBe(600_000);
-    expect(numbers.get(HAIKU)).toHaveLength(600_000);
+    expect(joined.get(HAIKU)).toBe(30_000);
+    expect(numbers.get(HAIKU)).toHaveLength(30_000);
     expect(unjoinable).toBe(0);
   }, 2000);
 });

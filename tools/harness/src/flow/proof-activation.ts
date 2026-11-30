@@ -1,5 +1,6 @@
 // The proof-to-activation wait (plan 18, step 1): the spans from a recorded live outcome or a clearance for an environment to flag.activated for that flag there. Local and kore-vps are reported apart. Pure: the proofs, the events, the window and the as-of time come in; nothing is read from the ledger, the idea records or the clock. An activation is read by its label `<flag>@<environment>`, since flag.activated carries no environment field (the ruling on #2164).
 import type { LedgerEvent } from "../ledger/index.js";
+import { time } from "./github-waits.js";
 import type { Span } from "./intervals.js";
 
 /**
@@ -64,7 +65,7 @@ function marksByLabel(
   }
   for (const event of events) {
     if (event.kind === "flag.activated" && event.label !== undefined) {
-      add(event.label, { at: Date.parse(event.occurredAt), starts: false });
+      add(event.label, { at: time(event), starts: false });
     }
   }
   return marks;

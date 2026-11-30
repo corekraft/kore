@@ -2,6 +2,7 @@
 // Pure: the events and the as-of time come in; nothing is read from GitHub or the clock.
 import type { LedgerEvent } from "../ledger/index.js";
 import { minOf } from "./fold.js";
+import { time } from "./github-waits.js";
 import type { Span } from "./intervals.js";
 
 export interface SlotWaits {
@@ -23,46 +24,38 @@ interface Spawn {
   at: number;
 }
 
-const timeOf = (event: LedgerEvent): number => Date.parse(event.occurredAt);
-
 /** Whether an idea names the issue, written as its number or with its hash (`#338`). */
 const namesIssue = (idea: string, number: number): boolean =>
   idea === String(number) || idea === `#${number}`;
 
 /**
- * The readiness events up to as-of, earliest first. A re-poll repeats an
- * event's id, so each readiness counts once.
+ * The readiness events up to as-of, earliest first, and the session launches
+ * up to as-of that name an idea, each event's time read once. A re-poll
+ * repeats an event's id, so each readiness counts once.
  */
-function readinessesOf(events: LedgerEvent[], end: number): Readiness[] {
+function marksOf(
+  events: LedgerEvent[],
+  end: number,
+): { readinesses: Readiness[]; spawns: Spawn[] } {
   const seen = new Map<string, Readiness>();
+  const spawns: Spawn[] = [];
   for (const event of events) {
-    const at = timeOf(event);
+    const at = time(event);
+    if (at > end) {
+      continue;
+    }
     if (
       event.kind === "issue.ready" &&
       event.number !== undefined &&
-      at <= end &&
       !seen.has(event.id)
     ) {
       seen.set(event.id, { number: event.number, at });
+    } else if (event.kind === "session.launch" && event.idea !== undefined) {
+      spawns.push({ idea: event.idea, at });
     }
   }
-  return [...seen.values()].sort((a, b) => a.at - b.at);
-}
-
-/** The session launches up to as-of that name an idea. */
-function spawnsOf(events: LedgerEvent[], end: number): Spawn[] {
-  const out: Spawn[] = [];
-  for (const event of events) {
-    const at = timeOf(event);
-    if (
-      event.kind === "session.launch" &&
-      event.idea !== undefined &&
-      at <= end
-    ) {
-      out.push({ idea: event.idea, at });
-    }
-  }
-  return out;
+  const readinesses = [...seen.values()].sort((a, b) => a.at - b.at);
+  return { readinesses, spawns };
 }
 
 /**
@@ -95,8 +88,7 @@ function firstSpawn(
  */
 export function slotWaits(events: LedgerEvent[], asOf: Date): SlotWaits {
   const end = asOf.getTime();
-  const readinesses = readinessesOf(events, end);
-  const spawns = spawnsOf(events, end);
+  const { readinesses, spawns } = marksOf(events, end);
   const resolved: Span[] = [];
   const open: Span[] = [];
   for (const [index, readiness] of readinesses.entries()) {

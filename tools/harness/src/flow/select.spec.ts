@@ -2,17 +2,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Kind, LedgerEvent } from "../ledger/index.js";
 import { stampLanded, withPaneAgents } from "./agents.js";
 import { attribute } from "./attribution.js";
-import { githubSpans, type GithubWait } from "./github-waits.js";
+import { githubSpans, time, type GithubWait } from "./github-waits.js";
+import { maxOf, minOf } from "./fold.js";
 import { inWindow, type Scope } from "./scope.js";
 import { groupByIdea, reach, select } from "./select.js";
 
 vi.mock("./agents.js");
 vi.mock("./attribution.js");
-// A plain stub for time, not a spy: a spy records every call, and the 600k cases read each event's time.
-vi.mock("./github-waits.js", () => ({
-  time: (e: { id: string }) => Number(e.id),
-  githubSpans: vi.fn(),
-}));
+vi.mock("./github-waits.js");
 vi.mock("./scope.js");
 
 // The real fold is spread-free; this double folds the same way, so the site's result is what it passes in.
@@ -52,6 +49,7 @@ function event(ms: number, kind: Kind = "tool.start"): LedgerEvent {
 const ALL_IDEAS: Scope = { since: null, until: null, ideas: null };
 
 beforeEach(() => {
+  vi.mocked(time).mockImplementation((e) => Number(e.id));
   vi.mocked(inWindow).mockReturnValue(true);
   vi.mocked(githubSpans).mockReturnValue([]);
 });
@@ -132,18 +130,23 @@ describe("groupByIdea", () => {
   });
 });
 
-describe("groupByIdea over 600k events on one key", () => {
-  it("groups 600k events under one idea in their order, appending without copying the idea's list", () => {
-    const big = Array.from(
-      { length: 600_000 },
-      (_, i) => ({ id: String(i), kind: "tool.start" }) as LedgerEvent,
-    );
+describe("groupByIdea over 30k events on one key", () => {
+  // Copying an idea's list on each append is quadratic: 30k appends take about 5 s, so this
+  // fails at its 2000 ms timeout there, and takes milliseconds appending in place.
+  it("groups 30k events under one idea in their order, appending without copying the idea's list", () => {
+    const first = event(0);
+    const last = event(2);
+    const big = Array<LedgerEvent>(30_000).fill(event(1));
+    big[0] = first;
+    big[29_999] = last;
     vi.mocked(withPaneAgents).mockReturnValue(big);
-    vi.mocked(attribute).mockReturnValue(new Map(big.map((e) => [e.id, "#1"])));
+    vi.mocked(attribute).mockReturnValue(
+      new Map(["0", "1", "2"].map((id) => [id, "#1"])),
+    );
     const own = groupByIdea(big, [0, 100]).byIdea.get("#1") ?? [];
-    expect(own).toHaveLength(600_000);
-    expect(own[0]?.id).toBe("0");
-    expect(own.at(-1)?.id).toBe("599999");
+    expect(own).toHaveLength(30_000);
+    expect(own[0]).toBe(first);
+    expect(own.at(-1)).toBe(last);
   }, 2000);
 });
 
@@ -157,13 +160,11 @@ describe("reach", () => {
     expect(reach([event(1), event(5)], [])).toBe(5);
   });
 
-  it("is the latest of 600k events, without spreading them into arguments", () => {
-    const own = [
-      event(1),
-      ...Array<LedgerEvent>(599_998).fill(event(5)),
-      event(9),
-    ];
-    expect(reach(own, [])).toBe(9);
+  it("folds the events' times and the open waits' ends through maxOf, never spreading them, and reports what it returns", () => {
+    vi.mocked(maxOf).mockReturnValueOnce(40);
+    expect(reach([event(1), event(9), event(5)], [["merge", 2, 12]])).toBe(40);
+    expect(maxOf).toHaveBeenCalledWith([1, 9, 5]);
+    expect(maxOf).toHaveBeenCalledWith([12]);
   });
 });
 
@@ -209,13 +210,15 @@ describe("select", () => {
     expect(githubSpans).toHaveBeenCalledWith(own, 777);
   });
 
-  it("keeps one idea of 600k events, finding its first and latest without spreading them", () => {
-    const big = [
-      event(10),
-      ...Array<LedgerEvent>(599_998).fill(event(20)),
-      event(30),
-    ];
-    const kept = select(new Map([["#1", big]]), ALL_IDEAS, [0, 100], 500);
-    expect(kept.get("#1")?.own).toBe(big);
+  it("finds an idea's first time through minOf, never spreading its events, and drops it when that is the window's end", () => {
+    vi.mocked(minOf).mockReturnValueOnce(100);
+    const kept = select(
+      new Map([["#1", [event(10), event(30), event(20)]]]),
+      ALL_IDEAS,
+      [0, 100],
+      500,
+    );
+    expect(minOf).toHaveBeenCalledWith([10, 30, 20]);
+    expect(kept.size).toBe(0);
   });
 });

@@ -4,7 +4,7 @@ import { waitingOnPerson } from "./owner-wait.js";
 import { inWindow } from "./scope.js";
 
 // Factories, not automocks: an automock loads the real module, which the budget charges to each test.
-// A plain stub, not a spy: a spy records every call, and the 600k case reads each event's time.
+// A plain stub, not a spy: a spy records every call, and the 30k case reads each event's time.
 vi.mock("./github-waits.js", () => ({
   time: (e: LedgerEvent) => Number(e.id),
 }));
@@ -37,11 +37,13 @@ beforeEach(() => {
   );
 });
 
-describe("waitingOnPerson over 600k events of one pane", () => {
-  it("ends a question's wait at the pane's next action among 600k events, without copying the pane's list", () => {
+describe("waitingOnPerson over 30k events of one pane", () => {
+  // Copying the list on each append is quadratic: 30k appends take about 5 s, so this fails at
+  // its 2000 ms timeout there, and takes milliseconds appending in place.
+  it("ends a question's wait at the pane's next action among 30k events, without copying the pane's list", () => {
     const events = [
       event(0, "owner.asked"),
-      ...Array<LedgerEvent>(599_999).fill(event(300_000, "tool.start")),
+      ...Array<LedgerEvent>(29_999).fill(event(300_000, "tool.start")),
     ];
     expect(waitingOnPerson(events, WINDOW, ASOF)).toEqual({
       questions: 1,

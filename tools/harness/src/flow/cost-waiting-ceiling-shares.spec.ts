@@ -4,6 +4,7 @@ import { ideaSharesIn } from "./cost-waiting-shares-ideas.js";
 import { agentSharesIn } from "./cost-waiting-shares-agents.js";
 import { mergedSharesIn } from "./cost-waiting-shares-merged.js";
 import { ceilingSharesIn } from "./cost-waiting-ceiling-shares.js";
+import { maxOf } from "./fold.js";
 import type { MergedChangeFigure } from "./cost-waiting-types.js";
 
 // Everything outside the unit is mocked: each level's shares. The event time is mocked too: an
@@ -40,15 +41,13 @@ beforeEach(() => {
   vi.mocked(ideaSharesIn).mockReturnValue(IDEAS);
 });
 
-describe("the shares of the weekly ceiling over 600k events", () => {
-  it("ends the 7 days at the latest of 600k events when the window and as-of have no end, without spreading them", () => {
-    const events = [
-      at(10 * DAY),
-      ...Array<LedgerEvent>(599_998).fill(at(DAY)),
-      at(20 * DAY),
-    ];
+describe("the shares of the weekly ceiling: the latest event through maxOf", () => {
+  it("ends the 7 days at what maxOf returns for the events' times when the window and as-of have no end, never spreading them", () => {
+    vi.mocked(maxOf).mockReturnValueOnce(30 * DAY);
+    const events = [at(10 * DAY), at(20 * DAY), at(DAY)];
     ceilingSharesIn(events, [0, Infinity], { prices: {}, minimum: 2 }, CHANGES);
-    expect(agentSharesIn).toHaveBeenCalledWith(events, [13 * DAY, 20 * DAY], {
+    expect(maxOf).toHaveBeenCalledWith([10 * DAY, 20 * DAY, DAY]);
+    expect(agentSharesIn).toHaveBeenCalledWith(events, [23 * DAY, 30 * DAY], {
       prices: {},
       minimum: 2,
     });

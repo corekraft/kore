@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { LedgerEvent } from "../ledger/index.js";
 import { ideaRowsIn } from "./cost-waiting-ideas.js";
 import { cumulativeOf } from "./cost-waiting-support.js";
+import { minOf } from "./fold.js";
 
 vi.mock("./cost-waiting-support.js", () => ({
   cumulativeOf: vi.fn(),
@@ -274,25 +275,23 @@ describe("idea rows: what writing does not make an idea (#1093)", () => {
   });
 });
 
-describe("idea rows over 600k events of one idea", () => {
-  it("gives one idea of 600k events its lead time from its first event, without spreading them into arguments", () => {
+describe("idea rows: the first event through minOf", () => {
+  it("takes an idea's first event through minOf, never spreading its events, and measures the lead time from what it returns", () => {
     vi.mocked(cumulativeOf).mockReturnValue({
       tokens: 0,
       dollars: 0,
       unpriced: [],
     });
+    vi.mocked(minOf).mockReturnValueOnce(Date.parse(at(30)));
     const own = [
+      event("7", "token.split", 5),
       event("7", "session.launch", 0),
-      ...Array<LedgerEvent>(599_998).fill(event("7", "token.split", 5)),
       event("7", "issue.closed", 60),
     ];
-    const rows = ideaRowsIn(own, [0, Infinity], OPTIONS);
-    expect(rows).toEqual([
-      expect.objectContaining({
-        idea: "7",
-        leadTimeSeconds: 3600,
-        outcome: "closed",
-      }),
-    ]);
+    const [row] = ideaRowsIn(own, [0, Infinity], OPTIONS);
+    expect(minOf).toHaveBeenCalledWith(
+      [5, 0, 60].map((minute) => Date.parse(at(minute))),
+    );
+    expect(row?.leadTimeSeconds).toBe(1800);
   });
 });

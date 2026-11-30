@@ -191,19 +191,21 @@ function actorTime(
   for (const item of events) {
     const key = item.event.pane ?? item.event.session;
     if (key !== undefined) {
-      (byActor.get(key) ?? byActor.set(key, []).get(key))?.push(item);
+      const list = byActor.get(key) ?? [];
+      list.push(item);
+      byActor.set(key, list);
     }
   }
-  const lifetimes: Span[] = [];
+  const lifetimes: Span[][] = [];
   for (const items of byActor.values()) {
     items.sort((x, y) => time(x.event) - time(y.event));
     // The main session lives alongside every other stage, so it never hides their waits.
     const spans = chargeActor(tally, items);
     if ((items[0] as (typeof items)[number]).stage !== "orchestrate") {
-      spans.forEach((span) => lifetimes.push(span));
+      lifetimes.push(spans);
     }
   }
-  return lifetimes;
+  return lifetimes.flat();
 }
 
 /** Charges one idea's in-range events to the tally; returns how many it could not map. */

@@ -8,7 +8,7 @@ import {
   hostPressure,
 } from "./host-pressure.js";
 
-// Plain stubs, not spies: a spy records every call, and the 600k case reads each sample's time.
+// Plain stubs, not spies: a spy records every call, and the 30k case reads each sample's time.
 vi.mock("./github-waits.js", () => ({
   time: (e: LedgerEvent) => Number(e.id),
 }));
@@ -212,14 +212,14 @@ describe("hostPressure worse than baseline", () => {
   });
 });
 
-describe("hostPressure over 600k samples on one level", () => {
-  it("groups 600k samples under one level, in one pass and without copying the level's list", () => {
+describe("hostPressure over 30k samples on one level", () => {
+  // Copying the list on each append is quadratic: 30k appends take about 5 s, so this fails at
+  // its 2000 ms timeout there, and takes milliseconds appending in place.
+  it("groups 30k samples under one level, in one pass and without copying the level's list", () => {
     const r = run(
-      Array<LedgerEvent>(600_000).fill(sample(6 * DAY, { sessions: 1 })),
+      Array<LedgerEvent>(30_000).fill(sample(6 * DAY, { sessions: 1 })),
     );
-    expect(r.levels.map((l) => [l.sessions, l.samples])).toEqual([
-      [1, 600_000],
-    ]);
+    expect(r.levels.map((l) => [l.sessions, l.samples])).toEqual([[1, 30_000]]);
   }, 2000);
 });
 
