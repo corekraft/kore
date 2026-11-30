@@ -31,9 +31,12 @@ vi.mock("./github-waits.js");
 vi.mock("./scope.js");
 
 const WINDOW: Span = [T0, T0 + 10_000];
-const hasStage = vi.fn<(event: LedgerEvent, own: LedgerEvent[]) => boolean>();
+const LONG_WINDOW: Span = [T0, T0 + 10_000_000];
+const mergedAt = vi.fn<(own: LedgerEvent[]) => number | undefined>();
+const hasStage =
+  vi.fn<(event: LedgerEvent, mergedAt: number | undefined) => boolean>();
 const hasRole = vi.fn<(event: LedgerEvent) => boolean>();
-const checks = { hasStage, hasRole };
+const checks = { mergedAt, hasStage, hasRole };
 
 beforeEach(() => {
   vi.mocked(time).mockImplementation((e: LedgerEvent) =>
@@ -42,6 +45,7 @@ beforeEach(() => {
   vi.mocked(inWindow).mockImplementation(
     (window: Span, when: number) => when >= window[0] && when < window[1],
   );
+  mergedAt.mockReset().mockReturnValue(undefined);
   hasStage.mockReset().mockReturnValue(true);
   hasRole.mockReset().mockReturnValue(true);
 });
@@ -103,10 +107,26 @@ describe("measureAttribution counting", () => {
     expect(hasRole).not.toHaveBeenCalled();
   });
 
-  it("passes each counted role event with the group it belongs to to the stage check", () => {
+  it("passes each counted role event the merge time its idea reads", () => {
     const own = [at(5, "tool.end", { idea: "#2" })];
+    mergedAt.mockReturnValue(T0 + 4_000);
     measureAttribution([own], [], WINDOW, T0, checks);
-    expect(hasStage).toHaveBeenCalledWith(own[0], own);
+    expect(hasStage).toHaveBeenCalledWith(own[0], T0 + 4_000);
+  });
+});
+
+describe("measureAttribution reads each idea's merge time once", () => {
+  it("reads an idea's merge time once, not once per event, so a long idea costs one pass", () => {
+    const merged = T0 + 4_000;
+    const own = Array.from({ length: 1_000 }, (_, i) =>
+      at(5 + i, "tool.end", { idea: "#1" }),
+    );
+    mergedAt.mockReturnValue(merged);
+    measureAttribution([own], [], LONG_WINDOW, T0, checks);
+    expect(mergedAt).toHaveBeenCalledTimes(1);
+    expect(mergedAt).toHaveBeenCalledWith(own);
+    expect(hasStage).toHaveBeenCalledTimes(1_000);
+    expect(hasStage.mock.calls.every(([, when]) => when === merged)).toBe(true);
   });
 });
 
