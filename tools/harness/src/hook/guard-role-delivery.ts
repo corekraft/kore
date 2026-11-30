@@ -20,7 +20,12 @@ import {
   writes,
   WRITE_TOOLS,
 } from "./guard-role-writes.js";
-import { harnessHelp, readMayRun } from "./guard-role-allow.js";
+import {
+  harnessHelp,
+  readMayRun,
+  reportShell,
+  unquotedReport,
+} from "./guard-role-allow.js";
 import {
   mergesPr,
   runsJudgeTool,
@@ -83,6 +88,7 @@ const JUDGE_HARNESS = [
   "judge merge",
   "judge send-back",
   "session notify",
+  "session report",
 ];
 
 /** The harness commands each delivery role may run; any other role gets the reads. */
@@ -213,9 +219,19 @@ export function checkDeliveryBash(
   root: string,
   cwd: string = root,
 ): Finding {
-  const segments = splitSegments(command);
+  // A reporting role's session report with an unquoted heredoc tag is refused with the quoted form to retype (#2736).
+  // Once the tag is quoted the body is data, so a reporting role's checks read the shell outside it (#2835); every
+  // other command, and every writer's, is read whole as before.
+  const hint = reporting
+    ? unquotedReport(command, harnessFor(role))
+    : undefined;
+  if (hint !== undefined) {
+    return hint;
+  }
+  const shell = reporting ? reportShell(command) : command;
+  const segments = splitSegments(shell);
   // A command substituted into another still runs, so the merge checks read it too.
-  const merging = withSubstitutions(command).find(
+  const merging = withSubstitutions(shell).find(
     (s) =>
       mergesPr(s) ||
       pushesToMain(s) ||
@@ -233,7 +249,7 @@ export function checkDeliveryBash(
     return noMerge(role, `\`${judging.join(" ")}\``);
   }
   if (reporting) {
-    if (SUBSTITUTION.test(command)) {
+    if (SUBSTITUTION.test(shell)) {
       return notRead("A command or process substitution");
     }
     const wrapping = segments.find(wrapsCommands);
