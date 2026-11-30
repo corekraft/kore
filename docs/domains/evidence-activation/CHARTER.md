@@ -99,7 +99,7 @@ activates a flag in another (ADR 0194, Consequences).
   ([ADR 0114](../signals-alerts/decisions/0114-give-the-platform-organization-default-dashboards-notify-only-alerts-and-default-retention.md)).
   An automatic turn-off is an enforcing guardrail, so it would come as a filed
   capability request through a guardrail request
-  ([ADR 0080](../../decisions/0080-guardrails-change-freely-activate-with-approval.md)).
+  ([ADR 0080](../factory/decisions/0080-guardrails-change-freely-activate-with-approval.md)).
 - **An owner waiver as proof in a production environment.** This domain does
   not offer it today: `flag progress` and `flag activate` refuse it on vps, as
   [ADR 0147](../../decisions/0147-vps-v1-is-every-applicable-flag-proven-live-one-per-run-from-release-locks.md)
@@ -191,7 +191,7 @@ activates a flag in another (ADR 0194, Consequences).
 - **An audit starts in audit mode.** The flag audit warns, and enforcing it
   waits for an approved guardrail request
   ([AGENTS.md](../../../AGENTS.md#platform), Audit before enforce;
-  [ADR 0080](../../decisions/0080-guardrails-change-freely-activate-with-approval.md)).
+  [ADR 0080](../factory/decisions/0080-guardrails-change-freely-activate-with-approval.md)).
 - **Reading never mutates.** `flag audit`, `flag progress`, `proof rehearse` and
   `proof slots` change nothing. `flag activate` names the environment it
   mutates ([AGENTS.md](../../../AGENTS.md#safety), Read-only by default,
@@ -249,12 +249,12 @@ Evidence and activation files requests against:
 Two more corrections to the context map, which a context map follow-up makes:
 
 - **#2023 is Factory delivery loop's,** not this domain's. It is goal check
-  ([ADR 0189](../../decisions/0189-goal-check-decides-an-idea-s-outcome-from-observed-evidence.md)),
+  ([ADR 0189](../factory/decisions/0189-goal-check-decides-an-idea-s-outcome-from-observed-evidence.md)),
   which records an idea's outcome, and it is labelled `product-factory`. The
   products table still lists it in this domain's row.
 - **This domain owns clearances and what a verification outcome proves, not
   outcomes.** Outcomes are Factory delivery loop's
-  ([ADR 0079](../../decisions/0079-idea-and-outcome-records.md)). Two lines
+  ([ADR 0079](../factory/decisions/0079-idea-and-outcome-records.md)). Two lines
   of the map say otherwise: the Domain products table, whose capabilities for
   `evidence-activation` start with "Outcomes", and the Admission policy
   section's "Next to the 16, on evidence" line, which says Evidence and

@@ -504,7 +504,7 @@ charter's; the front-matter parser (#2278) reads it.
   `infra/catalog/images.lock.json` is not a dependency lockfile; Images'
   charter places it.
 - **How its files change:** only with the principles review, and
-  [ADR 0120](../decisions/0120-recommended-decisions-go-to-an-advisor-reserved-decisions-to-the-owner.md)'s
+  [ADR 0120](factory/decisions/0120-recommended-decisions-go-to-an-advisor-reserved-decisions-to-the-owner.md)'s
   reserved list still routes to the owner.
 - **Handing a file to a domain:** a charter that needs one of these files (for
   example `.sops.yaml` for Secrets) asks for it before its charter merges; once
@@ -790,6 +790,10 @@ these is a recommended merge.
   _host_, _host playbook_), and the developer's machine in Local environment
   (_host lease_, _host port mapping_); against a served hostname, the name a
   service is reached at (Name serving, _default host_, _hostname owner_).
+- **Handover:** a message from a cheap session to the stronger one that passes
+  on a case (Factory delivery loop, the root glossary's _handover_); the one-time
+  move of a configuration release from Helm to Argo CD (Portal, _configuration
+  handover_).
 
 ## What reaches the owner from this map
 

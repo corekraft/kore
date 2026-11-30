@@ -128,7 +128,8 @@ describe("the decision brief issue form", () => {
 });
 
 describe("the decision terms in the glossary", () => {
-  const glossary = read("GLOSSARY.md");
+  // Researcher moved with the factory terms; the rest stay in the root glossary.
+  const glossary = `${read("GLOSSARY.md")}\n${read("docs/domains/factory/GLOSSARY.md")}`;
 
   it.each([
     "Decision brief",

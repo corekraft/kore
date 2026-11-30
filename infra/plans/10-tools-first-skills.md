@@ -11,7 +11,7 @@ last-verified: 2026-11-12
 Skills ask the model to do deterministic work by hand. That costs tokens,
 invites mistakes, and keeps cheap models from running the loop. This plan
 moves that work into the harness package
-([ADR 0082](../../docs/decisions/0082-harness-package-bundled-for-skills.md)).
+([ADR 0082](../../docs/domains/factory/decisions/0082-harness-package-bundled-for-skills.md)).
 Each step reports its effect against the plan 8 baseline.
 
 ## Principles
