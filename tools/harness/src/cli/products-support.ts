@@ -1,6 +1,6 @@
 // What the products commands share: the repository a command names with --repo, and the
-// report of a refusal the products domain names, with its fix (ADR 0193, #2283, #2284).
-// `products apply` and `products check` both read the same table through these.
+// report of a refusal the products domain names, with its fix (ADR 0193, #2283, #2284, #2286).
+// `products apply`, `products check` and `products pr-paths` all read the same table through these.
 
 import { ProductsError } from "../products/index.js";
 import type { CommandContext } from "../runtime/index.js";

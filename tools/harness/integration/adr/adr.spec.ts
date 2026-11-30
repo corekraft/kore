@@ -16,9 +16,10 @@ describe("harness adr new", () => {
     const text = f.fs.files.get(
       "docs/decisions/0004-harness-tools-are-great.md",
     );
-    expect(text?.split("\n").slice(0, 7)).toEqual([
+    expect(text?.split("\n").slice(0, 8)).toEqual([
       "---",
       "status: proposed",
+      "scope: platform",
       "summary: Tools are great.",
       "date: 2026-11-11",
       "last-verified: 2026-11-11",

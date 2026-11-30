@@ -1,6 +1,7 @@
 export { adrCommands } from "./commands.js";
 export {
   AdrDuplicateError,
+  AdrHomeError,
   AdrNotFoundError,
   adrPathByNumber,
 } from "./lookup.js";

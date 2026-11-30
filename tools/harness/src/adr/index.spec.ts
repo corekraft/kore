@@ -10,6 +10,7 @@ describe("the adr domain's public surface", () => {
     expect(Object.keys(adr)).toEqual([
       "adrCommands",
       "AdrDuplicateError",
+      "AdrHomeError",
       "AdrNotFoundError",
       "adrPathByNumber",
       "CLASSIFICATION",

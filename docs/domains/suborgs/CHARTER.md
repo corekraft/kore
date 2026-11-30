@@ -172,9 +172,10 @@ items.
   the NetworkPolicies and the grant policies. Declared egress (#1583) files a
   request against it only if its ADR picks the mesh.
 - **Identity and access** owns the platform Keycloak and the realm step in the
-  Organization composition, and its readiness check
-  (`platform/readiness-organization*`, ADR 0113). It owns the workload
-  identity a grant names
+  Organization composition. The catalog engine owns the readiness check
+  `platform/readiness-organization*` (ADR 0113, settled by
+  [#2573](https://github.com/corekraft/kore/issues/2573)). Identity and access
+  owns the workload identity a grant names
   ([ADR 0007](../identity/decisions/0007-workload-identity-and-layered-authorization.md)).
   This domain owns the composition the realm step sits in.
 - **Secrets** owns the per-suborg store's contract: its name, the namespace
@@ -191,7 +192,7 @@ items.
   for (#1673).
 - **Images** owns application image admission. That covers the
   `suborg-image-policy` flag, its policy and specs
-  ([ADR 0181](../../decisions/0181-namespaces-delivered-from-git-are-enrolled-in-image-admission-by-their-creator.md),
+  ([ADR 0181](../images/decisions/0181-namespaces-delivered-from-git-are-enrolled-in-image-admission-by-their-creator.md),
   ADR 0185, `proposed`). This domain sets the include label on each namespace
   it creates, as ADR 0181 has the creator do.
 - **App release pipeline** owns the golden-path delivery chart, including the
@@ -291,8 +292,9 @@ headers cite this domain's ADRs.
   ([ADR 0192](../../decisions/0192-work-is-shaped-as-decision-contract-flagged-implementation-live-proof-and-activation.md)).
 - Not claimed: `suborg-listener-set-rbac.yaml` and its spec (Name serving's);
   the suborg secret store's specs (Secrets'); the `suborg-image-policy` specs
-  and fixture (Images'); `platform/readiness-organization*` (Identity and
-  access, ADR 0113); `config/app-sizing*`, `config/quantity*` and
+  and fixture (Images'); `platform/readiness-organization*` (the catalog
+  engine's, [#2573](https://github.com/corekraft/kore/issues/2573));
+  `config/app-sizing*`, `config/quantity*` and
   `config/capacity-fit*` (ADR 0152's sizing judge); the records Application
   in the golden-path delivery chart (App release pipeline's);
   `infra/environments/*/services/**`, the app records of ADR 0166, which binds

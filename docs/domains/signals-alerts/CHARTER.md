@@ -5,7 +5,10 @@ last-verified: 2026-11-29
 owns:
   [
     "docs/domains/signals-alerts/**",
+    "infra/charts/service-observability/Chart.yaml",
     "infra/charts/service-observability/templates/rules.yaml",
+    "infra/charts/service-observability/values.schema.json",
+    "infra/charts/service-observability/values.yaml",
     "infra/observability/config/files/rules/platform.yaml",
     "infra/observability/config/templates/platform-alert-rules.yaml",
     "infra/observability/config/templates/prometheus-disk-rules.yaml",
@@ -131,7 +134,7 @@ nothing else from this domain:
   blocks admission, rolls back, scales or turns a flag off. Every alert is
   notify-only (ADR 0128), and turning a guardrail into an enforcing one needs a
   person's approval
-  ([ADR 0080](../../decisions/0080-guardrails-change-freely-activate-with-approval.md)).
+  ([ADR 0080](../factory/decisions/0080-guardrails-change-freely-activate-with-approval.md)).
   An enforcing alert would come as a filed capability request with that
   approval.
 - **Tenant alerts in each tenant's Grafana.** Signals and alerts does not offer
@@ -189,7 +192,7 @@ nothing else from this domain:
   [ADR 0114](decisions/0114-give-the-platform-organization-default-dashboards-notify-only-alerts-and-default-retention.md#decision);
   [AGENTS.md](../../../AGENTS.md#platform), Audit before enforce). Making one
   enforce needs a person's approval
-  ([ADR 0080](../../decisions/0080-guardrails-change-freely-activate-with-approval.md)).
+  ([ADR 0080](../factory/decisions/0080-guardrails-change-freely-activate-with-approval.md)).
 - **One contact point, one alert manager, one owner.** Grafana holds the one
   contact point and the one root policy, and evaluates every rule that is
   routed; no second contact point or alert manager exists
@@ -233,6 +236,9 @@ The `owns:` globs above are the claim; the ownership check reads them.
   `prometheus-disk-rules.yaml` with its vps values. The disk template also
   records the free-space series Evidence and activation reads, because that
   series and the rules share one source and one flag.
+- The Service alert group settings and the alert destination:
+  `infra/charts/service-observability/Chart.yaml`, `values.yaml` and
+  `values.schema.json`, which the Service rules template reads.
 - The path: `alert-email.ts` (settings, validation and the contact point's
   Helm arguments), `alert-forwarding.ts` (the alerting sidecar's Helm
   arguments) and `smtp-secret.ts` (the SMTP login's stdin apply), with their

@@ -2,7 +2,11 @@
 // ADR: 0193
 
 import { beforeEach, expect, test, vi } from "vitest";
-import { AdrDuplicateError, AdrNotFoundError } from "../adr/index.js";
+import {
+  AdrDuplicateError,
+  AdrHomeError,
+  AdrNotFoundError,
+} from "../adr/index.js";
 import { decidedByFindings } from "./decided-by-check.js";
 import type { Capability } from "./domain-capabilities.js";
 import { readDomainDocuments } from "./domain-documents.js";
@@ -120,6 +124,25 @@ test("each capability is checked, and a capability with no decided-by looks noth
     "capability kb-links decided-by names ADR 1, which does not exist",
   ]);
   expect(adrPath).toHaveBeenCalledTimes(1);
+});
+
+test("a number whose ADR is not at its classified home is a finding at the capability's line, with the lookup's problem and fix", async () => {
+  documentsHold([capability([155])]);
+  const error = new AdrHomeError(
+    "0155",
+    "ADR 0155 is in docs/decisions/0155-sessions.md, but docs/decisions/classification.yaml gives it home identity, whose folder is docs/domains/identity/decisions",
+    "rerun harness adr move identity, which moves it there, then retry",
+  );
+  const adrPath = vi.fn(() => Promise.reject(error));
+
+  expect(await decidedByFindings(TREE, adrPath)).toEqual([
+    {
+      file: FILE,
+      line: 6,
+      message: error.problem,
+      fix: error.fix,
+    },
+  ]);
 });
 
 test("a lookup failure that is not an ADR error propagates, since it is a bug and not a finding", async () => {

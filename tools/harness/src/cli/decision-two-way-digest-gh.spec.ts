@@ -1,8 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { renderTwoWayDigest, twoWayDigestItems } from "../decision/index.js";
+import {
+  renderTwoWayDigest,
+  twoWayDigestFalls,
+  twoWayDigestItems,
+} from "../decision/index.js";
 import { ghJson, ghList, ghPagesUpTo } from "../ledger/index.js";
 import { revertedChanges } from "../flow/index.js";
 import { twoWayDigestCommands } from "./decision-two-way-digest-commands.js";
+import { readFalls } from "./decision-two-way-digest-falls.js";
 import {
   DIGEST,
   OWNER,
@@ -24,6 +29,7 @@ vi.mock("../ledger/index.js");
 vi.mock("../flow/index.js");
 vi.mock("./ledger-commands.js");
 vi.mock("./poll-helpers.js");
+vi.mock("./decision-two-way-digest-falls.js");
 
 const run = () => twoWayDigestCommands["two-way-digest"];
 
@@ -34,9 +40,11 @@ beforeEach(() => {
   vi.mocked(ghList).mockResolvedValue([]);
   vi.mocked(ghPagesUpTo).mockResolvedValue({ entries: [] });
   vi.mocked(revertedChanges).mockReturnValue([]);
-  vi.mocked(twoWayDigestItems).mockReturnValue([]);
+  vi.mocked(twoWayDigestItems).mockResolvedValue([]);
   vi.mocked(renderTwoWayDigest).mockReturnValue(DIGEST);
   vi.mocked(openLedger).mockResolvedValue({ ledger: ledgerWith([]).ledger });
+  vi.mocked(readFalls).mockResolvedValue([]);
+  vi.mocked(twoWayDigestFalls).mockReturnValue([]);
 });
 
 describe("decision two-way-digest: the merged pull requests", () => {
@@ -61,6 +69,21 @@ describe("decision two-way-digest: the merged pull requests", () => {
 });
 
 describe("decision two-way-digest: the merged pull request listing", () => {
+  it("asks gh for each merged pull request's head commit, which names the status the evidence link reads", async () => {
+    const { ctx } = context();
+
+    await run()?.run(ctx);
+
+    expect(ghList).toHaveBeenCalledWith(
+      expect.anything(),
+      "pr list",
+      expect.arrayContaining([
+        "--json",
+        "number,title,body,labels,mergedAt,mergeCommit,headRefOid,reviews,comments",
+      ]),
+    );
+  });
+
   it("passes each merged pull request with its approvals and its merge commit", async () => {
     vi.mocked(ghList).mockResolvedValue([
       ghPull(2362, {
@@ -94,6 +117,7 @@ describe("decision two-way-digest: the merged pull request listing", () => {
           body: "Safety pattern: no-behaviour-change\n",
           labels: ["product-harness"],
           mergedAt: "2026-11-25T10:00:00Z",
+          head: String(2362).padStart(40, "c"),
           reviews: [
             { author: OWNER, state: "APPROVED", at: "2026-11-25T09:00:00Z" },
           ],

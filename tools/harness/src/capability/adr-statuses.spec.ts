@@ -4,6 +4,7 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import {
   AdrDuplicateError,
+  AdrHomeError,
   AdrNotFoundError,
   adrPathByNumber,
 } from "../adr/index.js";
@@ -13,6 +14,7 @@ import { decidedByStatuses, type AdrDeps } from "./adr-statuses.js";
 vi.mock("../adr/index.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../adr/index.js")>();
   return {
+    AdrHomeError: actual.AdrHomeError,
     AdrNotFoundError: actual.AdrNotFoundError,
     AdrDuplicateError: actual.AdrDuplicateError,
     adrPathByNumber: vi.fn(),
@@ -48,7 +50,12 @@ const TEXTS: Record<string, string> = {
 };
 
 const deps: AdrDeps = {
-  fs: { isDirectory: vi.fn(), readdir: vi.fn() },
+  fs: {
+    exists: vi.fn(),
+    isDirectory: vi.fn(),
+    readFile: vi.fn(),
+    readdir: vi.fn(),
+  },
   root: "/repo",
   read: (path) => TEXTS[path] ?? null,
 };
@@ -144,6 +151,27 @@ test("a number no ADR carries, or two files carry, is a problem at the capabilit
       line: 6,
       message: `capability kb-check decided-by names ADR 193, which is in more than one file: ${ACCEPTED}, ${SUPERSEDED}`,
       fix: "renumber one so each ADR number names one file",
+    },
+  ]);
+});
+
+test("a number whose ADR is not at its classified home is a problem at the capability's line, with the lookup's problem and fix", async () => {
+  const error = new AdrHomeError(
+    "0193",
+    `ADR 0193 is in ${ACCEPTED}, but docs/decisions/classification.yaml gives it home knowledge, whose folder is docs/domains/knowledge/decisions`,
+    "rerun harness adr move knowledge, which moves it there, then retry",
+  );
+  lookupAnswers({ 193: error });
+
+  const result = await decidedByStatuses([capability([193])], deps);
+
+  expect(result.statuses).toEqual(new Map());
+  expect(result.problems).toEqual([
+    {
+      file: FILE,
+      line: 6,
+      message: `capability kb-check decided-by: ${error.problem}`,
+      fix: error.fix,
     },
   ]);
 });

@@ -129,14 +129,13 @@ Default vocabulary: `needs-triage`, `needs-info`, `ready-for-agent`,
 
 ### Domain docs
 
-Single-context: `GLOSSARY.md` at the root, ADRs in `docs/decisions/`. See
-`docs/agents/domain.md`.
+Multi-context: read `docs/domains/context-map.md`, then the domain's `CHARTER.md`, `GLOSSARY.md` and `decisions/` (ADR 0193); the root `GLOSSARY.md` is the term index and `docs/decisions/` holds platform-wide ADRs. See `docs/agents/domain.md`.
 
 ## Enforcement
 
 _Enforced_ and _Audited_ rules are checked by `.claude/hooks/`, by the harness
 hooks in `tools/harness/src/hook/` (run as
 `.claude/hooks/harness.sh hook <name>`, for example `hook guard`; the bundle is
-built, never committed, [ADR 0092](docs/decisions/0092-the-harness-bundle-is-a-build-output-not-a-committed-file.md)), and by
+built, never committed, [ADR 0092](docs/domains/factory/decisions/0092-the-harness-bundle-is-a-build-output-not-a-committed-file.md)), and by
 `.claude/settings.json`; workflows live in `skills/`. All other rules are
 guidance.

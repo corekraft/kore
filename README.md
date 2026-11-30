@@ -35,7 +35,7 @@ The registry location is one per-environment variable, `registry.address` in
 remote: a hostname such as `registry.example.internal`). Kore derives the
 registry Service pin, the image policy glob, and every push, sign, and deploy
 reference from it, so changing it there moves everything
-([ADR 0031](docs/decisions/0031-registry-address-platform-variable.md)).
+([ADR 0031](docs/domains/images/decisions/0031-registry-address-platform-variable.md)).
 
 The platform's names are one per-environment field too, `platform` in
 `environment.yaml`: `domain` (local: `kore.internal`) and `organizationId`
@@ -129,7 +129,7 @@ or applied, until the application admission gate is open for the repository's
 platform generation ([ADR 0054](docs/domains/policy/decisions/0054-application-admission-gate-closed-at-foundation.md)).
 `kore platform up` closes the gate first and opens it only after every component is
 ready in that run, and the running platform images pass the image inventory
-([ADR 0056](docs/decisions/0056-platform-image-inventory.md): `audit` locally, `enforce`
+([ADR 0056](docs/domains/images/decisions/0056-platform-image-inventory.md): `audit` locally, `enforce`
 in managed environments); `platform status` reports both. The refusal names the gate's state and
 the remedy. The readiness manifest `infra/catalog/readiness.yaml` lists every
 prerequisite the gate waits for, and each open or close records evidence in the
@@ -240,7 +240,7 @@ The command replaces both passwords and every enrolled namespace's
 (the proxy accepts the old and new read identity until the pull Secrets are
 replaced), then waits until the proxy refuses the old passwords. It takes a few
 minutes, prints no secret, and is safe to rerun after a failure. See
-[ADR 0055](docs/decisions/0055-registry-credential-rotation.md).
+[ADR 0055](docs/domains/images/decisions/0055-registry-credential-rotation.md).
 
 ### Swapping the local signing key
 
@@ -291,13 +291,13 @@ Human output prints each as a `warning:` line on stderr, and `--json` adds a
 `warnings` array (omitted when empty). Warnings never change the exit status.
 An environment overlay sets `exemptionCheck` to `audit` or `enforce`
 (optional; unset reads as `audit`, as with `imageInventory`,
-[ADR 0056](docs/decisions/0056-platform-image-inventory.md)); `local` stays on
+[ADR 0056](docs/domains/images/decisions/0056-platform-image-inventory.md)); `local` stays on
 `audit`. The field is accepted and validated now; the exemption check that
 consumes it is a later ticket under #613.
 `kore validate --environment managed-example --platform-image-lock <file>`
 additionally checks a release's `platform-images.lock.json` (attached to the
 GitHub release as an asset) against the committed overlay and image policy
-([ADR 0044](docs/decisions/0044-managed-platform-images-from-the-mirror.md)).
+([ADR 0044](docs/domains/images/decisions/0044-managed-platform-images-from-the-mirror.md)).
 `kore validate --environment <name>` also checks each app record in
 `infra/environments/<name>/services/`: the spec file `<service>.json` against the
 Service schema of the platform-apis chart (read with `yq`, at the pinned
@@ -336,7 +336,7 @@ and add the tag's subject
 to the managed environment's `trust.subjects`; patterns are rejected. Protect `v*`
 tags with a repository ruleset first: the workflow cannot configure that, and an
 unprotected tag push mints a trusted signature. See
-[ADR 0028](docs/decisions/0028-image-trust-authority.md).
+[ADR 0028](docs/domains/images/decisions/0028-image-trust-authority.md).
 
 ## Scans
 
@@ -349,7 +349,7 @@ except the audit-mode Semgrep rules in `infra/policies/semgrep/kore-audit.yaml`
 (`mise run scan-sast-audit`), which report and never fail.
 The scans cover both npm packages, `tools/kore` and `tools/harness`. CI builds
 `skills/bin/harness.mjs` (`mise run harness-build`); it is never committed
-([ADR 0092](docs/decisions/0092-the-harness-bundle-is-a-build-output-not-a-committed-file.md)).
+([ADR 0092](docs/domains/factory/decisions/0092-the-harness-bundle-is-a-build-output-not-a-committed-file.md)).
 See [ADR 0030](docs/decisions/0030-security-and-quality-scans.md).
 
 ## Commands

@@ -12,7 +12,7 @@ Plans 10 to 12 change how Kore is built: tools in place of hand-run steps,
 agent roles in Herdr panes, and a loop that improves itself. None of them can
 show it helped without a baseline from today's way of working. This plan
 builds the harness package
-([ADR 0082](../../docs/decisions/0082-harness-package-bundled-for-skills.md))
+([ADR 0082](../../docs/domains/factory/decisions/0082-harness-package-bundled-for-skills.md))
 and uses it first to measure the delivery loop. Terms follow
 [`GLOSSARY.md`](../../GLOSSARY.md).
 

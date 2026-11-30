@@ -3,17 +3,21 @@
 import { vi } from "vitest";
 import type { TwoWayDigest } from "../decision/index.js";
 import { Ledger, type LedgerEvent } from "../ledger/index.js";
+import type { LadderFall, LadderReport } from "../flow/index.js";
 import type {
   Clock,
   CommandContext,
   FileSystem,
   IdSource,
 } from "../runtime/index.js";
+import type { LadderRead } from "./flow-ladder-facts.js";
 import { contextWith } from "./command-support.js";
 
 export const OWNER = "corekraft-owner";
 export const REPO = "corekraft/kore";
 export const SINCE = "2026-11-22";
+/** The clock the digest reads as now: the falls are read as of this time. */
+export const NOW = new Date("2026-11-30T12:00:00Z");
 
 /** What the mocked digest renderer returns: an empty window, so the output tests read a fixed text. */
 export const DIGEST: TwoWayDigest = {
@@ -27,11 +31,44 @@ export const DIGEST: TwoWayDigest = {
     marked: 0,
     byProduct: [],
     byPattern: [],
+    falls: [],
     items: [],
     shown: 0,
     command: `node skills/bin/harness.mjs decision two-way-digest --since ${SINCE}`,
   },
 };
+
+/** A ladder read with nothing in it: what the mocked readLadder returns when a test does not set one. */
+export const EMPTY_LADDER_READ: LadderRead = {
+  capabilities: [],
+  problems: [],
+  items: new Map(),
+  reverts: [],
+  reopens: [],
+  closes: new Map(),
+  adrs: new Map(),
+  proofs: new Map(),
+  activations: new Map(),
+  skipped: 0,
+};
+
+/** A ladder report with the given falls and nothing else in it: what the mocked ladderReport returns. */
+export function ladderReportWith(falls: LadderFall[]): LadderReport {
+  return {
+    capabilities: [],
+    climbs: { overall: { climbs: 0, falls: 0 }, byProduct: {}, weeks: [] },
+    problems: [],
+    firstLive: {
+      product: "ship-an-app",
+      from: "2026-11-29T00:17:34.000Z",
+      live: false,
+      days: 1,
+      capability: null,
+      liveAt: null,
+    },
+    falls,
+  };
+}
 
 /**
  * A stored ledger event with the fields the digest reads. The rest are fixed, so each fixture is a whole
@@ -115,6 +152,7 @@ export function ghPull(
     labels: [{ name: "product-harness" }],
     mergedAt: "2026-11-25T10:00:00Z",
     mergeCommit: { oid: String(number).padStart(40, "a") },
+    headRefOid: String(number).padStart(40, "c"),
     reviews: [],
     comments: [],
     ...overrides,
@@ -133,6 +171,7 @@ export function context(
 function fakeDeps() {
   return {
     root: vi.fn(() => Promise.resolve("/repo")),
+    clock: { now: () => NOW, sleep: () => Promise.resolve() },
     runner: { run: vi.fn() },
     stdout: vi.fn<(text: string) => void>(),
     stderr: vi.fn<(text: string) => void>(),

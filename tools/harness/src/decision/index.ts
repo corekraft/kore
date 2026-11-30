@@ -76,6 +76,7 @@ export {
   DIGEST_LINE_CAP,
   renderTwoWayDigest,
   type DigestCount,
+  type DigestFall,
   type DigestItem,
   type DigestKind,
   type DigestMark,
@@ -84,9 +85,11 @@ export {
 } from "./two-way-digest-render.js";
 export {
   ownerApproved,
+  twoWayDigestFalls,
   twoWayDigestItems,
   type DigestComment,
   type DigestDefault,
+  type DigestFallInput,
   type DigestPull,
   type DigestReview,
   type TwoWayDigestInput,
@@ -110,7 +113,6 @@ export {
 } from "./markers.js";
 export {
   ANSWER_COMMAND,
-  applyAnswer,
   decideAnswer,
   type AnswerAction,
   type AnswerClose,
@@ -119,3 +121,21 @@ export {
   type AnswerTarget,
   type ApplyResult,
 } from "./answer.js";
+export { applyAnswer } from "./answer-apply.js";
+export type { AnswerReject } from "./answer-reject.js";
+export { READY_LABEL, TRIAGE_LABEL } from "./answer-reject.js";
+export type { AnswerLabels } from "./answer-hold.js";
+export {
+  ONE_WAY_WAIT_LABEL,
+  PAUSED_DECISION_LABEL,
+  type DecisionLabel,
+} from "./answer-labels.js";
+export {
+  DIGEST_BLOCK,
+  INBOX_BLOCK,
+  runDecisionInbox,
+  type DecisionInboxInput,
+  type InboxOutcome,
+  type InboxRun,
+} from "./inbox.js";
+export type { DigestSource } from "./inbox-digest.js";

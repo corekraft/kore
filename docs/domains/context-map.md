@@ -87,12 +87,12 @@ A change to the layout is a change to this contract and to both scripts at once.
 | secrets             | domain       | Secrets                          | #1594, #1595, #1599, #1601, #1998, #1605                                                                              |
 | host-node           | domain       | Host and node                    | #1537, #1538, #1500, #1506, #1628, #1632, #1668, #1501                                                                |
 | platform-releases   | domain       | Platform releases                | #1597, #1600, #1602, #1541, #2122                                                                                     |
-| evidence-activation | domain       | Evidence and activation          | #1524, #1530, #1562, #2022, #1989, #2023                                                                              |
+| evidence-activation | domain       | Evidence and activation          | #1524, #1530, #1562, #1566, #2022, #1989                                                                              |
 | data-protection     | domain       | Data protection and recovery     | #1644, #1647, #1649, #1650, #1652, #1654, #1655, #1657, #1658, #1659, #1660, #1663, #1664, #1665, #1670, #1671, #2115 |
-| name-serving        | domain       | Name serving                     | #1626, #1634, #1636, #1642, #1646, #1653, #1673, #1675                                                                |
+| name-serving        | domain       | Name serving                     | #1626, #1634, #1636, #1642, #1653, #1673, #1675                                                                       |
 | names-certificates  | domain       | Names and certificates           | #1622, #1623, #1624, #1625, #1640, #1645, #1678                                                                       |
 | signals-alerts      | domain       | Signals and alerts               | #1516                                                                                                                 |
-| factory             | domain       | Factory delivery loop            | #1988, #2019, #2020, #2021, #1978, #2100, #2101, #2102, #2103, #2104, #2105, #2106, #2107, #2108                      |
+| factory             | domain       | Factory delivery loop            | #1988, #2019, #2020, #2021, #2023, #1978, #2100, #2101, #2102, #2103, #2104, #2105, #2106, #2107, #2108               |
 | mesh-security       | domain       | Mesh and network security        | none                                                                                                                  |
 | telemetry           | dormant      | Telemetry                        | #1134, #1135, #1136, #1137, #1179, #1180, #1181, #1182                                                                |
 | identity            | dormant      | Identity and access              | #1138, #1139, #1140, #1141, #1142, #1143                                                                              |
@@ -106,8 +106,8 @@ A change to the layout is a change to this contract and to both scripts at once.
 | suborg-sandbox      | cross-domain | A suborg is a safe sandbox       | #1559, #1603                                                                                                          |
 | host-maintenance    | cross-domain | Host maintenance with no hand    | #1545, #1539                                                                                                          |
 | rebuild-the-box     | cross-domain | Rebuild the box                  | #1662, #1672                                                                                                          |
-| names-on-vps        | cross-domain | Names serve on vps               | #1648, #1651                                                                                                          |
-| none                | none         | No product yet                   | #1566, #1546                                                                                                          |
+| names-on-vps        | cross-domain | Names serve on vps               | #1646, #1648, #1651                                                                                                   |
+| none                | none         | No product yet                   | #1546                                                                                                                 |
 
 <!-- products:end -->
 
@@ -115,7 +115,7 @@ A change to the layout is a change to this contract and to both scripts at once.
 
 - Each item sits in the row plan 18's map gives it. Domain 11's range
   "1644–1665" is resolved to the open issues in it that no other row claims:
-  #1645 is Names and certificates', #1646 and #1653 Name serving's, #1648 and
+  #1645 is Names and certificates', #1653 Name serving's, #1646, #1648 and
   #1651 Names serve on vps', #1661 Images' and #1662 Rebuild the box's.
 - Items the map names outside its rows: #1605 spans Secrets and Database change
   safety and sits with Secrets, whose OpenBao it moves the credential into;
@@ -125,8 +125,9 @@ A change to the layout is a change to this contract and to both scripts at once.
 - #2115, the owner's purchases, sits with Data protection and recovery: the
   map's only unfiled capability it blocks is the off-host backup target. It
   stays a `shape:decision` item and also blocks Names and certificates.
-- #1566 and #1546 carry `product-none` with a reason, a temporary audit
-  finding; the labelling pass (#2285) gives each a product once one is clear.
+- #1546 carries `product-none` with a reason, a temporary audit finding; the
+  labelling pass (#2285) gives it a product once one is clear. #1566 carries
+  `product-evidence-activation` and sits in that row.
 - #1501 and #1585 close as decided (one maintenance window owned by Host and
   node; #1585 duplicates #1524). They stay listed until #2285 closes them.
 - Items the map names that have since closed are left out: #1556, #1540,
@@ -177,24 +178,24 @@ lacks its label).
 The 16 domains the owner settled. Each has one lane. Capabilities in short come
 from the map; each charter states them in full.
 
-| Slug                | Capabilities, in short                                                                                    |
-| ------------------- | --------------------------------------------------------------------------------------------------------- |
-| images              | Signed, attested candidates; admission by signer at a SHA; vps registry refilled by digest                |
-| app-release         | Candidate to bump PR with no human; checklist merge; automatic revert; reverts before bumps               |
-| app-flags           | Per-app flag state mounted into the pod                                                                   |
-| golden-path         | BFF and static frontend read flags; a signed-in BFF scales                                                |
-| database-change     | Shadow-rehearsed migrations; recorded break-glass; contract only after soak and a fresh backup            |
-| suborgs             | Services per suborg; no data loss on delete; sandbox teardown; declared egress                            |
-| secrets             | OpenBao per suborg; scoped, rotated secrets; values off argv and disk; token rotation reaches its users   |
-| host-node           | Eviction before OOM; windowed k3s upgrades; rehearsal k3s; one port table; host backup target; the window |
-| platform-releases   | Measured memory sizing; one rollback owner per release                                                    |
-| evidence-activation | Outcomes, clearances with provenance, activation windows, flag governance and retirement                  |
-| data-protection     | Daily backup, restore, scratch clone, OpenBao snapshot, ledger copy, restorable proof                     |
-| name-serving        | Gateways and listeners per suborg; served from the record; hostname ownership                             |
-| names-certificates  | Internal zone on the tailnet; ACME DNS-01 and HTTP-01; public records; registration expiry                |
-| signals-alerts      | Disk and volume alerts; the single notify-only alert path and its contract                                |
-| factory             | Spawn with guards; fixed advisor handoff; merge on the principles verdict; writer token limit             |
-| mesh-security       | Ambient enrollment; inbound capture and its bypass trade-offs                                             |
+| Slug                | Capabilities, in short                                                                                             |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| images              | Signed, attested candidates; admission by signer at a SHA; vps registry refilled by digest                         |
+| app-release         | Candidate to bump PR with no human; checklist merge; automatic revert; reverts before bumps                        |
+| app-flags           | Per-app flag state mounted into the pod                                                                            |
+| golden-path         | BFF and static frontend read flags; a signed-in BFF scales                                                         |
+| database-change     | Shadow-rehearsed migrations; recorded break-glass; contract only after soak and a fresh backup                     |
+| suborgs             | Services per suborg; no data loss on delete; sandbox teardown; declared egress                                     |
+| secrets             | OpenBao per suborg; scoped, rotated secrets; values off argv and disk; token rotation reaches its users            |
+| host-node           | Eviction before OOM; windowed k3s upgrades; rehearsal k3s; one port table; host backup target; the window          |
+| platform-releases   | Measured memory sizing; one rollback owner per release                                                             |
+| evidence-activation | Clearances with provenance, what a verification outcome proves, activation windows, flag governance and retirement |
+| data-protection     | Daily backup, restore, scratch clone, OpenBao snapshot, ledger copy, restorable proof                              |
+| name-serving        | Gateways and listeners per suborg; served from the record; hostname ownership                                      |
+| names-certificates  | Internal zone on the tailnet; ACME DNS-01 and HTTP-01; public records; registration expiry                         |
+| signals-alerts      | Disk and volume alerts; the single notify-only alert path and its contract                                         |
+| factory             | Spawn with guards; fixed advisor handoff; merge on the principles verdict; writer token limit                      |
+| mesh-security       | Ambient enrollment; inbound capture and its bypass trade-offs                                                      |
 
 ## Dormant domains
 
@@ -278,7 +279,8 @@ only when the platform generation is ready.
   owns the hostname constraint (#1642). Policy owns the engine, the
   audit-first promotion procedure, the shared workload defaults and the gate.
 - Next to the 16, on evidence: Evidence and activation owns clearances and
-  outcomes, including the evidence a promotion reads. Policy owns only the
+  what a verification outcome proves, including the evidence a promotion reads;
+  outcomes are Factory delivery loop's (ADR 0079). Policy owns only the
   constraint promotion procedure (ADRs 0059, 0072), which consumes that
   evidence. The readiness manifest that decides when the gate opens is the
   catalog engine's.
@@ -431,7 +433,7 @@ one adds its path to `Owns`.
 | suborg-sandbox   | Two suborgs isolated in network, secrets and images; clean teardown       | images, suborgs, secrets, name-serving                                                             | `tools/*/integration/contracts/suborg-sandbox/**`   |
 | host-maintenance | A reboot in the window brings every release back to Ready                 | host-node, platform-releases                                                                       | `tools/*/integration/contracts/host-maintenance/**` |
 | rebuild-the-box  | The box is rebuilt from git, GHCR and backups (ADR 0156)                  | images, host-node, data-protection                                                                 | `tools/*/integration/contracts/rebuild-the-box/**`  |
-| names-on-vps     | Internal and public names served end to end                               | host-node, name-serving, names-certificates                                                        | `tools/*/integration/contracts/names-on-vps/**`     |
+| names-on-vps     | Internal and public names served end to end                               | host-node, name-serving, names-certificates, signals-alerts (#2709)                                | `tools/*/integration/contracts/names-on-vps/**`     |
 
 <!-- cross-domain:end -->
 
@@ -456,32 +458,33 @@ capability, and its ticket is blocked by that request. The cross-domain rows
 come from the map; the domain rows are read from the map's items and the ADRs,
 and each charter corrects them.
 
-| Product             | Files capability requests against                                                                  |
-| ------------------- | -------------------------------------------------------------------------------------------------- |
-| ship-an-app         | images, app-release, app-flags, golden-path, database-change, evidence-activation, data-protection |
-| suborg-sandbox      | images, suborgs, secrets, name-serving                                                             |
-| host-maintenance    | host-node, platform-releases                                                                       |
-| rebuild-the-box     | images, host-node, data-protection                                                                 |
-| names-on-vps        | host-node, name-serving, names-certificates                                                        |
-| app-release         | images (#1565), app-flags (#1578), database-change (ADR 0171), portal (#1577)                      |
-| golden-path         | app-flags (#1572, #1573), identity (#1841), telemetry (ADR 0046), data-services (ADR 0024)         |
-| database-change     | data-protection (#1579), data-services (ADR 0171), secrets (#1605)                                 |
-| suborgs             | secrets (ADR 0167), name-serving (#1634), images (ADR 0181), mesh-security (#1583)                 |
-| secrets             | host-node (ADR 0168)                                                                               |
-| platform-releases   | host-node (ADR 0152), portal (#1541, #2122), catalog-engine (ADR 0150)                             |
-| evidence-activation | app-flags (#1524), signals-alerts (#1530), telemetry (the evidence set)                            |
-| data-protection     | host-node (#1668), secrets (#1659), signals-alerts (#1665), data-services (ADR 0155)               |
-| name-serving        | names-certificates (#1634, #1636), host-node (#1628)                                               |
-| names-certificates  | secrets (#1998), signals-alerts (#1622)                                                            |
-| signals-alerts      | mesh-security (owner decision), telemetry (the signals alerts read)                                |
-| telemetry           | mesh-security (ADR 0062)                                                                           |
-| identity            | mesh-security (ADR 0066)                                                                           |
-| portal              | identity (ADR 0180)                                                                                |
-| data-services       | name-serving (ADR 0139)                                                                            |
-| local-environment   | images (ADR 0015), names-certificates (ADR 0132), cli, catalog-engine (ADR 0065)                   |
+| Product             | Files capability requests against                                                                                                                  |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ship-an-app         | images, app-release, app-flags, golden-path, database-change, evidence-activation, data-protection                                                 |
+| suborg-sandbox      | images, suborgs, secrets, name-serving                                                                                                             |
+| host-maintenance    | host-node, platform-releases                                                                                                                       |
+| rebuild-the-box     | images, host-node, data-protection                                                                                                                 |
+| names-on-vps        | host-node, name-serving, names-certificates, signals-alerts (#2709)                                                                                |
+| app-release         | images (#1565, #1568, #2502), app-flags (#1578), database-change (ADR 0171), portal (#1577), factory (ADR 0187)                                    |
+| app-flags           | golden-path (#2494), app-release (#2495)                                                                                                           |
+| golden-path         | app-flags (#1572, #1573), identity (#1841), telemetry (ADR 0046), data-services (ADR 0024)                                                         |
+| database-change     | data-protection (#1579, #1652, #1657, #1658), secrets (#1605), golden-path (#2506), app-release (#1577)                                            |
+| suborgs             | secrets (ADR 0167), name-serving (#1634), images (ADR 0181), mesh-security (#1583)                                                                 |
+| secrets             | host-node (ADR 0168)                                                                                                                               |
+| platform-releases   | host-node (ADR 0152), portal (#1541, #2122), catalog-engine (ADR 0150), images (the release image lock), factory (the signer guard's per-job gate) |
+| evidence-activation | app-flags (#1571), signals-alerts (#1530), telemetry (the evidence set)                                                                            |
+| data-protection     | host-node (#1668), secrets (#1659), signals-alerts (#1665), data-services (ADR 0155)                                                               |
+| name-serving        | names-certificates (#1634, #1636), host-node (#1628)                                                                                               |
+| names-certificates  | secrets (#1998), signals-alerts (#1622)                                                                                                            |
+| signals-alerts      | mesh-security (owner decision; only for a signal past the mesh that Telemetry cannot provide), telemetry (the signals alerts read)                 |
+| telemetry           | mesh-security (ADR 0062)                                                                                                                           |
+| identity            | mesh-security (ADR 0066)                                                                                                                           |
+| portal              | identity (ADR 0180)                                                                                                                                |
+| data-services       | name-serving (ADR 0139)                                                                                                                            |
+| local-environment   | images (ADR 0015), names-certificates (ADR 0132), cli, catalog-engine (ADR 0065)                                                                   |
 
-App flags, Host and node, Factory delivery loop, Mesh and network security,
-Admission policy, the Kore CLI and the catalog engine file no requests yet.
+Host and node, Factory delivery loop, Mesh and network security, Admission
+policy, the Kore CLI and the catalog engine file no requests yet.
 
 ## The platform owner
 
@@ -504,7 +507,7 @@ charter's; the front-matter parser (#2278) reads it.
   `infra/catalog/images.lock.json` is not a dependency lockfile; Images'
   charter places it.
 - **How its files change:** only with the principles review, and
-  [ADR 0120](../decisions/0120-recommended-decisions-go-to-an-advisor-reserved-decisions-to-the-owner.md)'s
+  [ADR 0120](factory/decisions/0120-recommended-decisions-go-to-an-advisor-reserved-decisions-to-the-owner.md)'s
   reserved list still routes to the owner.
 - **Handing a file to a domain:** a charter that needs one of these files (for
   example `.sops.yaml` for Secrets) asks for it before its charter merges; once
@@ -522,24 +525,37 @@ request brings its shared terms here (#2314). The shared terms today:
   cross-domain product, charter, context map, platform-wide ADR
   ([glossary](../../GLOSSARY.md#product-lanes)), and code domain
   ([glossary](../../GLOSSARY.md#testing)).
-- **Delivery loop:** ADR, idea, outcome, safety pattern, two-way door, one-way
-  door, decision brief, default on silence, owner inbox
-  ([glossary](../../GLOSSARY.md#delivery-loop)).
+- **Lane:** defined below under [Lane](#lane), since the root glossary's
+  product-lane terms use it without defining it.
+- **Delivery loop:** ADR and outcome ([glossary](../../GLOSSARY.md#delivery-loop));
+  idea, safety pattern, two-way door, one-way door, decision brief, default on
+  silence and owner inbox, defined below under [Delivery loop](#delivery-loop).
 - **Flags:** feature flag, environment flag, harness flag, flag manifest, proof
-  run, retirement ([glossary](../../GLOSSARY.md#flags-and-production)).
+  run, retirement, defined below under [Flags](#flags).
 - **Work graph:** shape, needed-to-build edge, needed-to-prove edge, hot-file
   edge, contract test, merge queue
   ([glossary](../../GLOSSARY.md#work-graph)).
-- **App model:** service, suborg, suborg namespace, app record, grant
-  ([glossary](../../GLOSSARY.md#app-model)).
+- **App model:** service, suborg, suborg namespace, app record, grant, defined
+  below under [App model](#app-model).
 - **Change safety:** capacity budget and maintenance window, defined below
   under [Change safety](#change-safety), not in the root glossary.
 - **Domain terms that two or more domains use in one sense:** Argo CD,
   Operator portal, Backstage, Platform organization, Constraint, Dryrun, Deny,
   Admission gate, Namespace activation, Platform namespace, Composition, Database
   claim, Reference app, Retention label, Local environment, Local overlay,
-  Profile and Host lease, Platform domain, Run-time value and Foreign name,
-  defined once below under [Shared domain terms](#shared-domain-terms).
+  Profile, Host lease and Environment lock, Platform domain, Run-time value,
+  Foreign name and
+  Distroless runtime image, Internal zone, defined once below under
+  [Shared domain terms](#shared-domain-terms).
+
+### Lane
+
+**Lane**:
+The line of work the factory runs for one product: its own backlog, researcher,
+challenger, judge and workers. A domain product's lane builds one domain, and a
+cross-domain product's lane owns the integration of the domains it needs
+([glossary](../../GLOSSARY.md#product-lanes)). The factory runs one lane per
+product ([ADR 0190](../decisions/0190-lanes-are-products-built-from-capabilities.md)).
 
 ### Change safety
 
@@ -562,9 +578,12 @@ _Avoid_: Downtime, outage window
 
 ### Shared domain terms
 
-Each term below is defined by one domain's glossary, and at least one other
-domain uses it in the same sense. It is defined here once; the glossary of each
-domain named under a term links to this section rather than repeating it.
+Each term below is defined once, here, and at least one domain other than the
+one it comes from uses it in the same sense. The glossary of the domain each
+heading names links to this section rather than repeating the definitions; the
+Delivery loop terms come from the factory glossary, and the Flags and App model
+terms from the Evidence and activation, Suborg tenancy and App release pipeline
+glossaries and the root glossary, which now links here.
 
 #### From Operator portal and GitOps
 
@@ -675,10 +694,31 @@ _Avoid_: Cluster state, dev state
 
 **Host lease**:
 The host file `~/.kore/locks/host-lease.lock`. `kore local up` and the live
-integration specs take it before their cluster lock, and `session spawn`
+integration specs take it before their environment lock, and `session spawn`
 refuses a new writer while it is held
 ([ADR 0094](local-environment/decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md#decision)).
 _Avoid_: Host lock, machine lock
+
+#### From Kore CLI
+
+**Environment lock**:
+The lock file a **Mutating action** holds for its environment, so mutations of
+one environment run one at a time. A live holder is waited for and then named;
+a lock whose owner is provably dead is recovered; a nested kore call run by the
+holder passes through. Not a chart lock or the release lock, which pin
+versions and digests.
+_Avoid_: Mutex, lock (alone)
+
+#### From Name serving
+
+**Internal zone**:
+`<organizationId>.<internal domain>`: the name an organization owns under the
+internal domain, beside its public zone, so suborg `api` owns
+`api.internal.example.com` on a platform with an external Gateway. On a
+one-domain platform the internal zone is the public zone. A suborg states its
+internal zone in its record, as it states its zone; the two never coincide
+where the domains differ.
+_Avoid_: Private zone, tailnet zone
 
 #### From Names and certificates
 
@@ -701,6 +741,105 @@ on the External Gateway, and only after a certificate authority has proved that
 its public DNS points at the platform.
 _Avoid_: External domain, custom domain
 
+#### From Images
+
+**Distroless runtime image**:
+The image an application runs in, holding no shell and no package manager. Images may be built in any stage, but only a distroless one runs.
+_Avoid_: Slim image, minimal image
+
+#### Delivery loop
+
+**Idea**:
+A proposed change, stated with the outcome it is expected to produce. The
+start of the delivery loop.
+_Avoid_: Feature request, task
+
+**Safety pattern**:
+The declared reason a change is safe to land on trunk: no behaviour change,
+feature flagged, dark launched, branch by abstraction, or expand and contract.
+_Avoid_: Merge strategy
+
+**Two-way door**:
+A change or decision that is behind an off flag or changes no behaviour, is
+undone completely by a revert, has no external effect and destroys or
+supersedes nothing. Something other than its author judges it so.
+_Avoid_: Low-risk, safe decision
+
+**One-way door**:
+A change or decision that fails any part of the two-way-door test. It never
+takes a default and waits for the owner.
+_Avoid_: Risky change
+
+**Decision brief**:
+The one-page form in which a decision reaches the owner: question, options,
+evidence, recommendation, reversibility and what was tried to make it
+reversible, what it unblocks, and its default if it is a two-way door.
+_Avoid_: Proposal, RFC
+
+**Default on silence**:
+A two-way-door decision taking its recommended option when the owner has not
+answered by its stated date.
+_Avoid_: Auto-approval, lazy consensus
+
+**Owner inbox**:
+The one place the owner reads decisions waiting for them, sorted by how many
+items each unblocks.
+_Avoid_: Owner queue, needs-the-owner list
+
+#### Flags
+
+**Feature flag**:
+A flag that holds back a platform capability until it is proven live. It is
+retired once it is on in every environment it applies to.
+_Avoid_: Toggle, switch
+
+**Environment flag**:
+A flag that selects how one kind of environment is built, not a capability. It
+stays a flag and is never retired.
+_Avoid_: Feature flag, environment variable
+
+**Harness flag**:
+A flag for the delivery loop's own tooling. It is read where the loop runs, not
+in the cluster.
+_Avoid_: Platform flag
+
+**Flag manifest**:
+The one file that declares each flag's kind, the environments it applies to and
+the flags it requires.
+_Avoid_: Flag registry, flag list
+
+**Proof run**:
+A live run that turns one new flag on in an environment from the pull request
+that carries it, using only release chart and image locks, to produce that
+flag's outcome.
+_Avoid_: Test run, canary
+
+**Retirement**:
+Deleting a feature flag, its off path and their tests once it has soaked.
+_Avoid_: Cleanup, removal
+
+#### App model
+
+**Service**:
+The deployed unit of an application: one name, one suborg, one set of components, one app record. A repository may hold several.
+_Avoid_: App (informal only), microservice, workload
+
+**Suborg**:
+An organization one level below the tenant root. It is the namespace, quota and trust boundary of its services, the second label of their hostnames, and may be a short-lived sandbox that is torn down whole.
+_Avoid_: Team, project, tenant
+
+**Suborg namespace**:
+The one namespace a suborg's services share, named exactly like the suborg and owned by the platform, never by Argo CD or a service.
+_Avoid_: App namespace, service namespace
+
+**App record**:
+The pair of files in the Kore repository that describe one service: the spec file, which people review, and the release file, which only the platform writes.
+_Avoid_: Registration, service manifest
+
+**Grant**:
+An entry in a service's spec that lets another named service in another suborg reach it. Without one, traffic between suborgs is denied.
+_Avoid_: Allow rule, exception
+
 ## Terms with two meanings
 
 Each word below means different things in different domains. Read it in the
@@ -719,19 +858,24 @@ these is a recommended merge.
   window_).
 - **Release:** a catalog component, the release the catalog declares and the
   engine installs (Catalog engine, _component_); a platform release, a version
-  tag of this repository (Platform releases, _platform release_).
+  tag of this repository (Platform releases, _platform release_); an app's
+  release, as in Database change safety's _contract release_ and _last-used
+  release_.
 - **Resume:** the engine's resume of a partial run (Catalog engine, _resume_,
   ADR 0063); an interrupted operation the Kore CLI keeps in its journal (Kore
   CLI).
 - **Rollout:** how an app flag is exposed, with its criteria (App flags,
   _rollout_); a run that brings an environment to a release (Platform releases,
-  _rollout run_).
+  _rollout run_); the Kubernetes rollout of a workload's pods (Kore CLI,
+  _rollout feasibility_; Database change safety, _N-1 check_, which names a
+  failed rollout's old pods).
 - **Contract:** the render-only step of a capability's chain (Factory delivery
   loop, _shape_); a schema change that removes what an earlier release stopped
   using (Database change safety, _contract migration_ and _contract release_).
-- **Outcome:** the observed result that closes an idea (Factory delivery loop);
-  one activation window's verdict for an app flag (Evidence and activation,
-  _app flag outcome_).
+- **Outcome:** the observed result that closes an idea. Outcomes are Factory
+  delivery loop's (ADR 0079); what a verification outcome proves is Evidence
+  and activation's, such as one activation window's verdict for an app flag
+  (_app flag outcome_).
 - **Window:** the time a host may take its one outage (Host and node,
   _maintenance window_); the period the platform reads an app flag's evidence
   (Evidence and activation, _activation window_).
@@ -749,11 +893,10 @@ these is a recommended merge.
 - **Flag:** a command-line option such as `--json` (Kore CLI, _command-line
   flag_); a feature, environment or harness flag everywhere else
   ([shared terms](#shared-terms)).
-- **Lock:** the environment lock a mutation holds (Kore CLI, _environment
-  lock_), which is the same lock file as the cluster lock a local mutation holds
-  (Local environment, _cluster lock_), kept as a pair; a file of pinned versions
-  or digests (Platform releases, _chart lock_, _main chart lock_, _release chart
-  lock_; Images, _release lock_).
+- **Lock:** the environment lock a mutation holds, the
+  [shared term](#shared-domain-terms) of the Kore CLI and Local environment,
+  against a file of pinned versions or digests (Platform releases, _chart lock_,
+  _main chart lock_, _release chart lock_; Images, _release lock_).
 - **Activation:** the label bootstrap puts on an application namespace (Admission
   policy, _namespace activation_); turning one flag on in one named environment
   (Evidence and activation, _activation_).
@@ -783,14 +926,17 @@ these is a recommended merge.
   _host_, _host playbook_), and the developer's machine in Local environment
   (_host lease_, _host port mapping_); against a served hostname, the name a
   service is reached at (Name serving, _default host_, _hostname owner_).
+- **Handover:** a message from a cheap session to the stronger one that passes
+  on a case (Factory delivery loop, the root glossary's _handover_); the one-time
+  move of a configuration release from Helm to Argo CD (Portal, _configuration
+  handover_).
 
 ## What reaches the owner from this map
 
 Nothing blocks. No dormant domain claims code or a capability one of the 16
-owns. One term merge is recommended: Environment lock (Kore CLI) and Cluster
-lock (Local environment) name the same lock file. It is kept as a pair by
-default, and it goes to the owner as an ADR 0191 brief on the pull request that
-moved the local-environment ADRs; it does not hold this map. If a challenger or
+owns. The Environment lock and Cluster lock pair named one lock file; the shared
+term Environment lock now defines it and Cluster lock is avoided, so no term
+merge goes to the owner from this map. If a challenger or
 a charter finds such a claim, or recommends merging two definitions, that
 question goes to the owner as an ADR 0191 brief. The same holds if Platform
 releases later asks to absorb the catalog engine: that moves a capability into

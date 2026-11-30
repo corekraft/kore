@@ -1,5 +1,6 @@
 ---
 status: proposed
+scope: platform
 summary: vps v1 is every applicable flag on in production, each from its own live proof run with one new flag, taken only from release chart and image locks and run from kore-agents over the tailnet, with no owner waiver on vps, a preflight that names missing prerequisites, and prod changed only by the pipeline and Ansible.
 date: 2026-11-20
 last-verified: 2026-11-20

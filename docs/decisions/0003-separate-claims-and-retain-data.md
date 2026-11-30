@@ -1,5 +1,6 @@
 ---
 status: accepted
+scope: platform
 summary: Each application has separate resources and workload releases, stateful data is retained by default, and deletion needs an explicit purge.
 date: 2026-09-12
 last-verified: 2026-11-08

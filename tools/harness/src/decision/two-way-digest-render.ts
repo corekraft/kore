@@ -26,6 +26,8 @@ export interface DigestItem {
   readonly product: string | undefined;
   /** The evidence link; undefined when none was recorded. */
   readonly evidence: string | undefined;
+  /** Why there is no evidence link, as the --json model carries it; undefined when there is a link or none was asked. */
+  readonly evidenceReason?: string | undefined;
   readonly mark: DigestMark;
 }
 
@@ -34,7 +36,18 @@ export interface DigestCount {
   readonly count: number;
 }
 
-/** The digest as data, for `--json` and for tests: every item, not only the ones the text shows. */
+/** A rung a capability held and lost in the window, as the flow ladder reports it (plan 18, Step 1b). Never netted against a climb. */
+export interface DigestFall {
+  /** The day the rung was lost, as YYYY-MM-DD. */
+  readonly date: string;
+  readonly capability: string;
+  /** The product the capability's falls sum under: its first listed product. */
+  readonly product: string;
+  /** The rung lost, as the ladder names it. */
+  readonly rung: string;
+}
+
+/** The digest as data, for `--json` and for tests: every item and fall, not only the ones the text shows. */
 export interface DigestModel {
   readonly since: string;
   readonly total: number;
@@ -43,6 +56,8 @@ export interface DigestModel {
   readonly marked: number;
   readonly byProduct: readonly DigestCount[];
   readonly byPattern: readonly DigestCount[];
+  /** Every fall of the window, oldest first, as the ladder reports them. */
+  readonly falls: readonly DigestFall[];
   /** Every item in the order the text lists them, defaults and reverts first. */
   readonly items: readonly DigestItem[];
   /** How many items the text lists before the rest line. */
@@ -52,7 +67,7 @@ export interface DigestModel {
 }
 
 export interface TwoWayDigest {
-  /** Counts first, then the items, at most DIGEST_LINE_CAP lines. */
+  /** Counts first, then the falls, then the items, at most DIGEST_LINE_CAP lines. */
   readonly text: string;
   /** The same text inside a collapsed section, for the owner's inbox block. */
   readonly folded: string;
@@ -60,6 +75,8 @@ export interface TwoWayDigest {
 }
 
 const NO_PRODUCT = "none";
+const NO_FALLS = "No falls in this period.";
+const NOTHING = "Nothing defaulted or merged unasked in this window.";
 
 const MARK_WORD: Record<DigestMark, string> = {
   none: "",
@@ -115,14 +132,21 @@ function formatCounts(counts: readonly DigestCount[]): string {
   return counts.map((count) => `${count.name} ${count.count}`).join(", ");
 }
 
+/** The line a fall is printed on: its day, capability, product and the rung it lost. */
+function fallLineOf(fall: DigestFall): string {
+  return `- ${fall.date} fall ${fall.capability} (product ${fall.product}): rung ${fall.rung} lost`;
+}
+
 /**
- * The digest of one window. Counts come first, then the items: defaults and reverts first, each
- * overturn or revert marked on its line. When the items would pass DIGEST_LINE_CAP, the text stops
- * short and names the command that lists the rest; the model keeps every item.
+ * The digest of one window. Counts come first, then the falls, then the items: defaults and reverts
+ * first, each overturn or revert marked on its line. A period with no falls says so in one line. The
+ * falls and the items share the lines DIGEST_LINE_CAP leaves after the header and the counts; when they
+ * would pass it, the text stops short and names the command that lists the rest. The model keeps all.
  */
 export function renderTwoWayDigest(input: {
   readonly since: string;
   readonly items: readonly DigestItem[];
+  readonly falls: readonly DigestFall[];
 }): TwoWayDigest {
   const { since } = input;
   const items = [...input.items].sort(listingOrder);
@@ -133,27 +157,33 @@ export function renderTwoWayDigest(input: {
   const byPattern = tally(items.map((item) => item.pattern));
   const command = `node skills/bin/harness.mjs decision two-way-digest --since ${since}`;
 
+  const countLines =
+    items.length === 0
+      ? [NOTHING]
+      : [
+          `By product: ${formatCounts(byProduct)}`,
+          `By pattern: ${formatCounts(byPattern)}`,
+        ];
+  const fallLines =
+    input.falls.length === 0 ? [NO_FALLS] : input.falls.map(fallLineOf);
+  const sections = [...fallLines, ...items.map(lineOf)];
+  // The header and the counts are never cut, so the falls and items share the rest of the cap.
+  const room = DIGEST_LINE_CAP - 1 - countLines.length;
+  const fits = sections.length <= room;
+  const kept = fits ? sections.length : room - 1;
+
   const lines = [
     `Two-way digest since ${since}: total ${items.length}; defaulted ${defaulted}; unasked merged ${unaskedMerged}; overturned or reverted ${marked}`,
+    ...countLines,
+    ...sections.slice(0, kept),
   ];
-  let shown = 0;
-  if (items.length === 0) {
-    lines.push("Nothing defaulted or merged unasked in this window.");
-  } else {
+  if (!fits) {
     lines.push(
-      `By product: ${formatCounts(byProduct)}`,
-      `By pattern: ${formatCounts(byPattern)}`,
+      `${sections.length - kept} more not shown; list them all with: ${command}`,
     );
-    const room = DIGEST_LINE_CAP - lines.length;
-    const fits = items.length <= room;
-    shown = fits ? items.length : room - 1;
-    lines.push(...items.slice(0, shown).map(lineOf));
-    if (!fits) {
-      lines.push(
-        `${items.length - shown} more not shown; list them all with: ${command}`,
-      );
-    }
   }
+  // The falls section is the first lines kept; the items are what remains of them.
+  const shown = kept - Math.min(fallLines.length, kept);
 
   const text = lines.join("\n");
   return {
@@ -167,6 +197,7 @@ export function renderTwoWayDigest(input: {
       marked,
       byProduct,
       byPattern,
+      falls: [...input.falls],
       items,
       shown,
       command,

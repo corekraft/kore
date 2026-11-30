@@ -9,8 +9,10 @@ import {
 } from "./ladder-rungs.js";
 import {
   ladderClimbs,
+  ladderFalls,
   type FactsObservation,
   type LadderClimbs,
+  type LadderFall,
   type RungHistory,
 } from "./ladder-climbs.js";
 import {
@@ -84,6 +86,8 @@ export interface LadderProblem {
 export interface LadderReport {
   capabilities: LadderCapability[];
   climbs: LadderClimbs;
+  /** The rungs lost, one per rung, from the same histories as the climbs; reported beside them and never netted against them. */
+  falls: LadderFall[];
   problems: LadderProblem[];
   /** The time to first live capability of ship-an-app, or the days so far while none is live. */
   firstLive: FirstLive;
@@ -336,6 +340,7 @@ export function ladderReport(input: LadderInput, asOf: Date): LadderReport {
   return {
     capabilities,
     climbs: ladderClimbs(histories),
+    falls: ladderFalls(histories),
     problems,
     firstLive: firstLiveOf(lives, asOf),
   };

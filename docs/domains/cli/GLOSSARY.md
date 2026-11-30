@@ -9,12 +9,12 @@ last-verified: 2026-11-29
 The terms this domain defines. A term every domain uses with one meaning is a
 shared term in the [context map](../context-map.md#shared-terms): from it this
 domain uses the delivery loop terms (safety pattern, two-way door), the flag
-terms (feature flag, environment flag) and _code domain_. Two words here have
-another meaning elsewhere, and the charter proposes each as a pair for the
-context map's
+terms (feature flag, environment flag), _code domain_ and the **Environment
+lock**, which the [context map](../context-map.md#shared-domain-terms) defines
+once for every domain that uses it. One word here has another meaning
+elsewhere, and the charter proposes it as a pair for the context map's
 [Terms with two meanings](../context-map.md#terms-with-two-meanings): a
-**Command-line flag** is not a feature flag, and the **Environment lock** is
-not a chart lock or the release lock.
+**Command-line flag** is not a feature flag.
 
 **Command**:
 The first word after `kore`, such as `platform`, `local` or `doctor`, as named
@@ -48,12 +48,9 @@ The kubectl and Helm context an environment's overlay names. Every call a
 _Avoid_: Current context, kube context
 
 **Environment lock**:
-The lock file a **Mutating action** holds for its environment, so mutations of
-one environment run one at a time. A live holder is waited for and then named;
-a lock whose owner is provably dead is recovered; a nested kore call run by the
-holder passes through. Not a chart lock or the release lock, which pin
-versions and digests.
-_Avoid_: Mutex, lock (alone)
+The lock file a **Mutating action** holds for its environment, defined once in
+the [context map's shared domain terms](../context-map.md#shared-domain-terms)
+with the other domains that use it.
 
 **Operation journal**:
 The append-only file of one environment's mutating operations, one start and

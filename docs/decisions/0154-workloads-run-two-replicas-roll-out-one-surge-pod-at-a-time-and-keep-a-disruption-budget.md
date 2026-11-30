@@ -1,5 +1,6 @@
 ---
 status: proposed
+scope: platform
 summary: Every app workload, and the shared gateway proxy, runs at least two replicas, rolls out with maxUnavailable 0 and maxSurge 1, gates traffic on a readiness endpoint of its own, and keeps a PodDisruptionBudget, enforced at admission whatever tool rendered it, so a change never takes an app down.
 date: 2026-11-20
 last-verified: 2026-11-20

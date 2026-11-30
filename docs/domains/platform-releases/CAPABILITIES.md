@@ -59,7 +59,7 @@ release, never replacing a different one. That lock is the release chart lock,
 the only chart lock activation reads.
 
 - **Decided by**
-  [ADR 0044](../../decisions/0044-managed-platform-images-from-the-mirror.md)'s
+  [ADR 0044](../images/decisions/0044-managed-platform-images-from-the-mirror.md)'s
   amendment (accepted), "the configuration-phase charts are published by digest
   at release", and
   [ADR 0138](decisions/0138-publish-signed-configuration-charts-from-main-for-local-proofs.md)
@@ -67,7 +67,7 @@ the only chart lock activation reads.
 - **Flag:** none. The job runs in the release workflow and changes nothing in a
   cluster by itself; the judge precheck treats that workflow as developer
   tooling
-  ([ADR 0105](../../decisions/0105-the-judge-precheck-treats-the-release-workflow-as-developer-tooling.md)).
+  ([ADR 0105](../factory/decisions/0105-the-judge-precheck-treats-the-release-workflow-as-developer-tooling.md)).
 - **Products:** Platform releases itself; Evidence and activation, whose
   activation reads this lock; Operator portal and GitOps, whose Argo CD renders
   each delivered chart by its digest.

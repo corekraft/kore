@@ -301,11 +301,10 @@ this charter lists its own files one by one.
     `vps-disk-alert-rules.spec.ts`: Signals and alerts'.
   - `infra/charts/platform-config/templates/mesh-policy.yaml` and the mesh's
     inbound capture: Mesh and network security's.
-- Unowned by any charter: `infra/charts/service-observability/Chart.yaml`,
-  `values.yaml` and `values.schema.json`. They hold the Service alert group
-  settings and the alert destination, which Signals and alerts' rules read. The
-  map's Code line gives this domain only the dashboards in that chart, and Signals'
-  charter claims its rules template alone, so this charter claims none of the three.
+  - `infra/charts/service-observability/Chart.yaml`, `values.yaml` and
+    `values.schema.json`: Signals and alerts'. They hold the Service alert group
+    settings and the alert destination, which its rules read; this domain's Code
+    line names only the dashboards in that chart.
 
 ## Capability requests
 
@@ -362,7 +361,7 @@ the requests above.
 - **Which homonym and shared-term pairs go on the context map's list (#2573)?**
   The map's list does not name these, and this charter does not claim them as
   listed:
-  - _proof_: an Evidence and activation **Proof** (a [proof run](../../../GLOSSARY.md#flags-and-production) that clears a flag)
+  - _proof_: an Evidence and activation **Proof** (a [proof run](../context-map.md#flags) that clears a flag)
     and a Telemetry proof (an offline or opt-in spec that proves the pipeline,
     ADR 0062). The glossary's **Telemetry proof** takes the second sense.
   - _tenant_: a Suborg tenancy **Tenant** and **Tenant root**, which ADR 0050 uses

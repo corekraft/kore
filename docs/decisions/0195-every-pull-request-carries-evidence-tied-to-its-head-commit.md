@@ -1,5 +1,6 @@
 ---
 status: accepted
+scope: platform
 summary: A pull request shows its change run, a diagram of what changed and the proofs of its guarantee, made by a local tool for the head commit and bound to it by a commit status and a digest; the judge refuses one without it, starting in audit, and this evidence is what lets a two-way door merge without the owner.
 date: 2026-11-28
 last-verified: 2026-11-30
@@ -53,7 +54,7 @@ readiness, and a self-report is not proof.
   does not match its profile. That check, `judge-evidence`, and the guard
   hook both land in audit. Each turns to enforce only through
   `guardrail request` and a person's approval, as
-  [ADR 0080](0080-guardrails-change-freely-activate-with-approval.md)
+  [ADR 0080](../domains/factory/decisions/0080-guardrails-change-freely-activate-with-approval.md)
   requires, after 20 consecutive audited pull requests whose every would-be
   refusal the advisor confirmed as real.
 

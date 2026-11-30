@@ -1,5 +1,6 @@
 ---
 status: accepted
+scope: platform
 summary: The repository moves from a single context to one folder per domain under docs/domains, with its ADRs physically moved there, so agents read by progressive disclosure.
 date: 2026-11-28
 last-verified: 2026-11-30

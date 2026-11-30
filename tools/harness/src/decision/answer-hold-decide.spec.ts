@@ -1,0 +1,246 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { classifyDecisionReply, type DecisionReply } from "../ledger/index.js";
+import { unblockInputOf, unblockOf } from "../queue/index.js";
+import { readSender, signedBody } from "../sender/index.js";
+import { ANSWER_COMMAND } from "./answer-command.js";
+import {
+  holdOf,
+  liftOf,
+  questionOf,
+  resumeOf,
+  type AnswerLabels,
+} from "./answer-hold.js";
+import {
+  decideAnswer,
+  type AnswerComment,
+  type AnswerInput,
+} from "./answer.js";
+import { isRejectAnswer } from "./answer-reject.js";
+import type { DecisionBrief } from "./brief.js";
+
+// decideAnswer dispatches a hold, a question and a pause lift to answer-hold.ts, so those are mocked here
+// with the rest of the answer's collaborators: this spec tests only what decideAnswer hands over and returns.
+
+vi.mock("../ledger/index.js", () => ({
+  classifyDecisionReply: vi.fn(),
+}));
+vi.mock("../queue/index.js", () => ({
+  unblockInputOf: vi.fn(),
+  unblockOf: vi.fn(),
+}));
+vi.mock("../sender/index.js", () => ({
+  readSender: vi.fn(),
+  signedBody: vi.fn(),
+}));
+vi.mock("./answer-reject.js", () => ({
+  applyReject: vi.fn(),
+  isRejectAnswer: vi.fn(),
+  rejectOf: vi.fn(),
+}));
+vi.mock("./answer-hold.js", () => ({
+  holdOf: vi.fn(),
+  liftOf: vi.fn(),
+  questionOf: vi.fn(),
+  resumeOf: vi.fn(),
+}));
+
+const DECISION = 2300;
+const T1 = "2026-11-29T10:00:00.000Z";
+const T2 = "2026-11-29T11:00:00.000Z";
+const T3 = "2026-11-29T12:00:00.000Z";
+const SENDER = `sender: the main session (${ANSWER_COMMAND})`;
+const UNBLOCK_INPUT = { edges: [], open: new Set<number>() };
+const NOT_HANDLED =
+  "Not handled yet: the owner's free-text reply on #2300 closes nothing; only approve and option <X> close a decision.";
+const LIFT = `${NOT_HANDLED} Its pause is lifted: decision:paused is removed.`;
+
+const BRIEF: DecisionBrief = {
+  question: "Which store holds the backups?",
+  category: "product-scope",
+  options: ["A: the object store, costs more", "B: the local disk, costs less"],
+  evidence: ["#2222"],
+  recommendation: "A",
+  tests: {
+    flagOrNoChange: true,
+    revertable: true,
+    noExternalEffect: true,
+    destroysNothing: true,
+  },
+  reversibility: "Behind an off flag.",
+  unblocks: [2301],
+  default: { kind: "none" },
+};
+
+/** The owner's replies the classifier reads, keyed by the trimmed body. */
+const REPLIES: Record<string, DecisionReply> = {
+  approve: { kind: "approve" },
+  hold: { kind: "hold" },
+  "is it safe?": { kind: "question" },
+  "maybe, check the flag": { kind: "free-text" },
+};
+
+function owner(body: string, at: string): AnswerComment {
+  return { body, at };
+}
+
+function input(overrides: Partial<AnswerInput> = {}): AnswerInput {
+  return {
+    issue: DECISION,
+    state: "open",
+    brief: BRIEF,
+    comments: [owner("approve", T1)],
+    graph: [],
+    env: {},
+    ...overrides,
+  };
+}
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.mocked(readSender).mockImplementation((body) => {
+    const match = /^sender: [^\n(]*\(([^)\n]+)\)/.exec(body);
+    return match === null ? undefined : { command: match[1] ?? "" };
+  });
+  vi.mocked(classifyDecisionReply).mockImplementation(
+    (body) => REPLIES[body.trim()],
+  );
+  vi.mocked(signedBody).mockImplementation((_env, command, body) => ({
+    body: `sender: the main session (${command})\n${body}`,
+  }));
+  vi.mocked(isRejectAnswer).mockImplementation((body) =>
+    body.includes("Rejected: the decision closes as not planned."),
+  );
+  vi.mocked(unblockInputOf).mockReturnValue(UNBLOCK_INPUT);
+  vi.mocked(unblockOf).mockReturnValue({
+    dependents: new Set<number>(),
+    ready: new Set<number>(),
+  });
+  vi.mocked(resumeOf).mockReturnValue({});
+});
+
+describe("decideAnswer hands a hold to holdOf, with the owner's reply time", () => {
+  it("a hold reply is answered by holdOf, which is given the reply's own time", () => {
+    const held: AnswerLabels = {
+      outcome: "labels",
+      issue: DECISION,
+      comment: undefined,
+      add: ["decision:one-way-wait"],
+      remove: [],
+      message: "held",
+    };
+    vi.mocked(holdOf).mockReturnValueOnce(held);
+
+    const action = decideAnswer(input({ comments: [owner("hold", T1)] }));
+
+    expect(holdOf).toHaveBeenCalledWith(
+      expect.objectContaining({ issue: DECISION }),
+      Date.parse(T1),
+    );
+    expect(action).toBe(held);
+  });
+
+  it("a hold on a decision already answered is held afresh, since the owner replied after that answer", () => {
+    const posted = owner(
+      `${SENDER}\nAnswered: approve, so the decision closes on its recommendation, A.`,
+      T2,
+    );
+    vi.mocked(holdOf).mockReturnValueOnce({
+      outcome: "none",
+      reason: "held",
+    });
+
+    decideAnswer(
+      input({ comments: [owner("approve", T1), posted, owner("hold", T3)] }),
+    );
+
+    expect(holdOf).toHaveBeenCalledWith(
+      expect.objectContaining({ issue: DECISION }),
+      Date.parse(T3),
+    );
+    expect(signedBody).not.toHaveBeenCalled();
+  });
+});
+
+describe("decideAnswer hands a question to questionOf, and never to holdOf", () => {
+  it("a question reply is answered by questionOf, which holds nothing of holdOf's", () => {
+    const paused: AnswerLabels = {
+      outcome: "labels",
+      issue: DECISION,
+      comment: undefined,
+      add: ["decision:paused"],
+      remove: [],
+      message: "paused",
+    };
+    vi.mocked(questionOf).mockReturnValueOnce(paused);
+
+    const action = decideAnswer(
+      input({ comments: [owner("approve", T1), owner("is it safe?", T2)] }),
+    );
+
+    expect(questionOf).toHaveBeenCalledWith(
+      expect.objectContaining({ issue: DECISION }),
+    );
+    expect(holdOf).not.toHaveBeenCalled();
+    expect(action).toBe(paused);
+  });
+});
+
+describe("decideAnswer lifts a pause on the owner's non-question reply", () => {
+  it("a free-text reply is handed to liftOf with the line that says the pause is lifted, and its result carries the reply's not-handled note for a dry run", () => {
+    const lift: AnswerLabels = {
+      outcome: "labels",
+      issue: DECISION,
+      comment: undefined,
+      add: [],
+      remove: ["decision:paused"],
+      message: LIFT,
+    };
+    vi.mocked(liftOf).mockReturnValueOnce(lift);
+
+    const action = decideAnswer(
+      input({ comments: [owner("maybe, check the flag", T1)] }),
+    );
+
+    expect(liftOf).toHaveBeenCalledWith(expect.anything(), LIFT);
+    expect(action).toEqual({ ...lift, note: NOT_HANDLED });
+  });
+});
+
+describe("decideAnswer resumes a paused decision's close, so the pause is lifted before it closes", () => {
+  it("an approve on a paused decision closes with resume", () => {
+    vi.mocked(resumeOf).mockReturnValue({ resume: true });
+
+    expect(decideAnswer(input())).toMatchObject({
+      outcome: "close",
+      resume: true,
+    });
+  });
+
+  it("an answer already posted on a paused decision closes with resume too, and no new comment", () => {
+    vi.mocked(resumeOf).mockReturnValue({ resume: true });
+    const posted = owner(
+      `${SENDER}\nAnswered: approve, so the decision closes on its recommendation, A.`,
+      T2,
+    );
+
+    expect(
+      decideAnswer(input({ comments: [owner("approve", T1), posted] })),
+    ).toMatchObject({ outcome: "close", comment: undefined, resume: true });
+  });
+});
+
+describe("decideAnswer reads a hold comment this command posted as no answer", () => {
+  it("an approve after a hold comment closes afresh with a new comment, since the hold is no answer", () => {
+    const held = owner(
+      `${SENDER}\nHeld: the decision is a one-way wait, so it will not take its default.`,
+      T2,
+    );
+
+    expect(
+      decideAnswer(input({ comments: [owner("approve", T1), held] })),
+    ).toMatchObject({
+      outcome: "close",
+      comment: expect.stringContaining("Answered: approve"),
+    });
+  });
+});

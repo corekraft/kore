@@ -15,6 +15,9 @@ import * as twoWayFlag from "./two-way-flag.js";
 import * as twoWayRoute from "./two-way-route.js";
 import * as verdictRouteRecord from "./verdict-route-record.js";
 import * as answer from "./answer.js";
+import * as answerApply from "./answer-apply.js";
+import * as answerLabels from "./answer-labels.js";
+import * as answerReject from "./answer-reject.js";
 
 vi.mock("./decision.js", () => ({
   CATEGORY_NAME: /^x$/,
@@ -46,6 +49,8 @@ vi.mock("./two-way-digest-render.js");
 vi.mock("./two-way-flag.js");
 vi.mock("./two-way-route.js");
 vi.mock("./verdict-route-record.js");
+vi.mock("./answer-apply.js");
+vi.mock("./answer.js");
 
 describe("the decision barrel", () => {
   it("exposes the domain's public names, and no file's internals", () => {
@@ -55,9 +60,15 @@ describe("the decision barrel", () => {
       "BRIEF_LABEL",
       "DECISION_FLAG",
       "DEFAULT_PERIOD_HOURS",
+      "DIGEST_BLOCK",
       "DIGEST_LINE_CAP",
       "DecisionError",
+      "INBOX_BLOCK",
+      "ONE_WAY_WAIT_LABEL",
+      "PAUSED_DECISION_LABEL",
+      "READY_LABEL",
       "RESERVED_CATEGORIES",
+      "TRIAGE_LABEL",
       "applyAnswer",
       "askOwner",
       "briefDigest",
@@ -84,12 +95,16 @@ describe("the decision barrel", () => {
       "renderVerdict",
       "renderWriterMarker",
       "reservedCategory",
+      "runDecisionInbox",
       "spliceBlocks",
+      "twoWayDigestFalls",
       "twoWayDigestItems",
       "writeIssueBlocks",
     ]);
   });
+});
 
+describe("the decision barrel's re-exports", () => {
   it("re-exports each unit's own names, not copies", () => {
     expect(barrel.makeDecision).toBe(decision.makeDecision);
     expect(barrel.DecisionError).toBe(decision.DecisionError);
@@ -112,7 +127,13 @@ describe("the decision barrel", () => {
     );
     expect(barrel.DEFAULT_PERIOD_HOURS).toBe(defaultRule.DEFAULT_PERIOD_HOURS);
     expect(barrel.decideAnswer).toBe(answer.decideAnswer);
-    expect(barrel.applyAnswer).toBe(answer.applyAnswer);
+    expect(barrel.applyAnswer).toBe(answerApply.applyAnswer);
     expect(barrel.ANSWER_COMMAND).toBe(answer.ANSWER_COMMAND);
+    expect(barrel.ONE_WAY_WAIT_LABEL).toBe(answerLabels.ONE_WAY_WAIT_LABEL);
+    expect(barrel.PAUSED_DECISION_LABEL).toBe(
+      answerLabels.PAUSED_DECISION_LABEL,
+    );
+    expect(barrel.TRIAGE_LABEL).toBe(answerReject.TRIAGE_LABEL);
+    expect(barrel.READY_LABEL).toBe(answerReject.READY_LABEL);
   });
 });

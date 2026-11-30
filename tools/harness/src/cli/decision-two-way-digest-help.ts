@@ -4,7 +4,7 @@ import type { CommandHelp } from "../runtime/index.js";
 
 export const twoWayDigestHelp: CommandHelp = {
   purpose:
-    "Lists, from one day on, every two-way decision that defaulted and every pull request merged without the owner's approval: each with its date, its pattern (a pull request's declared safety pattern, or two-way for a default), its product, its evidence (none recorded yet), and a later overturn or revert marked on its line. Counts come first, then at most 50 lines, and a rest line names this command for the items not shown. Read-only: it writes no issue, comment, label, pull request or ledger event.",
+    "Lists, from one day on, every two-way decision that defaulted and every pull request merged without the owner's approval: each with its date, its pattern (a pull request's declared safety pattern, or two-way for a default), its product, its evidence (the link to the pull request's Evidence section when its body has an Evidence section and its kore/evidence status on the merged head succeeded, else none recorded), and a later overturn or revert marked on its line. Each merge the owner did not approve has one read-only status read on its merged head, whether or not it has a link. A refused read stops the digest and names the pull request. Counts come first, then the falls the capability ladder reports from the same day on (each rung a capability lost, with its date, capability, product and rung; a period with none says so in one line), then at most 50 lines in all, and a rest line names this command for what is not shown. Falls are listed beside the counts and never netted against them. Read-only: it writes no issue, comment, label, pull request or ledger event.",
   when: "When the owner wants to see what the factory settled without asking since a day: a window the decision inbox did not show, or a day's digest from the terminal.",
   whenNot:
     "When the owner has decisions to answer: the open decisions are the decision inbox, not this digest. This command defaults nothing, approves nothing and merges nothing.",
@@ -21,7 +21,7 @@ export const twoWayDigestHelp: CommandHelp = {
     {
       command: "harness decision two-way-digest --since 2026-11-22 --json",
       shows:
-        "the digest as one object: since, total, defaulted, unaskedMerged, marked, byProduct, byPattern, items (every item, not only the ones the text shows), shown and command",
+        "the digest as one object: since, total, defaulted, unaskedMerged, marked, byProduct, byPattern, falls (every fall of the window), items (every item, not only the ones the text shows; an unasked merge's evidence is its link, and when there is no link the evidence key is left out and evidenceReason says why), shown and command",
     },
   ],
   exits: [
@@ -33,7 +33,7 @@ export const twoWayDigestHelp: CommandHelp = {
     {
       code: 1,
       meaning:
-        "refused with nothing read past the failure: the ledger cannot be opened, a gh call fails, or the merged pull requests or the commits on main from the window on reach what one listing reads (1000 each), so some would be missing; pass a later --since",
+        "refused with nothing read past the failure: the ledger cannot be opened, a gh call fails, the capability ladder cannot be read (its message says what to fix), or the merged pull requests or the commits on main from the window on reach what one listing reads (1000 each), so some would be missing; pass a later --since",
     },
     {
       code: 2,
@@ -44,7 +44,7 @@ export const twoWayDigestHelp: CommandHelp = {
   effects: {
     kind: "read-only",
     detail:
-      "reads the decision.defaulted and decision.overturned events from the ledger, the merged pull requests and the commits on main from GitHub, and the repository's name; it writes nothing.",
+      "reads the decision.defaulted and decision.overturned events from the ledger, the merged pull requests and the commits on main from GitHub, the kore/evidence commit status of each merged head that the digest lists (one read-only gh api call each), the repository's name, and the capability ladder's reads that flow ladder makes (its documents, each listed item's GitHub facts, the proofs and activations); it writes nothing.",
   },
   seeAlso: ["decision post", "decision ask"],
 };

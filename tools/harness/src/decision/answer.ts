@@ -1,18 +1,32 @@
-// The decision answer (plan 18 Step 2, #2256): acts on the owner's latest classified reply on an
-// open shape:decision issue. Only approve and option <X> close a decision; every other reply is
-// reported as not handled yet. decideAnswer is pure: it returns the close action and its comment.
-// applyAnswer performs that action through the injected runner. An answer already on the issue is
-// never posted twice: a rerun only closes the issue, when it is still open and no owner reply is
-// newer than the answer.
+// The decision answer (plan 18 Step 2, #2256; reject, #2257; hold and question, #2258): acts on the owner's
+// latest classified reply on an open shape:decision issue. approve and option <X> close a decision on its
+// outcome; reject closes it as not planned and sends its direct dependents to triage (answer-reject.ts); hold
+// makes it a one-way wait and a question pauses its default (answer-hold.ts). Every other reply is reported as
+// not handled yet, unless it lifts a pause. decideAnswer is pure: it returns the action and its comment.
+// applyAnswer, in answer-apply.ts, performs that action through the injected runner. An answer already on the
+// issue is never posted twice: a rerun only closes the issue, when it is still open and no owner reply is
+// newer than the answer, and a reject's notices are added only where they are missing.
 import type { IssueInput } from "../plan/index.js";
 import { classifyDecisionReply, type DecisionReply } from "../ledger/index.js";
 import { unblockInputOf, unblockOf } from "../queue/index.js";
-import type { Runner } from "../runtime/index.js";
 import { readSender, signedBody } from "../sender/index.js";
+import { ANSWER_COMMAND } from "./answer-command.js";
+import {
+  holdOf,
+  liftOf,
+  questionOf,
+  resumeOf,
+  type AnswerLabels,
+} from "./answer-hold.js";
+import {
+  isRejectAnswer,
+  rejectOf,
+  type AnswerReject,
+  type RejectRefusal,
+} from "./answer-reject.js";
 import type { DecisionBrief } from "./brief.js";
 
-/** The command a sender line names for an answer, and the one an answer already on the issue is found by. */
-export const ANSWER_COMMAND = "decision answer";
+export { ANSWER_COMMAND } from "./answer-command.js";
 
 /** One comment on the decision's issue: its body as GitHub holds it, and its time. */
 export interface AnswerComment {
@@ -44,16 +58,21 @@ export interface AnswerClose {
   readonly comment: string | undefined;
   readonly dependents: readonly number[];
   readonly ready: readonly number[];
+  /** Set when the decision is paused: decision:paused is lifted before the close (#2258). */
+  readonly resume?: true;
 }
 
 export type AnswerAction =
   | AnswerClose
+  | AnswerReject
+  | AnswerLabels
   | {
       readonly outcome: "not-handled";
       readonly issue: number;
       readonly message: string;
     }
   | { readonly outcome: "none"; readonly reason: string }
+  | RejectRefusal
   | { readonly outcome: "refused"; readonly reason: string };
 
 /** The repository and directory every gh call runs against, on the decision's issue. */
@@ -129,19 +148,68 @@ function latestReply(
   return latest;
 }
 
-/** The time of the latest answer this command posted on the issue, or undefined when none is posted. */
-function answeredAt(comments: readonly AnswerComment[]): number | undefined {
-  let latest: number | undefined;
+/** The line that opens an approve or option answer's comment, after its sender line. */
+const ANSWERED_OPENER = "Answered: ";
+
+/**
+ * Whether a comment records this issue's own outcome: an approve or option answer, or a reject answer.
+ * The same command also posts a reject's notice on each direct dependent, which names the rejected
+ * decision instead; that notice is no answer, so a dependent is never closed by it. A hold comment is no
+ * answer either: it opens with its own line, so it matches neither test.
+ */
+function isOutcomeOf(body: string): boolean {
+  if (readSender(body)?.command !== ANSWER_COMMAND) {
+    return false;
+  }
+  const newline = body.indexOf("\n");
+  const text = newline === -1 ? "" : body.slice(newline + 1);
+  return text.startsWith(ANSWERED_OPENER) || isRejectAnswer(body);
+}
+
+/**
+ * The latest answer this command posted on the issue: its time, and whether it closed the decision as
+ * not planned. Undefined when no answer is posted.
+ */
+function answeredOf(
+  comments: readonly AnswerComment[],
+): { readonly at: number; readonly rejected: boolean } | undefined {
+  let latest: { readonly at: number; readonly rejected: boolean } | undefined;
   for (const comment of comments) {
-    if (readSender(comment.body)?.command !== ANSWER_COMMAND) {
+    if (!isOutcomeOf(comment.body)) {
       continue;
     }
     const at = Date.parse(comment.at);
-    if (latest === undefined || at > latest) {
-      latest = at;
+    if (latest === undefined || at > latest.at) {
+      latest = { at, rejected: isRejectAnswer(comment.body) };
     }
   }
   return latest;
+}
+
+/**
+ * The action for an answer already on the issue, when no owner reply is newer than it: a reject
+ * answer is re-read for its notices, and any other closes the issue with no new comment. Undefined
+ * when the owner has replied since that answer, so the reply is read afresh.
+ */
+function postedActionOf(
+  input: AnswerInput,
+  brief: DecisionBrief,
+  latest: { readonly at: number } | undefined,
+): AnswerAction | undefined {
+  const posted = answeredOf(input.comments);
+  if (posted === undefined || (latest !== undefined && posted.at < latest.at)) {
+    return undefined;
+  }
+  if (posted.rejected) {
+    return rejectOf(input, brief, true);
+  }
+  return {
+    outcome: "close",
+    issue: input.issue,
+    comment: undefined,
+    ...countedOf(input),
+    ...resumeOf(input),
+  };
 }
 
 /** The open issues that transitively wait on this one, and the direct ones that closing it makes ready, each in ascending order. */
@@ -174,7 +242,37 @@ function closeWith(input: AnswerInput, outcome: string): AnswerAction {
     comment: signed.body,
     dependents,
     ready,
+    ...resumeOf(input),
   };
+}
+
+/** A reply that is no approve, option or reject: a hold, a question, or any other reply, which lifts a pause or is not handled yet. */
+type OtherReply = Exclude<
+  DecisionReply,
+  { readonly kind: "approve" | "option" | "reject" }
+>;
+
+/** The action for a reply other than approve, option or reject (#2258): a hold, a question, or any other reply. */
+function otherReplyOf(
+  input: AnswerInput,
+  reply: OtherReply,
+  at: number,
+): AnswerAction {
+  if (reply.kind === "hold") {
+    return holdOf(input, at);
+  }
+  if (reply.kind === "question") {
+    return questionOf(input);
+  }
+  const message = `Not handled yet: the owner's ${REPLY_LABELS[reply.kind]} reply on #${input.issue} closes nothing; only approve and option <X> close a decision.`;
+  const lift = liftOf(
+    input,
+    `${message} Its pause is lifted: decision:paused is removed.`,
+  );
+  if (lift === undefined) {
+    return { outcome: "not-handled", issue: input.issue, message };
+  }
+  return { ...lift, note: message };
 }
 
 /**
@@ -183,7 +281,8 @@ function closeWith(input: AnswerInput, outcome: string): AnswerAction {
  * no new comment, but only while no owner reply is newer than that answer: a reopened decision the
  * owner has replied to since is read afresh. Otherwise the owner's latest reply decides: approve
  * closes on the recommendation, option X on that option (refused when the brief does not name it),
- * and any other reply is not handled yet.
+ * reject closes it as not planned, sending its direct dependents to triage, hold makes it a one-way
+ * wait, and a question pauses its default. Any other reply is not handled yet, and lifts a pause.
  */
 export function decideAnswer(input: AnswerInput): AnswerAction {
   const { issue, brief } = input;
@@ -194,22 +293,17 @@ export function decideAnswer(input: AnswerInput): AnswerAction {
     return none(`#${issue} carries no decision brief, so no reply closes it`);
   }
   const latest = latestReply(input);
-  const postedAt = answeredAt(input.comments);
-  if (
-    postedAt !== undefined &&
-    (latest === undefined || postedAt >= latest.at)
-  ) {
-    return {
-      outcome: "close",
-      issue,
-      comment: undefined,
-      ...countedOf(input),
-    };
+  const posted = postedActionOf(input, brief, latest);
+  if (posted !== undefined) {
+    return posted;
   }
   if (latest === undefined) {
     return none(`no owner reply on #${issue} yet, so nothing is answered`);
   }
   const reply = latest.reply;
+  if (reply.kind === "reject") {
+    return rejectOf(input, brief, false);
+  }
   if (reply.kind === "approve") {
     return closeWith(
       input,
@@ -232,53 +326,5 @@ export function decideAnswer(input: AnswerInput): AnswerAction {
       `Answered: option ${labelOf(found)}, so the decision closes on ${found}.`,
     );
   }
-  return {
-    outcome: "not-handled",
-    issue,
-    message: `Not handled yet: the owner's ${REPLY_LABELS[reply.kind]} reply on #${issue} closes nothing; only approve and option <X> close a decision.`,
-  };
-}
-
-/**
- * Performs a close action through gh: the sender-lined comment first, then the close. A comment
- * that fails closes nothing. A close that fails after the comment names the rerun, which closes
- * the issue without posting anything new.
- */
-export async function applyAnswer(
-  runner: Runner,
-  target: AnswerTarget,
-  action: AnswerClose,
-): Promise<ApplyResult> {
-  const number = String(action.issue);
-  let commentUrl: string | undefined;
-  if (action.comment !== undefined) {
-    const posted = await runner.run(
-      "gh",
-      ["issue", "comment", number, "--repo", target.repo, "--body-file", "-"],
-      { cwd: target.cwd, input: action.comment },
-    );
-    if (posted.code !== 0) {
-      return {
-        ok: false,
-        error: `gh issue comment failed for #${number}: ${posted.stderr.trim()}. Check \`gh auth status\`, then rerun; nothing was closed.`,
-      };
-    }
-    commentUrl = posted.stdout.trim();
-  }
-  const closed = await runner.run(
-    "gh",
-    ["issue", "close", number, "--repo", target.repo],
-    { cwd: target.cwd },
-  );
-  if (closed.code !== 0) {
-    const cause = closed.stderr.trim();
-    return {
-      ok: false,
-      error:
-        commentUrl === undefined
-          ? `gh issue close failed for #${number}: ${cause}. Check \`gh auth status\`, then rerun.`
-          : `The answer was posted on #${number}, but gh issue close failed: ${cause}. Rerun the answer: it closes the issue and posts nothing new.`,
-    };
-  }
-  return { ok: true, commentUrl };
+  return otherReplyOf(input, reply, latest.at);
 }

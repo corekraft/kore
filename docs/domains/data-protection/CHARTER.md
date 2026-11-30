@@ -160,7 +160,7 @@ export is not a restorable backup; it counts for no gate (ADR 0155, Commands).
   domain or to Images.
 - **Choosing or buying the off-host target.** Not this domain's: the provider is
   the owner's purchase (#2115, a reserved category under
-  [ADR 0120](../../decisions/0120-recommended-decisions-go-to-an-advisor-reserved-decisions-to-the-owner.md)).
+  [ADR 0120](../factory/decisions/0120-recommended-decisions-go-to-an-advisor-reserved-decisions-to-the-owner.md)).
   This domain declares the target as typed config and labels every report
   "mechanics proven, not off-host" until it exists.
 

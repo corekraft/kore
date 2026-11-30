@@ -15,7 +15,7 @@ outcome: refuted
 
 # Idea 0021: Route the main session's pane messages through session send
 
-Decided in [ADR 0123](../decisions/0123-the-main-session-waits-and-sends-through-harness-tools-not-guards.md).
+Decided in [ADR 0123](../domains/factory/decisions/0123-the-main-session-waits-and-sends-through-harness-tools-not-guards.md).
 
 - **No guard.** The idea as filed had the guard block raw herdr sends; ADR
   0091 freezes new guards and ADR 0120 says no new guard rule for this gap.

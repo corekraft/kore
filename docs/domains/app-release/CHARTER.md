@@ -108,7 +108,7 @@ request, unless it restates a rule cited beside it.
 - **Images** signs and attests each candidate (#1565), trusts the platform
   workflow by exact SHA subject (#1568, which blocks #1575) and owns the vps
   registry and its tailnet forward
-  ([ADR 0143](../../decisions/0143-the-controller-reaches-a-managed-registry-through-a-forward-over-the-tailnet.md)).
+  ([ADR 0143](../images/decisions/0143-the-controller-reaches-a-managed-registry-through-a-forward-over-the-tailnet.md)).
   Images also refills the registry on a rebuild (#1661), and copies and verifies
   each candidate this domain bumps (#2502, a request from this domain).
 - **App flags** holds each app's flag state (#1571), and has asked this domain
@@ -130,7 +130,7 @@ request, unless it restates a rule cited beside it.
   the ApplicationSet (#1242).
 - **Factory delivery loop** owns the merge tool and the `kore-judge` identity a
   bump merges through
-  ([ADR 0187](../../decisions/0187-a-deterministic-merge-tool-merges-on-the-principles-review-verdict.md)).
+  ([ADR 0187](../factory/decisions/0187-a-deterministic-merge-tool-merges-on-the-principles-review-verdict.md)).
 - **Ship an app from push to flag-on** proves the whole path end to end (#1580
   in local, #1581 on vps).
 
@@ -155,9 +155,9 @@ request, unless it restates a rule cited beside it.
   [ADR 0077](../../decisions/0077-live-proof-gates-activation-not-merge.md#decision)).
 - **A merge goes through the judge's path.** A delivery pull request merges only
   through the judge
-  ([ADR 0109](../../decisions/0109-the-judge-approves-a-pull-request-through-its-own-tool-before-it-merges.md),
+  ([ADR 0109](../factory/decisions/0109-the-judge-approves-a-pull-request-through-its-own-tool-before-it-merges.md),
   and
-  [ADR 0187](../../decisions/0187-a-deterministic-merge-tool-merges-on-the-principles-review-verdict.md)'s
+  [ADR 0187](../factory/decisions/0187-a-deterministic-merge-tool-merges-on-the-principles-review-verdict.md)'s
   merge tool once `factory-merge` is on), never by a raw `gh pr merge`.
 - **Validated before any render.** A release file is schema-checked before
   anything renders or reaches a cluster, and a bad digest is refused, naming the

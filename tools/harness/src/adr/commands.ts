@@ -69,7 +69,7 @@ const newAdr: Command = {
   },
   help: {
     purpose:
-      "Creates the next numbered ADR under docs/decisions, numbered one past the highest ADR in docs/decisions and in every domain's decisions folder, with its frontmatter, its title, a Source link to a plan, and empty Context, Decision and Consequences sections, and adds its entry to the Decisions section of docs/index.md.",
+      "Creates the next numbered ADR under docs/decisions, numbered one past the highest ADR in docs/decisions and in every domain's decisions folder, with its frontmatter (status, scope: platform, summary, dates), its title, a Source link to a plan, and empty Context, Decision and Consequences sections, and adds its entry to the Decisions section of docs/index.md.",
     when: "When a significant decision is settled and a future change would need its reason. When a plan step refines an earlier decision, record the reason in a new ADR and name the one it refines with --refines.",
     whenNot:
       "When the decision replaces an older ADR: create the new one here, then run adr supersede on the old one. Every run creates a new number, so when an ADR for the decision already exists, read docs/decisions instead. The command refuses --status superseded, which only adr supersede sets.",
@@ -216,7 +216,7 @@ const show: Command = {
   operand: "number",
   help: {
     purpose:
-      "Prints the repository-relative path of the one ADR with the given number, whichever folder holds it: docs/decisions for a platform-wide ADR, or docs/domains/<domain>/decisions for a domain's. It reads the folders and writes nothing.",
+      "Prints the repository-relative path of the one ADR with the given number, in the folder docs/decisions/classification.yaml gives its home: docs/decisions for a platform-wide ADR, or docs/domains/<domain>/decisions for a domain's. A file in any other folder is refused, with the fix. It reads the folders and writes nothing.",
     when: "When a plan, an issue, a code header or a commit names an ADR by its number and you need its file to read.",
     whenNot:
       "When you need the ADR's text or status: open the path it prints. To find an ADR by its subject, read docs/index.md or the domain's glossary instead. A number that names more than one file is refused, since the number then names no single ADR.",
@@ -242,7 +242,7 @@ const show: Command = {
       {
         code: 1,
         meaning:
-          "the operand is missing or is not an ADR number, no ADR carries the number, or more than one file does; stderr names the fix",
+          "the operand is missing or is not an ADR number, no ADR carries the number, more than one file does, or the one file is not in the folder its classification gives; stderr names the fix",
       },
       {
         code: 2,
@@ -253,7 +253,7 @@ const show: Command = {
     effects: {
       kind: "read-only",
       detail:
-        "reads docs/decisions and each docs/domains/<domain>/decisions and prints one path; no file is written",
+        "reads docs/decisions/classification.yaml and the decisions folders and prints one path; no file is written",
     },
     seeAlso: ["adr new", "adr supersede"],
   },

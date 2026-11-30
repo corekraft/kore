@@ -3,7 +3,11 @@
 // ADR: 0193
 
 import { beforeEach, expect, test, vi } from "vitest";
-import { AdrDuplicateError, AdrNotFoundError } from "../adr/index.js";
+import {
+  AdrDuplicateError,
+  AdrHomeError,
+  AdrNotFoundError,
+} from "../adr/index.js";
 import { adrMarkerFindings, type AdrPathOf } from "./adr-markers.js";
 import {
   bareAdr,
@@ -95,6 +99,18 @@ test("an ADR number that names more than one file is reported with every path", 
       `ADR: 0155 is in more than one file: ${paths.join(", ")}`,
       "renumber one so each ADR number names one file",
     ),
+  ]);
+});
+
+test("an ADR number whose file is not at its classified home is reported with the lookup's problem and its fix", async () => {
+  const error = new AdrHomeError(
+    "0155",
+    `ADR 0155 is in docs/decisions/0155-sessions.md, but docs/decisions/classification.yaml gives it home identity, whose folder is docs/domains/identity/decisions`,
+    "rerun harness adr move identity, which moves it there, then retry",
+  );
+  const lookup = vi.fn<AdrPathOf>().mockRejectedValue(error);
+  expect(await scanAdrs({ [CODE]: "// ADR: 0155\n" }, lookup)).toEqual([
+    finding(CODE, 1, error.problem, error.fix),
   ]);
 });
 

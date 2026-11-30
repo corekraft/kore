@@ -17,10 +17,10 @@ capabilities:
     },
     {
       id: local-shared-cluster-locks,
-      title: "Worktrees that share one local cluster share its cluster lock and the exclusive host lease",
+      title: "Worktrees that share one local cluster share its environment lock and the exclusive host lease",
       status: decided,
       flag: none,
-      flag-reason: "ADR 0094 gives the cluster lock and the host lease no flag; its flagged parts, the image tag reuse and the registry tag pruning, are not this capability and wait on the open question in the charter",
+      flag-reason: "ADR 0094 gives the environment lock and the host lease no flag; its flagged parts, the image tag reuse and the registry tag pruning, are not this capability and wait on the open question in the charter",
       products: [local-environment, factory],
       items: [],
       decided-by: [94],
@@ -75,19 +75,19 @@ Minikube profile once, by hand.
 
 ## local-shared-cluster-locks
 
-Worktrees that share one local cluster share its cluster lock and the exclusive
-host lease. The cluster lock is a host file, `~/.kore/locks/<cluster>.lock`,
+Worktrees that share one local cluster share its [environment lock](../context-map.md#from-kore-cli) and the exclusive
+host lease. The environment lock is a host file, `~/.kore/locks/<cluster>.lock`,
 keyed by the cluster name, not a Lease in the cluster: a mutation waits for a
 live holder, names the holder's pid, worktree and lock path, and is refused if
 the wait runs out. `kore local up` and the live integration specs take
-`~/.kore/locks/host-lease.lock` before their cluster lock, and `session spawn`
+`~/.kore/locks/host-lease.lock` before their environment lock, and `session spawn`
 refuses a new writer while the lease is held
 ([ADR 0094](decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md#decision)).
 
 - **Decided by**
   [ADR 0094](decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md#decision)
   (accepted): "Cluster lock at a host path" and "Exclusive host lease".
-- **Flag:** none. ADR 0094 gives the cluster lock and the host lease no flag.
+- **Flag:** none. ADR 0094 gives the environment lock and the host lease no flag.
   Its flagged parts, the image tag reuse and the registry tag pruning, are not
   this capability (charter, Open questions).
 - **Products:** Local environment; Factory delivery loop, whose

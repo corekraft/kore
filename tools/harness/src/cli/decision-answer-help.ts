@@ -4,47 +4,47 @@ import type { CommandHelp } from "../runtime/index.js";
 
 export const decisionAnswerHelp: CommandHelp = {
   purpose:
-    "Acts on the owner's latest reply on each open shape:decision issue. An approve closes the decision on its recommendation, and an option X closes it on that option; each close posts one comment under the sender line first, naming the outcome, the open issues it transitively unblocks, and the ones now directly ready. Any other reply is reported as not handled yet and closes nothing. A decision whose answer is already on the issue closes with no new comment, so a rerun posts nothing twice, unless the owner has replied since that answer: that reply is read afresh. A reply that names an option the brief does not have is refused, and exits 1.",
-  when: "When the owner has replied to an open decision and the reply should close it: run it from the terminal to act on the replies now.",
+    "Acts on the owner's latest reply on each open shape:decision issue. An approve closes the decision on its recommendation, and an option X closes it on that option; each close posts one comment under the sender line first (none when its answer is already on the issue), naming the outcome, the open issues it transitively unblocks, and the ones now directly ready. A reject closes the decision as not planned: its comment says the open issues that transitively wait on it are affected, not unblocked, and names the ones that wait on it directly as sent to triage. Each of those direct dependents gets one notice naming the rejected decision, the needs-triage label, and ready-for-agent removed, so the researcher re-plans it and no writer builds on the rejected decision. A hold makes the decision a one-way wait: it gets the decision:one-way-wait label and a comment, under the sender line, that says it will not take its default; it stays open. A question pauses the decision's default: it gets the decision:paused label, with no comment, and the owner's next reply that is not a question removes that label. Any other reply (free text, approve all) closes nothing: it is reported as not handled yet, and on a paused decision it also lifts the pause. A decision whose answer is already on the issue closes with no new comment, so a rerun posts nothing twice, unless the owner has replied since that answer: that reply is read afresh. A reply that names an option the brief does not have is refused, and exits 1.",
+  when: "When the owner has replied to an open decision and the reply should act on it: run it from the terminal to act on the replies now. A hold labels the decision a one-way wait, and a question pauses its default; an approve, option or reject closes it.",
   whenNot:
     "When you want to see what a reply would do without closing anything: run it with --dry-run. A decision the owner has not answered is left open, and the advisor's own decisions are made with decision make, not answered here.",
   flags: {
     "dry-run":
-      "decide and print each answer as it would act, posting no comment and closing no issue",
+      "decide and print each answer as it would act, posting no comment, closing no issue and setting no label",
   },
   examples: [
     {
       command: "harness decision answer --dry-run",
       shows:
-        "one line per answered decision: a would-close with the comment it would post, or a not-handled reply; a refused reply goes to stderr",
+        "one line per answered decision: a would-close with the comment it would post, naming decision:paused as would be removed when it lifts a pause and, for a reject, the triage labels its dependents would get; a Would label line for a hold or question naming the labels it would add and remove (a hold with the comment it would post), or a not-handled reply; a refused reply goes to stderr",
     },
     {
       command: "harness decision answer --dry-run --json",
       shows:
-        "the answers as one object: dryRun true, each answer with its outcome, comment, dependents and ready issues, and skipped, the count of decisions with no owner reply",
+        "the answers as one object: dryRun true, each answer with its outcome, comment, dependents, ready and triaged issues, and the labels it removes (decision:paused when it lifts a pause) with the triage labels a reject gives each triaged issue (triageAdd, triageRemove); or for a hold or question the labels it would add and remove, with the comment a hold would post and, when a reply lifts a paused decision's pause, its note, and skipped, the count of decisions with no owner reply",
     },
     {
       command: "harness decision answer",
       shows:
-        "Closed #2264 with the URL of the comment that names the outcome, for each decision the owner approved or answered with an option",
+        "Closed #2264 with the URL of the comment that names the outcome, for each decision the owner approved or answered with an option; a rejected decision reads Closed #N as not planned, and a paused decision's close names decision:paused as removed, as in Closed #N (decision:paused removed)",
     },
   ],
   exits: [
     {
       code: 0,
       meaning:
-        "every answer was handled: each approved or option-answered decision is closed, and each other reply is listed as not handled yet; a run with no reply to act on says so",
+        "every answer was handled: each approved, option-answered or rejected decision is closed, each hold or question is labelled, and each other reply is listed as not handled yet (a paused decision's pause is lifted and listed with that reply); a run with no reply to act on says so",
     },
     {
       code: 1,
       meaning:
-        "a reply is refused (an option the brief does not have, or an environment that cannot sign the comment), or a gh read or close fails; a refusal closes nothing, and the other decisions are still answered; a failed close stops the run, and rerunning closes the issue without a new comment",
+        "a reply is refused (an option the brief does not have, or an environment that cannot sign the comment), or a gh read, comment, label or close fails; a refusal closes nothing, and the other decisions are still answered; a failed step stops the run before the close, and rerunning finishes the rest without posting anything twice",
     },
   ],
   effects: {
     kind: "mutates",
     detail:
-      "posts one sender-lined comment and closes each approved or option-answered open shape:decision issue; with --dry-run it writes nothing. It reads the repository's name, the open issues and each decision's comments from GitHub, and reads no ledger.",
+      "An approve, option or reject closes the open shape:decision issue, a reject as not planned, after one sender-lined comment (none when an answer is already on the issue). A hold posts its comment and adds decision:one-way-wait, a question adds decision:paused, and a non-question reply removes decision:paused. Before a hold or question adds a label, it reads the repository's labels with gh label list and creates each label the repository lacks, with its description and colour. A reject posts the decision's comment, then for each direct open dependent that lacks it a notice comment, the needs-triage label, and ready-for-agent removed (one label edit, before the close), and closes the decision as not planned. Each dependent is read first, so a notice or label already there is not repeated. With --dry-run it writes nothing. It reads the repository's name, its labels when a hold or question adds one, the open issues, each decision's comments, and each rejected decision's direct dependents from GitHub, and reads no ledger.",
   },
   seeAlso: ["decision post", "decision two-way-digest"],
 };

@@ -9,9 +9,9 @@ last-verified: 2026-11-30
 The terms this domain defines. A term every domain uses with one meaning is a
 shared term in the [context map](../context-map.md#shared-terms). From it this
 domain uses the flag terms (feature flag, flag manifest,
-[proof run](../../../GLOSSARY.md#flags-and-production)) and the delivery loop's
-[safety pattern](../../../GLOSSARY.md#delivery-loop), all in the
-[root glossary](../../../GLOSSARY.md). Three words this domain uses also mean
+[proof run](../context-map.md#flags)) and the delivery loop's
+[safety pattern](../context-map.md#delivery-loop). The flag terms are in the
+[context map](../context-map.md#flags). Three words this domain uses also mean
 other things elsewhere, and each is read in this domain's sense: _gateway_ (the
 OpenTelemetry gateway Collector here, not the Name serving Gateway, a pair the
 [context map](../context-map.md#terms-with-two-meanings) lists), _proof_ (a
@@ -76,7 +76,7 @@ _Avoid_: Port-forward caller, host client
 An offline spec that pins the pipeline's wiring, or the one opt-in spec that posts
 synthetic OTLP and reads each backend back (ADR 0062). It proves the pipeline; it
 clears nothing, so it is not an activation proof.
-_Avoid_: [proof run](../../../GLOSSARY.md#flags-and-production), proof slot (those are Evidence and activation's)
+_Avoid_: [proof run](../context-map.md#flags), proof slot (those are Evidence and activation's)
 
 **OBI**:
 The eBPF instrumentation that the paused items #1134 to #1137 name: the facts
