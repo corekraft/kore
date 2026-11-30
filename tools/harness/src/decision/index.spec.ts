@@ -20,6 +20,7 @@ import * as answer from "./answer.js";
 import * as answerApply from "./answer-apply.js";
 import * as answerLabels from "./answer-labels.js";
 import * as answerReject from "./answer-reject.js";
+import * as approveAll from "./approve-all.js";
 
 vi.mock("./decision.js", () => ({
   CATEGORY_NAME: /^x$/,
@@ -55,6 +56,7 @@ vi.mock("./two-way-route.js");
 vi.mock("./verdict-route-record.js");
 vi.mock("./answer-apply.js");
 vi.mock("./answer.js");
+vi.mock("./approve-all.js");
 
 describe("the decision barrel", () => {
   it("exposes the domain's public names, and no file's internals", () => {
@@ -75,7 +77,10 @@ describe("the decision barrel", () => {
       "RESERVED_CATEGORIES",
       "TRIAGE_LABEL",
       "applyAnswer",
+      "approveAllsOf",
+      "approvedInputOf",
       "askOwner",
+      "bodyAt",
       "briefDigest",
       "checkRoute",
       "classify",
@@ -86,6 +91,8 @@ describe("the decision barrel", () => {
       "decisionRoute",
       "decisionTwoWayCheckOn",
       "defaultDecisions",
+      "editPageOf",
+      "listedDecisionsOf",
       "makeDecision",
       "matchedBy",
       "openOwnerQuestions",
@@ -102,9 +109,11 @@ describe("the decision barrel", () => {
       "renderTwoWayDigest",
       "renderVerdict",
       "renderWriterMarker",
+      "repliedSince",
       "reservedCategory",
       "runDecisionInbox",
       "spliceBlocks",
+      "targetsOf",
       "twoWayDigestFalls",
       "twoWayDigestItems",
       "writeIssueBlocks",
@@ -145,5 +154,8 @@ describe("the decision barrel's re-exports", () => {
     );
     expect(barrel.TRIAGE_LABEL).toBe(answerReject.TRIAGE_LABEL);
     expect(barrel.READY_LABEL).toBe(answerReject.READY_LABEL);
+    expect(barrel.approveAllsOf).toBe(approveAll.approveAllsOf);
+    expect(barrel.bodyAt).toBe(approveAll.bodyAt);
+    expect(barrel.targetsOf).toBe(approveAll.targetsOf);
   });
 });

@@ -152,3 +152,15 @@ export {
   type InboxRun,
 } from "./inbox.js";
 export type { DigestSource } from "./inbox-digest.js";
+export {
+  approvedInputOf,
+  approveAllsOf,
+  bodyAt,
+  editPageOf,
+  listedDecisionsOf,
+  repliedSince,
+  targetsOf,
+  type ApproveAll,
+  type BodyEdit,
+  type EditPage,
+} from "./approve-all.js";
