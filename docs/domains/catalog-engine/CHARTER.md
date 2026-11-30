@@ -80,43 +80,43 @@ name each one. Modules with neither are under _Built, not yet decided_.
 - **The catalog, installed in order.** `kore platform up` installs each enabled
   release in the order and phase that `components.yaml` declares; the order is
   derived from it, never written by hand
-  ([ADR 0011](../../decisions/0011-catalog-owned-releases-and-versions.md#decision)).
+  ([ADR 0011](decisions/0011-catalog-owned-releases-and-versions.md#decision)).
   Bootstrap installs the controllers and image trust only, and the
   configuration-phase releases come after it
-  ([ADR 0027](../../decisions/0027-bootstrap-installs-controllers-and-image-trust-only.md#decision)).
+  ([ADR 0027](decisions/0027-bootstrap-installs-controllers-and-image-trust-only.md#decision)).
 - **Readiness checks that wait and report.** Every release declares at least
   one readiness check, and the wait and `status` read the same checks
-  ([ADR 0016](../../decisions/0016-release-readiness-checks-drive-wait-and-status.md#decision)).
+  ([ADR 0016](decisions/0016-release-readiness-checks-drive-wait-and-status.md#decision)).
   The engine owns the versioned readiness manifest in
   `infra/catalog/readiness.yaml` and the evidence it records when it passes.
   Admission policy owns the admission gate, which opens on that evidence
-  ([ADR 0067](../../decisions/0067-platform-readiness-manifest-and-evidence.md#decision)).
+  ([ADR 0067](decisions/0067-platform-readiness-manifest-and-evidence.md#decision)).
   A `readiness-argocd*` check judges each Argo CD-owned Application's health
   before the admission gate opens
   ([Operator portal and GitOps charter](../portal/CHARTER.md);
   [ADR 0043](../portal/decisions/0043-platform-configuration-through-argo-cd.md#decision)).
 - **Fail-fast diagnosis.** A watcher runs beside each wait and reads pod state
   read-only, so a failed release names its cause
-  ([ADR 0035](../../decisions/0035-fail-fast-readiness-diagnosis.md#decision)).
+  ([ADR 0035](decisions/0035-fail-fast-readiness-diagnosis.md#decision)).
 - **Restart readiness.** After a cluster restart, the engine waits for the API
   server and a Ready node before it applies anything
-  ([ADR 0065](../../decisions/0065-restart-readiness-and-transient-kubectl-retry.md#decision)).
+  ([ADR 0065](decisions/0065-restart-readiness-and-transient-kubectl-retry.md#decision)).
 - **Runtime CRD ownership.** A component claims the CRD groups its controllers
   install at runtime, by API group, and status audits them
-  ([ADR 0057](../../decisions/0057-runtime-crd-ownership.md#decision)). An
+  ([ADR 0057](decisions/0057-runtime-crd-ownership.md#decision)). An
   environment declares the groups its provider owns, each with a reason
-  ([ADR 0088](../../decisions/0088-provider-owned-crd-groups.md#decision)).
+  ([ADR 0088](decisions/0088-provider-owned-crd-groups.md#decision)).
 - **Crossplane Functions as their own release**, with their own readiness
-  checks ([ADR 0023](../../decisions/0023-crossplane-functions-own-release-and-readiness.md#decision)).
+  checks ([ADR 0023](decisions/0023-crossplane-functions-own-release-and-readiness.md#decision)).
 - **Resources-only releases.** A release whose claims bind later waits for
   hooks only, and the reason is recorded
-  ([ADR 0086](../../decisions/0086-resources-only-releases-do-not-wait-on-claims-that-bind-later.md#decision)).
+  ([ADR 0086](decisions/0086-resources-only-releases-do-not-wait-on-claims-that-bind-later.md#decision)).
 - **Declarative probe patches.** A component may set probe fields on a target
   through a Helm post-renderer, each patch with a reason
-  ([ADR 0089](../../decisions/0089-declarative-probe-patches-through-a-helm-post-renderer.md#decision)).
+  ([ADR 0089](decisions/0089-declarative-probe-patches-through-a-helm-post-renderer.md#decision)).
 - **Rendering with redaction.** What the engine renders for a cluster has its
   secret-looking values redacted before it is printed
-  ([ADR 0021](../../decisions/0021-render-redaction-and-portability-rendering.md#decision)).
+  ([ADR 0021](decisions/0021-render-redaction-and-portability-rendering.md#decision)).
 - **Resume from a partial run.** A rerun converges what is left
   ([AGENTS.md](../../../AGENTS.md#safety), Idempotent and resumable). The
   recovery decision behind a resume is linked under Decisions, not claimed here.
@@ -143,10 +143,10 @@ accepted ADR, so not yet a capability
   [AGENTS.md](../../../AGENTS.md#platform), Desired state lives in the
   repository).
 - **A release with no readiness check.** The schema and the validation both
-  reject an empty list ([ADR 0016](../../decisions/0016-release-readiness-checks-drive-wait-and-status.md#decision)).
+  reject an empty list ([ADR 0016](decisions/0016-release-readiness-checks-drive-wait-and-status.md#decision)).
 - **An admission gate opened before the readiness manifest passes.** Admission stays closed
   until every prerequisite proves ready
-  ([ADR 0067](../../decisions/0067-platform-readiness-manifest-and-evidence.md#decision);
+  ([ADR 0067](decisions/0067-platform-readiness-manifest-and-evidence.md#decision);
   [AGENTS.md](../../../AGENTS.md#platform), Fail closed).
 - **Acting on the current kube context.** Every kubectl and Helm call names the
   overlay's configured context
@@ -195,30 +195,30 @@ accepted ADR, so not yet a capability
 
 - **The catalog is the desired state, and its order is derived.** Releases
   install in the order `components.yaml` declares
-  ([ADR 0011](../../decisions/0011-catalog-owned-releases-and-versions.md#decision);
+  ([ADR 0011](decisions/0011-catalog-owned-releases-and-versions.md#decision);
   [AGENTS.md](../../../AGENTS.md#platform), Desired state lives in the
   repository).
 - **One set of readiness checks waits and reports.** Every component declares
   at least one check, and the wait and status read the same set
-  ([ADR 0016](../../decisions/0016-release-readiness-checks-drive-wait-and-status.md#decision)).
+  ([ADR 0016](decisions/0016-release-readiness-checks-drive-wait-and-status.md#decision)).
 - **The readiness manifest records evidence only when it passes.** Every
   prerequisite must prove ready in one evaluation before the engine records the
   manifest's evidence, and the admission gate that Admission policy owns stays
   closed without that record
-  ([ADR 0067](../../decisions/0067-platform-readiness-manifest-and-evidence.md#decision);
+  ([ADR 0067](decisions/0067-platform-readiness-manifest-and-evidence.md#decision);
   [AGENTS.md](../../../AGENTS.md#platform), Fail closed).
 - **A failure fails fast and names its cause.** The watcher fails the wait with
   the cause it finds, never with a bare timeout
-  ([ADR 0035](../../decisions/0035-fail-fast-readiness-diagnosis.md#decision);
+  ([ADR 0035](decisions/0035-fail-fast-readiness-diagnosis.md#decision);
   [AGENTS.md](../../../AGENTS.md#platform), It just works).
 - **The engine coordinates and never reimplements.** It calls the upstream
   tools and waits on their readiness
   ([ADR 0002](../../decisions/0002-tool-responsibility-boundaries.md#decision)).
 - **Bootstrap installs controllers and image trust only**
-  ([ADR 0027](../../decisions/0027-bootstrap-installs-controllers-and-image-trust-only.md#decision)).
+  ([ADR 0027](decisions/0027-bootstrap-installs-controllers-and-image-trust-only.md#decision)).
 - **A runtime CRD group has one owner.** The component that claims a group is
   the one status audits for it
-  ([ADR 0057](../../decisions/0057-runtime-crd-ownership.md#decision);
+  ([ADR 0057](decisions/0057-runtime-crd-ownership.md#decision);
   [AGENTS.md](../../../AGENTS.md#platform), One owner per resource).
 - **Every mutation names its environment and configured context.** No kubectl or
   Helm call falls back to the current context
@@ -229,17 +229,17 @@ accepted ADR, so not yet a capability
   ([AGENTS.md](../../../AGENTS.md#safety), Validate before touching a cluster).
 - **Rendered output is redacted.** Secret-looking values are removed before the
   engine prints a rendered manifest
-  ([ADR 0021](../../decisions/0021-render-redaction-and-portability-rendering.md#decision);
+  ([ADR 0021](decisions/0021-render-redaction-and-portability-rendering.md#decision);
   [AGENTS.md](../../../AGENTS.md#platform), Secrets never touch disk or git in
   plaintext).
 - **Restart readiness precedes every apply**
-  ([ADR 0065](../../decisions/0065-restart-readiness-and-transient-kubectl-retry.md#decision)).
+  ([ADR 0065](decisions/0065-restart-readiness-and-transient-kubectl-retry.md#decision)).
 - **A resources-only release waits for hooks only, and records why**
-  ([ADR 0086](../../decisions/0086-resources-only-releases-do-not-wait-on-claims-that-bind-later.md#decision)).
+  ([ADR 0086](decisions/0086-resources-only-releases-do-not-wait-on-claims-that-bind-later.md#decision)).
 - **A probe patch sets probe fields only, each with a reason**
-  ([ADR 0089](../../decisions/0089-declarative-probe-patches-through-a-helm-post-renderer.md#decision)).
+  ([ADR 0089](decisions/0089-declarative-probe-patches-through-a-helm-post-renderer.md#decision)).
 - **An environment's provider-owned CRD groups carry a reason each**
-  ([ADR 0088](../../decisions/0088-provider-owned-crd-groups.md#decision)).
+  ([ADR 0088](decisions/0088-provider-owned-crd-groups.md#decision)).
 - **A rerun is safe and resumes what is left.** Mutations are serialized per
   environment by the CLI's lock
   ([AGENTS.md](../../../AGENTS.md#safety), Idempotent and resumable).
@@ -296,23 +296,23 @@ before any request is filed.
 
 This domain's ADRs, all `accepted` and homed here in
 [`docs/decisions/classification.yaml`](../../decisions/classification.yaml):
-[ADR 0011](../../decisions/0011-catalog-owned-releases-and-versions.md),
-[ADR 0016](../../decisions/0016-release-readiness-checks-drive-wait-and-status.md),
-[ADR 0021](../../decisions/0021-render-redaction-and-portability-rendering.md),
-[ADR 0023](../../decisions/0023-crossplane-functions-own-release-and-readiness.md),
-[ADR 0027](../../decisions/0027-bootstrap-installs-controllers-and-image-trust-only.md),
-[ADR 0035](../../decisions/0035-fail-fast-readiness-diagnosis.md),
-[ADR 0057](../../decisions/0057-runtime-crd-ownership.md),
-[ADR 0065](../../decisions/0065-restart-readiness-and-transient-kubectl-retry.md),
-[ADR 0067](../../decisions/0067-platform-readiness-manifest-and-evidence.md),
-[ADR 0086](../../decisions/0086-resources-only-releases-do-not-wait-on-claims-that-bind-later.md),
-[ADR 0088](../../decisions/0088-provider-owned-crd-groups.md) and
-[ADR 0089](../../decisions/0089-declarative-probe-patches-through-a-helm-post-renderer.md).
+[ADR 0011](decisions/0011-catalog-owned-releases-and-versions.md),
+[ADR 0016](decisions/0016-release-readiness-checks-drive-wait-and-status.md),
+[ADR 0021](decisions/0021-render-redaction-and-portability-rendering.md),
+[ADR 0023](decisions/0023-crossplane-functions-own-release-and-readiness.md),
+[ADR 0027](decisions/0027-bootstrap-installs-controllers-and-image-trust-only.md),
+[ADR 0035](decisions/0035-fail-fast-readiness-diagnosis.md),
+[ADR 0057](decisions/0057-runtime-crd-ownership.md),
+[ADR 0065](decisions/0065-restart-readiness-and-transient-kubectl-retry.md),
+[ADR 0067](decisions/0067-platform-readiness-manifest-and-evidence.md),
+[ADR 0086](decisions/0086-resources-only-releases-do-not-wait-on-claims-that-bind-later.md),
+[ADR 0088](decisions/0088-provider-owned-crd-groups.md) and
+[ADR 0089](decisions/0089-declarative-probe-patches-through-a-helm-post-renderer.md).
 They move into this folder with #2442; the links above change with the move.
 
 Two decisions this domain leans on are not its own:
 
-- [ADR 0063](../../decisions/0063-lifecycle-resume-and-release-only-app-up.md),
+- [ADR 0063](decisions/0063-lifecycle-resume-and-release-only-app-up.md),
   homed here and linked, not claimed. Its code, `release-recovery.ts`, is
   Platform releases' and is not claimed here. This charter links the decision
   and claims no file for it, as the CLI charter does for ADR 0065's retry.

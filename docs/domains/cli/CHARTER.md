@@ -84,7 +84,7 @@ Each offer below that an accepted ADR decides is a capability in
   specifics stay in the environment overlay
   ([ADR 0012](../../decisions/0012-environment-overlays-hold-provider-specifics.md#decision),
   refined by
-  [ADR 0021](../../decisions/0021-render-redaction-and-portability-rendering.md#decision);
+  [ADR 0021](../catalog-engine/decisions/0021-render-redaction-and-portability-rendering.md#decision);
   built by #313).
 - **The rollout-feasibility check** (`rollout-feasibility-check`). An opt-in
   spec renders every chart component with the environment's values and flags a
@@ -168,9 +168,9 @@ the decision that records them. Each is listed in
   rule it is; this domain owns only running the checks before a mutation.
 - **Catalog engine** owns what `platform up` and `status` converge and report,
   rendering and its redaction
-  ([ADR 0021](../../decisions/0021-render-redaction-and-portability-rendering.md#decision)),
+  ([ADR 0021](../catalog-engine/decisions/0021-render-redaction-and-portability-rendering.md#decision)),
   and waiting for the API server
-  ([ADR 0065](../../decisions/0065-restart-readiness-and-transient-kubectl-retry.md#decision)).
+  ([ADR 0065](../catalog-engine/decisions/0065-restart-readiness-and-transient-kubectl-retry.md#decision)).
   The bounded retry of transient kubectl mutations that ADR 0065 decides runs in
   this domain's runner (`runtime/retry*`); the decision stays the engine's and
   this charter links it.
@@ -326,6 +326,6 @@ both `accepted`. They move into `decisions/` here with #2426. It also leans on
 [ADR 0002](../../decisions/0002-tool-responsibility-boundaries.md) and
 [ADR 0012](../../decisions/0012-environment-overlays-hold-provider-specifics.md)
 (platform-wide), and on
-[ADR 0021](../../decisions/0021-render-redaction-and-portability-rendering.md)
-and [ADR 0065](../../decisions/0065-restart-readiness-and-transient-kubectl-retry.md)
+[ADR 0021](../catalog-engine/decisions/0021-render-redaction-and-portability-rendering.md)
+and [ADR 0065](../catalog-engine/decisions/0065-restart-readiness-and-transient-kubectl-retry.md)
 (the catalog engine's).

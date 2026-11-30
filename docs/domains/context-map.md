@@ -1,7 +1,7 @@
 ---
 status: active
 summary: The domains and cross-domain products of plan 18, each with its slug and open items, the dormant domains, who files capability requests against whom, shared terms, homonym pairs, and the files the platform owner holds.
-last-verified: 2026-11-29
+last-verified: 2026-11-30
 owner: platform
 owns:
   [
@@ -538,8 +538,8 @@ request brings its shared terms here (#2314). The shared terms today:
   Operator portal, Backstage, Platform organization, Constraint, Dryrun, Deny,
   Admission gate, Namespace activation, Platform namespace, Composition, Database
   claim, Reference app, Retention label, Local environment, Local overlay,
-  Profile and Host lease, defined once below under
-  [Shared domain terms](#shared-domain-terms).
+  Profile and Host lease, Platform domain, Run-time value and Foreign name,
+  defined once below under [Shared domain terms](#shared-domain-terms).
 
 ### Change safety
 
@@ -680,6 +680,27 @@ refuses a new writer while it is held
 ([ADR 0094](local-environment/decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md#decision)).
 _Avoid_: Host lock, machine lock
 
+#### From Names and certificates
+
+**Platform domain**:
+The one bought domain the platform serves apps under, held as a single zone at
+the DNS provider. Every suborg's default names derive from it. Its real value is
+a run-time value; the repository holds only the placeholder domain.
+_Avoid_: Root domain, base domain
+
+**Run-time value**:
+A setting supplied by the environment of the machine that runs Kore and never
+committed, for a fact that is public but kept out of the repository, such as
+the platform domain or the host's public address. It is not a secret, so it is
+not encrypted.
+_Avoid_: Local config, env override
+
+**Foreign name**:
+A claimed hostname under a domain the platform does not own. It is served only
+on the External Gateway, and only after a certificate authority has proved that
+its public DNS points at the platform.
+_Avoid_: External domain, custom domain
+
 ## Terms with two meanings
 
 Each word below means different things in different domains. Read it in the
@@ -696,6 +717,12 @@ these is a recommended merge.
   hold its criteria (App flags, _soak window_); the time a last-used release
   must have run before a contract release (Database change safety, _soak
   window_).
+- **Release:** a catalog component, the release the catalog declares and the
+  engine installs (Catalog engine, _component_); a platform release, a version
+  tag of this repository (Platform releases, _platform release_).
+- **Resume:** the engine's resume of a partial run (Catalog engine, _resume_,
+  ADR 0063); an interrupted operation the Kore CLI keeps in its journal (Kore
+  CLI).
 - **Rollout:** how an app flag is exposed, with its criteria (App flags,
   _rollout_); a run that brings an environment to a release (Platform releases,
   _rollout run_).
@@ -715,6 +742,10 @@ these is a recommended merge.
 - **Candidate:** an image digest built and signed but not yet deployed
   (Images and App release pipeline); the ruleset that audit rules sync into
   before promotion (Factory delivery loop, ADR 0090).
+- **Claim:** a component's claim on CRD groups, and the claims that bind later
+  (Catalog engine, _claim_, ADRs 0057 and 0086); an app's request for one
+  PostgreSQL database (Data services, _database claim_, the
+  [shared term](#shared-domain-terms)).
 - **Flag:** a command-line option such as `--json` (Kore CLI, _command-line
   flag_); a feature, environment or harness flag everywhere else
   ([shared terms](#shared-terms)).
@@ -746,7 +777,8 @@ these is a recommended merge.
   names (Identity and access, _principal_).
 - **Manifest:** the record beside an export or a backup (Data protection and
   recovery, _manifest_); the flag manifest (shared) and an app's `flags.yaml`
-  (App flags, _app flags manifest_); and a rendered Kubernetes manifest.
+  (App flags, _app flags manifest_); the readiness manifest (Catalog engine,
+  _readiness manifest_); and a rendered Kubernetes manifest.
 - **Host:** the machine the platform runs on: the rented server (Host and node,
   _host_, _host playbook_), and the developer's machine in Local environment
   (_host lease_, _host port mapping_); against a served hostname, the name a

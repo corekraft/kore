@@ -59,7 +59,7 @@ test's hostname, which both use the literal `platform`, so changing it moves the
 derived hosts and not those two. A values file or chart default that repeated the
 domain would be a second owner, so none do; a service host is
 `<service>.<organizationId>.<domain>`
-([ADR 0042](docs/decisions/0042-organization-domains-by-delegation.md)). A
+([ADR 0042](docs/domains/names-certificates/decisions/0042-organization-domains-by-delegation.md)). A
 check renders the platform Gateway and the routes attached to it and fails when
 a route host has no listener hostname that serves it.
 
@@ -122,7 +122,7 @@ context. Direct destruction requires `--yes`; retained claims additionally
 require `--purge-data`. `local down --prune` destroys without purging; `local down --prune --purge-data` opts into both.
 
 `kore app up` deploys only an image that release automation signed (`--image-lock <release images.lock.json>`);
-a source build runs through `kore local up` ([ADR 0063](docs/decisions/0063-lifecycle-resume-and-release-only-app-up.md)).
+a source build runs through `kore local up` ([ADR 0063](docs/domains/catalog-engine/decisions/0063-lifecycle-resume-and-release-only-app-up.md)).
 
 `kore app up <name> --environment <name>` is refused, before anything is verified
 or applied, until the application admission gate is open for the repository's
@@ -134,15 +134,15 @@ in managed environments); `platform status` reports both. The refusal names the 
 the remedy. The readiness manifest `infra/catalog/readiness.yaml` lists every
 prerequisite the gate waits for, and each open or close records evidence in the
 ConfigMap `kore-system/kore-platform-readiness`
-([ADR 0067](docs/decisions/0067-platform-readiness-manifest-and-evidence.md)).
+([ADR 0067](docs/domains/catalog-engine/decisions/0067-platform-readiness-manifest-and-evidence.md)).
 `kore platform gate-check --environment <name>` re-evaluates the manifest and closes
 the gate, never opens it, when a prerequisite is unhealthy; running workloads are untouched.
 
 `platform status` also lists cluster CRDs that no catalog component owns, or more than one,
 as degraded; this is an audit and never fails `platform up`
-([ADR 0057](docs/decisions/0057-runtime-crd-ownership.md)). CRDs in a group the
+([ADR 0057](docs/domains/catalog-engine/decisions/0057-runtime-crd-ownership.md)). CRDs in a group the
 environment declares in `providerOwnedCRDGroups` (k3s's own on k3d) count as
-provider-owned ([ADR 0088](docs/decisions/0088-provider-owned-crd-groups.md)).
+provider-owned ([ADR 0088](docs/domains/catalog-engine/decisions/0088-provider-owned-crd-groups.md)).
 
 `kore app down <name> --environment <name>` uninstalls only the workload release
 (rerunning it is safe) and keeps the application's resources release and data.
@@ -173,7 +173,7 @@ turning the flag on for a cluster created without them fails the drift check
 with the recreate instruction (`kore local down --prune`, then `kore local up`).
 The `kore-dns` namespace is exempt from image enrollment so the DNS answers
 before anything else
-([ADR 0132](docs/decisions/0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md)).
+([ADR 0132](docs/domains/names-certificates/decisions/0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md)).
 
 For the local profile, the focused cluster lifecycle commands are:
 

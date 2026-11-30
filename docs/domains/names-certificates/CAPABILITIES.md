@@ -107,7 +107,7 @@ certificate, the issuer preflight (`readiness-issuer.ts`) checks the
 ClusterIssuer is Ready; a missing one names `kore trust install`.
 
 - **Decided by**
-  [ADR 0013](../../decisions/0013-local-tls-before-gateway.md#decision)
+  [ADR 0013](decisions/0013-local-tls-before-gateway.md#decision)
   (accepted): "Host trust and the local issuer are set up by an explicit,
   trust-changing `kore trust install --environment local` operation", and
   [ADR 0006](../../decisions/0006-istio-ambient-gateway-api.md#decision)
@@ -132,7 +132,7 @@ certificate exists. The opt-in proof (`npm run test:live:gateway`,
 together.
 
 - **Decided by**
-  [ADR 0013](../../decisions/0013-local-tls-before-gateway.md#decision)
+  [ADR 0013](decisions/0013-local-tls-before-gateway.md#decision)
   (accepted): "The certificate has its own catalog release, `kore-local-tls`"
   and "`kore-platform-config` depends on `kore-local-tls`".
 - **Flag:** none. The release is older than flags, and the Gateway cannot be
@@ -187,7 +187,7 @@ outside tenants are admitted. ADR 0163 (`proposed`) retires delegation for vps;
 #2633 asks.
 
 - **Decided by**
-  [ADR 0042](../../decisions/0042-organization-domains-by-delegation.md#decision)
+  [ADR 0042](decisions/0042-organization-domains-by-delegation.md#decision)
   (accepted): "Every organization gets one default zone", and its refinement by
   spec #1612 (#1629): "every organization also owns an internal zone".
 - **Flag:** none. The zones are a derivation every chart reads; what renders
@@ -211,7 +211,7 @@ today, beside Name serving's Gateway and route; #2553 moves it into a template
 this domain owns, rendering the same object.
 
 - **Decided by**
-  [ADR 0042](../../decisions/0042-organization-domains-by-delegation.md#consequences)
+  [ADR 0042](decisions/0042-organization-domains-by-delegation.md#consequences)
   (accepted): "Every new service gets DNS and a certificate without a manual
   DNS change by the organization", and
   [ADR 0006](../../decisions/0006-istio-ambient-gateway-api.md#decision)
@@ -238,9 +238,9 @@ constant, `gatewayEntryPort`, and no 8443 mapping is published. The release
 lock keeps `registry.kore.local:30500`, which only a release moves.
 
 - **Decided by**
-  [ADR 0175](../../decisions/0175-the-local-domain-is-kore-internal-and-kore-local-stays-a-deprecated-alias.md#decision)
+  [ADR 0175](decisions/0175-the-local-domain-is-kore-internal-and-kore-local-stays-a-deprecated-alias.md#decision)
   (accepted), the expand step, and
-  [ADR 0176](../../decisions/0176-the-kore-local-listener-and-the-8443-mapping-are-removed.md#decision)
+  [ADR 0176](decisions/0176-the-kore-local-listener-and-the-8443-mapping-are-removed.md#decision)
   (accepted), the contract step.
 - **Flag:** none. One overlay value moved by an expand (#1684) and a contract
   (#1217), each proven live (#1686, #1216). The resolver and the 443 entry

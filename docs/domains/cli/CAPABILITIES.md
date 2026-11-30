@@ -97,7 +97,7 @@ application manifest, with the fix: move it into the environment overlay.
 - **Decided by** platform-wide
   [ADR 0012](../../decisions/0012-environment-overlays-hold-provider-specifics.md#decision)
   (accepted), refined by
-  [ADR 0021](../../decisions/0021-render-redaction-and-portability-rendering.md#decision)
+  [ADR 0021](../catalog-engine/decisions/0021-render-redaction-and-portability-rendering.md#decision)
   (accepted, the catalog engine's), which renders charts for the check.
 - **Flag:** none. A read-only check over rendered manifests.
 - **Products:** the Kore CLI itself; Golden-path app kit, whose charts must

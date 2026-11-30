@@ -258,7 +258,7 @@ through 11 also converge.
       and readiness checks. The schema requires at least one readiness check;
       StorageClass, ClusterRole, ClusterRoleBinding, and ConfigMap entries are
       proven by existence
-      ([ADR 0016](../../docs/decisions/0016-release-readiness-checks-drive-wait-and-status.md)).
+      ([ADR 0016](../../docs/domains/catalog-engine/decisions/0016-release-readiness-checks-drive-wait-and-status.md)).
 - [x] Implement topological sorting and cycle detection for the release graph.
 - [x] Add a render and validation operation that does not mutate a cluster.
 - [x] Install Gateway API CRDs before Istio resources that consume them.
@@ -296,7 +296,7 @@ through 11 also converge.
 - [x] Install Crossplane and the required composition functions. The
       `kore-crossplane-functions` release installs both Functions after Crossplane
       and before `kore-postgresql-api`, and waits for `Installed` and `Healthy`
-      ([ADR 0023](../../docs/decisions/0023-crossplane-functions-own-release-and-readiness.md)).
+      ([ADR 0023](../../docs/domains/catalog-engine/decisions/0023-crossplane-functions-own-release-and-readiness.md)).
       Live-verified 2026-11-08.
 - [x] Install External Secrets Operator.
 - [x] Install CloudNativePG.
@@ -376,14 +376,14 @@ through 11 also converge.
 ### Note
 
 CRD ownership is decided in
-[ADR 0011: Declare releases, ownership, and versions in the catalog](../../docs/decisions/0011-catalog-owned-releases-and-versions.md).
+[ADR 0011: Declare releases, ownership, and versions in the catalog](../../docs/domains/catalog-engine/decisions/0011-catalog-owned-releases-and-versions.md).
 
 ### Exit Criteria
 
 - [x] Every controller and CRD has exactly one catalog owner.
       _Every CRD a pinned chart renders is declared once, checked by `npm run
 test:upstream-charts`. Since #72
-      ([ADR 0057](../../docs/decisions/0057-runtime-crd-ownership.md)) runtime CRDs are
+      ([ADR 0057](../../docs/domains/catalog-engine/decisions/0057-runtime-crd-ownership.md)) runtime CRDs are
       owned by API group, validate rejects overlapping claims, and `platform status`
       audits the cluster: live, "all 119 CRDs have exactly one catalog owner" (it
       first found seven Gateway API CRDs unowned). It reports, it does not fail
@@ -425,7 +425,7 @@ within <timeout>: <reason>`).
       Gatekeeper/runtime policy is installed yet; image signature enforcement is the
       required bootstrap exception because it closes the image trust boundary.
       _`kore-postgresql-api` and `opa-authorizer` moved to the configuration phase
-      ([ADR 0027](../../docs/decisions/0027-bootstrap-installs-controllers-and-image-trust-only.md)). This was confirmed
+      ([ADR 0027](../../docs/domains/catalog-engine/decisions/0027-bootstrap-installs-controllers-and-image-trust-only.md)). This was confirmed
       in the third fresh-profile live bootstrap._
 
 ## Step 8: Networking, Certificates, and Secrets
@@ -462,7 +462,7 @@ API, cert-manager, SOPS with age, and External Secrets Operator.
 - [x] Define redaction rules so rendered output, dry runs, errors, and CI logs do
       not reveal secret values. `kore platform render` redacts Secret `data` and
       `stringData` and sensitive keys with the journal marker
-      ([ADR 0021](../../docs/decisions/0021-render-redaction-and-portability-rendering.md)).
+      ([ADR 0021](../../docs/domains/catalog-engine/decisions/0021-render-redaction-and-portability-rendering.md)).
 - [x] Add readiness and end-to-end tests for Gateway, TLS, and Secret materialization
       (offline: `gateway-proof.spec.ts`, `secret-materialization.spec.ts`; live:
       `gateway.integration.spec.ts`, 3 of 3 on 2026-11-09).
@@ -471,7 +471,7 @@ API, cert-manager, SOPS with age, and External Secrets Operator.
 
 The 2026-09-13 clean-cluster failure (`AddressNotAssigned`,
 `InvalidCertificateRef`) and the certificate-first ordering are recorded in
-[ADR 0013: Issue the local TLS certificate before installing the Gateway](../../docs/decisions/0013-local-tls-before-gateway.md).
+[ADR 0013: Issue the local TLS certificate before installing the Gateway](../../docs/domains/names-certificates/decisions/0013-local-tls-before-gateway.md).
 The Istio CNI AppArmor deprecation warning did not cause this failure.
 
 - [x] Order local bootstrap explicitly: ready controllers, local CA/issuer setup,
@@ -1646,7 +1646,7 @@ test evidence, and architectural decisions from the evidence column.
 | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 6. Repository and local cluster foundation                         | Complete; live lifecycle validated                                                                                                               | `tools/kore` TypeScript CLI, updated catalogs and local environment, 37 unit tests, catalog/OPA validation, direct `kore validate` and `cluster status`, and live Minikube create/inspect/stop/resume integration on Kubernetes 1.37.0                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | 7. Bootstrap registry, image trust, controllers, and CRD ownership | Controllers live-validated on the previous pins; upgraded pins and Sigstore Policy Controller validated offline only; trust closure remains open | Live rollout was recorded on Gateway API 1.6.2, cert-manager 1.21.2, Crossplane 2.4.0, Gatekeeper 3.23.1, Istio 1.30.4, External Secrets 2.10.0, and CloudNativePG chart 0.29.0. PR #9 upgraded them (see `infra/catalog/compatibility.md`) and added Sigstore Policy Controller 0.10.8 with no enforcement; the fresh-profile live bootstrap is pending. The local signing key now lives in a cluster Secret ([ADR 0015](../../docs/decisions/0015-local-signed-image-delivery.md)). Release automation authority, Sigstore admission, and seed-closure evidence remain open.                                                                                                                                                                                                                                         |
-| 8. Networking, certificates, and secrets                           | TLS, Gateway listener, and local HTTPS forwarding live-validated on the existing profile; fresh-cluster validation pending                       | `platform up` completed after migrating the existing Certificate out of the old Helm release ([ADR 0013](../../docs/decisions/0013-local-tls-before-gateway.md)). Certificate readiness and renewal metadata were verified; the managed Gateway returns HTTPS responses through the interactive Minikube tunnel. A chart-managed Istio ALLOW policy now exempts only the named Gateway on its HTTPS listener port (8443 locally, 443 in the base chart) from the `kore-system` default deny. `/api` returns 200 with database readiness; `/` returns the reference API's expected 404. Repeat on a fresh profile and validate managed detached tunnel privilege handling.                                                                                                                                              |
+| 8. Networking, certificates, and secrets                           | TLS, Gateway listener, and local HTTPS forwarding live-validated on the existing profile; fresh-cluster validation pending                       | `platform up` completed after migrating the existing Certificate out of the old Helm release ([ADR 0013](../../docs/domains/names-certificates/decisions/0013-local-tls-before-gateway.md)). Certificate readiness and renewal metadata were verified; the managed Gateway returns HTTPS responses through the interactive Minikube tunnel. A chart-managed Istio ALLOW policy now exempts only the named Gateway on its HTTPS listener port (8443 locally, 443 in the base chart) from the `kore-system` default deny. `/api` returns 200 with database readiness; `/` returns the reference API's expected 404. Repeat on a fresh profile and validate managed detached tunnel privilege handling.                                                                                                                                              |
 | 9. Workload identity, application image trust, and policy          | Local ambient authorization and signed workload live-validated; admission and external signing remain open                                       | `reference-api` Service waypoint and `targetRefs` policies report `WaypointAccepted`; Istio L4 policy requires waypoint identity, and Istio L7 ALLOW checks the frontend principal. OPA requires `x-kore-authenticated-role`; live HTTPS tests return 403 for unauthenticated and caller-forged `x-kore-role` requests, and 200 for the valid app Bearer token. Direct Pod-IP bypass is rejected. Captured Istio 1.30 ambient ExtAuthz input omits source/destination principals, so identity is enforced natively before OPA ([ADR 0014](../../docs/domains/identity/decisions/0014-native-identity-before-opa.md)). The deployed digest was verified with the local Cosign public key; its local signing config has no Rekor service. OPA principal context, Sigstore admission, and release automation remain open. |
 | 10. Storage and PostgreSQL platform API                            | Partly implemented; live validation pending                                                                                                      | StorageClasses, immediate Minikube binding, `PostgreSQLInstance` XRD/composition, and the `cluster destroy` retention guard. Open: Secret-scoped Crossplane RBAC, claim status propagation, fail-closed retained-data discovery, and export/restore (not started).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | 11. Observability                                                  | Backends installed and live-validated; pipeline wiring incomplete                                                                                | Prometheus, Loki, Tempo, Grafana, and OTLP Collector ready on `kore-local`. 2026-11-07 code review found the Collector metrics export unscraped, the dashboard and alert rules not installed, no Kubernetes, Istio, or OPA telemetry sources, and status blind to workload health. Synthetic correlation is tested only at the app level.                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |

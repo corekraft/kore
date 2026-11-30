@@ -7,7 +7,7 @@ last-verified: 2026-11-21
 
 # ADR 0175: The local domain is kore.internal and kore.local stays a deprecated alias
 
-Source: [`docs/decisions/0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md`](../../docs/decisions/0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md)
+Source: [`docs/domains/names-certificates/decisions/0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md`](0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md)
 
 Refines: 0132
 

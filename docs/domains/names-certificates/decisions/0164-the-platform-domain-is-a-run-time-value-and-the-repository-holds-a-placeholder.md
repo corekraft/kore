@@ -9,7 +9,7 @@ last-verified: 2026-11-20
 
 Source: [#1483](https://github.com/corekraft/kore/issues/1483), decision 10 of the owner interview record [#1478](https://github.com/corekraft/kore/issues/1478), and the answerer's reasoning on #1483 (2026-11-20)
 
-Refines: [ADR 0042](0042-organization-domains-by-delegation.md) (the platform domain is one per-environment field), [ADR 0142](../domains/host-node/decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md) (the vps overlay's `kore.internal`)
+Refines: [ADR 0042](0042-organization-domains-by-delegation.md) (the platform domain is one per-environment field), [ADR 0142](../../host-node/decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md) (the vps overlay's `kore.internal`)
 
 ## Context
 
@@ -56,7 +56,7 @@ variable override the overlay field and names both in its error.
   A full hostname is allowed only for a foreign domain. Concept 4 owns the claim
   field; this is the rule it follows.
 - **A leak guard, audit first.** A new harness guardrail, in audit mode
-  ([ADR 0080](0080-guardrails-change-freely-activate-with-approval.md)), warns
+  ([ADR 0080](../../../decisions/0080-guardrails-change-freely-activate-with-approval.md)), warns
   when a Write, an Edit, a commit message or a `gh` body contains the value of
   `KORE_PLATFORM_DOMAIN`, and only on a machine where it is set. Outcomes and
   ledger events are written with `example.com`. The guard is a work item and a

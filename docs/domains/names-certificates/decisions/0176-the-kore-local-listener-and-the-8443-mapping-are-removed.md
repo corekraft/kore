@@ -7,7 +7,7 @@ last-verified: 2026-11-21
 
 # ADR 0176: The kore.local listener and the 8443 mapping are removed
 
-Source: [`docs/decisions/0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md`](../../docs/decisions/0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md)
+Source: [`docs/domains/names-certificates/decisions/0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md`](0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md)
 
 Refines: 0132, and completes the contract step that ADR 0175 left open
 

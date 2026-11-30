@@ -176,7 +176,7 @@ capability is the Gateway and the route. The certificate request is Names and
 certificates', and #2553 moves it into a template that domain owns.
 
 - **Decided by**
-  [ADR 0042](../../decisions/0042-organization-domains-by-delegation.md#decision)
+  [ADR 0042](../names-certificates/decisions/0042-organization-domains-by-delegation.md#decision)
   (accepted): "Every organization gets one default zone", "so a service is
   reachable at `<service>.<organization>.<platform domain>`".
   ADR 0042 is Names and certificates' ADR (`classification.yaml`).
@@ -199,7 +199,7 @@ organization's zones, or already held by a route in another namespace. It runs
 in `dryrun`, so it reports and never refuses.
 
 - **Decided by**
-  [ADR 0042](../../decisions/0042-organization-domains-by-delegation.md#decision)
+  [ADR 0042](../names-certificates/decisions/0042-organization-domains-by-delegation.md#decision)
   (accepted): "One owner per hostname", "starting in audit mode".
 - **Flag:** `platform-hostname-ownership`, off in every overlay.
 - **Products:** Name serving itself; Names and certificates, whose ADR
