@@ -15,6 +15,8 @@ import { commandOf } from "./guard-shell.js";
 // commandOf, harnessAllowed and bareAssignment are collaborators outside the unit: typed
 // mocks stand in for them. Constants (HARNESS) stay real, as ADR 0098 allows.
 vi.mock("./guard-shell.js");
+vi.mock("./guard-heredoc.js");
+vi.mock("./guard-heredoc-tag.js");
 vi.mock("./guard-role-reads.js");
 vi.mock("./guard-role-writes.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./guard-role-writes.js")>()),
