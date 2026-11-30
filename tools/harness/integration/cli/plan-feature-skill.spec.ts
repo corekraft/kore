@@ -33,7 +33,7 @@ describe("plan-feature worked example", () => {
 describe("plan-feature skill text", () => {
   it("runs graph-check --from before it names any gh issue create or edit", () => {
     const text = read(SKILL);
-    const check = text.indexOf("plan graph-check");
+    const check = text.indexOf("plan graph-check --from");
     expect(check).toBeGreaterThanOrEqual(0);
     expect(text.indexOf("gh issue create")).toBeGreaterThan(check);
     expect(text.indexOf("gh issue edit")).toBeGreaterThan(check);
