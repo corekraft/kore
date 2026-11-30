@@ -1,14 +1,31 @@
 // The pre-fill rule and its coverage check (#2613): each capability that serves exactly one ranked cross-domain product takes that product's value and time-criticality. prefillRanking adds those entries to a ranking, as #2601 pre-filled the first one, and rankingCoverageFindings reports each single-product capability whose entry is missing or differs, so kb-check fails a charter PR that adds one without its entry. The capability records and the ranking are built here, so this spec tests only the rule (ADR 0098).
 // Docs: infra/plans/18-product-lanes.md (Step 6), ADR 0190
 
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   prefillRanking,
   rankingCoverageFindings,
   singleProductRank,
   type RankedCapability,
 } from "./ranking-coverage.js";
-import { RANKING_PATH, type Rank, type Ranking } from "./ranking.js";
+import {
+  RANKING_PATH,
+  productRank,
+  type Rank,
+  type Ranking,
+} from "./ranking.js";
+
+vi.mock("./ranking.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./ranking.js")>()),
+  productRank: vi.fn(),
+}));
+
+beforeEach(() => {
+  // Each test's ranking answers for its own products, as the real lookup would.
+  vi.mocked(productRank).mockImplementation((ranking, product) =>
+    ranking.products.get(product),
+  );
+});
 
 const URGENT_13: Rank = { value: 13, timeCriticality: "urgent" };
 const NORMAL_2: Rank = { value: 2, timeCriticality: "normal" };
