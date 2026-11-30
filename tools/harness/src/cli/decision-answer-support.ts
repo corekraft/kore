@@ -4,13 +4,16 @@ import { vi } from "vitest";
 import {
   applyAnswer,
   decideAnswer,
+  decisionTwoWayCheckOn,
   parseBrief,
+  twoWayOf,
   type AnswerClose,
   type AnswerReject,
   type DecisionBrief,
 } from "../decision/index.js";
 import { ghJson } from "../ledger/index.js";
 import { readGraphIssues, type IssueInput } from "../plan/index.js";
+import type { FileSystem } from "../runtime/index.js";
 import { contextWith } from "./command-support.js";
 import { decisionAnswerCommands } from "./decision-answer-commands.js";
 
@@ -106,10 +109,12 @@ export function setUpDecisions(): void {
     reason: "no owner reply",
   });
   vi.mocked(applyAnswer).mockResolvedValue({ ok: true, commentUrl: URL });
+  vi.mocked(decisionTwoWayCheckOn).mockResolvedValue(false);
+  vi.mocked(twoWayOf).mockReturnValue(false);
   stubReads();
 }
 
-/** A command context over fakes, its output captured, and the runner it was given. */
+/** A command context over fakes, its output captured, and the runner and file system it was given. */
 export function harness(
   options: Record<string, string | boolean> = {},
   json = false,
@@ -117,9 +122,12 @@ export function harness(
   const out: string[] = [];
   const err: string[] = [];
   const runner = { run: vi.fn() };
+  // The cast stands in for the file system, which the flag reader is mocked over and never reaches.
+  const fs = {} as unknown as FileSystem;
   const ctx = contextWith(
     {
       runner,
+      fs,
       root: () => Promise.resolve("/repo"),
       env: ENV,
       stdout: (text: string) => out.push(text),
@@ -131,6 +139,7 @@ export function harness(
   return {
     ctx,
     runner,
+    fs,
     out: () => out.join(""),
     err: () => err.join(""),
   };

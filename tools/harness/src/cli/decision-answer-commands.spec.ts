@@ -1,5 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { applyAnswer, decideAnswer, parseBrief } from "../decision/index.js";
+import {
+  applyAnswer,
+  decideAnswer,
+  decisionTwoWayCheckOn,
+  parseBrief,
+  twoWayOf,
+} from "../decision/index.js";
+import { FlagError } from "../flag/index.js";
 import { ghJson } from "../ledger/index.js";
 import { readGraphIssues } from "../plan/index.js";
 import { lineOf } from "./decision-answer-lines.js";
@@ -90,7 +97,7 @@ describe("decision answer: what it reads", () => {
     expect(decideAnswer).toHaveBeenCalledTimes(1);
   });
 
-  it("hands decideAnswer the issue, its brief, its comments, the graph and the spawn environment", async () => {
+  it("hands decideAnswer the issue, its brief, its comments, its two-way route, the graph and the spawn environment", async () => {
     const graph = [issue(12)];
     vi.mocked(readGraphIssues).mockResolvedValue(graph);
     stubReads({
@@ -105,6 +112,7 @@ describe("decision answer: what it reads", () => {
       state: "open",
       brief: expect.objectContaining({ recommendation: "A: Postgres" }),
       comments: [{ body: "approve", at: "2026-11-30T10:00:00Z" }],
+      twoWay: false,
       graph,
       env: { KORE_ROLE: "lead" },
     });
@@ -208,5 +216,67 @@ describe("decision answer: what it reports for a reply it does not act on", () =
       message,
     });
     expect(out()).toBe(`${LINE}\n`);
+  });
+});
+
+describe("decision answer: the two-way route it hands decideAnswer (#2259)", () => {
+  it("reads the two-way check flag from the local overlay under the checkout's root", async () => {
+    const { ctx, fs } = harness();
+
+    await run()?.run(ctx);
+
+    expect(decisionTwoWayCheckOn).toHaveBeenCalledWith(fs, "/repo");
+  });
+
+  it("asks twoWayOf for the decision's route from its body and its comment bodies, with the flag", async () => {
+    vi.mocked(decisionTwoWayCheckOn).mockResolvedValue(true);
+    stubReads({
+      12: [{ body: "the owner's reply", createdAt: "2026-11-29T10:00:00Z" }],
+    });
+    const { ctx } = harness();
+
+    await run()?.run(ctx);
+
+    expect(twoWayOf).toHaveBeenCalledWith(
+      { issue: 12, body: "a brief", comments: ["the owner's reply"] },
+      true,
+    );
+  });
+
+  it("hands decideAnswer twoWay true when the decision routes two-way", async () => {
+    vi.mocked(decisionTwoWayCheckOn).mockResolvedValue(true);
+    vi.mocked(twoWayOf).mockReturnValue(true);
+    const { ctx } = harness();
+
+    await run()?.run(ctx);
+
+    expect(decideAnswer).toHaveBeenCalledWith(
+      expect.objectContaining({ issue: 12, twoWay: true }),
+    );
+  });
+
+  it("hands decideAnswer twoWay false when the decision routes one-way", async () => {
+    vi.mocked(decisionTwoWayCheckOn).mockResolvedValue(true);
+    vi.mocked(twoWayOf).mockReturnValue(false);
+    const { ctx } = harness();
+
+    await run()?.run(ctx);
+
+    expect(decideAnswer).toHaveBeenCalledWith(
+      expect.objectContaining({ issue: 12, twoWay: false }),
+    );
+  });
+
+  it("refuses with the overlay's message and exit 1, deciding and writing nothing, when the flag cannot be read", async () => {
+    vi.mocked(decisionTwoWayCheckOn).mockRejectedValue(
+      new FlagError("the local overlay is malformed"),
+    );
+    const { ctx, err } = harness();
+
+    expect(await run()?.run(ctx)).toBe(1);
+
+    expect(err()).toBe("the local overlay is malformed\n");
+    expect(decideAnswer).not.toHaveBeenCalled();
+    expect(applyAnswer).not.toHaveBeenCalled();
   });
 });

@@ -76,9 +76,15 @@ describe("the decision answer help examples and exits", () => {
     expect(json?.shows).toMatch(/the labels it would add and remove/);
   });
 
-  it("says a free-text or approve-all reply closes nothing, and on a paused decision lifts the pause as well as being not handled yet", () => {
+  it("says an approve-all reply, or free text with no reading after it, closes nothing, and on a paused decision lifts the pause as well as being not handled yet", () => {
     expect(decisionAnswerHelp.purpose).toMatch(
-      /Any other reply \(free text, approve all\) closes nothing: it is reported as not handled yet, and on a paused decision it also lifts the pause/,
+      /Any other reply \(approve all, or free text with no reading after it\) closes nothing: it is reported as not handled yet, and on a paused decision it also lifts the pause/,
+    );
+  });
+
+  it("says free text closes nothing by itself: a reading after it closes a two-way decision, and a one-way one waits for an untagged approve after that reading", () => {
+    expect(decisionAnswerHelp.purpose).toMatch(
+      /Free text closes nothing by itself: a reading a session posts after it \(decision post reading\) closes a two-way decision on the option it names with read as option <X>, and a one-way decision closes only once an untagged approve follows that reading/,
     );
   });
 
