@@ -179,9 +179,9 @@ items.
   `proposed`). This domain owns the `openbao` host role that places it, built
   in #1591 at Secrets' request (context map, Who asks whom).
 - **Images** owns the in-cluster registry, its chart's CA
-  ([ADR 0058](../../decisions/0058-registry-transport-tls.md)) and the
+  ([ADR 0058](../images/decisions/0058-registry-transport-tls.md)) and the
   controller's forward to it over the tailnet
-  ([ADR 0143](../../decisions/0143-the-controller-reaches-a-managed-registry-through-a-forward-over-the-tailnet.md)).
+  ([ADR 0143](../images/decisions/0143-the-controller-reaches-a-managed-registry-through-a-forward-over-the-tailnet.md)).
   This domain installs that CA on the node (`node-registry-ca-trust`).
 - **Names and certificates** owns the in-cluster CA that ADR 0142's
   `in-cluster-ca` flag renders (the `platform-certificate` chart) and the

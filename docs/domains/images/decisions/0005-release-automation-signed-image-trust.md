@@ -7,7 +7,7 @@ last-verified: 2026-11-08
 
 # ADR 0005: Trust images by release-automation signature, not by registry
 
-Source: [`infra/plans/1-initialize.md` § Image Provenance and Registry Trust](../../infra/plans/1-initialize.md#image-provenance-and-registry-trust)
+Source: [`infra/plans/1-initialize.md` § Image Provenance and Registry Trust](../../../../infra/plans/1-initialize.md#image-provenance-and-registry-trust)
 
 ## Context
 

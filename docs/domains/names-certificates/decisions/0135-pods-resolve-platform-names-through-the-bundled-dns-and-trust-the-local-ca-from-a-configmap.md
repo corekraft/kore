@@ -12,7 +12,7 @@ Source: issue #1208, under #1194 (local names, shared Gateway).
 Refines: [ADR 0132](0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md),
 which decides that the bundled DNS rewrites the zone to the Gateway Service's
 DNS name and that pods trust the local CA, but not who owns the ConfigMap or
-how the CA reaches a pod. Follows [ADR 0058](../../../decisions/0058-registry-transport-tls.md)'s
+how the CA reaches a pod. Follows [ADR 0058](../../images/decisions/0058-registry-transport-tls.md)'s
 CA ConfigMap precedent.
 
 ## Context

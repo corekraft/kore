@@ -269,18 +269,18 @@ through 11 also converge.
       readiness behavior.
       _Partial: the `kore-standard` PVC is labelled `platform.kore.dev/retention=Delete`,
       since the registry holds rebuildable cache. Since #46
-      ([ADR 0034](../../docs/decisions/0034-registry-authentication-and-authorization.md)),
+      ([ADR 0034](../../docs/domains/images/decisions/0034-registry-authentication-and-authorization.md)),
       an nginx proxy fronts the registry, which listens on loopback only. The
       Service is ClusterIP and readiness is a TCP check. Live on a fresh profile:
       anonymous push and pull get 401, and kore pushes and signs with the push
       identity. Read-only enforcement (403 on a write) was proven only in Docker.
-      Since #67 ([ADR 0055](../../docs/decisions/0055-registry-credential-rotation.md)),
+      Since #67 ([ADR 0055](../../docs/domains/images/decisions/0055-registry-credential-rotation.md)),
       `kore registry rotate-credentials --environment <env> --yes` rotates both
       credentials. Live 2026-11-08 (`npm run test:integration:registry`): images and
       signatures survive a pod restart with anonymous access still 401, and after
       rotation the old password gets 401 while the new one pushes and a signed image
       is still admitted. Since #70 the read credential gets 403 on a push, live.
-      Since #74 ([ADR 0058](../../docs/decisions/0058-registry-transport-tls.md)), the
+      Since #74 ([ADR 0058](../../docs/domains/images/decisions/0058-registry-transport-tls.md)), the
       registry serves TLS only, at the nginx proxy, from a kore-owned cert-manager
       CA, and every client verifies it. Live 2026-11-08 on an existing profile: one
       `local up` migrated with no manual step, a request without the CA fails
@@ -308,7 +308,7 @@ through 11 also converge.
       and its lease-cleanup kubectl image. `kore validate` rejects a seed with no
       digest, reason, or evidence, and any digest-pinned image a seed component uses
       that is not recorded
-      ([ADR 0026](../../docs/decisions/0026-seed-manifest.md)). The registry image
+      ([ADR 0026](../../docs/domains/images/decisions/0026-seed-manifest.md)). The registry image
       has no upstream signature; its only evidence is the Docker Hub digest, so the
       signing step must establish its trust (2026-11-08).
 - [ ] Implement protected release automation that mirrors approved platform images
@@ -316,7 +316,7 @@ through 11 also converge.
       signs internal digests with Cosign, verifies each signature, and emits an
       immutable image lock manifest.
       _Partial: proven on tag `v0.3.1` (run 42538355127,
-      [ADR 0033](../../docs/decisions/0033-platform-image-mirror.md)). The job mirrored
+      [ADR 0033](../../docs/domains/images/decisions/0033-platform-image-mirror.md)). The job mirrored
       all 36 approved images (seeds plus approved) to
       `ghcr.io/corekraft/kore/mirror/*` with digests identical to upstream. 10 had
       their upstream signatures verified with an exact identity, and 26 are
@@ -347,7 +347,7 @@ through 11 also converge.
 - [ ] Enroll all managed platform namespaces, then inventory running workloads and
       fail bootstrap if a seed, external, tag-only, unsigned, or unauthorized image
       remains. Seed exceptions must be empty before success.
-      _Partial: #71 ([ADR 0056](../../docs/decisions/0056-platform-image-inventory.md))
+      _Partial: #71 ([ADR 0056](../../docs/domains/images/decisions/0056-platform-image-inventory.md))
       inventories every container image in managed platform namespaces before the
       gate opens and checks enrollment (`cosign-system` and `kore-registry` exempt).
       local runs it in audit; live it logs "35 approved-upstream-digest, 3 seed, 10
@@ -1275,7 +1275,7 @@ subject.
   Functions report Installed and Healthy with `@sha256` packages, and the app
   and its database stay healthy.
 - **Managed mirror (#58,
-  [ADR 0044](../../docs/decisions/0044-managed-platform-images-from-the-mirror.md)).**
+  [ADR 0044](../../docs/domains/images/decisions/0044-managed-platform-images-from-the-mirror.md)).**
   managed-example pulls every approved image from
   `ghcr.io/corekraft/kore/mirror/*` at the approved digest. `kore validate`
   rejects any missing or drifted rewrite. The real `v0.3.1` and `v0.3.2` locks
@@ -1645,7 +1645,7 @@ test evidence, and architectural decisions from the evidence column.
 | Step                                                               | Status                                                                                                                                           | Evidence                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 6. Repository and local cluster foundation                         | Complete; live lifecycle validated                                                                                                               | `tools/kore` TypeScript CLI, updated catalogs and local environment, 37 unit tests, catalog/OPA validation, direct `kore validate` and `cluster status`, and live Minikube create/inspect/stop/resume integration on Kubernetes 1.37.0                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| 7. Bootstrap registry, image trust, controllers, and CRD ownership | Controllers live-validated on the previous pins; upgraded pins and Sigstore Policy Controller validated offline only; trust closure remains open | Live rollout was recorded on Gateway API 1.6.2, cert-manager 1.21.2, Crossplane 2.4.0, Gatekeeper 3.23.1, Istio 1.30.4, External Secrets 2.10.0, and CloudNativePG chart 0.29.0. PR #9 upgraded them (see `infra/catalog/compatibility.md`) and added Sigstore Policy Controller 0.10.8 with no enforcement; the fresh-profile live bootstrap is pending. The local signing key now lives in a cluster Secret ([ADR 0015](../../docs/decisions/0015-local-signed-image-delivery.md)). Release automation authority, Sigstore admission, and seed-closure evidence remain open.                                                                                                                                                                                                                                         |
+| 7. Bootstrap registry, image trust, controllers, and CRD ownership | Controllers live-validated on the previous pins; upgraded pins and Sigstore Policy Controller validated offline only; trust closure remains open | Live rollout was recorded on Gateway API 1.6.2, cert-manager 1.21.2, Crossplane 2.4.0, Gatekeeper 3.23.1, Istio 1.30.4, External Secrets 2.10.0, and CloudNativePG chart 0.29.0. PR #9 upgraded them (see `infra/catalog/compatibility.md`) and added Sigstore Policy Controller 0.10.8 with no enforcement; the fresh-profile live bootstrap is pending. The local signing key now lives in a cluster Secret ([ADR 0015](../../docs/domains/images/decisions/0015-local-signed-image-delivery.md)). Release automation authority, Sigstore admission, and seed-closure evidence remain open.                                                                                                                                                                                                                                         |
 | 8. Networking, certificates, and secrets                           | TLS, Gateway listener, and local HTTPS forwarding live-validated on the existing profile; fresh-cluster validation pending                       | `platform up` completed after migrating the existing Certificate out of the old Helm release ([ADR 0013](../../docs/domains/names-certificates/decisions/0013-local-tls-before-gateway.md)). Certificate readiness and renewal metadata were verified; the managed Gateway returns HTTPS responses through the interactive Minikube tunnel. A chart-managed Istio ALLOW policy now exempts only the named Gateway on its HTTPS listener port (8443 locally, 443 in the base chart) from the `kore-system` default deny. `/api` returns 200 with database readiness; `/` returns the reference API's expected 404. Repeat on a fresh profile and validate managed detached tunnel privilege handling.                                                                                                                                              |
 | 9. Workload identity, application image trust, and policy          | Local ambient authorization and signed workload live-validated; admission and external signing remain open                                       | `reference-api` Service waypoint and `targetRefs` policies report `WaypointAccepted`; Istio L4 policy requires waypoint identity, and Istio L7 ALLOW checks the frontend principal. OPA requires `x-kore-authenticated-role`; live HTTPS tests return 403 for unauthenticated and caller-forged `x-kore-role` requests, and 200 for the valid app Bearer token. Direct Pod-IP bypass is rejected. Captured Istio 1.30 ambient ExtAuthz input omits source/destination principals, so identity is enforced natively before OPA ([ADR 0014](../../docs/domains/identity/decisions/0014-native-identity-before-opa.md)). The deployed digest was verified with the local Cosign public key; its local signing config has no Rekor service. OPA principal context, Sigstore admission, and release automation remain open. |
 | 10. Storage and PostgreSQL platform API                            | Partly implemented; live validation pending                                                                                                      | StorageClasses, immediate Minikube binding, `PostgreSQLInstance` XRD/composition, and the `cluster destroy` retention guard. Open: Secret-scoped Crossplane RBAC, claim status propagation, fail-closed retained-data discovery, and export/restore (not started).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |

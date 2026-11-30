@@ -12,7 +12,7 @@ Source: [`infra/plans/2-implementation.md` § Step 9](../../../../infra/plans/2-
 Refines: [ADR 0007](../../identity/decisions/0007-workload-identity-and-layered-authorization.md),
 [ADR 0014](../../identity/decisions/0014-native-identity-before-opa.md),
 [ADR 0017](0017-gatekeeper-policy-families-audit-first.md),
-[ADR 0028](../../../decisions/0028-image-trust-authority.md)
+[ADR 0028](../../images/decisions/0028-image-trust-authority.md)
 
 ## Context
 

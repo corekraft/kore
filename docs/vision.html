@@ -923,7 +923,7 @@
             <div class="chips">
               <a
                 class="chip"
-                href="https://github.com/corekraft/kore/blob/main/docs/decisions/0005-release-automation-signed-image-trust.md"
+                href="https://github.com/corekraft/kore/blob/main/docs/domains/images/decisions/0005-release-automation-signed-image-trust.md"
                 >ADR 0005</a
               >
               <a
@@ -1168,7 +1168,7 @@
                     >ADR 0025</a
                   >,
                   <a
-                    href="https://github.com/corekraft/kore/blob/main/docs/decisions/0032-application-namespace-image-admission.md"
+                    href="https://github.com/corekraft/kore/blob/main/docs/domains/images/decisions/0032-application-namespace-image-admission.md"
                     >ADR 0032</a
                   >); routes, certificates, and DNS records for its hosts
                 </td>
@@ -1479,7 +1479,7 @@
                 <code>kore</code>
                 runs the Jib task instead of a Docker build, refining
                 <a
-                  href="https://github.com/corekraft/kore/blob/main/docs/decisions/0015-local-signed-image-delivery.md"
+                  href="https://github.com/corekraft/kore/blob/main/docs/domains/images/decisions/0015-local-signed-image-delivery.md"
                   >ADR 0015</a
                 >. The OpenTelemetry Java agent is baked into the image and
                 pinned by version and checksum.
@@ -2022,7 +2022,7 @@
                 <strong>Still deploys only what was verified.</strong> Argo CD
                 syncs digest references, and image admission still rejects
                 anything not signed by release automation (<a
-                  href="https://github.com/corekraft/kore/blob/main/docs/decisions/0005-release-automation-signed-image-trust.md"
+                  href="https://github.com/corekraft/kore/blob/main/docs/domains/images/decisions/0005-release-automation-signed-image-trust.md"
                   >ADR 0005</a
                 >).
               </li>

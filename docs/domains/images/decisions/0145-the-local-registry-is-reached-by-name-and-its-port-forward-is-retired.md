@@ -7,7 +7,7 @@ last-verified: 2026-11-21
 
 # ADR 0145: The local registry is reached by name, and its port-forward is retired
 
-Source: [`infra/plans/9-k3d-local-cluster.md` § Step 3](../../infra/plans/9-k3d-local-cluster.md#step-3-images-and-registry-trust)
+Source: [`infra/plans/9-k3d-local-cluster.md` § Step 3](../../../../infra/plans/9-k3d-local-cluster.md#step-3-images-and-registry-trust)
 
 Refines: ADR 0143
 

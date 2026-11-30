@@ -108,7 +108,7 @@ request, unless it restates a rule cited beside it.
 - **Images** signs and attests each candidate (#1565), trusts the platform
   workflow by exact SHA subject (#1568, which blocks #1575) and owns the vps
   registry and its tailnet forward
-  ([ADR 0143](../../decisions/0143-the-controller-reaches-a-managed-registry-through-a-forward-over-the-tailnet.md)).
+  ([ADR 0143](../images/decisions/0143-the-controller-reaches-a-managed-registry-through-a-forward-over-the-tailnet.md)).
   Images also refills the registry on a rebuild (#1661), and copies and verifies
   each candidate this domain bumps (#2502, a request from this domain).
 - **App flags** holds each app's flag state (#1571), and has asked this domain

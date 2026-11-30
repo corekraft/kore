@@ -37,7 +37,7 @@ that surfaced it.
   truthful declaration, and the judge no longer has to read it as product.
 - The precheck no longer flags a change to what the release workflow signs or
   publishes, such as the signing identity that cluster image trust relies on
-  ([ADR 0028](0028-image-trust-authority.md)).
+  ([ADR 0028](../domains/images/decisions/0028-image-trust-authority.md)).
   The judge's reading of the diff is the only backstop for that.
 - Any other workflow that ships code still counts as product until an ADR adds
   it by name.

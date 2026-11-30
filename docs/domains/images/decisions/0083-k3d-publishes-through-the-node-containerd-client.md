@@ -7,13 +7,13 @@ last-verified: 2026-11-11
 
 # ADR 0083: Publish to the registry on k3d through the node's containerd client
 
-Source: [`infra/plans/9-k3d-local-cluster.md` § Step 3](../../infra/plans/9-k3d-local-cluster.md#step-3-images-and-registry-trust)
+Source: [`infra/plans/9-k3d-local-cluster.md` § Step 3](../../../../infra/plans/9-k3d-local-cluster.md#step-3-images-and-registry-trust)
 
 Refines: [ADR 0034](0034-registry-authentication-and-authorization.md) (the
 push path no longer uses `nerdctl login` over `minikube ssh`) and
 [ADR 0015](0015-local-signed-image-delivery.md) (publish on k3d).
 
-> Proposed refinement by [ADR 0132](../domains/names-certificates/decisions/0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md): host callers reach the registry by `registry.platform.kore.internal` through the loopback entry point, which retires the registry port forward; the node push path is unchanged. Behind the flag `registry-by-name` the callers use the name and the forward stays until a contract ticket retires it.
+> Proposed refinement by [ADR 0132](../../names-certificates/decisions/0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md): host callers reach the registry by `registry.platform.kore.internal` through the loopback entry point, which retires the registry port forward; the node push path is unchanged. Behind the flag `registry-by-name` the callers use the name and the forward stays until a contract ticket retires it.
 
 ## Context
 

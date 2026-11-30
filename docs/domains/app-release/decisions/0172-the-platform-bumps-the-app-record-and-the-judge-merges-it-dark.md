@@ -11,7 +11,7 @@ Source: [#1485](https://github.com/corekraft/kore/issues/1485), decisions 6, 7, 
 
 Refines: [ADR 0043](../../portal/decisions/0043-platform-configuration-through-argo-cd.md) (the golden-path ApplicationSet), [ADR 0107](../../../decisions/0107-the-judge-precheck-accepts-a-contract-once-its-expand-step-is-proven.md)
 
-Builds on: the trust ADR for the platform workflow ([ADR 0170](../../../decisions/0170-app-images-are-trusted-by-the-platform-workflow-identity-and-three-attestations.md))
+Builds on: the trust ADR for the platform workflow ([ADR 0170](../../images/decisions/0170-app-images-are-trusted-by-the-platform-workflow-identity-and-three-attestations.md))
 
 ## Context
 

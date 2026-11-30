@@ -191,7 +191,7 @@ items.
   for (#1673).
 - **Images** owns application image admission. That covers the
   `suborg-image-policy` flag, its policy and specs
-  ([ADR 0181](../../decisions/0181-namespaces-delivered-from-git-are-enrolled-in-image-admission-by-their-creator.md),
+  ([ADR 0181](../images/decisions/0181-namespaces-delivered-from-git-are-enrolled-in-image-admission-by-their-creator.md),
   ADR 0185, `proposed`). This domain sets the include label on each namespace
   it creates, as ADR 0181 has the creator do.
 - **App release pipeline** owns the golden-path delivery chart, including the

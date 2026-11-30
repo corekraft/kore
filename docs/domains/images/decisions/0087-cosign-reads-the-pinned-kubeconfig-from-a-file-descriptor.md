@@ -7,7 +7,7 @@ last-verified: 2026-11-12
 
 # ADR 0087: Cosign reads the pinned kubeconfig from a file descriptor
 
-Source: [`infra/plans/9-k3d-local-cluster.md` § Step 3](../../infra/plans/9-k3d-local-cluster.md#step-3-images-and-registry-trust)
+Source: [`infra/plans/9-k3d-local-cluster.md` § Step 3](../../../../infra/plans/9-k3d-local-cluster.md#step-3-images-and-registry-trust)
 
 Refines: ADR 0015
 

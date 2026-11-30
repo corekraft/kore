@@ -7,7 +7,7 @@ last-verified: 2026-11-23
 
 # ADR 0181: Namespaces delivered from git are enrolled in image admission by their creator
 
-Source: [`infra/plans/15-next-horizon.md` § Step 4](../../infra/plans/15-next-horizon.md#step-4-golden-path-templates)
+Source: [`infra/plans/15-next-horizon.md` § Step 4](../../../../infra/plans/15-next-horizon.md#step-4-golden-path-templates)
 
 Refines: [ADR 0032](0032-application-namespace-image-admission.md) (its "`kore app up` enrolls every application namespace" holds for the namespaces `kore app up` creates; this ADR covers the namespaces git delivers), and [ADR 0028](0028-image-trust-authority.md) (no namespace is opted in there).
 
