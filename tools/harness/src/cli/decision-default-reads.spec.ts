@@ -1,0 +1,215 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  matchedBy,
+  parseBrief,
+  parseVerdict,
+  parseWriterMarker,
+  RESERVED_CATEGORIES,
+} from "../decision/index.js";
+import { ghJson } from "../ledger/index.js";
+import {
+  GraphReadError,
+  readGraphIssues,
+  type IssueInput,
+} from "../plan/index.js";
+import { contextWith } from "./command-support.js";
+import { readDueDecisions, repoOf } from "./decision-default-reads.js";
+
+// The reads are the unit: the decision domain's brief, verdict, writer and matcher readers, the gh reader
+// and the graph reader are mocked, and the constants and error classes stay real. Each test asserts what
+// the reads hand the default: the due decisions with their rule inputs, and the ones it skipped.
+
+vi.mock("../decision/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../decision/index.js")>()),
+  matchedBy: vi.fn(),
+  parseBrief: vi.fn(),
+  parseVerdict: vi.fn(),
+  parseWriterMarker: vi.fn(),
+}));
+vi.mock("../ledger/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../ledger/index.js")>()),
+  ghJson: vi.fn(),
+}));
+vi.mock("../plan/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../plan/index.js")>()),
+  readGraphIssues: vi.fn(),
+}));
+
+const REPO = "corekraft/kore";
+const OWNER = "corekraft-owner";
+const NOW = "2026-11-30T12:00:00.000Z";
+const RUNNER = { run: vi.fn() };
+const BRIEF = { question: "Ship the default?", recommendation: "approve" };
+const RESERVED = RESERVED_CATEGORIES.map((entry) => entry.category);
+
+const context = () => contextWith({ runner: RUNNER }, {}, false);
+
+/** An open shape:decision issue as the graph reads it, with the body the brief parser reads. */
+const decision = (number: number, overrides: Record<string, unknown> = {}) =>
+  ({
+    number,
+    state: "open",
+    labels: ["shape:decision"],
+    body: `B${number}`,
+    ...overrides,
+  }) as never as IssueInput;
+
+const VIEWS: Record<string, unknown> = {
+  "7": {
+    createdAt: "2026-11-25T08:00:00Z",
+    comments: [
+      {
+        author: { login: OWNER },
+        body: "approve",
+        createdAt: "2026-11-26T09:00:00Z",
+      },
+      {
+        author: { login: "some-pane" },
+        body: "a note",
+        createdAt: "2026-11-27T09:00:00Z",
+      },
+      {
+        author: { login: "some-pane" },
+        body: "VERDICT",
+        createdAt: "2026-11-28T09:00:00Z",
+      },
+    ],
+  },
+};
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.mocked(parseBrief).mockImplementation((body: string) =>
+    body === "B8"
+      ? { missing: [{ field: "question", reason: "no question" }] }
+      : ({ brief: BRIEF } as never),
+  );
+  vi.mocked(parseVerdict).mockImplementation((body: string) =>
+    body === "VERDICT" ? ({ verdict: {} } as never) : undefined,
+  );
+  vi.mocked(parseWriterMarker).mockReturnValue({ session: "pane-7" } as never);
+  vi.mocked(matchedBy).mockReturnValue("secret-path");
+  vi.mocked(ghJson).mockImplementation(
+    async (_runner, _label, args) => VIEWS[args[2] ?? ""] as never,
+  );
+});
+
+describe("repoOf reads the repository's name from gh", () => {
+  it("returns the name gh repo view prints", async () => {
+    vi.mocked(ghJson).mockResolvedValue({ nameWithOwner: REPO });
+
+    expect(await repoOf(context())).toEqual({ value: REPO });
+  });
+
+  it("refuses with gh's message when the read fails", async () => {
+    vi.mocked(ghJson).mockResolvedValue("gh repo view failed: no auth");
+
+    expect(await repoOf(context())).toEqual({
+      error: "gh repo view failed: no auth",
+    });
+  });
+
+  it("refuses, naming the fix, when gh prints no name for this checkout", async () => {
+    vi.mocked(ghJson).mockResolvedValue({});
+
+    expect(await repoOf(context())).toEqual({
+      error:
+        "gh repo view printed no nameWithOwner for this checkout, so decision default cannot name its repository. Check gh auth status and the checkout's remote, then rerun.",
+    });
+  });
+});
+
+describe("readDueDecisions hands the default each readable open decision and lists the rest", () => {
+  it("reads only the open shape:decision issues, and lists a brief that cannot be read as skipped", async () => {
+    vi.mocked(readGraphIssues).mockResolvedValue([
+      decision(7),
+      decision(8),
+      decision(9, { state: "closed" }),
+      decision(10, { labels: ["ready-for-agent"] }),
+    ]);
+
+    const read = await readDueDecisions(context(), REPO, OWNER, NOW);
+
+    expect(read).toEqual({
+      value: {
+        due: [expect.objectContaining({ rule: expect.anything() })],
+        skipped: [
+          {
+            issue: 8,
+            reason: "its brief is not readable: question (no question)",
+          },
+        ],
+      },
+    });
+    if (!("value" in read)) {
+      throw new Error("expected the reads to succeed");
+    }
+    expect(read.value.due.map((due) => due.rule.issue)).toEqual([7]);
+    expect(ghJson).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("readDueDecisions builds each rule input and refuses a partial read", () => {
+  it("builds each rule input from the decision: the owner's comments, the verdicts on record, the writer, the pause and the matcher", async () => {
+    const graph = [
+      decision(7, { labels: ["shape:decision", "decision:paused"] }),
+    ];
+    vi.mocked(readGraphIssues).mockResolvedValue(graph);
+
+    const read = await readDueDecisions(context(), REPO, OWNER, NOW);
+
+    expect(read).toEqual({
+      value: {
+        due: [
+          {
+            rule: {
+              issue: 7,
+              now: NOW,
+              postedAt: "2026-11-25T08:00:00Z",
+              body: "B7",
+              brief: { brief: BRIEF },
+              paused: true,
+              comments: [
+                {
+                  body: "approve",
+                  at: "2026-11-26T09:00:00Z",
+                  issue: 7,
+                },
+              ],
+              matched: "secret-path",
+              reserved: RESERVED,
+              verdicts: ["VERDICT"],
+              author: "pane-7",
+            },
+            posted: ["approve", "a note", "VERDICT"],
+            graph,
+          },
+        ],
+        skipped: [],
+      },
+    });
+    expect(matchedBy).toHaveBeenCalledWith("Ship the default?\napprove");
+  });
+
+  it("refuses with the graph's message when the open issues cannot be read", async () => {
+    vi.mocked(readGraphIssues).mockRejectedValue(
+      new GraphReadError(
+        "gh returned an unreadable answer for the open issues; rerun the command.",
+      ),
+    );
+
+    expect(await readDueDecisions(context(), REPO, OWNER, NOW)).toEqual({
+      error:
+        "gh returned an unreadable answer for the open issues; rerun the command.",
+    });
+  });
+
+  it("refuses with gh's message when a decision's view cannot be read, so no default is taken on a partial read", async () => {
+    vi.mocked(readGraphIssues).mockResolvedValue([decision(7)]);
+    vi.mocked(ghJson).mockResolvedValue("gh issue view failed for #7");
+
+    expect(await readDueDecisions(context(), REPO, OWNER, NOW)).toEqual({
+      error: "gh issue view failed for #7",
+    });
+  });
+});

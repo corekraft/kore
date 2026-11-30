@@ -10,6 +10,7 @@ export {
 export { decisionFlagOn } from "./flag.js";
 export { decisionTwoWayCheckOn } from "./two-way-flag.js";
 export { classify } from "./classify.js";
+export { matchedBy } from "./matcher.js";
 export {
   DEFAULT_PERIOD_HOURS,
   decideDefault,
@@ -17,6 +18,18 @@ export {
   type DefaultOutcome,
   type OwnerComment,
 } from "./default-rule.js";
+export { DEFAULT_FLAG, decisionDefaultOn } from "./default-flag.js";
+export type { AuditFlag } from "./default-comment.js";
+export {
+  defaultDecisions,
+  type DefaultAction,
+  type DefaultLedger,
+  type DefaultPorts,
+  type DefaultResult,
+  type DefaultRun,
+  type DefaultTarget,
+  type DueDecision,
+} from "./default.js";
 export {
   checkRoute,
   type Route,

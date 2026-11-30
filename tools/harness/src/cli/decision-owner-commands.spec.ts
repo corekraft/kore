@@ -10,10 +10,11 @@ vi.mock("./decision-post-commands.js");
 vi.mock("./decision-two-way-digest-commands.js");
 
 describe("the owner-facing decision commands", () => {
-  it("offers answer, ask, inbox, post and two-way-digest, and nothing else: decision digest is removed (#1787), post files a brief (#2251), two-way-digest lists the window (#2261), answer closes a decision on approve or option X (#2256), and inbox writes the inbox and the digest into #1923 (#2262)", () => {
+  it("offers answer, ask, default, inbox, post and two-way-digest, and nothing else: decision digest is removed (#1787), post files a brief (#2251), two-way-digest lists the window (#2261), answer closes a decision on approve or option X (#2256), inbox writes the inbox and the digest into #1923 (#2262), and default takes the due defaults (#2264)", () => {
     expect(Object.keys(ownerCommands).sort()).toEqual([
       "answer",
       "ask",
+      "default",
       "inbox",
       "post",
       "two-way-digest",
