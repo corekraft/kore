@@ -126,6 +126,22 @@ describe("isTooling: the live workflow", () => {
   });
 });
 
+describe("isTooling: the full workflow", () => {
+  it("is tooling for the exact workflow file", () => {
+    expect(isTooling(file(".github/workflows/full.yml"))).toBe(true);
+  });
+
+  it.each([
+    ".github/workflows/full.yaml",
+    ".github/workflows/full-deploy.yml",
+    ".github/workflows/full.yml.bak",
+    ".github/workflows/nested/full.yml",
+    "docs/.github/workflows/full.yml",
+  ])("%s is product", (path) => {
+    expect(isTooling(file(path))).toBe(false);
+  });
+});
+
 describe("isTooling: live helpers", () => {
   it.each([
     "tools/kore/src/platform/gateway-cluster.live.ts",
