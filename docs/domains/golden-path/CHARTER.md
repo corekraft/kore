@@ -19,13 +19,15 @@ owns:
     "tools/kore/src/platform/golden-path-quiet-host*",
     "tools/kore/src/platform/golden-path-reach*",
     "tools/kore/src/platform/golden-path-routes*",
+    "tools/kore/src/platform/golden-path-rollout*",
     "tools/kore/src/platform/golden-path-load*",
     "tools/kore/src/platform/golden-path-signin*",
     "tools/kore/src/platform/golden-path-token*",
     "tools/kore/src/platform/metrics-server-ownership*",
     "tools/kore/src/platform/helm-autoscaling.spec.ts",
     "tools/kore/src/testing/golden-path-signin-target*",
-    "tools/kore/src/testing/signin-*",
+    "tools/kore/src/testing/signin-program*",
+    "tools/kore/src/testing/signin-token-*",
     "tools/kore/integration/config/kotlin-bff-template.spec.ts",
     "tools/kore/integration/config/static-template.spec.ts",
     "tools/kore/integration/config/autoscaling-flag.spec.ts",
@@ -110,9 +112,10 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   recorded exception, with the OpenTelemetry Spring Boot starter in place of
   the agent; this restates
   [ADR 0046](../../decisions/0046-bff-jvm-with-agent-and-aot-cache.md#decision).
-- **A BFF endpoint and its contract tests.** The template has no endpoint or
-  OpenAPI file yet; #1144 and #1145 add them and stay `paused` under spec
-  #1131.
+- **A BFF endpoint and its contract tests.** The kit does not offer them
+  today; they would come as the filed capability requests #1144 (a first
+  endpoint and its OpenAPI file) and #1145 (Microcks contract tests), both
+  `paused` under spec #1131.
 
 ## Next to other domains
 
@@ -190,15 +193,20 @@ The `owns:` globs above are the claim; the ownership check reads them.
   autoscaling flag spec and `helm-autoscaling.spec.ts`.
 - The golden-path load and scale check (`golden-path-autoscaler*`,
   `-scale-check*`, `-quiet-host*`, `-reach*`, `-routes*`, `-load*`) and the
-  sign-in live checks (`golden-path-signin*`, `golden-path-token*`, the
-  `signin-*` programs in `tools/kore/src/testing/`), as the context map
-  places them.
+  sign-in live checks (`golden-path-signin*`, `golden-path-token*`, and the
+  `signin-program*` and `signin-token-*` programs in
+  `tools/kore/src/testing/`), as the context map places them.
+- The rollout drill `golden-path-rollout*`, which checks that a golden-path
+  Deployment rolls out under the safety defaults this chart renders (ADR 0154,
+  still `proposed`).
 - `tools/*/integration/contracts/golden-path/**`: the contract tests this
   domain writes as a requester
   ([ADR 0192](../../decisions/0192-work-is-shaped-as-decision-contract-flagged-implementation-live-proof-and-activation.md)).
 - Not claimed: the `golden-path-delivery*` and `golden-path-args*` modules and
   the delivery chart (App release pipeline); `golden-path-k3s-restart*` (ADR
-  0153, Platform releases); `golden-path-feasibility*` (ADR 0036, the Kore
+  0153, Platform releases); `signin-check*` in `tools/kore/src/testing/`, the
+  Backstage sign-in check (ADRs 0111 and 0113, Identity and access);
+  `golden-path-feasibility*` (ADR 0036, the Kore
   CLI's feasibility check); `route-load*`, shared with Name serving's ingress
   measurement; the enrolment, service-records and template image specs
   (Images, App release pipeline); `apps/reference/**`, the reference app,
