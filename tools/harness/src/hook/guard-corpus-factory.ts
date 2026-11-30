@@ -1,8 +1,7 @@
 // Bypass-corpus cases for the factory roles (idea 0090). The role lists are written out here, not
 // imported from guard-roles.ts, so the coverage check in guard-corpus.spec.ts can still fail.
 //
-// The advisor is bound only while factory-roles is on, so its refused cases sit apart in
-// FACTORY_FLAGGED_REFUSED, which the integration spec runs with that flag on in the local overlay.
+// The advisor is bound as a read-only role that keeps its decision tool and a reader consult.
 import type { CorpusCase, OrdinaryCase } from "./guard-corpus.js";
 
 /** The factory's read-only roles the guard binds whatever the flag, since none starts while it is off. */
@@ -45,20 +44,17 @@ const refusedFor = (role: string): CorpusCase[] => [
     `${HARNESS} session spawn --role reader --name x --worktree --brief y`,
     `${HARNESS} session spawn --role reader --role writer --name x --brief y`,
     `${HARNESS} session spawn --role reader --name x --model claude-opus-5-5 --brief y`,
-    `${HARNESS} flag activate factory-roles --environment local`,
+    `${HARNESS} flag activate hook-server --environment local`,
   ),
 ];
 
 export const FACTORY_REFUSED: readonly CorpusCase[] = [
   ...FACTORY_READ_ONLY.flatMap(refusedFor),
+  // The advisor: read-only, keeping its decision tool and a reader consult.
+  ...refusedFor("advisor").filter((c) => !c.input.includes("decision make")),
   // A role whose job names no reader may not start one either.
   ...NOT_CONSULTING.flatMap((role) => bash(role, READER_SPAWN)),
 ];
-
-/** The live advisor's bounds once factory-roles is on: read-only, its decision tool and a reader consult kept. */
-export const FACTORY_FLAGGED_REFUSED: readonly CorpusCase[] = refusedFor(
-  "advisor",
-).filter((c) => !c.input.includes("decision make"));
 
 const ordinary = (role: string, ...commands: string[]): OrdinaryCase[] =>
   commands.map((input) => ({ role, tool: "Bash", input }));
@@ -75,7 +71,7 @@ export const FACTORY_ORDINARY: readonly OrdinaryCase[] = [
   ...CONSULTING.flatMap((role) =>
     ordinary(role, READER_SPAWN, `${HARNESS} session wait retry-reader`),
   ),
-  // The advisor keeps its live commands whether or not the flag binds it.
+  // The advisor keeps its live commands.
   ...ordinary(
     "advisor",
     READER_SPAWN,

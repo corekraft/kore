@@ -3,11 +3,7 @@
 // integration/hook/guard-corpus.spec.ts.
 
 import { describe, expect, it } from "vitest";
-import {
-  FACTORY_FLAGGED_REFUSED,
-  FACTORY_ORDINARY,
-  FACTORY_REFUSED,
-} from "./guard-corpus-factory.js";
+import { FACTORY_ORDINARY, FACTORY_REFUSED } from "./guard-corpus-factory.js";
 
 const READ_ONLY = [
   "answerer",
@@ -26,11 +22,9 @@ const inputsOf = (
 
 describe("factory role corpus data", () => {
   it("names the read-only rule on every refusal", () => {
-    expect(
-      [...FACTORY_REFUSED, ...FACTORY_FLAGGED_REFUSED].filter(
-        (c) => c.rule !== "role-read-only",
-      ),
-    ).toEqual([]);
+    expect(FACTORY_REFUSED.filter((c) => c.rule !== "role-read-only")).toEqual(
+      [],
+    );
   });
 
   it.each(READ_ONLY)(
@@ -90,7 +84,9 @@ describe("factory role corpus data: what the consulting roles keep", () => {
 
   it("keeps the advisor's decision tool: never refused, always allowed", () => {
     expect(
-      FACTORY_FLAGGED_REFUSED.filter((c) => c.input.includes("decision make")),
+      FACTORY_REFUSED.filter(
+        (c) => c.role === "advisor" && c.input.includes("decision make"),
+      ),
     ).toEqual([]);
     expect(
       inputsOf("advisor", FACTORY_ORDINARY).some((input) =>
@@ -99,10 +95,9 @@ describe("factory role corpus data: what the consulting roles keep", () => {
     ).toBe(true);
   });
 
-  it("puts only the advisor in the flagged refusals", () => {
-    expect(new Set(FACTORY_FLAGGED_REFUSED.map((c) => c.role))).toEqual(
-      new Set(["advisor"]),
-    );
-    expect(FACTORY_FLAGGED_REFUSED.length).toBeGreaterThan(5);
+  it("bounds the advisor among the factory refusals", () => {
+    expect(
+      FACTORY_REFUSED.filter((c) => c.role === "advisor").length,
+    ).toBeGreaterThan(5);
   });
 });
