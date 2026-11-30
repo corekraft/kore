@@ -7,7 +7,7 @@ last-verified: 2026-11-12
 
 # ADR 0094: Worktrees sharing a cluster share its locks, tags and forward
 
-Source: [`infra/plans/12-self-improving-loop.md`](../../infra/plans/12-self-improving-loop.md)
+Source: [`infra/plans/12-self-improving-loop.md`](../../../../infra/plans/12-self-improving-loop.md)
 
 ## Context
 

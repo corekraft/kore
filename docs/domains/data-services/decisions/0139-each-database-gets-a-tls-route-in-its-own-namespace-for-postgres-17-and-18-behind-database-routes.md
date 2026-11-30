@@ -7,7 +7,7 @@ last-verified: 2026-11-19
 
 # ADR 0139: Each database gets a TLS route in its own namespace for Postgres 17 and 18 behind database-routes
 
-Source: [GitHub issue #1223](https://github.com/corekraft/kore/issues/1223), under #1195 (databases by name) and #1191; refines [ADR 0137](0137-the-postgresql-composition-becomes-a-chart-that-takes-database-routes-behind-database-routes.md), which leaves the TLSRoute out of its decision, and uses the listener of [ADR 0136](../domains/name-serving/decisions/0136-the-shared-gateway-serves-database-routes-on-a-loopback-5432-passthrough-listener-behind-database-routes.md).
+Source: [GitHub issue #1223](https://github.com/corekraft/kore/issues/1223), under #1195 (databases by name) and #1191; refines [ADR 0137](0137-the-postgresql-composition-becomes-a-chart-that-takes-database-routes-behind-database-routes.md), which leaves the TLSRoute out of its decision, and uses the listener of [ADR 0136](../../name-serving/decisions/0136-the-shared-gateway-serves-database-routes-on-a-loopback-5432-passthrough-listener-behind-database-routes.md).
 
 ## Context
 

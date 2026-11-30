@@ -9,7 +9,7 @@ last-verified: 2026-11-20
 
 Source: [issue #1479](https://github.com/corekraft/kore/issues/1479), grilled against the owner interview record in [issue #1478](https://github.com/corekraft/kore/issues/1478) (decisions 7, 12 and the gap on delivering the platform itself).
 
-Refines: [ADR 0043](../../../decisions/0043-platform-configuration-through-argo-cd.md) and [ADR 0044](../../../decisions/0044-managed-platform-images-from-the-mirror.md).
+Refines: [ADR 0043](../../portal/decisions/0043-platform-configuration-through-argo-cd.md) and [ADR 0044](../../../decisions/0044-managed-platform-images-from-the-mirror.md).
 
 ## Context
 

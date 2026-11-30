@@ -45,7 +45,7 @@ still need working hosts.
 - **One owner per hostname.** A Gatekeeper constraint rejects any route whose
   host is outside the owning organization's zones or already owned by another
   service, starting in audit mode
-  ([ADR 0017](0017-gatekeeper-policy-families-audit-first.md)).
+  ([ADR 0017](../domains/policy/decisions/0017-gatekeeper-policy-families-audit-first.md)).
 - **The `Organization` API checks delegation** through a Crossplane function,
   as the PostgreSQL API composes today. ExternalDNS writes records inside
   delegated zones, and cert-manager issues certificates for them, including
