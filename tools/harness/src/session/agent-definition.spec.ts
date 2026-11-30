@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CliDeps, FileSystem } from "../runtime/index.js";
 import {
   parseDefinition,
@@ -7,8 +7,22 @@ import {
   resolveTier,
   undefinedRoleError,
 } from "./agent-definition.js";
+import { definitionPath, factoryRolesOn } from "./role-source.js";
 
 vi.mock("node:path");
+vi.mock("./role-source.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./role-source.js")>()),
+  definitionPath: vi.fn(),
+  factoryRolesOn: vi.fn(),
+}));
+
+beforeEach(() => {
+  // The flag is off and every role reads .claude/agents unless a test says otherwise.
+  vi.mocked(factoryRolesOn).mockResolvedValue(false);
+  vi.mocked(definitionPath).mockImplementation(
+    (role) => `.claude/agents/${role}.md`,
+  );
+});
 
 const WRITER = "/repo/.claude/agents/writer.md";
 const DEFINITION = [
@@ -87,8 +101,23 @@ describe("readTier reads a role's definition from the agents directory", () => {
       effort: "high",
       tools: ["Read", "Edit", "Bash"],
     });
-    expect(join).toHaveBeenCalledWith("/repo", ".claude/agents", "writer.md");
+    expect(join).toHaveBeenCalledWith("/repo", ".claude/agents/writer.md");
     expect(readFile).toHaveBeenCalledWith(WRITER);
+  });
+
+  it("reads the path the flag picks: the factory definition while factory-roles is on", async () => {
+    vi.mocked(join).mockImplementation((...parts) => parts.join("/"));
+    vi.mocked(factoryRolesOn).mockResolvedValue(true);
+    vi.mocked(definitionPath).mockReturnValue(
+      ".claude/factory/writer/agent.md",
+    );
+    const { deps, readFile } = depsReading(() => Promise.resolve(DEFINITION));
+    await readTier(deps, "writer");
+    expect(factoryRolesOn).toHaveBeenCalledWith(deps.fs, "/repo");
+    expect(definitionPath).toHaveBeenCalledWith("writer", true);
+    expect(readFile).toHaveBeenCalledWith(
+      "/repo/.claude/factory/writer/agent.md",
+    );
   });
 
   it.each(["../secrets", "Writer", "writer/x", "writer.md", ""])(
@@ -148,6 +177,17 @@ describe("resolveTier picks the model and effort to launch at", () => {
     });
   });
 
+  it("names the factory definition as the file to fix while it is the one read", async () => {
+    vi.mocked(definitionPath).mockReturnValue(
+      ".claude/factory/griller/agent.md",
+    );
+    const { deps } = depsReading(missing);
+    expect(await resolveTier(deps, "griller", {})).toEqual({
+      error:
+        "Missing --model, and .claude/factory/griller/agent.md does not declare it. Pass --model or add `model:` to that definition's frontmatter.",
+    });
+  });
+
   it("names the missing effort when only the model is declared", async () => {
     const { deps } = depsReading(() =>
       Promise.resolve("---\nmodel: claude-opus-5-5\n---"),
@@ -172,6 +212,28 @@ describe("undefinedRoleError refuses a role with no agent definition", () => {
   it("accepts a role that has a definition", async () => {
     const { deps } = depsReading(missing, files);
     expect(await undefinedRoleError(deps, "reader")).toBeUndefined();
+  });
+
+  it("refuses a factory role while factory-roles is off, naming the flag that starts it", async () => {
+    const { deps } = depsReading(missing, files);
+    expect(await undefinedRoleError(deps, "griller")).toBe(
+      "Role griller is a factory role, defined under .claude/factory and started only while the factory-roles flag is on in the local overlay, so no session starts. The defined roles are judge, reader, writer.",
+    );
+  });
+
+  it("accepts every factory role while factory-roles is on, though .claude/agents lacks it", async () => {
+    vi.mocked(factoryRolesOn).mockResolvedValue(true);
+    const { deps } = depsReading(missing, files);
+    expect(await undefinedRoleError(deps, "griller")).toBeUndefined();
+    expect(await undefinedRoleError(deps, "release-gate")).toBeUndefined();
+  });
+
+  it("names the factory roles among the defined roles while factory-roles is on", async () => {
+    vi.mocked(factoryRolesOn).mockResolvedValue(true);
+    const { deps } = depsReading(missing, files);
+    expect(await undefinedRoleError(deps, "verifier")).toBe(
+      "Role verifier has no agent definition, so no session starts. The defined roles are advisor, answerer, evidence-freshness, goal-check, griller, judge, orchestrator, principles-review, reader, release-gate, ticket-review, writer; brief a verifier or fixer as a reader or a writer.",
+    );
   });
 
   it("reads the agents directory under the repository root", async () => {

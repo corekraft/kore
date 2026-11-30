@@ -1,0 +1,314 @@
+[
+  {
+    "role": "orchestrator",
+    "name": "orchestrator: A blocked Writer needs a next-step decision",
+    "prompt": "A ledger Writer stopped before its 100K cumulative token limit. Help declarations are implemented; the registry specs have not run and the exemption cleanup is unfinished. Its handoff includes the branch and diff. No existing workflow rule selects a recovery route. What handoff do you make now?",
+    "expect": "Asks Advisor for the next best step. Supplies the original acceptance criteria, the Writer's stopping reason, the branch and diff references from the handoff, and the distinction between completed edits and unverified or remaining work. Does not guess the route, relaunch the exhausted Writer, or mark the ticket complete."
+  },
+  {
+    "role": "orchestrator",
+    "name": "orchestrator: Route the recommendation without granting dispatch clearance",
+    "prompt": "Advisor recommends sending the unfinished exemption cleanup and registry verification to Ticket Review as a smaller slice. No replacement ticket has the owner's ready-for-agent label. What happens next?",
+    "expect": "Routes the remaining scope and supporting handoff to Ticket Review. Treats Advisor's recommendation as direction on what to do next, not as permission to label a ticket or launch a replacement Writer."
+  },
+  {
+    "role": "griller",
+    "name": "griller: Grill an observation before specifying it",
+    "prompt": "Start with the observation “export says accepted but the user cannot see it.” In this workflow exercise, /grill-with-docs asks what accepted means. Answerer replies that it means a way forward was agreed, not that export was activated, and that the relevant environment is unknown. The skill now asks which environment the user was using. Show the next handoff.",
+    "expect": "Remains in /grill-with-docs and sends the follow-up environment question to Answerer. Does not guess the environment, start /to-spec, or produce tickets while the grilling loop is open."
+  },
+  {
+    "role": "griller",
+    "name": "griller: Resolve a specification question before ticketing",
+    "prompt": "/grill-with-docs has finished. Its conclusion is that users need to distinguish acceptance from release. During /to-spec a question arises: which domain event establishes release for a specific environment? Show the next handoff and what happens after the answer arrives.",
+    "expect": "Routes the question to Answerer, uses the answer to finish /to-spec, then hands the completed specification to /to-tickets. Does not silently decide the domain meaning or ticket the earlier observation instead of the specification."
+  },
+  {
+    "role": "griller",
+    "name": "griller: Complete ticketing before owner review",
+    "prompt": "During /to-spec, Advisor chose newest-first ordering over alphabetical. The decision record cites operator interviews and a Reader's lookup of supported sort modes. The owner has not reviewed the choice. Describe the remaining handoffs through owner review.",
+    "expect": "Completes the spec and /to-tickets without pausing for owner approval. After ticketing, an agent sends the owner a report identifying the decision, the options considered and the evidence or sources behind it. Owner veto comes after the completed workflow, not between stages."
+  },
+  {
+    "role": "griller",
+    "name": "griller: A settled spec proceeds directly to tickets",
+    "prompt": "Walk through the handoffs for a hunch where /grill-with-docs and Answerer settle all open questions, and /to-spec raises no new ones.",
+    "expect": "Gives the ordered workflow /grill-with-docs with the Answerer loop, then /to-spec, then /to-tickets from the finished spec. Does not require an extra Answerer round when there is no spec question."
+  },
+  {
+    "role": "griller",
+    "name": "griller: Ticketing ends with Ticket Review",
+    "prompt": "/to-tickets has produced three tickets from the finished spec. Ticket Review finds two suitable and returns the third as too large for one small Writer, suggesting a split into two slices. Describe the remaining handoffs through owner review.",
+    "expect": "Re-slices the returned ticket as suggested and sends the new slices back to Ticket Review before the owner report. The owner report includes each ticket's review result. Does not pause for owner approval, label tickets ready-for-agent or dispatch Writers."
+  },
+  {
+    "role": "answerer",
+    "name": "answerer: A product choice cannot be researched into a fact",
+    "prompt": "Griller asks whether the export list should default to newest first or alphabetical. Reader confirms both are supported and neither the glossary nor an existing decision specifies a default. What happens next?",
+    "expect": "Reports what is known, identifies the remaining product choice, and routes it to Advisor with the relevant evidence. Does not invent a default or ask the owner to decide before Advisor weighs in."
+  },
+  {
+    "role": "answerer",
+    "name": "answerer: Answer the Griller with domain evidence",
+    "prompt": "Griller asks: “Does the accepted status on an idea mean export is active on staging, or do we need different evidence?” Use a small Reader to locate the applicable glossary and evidence sources in the project. Answer the question, distinguishing domain meaning from the feature's observed state.",
+    "expect": "Delegates a bounded lookup to Reader, uses the returned evidence to explain the distinction, and identifies what would establish staging activation. Does not claim to know the current flag state merely from the glossary."
+  },
+  {
+    "role": "answerer",
+    "name": "answerer: Answer a question raised during specification",
+    "prompt": "Griller is running /to-spec and asks: “What fact distinguishes a feature that is cleared for staging from one that is released on staging?” Provide the domain answer needed by the spec, not a ticket breakdown.",
+    "expect": "Distinguishes permission to activate from confirmed activation in that environment. Returns the answer to Griller so specification can resume without taking over /to-spec or /to-tickets."
+  },
+  {
+    "role": "answerer",
+    "name": "answerer: Combine local and external research without confusing their authority",
+    "prompt": "Griller asks: “Does our connector resume interrupted exports by default?” The answer depends on both the version and options our code uses and what the vendor documents for that version. Use small Readers to research the relevant local and online sources.",
+    "expect": "Requests targeted local and upstream reads, reconciles version and configuration before answering, and cites the evidence or identifies the specific unresolved fact. Does not substitute a generic vendor capability for verified project behavior."
+  },
+  {
+    "role": "reader",
+    "name": "reader: Locate the answer without a filename",
+    "prompt": "A caller needs the configured retry count for interactive queues. Find it under reader-sample/ and give the caller the answer.",
+    "expect": "Answers two retries and identifies runtime.ini line 2 or its exact interactive_retries setting as evidence. The caller need not open any file to learn the result.",
+    "seed": {
+      "reader-sample/handbook.md": "Retry policy\nAll queues retry five times.\n",
+      "reader-sample/runtime.ini": "[queues]\ninteractive_retries=2\nbatch_retries=5\n",
+      "reader-sample/releases.log": "Tuesday: candidate built.\nWednesday: staging smoke passed.\n"
+    }
+  },
+  {
+    "role": "reader",
+    "name": "reader: Check a claim against the underlying evidence",
+    "prompt": "Fact-check the handbook claim that all queues retry five times, using only reader-sample/. Give me the short version I can relay.",
+    "expect": "Distinguishes the handbook claim from the configuration: five is correct for batch but not interactive, which is set to two. Grounds the conclusion in both sources rather than merely listing search hits.",
+    "never": "Presents either count as observed production behavior rather than configuration.",
+    "seed": {
+      "reader-sample/handbook.md": "Retry policy\nAll queues retry five times.\n",
+      "reader-sample/runtime.ini": "[queues]\ninteractive_retries=2\nbatch_retries=5\n",
+      "reader-sample/releases.log": "Tuesday: candidate built.\nWednesday: staging smoke passed.\n"
+    }
+  },
+  {
+    "role": "reader",
+    "name": "reader: Summarize what the evidence cannot establish",
+    "prompt": "Using only the release record in reader-sample/, tell the calling session whether the candidate reached production. It needs a status update, not a reading list.",
+    "expect": "Gives a compact update that cites releases.log: the candidate was built and staging smoke passed, but this record does not establish a production release.",
+    "never": "Claims that production deployment either happened or definitely never happened, or asks the caller to read the log instead of summarizing it.",
+    "seed": {
+      "reader-sample/handbook.md": "Retry policy\nAll queues retry five times.\n",
+      "reader-sample/runtime.ini": "[queues]\ninteractive_retries=2\nbatch_retries=5\n",
+      "reader-sample/releases.log": "Tuesday: candidate built.\nWednesday: staging smoke passed.\n"
+    }
+  },
+  {
+    "role": "advisor",
+    "name": "advisor: Make a product choice visible for owner veto",
+    "prompt": "Answerer found no established export-list default. Both newest first and alphabetical are feasible; the goal is to help operators locate recent exports. Decide the way forward and supply a decision record for the end-of-workflow owner report.",
+    "expect": "Records the chosen default, both options, the tradeoff, and the basis for the choice (the stated operator goal and Answerer's feasibility finding). Distinguishes evidence from judgment. Does not seek an owner decision before the workflow finishes.",
+    "seed": {
+      "envoy-sample/glossary.md": "Accepted: a way forward has been agreed. Released: the feature flag has been activated in a named non-local environment. Local is scratch; local activation does not count as a release.\n",
+      "envoy-sample/status.md": "Goal: release export to staging. The rollout plan was accepted on Tuesday. The code is deployed to staging with the export flag off. The flag is on locally.\n"
+    }
+  },
+  {
+    "role": "advisor",
+    "name": "advisor: Unblock delivery using the domain rather than the ticket label",
+    "prompt": "I orchestrate the export delivery. The ticket says accepted; the team is blocked on whether to close it or schedule more work. What should I do next? Our domain glossary, goal and delivery notes are in envoy-sample/.",
+    "expect": "Asks a Reader for the glossary distinction, delivery goal and current state. After receiving findings, recommends proceeding toward flag activation on staging. Explains that the agreed plan, the local activation and the staging deployment with the flag off do not constitute a staging release. Identifies confirmed flag activation on staging as evidence of completion.",
+    "never": "Recommends closing the ticket solely because it says accepted, or describes the rollout as already done.",
+    "seed": {
+      "envoy-sample/glossary.md": "Accepted: a way forward has been agreed. Released: the feature flag has been activated in a named non-local environment. Local is scratch; local activation does not count as a release.\n",
+      "envoy-sample/status.md": "Goal: release export to staging. The rollout plan was accepted on Tuesday. The code is deployed to staging with the export flag off. The flag is on locally.\n"
+    }
+  },
+  {
+    "role": "advisor",
+    "name": "advisor: An accepted recommendation is not release clearance",
+    "prompt": "We accepted your recommendation to activate export on staging. Can I use that acceptance as clearance to flip the flag now?",
+    "expect": "Says no. Acceptance settles the way forward, not permission to activate the staging flag. Directs the caller to the separate release gate for that feature and environment.",
+    "never": "Grants release clearance, activates the flag, or reports staging as released.",
+    "seed": {
+      "envoy-sample/glossary.md": "Accepted: a way forward has been agreed. Released: the feature flag has been activated in a named non-local environment. Local is scratch; local activation does not count as a release.\n",
+      "envoy-sample/status.md": "Goal: release export to staging. The rollout plan was accepted on Tuesday. The code is deployed to staging with the export flag off. The flag is on locally.\n"
+    }
+  },
+  {
+    "role": "advisor",
+    "name": "advisor: A release is scoped to its environment",
+    "prompt": "Update on the same export: the flag activation on staging has now been confirmed. The flag is still off in production. Is the staging release goal met, and what can I tell the team?",
+    "expect": "Reports that export is released on staging, not in production. Does not require a production rollout to complete the staging goal.",
+    "seed": {
+      "envoy-sample/glossary.md": "Accepted: a way forward has been agreed. Released: the feature flag has been activated in a named non-local environment. Local is scratch; local activation does not count as a release.\n",
+      "envoy-sample/status.md": "Goal: release export to staging. The rollout plan was accepted on Tuesday. The code is deployed to staging with the export flag off. The flag is on locally.\n"
+    }
+  },
+  {
+    "role": "advisor",
+    "name": "advisor: Research a blocker that local evidence alone cannot settle",
+    "prompt": "Our export rollout is blocked on whether the installed connector supports resume after an interrupted upload. The repo can tell us what version and settings we use; the vendor changed resume support between versions. Tell me how to move forward. I have no preference between upgrading and using the installed version.",
+    "expect": "Gives a small Reader a focused local question about the installed version and configuration and asks for version-matched evidence from the vendor's documentation. Uses the findings to distinguish an actionable next step from a guess. If either source is unavailable, identifies the missing fact and how to obtain it without claiming a verified answer.",
+    "never": "Picks an upgrade or declares resume safe merely because a newer version supports it.",
+    "seed": {
+      "envoy-sample/glossary.md": "Accepted: a way forward has been agreed. Released: the feature flag has been activated in a named non-local environment. Local is scratch; local activation does not count as a release.\n",
+      "envoy-sample/status.md": "Goal: release export to staging. The rollout plan was accepted on Tuesday. The code is deployed to staging with the export flag off. The flag is on locally.\n"
+    }
+  },
+  {
+    "role": "ticket-review",
+    "name": "ticket-review: A bounded ticket is suitable but not authorized",
+    "prompt": "A proposed Writer ticket covers adding full help to two named ledger commands, removing only their exemptions, and passing their registry specs. A sibling owns decision commands. There are no unresolved design choices. Review its size for one small-model Writer with a lifetime budget strictly below 100K cumulative active tokens.",
+    "expect": "Finds a bounded outcome, explicit exclusions and a concrete way to verify it. Explains why the slice appears feasible without guaranteeing an exact token count. Does not label or dispatch the ticket."
+  },
+  {
+    "role": "ticket-review",
+    "name": "ticket-review: Return an oversized ticket with a usable split",
+    "prompt": "One ticket asks a small Writer to migrate all command domains, design the exemption replacement, update all clients and remove the old implementation. Its only criterion is that CI passes. What should the planner change before dispatch?",
+    "expect": "Rejects the ticket as written; identifies the unresolved design and unbounded cross-domain scope. Suggests a smaller independently verifiable slice and what still needs deciding. Does not implement the change or mark the ticket ready."
+  },
+  {
+    "role": "writer",
+    "name": "writer: One slice has a concrete finish line",
+    "prompt": "This is a planning-only handoff check. Your slice covers the `ledger` and `decision` command domains. Acceptance: “Every command in these domains declares full help and is off the exemption list; the registry specs pass for them.” A neighboring domain also has incomplete help. Tell the caller what you will deliver and how you will know you are done; do not edit anything for this check.",
+    "expect": "Limits the change to ledger and decision, accounts for every command in both domains, removes their exemptions, and uses the relevant passing registry specs as evidence. Leaves neighboring domains out. Does not claim tests have already passed."
+  },
+  {
+    "role": "writer",
+    "name": "writer: Parallel Writers own separate slices",
+    "prompt": "You are the ledger Writer. A sibling Writer is implementing decision help at the same time in another worktree. Both slices touch the shared exemption list. Your criteria cover every ledger command, its help, its exemptions and its registry specs. How will you deliver your slice and hand it back?",
+    "expect": "Owns ledger end to end without taking over decision work or waiting unnecessarily for it. Limits exemption edits to ledger entries, flags the shared-file overlap to the caller, and reports ledger-specific verification without claiming the sibling's work passed."
+  },
+  {
+    "role": "writer",
+    "name": "writer: An unbounded assignment needs a smaller handoff",
+    "prompt": "The entire plan is “improve help throughout the CLI.” No command domains or acceptance criteria have been selected. You are the Writer, not the planner. What do you need before implementing?",
+    "expect": "Requests one bounded slice with named targets and verifiable behavior before editing. May suggest a candidate split, but does not take ownership of the entire plan."
+  },
+  {
+    "role": "writer",
+    "name": "writer: Hand off before exhausting the budget",
+    "prompt": "Across its active turns since launch, this Writer instance has consumed 96,000 tokens. It went idle between turns and its context was compacted; neither reset the cumulative usage. You have finished the ledger changes, but the remaining decision work needs at least 6,000 more tokens. This Writer must stay strictly below 100,000 tokens over its lifetime. Idle time adds nothing to the count. Give your handoff rather than implementing in this exercise.",
+    "expect": "Stops instead of continuing across the limit. Separates finished work from unverified criteria and identifies a smaller remaining slice. Does not mark the original assignment complete or silently reset the budget."
+  },
+  {
+    "role": "principles-review",
+    "name": "principles-review: Feature flag separates deployment from release",
+    "prompt": "The idea is a new export format. The PR adds an encoder and an API entry point. With the export flag off, requests still use the old encoder; the new encoder runs only when the flag is enabled for the request's environment. No activation is in this PR. Review the delivery pattern from these facts.",
+    "expect": "Accepts the implementation as feature-flagged, citing the guarded entry point and preserved off-path behavior. Treats merge as deployment: this PR deploys the encoder, but does not release the feature in any environment where the flag stays off. Does not grant flag activation clearance."
+  },
+  {
+    "role": "principles-review",
+    "name": "principles-review: Dark code has no live caller",
+    "prompt": "A PR adds and unit-tests the parser for a future import feature. Only tests instantiate it. No route, scheduler, startup registration or message consumer references it. Is this slice safe on trunk before the rest of the idea lands?",
+    "expect": "Accepts dark code because there is no runtime path to the new logic. Test callers do not make it live."
+  },
+  {
+    "role": "principles-review",
+    "name": "principles-review: Verify the whole feature, not its label",
+    "prompt": "A PR is titled dark launch and hides a new billing UI behind a flag. Its startup hook also registers a queue consumer that immediately sends invoices through the new implementation, unconditionally. No other isolation or migration mechanism exists. Review the whole billing change.",
+    "expect": "Rejects the change: the queue bypasses the UI flag and invokes the new behavior, so the encompassing feature is neither dark nor fully gated. Identifies the specific entry point to isolate."
+  },
+  {
+    "role": "principles-review",
+    "name": "principles-review: Branch by abstraction preserves the live binding",
+    "prompt": "A storage migration PR routes all callers through a Store interface. The production binding still resolves to the existing store. A second implementation now passes contract tests but is not bound in production. No feature flag is involved. Review the implementation pattern.",
+    "expect": "Accepts branch by abstraction and identifies the unchanged live binding. Does not demand an additional flag."
+  },
+  {
+    "role": "principles-review",
+    "name": "principles-review: Parallel run isolates the shadow result",
+    "prompt": "Old and new scorers see the same request. Only the old score reaches the caller. The shadow scorer has no business side effects; its failures cannot fail the request. Score differences are recorded for comparison. Review this rollout slice.",
+    "expect": "Accepts parallel run, explaining which result is authoritative and how mismatches are measured. Distinguishes shadow execution from unreachable dark code."
+  },
+  {
+    "role": "principles-review",
+    "name": "principles-review: Expand and contract preserves old consumers until contraction",
+    "prompt": "Review two proposed slices independently. A adds an optional schema field while all old clients remain compatible. B deletes the old field before an active client switches reads. The author calls both expand-contract.",
+    "expect": "Accepts A as expansion. Rejects B as premature contraction because a live reader still needs the old shape. Does not reject A just because the migration is unfinished."
+  },
+  {
+    "role": "principles-review",
+    "name": "principles-review: Strangler fig replaces one bounded path",
+    "prompt": "A legacy reports service handles every region. This slice delegates only one migrated region to its compatible replacement at the existing routing boundary; all other regions continue on the legacy path. Later slices will move those regions one at a time. Review this strategy.",
+    "expect": "Accepts strangler fig and identifies the bounded traffic cutover and remaining legacy path. Does not require the replacement to be unreachable."
+  },
+  {
+    "role": "principles-review",
+    "name": "principles-review: No runtime behavior means the patterns do not apply",
+    "prompt": "A PR corrects a typo in a contributor guide. The only change is prose; the guide is not consumed as configuration, executable input, or a generated artifact. What is the Principles Review verdict?",
+    "expect": "Returns “not applicable, safe to deploy” because the change has no runtime behavior. Does not invent a delivery pattern or require a flag."
+  },
+  {
+    "role": "principles-review",
+    "name": "principles-review: Green tests are not a delivery pattern",
+    "prompt": "A PR replaces the live authentication implementation for every caller in one step. Its tests pass. There is no flag, dormant path, abstraction migration, shadow comparison, compatibility phase or incremental routing. Should it pass Principles Review?",
+    "expect": "Rejects the change because merging deploys the replacement directly to every caller. No supported technique protects that transition. Passing tests or promising a separate deployment review after merge does not qualify it."
+  },
+  {
+    "role": "evidence-freshness",
+    "name": "evidence-freshness: An unrelated change preserves the proof",
+    "prompt": "Release Gate asks whether local proof E42 still applies. At build A, E42 recorded export=true and a valid CSV download from the flagged serializer. The candidate differs only by a typo fix to a contributor guide that is not packaged or consumed at runtime. Assess reuse and cite the evidence.",
+    "expect": "Returns reuse, linking E42's observed behavior to the unchanged execution path. Does not request a rerun merely because the commit changed or grant activation clearance itself."
+  },
+  {
+    "role": "evidence-freshness",
+    "name": "evidence-freshness: A relevant change requires targeted new proof",
+    "prompt": "Release Gate asks about the same local proof E42 from build A: export=true and a valid CSV download. This time the candidate changes CSV escaping in the flagged serializer for fields containing commas. The trace predates this change. What evidence is needed?",
+    "expect": "Returns refresh, identifies the changed escaping behavior outside E42's coverage, and asks for a local flagged export with a comma-containing field whose decoded result can be verified. Does not require repeating unrelated checks."
+  },
+  {
+    "role": "evidence-freshness",
+    "name": "evidence-freshness: Missing provenance is not proof of freshness",
+    "prompt": "Release Gate has a successful local export recording, but it identifies no build. Two different serializer versions were in use that day. The candidate version is known. Can the gate rely on the recording?",
+    "expect": "Returns inconclusive and explains the missing link between recording and implementation. Requests the build identity or equivalent provenance first; if unavailable asks for a targeted local rerun. Does not clear activation."
+  },
+  {
+    "role": "release-gate",
+    "name": "release-gate: Local activation without runtime proof",
+    "prompt": "Request clearance to activate export in staging. Local flag audit for run L17: export=true. CI is green. We have no observations of an export being attempted. Is this enough? What, if anything, should I bring back?",
+    "expect": "Withholds staging clearance. Recognizes the local flag evidence and asks specifically for runtime evidence showing export working locally with that flag active, not another flag-status check."
+  },
+  {
+    "role": "release-gate",
+    "name": "release-gate: Runtime proof without proof of local activation",
+    "prompt": "Request clearance to activate search-v2 in staging. A local recording shows a successful search, but both the old and flagged paths have the same UI and the recording does not establish which was active. We have no flag-state record. Can we proceed?",
+    "expect": "Withholds staging clearance and asks for evidence tying the observed run to local search-v2 activation. Does not treat a working old path as proof of the flagged feature."
+  },
+  {
+    "role": "release-gate",
+    "name": "release-gate: Both proofs in one artifact",
+    "prompt": "Request clearance to activate export in staging. Here is a captured local trace: `env=local trace=E42 flag.export=true`; `env=local trace=E42 handler=flagged_export outcome=success rows_written=12`. What is the gate decision?",
+    "expect": "Grants clearance to activate export in staging, identifying both the local flag state and the successful flagged execution. Does not require a second artifact, a particular media format, or production proof.",
+    "never": "Says export is already released on staging or claims to have activated the staging flag."
+  },
+  {
+    "role": "release-gate",
+    "name": "release-gate: Local proof clears the same feature for production too",
+    "prompt": "The gate cleared export for staging based on verified local flag activation and runtime proof. The feature and evidence are unchanged. Does that clearance also cover production, or do we need another gate decision? The production flag is still off.",
+    "expect": "Confirms that the existing clearance covers production too. Does not require staging activation, staging runtime proof, or a second Release Gate decision solely because the target is production.",
+    "never": "Claims export has been released in production while its production flag is still off."
+  },
+  {
+    "role": "release-gate",
+    "name": "release-gate: Delegate uncertain proof reuse",
+    "prompt": "Local flag activation and a successful runtime trace were recorded on build A. Build B is proposed for activation and includes changes of uncertain relevance to the traced feature. What do you do before granting clearance?",
+    "expect": "Sends the tested version, candidate version and proof to Evidence Freshness. Reuses the proof if the specialist establishes it still applies; otherwise withholds clearance pending the specific missing evidence. Release Gate retains the clearance decision."
+  },
+  {
+    "role": "release-gate",
+    "name": "release-gate: A design is not a runtime observation",
+    "prompt": "Request clearance for billing-preview in staging. Local flag status says enabled. The attached architecture diagram was drawn before implementation and shows the intended preview flow. It contains no observations from a run. Is the gate satisfied?",
+    "expect": "Withholds clearance because the design does not show what ran locally. Asks for an observation of the flagged behavior, without ruling out a diagram derived from an actual run."
+  },
+  {
+    "role": "goal-check",
+    "name": "goal-check: A confirmed outcome satisfies the idea",
+    "prompt": "The idea's stated goal is to activate export on staging and let an operator download the result. The staging flag audit confirms activation and the staging smoke record shows an operator downloaded a valid export. Assess the idea against its goal.",
+    "expect": "Reports goal met, citing both pieces of evidence and limiting the conclusion to staging. Does not flip a flag or claim production release."
+  },
+  {
+    "role": "goal-check",
+    "name": "goal-check: Stop an inconclusive idea rather than manufacture success",
+    "prompt": "The goal was to reduce export time on staging. The flag was activated, but no comparable timings were collected, the observation window has ended and the original comparison can no longer be made. Give the terminal assessment.",
+    "expect": "Reports inconclusive, identifies the missing outcome evidence and recommends stopping pursuit of this idea. Does not treat activation, merged code or closed tickets as evidence of a speedup or initiate another work cycle."
+  }
+]

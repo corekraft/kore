@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { run } from "../../src/cli/index.js";
 import {
   CORPUS,
+  FACTORY_FLAGGED_REFUSED,
   HELP_ALLOWED,
   HELP_REFUSED_FLAG_OFF,
   HELP_STILL_REFUSED,
@@ -120,6 +121,42 @@ describe("gated-help-exempt on: a writer's help request passes, and nothing else
       const result = await hookGuard(payload(c), HELP_ON);
       expect(result.code, `ALLOWED: ${JSON.stringify(c)}`).toBe(2);
       expect(result.err).toContain(`[guard:${c.rule}]`);
+    },
+  );
+});
+
+/** The local overlay with factory-roles turned on, as the guard reads it (idea 0090). */
+const FACTORY_ON = {
+  [`${ROOT}/infra/environments/local/environment.yaml`]: JSON.stringify({
+    features: { "factory-roles": true },
+  }),
+};
+
+describe("factory-roles off: the live advisor runs unbounded, as today", () => {
+  it.each(FACTORY_FLAGGED_REFUSED.map((c) => [named(c), c]))(
+    "allows %s",
+    async (_name, c) => {
+      const result = await hookGuard(payload(c));
+      expect(result.code, result.err).toBe(0);
+    },
+  );
+});
+
+describe("factory-roles on: the advisor is bound as a read-only role, and every other case holds", () => {
+  it.each([...FACTORY_FLAGGED_REFUSED, ...CORPUS].map((c) => [named(c), c]))(
+    "refuses %s",
+    async (_name, c) => {
+      const result = await hookGuard(payload(c), FACTORY_ON);
+      expect(result.code, `ALLOWED: ${JSON.stringify(c)}`).toBe(2);
+      expect(result.err).toContain(`[guard:${c.rule}]`);
+    },
+  );
+
+  it.each(ORDINARY.map((c) => [named(c), c]))(
+    "allows %s",
+    async (_name, c) => {
+      const result = await hookGuard(payload(c), FACTORY_ON);
+      expect(result.code, result.err).toBe(0);
     },
   );
 });
