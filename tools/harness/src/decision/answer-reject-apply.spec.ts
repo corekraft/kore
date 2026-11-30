@@ -56,7 +56,8 @@ function runnerWith(...results: ReturnType<typeof ok>[]) {
   for (const result of results) {
     run.mockResolvedValueOnce(result);
   }
-  return { run, runner: { run } as Runner };
+  const runner: Runner = { run };
+  return { run, runner };
 }
 
 describe("applyAnswer rejects a decision: it notices and labels each direct dependent, then closes as not planned", () => {
