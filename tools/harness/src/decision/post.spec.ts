@@ -28,6 +28,9 @@ vi.mock("./markers.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./markers.js")>()),
   renderBrief: vi.fn(),
 }));
+vi.mock("./verdict-input.js");
+vi.mock("./verdict-once.js");
+vi.mock("./verdict-rerun.js");
 
 const ENV = {
   KORE_ROLE: "researcher",
@@ -309,5 +312,55 @@ describe("postBrief: a session that cannot be named files and records nothing", 
       ),
     );
     expect(file).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("postBrief with decision-research-first on: only a researcher session posts a brief", () => {
+  it.each(["challenger", "judge", "writer"])(
+    "refuses a brief from a %s session, naming its role and the researcher spawn, with nothing filed or recorded",
+    async (role) => {
+      vi.mocked(senderFrom).mockReturnValue({
+        command: "decision post brief",
+        session: { role, name: "decide-2251" },
+      });
+      const { ports, file, record } = portsFor({ ...ENV, KORE_ROLE: role });
+
+      await expect(
+        postBrief(ports, BODY, { researchFirst: true }),
+      ).rejects.toThrow(
+        new DecisionError(
+          `Only a researcher session posts a brief, and this session's role is ${role}. Post the brief from a researcher spawned with \`harness session spawn\`, then rerun.`,
+        ),
+      );
+      expect(file).not.toHaveBeenCalled();
+      expect(record).not.toHaveBeenCalled();
+    },
+  );
+
+  it("files a researcher's brief and records it", async () => {
+    const { ports, file, record } = portsFor();
+
+    await postBrief(ports, BODY, { researchFirst: true });
+
+    expect(file).toHaveBeenCalledTimes(1);
+    expect(record).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("postBrief with decision-research-first off: any role posts a brief, as on main", () => {
+  it("files a challenger's brief and records it when the flag is off", async () => {
+    vi.mocked(senderFrom).mockReturnValue({
+      command: "decision post brief",
+      session: { role: "challenger", name: "decide-2251" },
+    });
+    const { ports, file, record } = portsFor({
+      ...ENV,
+      KORE_ROLE: "challenger",
+    });
+
+    await postBrief(ports, BODY, { researchFirst: false });
+
+    expect(file).toHaveBeenCalledTimes(1);
+    expect(record).toHaveBeenCalledTimes(1);
   });
 });
