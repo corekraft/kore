@@ -18,6 +18,18 @@ describe("the decision answer help record", () => {
     expect(decisionAnswerHelp.purpose).toMatch(/posts nothing twice/);
   });
 
+  it("says an approve closes on the option a reading on the issue names, not always on the recommendation", () => {
+    expect(decisionAnswerHelp.purpose).toMatch(
+      /An approve closes the decision on its recommendation, or, when a reading on the issue names an option, on that option/,
+    );
+  });
+
+  it("says a reading that names no option, or one the brief does not have, is refused with exit 1, and closes nothing", () => {
+    expect(decisionAnswerHelp.purpose).toMatch(
+      /A reply that names an option the brief does not have is refused, and exits 1\. So is a reading that names no option, or an option the brief does not have, when an approve or a two-way free-text reply would close on it: nothing closes, and the refusal lists the brief's options\./,
+    );
+  });
+
   it("says a reject closes the decision as not planned, affected not unblocked, and sends the direct dependents to triage", () => {
     expect(decisionAnswerHelp.purpose).toMatch(
       /reject closes the decision as not planned/,
@@ -53,6 +65,12 @@ describe("the decision answer help record", () => {
       /approve, option or reject closes the open shape:decision issue, a reject as not planned/,
     );
   });
+
+  it("says in its effects that an approve after a reading closes on the option it names, and a refused reply or reading closes nothing", () => {
+    expect(decisionAnswerHelp.effects.detail).toMatch(
+      /An approve after a reading closes on the option the reading names, and a refused reply or reading closes nothing/,
+    );
+  });
 });
 
 describe("the decision answer help examples and exits", () => {
@@ -76,10 +94,24 @@ describe("the decision answer help examples and exits", () => {
     expect(json?.shows).toMatch(/the labels it would add and remove/);
   });
 
-  it("says a free-text or approve-all reply closes nothing, and on a paused decision lifts the pause as well as being not handled yet", () => {
+  it("says an approve-all reply, or free text with no reading after it, closes nothing, and on a paused decision lifts the pause as well as being not handled yet", () => {
     expect(decisionAnswerHelp.purpose).toMatch(
-      /Any other reply \(free text, approve all\) closes nothing: it is reported as not handled yet, and on a paused decision it also lifts the pause/,
+      /Any other reply \(approve all, or free text with no reading after it\) closes nothing: it is reported as not handled yet, and on a paused decision it also lifts the pause/,
     );
+  });
+
+  it("says free text closes nothing by itself: a reading after it closes a two-way decision, and a one-way one waits for an untagged approve after that reading", () => {
+    expect(decisionAnswerHelp.purpose).toMatch(
+      /Free text closes nothing by itself: a reading a session posts after it \(decision post reading\) closes a two-way decision on the option it names with read as option <X>, and a one-way decision closes only once an untagged approve follows that reading/,
+    );
+  });
+
+  it("says exit 1 covers a reading that names no option or one the brief lacks, and that a refusal closes nothing", () => {
+    const one = decisionAnswerHelp.exits.find((exit) => exit.code === 1);
+    expect(one?.meaning).toMatch(
+      /a reading that names no option or one the brief does not have/,
+    );
+    expect(one?.meaning).toMatch(/a refusal closes nothing/);
   });
 
   it("lists exits 0 and 1, each code once, with a meaning", () => {
@@ -103,5 +135,42 @@ describe("the decision answer help examples and exits", () => {
       "decision post",
       "decision two-way-digest",
     ]);
+  });
+});
+
+describe("the decision answer help's reading and overlay rules (#2259)", () => {
+  it("says a reading on a paused one-way decision waits for an approve and still lifts the pause, since the owner's reply is not a question", () => {
+    expect(decisionAnswerHelp.purpose).toMatch(
+      /on a paused one-way decision that reading also lifts the pause, since the owner's reply is not a question/,
+    );
+  });
+
+  it("says which decisions are two-way is read from the local overlay's decision-two-way-check flag, off by default, so every decision is one-way", () => {
+    expect(decisionAnswerHelp.purpose).toMatch(
+      /read from the local overlay's decision-two-way-check flag: with it off, the default, every decision is one-way/,
+    );
+  });
+
+  it("says a malformed local overlay's decision-two-way-check flag is among its exit 1 refusals", () => {
+    const one = decisionAnswerHelp.exits.find((exit) => exit.code === 1);
+    expect(one?.meaning).toMatch(/decision-two-way-check flag is malformed/);
+  });
+
+  it("says in its effects that it reads the local overlay's decision-two-way-check flag, and no ledger", () => {
+    expect(decisionAnswerHelp.effects.detail).toMatch(
+      /reads the local overlay's decision-two-way-check flag, the repository's name/,
+    );
+  });
+
+  it("says the reading rules act only with decision-two-way-check on, and that with it off an approve closes on the recommendation and free text is not handled yet, as on main", () => {
+    expect(decisionAnswerHelp.purpose).toMatch(
+      /The reading rules act only with decision-two-way-check on: with it off, the default, an approve closes on the recommendation and free text with a reading is not handled yet, as on main\./,
+    );
+  });
+
+  it("says in its effects that with decision-two-way-check off a reading changes nothing, as on main", () => {
+    expect(decisionAnswerHelp.effects.detail).toMatch(
+      /with decision-two-way-check off a reading changes nothing, as on main/,
+    );
   });
 });

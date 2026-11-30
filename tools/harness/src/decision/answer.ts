@@ -6,7 +6,6 @@
 // applyAnswer, in answer-apply.ts, performs that action through the injected runner. An answer already on the
 // issue is never posted twice: a rerun only closes the issue, when it is still open and no owner reply is
 // newer than the answer, and a reject's notices are added only where they are missing.
-import type { IssueInput } from "../plan/index.js";
 import { classifyDecisionReply, type DecisionReply } from "../ledger/index.js";
 import { unblockInputOf, unblockOf } from "../queue/index.js";
 import { readSender, signedBody } from "../sender/index.js";
@@ -25,6 +24,12 @@ import {
   type RejectRefusal,
 } from "./answer-reject.js";
 import type { DecisionBrief } from "./brief.js";
+import {
+  labelOf,
+  namedOptionOf,
+  readingOf,
+  type LatestReply,
+} from "./answer-reading.js";
 
 export { ANSWER_COMMAND } from "./answer-command.js";
 
@@ -34,6 +39,9 @@ export interface AnswerComment {
   readonly at: string;
 }
 
+/** The issues graph the unblock counter reads, as the queue declares its input. */
+type GraphIssues = Parameters<typeof unblockInputOf>[0];
+
 export interface AnswerInput {
   readonly issue: number;
   readonly state: "open" | "closed";
@@ -41,8 +49,19 @@ export interface AnswerInput {
   readonly brief: DecisionBrief | undefined;
   /** The issue's comments: owner replies, the sessions' posts, and any answer already posted. */
   readonly comments: readonly AnswerComment[];
+  /**
+   * Whether the decision routes two-way (#2259), as decisionRoute gives it with the two-way check flag. A two-way
+   * decision closes on its reading at once; a one-way one waits for an untagged approve after the reading. Undefined
+   * reads as one-way.
+   */
+  readonly twoWay?: boolean;
+  /**
+   * Whether the reading rules act (#2259): decision-two-way-check is on. Off, which is main's answer, a reading is
+   * ignored: an approve closes on the recommendation and free text is not handled yet. Undefined reads as off.
+   */
+  readonly readingRules?: boolean;
   /** The issues graph read, which the unblock counter walks to find each dependent and ready issue. */
-  readonly graph: readonly IssueInput[];
+  readonly graph: GraphIssues;
   /** The spawn environment the sender line is read from. */
   readonly env: Readonly<Record<string, string | undefined>>;
 }
@@ -102,12 +121,6 @@ const refused = (reason: string): AnswerAction => ({
   outcome: "refused",
   reason,
 });
-
-/** The option letter: the text before the option's colon, or the whole option when it has none. */
-function labelOf(option: string): string {
-  const colon = option.indexOf(":");
-  return (colon === -1 ? option : option.slice(0, colon)).trim();
-}
 
 /** The issue numbers in ascending order, written as #n. */
 function refs(numbers: readonly number[]): string {
@@ -252,27 +265,79 @@ type OtherReply = Exclude<
   { readonly kind: "approve" | "option" | "reject" }
 >;
 
+/** The sentence a reply that closes nothing adds when it lifts a paused decision's pause. */
+const PAUSE_LIFTED = "Its pause is lifted: decision:paused is removed.";
+
 /** The action for a reply other than approve, option or reject (#2258): a hold, a question, or any other reply. */
 function otherReplyOf(
   input: AnswerInput,
+  brief: DecisionBrief,
   reply: OtherReply,
-  at: number,
+  latest: LatestReply,
 ): AnswerAction {
   if (reply.kind === "hold") {
-    return holdOf(input, at);
+    return holdOf(input, latest.at);
+  }
+  if (reply.kind === "free-text") {
+    const action = readingActionOf(input, brief, latest, "free-text");
+    if (action !== undefined) {
+      if (action.outcome !== "none") {
+        return action;
+      }
+      // A one-way reading waits (#2259): nothing closes, but the reply lifts a pause.
+      const lift = liftOf(input, `${action.reason}. ${PAUSE_LIFTED}`);
+      return lift === undefined ? action : { ...lift, note: action.reason };
+    }
   }
   if (reply.kind === "question") {
     return questionOf(input);
   }
   const message = `Not handled yet: the owner's ${REPLY_LABELS[reply.kind]} reply on #${input.issue} closes nothing; only approve and option <X> close a decision.`;
-  const lift = liftOf(
-    input,
-    `${message} Its pause is lifted: decision:paused is removed.`,
-  );
-  if (lift === undefined) {
-    return { outcome: "not-handled", issue: input.issue, message };
+  const lift = liftOf(input, `${message} ${PAUSE_LIFTED}`);
+  return lift === undefined
+    ? { outcome: "not-handled", issue: input.issue, message }
+    : { ...lift, note: message };
+}
+
+/**
+ * The action for a reading (#2259). A one-way decision's free-text reading does nothing until an untagged approve
+ * follows it, and a two-way decision closes at once. An approve after a reading closes on the option the reading
+ * names, not on the recommendation. A reading that names no option of the brief is refused, naming the options.
+ */
+function readingActionOf(
+  input: AnswerInput,
+  brief: DecisionBrief,
+  latest: LatestReply,
+  by: "free-text" | "approve",
+): AnswerAction | undefined {
+  const reading = readingOf(input.issue, input.comments, latest);
+  if (input.readingRules !== true || reading === undefined) {
+    return undefined;
   }
-  return { ...lift, note: message };
+  if (by === "free-text" && input.twoWay !== true) {
+    return none(
+      `#${input.issue} is one-way, so its reading waits for an untagged approve that follows it`,
+    );
+  }
+  const letters = brief.options.map(labelOf).join(", ");
+  const named = namedOptionOf(reading.body);
+  if (named === undefined) {
+    return refused(
+      `The reading on #${input.issue} names no option, so nothing closes on it: post a reading that says read as option <X> with one of the options (${letters}), then rerun.`,
+    );
+  }
+  const found = brief.options.find(
+    (option) => labelOf(option).toLowerCase() === named.toLowerCase(),
+  );
+  if (found === undefined) {
+    return refused(
+      `The reading on #${input.issue} reads option ${named}, which is not one of #${input.issue}'s options (${letters}): post a reading that reads one of them, then rerun.`,
+    );
+  }
+  return closeWith(
+    input,
+    `Answered: the reading on #${input.issue} reads option ${labelOf(found)}, so the decision closes on ${found}.`,
+  );
 }
 
 /**
@@ -305,9 +370,12 @@ export function decideAnswer(input: AnswerInput): AnswerAction {
     return rejectOf(input, brief, false);
   }
   if (reply.kind === "approve") {
-    return closeWith(
-      input,
-      `Answered: approve, so the decision closes on its recommendation, ${brief.recommendation}.`,
+    return (
+      readingActionOf(input, brief, latest, "approve") ??
+      closeWith(
+        input,
+        `Answered: approve, so the decision closes on its recommendation, ${brief.recommendation}.`,
+      )
     );
   }
   if (reply.kind === "option") {
@@ -326,5 +394,5 @@ export function decideAnswer(input: AnswerInput): AnswerAction {
       `Answered: option ${labelOf(found)}, so the decision closes on ${found}.`,
     );
   }
-  return otherReplyOf(input, reply, latest.at);
+  return otherReplyOf(input, brief, reply, latest);
 }

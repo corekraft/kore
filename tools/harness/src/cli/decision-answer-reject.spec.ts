@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { applyAnswer, decideAnswer } from "../decision/index.js";
+import { applyAnswer } from "../decision/index.js";
+import { decideOne } from "./decision-answer-decide.js";
 import { lineOf } from "./decision-answer-lines.js";
 import {
   URL,
@@ -20,6 +21,9 @@ vi.mock("../plan/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../plan/index.js")>()),
   readGraphIssues: vi.fn(),
 }));
+vi.mock("./decision-answer-decide.js", () => ({
+  decideOne: vi.fn(),
+}));
 vi.mock("./decision-answer-lines.js", () => ({
   lineOf: vi.fn(),
 }));
@@ -28,13 +32,16 @@ const LINE = "the line lineOf prints for the report";
 
 beforeEach(() => {
   setUpDecisions();
+  vi.mocked(decideOne).mockResolvedValue({
+    value: { outcome: "none", reason: "no owner reply" },
+  });
   vi.mocked(lineOf).mockReturnValue(LINE);
 });
 
 describe("decision answer on a reject", () => {
   it("closes a rejected decision through applyAnswer, and reports it closed as not planned with its direct dependent sent to triage", async () => {
     const rejected = reject(12);
-    vi.mocked(decideAnswer).mockReturnValue(rejected);
+    vi.mocked(decideOne).mockResolvedValue({ value: rejected });
     vi.mocked(applyAnswer).mockResolvedValue({ ok: true, commentUrl: URL });
     const { ctx, out } = harness();
 
@@ -62,7 +69,9 @@ describe("decision answer on a reject", () => {
   });
 
   it("a reject whose answer is already on the issue closes with no new decision comment", async () => {
-    vi.mocked(decideAnswer).mockReturnValue(reject(12, { comment: undefined }));
+    vi.mocked(decideOne).mockResolvedValue({
+      value: reject(12, { comment: undefined }),
+    });
     vi.mocked(applyAnswer).mockResolvedValue({
       ok: true,
       commentUrl: undefined,
@@ -90,7 +99,7 @@ describe("decision answer on a reject", () => {
 
 describe("decision answer reports a reject in each output form", () => {
   it("reports the rejected close in --json as not planned, with the affected dependents and those sent to triage", async () => {
-    vi.mocked(decideAnswer).mockReturnValue(reject(12));
+    vi.mocked(decideOne).mockResolvedValue({ value: reject(12) });
     vi.mocked(applyAnswer).mockResolvedValue({ ok: true, commentUrl: URL });
     const { ctx, out } = harness({}, true);
 
@@ -120,7 +129,7 @@ describe("decision answer reports a reject in each output form", () => {
 
   it("a dry run of a reject reports it would close as not planned, and posts and closes nothing", async () => {
     const rejected = reject(12);
-    vi.mocked(decideAnswer).mockReturnValue(rejected);
+    vi.mocked(decideOne).mockResolvedValue({ value: rejected });
     const { ctx, runner, out } = harness({ "dry-run": true });
 
     expect(await run()?.run(ctx)).toBe(0);
@@ -146,7 +155,7 @@ describe("decision answer reports a reject in each output form", () => {
 describe("decision answer on an approve", () => {
   it("an approve still closes as completed, with no triage, so the approve close is reported as completed", async () => {
     const approved = close(12);
-    vi.mocked(decideAnswer).mockReturnValue(approved);
+    vi.mocked(decideOne).mockResolvedValue({ value: approved });
     vi.mocked(applyAnswer).mockResolvedValue({ ok: true, commentUrl: URL });
     const { ctx, out } = harness();
 

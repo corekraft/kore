@@ -8,15 +8,14 @@
 import {
   applyAnswer,
   BRIEF_LABEL,
-  decideAnswer,
+  decisionTwoWayCheckOn,
   PAUSED_DECISION_LABEL,
-  parseBrief,
   READY_LABEL,
   TRIAGE_LABEL,
   type AnswerAction,
-  type AnswerComment,
   type AnswerLabels,
 } from "../decision/index.js";
+import { FlagError } from "../flag/index.js";
 import { ghJson } from "../ledger/index.js";
 import {
   GraphReadError,
@@ -24,6 +23,7 @@ import {
   type IssueInput,
 } from "../plan/index.js";
 import type { Command, CommandContext } from "../runtime/index.js";
+import { decideOne, type Result } from "./decision-answer-decide.js";
 import { decisionAnswerHelp } from "./decision-answer-help.js";
 import {
   lineOf,
@@ -33,17 +33,12 @@ import {
 
 const FAILED = 1;
 
-/** A value, or the message of the gh read or write that failed. */
-type Result<T> = { readonly value: T } | { readonly error: string };
-
 type Obj = Record<string, unknown>;
 const isObj = (value: unknown): value is Obj =>
   typeof value === "object" && value !== null;
 const obj = (value: unknown): Obj => (isObj(value) ? value : {});
 const text = (value: unknown): string =>
   typeof value === "string" ? value : "";
-const entries = (value: unknown): Obj[] =>
-  Array.isArray(value) ? value.map(obj) : [];
 
 /** Prints an expected failure as the command's message, plus a JSON object first under --json. */
 function fail({ json, deps }: CommandContext, message: string, code: number) {
@@ -93,56 +88,6 @@ function decisionsOf(graph: readonly IssueInput[]): IssueInput[] {
       (issue) => issue.state === "open" && issue.labels.includes(BRIEF_LABEL),
     )
     .sort((a, b) => a.number - b.number);
-}
-
-/** The comments on one decision, as decideAnswer reads them. */
-async function readComments(
-  context: CommandContext,
-  repo: string,
-  number: number,
-): Promise<Result<AnswerComment[]>> {
-  const issue = await ghJson(context.deps.runner, "issue view", [
-    "issue",
-    "view",
-    String(number),
-    "--repo",
-    repo,
-    "--json",
-    "comments",
-  ]);
-  if (typeof issue === "string") {
-    return { error: issue };
-  }
-  return {
-    value: entries(obj(issue)["comments"]).map((comment) => ({
-      body: text(comment["body"]),
-      at: text(comment["createdAt"]),
-    })),
-  };
-}
-
-/** What decideAnswer decides for one decision: its brief, its comments, and the graph it unblocks through. */
-async function decide(
-  context: CommandContext,
-  repo: string,
-  graph: readonly IssueInput[],
-  decision: IssueInput,
-): Promise<Result<AnswerAction>> {
-  const comments = await readComments(context, repo, decision.number);
-  if ("error" in comments) {
-    return comments;
-  }
-  const parsed = parseBrief(decision.body);
-  return {
-    value: decideAnswer({
-      issue: decision.number,
-      state: decision.state,
-      brief: "brief" in parsed ? parsed.brief : undefined,
-      comments: comments.value,
-      graph,
-      env: context.deps.env,
-    }),
-  };
 }
 
 /** Labels a hold or a question through applyAnswer, or reports the labels and comment it would write under --dry-run. */
@@ -247,11 +192,12 @@ async function answerAll(
   repo: string,
   graph: readonly IssueInput[],
   dryRun: boolean,
+  twoWayOn: boolean,
 ): Promise<Result<{ reports: Reported[]; skipped: number }>> {
   const reports: Reported[] = [];
   let skipped = 0;
   for (const decision of decisionsOf(graph)) {
-    const action = await decide(context, repo, graph, decision);
+    const action = await decideOne(context, repo, graph, decision, twoWayOn);
     if ("error" in action) {
       return action;
     }
@@ -314,7 +260,25 @@ const answer: Command = {
     if ("error" in graph) {
       return fail(context, graph.error, FAILED);
     }
-    const answered = await answerAll(context, repo.value, graph.value, dryRun);
+    let twoWayOn: boolean;
+    try {
+      twoWayOn = await decisionTwoWayCheckOn(
+        context.deps.fs,
+        await context.deps.root(),
+      );
+    } catch (error) {
+      if (error instanceof FlagError) {
+        return fail(context, error.message, FAILED);
+      }
+      throw error;
+    }
+    const answered = await answerAll(
+      context,
+      repo.value,
+      graph.value,
+      dryRun,
+      twoWayOn,
+    );
     if ("error" in answered) {
       return fail(context, answered.error, FAILED);
     }
