@@ -1,36 +1,22 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { parseBrief, type BriefResult } from "./brief.js";
-import { briefFixture } from "./brief-support.js";
 import { DecisionError } from "./decision.js";
-import { matchedBy } from "./matcher.js";
 import { parseWriterMarker, type Writer } from "./markers.js";
-import type { IssueComment } from "./verdict-ports.js";
-import { checkRoute } from "./two-way-check.js";
+import { resumeCommand, type IssueComment } from "./verdict-ports.js";
+import { checkVerdictRoute } from "./verdict-route.js";
 import {
   recordVerdictRoute,
   type PostedRoute,
   type RoutePorts,
-} from "./verdict-route.js";
+} from "./verdict-route-record.js";
 
-vi.mock("./brief.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./brief.js")>()),
-  parseBrief: vi.fn(),
-}));
-vi.mock("./matcher.js", () => ({
-  matchedBy: vi.fn(),
-}));
-vi.mock("./markers.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./markers.js")>()),
-  parseWriterMarker: vi.fn(),
-}));
-vi.mock("./two-way-check.js", () => ({
-  checkRoute: vi.fn(),
-}));
+vi.mock("./markers.js", () => ({ parseWriterMarker: vi.fn() }));
+vi.mock("./verdict-ports.js", () => ({ resumeCommand: vi.fn() }));
+vi.mock("./verdict-route.js", () => ({ checkVerdictRoute: vi.fn() }));
 
 // recordVerdictRoute runs after a verdict is posted (#2254): it reads the brief and the comments on the
 // brief issue from GitHub, checks the brief against its writer, and records decision.route-checked beside
-// the challenger's door, once per verdict. The brief parser, matcher, writer marker and route check are
-// mocked (ADR 0098).
+// the challenger's door, once per verdict. The writer marker, the verdict's route check and the resume
+// command are mocked, and the ports are fakes (ADR 0098).
 
 const ISSUE = 2241;
 const URL = "https://github.com/corekraft/kore/issues/2241#issuecomment-3";
@@ -44,12 +30,6 @@ const AUTHOR: Writer = {
   session: "decide-2241",
   model: "claude-sonnet-5-5",
 };
-const PARSED: BriefResult = {
-  brief: briefFixture({
-    question: "Which store holds the backups?",
-    recommendation: "A",
-  }),
-};
 const DIGEST = "b".repeat(64);
 const SESSION = "challenge-2241";
 const POSTED: PostedRoute = {
@@ -59,7 +39,7 @@ const POSTED: PostedRoute = {
   session: SESSION,
   digest: DIGEST,
 };
-const RERUN = "`harness decision post verdict --issue 2241`";
+const RERUN = "RESUME COMMAND";
 
 function portsFor() {
   const brief = vi.fn<RoutePorts["brief"]>(() => Promise.resolve(BRIEF));
@@ -77,9 +57,8 @@ function portsFor() {
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(parseWriterMarker).mockReturnValue(AUTHOR);
-  vi.mocked(parseBrief).mockReturnValue(PARSED);
-  vi.mocked(matchedBy).mockReturnValue(undefined);
-  vi.mocked(checkRoute).mockReturnValue({ route: "two-way", reasons: [] });
+  vi.mocked(checkVerdictRoute).mockReturnValue("two-way");
+  vi.mocked(resumeCommand).mockReturnValue(RERUN);
 });
 
 describe("recordVerdictRoute: what is read and checked", () => {
@@ -97,20 +76,19 @@ describe("recordVerdictRoute: what is read and checked", () => {
 
     await recordVerdictRoute(ports, POSTED);
 
-    expect(checkRoute).toHaveBeenCalledWith(
-      expect.objectContaining({
-        brief: PARSED,
-        issue: ISSUE,
-        author: "decide-2241",
-        verdicts: [COMMENT.body],
-      }),
-    );
+    expect(parseWriterMarker).toHaveBeenCalledWith(BRIEF);
+    expect(checkVerdictRoute).toHaveBeenCalledWith({
+      briefBody: BRIEF,
+      issue: ISSUE,
+      author: "decide-2241",
+      verdicts: [COMMENT.body],
+    });
   });
 });
 
 describe("recordVerdictRoute: what is recorded", () => {
   it("records decision.route-checked with the check's door beside the challenger's, under the verdict's session and digest", async () => {
-    vi.mocked(checkRoute).mockReturnValue({ route: "one-way", reasons: [] });
+    vi.mocked(checkVerdictRoute).mockReturnValue("one-way");
     const { ports, recordRoute } = portsFor();
 
     await recordVerdictRoute(ports, POSTED);
@@ -189,6 +167,7 @@ describe("recordVerdictRoute: refusals", () => {
         `The verdict was posted at ${URL}, but its route check was not recorded: the ledger is full. Rerun ${RERUN} with the same verdict on stdin: it posts nothing and records only the route.`,
       ),
     );
+    expect(resumeCommand).toHaveBeenCalledWith(ISSUE);
   });
 
   it("names the rerun command when the brief cannot be read after the post, and says the route is not recorded", async () => {
@@ -198,7 +177,7 @@ describe("recordVerdictRoute: refusals", () => {
     );
 
     await expect(recordVerdictRoute(ports, POSTED)).rejects.toThrow(
-      /The verdict was posted at .* but its route could not be checked, so decision\.route-checked was not recorded[\s\S]*then rerun `harness decision post verdict --issue 2241` with the same verdict on stdin[\s\S]*HTTP 500/,
+      /The verdict was posted at .* but its route could not be checked, so decision\.route-checked was not recorded[\s\S]*then rerun RESUME COMMAND with the same verdict on stdin[\s\S]*HTTP 500/,
     );
 
     expect(recordRoute).not.toHaveBeenCalled();

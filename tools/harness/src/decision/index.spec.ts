@@ -12,7 +12,8 @@ import * as inboxRender from "./inbox-render.js";
 import * as twoWayCheck from "./two-way-check.js";
 import * as defaultRule from "./default-rule.js";
 import * as twoWayFlag from "./two-way-flag.js";
-import * as verdictRoute from "./verdict-route.js";
+import * as twoWayRoute from "./two-way-route.js";
+import * as verdictRouteRecord from "./verdict-route-record.js";
 
 vi.mock("./decision.js", () => ({
   CATEGORY_NAME: /^x$/,
@@ -42,7 +43,8 @@ vi.mock("./post.js");
 vi.mock("./two-way-check.js");
 vi.mock("./two-way-digest-render.js");
 vi.mock("./two-way-flag.js");
-vi.mock("./verdict-route.js");
+vi.mock("./two-way-route.js");
+vi.mock("./verdict-route-record.js");
 
 describe("the decision barrel", () => {
   it("exposes the domain's public names, and no file's internals", () => {
@@ -97,9 +99,11 @@ describe("the decision barrel", () => {
     expect(barrel.renderInbox).toBe(inboxRender.renderInbox);
     expect(barrel.checkRoute).toBe(twoWayCheck.checkRoute);
     expect(barrel.decideDefault).toBe(defaultRule.decideDefault);
-    expect(barrel.decisionRoute).toBe(twoWayCheck.decisionRoute);
+    expect(barrel.decisionRoute).toBe(twoWayRoute.decisionRoute);
     expect(barrel.decisionTwoWayCheckOn).toBe(twoWayFlag.decisionTwoWayCheckOn);
-    expect(barrel.recordVerdictRoute).toBe(verdictRoute.recordVerdictRoute);
+    expect(barrel.recordVerdictRoute).toBe(
+      verdictRouteRecord.recordVerdictRoute,
+    );
     expect(barrel.DEFAULT_PERIOD_HOURS).toBe(defaultRule.DEFAULT_PERIOD_HOURS);
   });
 });

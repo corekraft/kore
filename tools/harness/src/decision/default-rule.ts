@@ -7,7 +7,7 @@
 import { classifyDecisionReply, type DecisionReply } from "../ledger/index.js";
 import type { BriefResult } from "./brief.js";
 import { briefDigest, parseVerdict } from "./markers.js";
-import { decisionRoute } from "./two-way-check.js";
+import { decisionRoute } from "./two-way-route.js";
 
 /** The hours past a brief's posting time before its decision is due: the owner's period, set 2026-11-29. */
 export const DEFAULT_PERIOD_HOURS = 24;

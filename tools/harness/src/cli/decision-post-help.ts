@@ -32,6 +32,11 @@ export const postHelp: CommandHelp = {
       shows:
         "the verdict read from verdict.md is posted on brief #2600, and the line Posted verdict on brief #2600: <URL> prints, with the comment's URL",
     },
+    {
+      command: "harness decision post verdict --issue 2600 --json < verdict.md",
+      shows:
+        'with decision-two-way-check on, the verdict as one object, {"number":2600,"url":"<URL>","reused":true} when a rerun found the same verdict on the issue and posted nothing, or "reused":false when this run posted it; with decision-two-way-check off it is {"number":2600,"url":"<URL>"}, as on main',
+    },
   ],
   exits: [
     {

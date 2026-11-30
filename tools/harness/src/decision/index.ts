@@ -19,17 +19,16 @@ export {
 } from "./default-rule.js";
 export {
   checkRoute,
-  decisionRoute,
-  type GatedRoute,
   type Route,
   type RouteDecision,
   type RouteInput,
 } from "./two-way-check.js";
+export { decisionRoute, type GatedRoute } from "./two-way-route.js";
 export {
   recordVerdictRoute,
   type PostedRoute,
   type RoutePorts,
-} from "./verdict-route.js";
+} from "./verdict-route-record.js";
 export { RESERVED_CATEGORIES, reservedCategory } from "./reserved.js";
 export {
   ASK_LABEL,

@@ -8,7 +8,7 @@ import {
   type OwnerComment,
 } from "./default-rule.js";
 import { briefDigest, parseVerdict, type Verdict } from "./markers.js";
-import { decisionRoute, type GatedRoute } from "./two-way-check.js";
+import { decisionRoute, type GatedRoute } from "./two-way-route.js";
 
 vi.mock("../ledger/index.js", () => ({
   classifyDecisionReply: vi.fn(),
@@ -18,7 +18,7 @@ vi.mock("./markers.js", async (importOriginal) => ({
   parseVerdict: vi.fn(),
   briefDigest: vi.fn(),
 }));
-vi.mock("./two-way-check.js", () => ({
+vi.mock("./two-way-route.js", () => ({
   decisionRoute: vi.fn(),
 }));
 

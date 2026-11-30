@@ -1,156 +1,101 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { BriefResult, DecisionBrief } from "./brief.js";
+import { briefFixture } from "./brief-support.js";
 import {
-  parseVerdict,
-  type DoorTests,
-  type Verdict,
-  type Writer,
-} from "./markers.js";
-import { decisionRoute, type RouteInput } from "./two-way-check.js";
+  checkRoute,
+  type RouteDecision,
+  type RouteInput,
+} from "./two-way-check.js";
+import { decisionRoute } from "./two-way-route.js";
 
-vi.mock("./markers.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./markers.js")>()),
-  parseVerdict: vi.fn(),
-}));
+// decisionRoute is the unit: the route check is mocked, so each test hands it the check's route and asserts what
+// decision-two-way-check does to it (#2254, ADR 0191). The flag only ever closes path b: a two-way route turns
+// one-way while it is off, and every other route stands as the check gives it.
 
-// decisionRoute is the unit's gate over the real checkRoute: only the verdict parser is mocked, so each
-// test reads the route the check computes and what the flag does to it (#2254, ADR 0191).
+vi.mock("./two-way-check.js", () => ({ checkRoute: vi.fn() }));
 
-const ISSUE = 2254;
-const AUTHOR = "decide-2254";
-const ALL_PASS: DoorTests = {
-  flagOrNoChange: true,
-  revertable: true,
-  noExternalEffect: true,
-  destroysNothing: true,
+const INPUT: RouteInput = {
+  brief: { brief: briefFixture() },
+  matched: undefined,
+  reserved: ["product-scope", "architecture"],
+  verdicts: ["a verdict body"],
+  issue: 2254,
+  author: "decide-2254",
 };
-const FLAG_OFF_REASON = "decision-two-way-check is off";
-
-function brief(overrides: Partial<DecisionBrief> = {}): BriefResult {
-  return {
-    brief: {
-      question: "Which store holds the backups?",
-      category: "product-scope",
-      options: ["A", "B"],
-      evidence: ["#2222"],
-      recommendation: "A",
-      tests: ALL_PASS,
-      reversibility: "Behind an off flag.",
-      unblocks: [2264],
-      default: { kind: "dated", option: "A", date: "2026-12-20" },
-      ...overrides,
-    },
-  };
-}
-
-/** A two-way verdict body that parseVerdict reads back, from a challenger in or outside the product. */
-function verdictBody(outsideProduct: boolean, session: string): string {
-  return `${outsideProduct ? "outside" : "inside"} ${session}`;
-}
-
-function readVerdict(body: string): { writer: Writer; verdict: Verdict } {
-  const [placement, session] = body.split(" ");
-  const writer: Writer = {
-    role: "challenger",
-    session: session ?? "",
-    model: "claude-sonnet-5-5",
-  };
-  return {
-    writer,
-    verdict: {
-      brief: ISSUE,
-      counterArgument: "The flag still ships the dead path.",
-      escalates: false,
-      outsideProduct: placement === "outside",
-      digest: "a".repeat(64),
-      door: "two-way",
-      tests: ALL_PASS,
-    },
-  };
-}
-
-/** A question whose brief passes every check, with a challenger in and one outside the product on record. */
-function passing(overrides: Partial<RouteInput> = {}): RouteInput {
-  return {
-    brief: brief(),
-    matched: undefined,
-    reserved: ["product-scope", "architecture"],
-    verdicts: [
-      verdictBody(false, "challenge-in"),
-      verdictBody(true, "challenge-out"),
-    ],
-    issue: ISSUE,
-    author: AUTHOR,
-    ...overrides,
-  };
-}
+const TWO_WAY: RouteDecision = {
+  route: "two-way",
+  reasons: ["all four tests pass"],
+};
+const ONE_WAY: RouteDecision = {
+  route: "one-way",
+  reasons: ["a challenger escalates"],
+};
+const ADVISOR: RouteDecision = {
+  route: "advisor",
+  reasons: ["no reserved category is declared"],
+};
+const FLAG_OFF_REASON =
+  "decision-two-way-check is off, so a two-way door routes one-way until it is activated";
 
 beforeEach(() => {
   vi.resetAllMocks();
-  vi.mocked(parseVerdict).mockImplementation((body) => readVerdict(body));
+  vi.mocked(checkRoute).mockReturnValue(TWO_WAY);
+});
+
+describe("decisionRoute: the check it runs", () => {
+  it("hands the route check the input it is given, once", () => {
+    decisionRoute(INPUT, true);
+
+    expect(checkRoute).toHaveBeenCalledTimes(1);
+    expect(checkRoute).toHaveBeenCalledWith(INPUT);
+  });
 });
 
 describe("decisionRoute with the two-way check on", () => {
-  it("returns the check's two-way route as the route, and as the audited one", () => {
-    const route = decisionRoute(passing(), true);
-
-    expect(route.route).toBe("two-way");
-    expect(route.audited).toBe("two-way");
+  it("returns the check's two-way route as the route and as the audited one, with the check's reasons", () => {
+    expect(decisionRoute(INPUT, true)).toStrictEqual({
+      route: "two-way",
+      audited: "two-way",
+      reasons: ["all four tests pass"],
+    });
   });
 
-  it("returns the check's one-way route as it is, since the flag only ever closes path b", () => {
-    const route = decisionRoute(
-      passing({
-        verdicts: [verdictBody(false, "challenge-in")],
-      }),
-      true,
-    );
+  it("returns the check's one-way route as it is", () => {
+    vi.mocked(checkRoute).mockReturnValue(ONE_WAY);
 
-    expect(route.route).toBe("one-way");
-    expect(route.audited).toBe("one-way");
-    expect(route.reasons.join("\n")).toContain("no outside-product challenger");
+    expect(decisionRoute(INPUT, true)).toStrictEqual({
+      route: "one-way",
+      audited: "one-way",
+      reasons: ["a challenger escalates"],
+    });
   });
 });
 
 describe("decisionRoute with the two-way check off", () => {
-  it("routes a two-way door one-way, and keeps the check's route as audited", () => {
-    const route = decisionRoute(passing(), false);
-
-    expect(route.route).toBe("one-way");
-    expect(route.audited).toBe("two-way");
+  it("routes a two-way door one-way, keeps the check's route as audited, and adds that the check is off", () => {
+    expect(decisionRoute(INPUT, false)).toStrictEqual({
+      route: "one-way",
+      audited: "two-way",
+      reasons: ["all four tests pass", FLAG_OFF_REASON],
+    });
   });
 
-  it("says in its reasons that the check is off, beside the check's own reasons", () => {
-    const route = decisionRoute(passing(), false);
+  it("keeps a one-way door one-way, with no reason that names the flag", () => {
+    vi.mocked(checkRoute).mockReturnValue(ONE_WAY);
 
-    expect(route.reasons.join("\n")).toContain(FLAG_OFF_REASON);
-    expect(route.reasons.join("\n")).toContain(
-      "all four tests pass, the matcher names no reserved category",
-    );
-  });
-
-  it("keeps a one-way door one-way, with the check's route as audited", () => {
-    const route = decisionRoute(passing({ matched: "destruction" }), false);
-
-    expect(route.route).toBe("one-way");
-    expect(route.audited).toBe("one-way");
-    expect(route.reasons.join("\n")).not.toContain(FLAG_OFF_REASON);
+    expect(decisionRoute(INPUT, false)).toStrictEqual({
+      route: "one-way",
+      audited: "one-way",
+      reasons: ["a challenger escalates"],
+    });
   });
 
   it("keeps a question in no reserved category with the advisor, which is not path b", () => {
-    const route = decisionRoute(
-      {
-        brief: undefined,
-        matched: undefined,
-        reserved: [],
-        verdicts: [],
-        issue: ISSUE,
-        author: AUTHOR,
-      },
-      false,
-    );
+    vi.mocked(checkRoute).mockReturnValue(ADVISOR);
 
-    expect(route.route).toBe("advisor");
-    expect(route.audited).toBe("advisor");
+    expect(decisionRoute(INPUT, false)).toStrictEqual({
+      route: "advisor",
+      audited: "advisor",
+      reasons: ["no reserved category is declared"],
+    });
   });
 });

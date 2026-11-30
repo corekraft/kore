@@ -1,19 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { carriesApproval, senderFrom, type Sender } from "../sender/index.js";
 import { DecisionError } from "./decision.js";
-import {
-  parseWriterMarker,
-  renderVerdict,
-  briefDigest,
-  type Writer,
-} from "./markers.js";
+import { parseWriterMarker, briefDigest, type Writer } from "./markers.js";
 import { postVerdict } from "./post.js";
-import type { VerdictPorts } from "./verdict-ports.js";
+import { postOnce } from "./verdict-once.js";
+import type { PostedVerdict, VerdictPorts } from "./verdict-ports.js";
+import { postOrResume } from "./verdict-rerun.js";
 import { parseVerdictInput, type VerdictInput } from "./verdict-input.js";
 
-// postVerdict with decision-two-way-check off (#2254) is main's post: one comment, then decision.verdict with
-// no digest. It reads no comment on the issue, checks no record and resumes nothing. The mocks are those of
-// post-verdict.spec.ts, so each test asserts what postVerdict does with their results.
+// postVerdict with decision-two-way-check off (#2254) is main's post: it hands the verdict to postOnce, with an
+// event that names no digest, and never to postOrResume, so nothing reads the issue's comments or resumes. Both
+// posts are mocked, with the sender reader, the approval check, the verdict parser, the writer marker and the
+// digest, so each test asserts what postVerdict hands them (ADR 0098). postOnce's own post is in verdict-once.spec.ts.
 
 vi.mock("../sender/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../sender/index.js")>()),
@@ -28,8 +26,9 @@ vi.mock("./markers.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./markers.js")>()),
   briefDigest: vi.fn(),
   parseWriterMarker: vi.fn(),
-  renderVerdict: vi.fn(),
 }));
+vi.mock("./verdict-once.js", () => ({ postOnce: vi.fn() }));
+vi.mock("./verdict-rerun.js", () => ({ postOrResume: vi.fn() }));
 
 const ENV = {
   KORE_ROLE: "challenger",
@@ -39,12 +38,14 @@ const ENV = {
 const STDIN = "the verdict text read from stdin";
 const BRIEF_BODY = "the brief issue body as GitHub holds it";
 const DIGEST = "a".repeat(64);
-const COMMENT_URL =
-  "https://github.com/corekraft/kore/issues/2241#issuecomment-1";
-const RENDERED = "RENDERED VERDICT BODY";
 const SENDER: Sender = {
   command: "decision post verdict",
   session: { role: "challenger", name: "challenge-2252" },
+};
+const WRITER: Writer = {
+  role: "challenger",
+  session: "challenge-2252",
+  model: "claude-haiku-5-5",
 };
 const AUTHOR: Writer = {
   role: "researcher",
@@ -63,142 +64,113 @@ const INPUT: VerdictInput = {
   escalates: false,
 };
 const OFF = { issue: 2241, outsideProduct: false, twoWayCheck: false };
+const POSTED: PostedVerdict = {
+  number: 2241,
+  url: "https://github.com/corekraft/kore/issues/2241#issuecomment-1",
+  door: "two-way",
+  escalates: false,
+  outsideProduct: false,
+  reused: false,
+  session: "challenge-2252",
+  digest: DIGEST,
+};
 
-function portsFor() {
-  const brief = vi.fn<VerdictPorts["brief"]>(() => Promise.resolve(BRIEF_BODY));
-  const comment = vi.fn<VerdictPorts["comment"]>(() =>
-    Promise.resolve(COMMENT_URL),
-  );
-  const comments = vi.fn<VerdictPorts["comments"]>(() => Promise.resolve([]));
-  const recorded = vi.fn<VerdictPorts["recorded"]>(() =>
-    Promise.resolve(false),
-  );
-  const record = vi.fn<VerdictPorts["record"]>(() =>
-    Promise.resolve({ ok: true as const }),
-  );
-  const ports: VerdictPorts = {
+function portsFor(): VerdictPorts {
+  return {
     env: ENV,
-    brief,
-    comment,
-    comments,
-    recorded,
-    record,
+    brief: vi.fn<VerdictPorts["brief"]>(() => Promise.resolve(BRIEF_BODY)),
+    comment: vi.fn<VerdictPorts["comment"]>(),
+    comments: vi.fn<VerdictPorts["comments"]>(),
+    recorded: vi.fn<VerdictPorts["recorded"]>(),
+    record: vi.fn<VerdictPorts["record"]>(),
   };
-  return { ports, comment, comments, recorded, record };
 }
 
 beforeEach(() => {
+  vi.resetAllMocks();
   vi.mocked(parseVerdictInput).mockReturnValue({ input: INPUT });
   vi.mocked(carriesApproval).mockReturnValue(false);
   vi.mocked(senderFrom).mockReturnValue(SENDER);
   vi.mocked(parseWriterMarker).mockReturnValue(AUTHOR);
   vi.mocked(briefDigest).mockReturnValue(DIGEST);
-  vi.mocked(renderVerdict).mockReturnValue(RENDERED);
+  vi.mocked(postOnce).mockResolvedValue(POSTED);
 });
 
-describe("postVerdict with the two-way check off: the post is main's", () => {
-  it("posts the rendered verdict once as a comment, and reports it as posted now", async () => {
-    const { ports, comment } = portsFor();
-
-    const posted = await postVerdict(ports, STDIN, OFF);
-
-    expect(comment).toHaveBeenCalledTimes(1);
-    expect(comment).toHaveBeenCalledWith(2241, RENDERED);
-    expect(posted).toStrictEqual({
-      number: 2241,
-      url: COMMENT_URL,
-      door: "two-way",
-      escalates: false,
-      outsideProduct: false,
-      reused: false,
-      session: "challenge-2252",
-      digest: DIGEST,
-    });
-  });
-
-  it("renders the verdict with the brief's digest, so the comment body is the one main posts", async () => {
-    const { ports } = portsFor();
+describe("postVerdict with decision-two-way-check off: the post is main's", () => {
+  it("hands postOnce the ports, sender, writer, the verdict on the brief's digest, and main's event with no digest", async () => {
+    const ports = portsFor();
 
     await postVerdict(ports, STDIN, OFF);
 
-    expect(renderVerdict).toHaveBeenCalledWith(
-      SENDER,
-      {
+    expect(postOnce).toHaveBeenCalledTimes(1);
+    expect(postOnce).toHaveBeenCalledWith(ports, {
+      sender: SENDER,
+      writer: WRITER,
+      verdict: {
+        brief: 2241,
+        door: "two-way",
+        tests: INPUT.tests,
+        counterArgument: "The flag still ships the dead path.",
+        escalates: false,
+        outsideProduct: false,
+        digest: DIGEST,
+      },
+      event: {
+        number: 2241,
+        door: "two-way",
+        escalates: false,
+        outsideProduct: false,
         role: "challenger",
         session: "challenge-2252",
-        model: "claude-haiku-5-5",
+        writerModel: "claude-haiku-5-5",
       },
-      expect.objectContaining({ digest: DIGEST }),
-    );
+    });
   });
 
-  it("records decision.verdict once with main's fields and no digest", async () => {
-    const { ports, record } = portsFor();
+  it("does not call postOrResume, so nothing reads the issue's comments or resumes", async () => {
+    await postVerdict(portsFor(), STDIN, OFF);
+
+    expect(postOrResume).not.toHaveBeenCalled();
+  });
+
+  it("returns what postOnce returns", async () => {
+    expect(await postVerdict(portsFor(), STDIN, OFF)).toBe(POSTED);
+  });
+
+  it("names --outside-product on both the verdict and main's event", async () => {
+    const ports = portsFor();
 
     await postVerdict(ports, STDIN, { ...OFF, outsideProduct: true });
 
-    expect(record).toHaveBeenCalledTimes(1);
-    expect(record.mock.calls[0]?.[0]).toStrictEqual({
-      number: 2241,
-      door: "two-way",
-      escalates: false,
-      outsideProduct: true,
-      role: "challenger",
-      session: "challenge-2252",
-      writerModel: "claude-haiku-5-5",
-    });
-  });
-
-  it("reads no comment on the issue and checks no record, so it makes no extra gh read and no resume", async () => {
-    const { ports, comments, recorded } = portsFor();
-
-    await postVerdict(ports, STDIN, OFF);
-
-    expect(comments).not.toHaveBeenCalled();
-    expect(recorded).not.toHaveBeenCalled();
-  });
-
-  it("posts again when the same verdict is already on the issue, since nothing is resumed", async () => {
-    const { ports, comment, comments } = portsFor();
-    vi.mocked(comments).mockResolvedValue([
-      { body: "an earlier verdict", url: COMMENT_URL },
-    ]);
-
-    await postVerdict(ports, STDIN, OFF);
-
-    expect(comment).toHaveBeenCalledTimes(1);
-    expect(comments).not.toHaveBeenCalled();
-  });
-});
-
-describe("postVerdict with the two-way check off: a refusal", () => {
-  it("refuses a record that fails with main's message, which says not to post it again", async () => {
-    const { ports, record } = portsFor();
-    vi.mocked(record).mockResolvedValueOnce({
-      ok: false,
-      message: "the ledger is full.",
-    });
-
-    await expect(postVerdict(ports, STDIN, OFF)).rejects.toThrow(
-      new DecisionError(
-        `The verdict was posted at ${COMMENT_URL}, but its event was not recorded: the ledger is full. Do not post it again.`,
-      ),
+    expect(postOnce).toHaveBeenCalledWith(
+      ports,
+      expect.objectContaining({
+        verdict: expect.objectContaining({ outsideProduct: true }),
+        event: expect.objectContaining({ outsideProduct: true }),
+      }),
     );
   });
 
-  it("refuses a verdict whose model equals the brief's before anything is read or posted", async () => {
+  it("lets a refusal from postOnce through unchanged", async () => {
+    const refusal = new DecisionError("the ledger is full.");
+    vi.mocked(postOnce).mockRejectedValue(refusal);
+
+    await expect(postVerdict(portsFor(), STDIN, OFF)).rejects.toBe(refusal);
+  });
+});
+
+describe("postVerdict with decision-two-way-check off: a refusal posts nothing", () => {
+  it("refuses a verdict whose model equals the brief's before either post is called", async () => {
     vi.mocked(parseWriterMarker).mockReturnValue({
       ...AUTHOR,
       model: "claude-haiku-5-5",
     });
-    const { ports, comment, comments, record } = portsFor();
 
-    await expect(postVerdict(ports, STDIN, OFF)).rejects.toThrow(
+    await expect(postVerdict(portsFor(), STDIN, OFF)).rejects.toThrow(
       /model equals the brief's model \(claude-haiku-5-5\)/,
     );
 
-    expect(comment).not.toHaveBeenCalled();
-    expect(comments).not.toHaveBeenCalled();
-    expect(record).not.toHaveBeenCalled();
+    expect(postOnce).not.toHaveBeenCalled();
+    expect(postOrResume).not.toHaveBeenCalled();
   });
 });

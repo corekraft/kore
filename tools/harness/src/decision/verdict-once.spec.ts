@@ -2,16 +2,22 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Sender } from "../sender/index.js";
 import { DecisionError } from "./decision.js";
 import { renderVerdict, type Verdict, type Writer } from "./markers.js";
-import type { VerdictPorts, VerdictRecord } from "./verdict-ports.js";
+import {
+  postedVerdictOf,
+  type PostedVerdict,
+  type VerdictPorts,
+  type VerdictRecord,
+} from "./verdict-ports.js";
 import { postOnce } from "./verdict-once.js";
 
-// postOnce is the unit: the verdict's renderer is mocked, so each test asserts what postOnce does with its
-// result. It is main's post (#2254): one comment, then one record, with no read of the issue's comments.
+// postOnce is the unit: the verdict's renderer and the posted verdict's builder are mocked, so each test asserts
+// what postOnce does with their results (ADR 0098). It is main's post (#2254): one comment, then one record, with no read of the issue's comments.
 
 vi.mock("./markers.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./markers.js")>()),
   renderVerdict: vi.fn(),
 }));
+vi.mock("./verdict-ports.js", () => ({ postedVerdictOf: vi.fn() }));
 
 const DIGEST = "b".repeat(64);
 const URL_OF_COMMENT =
@@ -66,8 +72,21 @@ function portsFor() {
   return { ports, comment, comments, recorded, record };
 }
 
+const POSTED: PostedVerdict = {
+  number: 2241,
+  url: URL_OF_COMMENT,
+  door: "one-way",
+  escalates: false,
+  outsideProduct: false,
+  reused: false,
+  session: "challenge-2254",
+  digest: DIGEST,
+};
+
 beforeEach(() => {
+  vi.resetAllMocks();
   vi.mocked(renderVerdict).mockReturnValue(RENDERED);
+  vi.mocked(postedVerdictOf).mockReturnValue(POSTED);
 });
 
 describe("postOnce: the post main makes", () => {
@@ -84,16 +103,13 @@ describe("postOnce: the post main makes", () => {
     expect(renderVerdict).toHaveBeenCalledWith(SENDER, WRITER, VERDICT);
     expect(comment).toHaveBeenCalledTimes(1);
     expect(comment).toHaveBeenCalledWith(2241, RENDERED);
-    expect(posted).toStrictEqual({
-      number: 2241,
-      url: URL_OF_COMMENT,
-      door: "one-way",
-      escalates: false,
-      outsideProduct: false,
-      reused: false,
-      session: "challenge-2254",
-      digest: DIGEST,
-    });
+    expect(postedVerdictOf).toHaveBeenCalledWith(
+      EVENT,
+      DIGEST,
+      URL_OF_COMMENT,
+      false,
+    );
+    expect(posted).toBe(POSTED);
   });
 
   it("records the event it is given once, and reads no comment on the issue", async () => {

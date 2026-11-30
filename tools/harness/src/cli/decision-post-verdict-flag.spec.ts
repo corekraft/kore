@@ -8,12 +8,13 @@ import {
 import { numberedIssue } from "../idea/index.js";
 import { contextWith, fakeLedger } from "./command-support.js";
 import { postCommands } from "./decision-post-commands.js";
+import { routePorts } from "./decision-post-route.js";
 import { openLedger } from "./ledger-commands.js";
 
-// `decision post verdict` with decision-two-way-check (#2254). Off, the command posts as main does: it makes no
-// route check, reads no comment on the issue and records no decision.route-checked. On, it checks the route once
-// the verdict is on record. postVerdict and recordVerdictRoute are mocked, so each test asserts what the command
-// hands them and whether gh is read for the comments.
+// `decision post verdict` with decision-two-way-check off (#2254): the command posts as main does, makes no route
+// check and prints main's line and main's --json object; a flag that cannot be read posts nothing. postVerdict,
+// recordVerdictRoute, the flag reader, the route's ports and the ledger are mocked, so each test asserts what the
+// command hands them and prints (ADR 0098). The flag-on command is in decision-post-verdict-on.spec.ts.
 
 vi.mock("../decision/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../decision/index.js")>()),
@@ -25,6 +26,7 @@ vi.mock("../idea/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../idea/index.js")>()),
   numberedIssue: vi.fn(),
 }));
+vi.mock("./decision-post-route.js", () => ({ routePorts: vi.fn() }));
 vi.mock("./ledger-commands.js");
 
 const ROOT = "/repo";
@@ -55,7 +57,7 @@ function runnerReplying() {
 }
 
 /** The verdict command's context, with its filesystem, runner and output captured. */
-function contextFor(run: ReturnType<typeof runnerReplying>) {
+function contextFor(run: ReturnType<typeof runnerReplying>, json = false) {
   const fs = { marker: "the checkout's filesystem" };
   const deps = {
     root: vi.fn(() => Promise.resolve(ROOT)),
@@ -70,13 +72,8 @@ function contextFor(run: ReturnType<typeof runnerReplying>) {
     stderr: vi.fn<(text: string) => void>(),
     env: ENV,
   };
-  const ctx = contextWith(deps, { issue: "2241" }, false, "verdict");
+  const ctx = contextWith(deps, { issue: "2241" }, json, "verdict");
   return { ctx, deps, fs };
-}
-
-/** Whether gh was asked for the issue's comments, the read the route check makes. */
-function readComments(run: ReturnType<typeof runnerReplying>): boolean {
-  return run.mock.calls.some(([, args]) => args.includes("comments"));
 }
 
 const post = () => postCommands["post"];
@@ -90,6 +87,11 @@ beforeEach(() => {
   vi.mocked(openLedger).mockResolvedValue({ ledger: fakeLedger().ledger });
   vi.mocked(postVerdict).mockResolvedValue(POSTED);
   vi.mocked(recordVerdictRoute).mockResolvedValue(undefined);
+  vi.mocked(routePorts).mockReturnValue({
+    comments: vi.fn(),
+    recorded: vi.fn(),
+    recordRoute: vi.fn(),
+  });
 });
 
 describe("decision post verdict with decision-two-way-check off: main's post", () => {
@@ -118,50 +120,24 @@ describe("decision post verdict with decision-two-way-check off: main's post", (
     );
   });
 
-  it("makes no route check: recordVerdictRoute is not called, and gh is not asked for the comments", async () => {
+  it("makes no route check: recordVerdictRoute is not called", async () => {
     vi.mocked(decisionTwoWayCheckOn).mockResolvedValue(false);
-    const run = runnerReplying();
-    const { ctx } = contextFor(run);
+    const { ctx } = contextFor(runnerReplying());
 
     await post()?.run(ctx);
 
     expect(recordVerdictRoute).not.toHaveBeenCalled();
-    expect(readComments(run)).toBe(false);
-  });
-});
-
-describe("decision post verdict with decision-two-way-check on: the route is checked", () => {
-  beforeEach(() => {
-    vi.mocked(decisionTwoWayCheckOn).mockResolvedValue(true);
   });
 
-  it("posts with twoWayCheck true", async () => {
-    const { ctx } = contextFor(runnerReplying());
+  it("prints main's --json object, the number and URL with no reused field", async () => {
+    vi.mocked(decisionTwoWayCheckOn).mockResolvedValue(false);
+    const { ctx, deps } = contextFor(runnerReplying(), true);
 
     expect(await post()?.run(ctx)).toBe(0);
 
-    expect(postVerdict).toHaveBeenCalledWith(
-      expect.any(Object),
-      "the verdict read from stdin",
-      { issue: 2241, outsideProduct: false, twoWayCheck: true },
+    expect(deps.stdout).toHaveBeenCalledWith(
+      `${JSON.stringify({ number: 2241, url: VERDICT_URL })}\n`,
     );
-  });
-
-  it("checks the route once the verdict has posted, for the verdict it posted", async () => {
-    const { ctx } = contextFor(runnerReplying());
-
-    await post()?.run(ctx);
-
-    expect(recordVerdictRoute).toHaveBeenCalledWith(expect.any(Object), {
-      issue: 2241,
-      url: VERDICT_URL,
-      door: "two-way",
-      session: "challenge-2254",
-      digest: DIGEST,
-    });
-    expect(
-      vi.mocked(recordVerdictRoute).mock.invocationCallOrder[0],
-    ).toBeGreaterThan(vi.mocked(postVerdict).mock.invocationCallOrder[0] ?? 0);
   });
 });
 

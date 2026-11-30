@@ -1,32 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  DecisionError,
-  decisionTwoWayCheckOn,
-  postVerdict,
-  recordVerdictRoute,
-} from "../decision/index.js";
 import { numberedIssue } from "../idea/index.js";
 import { contextWith, fakeLedger } from "./command-support.js";
-import { postCommands } from "./decision-post-commands.js";
 import { routePorts } from "./decision-post-route.js";
-import { openLedger } from "./ledger-commands.js";
 
 // routePorts is the unit for its three ports: the comments on the brief issue, read through gh, whether the
-// ledger holds an event for a verdict, and decision.route-checked through the ledger. The command's sequencing
-// is tested with postVerdict and recordVerdictRoute mocked: the route is recorded only after the verdict is on
-// record, and a refused record fails the command (#2254).
+// ledger holds an event for a verdict, and decision.route-checked through the ledger (#2254). The runner, the
+// issue resolver and the ledger are fakes or mocks (ADR 0098). The command's use of them is in
+// decision-post-verdict-on.spec.ts.
 
-vi.mock("../decision/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../decision/index.js")>()),
-  postVerdict: vi.fn(),
-  recordVerdictRoute: vi.fn(),
-  decisionTwoWayCheckOn: vi.fn(),
-}));
 vi.mock("../idea/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../idea/index.js")>()),
   numberedIssue: vi.fn(),
 }));
-vi.mock("./ledger-commands.js");
 
 const ROOT = "/repo";
 const ENV = {
@@ -34,8 +19,6 @@ const ENV = {
   KORE_AGENT: "challenge-2254",
   KORE_MODEL: "claude-haiku-5-5",
 };
-const VERDICT_URL =
-  "https://github.com/corekraft/kore/issues/2241#issuecomment-9";
 const DIGEST = "d".repeat(64);
 
 /** A runner whose gh calls answer with the given reply. */
@@ -74,26 +57,12 @@ function contextFor(run: ReturnType<typeof runnerReplying>) {
   return { ctx, stdout, stderr };
 }
 
-const post = () => postCommands["post"];
-
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(numberedIssue).mockResolvedValue({
     number: "2241",
     repo: "corekraft/kore",
   });
-  vi.mocked(openLedger).mockResolvedValue({ ledger: fakeLedger().ledger });
-  vi.mocked(postVerdict).mockResolvedValue({
-    number: 2241,
-    url: VERDICT_URL,
-    door: "two-way",
-    escalates: false,
-    outsideProduct: false,
-    reused: false,
-    session: "challenge-2254",
-    digest: DIGEST,
-  });
-  vi.mocked(recordVerdictRoute).mockResolvedValue(undefined);
 });
 
 describe("routePorts: the comments on the brief issue", () => {
@@ -248,71 +217,5 @@ describe("routePorts: decision.route-checked through the ledger", () => {
         digest: DIGEST,
       }),
     ).toEqual({ ok: false, message: "the ledger is full." });
-  });
-});
-
-describe("decision post verdict: the route is checked after the post", () => {
-  beforeEach(() => {
-    vi.mocked(decisionTwoWayCheckOn).mockResolvedValue(true);
-  });
-
-  it("checks the route once the verdict has posted, for the issue and URL it posted", async () => {
-    const { ctx } = contextFor(runnerReplying());
-
-    await post()?.run(ctx);
-
-    expect(recordVerdictRoute).toHaveBeenCalledWith(expect.anything(), {
-      issue: 2241,
-      url: VERDICT_URL,
-      door: "two-way",
-      session: "challenge-2254",
-      digest: DIGEST,
-    });
-    expect(
-      vi.mocked(recordVerdictRoute).mock.invocationCallOrder[0],
-    ).toBeGreaterThan(vi.mocked(postVerdict).mock.invocationCallOrder[0] ?? 0);
-  });
-
-  it("checks no route when the verdict is refused, so nothing is recorded for a verdict never posted", async () => {
-    vi.mocked(postVerdict).mockRejectedValueOnce(
-      new DecisionError("The verdict's model equals the brief's model."),
-    );
-    const { ctx } = contextFor(runnerReplying());
-
-    expect(await post()?.run(ctx)).toBe(1);
-    expect(recordVerdictRoute).not.toHaveBeenCalled();
-  });
-
-  it("exits 1 and names the refusal when the route is not recorded", async () => {
-    vi.mocked(recordVerdictRoute).mockRejectedValueOnce(
-      new DecisionError(
-        `The verdict was posted at ${VERDICT_URL}, but its route check was not recorded: the ledger is full. Rerun \`harness decision post verdict --issue 2241\` with the same verdict on stdin: it posts nothing and records only the route.`,
-      ),
-    );
-    const { ctx, stderr } = contextFor(runnerReplying());
-
-    expect(await post()?.run(ctx)).toBe(1);
-    expect(stderr).toHaveBeenCalledWith(
-      expect.stringContaining("its route check was not recorded"),
-    );
-  });
-
-  it("says the verdict was already posted, and posts nothing, when a rerun finds it on the issue", async () => {
-    vi.mocked(postVerdict).mockResolvedValueOnce({
-      number: 2241,
-      url: VERDICT_URL,
-      door: "two-way",
-      escalates: false,
-      outsideProduct: false,
-      reused: true,
-      session: "challenge-2254",
-      digest: DIGEST,
-    });
-    const { ctx, stdout } = contextFor(runnerReplying());
-
-    expect(await post()?.run(ctx)).toBe(0);
-    expect(stdout).toHaveBeenCalledWith(
-      expect.stringContaining(`already posted: ${VERDICT_URL}`),
-    );
   });
 });

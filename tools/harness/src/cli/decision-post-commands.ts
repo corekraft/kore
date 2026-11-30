@@ -8,6 +8,7 @@ import {
   postVerdict,
   recordVerdictRoute,
   type BriefPorts,
+  type PostedVerdict,
   type RoutePorts,
   type VerdictPorts,
 } from "../decision/index.js";
@@ -182,11 +183,35 @@ function briefBodyOf(stdout: string): string | undefined {
 }
 
 /**
+ * Prints the posted verdict: one object under --json, else one line. With decision-two-way-check off both are
+ * main's; on, the object also names whether a rerun found the verdict on the issue and posted nothing.
+ */
+function printVerdict(
+  context: CommandContext,
+  posted: PostedVerdict,
+  twoWayCheck: boolean,
+): void {
+  const { deps, json } = context;
+  if (json) {
+    const shown = twoWayCheck
+      ? { number: posted.number, url: posted.url, reused: posted.reused }
+      : { number: posted.number, url: posted.url };
+    deps.stdout(`${JSON.stringify(shown)}\n`);
+  } else if (posted.reused) {
+    deps.stdout(
+      `Verdict on brief #${posted.number} was already posted: ${posted.url}. Nothing was posted; its route is recorded.\n`,
+    );
+  } else {
+    deps.stdout(`Posted verdict on brief #${posted.number}: ${posted.url}\n`);
+  }
+}
+
+/**
  * `decision post verdict --issue <n>`: a challenger's verdict on brief <n>, read from stdin, posted as a
  * comment under the sender line and the recorded model, then decision.verdict is recorded.
  */
 async function postOneVerdict(context: CommandContext) {
-  const { options, deps, json } = context;
+  const { options, deps } = context;
   const issue =
     typeof options["issue"] === "string" ? options["issue"].trim() : "";
   if (issue === "") {
@@ -228,17 +253,7 @@ async function postOneVerdict(context: CommandContext) {
         digest: posted.digest,
       });
     }
-    if (json) {
-      deps.stdout(
-        `${JSON.stringify({ number: posted.number, url: posted.url })}\n`,
-      );
-    } else if (posted.reused) {
-      deps.stdout(
-        `Verdict on brief #${posted.number} was already posted: ${posted.url}. Nothing was posted; its route is recorded.\n`,
-      );
-    } else {
-      deps.stdout(`Posted verdict on brief #${posted.number}: ${posted.url}\n`);
-    }
+    printVerdict(context, posted, twoWayCheck);
     return 0;
   } catch (error) {
     if (
