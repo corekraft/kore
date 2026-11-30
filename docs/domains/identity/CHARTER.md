@@ -325,7 +325,7 @@ unowned until #2573 places it.
   lists this sense as a third meaning.
 - **Homonyms the map does not list.** "Issuer" is Names and certificates' term for
   a cert-manager issuer, and this domain's prose uses "issuer" for an OIDC issuer.
-  "Group" is the root glossary's session group, and this domain's realm group and
+  "Group" is the Factory delivery loop's session group, and this domain's realm group and
   Admission policy's bootstrap group are other senses. None is claimed as listed.
   #2573 decides whether to list them as pairs.
 - **The Keycloak database claim.** Data services owns the PostgreSQL platform API

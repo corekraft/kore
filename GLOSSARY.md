@@ -1,7 +1,9 @@
 # Kore
 
 Kore is a platform repository and the agent-driven delivery loop that builds
-it. This glossary names the concepts both share.
+it. This glossary is the context map's term index: each line names a term and
+links its definition, in the [context map](docs/domains/context-map.md) or in a
+domain's glossary ([ADR 0193](docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md)).
 
 ## Delivery loop
 
@@ -9,12 +11,7 @@ it. This glossary names the concepts both share.
 
 - [Idea](docs/domains/context-map.md#delivery-loop): shared (context map)
 
-**Outcome**:
-The observed result that closes an idea: an experiment result, a usage result,
-or a verification result. A merge is not an outcome. A ranked end-to-end result,
-such as shipping an app from push to flag-on, is a cross-domain product, not an
-outcome.
-_Avoid_: Done, shipped
+- [Outcome](docs/domains/context-map.md#terms-with-two-meanings): two meanings (context map)
 
 - [Safe delivery](docs/domains/factory/GLOSSARY.md#delivery-loop): Factory delivery loop
 
@@ -55,11 +52,7 @@ _Avoid_: Done, shipped
 
 - [Report](docs/domains/factory/GLOSSARY.md#agent-roles): Factory delivery loop
 
-**Group**:
-The label `group=<name>` that `session spawn` sets on a session started as part
-of a pair. `session send` reaches a session's parent, its children and its group
-siblings, and nothing else.
-_Avoid_: Team, channel
+- [Group](docs/domains/context-map.md#terms-with-two-meanings): two meanings (context map)
 
 - [Reader](docs/domains/factory/GLOSSARY.md#agent-roles): Factory delivery loop
 
@@ -75,10 +68,7 @@ _Avoid_: Team, channel
 
 ## Cost
 
-**Handover**:
-A message from a cheap session to the stronger one that passes on a case and
-names the reason for it. It is counted as a reading and never enforced.
-_Avoid_: Escalation, transfer
+- [Handover](docs/domains/context-map.md#terms-with-two-meanings): two meanings (context map)
 
 ## Self-improvement
 
@@ -86,11 +76,7 @@ _Avoid_: Escalation, transfer
 
 - [Guardrail](docs/domains/factory/GLOSSARY.md#self-improvement): Factory delivery loop
 
-**Tier**:
-The model and effort a role runs at. Its definition declares it, and only an
-escalation or a recorded override changes it. A launch's tier has one origin:
-the definition, an escalation, or a recorded override.
-_Avoid_: Level, size
+- [Tier](docs/domains/context-map.md#terms-with-two-meanings): two meanings (context map)
 
 - [Primary metric](docs/domains/factory/GLOSSARY.md#self-improvement): Factory delivery loop
 
@@ -141,9 +127,7 @@ _Avoid_: Level, size
 
 ## Ingress
 
-**Internal zone**:
-The name an organization owns under the internal domain, beside its public zone: `<organizationId>.<internal domain>`, so suborg `api` owns `api.internal.example.com` on a platform with an external Gateway. On a one-domain platform the internal zone is the public zone. A suborg states its internal zone in its record, as it states its zone; the two never coincide where the domains differ.
-_Avoid_: Private zone, tailnet zone
+- [Internal zone](docs/domains/context-map.md#shared-terms): shared (context map)
 
 ## App model
 
@@ -160,15 +144,7 @@ _Avoid_: Private zone, tailnet zone
 - [Platform workflow](docs/domains/images/GLOSSARY.md): Images: supply and trust
 - [Attestation](docs/domains/images/GLOSSARY.md): Images: supply and trust
 
-**Candidate**:
-An image digest that release automation built and signed but that is not yet
-deployed. Images produces it ([images glossary](docs/domains/images/GLOSSARY.md))
-and the App release pipeline turns it into a **Bump**. A newer candidate
-supersedes a queued one. Candidate also names the Factory delivery loop's
-ruleset that audit rules sync into before promotion (ADR 0090); the two senses
-are listed under the context map's
-[terms with two meanings](docs/domains/context-map.md#terms-with-two-meanings).
-_Avoid_: Release candidate, build, artifact, release (alone)
+- [Candidate](docs/domains/context-map.md#terms-with-two-meanings): two meanings (context map)
 
 - [Bump](docs/domains/app-release/GLOSSARY.md): App release pipeline
 
