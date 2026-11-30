@@ -7,11 +7,11 @@ last-verified: 2026-11-08
 
 # ADR 0035: Fail-fast readiness diagnosis
 
-Source: [`infra/plans/2-implementation.md` § Step 7](../../infra/plans/2-implementation.md)
+Source: [`infra/plans/2-implementation.md` § Step 7](../../../../infra/plans/2-implementation.md)
 
 Refines: the fail-closed readiness gate (a step is not done until its checks pass). Failing sooner does not weaken it.
 
-Implements: the failure half of the _It just works_ principle in [`AGENTS.md`](../../AGENTS.md): when a run does fail, it fails fast and names the cause, never just a timeout.
+Implements: the failure half of the _It just works_ principle in [`AGENTS.md`](../../../../AGENTS.md): when a run does fail, it fails fast and names the cause, never just a timeout.
 
 ## Context
 

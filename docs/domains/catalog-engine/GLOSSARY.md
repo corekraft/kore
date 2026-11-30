@@ -15,11 +15,12 @@ terms are used here in their shared sense, defined once in the
 **Argo CD**.
 
 The context map's [Terms with two meanings](../context-map.md#terms-with-two-meanings)
-lists Manifest. **Readiness manifest** below is one more sense of that listed
-term, an addition for the map's owner to take, not a new homonym. The other
-homonyms this domain meets that the map does not list are open questions below,
-for [#2573](https://github.com/corekraft/kore/issues/2573) to settle, and no
-entry here claims them as listed.
+lists Manifest, Claim, Release and Resume with this domain's senses, and
+**Readiness manifest** below is one more sense of the listed Manifest term, not
+a new homonym. The other homonyms this domain meets that the map does not list
+are open questions below, for
+[#2573](https://github.com/corekraft/kore/issues/2573) to settle, and no entry
+here claims them as listed.
 
 **Component**:
 A release the catalog declares in `infra/catalog/components.yaml`, with its
@@ -121,12 +122,5 @@ as a listed pair.
 - **Flag manifest**: `infra/catalog/flags.yaml` and `config/flag-manifest`. The
   map lists the flag manifest as a shared term, so whether it and the readiness
   manifest (ADR 0067) name one thing needs the owner's ruling.
-- **Claim**: a component's claim on CRD groups (ADR 0057), the claims that bind
-  later (ADR 0086), and the map's shared term **Database claim**, the likeliest
-  clash.
-- **Resume**: the engine's resume (ADR 0063), and the Kore CLI's interrupted
-  operation in the journal.
 - **Owner**: the one owner per resource (AGENTS.md), and the `releaseOwner` fact
   that Platform releases reads.
-- **Release**: a catalog component, and a platform release, which is a tag
-  ([Platform releases charter](../platform-releases/CHARTER.md)).

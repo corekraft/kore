@@ -7,10 +7,10 @@ last-verified: 2026-11-16
 
 # ADR 0013: Issue the local TLS certificate before installing the Gateway
 
-Source: [`infra/plans/2-implementation.md` § Gateway Bootstrap Repair](../../infra/plans/2-implementation.md#gateway-bootstrap-repair)
+Source: [`infra/plans/2-implementation.md` § Gateway Bootstrap Repair](../../../../infra/plans/2-implementation.md#gateway-bootstrap-repair)
 
-Refines: [ADR 0006](0006-istio-ambient-gateway-api.md) and
-[ADR 0011](0011-catalog-owned-releases-and-versions.md)
+Refines: [ADR 0006](../../../decisions/0006-istio-ambient-gateway-api.md) and
+[ADR 0011](../../catalog-engine/decisions/0011-catalog-owned-releases-and-versions.md)
 
 > Proposed refinement by [ADR 0132](0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md): `kore local up` also installs the resolver file for the platform DNS, a second host change beside `kore trust install`.
 

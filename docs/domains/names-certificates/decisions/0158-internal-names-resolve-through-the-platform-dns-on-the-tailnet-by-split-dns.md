@@ -17,7 +17,7 @@ The record names `<service>.<suborg>.internal.<domain>` for the tailnet and says
 
 ## Decision
 
-- **Published on the tailnet address only.** The platform DNS answers UDP and TCP 53 on the tailnet address, through a node port plus the same Ansible mapping as the Gateways ([ADR 0160](../domains/name-serving/decisions/0160-vps-has-an-internal-gateway-on-the-tailnet-and-an-external-gateway-on-public-443.md)). It is never reachable on another interface.
+- **Published on the tailnet address only.** The platform DNS answers UDP and TCP 53 on the tailnet address, through a node port plus the same Ansible mapping as the Gateways ([ADR 0160](../../name-serving/decisions/0160-vps-has-an-internal-gateway-on-the-tailnet-and-an-external-gateway-on-public-443.md)). It is never reachable on another interface.
 - **The answer address comes from the host.** The chart reads it from the `kore-host-addresses` ConfigMap that Ansible writes as a k3s auto-deploy manifest, so the host that knows its own tailnet address is its only owner. `platform-dns` for vps validates that the ConfigMap exists before any mutation.
 - **One owner step in the Tailscale console,** written in `infra/hosts/vps/README.md`: a restricted nameserver for the internal zone, pointed at the node. It is a one-time step, not automated in v1, because it is tailnet-wide.
 - **A preflight checks it.** `kore platform up` resolves one internal name from the controller over the tailnet and, on failure, fails naming the console step.

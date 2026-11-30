@@ -11,7 +11,7 @@ last-verified: 2026-11-16
 
 Source: [`infra/plans/2-implementation.md` § Step 8](../../../../infra/plans/2-implementation.md)
 
-Refines: [ADR 0013](../../../decisions/0013-local-tls-before-gateway.md) (the tunnel exposes the
+Refines: [ADR 0013](../../names-certificates/decisions/0013-local-tls-before-gateway.md) (the tunnel exposes the
 Gateway it created); the plan's tunnel item already covered start, stale
 replacement, and stop/destroy cleanup, and left restart after exit open.
 

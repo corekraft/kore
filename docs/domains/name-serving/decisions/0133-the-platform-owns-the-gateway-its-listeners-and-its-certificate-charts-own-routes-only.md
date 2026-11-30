@@ -15,7 +15,7 @@ Refines: [ADR 0085](../../local-environment/decisions/0085-k3d-gateway-answers-t
 
 The golden-path and Backstage charts each say the platform Gateway in
 `kore-system` "is not touched, so it keeps one owner". That wording predates
-the shared platform Gateway that [ADR 0132](../../../decisions/0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md)
+the shared platform Gateway that [ADR 0132](../../names-certificates/decisions/0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md)
 puts behind `*.platform.<domain>`. The shared Gateway needs one owner for its
 listeners and its certificate, and the service charts need to attach routes to
 it without creating a Gateway each.

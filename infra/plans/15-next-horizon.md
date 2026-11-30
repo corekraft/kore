@@ -194,7 +194,7 @@ dark launched. With the flag off the render adds nothing to a cluster.
       ([ADR 0037](../../docs/domains/suborgs/decisions/0037-tenant-isolation-by-namespace.md),
       [ADR 0038](../../docs/domains/suborgs/decisions/0038-organization-hierarchy-depth-and-labels.md)).
 - [x] Give each `Service` a default host in the organization's default zone
-      ([ADR 0042](../../docs/decisions/0042-organization-domains-by-delegation.md)).
+      ([ADR 0042](../../docs/domains/names-certificates/decisions/0042-organization-domains-by-delegation.md)).
 - [x] Validate both kinds in `kore validate` before any mutation, and report
       their status through `kore status`.
 

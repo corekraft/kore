@@ -86,7 +86,7 @@ and the image tag reuse and registry tag pruning that ADR 0094 also decides
   `up` on a missing or stopped cluster, and it needs a working API server
   ([ADR 0094](decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md#decision)).
 - **The `kore.local` listener and the 8443 mapping.** They are removed
-  ([ADR 0176](../../decisions/0176-the-kore-local-listener-and-the-8443-mapping-are-removed.md#decision));
+  ([ADR 0176](../names-certificates/decisions/0176-the-kore-local-listener-and-the-8443-mapping-are-removed.md#decision));
   the platform's one host entry point is 443.
 - **A local run counting above `built`.** A capability's rung never rises above
   `built` from local evidence
@@ -170,7 +170,7 @@ and the image tag reuse and registry tag pruning that ADR 0094 also decides
 - **The Gateway's host entry point is 443, through the overlay's declared
   mapping.** The mapping names the node port
   ([ADR 0085](decisions/0085-k3d-gateway-answers-through-a-node-port.md#decision);
-  [ADR 0176](../../decisions/0176-the-kore-local-listener-and-the-8443-mapping-are-removed.md#decision)).
+  [ADR 0176](../names-certificates/decisions/0176-the-kore-local-listener-and-the-8443-mapping-are-removed.md#decision)).
 - **Local secrets are never plaintext on disk or in git.** The local SOPS
   documents are encrypted at rest
   ([AGENTS.md](../../../AGENTS.md#platform), Secrets never touch disk or git in

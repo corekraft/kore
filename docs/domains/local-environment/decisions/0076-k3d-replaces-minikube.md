@@ -12,7 +12,7 @@ Source: [`infra/plans/9-k3d-local-cluster.md` § Step 1](../../../../infra/plans
 Refines: [ADR 0012](../../../decisions/0012-environment-overlays-hold-provider-specifics.md),
 [ADR 0015](../../../decisions/0015-local-signed-image-delivery.md),
 [ADR 0060](0060-tunnel-recovery-on-demand.md),
-[ADR 0065](../../../decisions/0065-restart-readiness-and-transient-kubectl-retry.md).
+[ADR 0065](../../catalog-engine/decisions/0065-restart-readiness-and-transient-kubectl-retry.md).
 
 ## Context
 

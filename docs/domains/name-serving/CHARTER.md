@@ -120,14 +120,14 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   the platform domain, only a route on the shared Gateway. The certificate
   request is Names and certificates' rule, rendered in the same file until
   #2553 splits it out; this domain owns the Gateway and the route. Decided by
-  [ADR 0042](../../decisions/0042-organization-domains-by-delegation.md#decision),
+  [ADR 0042](../names-certificates/decisions/0042-organization-domains-by-delegation.md#decision),
   "Every organization gets one default zone", Names and certificates' ADR,
   whose zones this domain reads (#2554).
 - **One owner per hostname, audited** (capability `hostname-ownership-audit`).
   With `platform-hostname-ownership` on, the `KoreHostnameOwnership` Gatekeeper
   constraint reports a route whose host is outside its organization's zones or
   already held by another namespace. It runs in `dryrun`. Decided by
-  [ADR 0042](../../decisions/0042-organization-domains-by-delegation.md#decision),
+  [ADR 0042](../names-certificates/decisions/0042-organization-domains-by-delegation.md#decision),
   "One owner per hostname".
 
 ### Waiting on ADRs 0133, 0134, 0136, 0159 and 0160
@@ -182,7 +182,7 @@ unless it restates a rule cited beside it.
 - **Enforcing hostname ownership at admission.** Not offered today: the
   constraint stays in `dryrun` until its audit is clean
   ([AGENTS.md](../../../AGENTS.md#platform), Audit before enforce;
-  [ADR 0042](../../decisions/0042-organization-domains-by-delegation.md#decision)).
+  [ADR 0042](../names-certificates/decisions/0042-organization-domains-by-delegation.md#decision)).
 - **Admission that fails closed for hostnames while Gatekeeper is down.** Name
   serving does not offer it today; it would come as a filed capability
   request. Under ADR 0159 (`proposed`) the owner accepted fail-open hostname
@@ -286,7 +286,7 @@ unless it restates a rule cited beside it.
 - **One owner per hostname.** A route's host lies inside its organization's
   zones and is held by one owner; the constraint that checks it starts in audit
   mode
-  ([ADR 0042](../../decisions/0042-organization-domains-by-delegation.md#decision);
+  ([ADR 0042](../names-certificates/decisions/0042-organization-domains-by-delegation.md#decision);
   [AGENTS.md](../../../AGENTS.md#platform), Audit before enforce).
 - **Kore never uninstalls the gateway CRDs.** A rollback that needs them gone
   refuses, names the operator's `helm uninstall` steps and exits non-zero
@@ -374,7 +374,7 @@ The `owns:` globs above are the claim; the ownership check reads them.
     every template in `kore-platform-config`.
   - `gateway-proof*`, `gateway-cluster*` and `gateway.live.spec.ts`, the opt-in
     Gateway, TLS and Secret proof of
-    [ADR 0013](../../decisions/0013-local-tls-before-gateway.md), Names and
+    [ADR 0013](../names-certificates/decisions/0013-local-tls-before-gateway.md), Names and
     certificates' ADR. It judges a route and a certificate in one proof, so it
     stays unclaimed here until its route check is split out.
     `readiness-gateway*` imports that route check.
