@@ -186,6 +186,27 @@ describe("classifyWorktrees keeps a worktree only for a live terminal at it", ()
   });
 });
 
+describe("classifyWorktrees rethrows a rejection that is not a filesystem error", () => {
+  it("rethrows a programming error from realpath, and does not keep the worktree as a permission failure", async () => {
+    const bug: Links = {
+      realpath: () =>
+        Promise.reject(new TypeError("cannot read properties of undefined")),
+    };
+    const fake = mergeable();
+    await expect(
+      classify(fake, [IN_FOLDER], new FakeTerminals(), bug),
+    ).rejects.toThrow(TypeError);
+    expect(fake.run).not.toHaveBeenCalled();
+  });
+
+  it("rethrows a non-Error rejection rather than reading it as a filesystem failure", async () => {
+    const thrown: Links = { realpath: () => Promise.reject("boom") };
+    await expect(
+      classify(mergeable(), [IN_FOLDER], new FakeTerminals(), thrown),
+    ).rejects.toBe("boom");
+  });
+});
+
 describe("classifyWorktrees keeps every in-folder worktree when hc cannot list its terminals", () => {
   it("keeps the worktree, names the listing's failure, and asks gh nothing", async () => {
     const unlistable: Pick<Terminals, "list"> = {
@@ -209,7 +230,7 @@ describe("classifyWorktrees keeps every in-folder worktree when hc cannot list i
           terminalError(
             "unavailable",
             "hc is not installed",
-            "install hc, then rerun",
+            "install hc, then rerun.",
           ),
         ),
     };

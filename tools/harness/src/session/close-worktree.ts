@@ -160,23 +160,20 @@ type Live = { terminals: LiveAt[] } | { blind: { cause: string; fix: string } };
  */
 type Resolved = { real: string } | "missing" | { failure: string };
 
+/** A filesystem error: an Error that carries a string errno code. */
+const isFilesystemError = (error: unknown): error is Error & { code: string } =>
+  error instanceof Error && "code" in error && typeof error.code === "string";
+
+/** Resolves `path`; any rejection that is not a filesystem error is a bug, so it is rethrown. */
 async function resolvedOf(links: Links, path: string): Promise<Resolved> {
   try {
     return { real: await links.realpath(path) };
   } catch (error) {
-    if (error instanceof Error && "code" in error && error.code === "ENOENT") {
-      return "missing";
+    if (!isFilesystemError(error)) {
+      throw error;
     }
-    return { failure: error instanceof Error ? error.message : "unknown" };
+    return error.code === "ENOENT" ? "missing" : { failure: error.message };
   }
-}
-
-/** The hint as the fix, with a full stop, or the concrete fix when hc gave none. */
-function fixFrom(hint: string | undefined, fallback: string): string {
-  if (hint === undefined) {
-    return fallback;
-  }
-  return hint.endsWith(".") ? hint : `${hint}.`;
 }
 
 /** Every live hc terminal with its cwd's real path, from one unfiltered list; or why the list cannot be checked. */
@@ -189,10 +186,7 @@ async function liveTerminals(
     return {
       blind: {
         cause: `could not list the hc terminals: ${listed.error.message}.`,
-        fix: fixFrom(
-          listed.error.hint,
-          "Fix hc (for example with `hc --version`).",
-        ),
+        fix: listed.error.hint ?? "Fix hc (for example with `hc --version`).",
       },
     };
   }
