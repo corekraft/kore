@@ -353,9 +353,9 @@ map's, and each is already a filed issue or a map row.
     ([GLOSSARY.md](GLOSSARY.md)), and the catalog engine's catalog,
     `components.yaml` and `readiness.yaml`, in the next-to lines above.
   - _configuration handover_: the move of a configuration release to Argo CD
-    ([GLOSSARY.md](GLOSSARY.md)), not the root glossary's **Handover**, which
+    ([GLOSSARY.md](GLOSSARY.md)), not the Factory glossary's **Handover**, which
     passes a case between sessions.
-  Nothing is merged or filed here. #2573 decides which pairs the context map lists.
+    Nothing is merged or filed here. #2573 decides which pairs the context map lists.
 - **Who owns the shared files no charter claims?** `infra/charts/platform-config/templates/_helpers.tpl`
   holds the gateway helpers (Name serving's) beside the namespace and secret
   helpers this domain renders. `tools/kore/src/platform/chart-delivery.ts`

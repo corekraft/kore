@@ -208,6 +208,6 @@ _Avoid_: Domain expiry, renewal date
 - **Internal zone and Default zone** are shared-term candidates for #2573.
   Name serving and Suborg tenancy read both with this domain's meaning, so they
   are not moved to the context map's
-  [Shared terms](../context-map.md#shared-terms) here. The root glossary's
-  [Internal zone](../../../GLOSSARY.md#ingress) says "public zone" where this
+  [Shared terms](../context-map.md#shared-terms) here. The context map's
+  [Internal zone](../context-map.md#shared-terms) says "public zone" where this
   domain says "Default zone"; #2573 decides the word and the move.
