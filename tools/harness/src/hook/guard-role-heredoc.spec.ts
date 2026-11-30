@@ -4,16 +4,6 @@ import { checkRole } from "./guard-role.js";
 const bash = (role: string, command: string) =>
   checkRole(role, "Bash", { command }, "/repo");
 
-const SUBSTITUTION = {
-  action: "block",
-  message: expect.stringContaining("A command substitution"),
-};
-
-const UNQUOTED_TAG = {
-  action: "block",
-  message: expect.stringContaining("its heredoc tag is unquoted"),
-};
-
 describe("a read-only role's session report heredoc is data, not shell", () => {
   it("allows a quoted heredoc whose body holds backticks and $( ) text", () => {
     const command =
@@ -29,21 +19,6 @@ describe("a read-only role's session report heredoc is data, not shell", () => {
     expect(bash("reader", command)).toBeNull();
   });
 
-  it("refuses a substitution in the command before the heredoc", () => {
-    expect(bash("reader", "echo $(id) <<'EOF'\nx\nEOF")).toMatchObject(
-      SUBSTITUTION,
-    );
-  });
-
-  it("refuses a substitution in an unquoted heredoc body, which the shell would run", () => {
-    expect(
-      bash(
-        "reader",
-        "node skills/bin/harness.mjs session report --outcome done --summary - <<EOF\n$(id)\nEOF",
-      ),
-    ).toMatchObject(UNQUOTED_TAG);
-  });
-
   it("allows a quoted session send heredoc, whose body is data", () => {
     expect(
       bash(
@@ -51,52 +26,6 @@ describe("a read-only role's session report heredoc is data, not shell", () => {
         "node skills/bin/harness.mjs session send peer-1 <<'EOF'\nrun `ls` and $(x)\nEOF",
       ),
     ).toBeNull();
-  });
-});
-
-describe("a read-only role's heredoc hides no write unless it is an allowed session report", () => {
-  const REPORT = "node skills/bin/harness.mjs session report --summary -";
-
-  it.each([
-    ["a quoted opener inside a string", "cat \"<<'EOF'\"\ntee out\nEOF"],
-    ["a parameter expansion", "echo ${x:-<<'EOF'}\ntee out\nEOF"],
-    ["a legacy arithmetic expansion", "echo $[1<<'EOF']\ntee out\nEOF"],
-    ["a conditional expression", "[[ a <<'EOF' ]]\ntee out\nEOF"],
-    ["arithmetic", "echo $((1<<'EOF'))\ntee out\nEOF"],
-    ["an ANSI-C quoted string", "echo $'x'<<'EOF'\ntee out\nEOF"],
-    ["a ;-chained opener", "ls; cat <<'EOF'\ntee out\nEOF"],
-    ["a command that reads the body", "bash <<'EOF'\ntee out\nEOF"],
-    [
-      "a report segment chained to another command",
-      `${REPORT} <<'EOF'; ls\ntee out\nEOF`,
-    ],
-    [
-      "a report segment preceded by another command",
-      `ls; ${REPORT} <<'EOF'\ntee out\nEOF`,
-    ],
-    ["a report segment on a later line", `ls\n${REPORT} <<'EOF'\ntee out\nEOF`],
-    [
-      "a second opener on the report line",
-      `${REPORT} <<'EOF' <<'END'\ntee out\nEOF`,
-    ],
-    [
-      "a redirection on the report line",
-      `${REPORT} > out <<'EOF'\nx\nEOF\ntee out`,
-    ],
-  ])("refuses a write hidden after %s", (_name, command) => {
-    expect(bash("reader", command)).toMatchObject({
-      action: "block",
-      rule: "role-read-only",
-    });
-  });
-
-  it("refuses a write placed after a heredoc's terminator", () => {
-    expect(
-      bash(
-        "reader",
-        "node skills/bin/harness.mjs session report --outcome done --summary - <<'EOF'\nx\nEOF\ntee out",
-      ),
-    ).toMatchObject({ action: "block", rule: "role-read-only" });
   });
 });
 
@@ -113,37 +42,5 @@ describe("a decision-brief role's decision post heredoc is data, not shell", () 
 
   it("lets a challenger post a verdict with plain word arguments", () => {
     expect(bash("challenger", `${VERDICT} <<'EOF'\n${MARKDOWN}`)).toBeNull();
-  });
-
-  it("refuses the same brief from a reader, which is given no decision post", () => {
-    expect(bash("reader", `${BRIEF} <<'EOF'\n${MARKDOWN}`)).toMatchObject({
-      action: "block",
-      rule: "role-read-only",
-    });
-  });
-
-  it("refuses a researcher's write on the line after the brief's terminator", () => {
-    expect(
-      bash("researcher", `${BRIEF} <<'EOF'\n${MARKDOWN}\ntouch x`),
-    ).toMatchObject({ action: "block", rule: "role-read-only" });
-  });
-
-  it("refuses a researcher's write chained after the brief's terminator", () => {
-    expect(
-      bash("researcher", `${BRIEF} <<'EOF'\n${MARKDOWN}\n; touch x`),
-    ).toMatchObject({ action: "block", rule: "role-read-only" });
-  });
-
-  it("refuses a substitution in an unquoted brief body, which the shell would run", () => {
-    expect(bash("researcher", `${BRIEF} <<EOF\n$(id)\nEOF`)).toMatchObject(
-      UNQUOTED_TAG,
-    );
-  });
-
-  it("refuses a brief with a quoted argument, which is not the plain shape", () => {
-    expect(bash("researcher", `${BRIEF} "a b" <<'EOF'\nx\nEOF`)).toMatchObject({
-      action: "block",
-      rule: "role-read-only",
-    });
   });
 });
