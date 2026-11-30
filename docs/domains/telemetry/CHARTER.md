@@ -1,0 +1,375 @@
+---
+status: active
+summary: Telemetry runs the one pipeline that carries apps' and hosts' logs, metrics and traces, the OpenTelemetry Collector behind the in-cluster receiver and the by-name route, with the node agent, the recording rules and the dashboards that read it, and the mesh's metrics identity. It never sends a signal past the Collector, never routes a host send through a port-forward, and never owns an alert rule, a contact point or the mesh's inbound capture.
+last-verified: 2026-11-30
+owns:
+  [
+    "docs/domains/telemetry/**",
+    "infra/observability/agent/**",
+    "infra/observability/collector/**",
+    "infra/observability/operator/**",
+    "infra/observability/config/files/dashboards/**",
+    "infra/observability/config/files/rules/services.yaml",
+    "infra/observability/config/templates/grafana-dashboards.yaml",
+    "infra/observability/config/templates/istio-telemetry.yaml",
+    "infra/observability/config/templates/tempo-storage.yaml",
+    "infra/observability/config/tests/services.test.yaml",
+    "infra/charts/otlp-route/**",
+    "infra/charts/service-observability/files/dashboard.json",
+    "infra/charts/service-observability/templates/dashboards.yaml",
+    "tools/kore/src/platform/otlp-*.ts",
+    "tools/kore/src/platform/platform.otlp-endpoint.spec.ts",
+    "tools/kore/integration/config/grafana-dashboard-sidecar.spec.ts",
+    "tools/kore/integration/platform/otlp-route.spec.ts",
+    "tools/kore/integration/platform/otlp-route-delivery.spec.ts",
+    "tools/*/integration/contracts/telemetry/**",
+  ]
+---
+
+# Telemetry
+
+An app or a host sends its logs, metrics and traces to one place, and the
+platform keeps them with the query and the correlation an operator needs.
+Telemetry is the domain that runs that place: the OpenTelemetry Collector that
+receives the signals, the node agent beside it, the recording rules and the
+dashboards that read what arrives, the mesh's metric identity, and the by-name
+route a host sends through. It decides how a signal reaches the stores and what
+the stores keep for correlation. It does not decide what an alert says, who is
+paged, or which traffic the mesh lets past its capture.
+
+It is a dormant domain: it has accepted ADRs and owned code, and its open items
+are the paused OBI items (#1134 to #1137) and Weaver items (#1179 to #1182). The
+map ranks none of them, so it has no lane until the owner ranks the domain or one
+of its items ([context map](../context-map.md#dormant-domains)).
+
+Read [`AGENTS.md`](../../../AGENTS.md), then the
+[context map](../context-map.md), then this charter, then this domain's
+[glossary](GLOSSARY.md) and [capabilities](CAPABILITIES.md)
+([ADR 0193](../../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md)).
+
+## What it offers
+
+- **Apps send their signals only to the Collector** (capability
+  `apps-send-otlp-to-collector`). Applications send OTLP logs, metrics and traces
+  to the OpenTelemetry Collector and never to a backend. The Collector enriches
+  them with Kubernetes and workload identity attributes, exports metrics to
+  Prometheus, logs to Loki and traces to Tempo, and Grafana is the query
+  interface. Decided by
+  [ADR 0010](../../decisions/0010-opentelemetry-collector-ingestion.md#decision)
+  (accepted).
+- **The pipeline is split and its cardinality is bounded** (capability
+  `telemetry-pipeline-wiring`). A gateway Collector keeps OTLP ingestion and the
+  cluster metrics; a node agent DaemonSet runs the file and kubelet collection
+  and forwards over OTLP to the gateway. One local chart,
+  `kore-observability-config`, owns the rule file, the dashboards and the mesh
+  `Telemetry` resource. Metrics pass an attribute allowlist that drops the pod
+  name and UID; logs and traces keep pod identity for correlation. Decided by
+  [ADR 0019](../../decisions/0019-telemetry-pipeline-wiring.md#decision)
+  (accepted).
+- **Mesh identity in metrics, and trace-to-log correlation** (capability
+  `mesh-identity-in-metrics`). Prometheus scrapes ztunnel's metrics, so the
+  connection series carry the source and destination principals, and a Kore Mesh
+  Identity dashboard shows them. Tempo links a trace to its Loki logs by trace
+  id. Decided by
+  [ADR 0062](../../decisions/0062-telemetry-proofs-and-mesh-identity.md#decision)
+  (accepted).
+- **Host senders reach OTLP by name through the route** (capability
+  `host-otlp-by-name-through-otlp-route`). A host's synthetic send posts to the
+  organization's OTLP name through the shared Gateway, and no host caller starts a
+  port-forward to the Collector. With `otlp-route` off the send is refused, naming
+  the flag. Behind `otlp-route`. Decided by
+  [ADR 0146](../../decisions/0146-the-otlp-port-forward-is-retired-host-telemetry-is-sent-by-name.md#decision)
+  (accepted), which refines ADR 0140.
+
+### Not yet a capability
+
+These rest on decisions that are not accepted, or on items with no decision, so
+they are not on the capability list. A capability enters `CAPABILITIES.md` only
+once an accepted ADR or a closed decision item decides it
+([ADR 0193](../../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md),
+Refinements of 2026-11-29).
+
+- **Per-tenant telemetry isolation, retention and alerting**
+  ([ADR 0050](../../decisions/0050-tenant-telemetry-isolation.md),
+  [ADR 0051](../../decisions/0051-telemetry-retention-and-alerting.md), both
+  `proposed`). Shared backends with tenant separation, and per-tenant retention
+  and limits, are written as proposed. Their tenant-alert half is Signals' once
+  decided.
+- **Usage metering with OpenCost**
+  ([ADR 0052](../../decisions/0052-usage-metering-with-opencost.md), `proposed`).
+  Visibility only, with no billing and no enforcement.
+- **The unsampled forensic archive**
+  ([ADR 0053](../../decisions/0053-forensic-telemetry-archive.md), `proposed`).
+  Every log record and span kept beside the hot tier.
+- **The route's own mechanics**
+  ([ADR 0140](../../decisions/0140-otlp-is-routed-by-name-to-the-standard-collector-receiver-behind-otlp-route.md),
+  `proposed`). The HTTPS route to the standard receiver is the mechanism the
+  capability above rests on; ADR 0146 is accepted and decides the host send, so
+  the route's acceptance is an open question below.
+- **The OBI DaemonSet and its tenant overwrite** (#1134 to #1137, paused). The
+  items file the OBI facts, a pinned DaemonSet behind a flag that is off, the
+  Collector's attribute overwrite and one live footprint run. No accepted ADR
+  decides them.
+- **The Weaver schema checks** (#1179 to #1182, paused). The pinned checker, its
+  audit-only run over a captured OTLP file and the BFF's baseline capture. No
+  accepted ADR decides them.
+- **The agentgateway data-plane series** (#2145, `ready-for-agent`). The
+  per-route recording rules the evidence set reads. No accepted ADR decides them;
+  the open questions below say how they are placed.
+
+## What it does not offer
+
+Each line below is "not today". Each would come as a filed capability request,
+unless it restates a rule cited beside it. None of the paused items above is
+refused here: they stay filed.
+
+- **An app or a host sending a signal to a backend directly.** Restates a
+  decided rule: applications send only to the Collector, and a host reaches it
+  by name ([ADR 0010](../../decisions/0010-opentelemetry-collector-ingestion.md#decision);
+  [ADR 0146](../../decisions/0146-the-otlp-port-forward-is-retired-host-telemetry-is-sent-by-name.md#decision)).
+- **A kubectl port-forward as a way to reach the Collector from a host.** Restates
+  a decided rule: ADR 0146 retires the forward, and no host caller starts one.
+- **A host send past a refused route.** Restates ADR 0146: with `otlp-route` off
+  the send is refused, and no managed environment turns the flag on until a later
+  decision does.
+- **Per-tenant retention, metering and the unsampled archive.** Not offered today:
+  ADRs 0050 to 0053 are `proposed`, and their clauses are not decided here
+  ([ADR 0051](../../decisions/0051-telemetry-retention-and-alerting.md#decision),
+  as proposed).
+- **Alert rules, the notify-only path and its contact point.** Not this domain's:
+  Signals and alerts owns them ([ADR 0114](../signals-alerts/decisions/0114-give-the-platform-organization-default-dashboards-notify-only-alerts-and-default-retention.md#decision)).
+  The rules this domain renders are recording rules and dashboards only.
+- **The mesh's inbound capture and its bypass.** Not this domain's: Mesh and
+  network security decides each trade-off that lets traffic past capture
+  ([ADR 0062](../../decisions/0062-telemetry-proofs-and-mesh-identity.md#decision)
+  names the scrape, and the bypass is #2118).
+- **A decision log that keeps a secret header.** Restates a decided rule: the
+  records keep only the secret headers masked
+  ([ADR 0062](../../decisions/0062-telemetry-proofs-and-mesh-identity.md#decision)).
+
+## Next to other domains
+
+- **Signals and alerts** owns the alert rules and the one notify-only alert path
+  (ADRs 0114, 0128, 0177, 0182). It reads this domain's signals. It owns
+  `infra/observability/config/templates/platform-alert-rules.yaml`,
+  `prometheus-disk-rules.yaml`, `files/rules/platform.yaml` and
+  `infra/charts/service-observability/templates/rules.yaml`, and this domain owns
+  none of them.
+- **Mesh and network security** owns the scrape bypass (#2118) that lets Prometheus
+  reach a meshed pod, the mesh policy beside it and the decision to enrol the
+  data plane. This domain files a request there when a scrape needs to reach a
+  meshed pod.
+- **Golden-path app kit** owns the BFF's OpenTelemetry agent and its pinning
+  ([ADR 0046](../golden-path/decisions/0046-bff-jvm-with-agent-and-aot-cache.md#decision)).
+  The agent sends to this domain's Collector, and the pipeline behind it is this
+  domain's.
+- **Evidence and activation** reads the series this domain's recording rules
+  produce, and decides what a proof clears (ADR 0188). It does not own the rules.
+- **Names and certificates** owns the local CA and the public names; the OTLP
+  route's hostname rides them. This domain owns the route chart
+  (`infra/charts/otlp-route`).
+- **Host and node** owns the host a host sender runs on. Its charter names
+  Telemetry for host telemetry sent by name (ADR 0146) and for the vps
+  observability values, which the map does not give this domain: see the open
+  questions.
+- **Local environment** owns `infra/environments/local/**`, including the local
+  observability values (`grafana`, `loki`, `otel-agent`, `otel-collector`,
+  `prometheus`, `tempo`). Its charter holds them until this domain carves them out.
+  This charter does not claim them (see open questions).
+- **Name serving** owns the gateway that the agentgateway data plane runs behind,
+  and names this domain as owner of the agentgateway data-plane metrics (ideas
+  0095 and 0096). See the open questions.
+- **Data services** defines the retention policy and the retention label of a
+  database's volumes. This domain's retention is the one ADR 0051 proposes, and it
+  is a different term (see the open questions).
+
+## Invariants
+
+- **Apps send OTLP only to the Collector.** Applications never send a log,
+  metric or trace directly to a backend
+  ([ADR 0010](../../decisions/0010-opentelemetry-collector-ingestion.md#decision);
+  [AGENTS.md](../../../AGENTS.md#platform), One owner per resource).
+- **The Collector exports each signal to its store.** Metrics go to Prometheus,
+  logs to Loki and traces to Tempo, and Grafana is the correlated query interface
+  ([ADR 0010](../../decisions/0010-opentelemetry-collector-ingestion.md#decision)).
+- **One owner per file in the observability chart.** The local chart
+  `kore-observability-config` owns the rule file, the dashboards and the mesh
+  `Telemetry` resource, and each file has one owner
+  ([ADR 0019](../../decisions/0019-telemetry-pipeline-wiring.md#decision);
+  [AGENTS.md](../../../AGENTS.md#platform), One owner per resource). The alert
+  rules inside that file are Signals' (see Next to other domains).
+- **Metrics pass an allowlist, and logs and traces keep pod identity.** Metric
+  attributes pass the allowlist, which excludes the pod name and UID, and only
+  metrics are filtered that way
+  ([ADR 0019](../../decisions/0019-telemetry-pipeline-wiring.md#decision)).
+- **Mesh identity is the one non-OTLP metric source.** Platform components are
+  not applications, so the scrape of ztunnel's metrics does not break the
+  apps-to-Collector rule
+  ([ADR 0062](../../decisions/0062-telemetry-proofs-and-mesh-identity.md#decision)).
+- **Correlation is by trace id.** Tempo links a trace to its Loki logs filtered by
+  trace id, and each record keeps `traceparent` and `x-request-id`
+  ([ADR 0062](../../decisions/0062-telemetry-proofs-and-mesh-identity.md#decision)).
+- **Host senders post by name through the route, never a forward.** No host caller
+  starts a port-forward to the Collector, and a send with `otlp-route` off is
+  refused, naming the flag
+  ([ADR 0146](../../decisions/0146-the-otlp-port-forward-is-retired-host-telemetry-is-sent-by-name.md#decision)).
+- **A flag guarding this domain goes live only by activation.** `otlp-route` is
+  off wherever no recorded outcome turns it on, and only `harness flag activate`
+  turns it on, after a recorded live outcome for that flag and environment
+  ([ADR 0077](../../decisions/0077-live-proof-gates-activation-not-merge.md#decision);
+  [AGENTS.md](../../../AGENTS.md#platform), It just works).
+- **Pinned versions.** The Collector, the node agent, the charts and the
+  dashboards use exact versions
+  ([AGENTS.md](../../../AGENTS.md#platform), Pin everything).
+- **Every mutation names its environment and context.** `kore` applies a
+  telemetry release to the configured context of the named environment, never the
+  current one ([AGENTS.md](../../../AGENTS.md#safety), Read-only by default,
+  explicit to mutate).
+
+## Owned code
+
+The `owns:` globs above are the claim; the ownership check reads them. Each glob
+is one the context map's Code line gives this domain, or this domain's own folder
+or contract tests. Matching has no negation, so where another charter holds part
+of a tree, this charter lists its own files one by one.
+
+- `docs/domains/telemetry/**`: this folder.
+- `infra/observability/agent/**`, `collector/**` and `operator/**`: the node
+  agent's values, the gateway Collector's values and the operator's values.
+- `infra/observability/config/files/dashboards/**`: the dashboards, including the
+  mesh identity dashboard (`mesh-identity.json`) and the reference dashboard.
+- `infra/observability/config/files/rules/services.yaml`: the `kore:` recording
+  rules the evidence set reads.
+- `infra/observability/config/templates/grafana-dashboards.yaml`,
+  `istio-telemetry.yaml`, `tempo-storage.yaml`: the dashboards' ConfigMap, the
+  mesh `Telemetry` resource and the trace store.
+- `infra/observability/config/tests/services.test.yaml`: the test of the recording
+  rules. The test of the alert rules, `platform.test.yaml`, is not claimed here.
+- `infra/charts/otlp-route/**`: the route chart.
+- `infra/charts/service-observability/files/dashboard.json` and
+  `templates/dashboards.yaml`: the dashboards. Its `rules.yaml` is Signals'.
+- `tools/kore/src/platform/otlp-*.ts` and `platform.otlp-endpoint.spec.ts`: the
+  OTLP name and send modules and the endpoint's spec.
+- `tools/kore/integration/platform/otlp-route.spec.ts`,
+  `otlp-route-delivery.spec.ts` and `tools/kore/integration/config/grafana-dashboard-sidecar.spec.ts`:
+  the route's and the dashboards' integration specs.
+- `tools/*/integration/contracts/telemetry/**`: the contract tests this domain
+  writes as a requester ([ADR 0192](../../decisions/0192-work-is-shaped-as-decision-contract-flagged-implementation-live-proof-and-activation.md)).
+
+- Not claimed, each named by the file:
+  - `infra/observability/config/templates/platform-alert-rules.yaml`,
+    `prometheus-disk-rules.yaml` and `files/rules/platform.yaml`: Signals and
+    alerts'.
+  - `infra/charts/service-observability/templates/rules.yaml`: Signals and
+    alerts'.
+  - `infra/environments/local/**`, including the local observability values:
+    Local environment's.
+  - `tools/kore/integration/config/prometheus-disk-alerts-flag.spec.ts` and
+    `vps-disk-alert-rules.spec.ts`: Signals and alerts'.
+  - `infra/charts/platform-config/templates/mesh-policy.yaml` and the mesh's
+    inbound capture: Mesh and network security's.
+- Straddling: each file below sits in a tree another charter also touches. Each is
+  a carve-out to settle on this charter's pull request:
+  - `infra/observability/config/Chart.yaml` and `values.yaml`, and
+    `infra/charts/service-observability/Chart.yaml`, `values.yaml` and
+    `values.schema.json`: the chart's values hold the disk alert thresholds and
+    the alert group settings Signals and alerts owns.
+  - `infra/observability/config/templates/prometheus-rules.yaml`: it renders every
+    file in `files/rules/`, so it carries Signals' alert rules with this domain's
+    recording rules.
+
+## Capability requests
+
+Telemetry files requests against:
+
+- **Mesh and network security:** the scrape bypass that lets Prometheus reach a
+  meshed pod (ADR 0062; #2118). The map's row is `telemetry | mesh-security
+(ADR 0062)`.
+
+Requests filed against Telemetry, per the context map and the open issues:
+
+- **Golden-path app kit:** the pipeline the BFF's OpenTelemetry agent sends to
+  (ADR 0046).
+- **Evidence and activation:** the evidence set's series, which the recording
+  rules produce (the map's row is `evidence-activation | telemetry (the evidence
+set)`, and #2145 carries the request series).
+- **Signals and alerts:** the signals its alert rules read (the map's row is
+  `signals-alerts | telemetry (the signals alerts read)`).
+
+No new request was found while drafting this charter, beyond the map's rows and
+the requests above.
+
+## Open questions
+
+- **Which straddling files does this domain take?** The chart's `Chart.yaml`,
+  `values.yaml` and `prometheus-rules.yaml` carry Signals' settings and alerts.
+  The owner decides whether they move here, stay as they are, or are split.
+- **Does the local observability values' handover move to Telemetry?** The local
+  environment charter holds `grafana`, `loki`, `otel-agent`, `otel-collector`,
+  `prometheus` and `tempo` under `infra/environments/local/**` until this domain
+  carves them out. The map gives that tree to Local environment, so this charter
+  does not claim them. Moving them is a change of resource owner, so it goes to the
+  owner as an ADR 0191 brief.
+- **Which vps observability values and specs are this domain's?** Host and node's
+  charter names Telemetry for the vps observability values and for
+  `vps-observability-values.spec.ts`. Neither is in the map's Code line, so this
+  charter does not claim them. The owner decides, through the same kind of brief.
+- **Who places the agentgateway data-plane series?** Name serving's charter names
+  Telemetry for the agentgateway data-plane metrics, their scrape, the spec
+  `platform.agentgateway-data-plane-metrics.spec.ts`, the chart spec
+  `agentgateway-data-plane-metrics-chart.spec.ts` and
+  `docs/operations/agentgateway-data-plane-series.md`. None is in the map's Code
+  line, and no accepted ADR decides the series. #2145 carries `product-telemetry`,
+  and the map's Telemetry row does not list it. The map's owner decides whether the
+  row lists it and these files move here.
+- **Who owns the service-probes chart?** #1237, #1243 and #1244 carry
+  `product-telemetry`, and they add a Blackbox Exporter chart, its probe targets
+  and a live proof. No domain's Code line gives the chart to anyone. Signals and
+  alerts' charter names the probe-failure alert on those probes, so the label is
+  not corrected here. The owner or #2285 places them.
+- **Is ADR 0140 accepted?** The HTTPS route to the standard receiver is `proposed`,
+  and ADR 0146 is accepted on top of it. When ADR 0140 is accepted, the route
+  capability may split from the host send.
+- **Are ADRs 0050 to 0053 accepted?** They are `proposed`, and their clauses are
+  not decided by this charter. If one is accepted, its clauses become a capability
+  here.
+- **Which homonym and shared-term pairs go on the context map's list (#2573)?**
+  The map's list does not name these, and this charter does not claim them as
+  listed:
+  - _proof_: an Evidence and activation **Proof** (a proof run that clears a flag)
+    and a Telemetry proof (an offline or opt-in spec that proves the pipeline,
+    ADR 0062). The glossary's **Telemetry proof** takes the second sense.
+  - _tenant_: a Suborg tenancy **Tenant** and **Tenant root**, which ADR 0050 uses
+    in the same sense. This is a shared-term candidate, not a homonym.
+  - _retention_: a Data services **Retention policy** and this domain's retention
+    under ADR 0051 (proposed). The senses differ, and the term is not shared.
+  - _signal_: the signals Signals and alerts reads, which this charter uses in the
+    same sense. A shared-term candidate.
+    Nothing is merged or filed here. #2573 decides which pairs the map lists.
+- **The `product-telemetry` labels on this domain's issues.** #2332 and #2441 carry
+  the label and belong here. #2145 belongs here (see above). OBI and Weaver,
+  #1134 to #1137 and #1179 to #1182, carry it and stay here. The four service-probes
+  issues are the open question above.
+
+## Decisions
+
+This domain's ADRs, from
+[`docs/decisions/classification.yaml`](../../decisions/classification.yaml):
+[ADR 0010](../../decisions/0010-opentelemetry-collector-ingestion.md),
+[ADR 0019](../../decisions/0019-telemetry-pipeline-wiring.md),
+[ADR 0062](../../decisions/0062-telemetry-proofs-and-mesh-identity.md) and
+[ADR 0146](../../decisions/0146-the-otlp-port-forward-is-retired-host-telemetry-is-sent-by-name.md)
+(`accepted`), and
+[ADR 0050](../../decisions/0050-tenant-telemetry-isolation.md),
+[ADR 0051](../../decisions/0051-telemetry-retention-and-alerting.md),
+[ADR 0052](../../decisions/0052-usage-metering-with-opencost.md),
+[ADR 0053](../../decisions/0053-forensic-telemetry-archive.md) and
+[ADR 0140](../../decisions/0140-otlp-is-routed-by-name-to-the-standard-collector-receiver-behind-otlp-route.md)
+(`proposed`). They stay where they are until
+[#2441](https://github.com/corekraft/kore/issues/2441) moves them into
+`decisions/` here, so the links above name their current paths.
+
+## Challenger sign-off
+
+Pending. The lead runs the challenger from another product once this pull
+request is green, and the sign-off is recorded on the pull request.
