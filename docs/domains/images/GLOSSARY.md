@@ -147,6 +147,8 @@ questions in [CHARTER.md](CHARTER.md#open-questions) name. The engine that runs 
 is Admission policy's.
 _Avoid_: Image policy (for the constraint alone), digest rule
 
+## Platform workflow and attestations
+
 **Platform workflow**:
 The reusable workflow the platform owns, which every application repository
 calls pinned by commit SHA. It builds the image, runs the deterministic evals
