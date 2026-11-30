@@ -20,7 +20,13 @@ describe("the help of session prune", () => {
     expect(pruneHelp.purpose).not.toContain("is would remove");
   });
 
-  it("names its three exits: 0 when the listing prints, 1 when the checkout or git cannot be read, 2 for --json", () => {
-    expect(pruneHelp.exits.map((exit) => exit.code)).toStrictEqual([0, 1, 2]);
+  it("names its two exits: 0 when the listing prints, 1 when the checkout or git cannot be read", () => {
+    expect(pruneHelp.exits.map((exit) => exit.code)).toStrictEqual([0, 1]);
+  });
+
+  it("says --json prints apply false, the worktrees with their verdicts, and an empty removals list", () => {
+    expect(pruneHelp.purpose).toContain(
+      "With --json, it prints one object with apply false, the worktrees with their verdicts, and an empty removals list.",
+    );
   });
 });

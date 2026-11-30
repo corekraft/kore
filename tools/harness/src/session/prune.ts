@@ -2,7 +2,7 @@ import { mainRoot, nodeLinks, type CommandContext } from "../runtime/index.js";
 import { terminalsFor } from "./backend.js";
 import { classifyWorktrees, type WorktreeVerdict } from "./close-worktree.js";
 import { describeFailure } from "./describe-failure.js";
-import { FAILED, USAGE_ERROR, fail } from "./output.js";
+import { FAILED, fail } from "./output.js";
 import { parseWorktreeList, type WorktreeEntry } from "./worktree-list.js";
 
 /** One printed line for an entry: the path it would remove, or the reason the classifier kept it. */
@@ -12,20 +12,30 @@ function lineFor(entry: WorktreeEntry, verdict: WorktreeVerdict): string {
     : `kept: ${verdict.reason}`;
 }
 
+/** One worktree in the --json output: its path, its branch when it has one, and its verdict. */
+type JsonWorktree = { path: string; branch?: string } & (
+  { verdict: "would remove" } | { verdict: "kept"; reason: string }
+);
+
+function jsonWorktree(
+  entry: WorktreeEntry,
+  verdict: WorktreeVerdict,
+): JsonWorktree {
+  const named =
+    entry.branch === undefined
+      ? { path: entry.path }
+      : { path: entry.path, branch: entry.branch };
+  return verdict.verdict === "would remove"
+    ? { ...named, verdict: "would remove" }
+    : { ...named, verdict: "kept", reason: verdict.reason };
+}
+
 /**
  * `session prune`: lists each git worktree with the verdict a prune would give it, in git's order, then
  * the count of each. The verdicts come from the classifier (#2783, #2784); this command adds no rule of its
- * own and removes nothing.
+ * own and removes nothing. With --json it prints one object, the shape #2794 extends with removals.
  */
 export async function prune({ json, deps }: CommandContext): Promise<number> {
-  if (json) {
-    return fail(
-      deps,
-      json,
-      USAGE_ERROR,
-      "session prune does not take --json yet: its JSON output comes with #2794. Run session prune without --json.",
-    );
-  }
   const main = await mainRoot(deps);
   if (main === undefined) {
     return fail(
@@ -56,6 +66,16 @@ export async function prune({ json, deps }: CommandContext): Promise<number> {
     terminalsFor(deps),
     nodeLinks,
   );
+  if (json) {
+    const worktrees = entries.flatMap((entry, index) => {
+      const verdict = verdicts[index];
+      return verdict === undefined ? [] : [jsonWorktree(entry, verdict)];
+    });
+    deps.stdout(
+      `${JSON.stringify({ apply: false, worktrees, removals: [] })}\n`,
+    );
+    return 0;
+  }
   let removable = 0;
   entries.forEach((entry, index) => {
     const verdict = verdicts[index];

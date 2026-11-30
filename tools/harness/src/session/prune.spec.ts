@@ -10,7 +10,7 @@ import { FakeTerminals } from "../terminal/index.js";
 import { terminalsFor } from "./backend.js";
 import { classifyWorktrees, type WorktreeVerdict } from "./close-worktree.js";
 import { describeFailure } from "./describe-failure.js";
-import { FAILED, USAGE_ERROR, fail } from "./output.js";
+import { FAILED, fail } from "./output.js";
 import { prune } from "./prune.js";
 import { parseWorktreeList, type WorktreeEntry } from "./worktree-list.js";
 
@@ -155,6 +155,44 @@ describe("session prune lists the worktrees a prune would remove", () => {
   });
 });
 
+describe("session prune prints its listing as --json", () => {
+  it("with --json, prints one object with apply false, each worktree's verdict and an empty removals list, and exits 0", async () => {
+    expect(await prune(context(true))).toBe(0);
+    expect(JSON.parse(out.join(""))).toStrictEqual({
+      apply: false,
+      worktrees: [
+        {
+          path: MAIN,
+          branch: "main",
+          verdict: "kept",
+          reason: "/main is the main checkout, which a prune never removes.",
+        },
+        { path: WORKTREE, branch: "x", verdict: "would remove" },
+      ],
+      removals: [],
+    });
+    expect(err).toStrictEqual([]);
+  });
+
+  it("with --json, leaves out the branch of a detached worktree and the reason of one it would remove", async () => {
+    const DETACHED: WorktreeEntry = {
+      path: WORKTREE,
+      detached: true,
+      bare: false,
+      locked: false,
+      prunable: false,
+    };
+    vi.mocked(parseWorktreeList).mockReturnValue([DETACHED]);
+    vi.mocked(classifyWorktrees).mockResolvedValue([WOULD_REMOVE]);
+    expect(await prune(context(true))).toBe(0);
+    expect(JSON.parse(out.join(""))).toStrictEqual({
+      apply: false,
+      worktrees: [{ path: WORKTREE, verdict: "would remove" }],
+      removals: [],
+    });
+  });
+});
+
 describe("session prune refuses when it cannot list", () => {
   it("refuses with exit 1 and no git call when no main checkout can be found", async () => {
     vi.mocked(mainRoot).mockResolvedValue(undefined);
@@ -181,18 +219,6 @@ describe("session prune refuses when it cannot list", () => {
       FAILED,
       `git worktree list failed: git said no. Run \`git worktree list --porcelain\` in ${MAIN} to see the cause, then rerun \`harness session prune\`.`,
     );
-    expect(classifyWorktrees).not.toHaveBeenCalled();
-  });
-
-  it("refuses --json with exit 2, naming #2794, before any git call, since its JSON output is not built yet", async () => {
-    expect(await prune(context(true))).toBe(USAGE_ERROR);
-    expect(fail).toHaveBeenCalledWith(
-      deps,
-      true,
-      USAGE_ERROR,
-      "session prune does not take --json yet: its JSON output comes with #2794. Run session prune without --json.",
-    );
-    expect(run).not.toHaveBeenCalled();
     expect(classifyWorktrees).not.toHaveBeenCalled();
   });
 });
