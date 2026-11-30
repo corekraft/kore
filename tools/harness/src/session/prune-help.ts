@@ -24,6 +24,11 @@ export const pruneHelp: CommandHelp = {
       meaning:
         "the main checkout could not be found, or git worktree list failed",
     },
+    {
+      code: 2,
+      meaning:
+        "a usage error: --json, which this command does not take until #2794 builds its JSON output",
+    },
   ],
   effects: {
     kind: "read-only",

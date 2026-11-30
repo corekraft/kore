@@ -4,7 +4,7 @@ import { mainRoot, nodeLinks } from "../runtime/index.js";
 import { terminalsFor } from "./backend.js";
 import { classifyWorktrees, type WorktreeVerdict } from "./close-worktree.js";
 import { describeFailure } from "./describe-failure.js";
-import { FAILED, fail } from "./output.js";
+import { FAILED, USAGE_ERROR, fail } from "./output.js";
 import { prune } from "./prune.js";
 import { parseWorktreeList, type WorktreeEntry } from "./worktree-list.js";
 
@@ -152,8 +152,20 @@ describe("session prune refuses when it cannot list", () => {
       deps,
       false,
       FAILED,
-      "git worktree list failed: git said no.",
+      `git worktree list failed: git said no. Run \`git worktree list --porcelain\` in ${MAIN} to see the cause, then rerun \`harness session prune\`.`,
     );
+    expect(classifyWorktrees).not.toHaveBeenCalled();
+  });
+
+  it("refuses --json with exit 2, naming #2794, before any git call, since its JSON output is not built yet", async () => {
+    expect(await prune(context(true))).toBe(USAGE_ERROR);
+    expect(fail).toHaveBeenCalledWith(
+      deps,
+      true,
+      USAGE_ERROR,
+      "session prune does not take --json yet: its JSON output comes with #2794. Run session prune without --json.",
+    );
+    expect(run).not.toHaveBeenCalled();
     expect(classifyWorktrees).not.toHaveBeenCalled();
   });
 });

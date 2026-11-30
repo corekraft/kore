@@ -2,7 +2,7 @@ import { mainRoot, nodeLinks, type CommandContext } from "../runtime/index.js";
 import { terminalsFor } from "./backend.js";
 import { classifyWorktrees, type WorktreeVerdict } from "./close-worktree.js";
 import { describeFailure } from "./describe-failure.js";
-import { FAILED, fail } from "./output.js";
+import { FAILED, USAGE_ERROR, fail } from "./output.js";
 import { parseWorktreeList, type WorktreeEntry } from "./worktree-list.js";
 
 /** One printed line for an entry: the path it would remove, or the reason the classifier kept it. */
@@ -18,6 +18,14 @@ function lineFor(entry: WorktreeEntry, verdict: WorktreeVerdict): string {
  * own and removes nothing.
  */
 export async function prune({ json, deps }: CommandContext): Promise<number> {
+  if (json) {
+    return fail(
+      deps,
+      json,
+      USAGE_ERROR,
+      "session prune does not take --json yet: its JSON output comes with #2794. Run session prune without --json.",
+    );
+  }
   const main = await mainRoot(deps);
   if (main === undefined) {
     return fail(
@@ -37,7 +45,7 @@ export async function prune({ json, deps }: CommandContext): Promise<number> {
       deps,
       json,
       FAILED,
-      `git worktree list failed: ${describeFailure(listed)}.`,
+      `git worktree list failed: ${describeFailure(listed)}. Run \`git worktree list --porcelain\` in ${main} to see the cause, then rerun \`harness session prune\`.`,
     );
   }
   const entries = parseWorktreeList(listed.stdout);
