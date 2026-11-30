@@ -43,7 +43,6 @@ vi.mock("./guard-evaluate.js", () => ({
   withWriterBudget: vi.fn(),
 }));
 vi.mock("./guard-host-shell.js", () => ({
-  factoryRolesFor: vi.fn(),
   helpExemptOn: vi.fn(),
   hostFacts: vi.fn(),
   terminalNotice: vi.fn(),

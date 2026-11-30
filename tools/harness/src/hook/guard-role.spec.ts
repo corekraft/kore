@@ -125,19 +125,11 @@ describe("checkRole: the factory roles (idea 0090)", () => {
     );
   });
 
-  it("leaves the advisor unbounded while factory-roles is off, as the live advisor runs today", () => {
-    expect(call("advisor", "Write", { file_path: "a.md" })).toBeNull();
-    expect(call("advisor", "Bash", { command: "echo x > a" })).toBeNull();
-    expect(checkProtected).not.toHaveBeenCalled();
-    expect(checkReadOnlyBash).not.toHaveBeenCalled();
-  });
-
-  it("bounds the advisor as a read-only role while factory-roles is on", () => {
-    const on = { factoryRoles: true };
+  it("bounds the advisor as a read-only role", () => {
     expect(
-      checkRole("advisor", "Write", { file_path: "a.md" }, ROOT, on),
+      checkRole("advisor", "Write", { file_path: "a.md" }, ROOT),
     ).toMatchObject({ rule: "role-read-only" });
-    checkRole("advisor", "Bash", { command: "cat a" }, ROOT, on);
+    checkRole("advisor", "Bash", { command: "cat a" }, ROOT);
     expect(checkReadOnlyBash).toHaveBeenCalledWith("advisor", "cat a");
   });
 });

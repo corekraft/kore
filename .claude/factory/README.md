@@ -1,4 +1,12 @@
+# Factory lab expectations
+
+The lab cases the factory roles passed in the herdr lab, each in `<role>/expectations.md`, kept unchanged as the record of what each role was proven against. The definitions themselves were deleted on 2026-11-30 (owner): the lab-graduated roles (answerer, evidence-freshness, goal-check, griller, release-gate, ticket-review) live in `.claude/agents/`, the live advisor, reader, writer and principles-review keep their `.claude/agents/` definitions, and the orchestrator has none, as `orchestrate tick` is being removed (#2668). Improve a live definition only from lab misses against these expectations.
+
+<details><summary>Before 2026-11-30</summary>
+
 # Factory agent definitions (behind factory-roles)
+
+**Since 2026-11-30 (owner):** the six factory-only roles (answerer, evidence-freshness, goal-check, griller, release-gate, ticket-review) are live in `.claude/agents/`, where both `session spawn` and `hc run claude --agent <role>` read them. The live advisor, reader, writer and principles-review keep their `.claude/agents/` definitions, which carry the Kore rules added since; the orchestrator stays here, as `orchestrate tick` does its work. This folder keeps the lab definitions and expectations; `factory-roles` still binds the guard groups.
 
 Behavioural definitions for the eleven roles of the expectations-first software
 factory, graduated from the herdr lab where every case passed in three
@@ -62,3 +70,5 @@ The lab ran each role in Pi with Opus scoring the visible pane; Answerer and
 Advisor reached a separate read-only Reader through a `consult_reader` tool.
 Those runs exercised each role's judgment on supplied facts, not Kore's real
 tools, so a passing case here is not proof of behaviour under `session spawn`.
+
+</details>

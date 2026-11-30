@@ -3,7 +3,6 @@ import * as registry from "./guard-roles.js";
 import {
   CONSULTING_ROLES,
   DELIVERY_ROLES,
-  FLAGGED_ROLES,
   GUARD_ROLES,
   READ_ONLY_ROLES,
   REPORTING_ROLES,
@@ -80,7 +79,6 @@ describe("guard role registry: the groups", () => {
       SPAWNED_ROLES,
       REPORTING_ROLES,
       CONSULTING_ROLES,
-      FLAGGED_ROLES,
       Object.keys(ROLE_HARNESS),
     ]) {
       expect(group.filter((role) => !registered.has(role))).toEqual([]);
@@ -129,10 +127,6 @@ describe("guard role registry: the factory groups (idea 0090)", () => {
       CONSULTING_ROLES.filter((role) => !READ_ONLY_ROLES.includes(role)),
     ).toEqual([]);
     expect(CONSULTING_ROLES).not.toContain("reader");
-  });
-
-  it("binds the live advisor only behind the factory-roles flag, so today's advisor runs as before", () => {
-    expect(FLAGGED_ROLES).toEqual(["advisor"]);
   });
 
   it("keeps the advisor's decision tool, the one harness command its live definition runs beyond the reads", () => {

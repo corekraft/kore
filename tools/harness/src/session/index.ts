@@ -125,4 +125,3 @@ export const session: Record<string, Command> = {
   exec: execCommand,
 };
 export { resolveTier } from "./agent-definition.js";
-export { FACTORY_ROLES, FACTORY_ROLES_FLAG } from "./role-source.js";

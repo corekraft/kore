@@ -950,7 +950,7 @@
   "0198":
     {
       "home": "factory",
-      "why": "Sets how factory roles start from their own definitions behind a flag, a factory run-time rule.",
+      "why": "Factory roles start from their own definitions behind the factory-roles flag; refines 0078 (role panes) for the factory alone.",
     },
   "0199":
     {
