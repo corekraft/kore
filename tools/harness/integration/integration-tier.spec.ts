@@ -91,6 +91,38 @@ it("runs both packages' tiers from one local command", () => {
   );
 });
 
+it("runs each package's tier from its own task, so the merge check can run the two in parallel", () => {
+  const mise = readFileSync(join(repo, ".mise.toml"), "utf8");
+
+  expect(mise).toMatch(
+    /\[tasks\.test-integration-kore\]\n(?:.*\n)*?run = "npm --prefix tools\/kore run test:integration"\n/,
+  );
+  expect(mise).toMatch(
+    /\[tasks\.test-integration-harness\]\n(?:.*\n)*?run = "npm --prefix tools\/harness run test:integration"\n/,
+  );
+});
+
+it("runs the two packages' tiers as parallel jobs in the merge check, each behind the path filter", () => {
+  const workflow = readFileSync(
+    join(repo, ".github/workflows/integration.yml"),
+    "utf8",
+  );
+
+  for (const pkg of ["kore", "harness"]) {
+    const job = new RegExp(
+      `^ {2}integration-${pkg}:\\n((?: {4}.*\\n|\\n)+?)(?=^ {2}\\S)`,
+      "m",
+    ).exec(workflow)?.[1];
+    expect(job, pkg).toBeDefined();
+    expect(job).toMatch(
+      /^ {4}needs: changes\n {4}if: needs\.changes\.outputs\.hooks == 'true'$/m,
+    );
+    expect(job).toMatch(
+      new RegExp(`^ {8}run: mise run test-integration-${pkg}$`, "m"),
+    );
+  }
+});
+
 it("runs the integration tier in the nightly workflow, so its result shows in the run", () => {
   const nightly = readFileSync(
     join(repo, ".github/workflows/nightly.yml"),

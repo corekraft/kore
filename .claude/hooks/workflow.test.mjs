@@ -50,13 +50,20 @@ test("the workflow is read-only and uses no secrets", () => {
 });
 
 test("the workflow runs every check the commit and stop hooks run, in order", () => {
-  const runs = [...check().matchAll(/^\s+run: (.+)$/gm)].map((m) => m[1]);
-  assert.deepEqual(runs, [
+  // One-line steps only: the `check` aggregator's `run: |` script is not a check.
+  const runs = [...check().matchAll(/^\s+run: ([^|].*)$/gm)].map((m) => m[1]);
+  const setup = [
     "npm ci --prefix tools/kore",
     "npm ci --prefix tools/harness",
     "mise run harness-build",
+  ];
+  assert.deepEqual(runs, [
+    ...setup,
+    "mise run test-kore",
+    ...setup,
+    "mise run harness-test",
+    ...setup,
     "npm --prefix tools/kore run check",
-    "mise run test",
     "mise run test-hooks",
     "mise run harness-check",
     "mise run test-opa",
@@ -87,9 +94,9 @@ test("the workflow never calls a model", () => {
 
 test("mise tasks cannot install tools beyond the ones each job installed", () => {
   const jobs = check()
-    .split(/^ {2}(?=\w+:\n {4}runs-on)/m)
-    .slice(1);
-  assert.equal(jobs.length, 2);
+    .split(/^ {2}(?=[\w-]+:\n)/m)
+    .filter((job) => job.includes("jdx/mise-action@"));
+  assert.equal(jobs.length, 4);
   for (const job of jobs) {
     assert.match(
       job,

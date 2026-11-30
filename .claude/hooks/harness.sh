@@ -14,11 +14,11 @@
 # exit 1 on a missing bundle, so a missing build never traps a session (a
 # blocking Stop hook would refuse to let it end), and pass the bundle's own
 # exit code through.
+root="${CLAUDE_PROJECT_DIR:-$(cd "$(dirname "$0")/../.." && pwd)}"
 if [ -n "${KORE_HARNESS_BUNDLE:-}" ]; then
   bundle="$KORE_HARNESS_BUNDLE"
   source="KORE_HARNESS_BUNDLE"
 else
-  root="${CLAUDE_PROJECT_DIR:-$(cd "$(dirname "$0")/../.." && pwd)}"
   bundle="$root/skills/bin/harness.mjs"
   source="the worktree"
 fi
@@ -26,6 +26,15 @@ fi
 guard=0
 if [ "${1:-}" = "hook" ] && [ "${2:-}" = "guard" ]; then
   guard=1
+fi
+
+# The resident hook server (#2354): with hook-server on in the local overlay, the two hooks that run on
+# every tool call go through hook-client.mjs, which asks a server beside the bundle and runs the bundle
+# itself when it cannot. Off, or without the client, every hook runs the bundle as before.
+serve=0
+if [ "${1:-}" = "hook" ] && { [ "${2:-}" = "guard" ] || [ "${2:-}" = "feedback" ]; } \
+  && grep -Eq '"hook-server": *true' "$root/infra/environments/local/environment.yaml" 2>/dev/null; then
+  serve=1
 fi
 
 if [ ! -f "$bundle" ]; then
@@ -38,11 +47,18 @@ if [ ! -f "$bundle" ]; then
   exit 1
 fi
 
-if [ "$guard" -eq 0 ]; then
-  exec node "$bundle" "$@"
+client="$(dirname "$bundle")/hook-client.mjs"
+if [ "$serve" -eq 1 ] && [ -f "$client" ]; then
+  set -- "$client" "$bundle" "$@"
+else
+  set -- "$bundle" "$@"
 fi
 
-node "$bundle" "$@"
+if [ "$guard" -eq 0 ]; then
+  exec node "$@"
+fi
+
+node "$@"
 status=$?
 if [ "$status" -ne 0 ] && [ "$status" -ne 2 ]; then
   echo "Blocked: the guard hook failed with exit $status (bundle $bundle); a crashed guard must not allow the call. Rebuild it in a terminal outside this session: \`mise run harness-build\`." >&2

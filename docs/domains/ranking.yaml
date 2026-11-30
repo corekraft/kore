@@ -27,5 +27,17 @@
         { "value": 5, "timeCriticality": "normal" },
       "notify-only-alert-path": { "value": 13, "timeCriticality": "urgent" },
       "service-default-alerts": { "value": 13, "timeCriticality": "urgent" },
+      "node-registry-ca-trust": { "value": 13, "timeCriticality": "urgent" },
+      "organization-service-apis": { "value": 2, "timeCriticality": "normal" },
+      "tenant-organization-labels": { "value": 2, "timeCriticality": "normal" },
+      "tenant-namespace-guardrails":
+        { "value": 2, "timeCriticality": "normal" },
+      "tenant-default-deny": { "value": 2, "timeCriticality": "normal" },
+      "owner-grants": { "value": 2, "timeCriticality": "normal" },
+      "static-frontend-image": { "value": 13, "timeCriticality": "urgent" },
+      "kotlin-bff-runtime": { "value": 13, "timeCriticality": "urgent" },
+      "workload-autoscaling": { "value": 13, "timeCriticality": "urgent" },
+      "signed-in-bff-scales": { "value": 13, "timeCriticality": "urgent" },
+      "app-flag-reading": { "value": 13, "timeCriticality": "urgent" },
     },
 }
