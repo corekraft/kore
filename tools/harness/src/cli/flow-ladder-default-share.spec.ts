@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FlagError } from "../flag/index.js";
-import type { CommandContext, FileSystem } from "../runtime/index.js";
+import type { FileSystem } from "../runtime/index.js";
 import {
   defaultShare,
   type DefaultShare,
@@ -13,6 +13,7 @@ import {
   overturnEvents,
 } from "../ledger/index.js";
 import { decisionSupersedesOn } from "../decision/index.js";
+import { contextWith } from "./command-support.js";
 import { openLedger } from "./ledger-commands.js";
 import { ownerLogin } from "./poll-helpers.js";
 import { repoOf } from "./decision-default-reads.js";
@@ -36,10 +37,33 @@ vi.mock("./decision-default-reads.js", () => ({ repoOf: vi.fn() }));
 
 const RUNNER = { run: vi.fn() };
 const ROOT = "/repo";
-const FS = {} as FileSystem;
-const CONTEXT = {
-  deps: { runner: RUNNER, fs: FS, root: vi.fn(async () => ROOT) },
-} as unknown as CommandContext;
+
+// The modules that read the file system are mocked, so no file is read. Each method throws, so a call that
+// reached the file system would fail the test.
+const untouched = (): never => {
+  throw new Error("the default share reads no file: its modules are mocked");
+};
+const FS: FileSystem = {
+  readFile: untouched,
+  readLines: untouched,
+  writeFile: untouched,
+  createFile: untouched,
+  appendFile: untouched,
+  exists: untouched,
+  readdir: untouched,
+  remove: untouched,
+  readlink: untouched,
+  mtimeMs: untouched,
+  isDirectory: untouched,
+  readHead: untouched,
+  readFrom: untouched,
+  hasGlobMatch: untouched,
+};
+const CONTEXT = contextWith({
+  runner: RUNNER,
+  fs: FS,
+  root: vi.fn(async () => ROOT),
+});
 const REPO = "corekraft/kore";
 const OWNER = "junners";
 

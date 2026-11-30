@@ -24,7 +24,28 @@ vi.mock("../decision/index.js", async (importOriginal) => ({
 }));
 
 const ROOT = "/repo";
-const FS = {} as FileSystem;
+
+// The flag readers are mocked, so no file is read. Each method throws, so a call that reached the file
+// system would fail the test.
+const untouched = (): never => {
+  throw new Error("the brief's flag reads no file: its overlay is mocked");
+};
+const FS: FileSystem = {
+  readFile: untouched,
+  readLines: untouched,
+  writeFile: untouched,
+  createFile: untouched,
+  appendFile: untouched,
+  exists: untouched,
+  readdir: untouched,
+  remove: untouched,
+  readlink: untouched,
+  mtimeMs: untouched,
+  isDirectory: untouched,
+  readHead: untouched,
+  readFrom: untouched,
+  hasGlobMatch: untouched,
+};
 
 function portsWith(
   stdout: string,
