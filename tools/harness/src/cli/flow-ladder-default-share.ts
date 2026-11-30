@@ -1,4 +1,6 @@
-// The default share in `flow ladder` (#2189): the reads that feed defaultShare, and the text of its lines. Read-only: the ledger's decision.defaulted and decision.overturned events, the closed shape:decision issues on GitHub, and the comments of each decision a default closed. The owner's first reply after a default comment is found by overturnEvents, the same pass that finds an advisor's overturns, so there is no second parser. Kept beside the command so that file stays within the line budget.
+// The default share in `flow ladder` (#2189): the reads that feed defaultShare, and the text of its lines. Read-only: the ledger's decision.defaulted, decision.overturned and decision.superseded events, the closed shape:decision issues on GitHub, and the comments of each decision a default closed. The owner's first reply after a default comment is found by overturnEvents, the same pass that finds an advisor's overturns, so there is no second parser. Kept beside the command so that file stays within the line budget.
+import { decisionSupersedesOn } from "../decision/index.js";
+import { FlagError } from "../flag/index.js";
 import {
   defaultShare,
   type ClosedDecision,
@@ -21,8 +23,13 @@ import { ownerLogin } from "./poll-helpers.js";
 /** The most closed decisions one read holds; a repository that closes more fails the read, naming this. */
 const CLOSED_LIMIT = 5000;
 
+/** The heading with decision-supersedes off: main's, which names no superseded decision. */
 const HEADING =
   "Default share, from decision.defaulted by week of the default (an audit would-default counts apart); reverts are the owner's first reply after a default comment or a decision.overturned, by week of the default:";
+
+/** The heading with decision-supersedes on: a decision.superseded that names the default's decision also reverts it (#2777). */
+const HEADING_SUPERSEDES =
+  "Default share, from decision.defaulted by week of the default (an audit would-default counts apart); reverts are the owner's first reply after a default comment, a decision.overturned, or a decision.superseded that names the default's decision, by week of the default:";
 
 const NONE_YET = "  no default is recorded yet";
 
@@ -32,6 +39,14 @@ const numbered = (events: readonly LedgerEvent[]): DefaultEvent[] =>
     event.number === undefined
       ? []
       : [{ number: event.number, at: new Date(event.occurredAt) }],
+  );
+
+/** The earlier decision each decision.superseded replaces (#2777): its number is that decision, not the new brief's. */
+const replaced = (events: readonly LedgerEvent[]): DefaultEvent[] =>
+  events.flatMap((event) =>
+    event.supersedes === undefined
+      ? []
+      : [{ number: event.supersedes, at: new Date(event.occurredAt) }],
   );
 
 /** The closed shape:decision issues on GitHub, each with the time it closed. */
@@ -94,10 +109,37 @@ async function repliesAfterDefaults(
   return out;
 }
 
-/** The inputs defaultShare reads: the ledger's defaults and overturns, the closed decisions and the owner's replies. */
+/**
+ * Whether decision-supersedes is on in the local overlay. A malformed overlay is the read's error, not off, so the
+ * share is not computed from a flag it could not read (#2777).
+ */
+async function supersedesOn(
+  context: CommandContext,
+): Promise<boolean | string> {
+  try {
+    return await decisionSupersedesOn(
+      context.deps.fs,
+      await context.deps.root(),
+    );
+  } catch (error) {
+    if (error instanceof FlagError) {
+      return error.message;
+    }
+    throw error;
+  }
+}
+
+/**
+ * The inputs defaultShare reads: the ledger's defaults and overturns, the closed decisions and the owner's replies.
+ * With decision-supersedes off, the ledger's decision.superseded events are not read, so no default is reverted by one.
+ */
 export async function readDefaultShare(
   context: CommandContext,
-): Promise<{ share: DefaultShare } | { error: string }> {
+): Promise<{ share: DefaultShare; supersedes: boolean } | { error: string }> {
+  const supersedes = await supersedesOn(context);
+  if (typeof supersedes === "string") {
+    return { error: supersedes };
+  }
   const opened = await openLedger(context);
   if ("error" in opened) {
     return { error: opened.error };
@@ -114,6 +156,9 @@ export async function readDefaultShare(
     .events;
   const overturned = (await opened.ledger.list({ kind: "decision.overturned" }))
     .events;
+  const superseded = supersedes
+    ? (await opened.ledger.list({ kind: "decision.superseded" })).events
+    : [];
   const closed = await closedDecisions(context, repo.value);
   if (typeof closed === "string") {
     return { error: closed };
@@ -134,7 +179,9 @@ export async function readDefaultShare(
       wouldDefault: numbered(defaults.filter((e) => e.wouldDefault === true)),
       closed,
       overturns: [...numbered(overturned), ...replies],
+      superseded: replaced(superseded),
     }),
+    supersedes,
   };
 }
 
@@ -158,10 +205,16 @@ function weekLine(week: DefaultWeek): string {
     : `  ${week.week}: ${week.defaulted} of ${week.defaulted + week.answered} closed by default (${percent(week.defaultShare)}); ${tail(week)}`;
 }
 
-/** The default share's text lines: the heading, the overall figure, then each week. Nothing is printed as a share until a default is recorded. */
-export function defaultShareLines(share: DefaultShare): string[] {
+/**
+ * The default share's text lines: the heading, the overall figure, then each week. Nothing is printed as a share until a
+ * default is recorded. The heading is main's unless decision-supersedes is on, which adds the superseded reverts (#2777).
+ */
+export function defaultShareLines(
+  share: DefaultShare,
+  supersedes: boolean,
+): string[] {
   return [
-    HEADING,
+    supersedes ? HEADING_SUPERSEDES : HEADING,
     ...(share.weeks.length === 0
       ? [NONE_YET]
       : [overallLine(share), ...share.weeks.map(weekLine)]),

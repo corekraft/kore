@@ -21,6 +21,7 @@ const NONE: DefaultShareInput = {
   wouldDefault: [],
   closed: [],
   overturns: [],
+  superseded: [],
 };
 
 beforeEach(() => {
@@ -216,5 +217,85 @@ describe("defaultShare: the first recorded default starts the weeks", () => {
 
     expect(share.answered).toBe(0);
     expect(share.defaultShare).toBe(1);
+  });
+});
+
+describe("defaultShare: a superseded default counts as reverted", () => {
+  const DEFAULTED_10 = { number: 10, at: at("2026-11-10T10:00:00Z") };
+
+  it("counts a default reverted when a decision.superseded naming its issue comes after it, in its week of default", () => {
+    const share = defaultShare({
+      ...NONE,
+      defaulted: [DEFAULTED_10],
+      closed: [{ number: 10, closedAt: at("2026-11-10T10:00:00Z") }],
+      superseded: [{ number: 10, at: at("2026-11-18T10:00:00Z") }],
+    });
+
+    expect(share.reverted).toBe(1);
+    expect(share.weeks).toEqual([
+      {
+        week: "2026-11-09",
+        defaulted: 1,
+        answered: 0,
+        wouldDefault: 0,
+        reverted: 1,
+        defaultShare: 1,
+      },
+    ]);
+  });
+
+  it("counts a default once when both a decision.superseded and an owner's overturn name it", () => {
+    const share = defaultShare({
+      ...NONE,
+      defaulted: [DEFAULTED_10],
+      overturns: [{ number: 10, at: at("2026-11-17T10:00:00Z") }],
+      superseded: [{ number: 10, at: at("2026-11-18T10:00:00Z") }],
+    });
+
+    expect(share.reverted).toBe(1);
+  });
+
+  it("never counts a default whose decision.superseded came before it", () => {
+    const share = defaultShare({
+      ...NONE,
+      defaulted: [DEFAULTED_10],
+      superseded: [{ number: 10, at: at("2026-11-10T09:00:00Z") }],
+    });
+
+    expect(share.reverted).toBe(0);
+  });
+
+  it("never counts a default when the decision.superseded names a different decision", () => {
+    const share = defaultShare({
+      ...NONE,
+      defaulted: [DEFAULTED_10],
+      superseded: [{ number: 11, at: at("2026-11-18T10:00:00Z") }],
+    });
+
+    expect(share.reverted).toBe(0);
+  });
+
+  it("leaves an audit would-default superseded later out of the reverts, since it closed nothing", () => {
+    const share = defaultShare({
+      ...NONE,
+      wouldDefault: [DEFAULTED_10],
+      superseded: [{ number: 10, at: at("2026-11-18T10:00:00Z") }],
+    });
+
+    expect(share).toMatchObject({
+      reverted: 0,
+      wouldDefault: 1,
+      weeks: [{ week: "2026-11-09", reverted: 0, wouldDefault: 1 }],
+    });
+  });
+
+  it("starts no week from a decision.superseded alone, since only a default or a closure opens one", () => {
+    const share = defaultShare({
+      ...NONE,
+      defaulted: [DEFAULTED_10],
+      superseded: [{ number: 10, at: at("2026-11-18T10:00:00Z") }],
+    });
+
+    expect(share.weeks.map((week) => week.week)).toEqual(["2026-11-09"]);
   });
 });

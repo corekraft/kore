@@ -7,7 +7,7 @@ import type { Runner } from "../runtime/index.js";
 import type { IssueComment } from "./inbox-digest.js";
 import { briefRecheck, type HeldBrief } from "./inbox-recheck.js";
 import type { OpenDecision } from "./inbox-route.js";
-import { BRIEF_LABEL } from "./post.js";
+import { BRIEF_LABEL } from "./post-brief.js";
 
 /** A read that succeeded, or the message that says what to fix. */
 export type Read<T> = T | string;

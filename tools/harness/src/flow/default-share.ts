@@ -17,7 +17,7 @@ export interface ClosedDecision {
   closedAt: Date;
 }
 
-/** What the share is read from: the defaults, the audit would-defaults, the closed decisions and the overturns. */
+/** What the share is read from: the defaults, the audit would-defaults, the closed decisions, the overturns and the supersessions. */
 export interface DefaultShareInput {
   /** decision.defaulted without the audit flag: a default that closed its decision. */
   defaulted: readonly DefaultEvent[];
@@ -27,6 +27,11 @@ export interface DefaultShareInput {
   closed: readonly ClosedDecision[];
   /** A reversal of a default: a decision.overturned event, or the owner's reply after a default comment. */
   overturns: readonly DefaultEvent[];
+  /**
+   * decision.superseded: a later brief that replaces an earlier decision. Its number is the earlier decision (the
+   * default's issue), and its time is when the supersession was recorded.
+   */
+  superseded: readonly DefaultEvent[];
 }
 
 /** One week that had a default, an audit would-default or a closure, counted by its week. */
@@ -61,8 +66,27 @@ const share = (defaulted: number, answered: number): number | null =>
   defaulted + answered === 0 ? null : defaulted / (defaulted + answered);
 
 /**
+ * Whether a default is reverted: an overturn on its issue at or after it, or a supersession of its issue after it.
+ * A default is counted once however many of them name it, so this answers yes or no.
+ */
+function isReverted(input: DefaultShareInput, event: DefaultEvent): boolean {
+  const overturned = input.overturns.some(
+    (overturn) =>
+      overturn.number === event.number &&
+      overturn.at.getTime() >= event.at.getTime(),
+  );
+  const superseded = input.superseded.some(
+    (supersession) =>
+      supersession.number === event.number &&
+      supersession.at.getTime() > event.at.getTime(),
+  );
+  return overturned || superseded;
+}
+
+/**
  * The default share by week. The weeks start at the first recorded default, of either kind, so a closure before
- * it is not counted. A default is reverted when an overturn on its issue is at or after it, counted once.
+ * it is not counted. A default is reverted when an overturn on its issue is at or after it, or when a supersession
+ * of its issue is after it; either counts it once, in its week of default.
  */
 export function defaultShare(input: DefaultShareInput): DefaultShare {
   const recorded = [...input.defaulted, ...input.wouldDefault].map((event) =>
@@ -85,12 +109,6 @@ export function defaultShare(input: DefaultShareInput): DefaultShare {
     .filter((closed) => !defaultedIssues.has(closed.number))
     .map((closed) => closed.closedAt)
     .filter((at) => weekOf(at.getTime()) >= start);
-  const isReverted = (event: DefaultEvent) =>
-    input.overturns.some(
-      (overturn) =>
-        overturn.number === event.number &&
-        overturn.at.getTime() >= event.at.getTime(),
-    );
   const weekOfEvent = (event: DefaultEvent) => weekOf(event.at.getTime());
   const weeks = [
     ...new Set([
@@ -114,7 +132,7 @@ export function defaultShare(input: DefaultShareInput): DefaultShare {
         wouldDefault: input.wouldDefault.filter(
           (event) => weekOfEvent(event) === week,
         ).length,
-        reverted: defaulted.filter(isReverted).length,
+        reverted: defaulted.filter((event) => isReverted(input, event)).length,
         defaultShare: share(defaulted.length, answered),
       };
     });

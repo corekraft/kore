@@ -19,7 +19,10 @@ vi.mock("../flow/index.js", () => ({
 }));
 vi.mock("./flow-ladder-facts.js", () => ({ readLadder: vi.fn() }));
 vi.mock("./flow-ladder-default-share.js", () => ({
-  readDefaultShare: vi.fn(async () => ({ share: { weeks: [] } })),
+  readDefaultShare: vi.fn(async () => ({
+    share: { weeks: [] },
+    supersedes: false,
+  })),
   defaultShareLines: vi.fn(() => []),
 }));
 vi.mock("./flow-ladder-two-way.js", () => ({

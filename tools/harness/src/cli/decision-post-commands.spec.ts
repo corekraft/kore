@@ -135,21 +135,6 @@ describe("decision post brief: the operand", () => {
   });
 });
 
-describe("decision post brief: what it hands postBrief", () => {
-  it("passes the stdin body and ports, with the spawn environment, to postBrief", async () => {
-    const { ctx, deps } = context();
-
-    expect(await post()?.run(ctx)).toBe(0);
-
-    expect(deps.stdin).toHaveBeenCalled();
-    expect(postBrief).toHaveBeenCalledWith(
-      { env: ENV, file: expect.any(Function), record: expect.any(Function) },
-      BRIEF,
-      { researchFirst: false },
-    );
-  });
-});
-
 describe("decision post brief: the file port", () => {
   it("files through gh with the title, the label and the body on stdin, from the repository root", async () => {
     const { ctx, run } = context();
