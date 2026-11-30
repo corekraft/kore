@@ -95,3 +95,15 @@ A flag manifest entry's list of environments where the flag does not apply,
 each with a one-line reason. The flag stays off there and out of the "all on"
 count.
 _Avoid_: Exclusion, skip list
+
+- [Flag manifest](../context-map.md#flags): shared (context map)
+
+- [Feature flag](../context-map.md#flags): shared (context map)
+
+- [Environment flag](../context-map.md#flags): shared (context map)
+
+- [Harness flag](../context-map.md#flags): shared (context map)
+
+- [Proof run](../context-map.md#flags): shared (context map)
+
+- [Retirement](../context-map.md#flags): shared (context map)

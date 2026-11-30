@@ -17,9 +17,8 @@ record**, **Drill-only identity** and **Manifest**.
 **Restorable backup** is defined here, and every other domain reads it from
 here. Database change safety's contract release gate is one of them
 ([its glossary](../database-change/GLOSSARY.md)). **Protection class**,
-**Recovery kit** and **Recovery hold** stay in the root glossary: ADR 0156 is
-platform-wide, and Rebuild the box, a cross-domain product, has no glossary of
-its own.
+**Recovery kit** and **Recovery hold** are defined here too, and the root
+glossary's index points to them.
 
 **Retained data**:
 Data whose claim has `retentionPolicy: Retain`, so it outlives the claim:
@@ -146,3 +145,15 @@ The on-demand **Backup** taken before any removal of data on vps, such as
 `--purge-data`. Its location is printed, and it is never deleted; it ages out
 by retention.
 _Avoid_: Last backup, pre-delete snapshot
+
+**Protection class**:
+How a thing on the box comes back after the box is lost: rebuilt from git, rebuilt from elsewhere, regenerated, or backed up. Each thing on the box has exactly one.
+_Avoid_: Backup tier, recovery tier
+
+**Recovery kit**:
+The keys and credentials the owner holds off the box and off the controller so that every backup stays readable and the box can be rebuilt. The repository lists where each is held, never a value.
+_Avoid_: Key backup, escrow
+
+**Recovery hold**:
+The state of a rebuilt environment in which no application is synced until its databases are restored. It is lifted by the restore, never by the application.
+_Avoid_: Maintenance mode, freeze

@@ -147,6 +147,19 @@ questions in [CHARTER.md](CHARTER.md#open-questions) name. The engine that runs 
 is Admission policy's.
 _Avoid_: Image policy (for the constraint alone), digest rule
 
+**Platform workflow**:
+The reusable workflow the platform owns, which every application repository
+calls pinned by commit SHA. It builds the image, runs the deterministic evals
+and signs the **Attestations**; its identity is the only signer admission
+trusts, so an application can call the evals but cannot fake their result.
+_Avoid_: Pipeline, CI template
+
+**Attestation**:
+A signed statement about one image digest made by the **Platform workflow**: the
+eval result, the declared flags, or the classified migrations. Admission requires
+the image signature and every attestation before a pod runs.
+_Avoid_: Provenance, report
+
 ## Shared domain terms this domain uses
 
 Each is defined once in the [context map](../context-map.md#shared-domain-terms)
