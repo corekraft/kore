@@ -73,6 +73,26 @@ describe("isTooling: paths", () => {
   });
 });
 
+describe("isTooling: the codex skill links", () => {
+  it.each([".codex/skills/plan-feature", ".codex/skills/add-command"])(
+    "%s is tooling: a skill link is a symlink to skills/, which is tooling",
+    (path) => {
+      expect(isTooling(file(path))).toBe(true);
+    },
+  );
+
+  it.each([
+    ".codex/config.toml",
+    ".codex/agents/x.toml",
+    ".codex/skills-old/x/SKILL.md",
+    ".codex/skillsx",
+    ".Codex/skills/x",
+    "x/.codex/skills/a",
+  ])("%s is product: only the skills directory is tooling", (path) => {
+    expect(isTooling(file(path))).toBe(false);
+  });
+});
+
 describe("isTooling: the PR declaration workflow", () => {
   it("is tooling for the exact workflow file", () => {
     expect(isTooling(file(".github/workflows/pr-declaration.yml"))).toBe(true);
