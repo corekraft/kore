@@ -9,12 +9,14 @@ import { REPO, SINCE, context } from "./decision-two-way-digest-support.js";
 // digest's sources. Its dependencies are mocked: the gh and ledger readers, the revert check, and the
 // falls read. Each test asserts what it reads, what it hands back, and that it reads nothing past a failure.
 
+vi.mock("../decision/index.js");
 vi.mock("../ledger/index.js");
 vi.mock("../flow/index.js");
 vi.mock("./decision-two-way-digest-falls.js");
 
 const list = vi.fn();
 const LEDGER = { list } as unknown as Ledger;
+const HINT = "Read a later window with decision two-way-digest --since <day>.";
 
 const MERGED = {
   number: 2362,
@@ -76,7 +78,7 @@ describe("readDigestSource", () => {
     vi.mocked(revertedChanges).mockReturnValue([{ number: 2362 }] as never);
     const { ctx } = context({ since: SINCE });
 
-    const source = await readDigestSource(ctx, LEDGER, REPO, SINCE);
+    const source = await readDigestSource(ctx, LEDGER, REPO, SINCE, HINT);
 
     expect(source).toEqual({
       defaults: [DEFAULTED],
@@ -89,7 +91,7 @@ describe("readDigestSource", () => {
   it("lists the merged pull requests from the window's first day on, and reads no issue when the ledger has no default", async () => {
     const { ctx } = context({ since: SINCE });
 
-    await readDigestSource(ctx, LEDGER, REPO, SINCE);
+    await readDigestSource(ctx, LEDGER, REPO, SINCE, HINT);
 
     expect(vi.mocked(ghList)).toHaveBeenCalledWith(
       expect.anything(),
@@ -103,7 +105,7 @@ describe("readDigestSource", () => {
     vi.mocked(readFalls).mockResolvedValue("flow ladder cannot read its facts");
     const { ctx } = context({ since: SINCE });
 
-    const source = await readDigestSource(ctx, LEDGER, REPO, SINCE);
+    const source = await readDigestSource(ctx, LEDGER, REPO, SINCE, HINT);
 
     expect(source).toBe("flow ladder cannot read its facts");
   });
@@ -112,22 +114,34 @@ describe("readDigestSource", () => {
     vi.mocked(ghList).mockResolvedValue("gh pr list failed: rate limited");
     const { ctx } = context({ since: SINCE });
 
-    const source = await readDigestSource(ctx, LEDGER, REPO, SINCE);
+    const source = await readDigestSource(ctx, LEDGER, REPO, SINCE, HINT);
 
     expect(source).toBe("gh pr list failed: rate limited");
     expect(vi.mocked(ghPagesUpTo)).not.toHaveBeenCalled();
     expect(vi.mocked(readFalls)).not.toHaveBeenCalled();
   });
 
-  it("refuses a pull request listing at the limit, since the rest would be missing", async () => {
+  it("refuses a pull request listing at the limit with the caller's words, since the rest would be missing", async () => {
     vi.mocked(ghList).mockResolvedValue(
       Array.from({ length: 1000 }, () => MERGED),
     );
     const { ctx } = context({ since: SINCE });
 
-    const source = await readDigestSource(ctx, LEDGER, REPO, SINCE);
+    const source = await readDigestSource(ctx, LEDGER, REPO, SINCE, HINT);
 
-    expect(source).toMatch(/1000 merged pull requests since 2026-11-22/);
-    expect(source).toMatch(/Pass a later --since/);
+    expect(source).toBe(
+      `gh pr list printed 1000 merged pull requests since 2026-11-22, the most one listing reads, so some would be missing. ${HINT}`,
+    );
+  });
+
+  it("never tells its caller to pass a --since the caller may not have, whatever the listing limit", async () => {
+    vi.mocked(ghList).mockResolvedValue(
+      Array.from({ length: 1000 }, () => MERGED),
+    );
+    const { ctx } = context({ since: SINCE });
+
+    const source = await readDigestSource(ctx, LEDGER, REPO, SINCE, HINT);
+
+    expect(source).not.toMatch(/Pass a later --since/);
   });
 });

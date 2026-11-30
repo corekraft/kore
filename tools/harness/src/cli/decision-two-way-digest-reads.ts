@@ -123,11 +123,15 @@ function pullOf(raw: Obj): { pull: DigestPull; merged: MergedPull } {
   };
 }
 
-/** The pull requests merged from the window on. A listing at the limit is refused, since the rest would be missing. */
+/**
+ * The pull requests merged from the window on. A listing at the limit is refused, since the rest would be missing;
+ * the refusal ends with `hint`, the caller's words on what its user can do about the window.
+ */
 async function readPulls(
   context: CommandContext,
   repo: string,
   since: string,
+  hint: string,
 ): Promise<{ pulls: DigestPull[]; merged: MergedPull[] } | string> {
   const listed = await ghList(context.deps.runner, "pr list", [
     "pr",
@@ -147,7 +151,7 @@ async function readPulls(
     return listed;
   }
   if (listed.length >= PR_LIMIT) {
-    return `gh pr list printed ${PR_LIMIT} merged pull requests since ${since}, the most one listing reads, so some would be missing. Pass a later --since.`;
+    return `gh pr list printed ${PR_LIMIT} merged pull requests since ${since}, the most one listing reads, so some would be missing. ${hint}`;
   }
   const read = listed.map(pullOf);
   return {
@@ -156,11 +160,12 @@ async function readPulls(
   };
 }
 
-/** The commits on main from the window on. A listing at the bound is refused, since the rest would be missing. */
+/** The commits on main from the window on. A listing at the bound is refused, since the rest would be missing, with `hint` after it. */
 async function readCommits(
   context: CommandContext,
   repo: string,
   since: string,
+  hint: string,
 ): Promise<MainCommit[] | string> {
   const got = await ghPagesUpTo(
     context.deps.runner,
@@ -172,7 +177,7 @@ async function readCommits(
     return got;
   }
   if (got.warning !== undefined) {
-    return `gh api commits printed ${got.entries.length} commits since ${since}, the most one listing reads, so some would be missing. Pass a later --since.`;
+    return `gh api commits printed ${got.entries.length} commits since ${since}, the most one listing reads, so some would be missing. ${hint}`;
   }
   return got.entries.map((raw) => ({
     sha: text(raw["sha"]),
@@ -181,12 +186,16 @@ async function readCommits(
   }));
 }
 
-/** The three reads the digest needs, or the message of the first that fails. */
+/**
+ * The three reads the digest needs, or the message of the first that fails. `hint` is the caller's words on what
+ * its user can do about a listing at the limit; the refusal ends with it.
+ */
 export async function readWindow(
   context: CommandContext,
   ledger: Ledger,
   repo: string,
   since: string,
+  hint: string,
 ): Promise<
   | {
       defaults: DigestDefault[];
@@ -200,11 +209,11 @@ export async function readWindow(
   if (typeof defaults === "string") {
     return defaults;
   }
-  const pulls = await readPulls(context, repo, since);
+  const pulls = await readPulls(context, repo, since, hint);
   if (typeof pulls === "string") {
     return pulls;
   }
-  const commits = await readCommits(context, repo, since);
+  const commits = await readCommits(context, repo, since, hint);
   if (typeof commits === "string") {
     return commits;
   }
@@ -260,15 +269,16 @@ export async function digestOfWindow(
 /**
  * The digest's sources for one window (the decision inbox's input): the window's reads, the merges a later
  * commit on main reverted, and the falls the ladder reports. A refused read returns its message, and the
- * reads after it are not made.
+ * reads after it are not made. `hint` is the caller's words for a listing at the limit (see readWindow).
  */
 export async function readDigestSource(
   context: CommandContext,
   ledger: Ledger,
   repo: string,
   since: string,
+  hint: string,
 ): Promise<DigestSource | string> {
-  const read = await readWindow(context, ledger, repo, since);
+  const read = await readWindow(context, ledger, repo, since, hint);
   if (typeof read === "string") {
     return read;
   }

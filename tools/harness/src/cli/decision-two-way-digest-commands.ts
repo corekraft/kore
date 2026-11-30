@@ -17,6 +17,8 @@ import { ownerLogin } from "./poll-helpers.js";
 const FAILED = 1;
 const USAGE = 2;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
+/** What a listing at the limit tells this command's user: this command takes a --since, so a later one reads less. */
+const LATER_SINCE = "Pass a later --since.";
 
 /** Prints an expected failure as the command's message, plus a JSON object first under --json. */
 function fail({ json, deps }: CommandContext, message: string, code: number) {
@@ -70,7 +72,13 @@ const twoWayDigest: Command = {
     if (typeof owner !== "string") {
       return fail(context, owner.error, FAILED);
     }
-    const read = await readWindow(context, opened.ledger, repo, since);
+    const read = await readWindow(
+      context,
+      opened.ledger,
+      repo,
+      since,
+      LATER_SINCE,
+    );
     if (typeof read === "string") {
       return fail(context, read, FAILED);
     }

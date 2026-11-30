@@ -1,6 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Runner } from "../runtime/index.js";
-import { windowDigest, type DigestInput } from "./inbox-digest.js";
+import {
+  digestWindowStart,
+  windowDigest,
+  type DigestInput,
+} from "./inbox-digest.js";
 import { digestOf, fakeDigest, REPO, OWNER, SINCE } from "./inbox-support.js";
 import { renderTwoWayDigest } from "./two-way-digest-render.js";
 import { twoWayDigestFalls, twoWayDigestItems } from "./two-way-digest.js";
@@ -102,5 +106,25 @@ describe("windowDigest renders the digest of the window from the digest's source
 
     expect(digest).toBe("the status read on the head failed; rerun.");
     expect(renderTwoWayDigest).not.toHaveBeenCalled();
+  });
+});
+
+describe("digestWindowStart never throws on an owner comment with no time", () => {
+  const NOW = "2026-11-30T12:00:00Z";
+
+  it("starts the window seven days back when the owner's only comment has no createdAt, and does not throw", () => {
+    const comments = [{ login: OWNER, body: "a note", at: "" }];
+
+    expect(() => digestWindowStart(comments, OWNER, NOW)).not.toThrow();
+    expect(digestWindowStart(comments, OWNER, NOW)).toBe("2026-11-23");
+  });
+
+  it("still starts at the owner's latest timed untagged comment when another owner comment has no createdAt", () => {
+    const comments = [
+      { login: OWNER, body: "no time", at: "" },
+      { login: OWNER, body: "a note", at: "2026-11-10T09:00:00Z" },
+    ];
+
+    expect(digestWindowStart(comments, OWNER, NOW)).toBe("2026-11-10");
   });
 });

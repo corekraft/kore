@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { decisionTwoWayCheckOn, runDecisionInbox } from "../decision/index.js";
+import { FlagError } from "../flag/index.js";
 import { ghJson } from "../ledger/index.js";
 import { decisionInboxCommands } from "./decision-inbox-commands.js";
 import { readDigestSource } from "./decision-two-way-digest-reads.js";
@@ -89,7 +90,65 @@ describe("decision inbox hands the run what it reads", () => {
       LEDGER,
       REPO,
       "2026-11-22",
+      expect.any(String),
     );
+  });
+
+  it("hands the digest reads a refusal text that names a command the inbox can run, never a --since the inbox does not have", async () => {
+    const { ctx } = context({}, false);
+    vi.mocked(runDecisionInbox).mockImplementation(async (_runner, input) => {
+      await input.readDigest(SINCE);
+      return ok(true);
+    });
+    vi.mocked(readDigestSource).mockResolvedValue("read refused");
+
+    await run()?.run(ctx);
+
+    const hint = vi.mocked(readDigestSource).mock.calls[0]?.[4];
+    expect(hint).toMatch(/decision two-way-digest --since/);
+    expect(hint).not.toMatch(/Pass a later/);
+  });
+});
+
+describe("decision inbox refuses a malformed two-way overlay as decision post does", () => {
+  it("refuses with exit 1 and nothing written when the local overlay's two-way flag is malformed, and says what to fix", async () => {
+    const { ctx, deps } = context({}, false);
+    vi.mocked(decisionTwoWayCheckOn).mockRejectedValue(
+      new FlagError(
+        "the local overlay is malformed: fix its decision-two-way-check flag, then rerun",
+      ),
+    );
+
+    const code = await run()?.run(ctx);
+
+    expect(code).toBe(1);
+    expect(deps.stderr).toHaveBeenCalledWith(
+      "the local overlay is malformed: fix its decision-two-way-check flag, then rerun\n",
+    );
+    expect(deps.stdout).not.toHaveBeenCalled();
+    expect(runDecisionInbox).not.toHaveBeenCalled();
+  });
+
+  it("prints the refusal as a JSON object first under --json", async () => {
+    const { ctx, deps } = context({}, true);
+    vi.mocked(decisionTwoWayCheckOn).mockRejectedValue(
+      new FlagError("the local overlay is malformed"),
+    );
+
+    const code = await run()?.run(ctx);
+
+    expect(code).toBe(1);
+    expect(deps.stderr).toHaveBeenCalledWith(
+      `${JSON.stringify({ error: "the local overlay is malformed" })}\nthe local overlay is malformed\n`,
+    );
+  });
+
+  it("rethrows an error that is not a flag error, so a crash is never printed as a refusal", async () => {
+    const { ctx } = context({}, false);
+    vi.mocked(decisionTwoWayCheckOn).mockRejectedValue(new TypeError("boom"));
+
+    await expect(run()?.run(ctx)).rejects.toThrow("boom");
+    expect(runDecisionInbox).not.toHaveBeenCalled();
   });
 });
 

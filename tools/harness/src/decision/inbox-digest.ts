@@ -75,6 +75,10 @@ export function digestWindowStart(
       continue;
     }
     const at = Date.parse(comment.at);
+    if (Number.isNaN(at)) {
+      // A comment with no readable time (no createdAt) cannot place the window, so it is skipped.
+      continue;
+    }
     if (latest === undefined || at > latest) {
       latest = at;
     }

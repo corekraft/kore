@@ -35,4 +35,14 @@ describe("the decision inbox help record", () => {
     expect(decisionInboxHelp.exits.map((exit) => exit.code)).toEqual([0, 1]);
     expect(decisionInboxHelp.exits[1]?.meaning).toMatch(/with nothing written/);
   });
+
+  it("names a malformed local overlay's decision-two-way-check flag among its exit 1 refusals", () => {
+    expect(decisionInboxHelp.exits[1]?.meaning).toMatch(
+      /decision-two-way-check flag is malformed/,
+    );
+  });
+
+  it("does not say a tick runs it, since no tick calls the command yet", () => {
+    expect(decisionInboxHelp.when).not.toMatch(/tick/);
+  });
 });

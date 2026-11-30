@@ -1,4 +1,4 @@
-// `decision inbox [--dry-run] [--json]` (plan 18, #2262; ADR 0191): the decision inbox, run by the tick. It
+// `decision inbox [--dry-run] [--json]` (plan 18, #2262; ADR 0191): the decision inbox, run from the terminal. It
 // writes the open owner decisions (the inbox block) and the two-way digest (the digest block) into the
 // owner-items issue (#1923) in one block write. It posts no comment, so it sends no notification. --dry-run
 // renders both and writes nothing. The run itself is decision/inbox.ts; this file reads what the run needs
@@ -8,6 +8,7 @@ import {
   runDecisionInbox,
   type InboxOutcome,
 } from "../decision/index.js";
+import { FlagError } from "../flag/index.js";
 import { ghJson } from "../ledger/index.js";
 import type { Command, CommandContext } from "../runtime/index.js";
 import { decisionInboxHelp } from "./decision-inbox-help.js";
@@ -19,6 +20,9 @@ const FAILED = 1;
 const WRITTEN =
   "Wrote the decision inbox and the two-way digest into the owner-items issue.\n";
 const DRY_RUN = "Dry run: nothing written.\n";
+/** What a listing at the limit tells the inbox's user: the inbox takes no --since, so it cannot shorten its window. */
+const LIMIT_HINT =
+  "The decision inbox cannot shorten its window, so it writes nothing: read a later window with `harness decision two-way-digest --since <day>`, which prints it without touching #1923.";
 
 /** Prints a refusal as the command's message, plus a JSON object first under --json. */
 function fail(
@@ -97,14 +101,24 @@ const decisionInbox: Command = {
       return fail(context, owner.error, FAILED);
     }
     const root = await deps.root();
+    let twoWayOn: boolean;
+    try {
+      twoWayOn = await decisionTwoWayCheckOn(deps.fs, root);
+    } catch (error) {
+      if (error instanceof FlagError) {
+        return fail(context, error.message, FAILED);
+      }
+      throw error;
+    }
     const outcome = await runDecisionInbox(deps.runner, {
       repo,
       cwd: root,
       owner,
       now: deps.clock.now().toISOString(),
-      twoWayOn: await decisionTwoWayCheckOn(deps.fs, root),
+      twoWayOn,
       dryRun,
-      readDigest: (since) => readDigestSource(context, ledger, repo, since),
+      readDigest: (since) =>
+        readDigestSource(context, ledger, repo, since, LIMIT_HINT),
     });
     return printOutcome(context, dryRun, outcome);
   },
