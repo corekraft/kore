@@ -48,7 +48,7 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   that counts for activation. Decided by
   [ADR 0044](../../decisions/0044-managed-platform-images-from-the-mirror.md)'s
   amendment and
-  [ADR 0138](../../decisions/0138-publish-signed-configuration-charts-from-main-for-local-proofs.md).
+  [ADR 0138](decisions/0138-publish-signed-configuration-charts-from-main-for-local-proofs.md).
 - **Signed charts and a main chart lock from every push to main**
   (capability `main-chart-lock`). The `charts-main` job packages the same
   charts with the same script, pushes only a version that is absent, signs as
@@ -56,7 +56,7 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   artifact named by commit. It never attaches that lock to a release.
   `kore local` fetches the main chart lock for a commit, so a chart fix reaches
   a local proof without a release. Decided by
-  [ADR 0138](../../decisions/0138-publish-signed-configuration-charts-from-main-for-local-proofs.md).
+  [ADR 0138](decisions/0138-publish-signed-configuration-charts-from-main-for-local-proofs.md).
 - **A lock checked against the checkout before a run**
   (capability `chart-lock-drift-check`). `kore local lock-check` packages the
   checkout's charts offline and compares each handed-over release's version
@@ -65,14 +65,14 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   `--require-fresh-lock`, which a proof passes, it refuses. Decided by
   [ADR 0043](../../decisions/0043-platform-configuration-through-argo-cd.md)'s
   lock-drift amendment and kept as the gate by
-  [ADR 0138](../../decisions/0138-publish-signed-configuration-charts-from-main-for-local-proofs.md).
+  [ADR 0138](decisions/0138-publish-signed-configuration-charts-from-main-for-local-proofs.md).
 
 ### Waiting on ADRs 0150 and 0153
 
 The rest of this domain's offer rests on
-[ADR 0150](../../decisions/0150-platform-releases-reach-vps-by-a-recorded-rollout-and-roll-back-by-revert.md)
+[ADR 0150](decisions/0150-platform-releases-reach-vps-by-a-recorded-rollout-and-roll-back-by-revert.md)
 and
-[ADR 0153](../../decisions/0153-rollback-goes-through-the-release-owner-and-host-maintenance-never-drains.md),
+[ADR 0153](decisions/0153-rollback-goes-through-the-release-owner-and-host-maintenance-never-drains.md),
 both `proposed`, and on one line of Host and node's
 [ADR 0152](../../decisions/0152-one-node-capacity-is-a-declared-budget-that-quotas-enforce-and-memory-favours-the-cluster.md),
 also `proposed`. These are not yet capabilities: a capability enters
@@ -115,7 +115,7 @@ unless it restates a rule cited beside it.
 - **A main chart lock for a managed environment.** Not offered: the main
   identity is trusted for a local proof and nowhere else, and only the release
   chart lock counts for activation
-  ([ADR 0138](../../decisions/0138-publish-signed-configuration-charts-from-main-for-local-proofs.md#decision)).
+  ([ADR 0138](decisions/0138-publish-signed-configuration-charts-from-main-for-local-proofs.md#decision)).
 - **Rolling a release back with `helm rollback` while Argo CD owns it.** Not
   offered once `release-recovery-argocd-refusal` is activated (#1541; ADR 0153,
   `proposed`): a release has one desired-state owner, and Argo CD's self-heal
@@ -130,7 +130,7 @@ unless it restates a rule cited beside it.
   main lock.
 - **Pruning published charts.** Platform releases does not offer it today.
   Nothing is pruned until the owner sets a storage figure
-  ([ADR 0138](../../decisions/0138-publish-signed-configuration-charts-from-main-for-local-proofs.md#decision)).
+  ([ADR 0138](decisions/0138-publish-signed-configuration-charts-from-main-for-local-proofs.md#decision)).
 - **A rollout to vps that runs by itself.** Platform releases does not offer it
   today. It would come as a filed capability request. ADR 0150 (`proposed`)
   plans each rollout as an explicit run.
@@ -198,7 +198,7 @@ unless it restates a rule cited beside it.
 - **Only the release chart lock counts for activation.** A main chart lock
   feeds a local proof only. A proof on it counts for activation only when its
   chart digests equal the release lock's; any difference means a new proof
-  ([ADR 0138](../../decisions/0138-publish-signed-configuration-charts-from-main-for-local-proofs.md#decision);
+  ([ADR 0138](decisions/0138-publish-signed-configuration-charts-from-main-for-local-proofs.md#decision);
   [AGENTS.md](../../../AGENTS.md#platform), Deploy what was verified).
 - **A chart version names its content.** A version is
   `0.0.0-<12 hex of the staged chart tree's sha256>`. A version that already
@@ -210,13 +210,13 @@ unless it restates a rule cited beside it.
 - **Every published chart is signed and verified before its lock is kept.**
   The tag job signs as release automation at the tag, `charts-main` as `main`,
   and each verifies every lock entry before it uploads the lock
-  ([ADR 0138](../../decisions/0138-publish-signed-configuration-charts-from-main-for-local-proofs.md#decision);
+  ([ADR 0138](decisions/0138-publish-signed-configuration-charts-from-main-for-local-proofs.md#decision);
   [ADR 0044](../../decisions/0044-managed-platform-images-from-the-mirror.md)'s
   amendment).
 - **One publish per commit at a time.** `charts` and `charts-main` share the
   concurrency group `charts-${{ github.sha }}` and never cancel a running
   publish
-  ([ADR 0138](../../decisions/0138-publish-signed-configuration-charts-from-main-for-local-proofs.md#decision)).
+  ([ADR 0138](decisions/0138-publish-signed-configuration-charts-from-main-for-local-proofs.md#decision)).
 - **A stale lock is caught before any cluster work.** The lock is checked
   against the checkout before a run touches a cluster, and a handed-over
   release missing from the lock or the packaging fails closed, naming it
@@ -330,10 +330,10 @@ while drafting this charter are filed as requests against this domain:
 
 This domain's ADRs, from
 [`docs/decisions/classification.yaml`](../../decisions/classification.yaml):
-[ADR 0138](../../decisions/0138-publish-signed-configuration-charts-from-main-for-local-proofs.md)
+[ADR 0138](decisions/0138-publish-signed-configuration-charts-from-main-for-local-proofs.md)
 (`accepted`),
-[ADR 0150](../../decisions/0150-platform-releases-reach-vps-by-a-recorded-rollout-and-roll-back-by-revert.md)
+[ADR 0150](decisions/0150-platform-releases-reach-vps-by-a-recorded-rollout-and-roll-back-by-revert.md)
 (`proposed`) and
-[ADR 0153](../../decisions/0153-rollback-goes-through-the-release-owner-and-host-maintenance-never-drains.md)
+[ADR 0153](decisions/0153-rollback-goes-through-the-release-owner-and-host-maintenance-never-drains.md)
 (`proposed`). They move into `decisions/` here with #2427. ADR 0152, which
 decides platform pod sizing, is Host and node's.

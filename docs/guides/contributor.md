@@ -275,7 +275,7 @@ Dark launch means on only in `local`.
    `no-behaviour-change` needs before merge, and a production environment such
    as vps does not accept one ([ADR 0147](../decisions/0147-vps-v1-is-every-applicable-flag-proven-live-one-per-run-from-release-locks.md)): only a live run turns a flag on there.
    A proof that ran on a main chart lock also names the main lock and each
-   handed-over chart with its version and digest, copied from that lock (`harness outcome record --help` gives the form; [ADR 0138](../decisions/0138-publish-signed-configuration-charts-from-main-for-local-proofs.md)).
+   handed-over chart with its version and digest, copied from that lock (`harness outcome record --help` gives the form; [ADR 0138](../domains/platform-releases/decisions/0138-publish-signed-configuration-charts-from-main-for-local-proofs.md)).
 3. `node skills/bin/harness.mjs flag activate <name>` for one environment, which `harness flag activate --help` names, edits
    the overlay only when that confirmed outcome exists, and records a
    `flag.activated` ledger event. Without proof it refuses and changes nothing.

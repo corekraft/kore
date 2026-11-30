@@ -176,7 +176,7 @@ controllers.
 
 - [x] Record an architectural decision for the initial `kore` implementation
       language and packaging model
-      ([ADR 0001](../../docs/decisions/0001-kore-typescript-cli.md)).
+      ([ADR 0001](../../docs/domains/cli/decisions/0001-kore-typescript-cli.md)).
 - [x] Create the planned `apps`, `infra`, and `tools` directory structure without
       placeholder files that have no declared purpose.
 - [x] Define and validate the schemas for `infra/catalog/components.yaml`,
@@ -552,7 +552,7 @@ OPA into an identity issuer or a signature verifier.
       `kore app up` is the only owner of an application namespace: it applies the
       namespace with `istio.io/dataplane-mode: ambient`, and Helm no longer
       creates it. The Gatekeeper mesh-enrollment constraint audits the label
-      ([ADR 0025](../../docs/decisions/0025-application-namespace-ambient-enrollment.md)).
+      ([ADR 0025](../../docs/domains/mesh-security/decisions/0025-application-namespace-ambient-enrollment.md)).
       Live-verified 2026-11-08 (mesh-enrollment audit 0). _`kore app down` still
       leaves the namespace._
 - [x] Require every workload to use a dedicated Kubernetes ServiceAccount.

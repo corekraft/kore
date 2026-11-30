@@ -157,7 +157,7 @@ items.
 - **Draining the node.** Not offered today; it would come as a filed
   capability request. A single node cannot drain past a disruption budget, so
   host maintenance restarts in place (ADR 0151 and
-  [ADR 0153](../../decisions/0153-rollback-goes-through-the-release-owner-and-host-maintenance-never-drains.md),
+  [ADR 0153](../platform-releases/decisions/0153-rollback-goes-through-the-release-owner-and-host-maintenance-never-drains.md),
   both `proposed`).
 - **A k3s upgrade that skips a minor version, or that runs by itself.** Not
   offered today; it would come as a filed capability request. The one path

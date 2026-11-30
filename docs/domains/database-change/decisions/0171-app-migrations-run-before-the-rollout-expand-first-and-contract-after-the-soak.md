@@ -9,7 +9,7 @@ last-verified: 2026-11-25
 
 Source: [#1485](https://github.com/corekraft/kore/issues/1485), decisions 3, 4, 7 and 8 of the owner interview record [#1478](https://github.com/corekraft/kore/issues/1478), its migrations gap, and the owner's answers on #1485 (2026-11-20)
 
-Refines: [ADR 0024](0024-reference-app-database-access.md) (the migration hook and the shared credential), [ADR 0107](0107-the-judge-precheck-accepts-a-contract-once-its-expand-step-is-proven.md) (a contract names its expand step)
+Refines: [ADR 0024](../../../decisions/0024-reference-app-database-access.md) (the migration hook and the shared credential), [ADR 0107](../../../decisions/0107-the-judge-precheck-accepts-a-contract-once-its-expand-step-is-proven.md) (a contract names its expand step)
 
 ## Context
 
