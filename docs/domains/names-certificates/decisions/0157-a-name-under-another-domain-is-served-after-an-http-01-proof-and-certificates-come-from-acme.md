@@ -9,7 +9,7 @@ last-verified: 2026-11-20
 
 Source: [issue #1482](https://github.com/corekraft/kore/issues/1482), under the platform v1 interview record [#1478](https://github.com/corekraft/kore/issues/1478) (decision 9 and 10 and the naming section).
 
-Refines: [ADR 0042](0042-organization-domains-by-delegation.md) (no TXT path; hosts outside a delegated zone are unsupported; "adding them needs a new ADR") and [ADR 0142](../domains/host-node/decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md) ("No ACME issuer is used"; the in-cluster CA as the issuer every shared chart defaults to).
+Refines: [ADR 0042](0042-organization-domains-by-delegation.md) (no TXT path; hosts outside a delegated zone are unsupported; "adding them needs a new ADR") and [ADR 0142](../../host-node/decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md) ("No ACME issuer is used"; the in-cluster CA as the issuer every shared chart defaults to).
 
 ## Context
 

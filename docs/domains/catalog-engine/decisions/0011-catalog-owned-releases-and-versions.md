@@ -7,9 +7,9 @@ last-verified: 2026-11-08
 
 # ADR 0011: Declare releases, ownership, and versions in the catalog
 
-Source: [`infra/plans/1-initialize.md` § Release Catalog](../../infra/plans/1-initialize.md#release-catalog),
-[§ Resource Ownership](../../infra/plans/1-initialize.md#resource-ownership), and
-[§ Version Catalog](../../infra/plans/1-initialize.md#version-catalog)
+Source: [`infra/plans/1-initialize.md` § Release Catalog](../../../../infra/plans/1-initialize.md#release-catalog),
+[§ Resource Ownership](../../../../infra/plans/1-initialize.md#resource-ownership), and
+[§ Version Catalog](../../../../infra/plans/1-initialize.md#version-catalog)
 
 ## Context
 

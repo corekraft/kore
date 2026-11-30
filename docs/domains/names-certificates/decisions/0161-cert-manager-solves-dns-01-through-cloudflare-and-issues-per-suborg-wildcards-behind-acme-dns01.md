@@ -9,7 +9,7 @@ last-verified: 2026-11-24
 
 Source: [#1483](https://github.com/corekraft/kore/issues/1483), decisions 5, 9 and 10 and the naming section of the owner interview record [#1478](https://github.com/corekraft/kore/issues/1478), and the answerer's reasoning on #1483 (2026-11-20)
 
-Refines: [ADR 0142](../domains/host-node/decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md) (no ACME issuer is used), [ADR 0135](0135-pods-resolve-platform-names-through-the-bundled-dns-and-trust-the-local-ca-from-a-configmap.md) (the zone rewrite), [ADR 0077](0077-live-proof-gates-activation-not-merge.md) (a new dark flag)
+Refines: [ADR 0142](../../host-node/decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md) (no ACME issuer is used), [ADR 0135](0135-pods-resolve-platform-names-through-the-bundled-dns-and-trust-the-local-ca-from-a-configmap.md) (the zone rewrite), [ADR 0077](../../../decisions/0077-live-proof-gates-activation-not-merge.md) (a new dark flag)
 
 ## Context
 

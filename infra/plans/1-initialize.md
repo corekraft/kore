@@ -405,7 +405,7 @@ it does not hide component lists or versions inside imperative scripts.
 The layout follows these ownership rules:
 
 - `infra/catalog` is the source of truth for releases and versions; see
-  [ADR 0011](../../docs/decisions/0011-catalog-owned-releases-and-versions.md).
+  [ADR 0011](../../docs/domains/catalog-engine/decisions/0011-catalog-owned-releases-and-versions.md).
 - `infra/environments` holds common defaults and per-environment inputs; see
   [ADR 0012](../../docs/decisions/0012-environment-overlays-hold-provider-specifics.md).
 - `infra/tofu/modules` contains reusable infrastructure modules, while
@@ -459,7 +459,7 @@ Each application adds exactly two releases; decided in [ADR 0003: Separate claim
 
 ### Resource Ownership
 
-Decided in [ADR 0011: Declare releases, ownership, and versions in the catalog](../../docs/decisions/0011-catalog-owned-releases-and-versions.md).
+Decided in [ADR 0011: Declare releases, ownership, and versions in the catalog](../../docs/domains/catalog-engine/decisions/0011-catalog-owned-releases-and-versions.md).
 
 ### Release Dependency Graph
 
@@ -549,7 +549,7 @@ Decided in [ADR 0012: Keep provider specifics in environment overlays](../../doc
 
 ### Version Catalog
 
-Decided in [ADR 0011: Declare releases, ownership, and versions in the catalog](../../docs/decisions/0011-catalog-owned-releases-and-versions.md).
+Decided in [ADR 0011: Declare releases, ownership, and versions in the catalog](../../docs/domains/catalog-engine/decisions/0011-catalog-owned-releases-and-versions.md).
 
 ### Topology Acceptance Criteria
 

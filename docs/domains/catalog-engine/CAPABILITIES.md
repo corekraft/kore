@@ -161,7 +161,7 @@ counts none as `built` yet.
 The engine installs each enabled release in the order `components.yaml`
 declares, derived from the file and never written by hand.
 
-- **Decided by** [ADR 0011](../../decisions/0011-catalog-owned-releases-and-versions.md#decision)
+- **Decided by** [ADR 0011](decisions/0011-catalog-owned-releases-and-versions.md#decision)
   (accepted).
 - **Flag:** none. See the reason in the front matter.
 - **Products:** the catalog engine. Platform releases' request to apply the
@@ -175,7 +175,7 @@ declares, derived from the file and never written by hand.
 `kore platform bootstrap` installs the controllers and image trust, and the
 configuration-phase releases come after it.
 
-- **Decided by** [ADR 0027](../../decisions/0027-bootstrap-installs-controllers-and-image-trust-only.md#decision)
+- **Decided by** [ADR 0027](decisions/0027-bootstrap-installs-controllers-and-image-trust-only.md#decision)
   (accepted).
 - **Flag:** none.
 - **Products:** the catalog engine.
@@ -190,7 +190,7 @@ Application's health is Operator portal's
 [ADR 0043](../portal/decisions/0043-platform-configuration-through-argo-cd.md#decision)
 and is not seeded as a capability here.
 
-- **Decided by** [ADR 0016](../../decisions/0016-release-readiness-checks-drive-wait-and-status.md#decision)
+- **Decided by** [ADR 0016](decisions/0016-release-readiness-checks-drive-wait-and-status.md#decision)
   (accepted).
 - **Flag:** none.
 - **Products:** the catalog engine.
@@ -203,7 +203,7 @@ The versioned readiness manifest in `infra/catalog/readiness.yaml` runs in one
 evaluation and is recorded as evidence before the admission gate opens.
 `platform gate-check` can only close the admission gate.
 
-- **Decided by** [ADR 0067](../../decisions/0067-platform-readiness-manifest-and-evidence.md#decision)
+- **Decided by** [ADR 0067](decisions/0067-platform-readiness-manifest-and-evidence.md#decision)
   (accepted).
 - **Flag:** none.
 - **Products:** the catalog engine.
@@ -215,7 +215,7 @@ evaluation and is recorded as evidence before the admission gate opens.
 While a component installs or its readiness is awaited, a read-only watcher on
 its namespace fails the wait with the cause it finds, never with a bare timeout.
 
-- **Decided by** [ADR 0035](../../decisions/0035-fail-fast-readiness-diagnosis.md#decision)
+- **Decided by** [ADR 0035](decisions/0035-fail-fast-readiness-diagnosis.md#decision)
   (accepted).
 - **Flag:** none.
 - **Products:** the catalog engine.
@@ -229,7 +229,7 @@ After k3d starts a cluster, the engine waits, bounded, for the API server's
 kubectl commands that the same ADR decides is the CLI's, and is not claimed
 here.
 
-- **Decided by** [ADR 0065](../../decisions/0065-restart-readiness-and-transient-kubectl-retry.md#decision)
+- **Decided by** [ADR 0065](decisions/0065-restart-readiness-and-transient-kubectl-retry.md#decision)
   (accepted).
 - **Flag:** none.
 - **Products:** the catalog engine, and Local environment, which files its
@@ -243,7 +243,7 @@ A catalog component names the API groups whose CRDs its controller installs at
 runtime (`ownsCRDGroups`). Validation rejects overlapping groups offline, and
 `kore platform status` reports cluster CRDs that no component names.
 
-- **Decided by** [ADR 0057](../../decisions/0057-runtime-crd-ownership.md#decision)
+- **Decided by** [ADR 0057](decisions/0057-runtime-crd-ownership.md#decision)
   (accepted).
 - **Flag:** none.
 - **Products:** the catalog engine.
@@ -256,7 +256,7 @@ An environment overlay declares `providerOwnedCRDGroups`, each group with a
 reason. `crd-ownership` lists CRDs in those groups as provider-owned, not as
 unowned.
 
-- **Decided by** [ADR 0088](../../decisions/0088-provider-owned-crd-groups.md#decision)
+- **Decided by** [ADR 0088](decisions/0088-provider-owned-crd-groups.md#decision)
   (accepted).
 - **Flag:** none. See the reason in the front matter.
 - **Products:** the catalog engine.
@@ -269,7 +269,7 @@ Crossplane composition Functions are their own catalog release, between
 crossplane and the PostgreSQL API. A function readiness kind waits for each to
 be Installed and Healthy.
 
-- **Decided by** [ADR 0023](../../decisions/0023-crossplane-functions-own-release-and-readiness.md#decision)
+- **Decided by** [ADR 0023](decisions/0023-crossplane-functions-own-release-and-readiness.md#decision)
   (accepted).
 - **Flag:** none.
 - **Products:** the catalog engine.
@@ -282,7 +282,7 @@ A resources-only release that holds a `WaitForFirstConsumer` claim sets Helm's
 wait off, so Helm does not wait for the bind. The consumer's own readiness
 check proves the volume, and the reason is recorded.
 
-- **Decided by** [ADR 0086](../../decisions/0086-resources-only-releases-do-not-wait-on-claims-that-bind-later.md#decision)
+- **Decided by** [ADR 0086](decisions/0086-resources-only-releases-do-not-wait-on-claims-that-bind-later.md#decision)
   (accepted).
 - **Flag:** none. See the reason in the front matter.
 - **Products:** the catalog engine.
@@ -295,7 +295,7 @@ A component's catalog patches set integer probe fields that its chart gives no
 value for. A repository-kept Helm post-renderer applies them, so render and
 upgrade show the same output.
 
-- **Decided by** [ADR 0089](../../decisions/0089-declarative-probe-patches-through-a-helm-post-renderer.md#decision)
+- **Decided by** [ADR 0089](decisions/0089-declarative-probe-patches-through-a-helm-post-renderer.md#decision)
   (accepted).
 - **Flag:** none. The ADR says there is no feature flag, and the patch applies
   on the next `kore local up` or `kore platform up`.
@@ -308,7 +308,7 @@ upgrade show the same output.
 What the engine renders for a cluster has its secret-looking values removed
 before the rendered manifest is printed or written to disk.
 
-- **Decided by** [ADR 0021](../../decisions/0021-render-redaction-and-portability-rendering.md#decision)
+- **Decided by** [ADR 0021](decisions/0021-render-redaction-and-portability-rendering.md#decision)
   (accepted). The portability check that ADR also refines is the Kore CLI's
   capability, and is not claimed here.
 - **Flag:** none. See the reason in the front matter.
@@ -323,7 +323,7 @@ command would refuse it. Each is listed in the charter and is not seeded here.
 
 - **Resume from a partial run.** The rule is
   [AGENTS.md](../../../AGENTS.md#safety)'s, Idempotent and resumable. The
-  recovery decision behind a resume is [ADR 0063](../../decisions/0063-lifecycle-resume-and-release-only-app-up.md),
+  recovery decision behind a resume is [ADR 0063](decisions/0063-lifecycle-resume-and-release-only-app-up.md),
   which the charter links and does not claim; its code is Platform releases'.
 - **Staged configuration.** `reconcileConfiguration` reconciles the releases
   that start after the Argo CD delivery. Its header cites ADR 0113, which

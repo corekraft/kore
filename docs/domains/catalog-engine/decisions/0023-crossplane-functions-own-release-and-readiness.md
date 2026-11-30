@@ -7,9 +7,9 @@ last-verified: 2026-11-16
 
 # ADR 0023: Crossplane Functions are their own release with readiness checks
 
-Source: [`infra/plans/2-implementation.md`](../../infra/plans/2-implementation.md) (Step 7)
+Source: [`infra/plans/2-implementation.md`](../../../../infra/plans/2-implementation.md) (Step 7)
 
-Refines [ADR 0008](../domains/data-services/decisions/0008-crossplane-postgresql-platform-api.md) and
+Refines [ADR 0008](../../data-services/decisions/0008-crossplane-postgresql-platform-api.md) and
 [ADR 0016](0016-release-readiness-checks-drive-wait-and-status.md).
 
 ## Context

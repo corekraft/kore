@@ -65,7 +65,7 @@ is verified, staged or applied.
   readiness state. Only bootstrap automation opens it";
   [ADR 0054](decisions/0054-application-admission-gate-closed-at-foundation.md#decision)
   (accepted): "Closed first, opened only when ready"; and
-  [ADR 0067](../../decisions/0067-platform-readiness-manifest-and-evidence.md#decision)
+  [ADR 0067](../catalog-engine/decisions/0067-platform-readiness-manifest-and-evidence.md#decision)
   (accepted, the catalog engine's by classification): "Closing, never opening".
 - **Flag:** none. It is older than flags, and the `kore-admission-gate` chart has
   no feature flag. The constraint ships in dryrun, so the cluster refuses nothing

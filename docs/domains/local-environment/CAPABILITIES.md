@@ -68,7 +68,7 @@ Minikube profile once, by hand.
 - **Products:** Local environment; Images, which publishes into the cluster and
   owns the registry it hosts; Catalog engine, which waits for the API server
   after k3d starts
-  ([ADR 0065](../../decisions/0065-restart-readiness-and-transient-kubectl-retry.md#decision)).
+  ([ADR 0065](../catalog-engine/decisions/0065-restart-readiness-and-transient-kubectl-retry.md#decision)).
 - **Items:** #2052 (open, untriaged): a flag-on run leaves flag-off resources
   behind, and the next `kore local up` breaks on them.
 - **Environments:** none activated; it has no flag.
@@ -103,18 +103,18 @@ maps to the Gateway Service's node port. The overlay declares that mapping in
 `k3d.ports`, gated by `platform-dns`. The Gateway Service that takes the node
 port is rendered by Name serving's chart; this capability is the mapping the
 local overlay declares. ADR 0085 also named a host 8443 mapping, which
-[ADR 0176](../../decisions/0176-the-kore-local-listener-and-the-8443-mapping-are-removed.md#decision)
+[ADR 0176](../names-certificates/decisions/0176-the-kore-local-listener-and-the-8443-mapping-are-removed.md#decision)
 removed, so only the node port and the 443 mapping are this capability's.
 
 - **Decided by**
   [ADR 0085](decisions/0085-k3d-gateway-answers-through-a-node-port.md#decision)
   (accepted): "The local overlay sets `NodePort` on node port 30443". The host
   side is 443, the one loopback entry point of
-  [ADR 0132](../../decisions/0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md#decision);
-  [ADR 0176](../../decisions/0176-the-kore-local-listener-and-the-8443-mapping-are-removed.md#decision)
+  [ADR 0132](../names-certificates/decisions/0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md#decision);
+  [ADR 0176](../names-certificates/decisions/0176-the-kore-local-listener-and-the-8443-mapping-are-removed.md#decision)
   removed the 8443 listener that ADR 0085 used.
 - **Flag:** `platform-dns`, the flag on the 443 mapping in the local overlay
-  ([ADR 0132](../../decisions/0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md#decision)).
+  ([ADR 0132](../names-certificates/decisions/0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md#decision)).
 - **Products:** Local environment; Name serving, whose Gateway the node port
   serves; Names and certificates, whose platform DNS the 443 mapping rides.
 - **Items:** none open.

@@ -106,7 +106,7 @@ reconciles it itself.
 
 Organizations bring their own domains by delegating a zone to the platform's
 DNS, and services are subdomains inside those zones
-([ADR 0042](decisions/0042-organization-domains-by-delegation.md)). With
+([ADR 0042](domains/names-certificates/decisions/0042-organization-domains-by-delegation.md)). With
 `apps.example.com` delegated and chosen as the service base, a service named
 `auth` is served at `auth.apps.example.com`.
 
@@ -158,7 +158,7 @@ Upstream controllers deliver it, and Kore coordinates them:
   accepts them ([ADR 0006](decisions/0006-istio-ambient-gateway-api.md)).
 - **Certificates.** cert-manager issues certificates for each zone, including
   DNS-01 wildcards, and locally from the local issuer
-  ([ADR 0013](decisions/0013-local-tls-before-gateway.md)). A wildcard such as
+  ([ADR 0013](domains/names-certificates/decisions/0013-local-tls-before-gateway.md)). A wildcard such as
   `*.apps.example.com` covers one label only, so `api.auth.apps.example.com`
   needs its own certificate.
 - **Ownership policy.** A Gatekeeper constraint checks every hostname against
@@ -599,10 +599,10 @@ numbers stay stable so earlier references still resolve.
 11. **Domain verification and DNS.** Decided (ADR 0042): organizations at any level
     delegate zones under any TLD, services are subdomains inside them, and
     ExternalDNS writes the records
-    ([ADR 0042](decisions/0042-organization-domains-by-delegation.md)).
+    ([ADR 0042](domains/names-certificates/decisions/0042-organization-domains-by-delegation.md)).
 12. **Platform default domain.** Decided (ADR 0042): every organization gets one default
     zone under a per-environment platform domain, still to be chosen
-    ([ADR 0042](decisions/0042-organization-domains-by-delegation.md)).
+    ([ADR 0042](domains/names-certificates/decisions/0042-organization-domains-by-delegation.md)).
 13. **Data isolation tiers.** Chosen, proposed (ADR 0048): per-claim instances for PostgreSQL,
     document, and key-value stores; shared, partitioned Kafka and object store;
     dedicated stores per tenant root on request and operator approval

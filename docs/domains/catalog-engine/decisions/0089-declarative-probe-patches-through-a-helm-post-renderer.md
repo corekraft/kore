@@ -7,7 +7,7 @@ last-verified: 2026-11-12
 
 # ADR 0089: Declarative probe patches through a Helm post-renderer
 
-Source: [`infra/plans/9-k3d-local-cluster.md`](../../infra/plans/9-k3d-local-cluster.md)
+Source: [`infra/plans/9-k3d-local-cluster.md`](../../../../infra/plans/9-k3d-local-cluster.md)
 
 ## Context
 

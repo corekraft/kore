@@ -7,7 +7,7 @@ last-verified: 2026-11-16
 
 # ADR 0016: One set of readiness checks for waits and status
 
-Source: [`infra/plans/2-implementation.md` § Progress Record](../../infra/plans/2-implementation.md#progress-record)
+Source: [`infra/plans/2-implementation.md` § Progress Record](../../../../infra/plans/2-implementation.md#progress-record)
 (Steps 7, 8 and 11)
 
 ## Context

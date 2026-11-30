@@ -7,7 +7,7 @@ last-verified: 2026-11-19
 
 # ADR 0140: OTLP is routed by name to the standard collector receiver behind otlp-route
 
-Source: [GitHub issue #1224](https://github.com/corekraft/kore/issues/1224), under #1195 (services by name) and #1191; refines [ADR 0132](../../../decisions/0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md), which names `otlp.` as one of the names behind the entry point and states the OTLP trade-off, and [ADR 0062](0062-telemetry-proofs-and-mesh-identity.md), whose loopback receiver stays unreachable from the network.
+Source: [GitHub issue #1224](https://github.com/corekraft/kore/issues/1224), under #1195 (services by name) and #1191; refines [ADR 0132](../../names-certificates/decisions/0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md), which names `otlp.` as one of the names behind the entry point and states the OTLP trade-off, and [ADR 0062](0062-telemetry-proofs-and-mesh-identity.md), whose loopback receiver stays unreachable from the network.
 
 ## Context
 
