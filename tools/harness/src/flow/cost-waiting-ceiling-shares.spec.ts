@@ -14,6 +14,17 @@ vi.mock("./cost-waiting-shares-ideas.js", () => ({ ideaSharesIn: vi.fn() }));
 vi.mock("./github-waits.js", () => ({
   time: (event: LedgerEvent) => Number(event.occurredAt),
 }));
+// The real fold is spread-free; this double folds the same way, so the site's result is what it passes in.
+const fold = vi.hoisted(() => ({
+  greatest: (values: Iterable<number>) => {
+    let m = -Infinity;
+    for (const v of values) {
+      m = Math.max(m, v);
+    }
+    return m;
+  },
+}));
+vi.mock("./fold.js", () => ({ maxOf: vi.fn(fold.greatest) }));
 
 const DAY = 86_400_000;
 const AGENTS = { label: "agents" } as never;
@@ -27,6 +38,21 @@ beforeEach(() => {
   vi.mocked(agentSharesIn).mockReturnValue(AGENTS);
   vi.mocked(mergedSharesIn).mockReturnValue(MERGED);
   vi.mocked(ideaSharesIn).mockReturnValue(IDEAS);
+});
+
+describe("the shares of the weekly ceiling over 600k events", () => {
+  it("ends the 7 days at the latest of 600k events when the window and as-of have no end, without spreading them", () => {
+    const events = [
+      at(10 * DAY),
+      ...Array<LedgerEvent>(599_998).fill(at(DAY)),
+      at(20 * DAY),
+    ];
+    ceilingSharesIn(events, [0, Infinity], { prices: {}, minimum: 2 }, CHANGES);
+    expect(agentSharesIn).toHaveBeenCalledWith(events, [13 * DAY, 20 * DAY], {
+      prices: {},
+      minimum: 2,
+    });
+  });
 });
 
 describe("the shares of the weekly ceiling at each level", () => {

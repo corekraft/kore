@@ -1,11 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Kind, LedgerEvent } from "../ledger/index.js";
 import { waitingOnPerson } from "./owner-wait.js";
-import { time } from "./github-waits.js";
 import { inWindow } from "./scope.js";
 
 // Factories, not automocks: an automock loads the real module, which the budget charges to each test.
-vi.mock("./github-waits.js", () => ({ time: vi.fn() }));
+// A plain stub, not a spy: a spy records every call, and the 600k case reads each event's time.
+vi.mock("./github-waits.js", () => ({
+  time: (e: LedgerEvent) => Number(e.id),
+}));
 vi.mock("./scope.js", () => ({ inWindow: vi.fn() }));
 
 /** The window is [0, 1000000) milliseconds; the report's as-of time is 900000. */
@@ -30,10 +32,25 @@ function event(
 }
 
 beforeEach(() => {
-  vi.mocked(time).mockImplementation((e) => Number(e.id));
   vi.mocked(inWindow).mockImplementation(
     (span, at) => at >= span[0] && at < span[1],
   );
+});
+
+describe("waitingOnPerson over 600k events of one pane", () => {
+  it("ends a question's wait at the pane's next action among 600k events, without copying the pane's list", () => {
+    const events = [
+      event(0, "owner.asked"),
+      ...Array<LedgerEvent>(599_999).fill(event(300_000, "tool.start")),
+    ];
+    expect(waitingOnPerson(events, WINDOW, ASOF)).toEqual({
+      questions: 1,
+      answered: 1,
+      unanswered: 0,
+      waitingSeconds: 300,
+      perQuestionSeconds: 300,
+    });
+  }, 2000);
 });
 
 describe("waitingOnPerson: the time a question waits on the owner (ADR 0120)", () => {

@@ -17,6 +17,20 @@ const WHOLE: [number, number] = [BASE - MINUTE * 100, BASE + MINUTE * 100];
 const state = (kind: string, minute: number, agent = "w") =>
   ({ kind, occurredAt: at(minute), agent }) as LedgerEvent;
 
+describe("session seconds over 600k state events of one session", () => {
+  it("charges one session's 600k state events to its active time, without copying its events", () => {
+    const events = [
+      state("session.start", 0),
+      ...Array<LedgerEvent>(599_998).fill(state("tool.start", 5)),
+      state("session.stop", 10),
+    ];
+    expect(secondsBySession(events, WHOLE).get("w")).toEqual({
+      active: 600,
+      waiting: 0,
+    });
+  }, 2000);
+});
+
 describe("session seconds: active and waiting time from state events", () => {
   it("charges active until a pane waits, waiting until it is busy again, then active to the stop", () => {
     const events = [

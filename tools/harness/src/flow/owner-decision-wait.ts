@@ -30,7 +30,12 @@ function byIssue(events: LedgerEvent[]): LedgerEvent[][] {
   const groups = new Map<number, LedgerEvent[]>();
   for (const event of events) {
     if (event.number !== undefined && WAIT_KINDS.has(event.kind)) {
-      groups.set(event.number, [...(groups.get(event.number) ?? []), event]);
+      const list = groups.get(event.number);
+      if (list) {
+        list.push(event);
+      } else {
+        groups.set(event.number, [event]);
+      }
     }
   }
   return [...groups.values()];
@@ -92,8 +97,12 @@ export function ownerDecisionWaits(
   const open: Span[] = [];
   for (const issue of byIssue(events)) {
     const waits = issueWaits(issue, window, clipEnd);
-    resolved.push(...waits.resolved);
-    open.push(...waits.open);
+    for (const span of waits.resolved) {
+      resolved.push(span);
+    }
+    for (const span of waits.open) {
+      open.push(span);
+    }
   }
   const byStart = (a: Span, b: Span) => a[0] - b[0] || a[1] - b[1];
   return { resolved: resolved.sort(byStart), open: open.sort(byStart) };

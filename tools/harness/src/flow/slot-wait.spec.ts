@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { LedgerEvent } from "../ledger/index.js";
 import { slotWaits } from "./slot-wait.js";
 
@@ -40,6 +40,32 @@ function launch(
     ...(idea === undefined ? {} : { idea }),
   };
 }
+
+// The real fold is spread-free; this double folds the same way, so the site's result is what it passes in.
+const fold = vi.hoisted(() => ({
+  least: (values: Iterable<number>) => {
+    let m = Infinity;
+    for (const v of values) {
+      m = Math.min(m, v);
+    }
+    return m;
+  },
+}));
+vi.mock("./fold.js", () => ({ minOf: vi.fn(fold.least) }));
+
+describe("slotWaits over 600k spawns for one issue", () => {
+  it("ends the span at the earliest of 600k spawns for the issue, without spreading them into arguments", () => {
+    const waits = slotWaits(
+      [
+        ready(100_000),
+        ...Array<LedgerEvent>(599_998).fill(launch(300_000, "#7")),
+        launch(900_000, "#7"),
+      ],
+      ASOF,
+    );
+    expect(waits.resolved).toEqual([[100_000, 300_000]]);
+  });
+});
 
 describe("slotWaits: resolved and open spans (plan 18, step 1a)", () => {
   it("returns one resolved span from the readiness to the first spawn for the issue", () => {

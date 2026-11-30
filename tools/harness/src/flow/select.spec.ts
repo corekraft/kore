@@ -2,14 +2,40 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Kind, LedgerEvent } from "../ledger/index.js";
 import { stampLanded, withPaneAgents } from "./agents.js";
 import { attribute } from "./attribution.js";
-import { githubSpans, time, type GithubWait } from "./github-waits.js";
+import { githubSpans, type GithubWait } from "./github-waits.js";
 import { inWindow, type Scope } from "./scope.js";
 import { groupByIdea, reach, select } from "./select.js";
 
 vi.mock("./agents.js");
 vi.mock("./attribution.js");
-vi.mock("./github-waits.js");
+// A plain stub for time, not a spy: a spy records every call, and the 600k cases read each event's time.
+vi.mock("./github-waits.js", () => ({
+  time: (e: { id: string }) => Number(e.id),
+  githubSpans: vi.fn(),
+}));
 vi.mock("./scope.js");
+
+// The real fold is spread-free; this double folds the same way, so the site's result is what it passes in.
+const fold = vi.hoisted(() => ({
+  least: (values: Iterable<number>) => {
+    let m = Infinity;
+    for (const v of values) {
+      m = Math.min(m, v);
+    }
+    return m;
+  },
+  greatest: (values: Iterable<number>) => {
+    let m = -Infinity;
+    for (const v of values) {
+      m = Math.max(m, v);
+    }
+    return m;
+  },
+}));
+vi.mock("./fold.js", () => ({
+  minOf: vi.fn(fold.least),
+  maxOf: vi.fn(fold.greatest),
+}));
 
 /** An event whose id is its time in milliseconds, so the mocked clock reads it back. */
 function event(ms: number, kind: Kind = "tool.start"): LedgerEvent {
@@ -26,7 +52,6 @@ function event(ms: number, kind: Kind = "tool.start"): LedgerEvent {
 const ALL_IDEAS: Scope = { since: null, until: null, ideas: null };
 
 beforeEach(() => {
-  vi.mocked(time).mockImplementation((e) => Number(e.id));
   vi.mocked(inWindow).mockReturnValue(true);
   vi.mocked(githubSpans).mockReturnValue([]);
 });
@@ -107,6 +132,21 @@ describe("groupByIdea", () => {
   });
 });
 
+describe("groupByIdea over 600k events on one key", () => {
+  it("groups 600k events under one idea in their order, appending without copying the idea's list", () => {
+    const big = Array.from(
+      { length: 600_000 },
+      (_, i) => ({ id: String(i), kind: "tool.start" }) as LedgerEvent,
+    );
+    vi.mocked(withPaneAgents).mockReturnValue(big);
+    vi.mocked(attribute).mockReturnValue(new Map(big.map((e) => [e.id, "#1"])));
+    const own = groupByIdea(big, [0, 100]).byIdea.get("#1") ?? [];
+    expect(own).toHaveLength(600_000);
+    expect(own[0]?.id).toBe("0");
+    expect(own.at(-1)?.id).toBe("599999");
+  }, 2000);
+});
+
 describe("reach", () => {
   it("is the latest of an idea's events and the end of its latest open wait", () => {
     const wait: GithubWait = ["merge", 2, 9];
@@ -115,6 +155,15 @@ describe("reach", () => {
 
   it("is the latest event when no wait is open", () => {
     expect(reach([event(1), event(5)], [])).toBe(5);
+  });
+
+  it("is the latest of 600k events, without spreading them into arguments", () => {
+    const own = [
+      event(1),
+      ...Array<LedgerEvent>(599_998).fill(event(5)),
+      event(9),
+    ];
+    expect(reach(own, [])).toBe(9);
   });
 });
 
@@ -158,5 +207,15 @@ describe("select", () => {
   it("measures each idea's open waits to the report's asOf time", () => {
     select(new Map([["#1", own]]), ALL_IDEAS, [0, 100], 777);
     expect(githubSpans).toHaveBeenCalledWith(own, 777);
+  });
+
+  it("keeps one idea of 600k events, finding its first and latest without spreading them", () => {
+    const big = [
+      event(10),
+      ...Array<LedgerEvent>(599_998).fill(event(20)),
+      event(30),
+    ];
+    const kept = select(new Map([["#1", big]]), ALL_IDEAS, [0, 100], 500);
+    expect(kept.get("#1")?.own).toBe(big);
   });
 });

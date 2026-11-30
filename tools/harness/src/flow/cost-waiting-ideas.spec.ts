@@ -27,6 +27,17 @@ vi.mock("./writing-spend.js", () => ({
     unpriced: [...new Set([...a.unpriced, ...b.unpriced])].sort(),
   }),
 }));
+// The real fold is spread-free; this double folds the same way, so the site's result is what it passes in.
+const fold = vi.hoisted(() => ({
+  least: (values: Iterable<number>) => {
+    let m = Infinity;
+    for (const v of values) {
+      m = Math.min(m, v);
+    }
+    return m;
+  },
+}));
+vi.mock("./fold.js", () => ({ minOf: vi.fn(fold.least) }));
 vi.mock("./github-waits.js", () => ({
   time: (event: LedgerEvent) => Date.parse(event.occurredAt),
   firstTime: (events: LedgerEvent[], match: (e: LedgerEvent) => boolean) =>
@@ -259,6 +270,29 @@ describe("idea rows: what writing does not make an idea (#1093)", () => {
 
     expect(rows).toEqual([
       expect.objectContaining({ idea: "#7", tokens: 1000, dollars: 2.5 }),
+    ]);
+  });
+});
+
+describe("idea rows over 600k events of one idea", () => {
+  it("gives one idea of 600k events its lead time from its first event, without spreading them into arguments", () => {
+    vi.mocked(cumulativeOf).mockReturnValue({
+      tokens: 0,
+      dollars: 0,
+      unpriced: [],
+    });
+    const own = [
+      event("7", "session.launch", 0),
+      ...Array<LedgerEvent>(599_998).fill(event("7", "token.split", 5)),
+      event("7", "issue.closed", 60),
+    ];
+    const rows = ideaRowsIn(own, [0, Infinity], OPTIONS);
+    expect(rows).toEqual([
+      expect.objectContaining({
+        idea: "7",
+        leadTimeSeconds: 3600,
+        outcome: "closed",
+      }),
     ]);
   });
 });

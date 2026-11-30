@@ -69,6 +69,17 @@ beforeEach(() => {
   links({});
 });
 
+describe("writing: 600k readings of one writer", () => {
+  it("charges one writer's 600k readings to its idea, without copying the writer's readings", () => {
+    links({ w1: { number: 9, idea: "#7" } });
+    const readings = Array<LedgerEvent>(600_000).fill(split(1, "w1"));
+    const { byIdea } = writingIn([writer("w1"), ...readings], WINDOW, OPTIONS);
+    expect(byIdea).toEqual(
+      new Map([["#7", { tokens: 60_000_000, dollars: 300_000, unpriced: [] }]]),
+    );
+  }, 2000);
+});
+
 describe("writing: a linked pull request's writer is charged to the idea on its link", () => {
   it("adds a linked writer's cumulative tokens and dollars to the idea its pull request carries", () => {
     links({ w1: { number: 9, idea: "#7" } });

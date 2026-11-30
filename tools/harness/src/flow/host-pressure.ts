@@ -1,4 +1,5 @@
 import type { LedgerEvent } from "../ledger/index.js";
+import { maxOf } from "./fold.js";
 import { time } from "./github-waits.js";
 import { inWindow, type Span } from "./scope.js";
 import { median } from "./wip.js";
@@ -98,7 +99,7 @@ function figure(
   const current = median(values);
   return {
     median: current,
-    peak: values.length === 0 ? null : Math.max(...values),
+    peak: values.length === 0 ? null : maxOf(values),
     baseline: baselineOf(current, readings(before, field)),
   };
 }
@@ -121,7 +122,12 @@ export function hostPressure(
   const earlier = samples.filter((e) => inWindow(trailing, time(e)));
   const groups = new Map<string, LedgerEvent[]>();
   for (const e of inRange) {
-    groups.set(keyOf(e), [...(groups.get(keyOf(e)) ?? []), e]);
+    const list = groups.get(keyOf(e));
+    if (list) {
+      list.push(e);
+    } else {
+      groups.set(keyOf(e), [e]);
+    }
   }
   const levels = [...groups.values()].map((now): HostLevel => {
     const first = now[0] as LedgerEvent;

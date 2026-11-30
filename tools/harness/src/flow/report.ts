@@ -191,7 +191,7 @@ function actorTime(
   for (const item of events) {
     const key = item.event.pane ?? item.event.session;
     if (key !== undefined) {
-      byActor.set(key, [...(byActor.get(key) ?? []), item]);
+      (byActor.get(key) ?? byActor.set(key, []).get(key))?.push(item);
     }
   }
   const lifetimes: Span[] = [];
@@ -200,7 +200,7 @@ function actorTime(
     // The main session lives alongside every other stage, so it never hides their waits.
     const spans = chargeActor(tally, items);
     if ((items[0] as (typeof items)[number]).stage !== "orchestrate") {
-      lifetimes.push(...spans);
+      spans.forEach((span) => lifetimes.push(span));
     }
   }
   return lifetimes;

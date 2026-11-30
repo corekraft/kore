@@ -17,6 +17,25 @@ import {
   writerUsage,
 } from "./writer-cost-support.js";
 import { writerCost } from "./writer-cost.js";
+import { mergedTierJoins } from "./writer-join.js";
+import { event } from "./writer-cost-support.js";
+import type { LedgerEvent } from "../ledger/index.js";
+
+describe("mergedTierJoins: 600k merged changes on one tier", () => {
+  it("joins every merged change of the tier, keeping all 600k numbers without copying the tier's list", () => {
+    const events: LedgerEvent[] = [
+      launch(100, "h-writer", "w1:p1", HAIKU),
+      linked(200, 100, "h-writer"),
+      ...Array<LedgerEvent>(600_000).fill(
+        event(1500, "pr.merged", { number: 100 }),
+      ),
+    ];
+    const { joined, numbers, unjoinable } = mergedTierJoins(events, WINDOW);
+    expect(joined.get(HAIKU)).toBe(600_000);
+    expect(numbers.get(HAIKU)).toHaveLength(600_000);
+    expect(unjoinable).toBe(0);
+  }, 2000);
+});
 
 // Five merged changes: three link to a haiku writer and two to a sonnet writer, so each tier's
 // per-merged figure divides by its own count (three and two), not by all five.

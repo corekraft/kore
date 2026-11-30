@@ -31,6 +31,37 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+/** The ISO time of a millisecond since the epoch, below ten minutes; built by hand, since Date.toISOString costs a microsecond. */
+function isoOf(ms: number): string {
+  const sec = Math.floor(ms / 1000);
+  const pad = (n: number, width: number) => String(n).padStart(width, "0");
+  return `1970-01-01T00:${pad(Math.floor(sec / 60), 2)}:${pad(sec % 60, 2)}.${pad(ms % 1000, 3)}Z`;
+}
+
+describe("ownerDecisionWaits over 600k events on one issue", () => {
+  it("pairs 600k events of one issue into 300k resolved spans in order, without copying the issue's list", () => {
+    const events = Array.from({ length: 600_000 }, (_, i): LedgerEvent => {
+      const kind: Kind = i % 2 === 0 ? "issue.labelled" : "issue.unlabelled";
+      const when = isoOf(i);
+      return {
+        schema: 1,
+        id: kind,
+        source: "github",
+        kind,
+        occurredAt: when,
+        recordedAt: when,
+        number: 7,
+        label: OWNER,
+      } as LedgerEvent;
+    });
+    const waits = ownerDecisionWaits(events, WINDOW, ASOF);
+    expect(waits.resolved).toHaveLength(300_000);
+    expect(waits.resolved[0]).toEqual([0, 1]);
+    expect(waits.resolved.at(-1)).toEqual([599_998, 599_999]);
+    expect(waits.open).toEqual([]);
+  }, 6000);
+});
+
 describe("ownerDecisionWaits: resolved and open spans (plan 18)", () => {
   it("returns one resolved span when the owner-wait label is added then removed", () => {
     const waits = ownerDecisionWaits(

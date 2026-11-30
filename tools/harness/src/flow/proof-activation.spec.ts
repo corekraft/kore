@@ -31,6 +31,43 @@ function activation(ms: number, environment: string, flag = FLAG): LedgerEvent {
   };
 }
 
+/** The ISO time of a millisecond since the epoch, below ten minutes; built by hand, since Date.toISOString costs a microsecond. */
+function isoOf(ms: number): string {
+  const sec = Math.floor(ms / 1000);
+  const pad = (n: number, width: number) => String(n).padStart(width, "0");
+  return `1970-01-01T00:${pad(Math.floor(sec / 60), 2)}:${pad(sec % 60, 2)}.${pad(ms % 1000, 3)}Z`;
+}
+
+describe("proofActivationWaits over 600k marks on one label", () => {
+  it("pairs 300k proofs with the activation after each into 300k resolved spans, without copying the label's marks", () => {
+    const proofs = Array.from({ length: 300_000 }, (_, i): ProofStart => ({
+      idea: "12",
+      flag: FLAG,
+      environment: "local",
+      at: new Date(2 * i),
+    }));
+    const events = Array.from({ length: 300_000 }, (_, i): LedgerEvent => {
+      const when = isoOf(2 * i + 1);
+      return {
+        schema: 1,
+        id: "flag.activated",
+        source: "claude",
+        kind: "flag.activated",
+        occurredAt: when,
+        recordedAt: when,
+        idea: "12",
+        label: `${FLAG}@local`,
+      };
+    });
+    const waits = proofActivationWaits(proofs, events, WINDOW, ASOF);
+    const [local] = waits.environments;
+    expect(local?.resolved).toHaveLength(300_000);
+    expect(local?.resolved[0]).toEqual([0, 1]);
+    expect(local?.resolved.at(-1)).toEqual([599_998, 599_999]);
+    expect(local?.open).toEqual([]);
+  }, 6000);
+});
+
 describe("proofActivationWaits: resolved and open spans (plan 18)", () => {
   it("returns one resolved span from the proof to the activation in the same environment", () => {
     const waits = proofActivationWaits(

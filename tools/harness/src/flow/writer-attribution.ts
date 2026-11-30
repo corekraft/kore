@@ -201,14 +201,18 @@ function changesIn(
             prices,
           );
           writer += life.dollars / (count.get(session) ?? 1);
-          unpriced.push(...life.unpriced);
+          for (const model of life.unpriced) {
+            unpriced.push(model);
+          }
         }
       }
       const reviewer = dollarsOf(
         spendAt(m.at).get(`pr${m.number}-reviewer`),
         prices,
       );
-      unpriced.push(...reviewer.unpriced);
+      for (const model of reviewer.unpriced) {
+        unpriced.push(model);
+      }
       return {
         number: m.number,
         tier: agent === undefined ? undefined : tierOfLinked(launches, agent),
@@ -238,7 +242,9 @@ function judgeIn(
     );
     const judged = priceModels(grown, prices);
     judge += judged.dollars;
-    judgeUnpriced.push(...judged.unpriced);
+    for (const model of judged.unpriced) {
+      judgeUnpriced.push(model);
+    }
   }
   return { judge, judgeUnpriced: unique(judgeUnpriced) };
 }

@@ -1,7 +1,18 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { Kind, LedgerEvent } from "../ledger/index.js";
-import { time } from "./github-waits.js";
 import { stampLanded, withPaneAgents } from "./agents.js";
+
+// The real fold is spread-free; this double folds the same way, so the site's result is what it passes in.
+const fold = vi.hoisted(() => ({
+  least: (values: Iterable<number>) => {
+    let m = Infinity;
+    for (const v of values) {
+      m = Math.min(m, v);
+    }
+    return m;
+  },
+}));
+vi.mock("./fold.js", () => ({ minOf: vi.fn(fold.least) }));
 
 const T0 = Date.parse("2026-01-02T00:00:00.000Z");
 
@@ -26,13 +37,10 @@ function at(
   };
 }
 
-vi.mock("./github-waits.js");
-
-beforeEach(() => {
-  vi.mocked(time).mockImplementation((e: LedgerEvent) =>
-    Date.parse(e.occurredAt),
-  );
-});
+// A plain stub, not a spy: a spy records every call, and the 600k case reads the time of each event.
+vi.mock("./github-waits.js", () => ({
+  time: (e: LedgerEvent) => Date.parse(e.occurredAt),
+}));
 
 describe("withPaneAgents", () => {
   it("names an event that names no agent after the agent its pane was last named", () => {
@@ -118,5 +126,16 @@ describe("stampLanded", () => {
     });
     const claude = at(20, "tool.end", { agent: "judge" });
     expect(stampLanded([herdr, claude])).toBe(T0 + 20_000);
+  });
+
+  it("is the earliest of 600k stamped events, without spreading them into arguments", () => {
+    const later = at(30, "tool.end", { agent: "writer" });
+    const earliest = at(5, "tool.end", { agent: "judge" });
+    const events = [
+      later,
+      ...Array<LedgerEvent>(599_998).fill(later),
+      earliest,
+    ];
+    expect(stampLanded(events)).toBe(T0 + 5_000);
   });
 });

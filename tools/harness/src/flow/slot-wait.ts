@@ -1,6 +1,7 @@
 // The slot wait (plan 18, step 1a): the spans an issue waits from ready to a session spawned for it.
 // Pure: the events and the as-of time come in; nothing is read from GitHub or the clock.
 import type { LedgerEvent } from "../ledger/index.js";
+import { minOf } from "./fold.js";
 import type { Span } from "./intervals.js";
 
 export interface SlotWaits {
@@ -81,7 +82,7 @@ function firstSpawn(
         (next === undefined || spawn.at < next.at),
     )
     .map((spawn) => spawn.at);
-  return inSpan.length === 0 ? undefined : Math.min(...inSpan);
+  return inSpan.length === 0 ? undefined : minOf(inSpan);
 }
 
 /**

@@ -10,12 +10,16 @@ import { MODEL_PRICES } from "./writer-prices.js";
 import { HAIKU, SONNET } from "./writer-cost-support.js";
 import {
   input,
+  labelled,
   MINUTE,
   MYSTERY,
   round,
   SCENARIO,
   SPAN,
+  writer,
 } from "./writer-arms-support.js";
+import { linked, mergedAt } from "./writer-cost-support.js";
+import type { LedgerEvent } from "../ledger/index.js";
 
 // The interval is the generator's dependency: each arm's comparison is tested with it mocked.
 vi.mock("./bootstrap-interval.js", () => ({
@@ -74,6 +78,20 @@ describe("writer arms: the overall comparison", () => {
       confidence: ARM_CONFIDENCE,
     });
   });
+});
+
+describe("writer arms: one writer session labelled 600k times", () => {
+  it("gives its merged change its one label and one stratum, without copying the session's labels", () => {
+    const events: LedgerEvent[] = [
+      writer(1 * MINUTE, "h1-writer", HAIKU, "high"),
+      ...Array<LedgerEvent>(600_000).fill(labelled("h1-writer", "harness")),
+      input(50 * MINUTE, "h1-writer", HAIKU, 1_000_000),
+      linked(55 * MINUTE, 100, "h1-writer"),
+      ...mergedAt(60 * MINUTE),
+    ];
+    const arms = writerArmsIn(events, SPAN, MODEL_PRICES, expectedBounds);
+    expect(arms.strata.map((row) => row.label)).toEqual(["harness"]);
+  }, 2000);
 });
 
 describe("writer arms: strata by label", () => {

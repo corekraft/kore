@@ -10,6 +10,39 @@ vi.mock("./github-waits.js", () => ({
 const event = (idea: string | undefined, at: number): LedgerEvent =>
   ({ kind: "session.launch", occurredAt: String(at), idea }) as LedgerEvent;
 
+// The real fold is spread-free; this double folds the same way, so the site's result is what it passes in.
+const fold = vi.hoisted(() => ({
+  least: (values: Iterable<number>) => {
+    let m = Infinity;
+    for (const v of values) {
+      m = Math.min(m, v);
+    }
+    return m;
+  },
+  greatest: (values: Iterable<number>) => {
+    let m = -Infinity;
+    for (const v of values) {
+      m = Math.max(m, v);
+    }
+    return m;
+  },
+}));
+vi.mock("./fold.js", () => ({
+  minOf: vi.fn(fold.least),
+  maxOf: vi.fn(fold.greatest),
+}));
+
+describe("an idea's span over 600k events", () => {
+  it("is the seconds from the first of 600k events to the last, without spreading them into arguments", () => {
+    const events = [
+      event("7", 1_000),
+      ...Array<LedgerEvent>(599_998).fill(event("7", 2_000)),
+      event("7", 601_000),
+    ];
+    expect(ideaSpanSeconds(events, "7")).toBe(600);
+  });
+});
+
 describe("an idea's span: its first event to its last", () => {
   const events = [
     event("7", 5_000),
