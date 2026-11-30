@@ -1,36 +1,105 @@
-import { describe, expect, it, vi } from "vitest";
-import type { CommandContext } from "../runtime/index.js";
-import { supersedesOf, supersessionPorts } from "./decision-post-brief.js";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  decisionResearchFirstOn,
+  decisionSupersedesOn,
+  DecisionError,
+} from "../decision/index.js";
+import { FlagError } from "../flag/index.js";
+import type { FileSystem } from "../runtime/index.js";
+import { contextWith, fakeLedger } from "./command-support.js";
+import {
+  briefOptionsOf,
+  supersedesOf,
+  supersessionPorts,
+} from "./decision-post-brief.js";
 
-// The two units tested directly, each with its collaborators supplied (ADR 0098): the runner, the clock and the
-// ledger are plain objects, and the decision barrel is mocked to its one constant, the label the brief carries.
+// The units tested directly, each with its collaborators supplied (ADR 0098): the runner, the clock and the
+// ledger are plain objects, and the decision barrel's two flag readers are mocked, so no overlay is read.
 
-vi.mock("../decision/index.js", () => ({ BRIEF_LABEL: "shape:decision" }));
+vi.mock("../decision/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../decision/index.js")>()),
+  BRIEF_LABEL: "shape:decision",
+  decisionResearchFirstOn: vi.fn(),
+  decisionSupersedesOn: vi.fn(),
+}));
 
 const ROOT = "/repo";
-
-type Ledger = Parameters<typeof supersessionPorts>[2];
+const FS = {} as FileSystem;
 
 function portsWith(
   stdout: string,
   code = 0,
-  record: { ok: true } | { ok: false; message: string } = { ok: true },
+  refusal?: { ok: false; field: string; message: string },
 ) {
   const run = vi.fn(() => Promise.resolve({ code, stdout, stderr: "boom" }));
-  const ledgerRecord = vi.fn(() => Promise.resolve(record));
-  const command = {
-    deps: {
-      runner: { run },
-      clock: { now: () => new Date("2026-11-30T10:00:00Z") },
-    },
-  } as unknown as CommandContext;
-  const ledger = { record: ledgerRecord } as unknown as Ledger;
+  const { ledger, write } =
+    refusal === undefined ? fakeLedger() : fakeLedger([], refusal);
+  const command = contextWith({
+    runner: { run },
+    clock: { now: () => new Date("2026-11-30T10:00:00Z") },
+  });
   return {
     run,
-    ledgerRecord,
+    ledgerRecord: write,
     ports: supersessionPorts(command, ROOT, ledger),
   };
 }
+
+/** What a brief refused with --supersedes says when decision-supersedes is off: the flag, the fix, and nothing filed. */
+const SUPERSEDES_OFF =
+  "--supersedes names the decision this brief replaces, but the decision-supersedes flag is off in the local overlay, so nothing is filed. Drop --supersedes, or have decision-supersedes activated with harness flag activate, then rerun the same command.";
+
+describe("briefOptionsOf: --supersedes is refused while decision-supersedes is off (#2777)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(decisionResearchFirstOn).mockResolvedValue(false);
+  });
+
+  it("refuses --supersedes with a DecisionError that names the flag and the fix, while the flag is off", async () => {
+    vi.mocked(decisionSupersedesOn).mockResolvedValue(false);
+
+    const error = await briefOptionsOf(FS, ROOT, { supersedes: 2189 }).catch(
+      (thrown: unknown) => thrown,
+    );
+
+    expect(error).toBeInstanceOf(DecisionError);
+    expect(error).toMatchObject({ message: SUPERSEDES_OFF });
+  });
+
+  it("hands the supersedes through, with researchFirst, while decision-supersedes is on", async () => {
+    vi.mocked(decisionSupersedesOn).mockResolvedValue(true);
+
+    expect(await briefOptionsOf(FS, ROOT, { supersedes: 2189 })).toEqual({
+      supersedes: 2189,
+      researchFirst: false,
+    });
+    expect(decisionSupersedesOn).toHaveBeenCalledWith(FS, ROOT);
+  });
+
+  it("reads no supersedes flag for a brief that names no --supersedes, so the brief files as on main", async () => {
+    vi.mocked(decisionSupersedesOn).mockResolvedValue(false);
+
+    expect(await briefOptionsOf(FS, ROOT, {})).toEqual({
+      researchFirst: false,
+    });
+    expect(decisionSupersedesOn).not.toHaveBeenCalled();
+  });
+
+  it("refuses with the flag reader's message, with nothing filed, when the local overlay is malformed", async () => {
+    vi.mocked(decisionSupersedesOn).mockRejectedValue(
+      new FlagError("the local overlay is not valid JSON."),
+    );
+
+    const error = await briefOptionsOf(FS, ROOT, { supersedes: 2189 }).catch(
+      (thrown: unknown) => thrown,
+    );
+
+    expect(error).toBeInstanceOf(DecisionError);
+    expect(error).toMatchObject({
+      message: "the local overlay is not valid JSON.",
+    });
+  });
+});
 
 describe("supersedesOf: the earlier decision --supersedes names", () => {
   it("names no decision when the flag is absent, so the brief supersedes none", () => {
@@ -103,6 +172,7 @@ describe("supersessionPorts: the earlier issue's labels through gh, and decision
   it("returns the ledger's refusal as its message, so the brief says the event was not recorded", async () => {
     const { ports } = portsWith("{}", 0, {
       ok: false,
+      field: "supersedes",
       message: "the ledger is full.",
     });
 

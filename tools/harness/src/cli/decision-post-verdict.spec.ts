@@ -1,10 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { postVerdict } from "../decision/index.js";
-import type { CommandContext } from "../runtime/index.js";
 import { numberedIssue } from "../idea/index.js";
+import { contextWith as commandContext } from "./command-support.js";
 import { FAILED, USAGE, fail } from "./decision-post-fail.js";
 import { postOneVerdict } from "./decision-post-verdict.js";
-import { routePorts } from "./decision-post-route.js";
 import { openLedger } from "./ledger-commands.js";
 
 // postOneVerdict is the unit: the refusals it makes before anything is posted are tested here, so the decision
@@ -38,17 +37,16 @@ function contextWith(options: Record<string, string>) {
   };
   return {
     deps,
-    context: { options, deps, json: false } as unknown as CommandContext,
+    context: commandContext(deps, options),
   };
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(routePorts).mockReturnValue({} as never);
   vi.mocked(numberedIssue).mockResolvedValue({
-    number: 2241,
+    number: "2241",
     repo: "x/y",
-  } as never);
+  });
 });
 
 describe("postOneVerdict: refusals before anything is posted", () => {

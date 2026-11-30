@@ -60,6 +60,7 @@ beforeEach(() => {
   vi.mocked(readTwoWayDoors).mockResolvedValue({ changes: [], commits: [] });
   vi.mocked(readDefaultShare).mockResolvedValue({
     share: { weeks: [] } as never,
+    supersedes: false,
   });
   vi.mocked(defaultShareLines).mockReturnValue([]);
   vi.mocked(ladderReport).mockReturnValue(REPORT as never);
@@ -88,7 +89,7 @@ it("prints the default share's lines after the two-way door share's", async () =
 
   await ladder.run(context);
 
-  expect(defaultShareLines).toHaveBeenCalledWith({ weeks: [] });
+  expect(defaultShareLines).toHaveBeenCalledWith({ weeks: [] }, false);
   const lines = String(stdout.mock.calls[0]?.[0]).split("\n");
   expect(lines).toContain("TWO-WAY MARKER");
   expect(lines).toContain("DEFAULT SHARE LINE");

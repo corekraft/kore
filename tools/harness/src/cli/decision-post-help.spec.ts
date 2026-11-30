@@ -96,6 +96,28 @@ describe("the decision post help record: when not to use, the researcher-only br
   });
 });
 
+describe("the decision post help record: the --supersedes gate (#2777)", () => {
+  it("says a brief given --supersedes is refused, naming the flag, with nothing filed or recorded, while decision-supersedes is off", () => {
+    expect(postHelp.purpose).toContain(
+      "A brief given --supersedes <n> names the earlier decision it replaces, and only with decision-supersedes on in the local overlay (off by default): with it off, the brief is refused, naming the flag, and nothing is filed or recorded.",
+    );
+  });
+
+  it("says in the --supersedes flag that it is refused while decision-supersedes is off, and nothing is filed", () => {
+    expect(postHelp.flags["supersedes"]).toContain(
+      "While decision-supersedes is off in the local overlay (off by default), it is refused, naming the flag, and nothing is filed;",
+    );
+  });
+
+  it("names the --supersedes refusal among exit 1's refusals, with the flag named", () => {
+    const one = postHelp.exits.find((exit) => exit.code === 1);
+
+    expect(one?.meaning).toContain(
+      "--supersedes is given while decision-supersedes is off (the message names the flag)",
+    );
+  });
+});
+
 describe("the decision post help record: the reading operand (#2259)", () => {
   it("says the reading operand posts one sender-lined comment on the issue named by --issue, under a model marker, and records no ledger event", () => {
     expect(postHelp.purpose).toContain(

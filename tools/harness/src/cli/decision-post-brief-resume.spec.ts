@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { CommandContext } from "../runtime/index.js";
+import { contextWith, fakeLedger } from "./command-support.js";
 import { resumePorts } from "./decision-post-brief.js";
 
 // The resume ports a rerun of a brief reads GitHub and the ledger through (#2777), each with its collaborators
@@ -17,18 +17,17 @@ const ISSUE = {
   body: "the brief text",
 };
 
-type Ledger = Parameters<typeof resumePorts>[2];
-
-function portsWith(stdout: string, code = 0, events: readonly object[] = []) {
+function portsWith(
+  stdout: string,
+  code = 0,
+  events: Parameters<typeof fakeLedger>[0] = [],
+) {
   const run = vi.fn(
     (_command: string, _args: readonly string[], _options: unknown) =>
       Promise.resolve({ code, stdout, stderr: "boom" }),
   );
-  const list = vi.fn(() => Promise.resolve({ events }));
-  const command = {
-    deps: { runner: { run } },
-  } as unknown as CommandContext;
-  const ledger = { list } as unknown as Ledger;
+  const { ledger, list } = fakeLedger(events);
+  const command = contextWith({ runner: { run } });
   return { run, list, ports: resumePorts(command, ROOT, ledger) };
 }
 

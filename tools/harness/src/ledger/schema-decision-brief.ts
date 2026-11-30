@@ -33,6 +33,9 @@ const DIGEST_KINDS: readonly Kind[] = [...VERDICT_KINDS, ...ROUTE_CHECK_KINDS];
 const isDoor = (value: unknown): value is DecisionDoor =>
   DECISION_DOORS.some((door) => door === value);
 const isFlag = (value: unknown) => typeof value === "boolean";
+/** A positive issue number: the earlier decision a supersession names (#2777). */
+const isIssueNumber = (value: unknown) =>
+  typeof value === "number" && Number.isSafeInteger(value) && value >= 1;
 const isDigest = (value: unknown) =>
   typeof value === "string" && DIGEST.test(value);
 
@@ -93,7 +96,7 @@ const FIELD_RULES = [
   },
   {
     field: "supersedes",
-    check: (v: unknown) => Number.isSafeInteger(v) && (v as number) >= 1,
+    check: isIssueNumber,
     hint: "must be the earlier decision's issue number, a positive integer",
     kinds: SUPERSEDED_KINDS,
   },

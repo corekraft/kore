@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { CommandContext } from "../runtime/index.js";
+import { FlagError } from "../flag/index.js";
+import type { CommandContext, FileSystem } from "../runtime/index.js";
 import {
   defaultShare,
   type DefaultShare,
@@ -11,6 +12,7 @@ import {
   ghPages,
   overturnEvents,
 } from "../ledger/index.js";
+import { decisionSupersedesOn } from "../decision/index.js";
 import { openLedger } from "./ledger-commands.js";
 import { ownerLogin } from "./poll-helpers.js";
 import { repoOf } from "./decision-default-reads.js";
@@ -27,12 +29,17 @@ vi.mock("../ledger/index.js", () => ({
   ghPages: vi.fn(),
   overturnEvents: vi.fn(),
 }));
+vi.mock("../decision/index.js", () => ({ decisionSupersedesOn: vi.fn() }));
 vi.mock("./ledger-commands.js", () => ({ openLedger: vi.fn() }));
 vi.mock("./poll-helpers.js", () => ({ ownerLogin: vi.fn() }));
 vi.mock("./decision-default-reads.js", () => ({ repoOf: vi.fn() }));
 
 const RUNNER = { run: vi.fn() };
-const CONTEXT = { deps: { runner: RUNNER } } as unknown as CommandContext;
+const ROOT = "/repo";
+const FS = {} as FileSystem;
+const CONTEXT = {
+  deps: { runner: RUNNER, fs: FS, root: vi.fn(async () => ROOT) },
+} as unknown as CommandContext;
 const REPO = "corekraft/kore";
 const OWNER = "junners";
 
@@ -47,6 +54,7 @@ function ledgerOf(events: Record<string, Record<string, unknown>[]>): {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(decisionSupersedesOn).mockResolvedValue(true);
   vi.mocked(repoOf).mockResolvedValue({ value: REPO });
   vi.mocked(ownerLogin).mockResolvedValue(OWNER);
   vi.mocked(openLedger).mockResolvedValue({
@@ -100,7 +108,7 @@ describe("readDefaultShare: the inputs the share is computed from", () => {
   it("passes each defaulted decision's owner reply through overturnEvents, and the closed decisions, overturns and supersessions to defaultShare", async () => {
     const read = await readDefaultShare(CONTEXT);
 
-    expect(read).toEqual({ share: SHARE_STUB });
+    expect(read).toEqual({ share: SHARE_STUB, supersedes: true });
     expect(ghPages).toHaveBeenCalledTimes(1);
     expect(ghPages).toHaveBeenCalledWith(
       RUNNER,
@@ -188,7 +196,7 @@ describe("readDefaultShare: what defaultShare is handed", () => {
 
 describe("defaultShareLines: the text of the share", () => {
   it("prints that no default is recorded yet, rather than a share, while no week has one", () => {
-    expect(defaultShareLines(SHARE_STUB)).toEqual([
+    expect(defaultShareLines(SHARE_STUB, true)).toEqual([
       "Default share, from decision.defaulted by week of the default (an audit would-default counts apart); reverts are the owner's first reply after a default comment, a decision.overturned, or a decision.superseded that names the default's decision, by week of the default:",
       "  no default is recorded yet",
     ]);
@@ -221,7 +229,7 @@ describe("defaultShareLines: the text of the share", () => {
       ],
     };
 
-    expect(defaultShareLines(share)).toEqual([
+    expect(defaultShareLines(share, true)).toEqual([
       "Default share, from decision.defaulted by week of the default (an audit would-default counts apart); reverts are the owner's first reply after a default comment, a decision.overturned, or a decision.superseded that names the default's decision, by week of the default:",
       "  1 of 3 closed decisions closed by default (33%); reverted 1; audit would-defaults 1",
       "  2026-11-16: 1 of 2 closed by default (50%); reverted 1; audit would-defaults 1",
@@ -248,9 +256,58 @@ describe("defaultShareLines: the text of the share", () => {
       ],
     };
 
-    expect(defaultShareLines(share).slice(1)).toEqual([
+    expect(defaultShareLines(share, true).slice(1)).toEqual([
       "  no decision closed since the first recorded default; reverted 0; audit would-defaults 1",
       "  2026-11-23: no decision closed; reverted 0; audit would-defaults 1",
+    ]);
+  });
+});
+
+describe("readDefaultShare with decision-supersedes off: main's share (#2777)", () => {
+  it("reads the flag at the checkout's root, through its filesystem", async () => {
+    vi.mocked(decisionSupersedesOn).mockResolvedValue(false);
+
+    await readDefaultShare(CONTEXT);
+
+    expect(decisionSupersedesOn).toHaveBeenCalledWith(FS, ROOT);
+  });
+
+  it("hands defaultShare no supersessions, so a later decision.superseded reverts no default, as on main", async () => {
+    vi.mocked(decisionSupersedesOn).mockResolvedValue(false);
+
+    await readDefaultShare(CONTEXT);
+
+    expect(defaultShare).toHaveBeenCalledWith(
+      expect.objectContaining({ superseded: [] }),
+    );
+  });
+
+  it("answers supersedes false, so the text keeps main's heading and its not-measured line", async () => {
+    vi.mocked(decisionSupersedesOn).mockResolvedValue(false);
+
+    expect(await readDefaultShare(CONTEXT)).toEqual({
+      share: SHARE_STUB,
+      supersedes: false,
+    });
+  });
+
+  it("fails with the flag reader's message, and computes no share, when the local overlay is malformed", async () => {
+    vi.mocked(decisionSupersedesOn).mockRejectedValue(
+      new FlagError("the local overlay is not valid JSON."),
+    );
+
+    expect(await readDefaultShare(CONTEXT)).toEqual({
+      error: "the local overlay is not valid JSON.",
+    });
+    expect(defaultShare).not.toHaveBeenCalled();
+  });
+});
+
+describe("defaultShareLines with decision-supersedes off: main's text (#2777)", () => {
+  it("prints main's heading, which names no superseded decision, while the flag is off", () => {
+    expect(defaultShareLines(SHARE_STUB, false)).toEqual([
+      "Default share, from decision.defaulted by week of the default (an audit would-default counts apart); reverts are the owner's first reply after a default comment or a decision.overturned, by week of the default:",
+      "  no default is recorded yet",
     ]);
   });
 });

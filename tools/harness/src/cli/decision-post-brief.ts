@@ -5,6 +5,7 @@ import {
   BRIEF_LABEL,
   DecisionError,
   decisionResearchFirstOn,
+  decisionSupersedesOn,
   type BriefOptions,
   type BriefPorts,
   type FiledBrief,
@@ -18,6 +19,10 @@ type Ledger = Extract<Opened, { ledger: unknown }>["ledger"];
 
 /** The issue's number from the URL `gh issue create` prints, such as https://github.com/o/r/issues/12. */
 const ISSUE_URL = /\/issues\/(\d+)\s*$/;
+
+/** What a brief given --supersedes says while decision-supersedes is off: the flag, the fix, and that nothing is filed (#2777). */
+const SUPERSEDES_OFF =
+  "--supersedes names the decision this brief replaces, but the decision-supersedes flag is off in the local overlay, so nothing is filed. Drop --supersedes, or have decision-supersedes activated with harness flag activate, then rerun the same command.";
 
 export function briefPorts(
   context: CommandContext,
@@ -225,8 +230,9 @@ function labelsOf(stdout: string): string[] | undefined {
 
 /**
  * The options a brief is filed with: the --supersedes it names, and whether decision-research-first is on at this
- * checkout (#2471), read from its local overlay. A malformed overlay is refused with the flag's message, so the brief
- * files nothing.
+ * checkout (#2471), read from its local overlay. A --supersedes is refused, with nothing filed, while
+ * decision-supersedes is off (#2777), and only then is that flag read. A malformed overlay is refused with the flag's
+ * message, so the brief files nothing.
  */
 export async function briefOptionsOf(
   fs: FileSystem,
@@ -234,10 +240,14 @@ export async function briefOptionsOf(
   supersedes: BriefOptions,
 ): Promise<BriefOptions> {
   try {
-    return {
-      ...supersedes,
-      researchFirst: await decisionResearchFirstOn(fs, root),
-    };
+    const researchFirst = await decisionResearchFirstOn(fs, root);
+    if (
+      supersedes.supersedes !== undefined &&
+      !(await decisionSupersedesOn(fs, root))
+    ) {
+      throw new DecisionError(SUPERSEDES_OFF);
+    }
+    return { ...supersedes, researchFirst };
   } catch (error) {
     if (error instanceof FlagError) {
       throw new DecisionError(error.message);

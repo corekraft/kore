@@ -69,6 +69,14 @@ const NOT_MEASURED = [
   `reverts that landed before ${REVERTS_FROM}: main's commits are read from then, so a revert of a two-way door before it is not counted`,
 ];
 
+/** Measured only with decision-supersedes on, where a superseding decision reverts its default (#2777); off, it is stated. */
+const SUPERSEDING_NOT_MEASURED =
+  "superseding decisions: a default that a later decision supersedes is not counted as reverted, since the supersedes link is not read until #2777";
+
+/** The not-measured lines: main's, with the superseding line while decision-supersedes is off. */
+const notMeasuredOf = (supersedes: boolean): string[] =>
+  supersedes ? NOT_MEASURED : [...NOT_MEASURED, SUPERSEDING_NOT_MEASURED];
+
 const capabilityOf = (capability: LadderCapability): PrintedCapability => ({
   id: capability.id,
   domain: capability.domain,
@@ -90,7 +98,11 @@ function printedOf(
   asOf: Date,
   findings: readonly Finding[],
   skippedLines: number,
-  shares: { twoWayDoors: TwoWayDoorShare; defaultShare: DefaultShare },
+  shares: {
+    twoWayDoors: TwoWayDoorShare;
+    defaultShare: DefaultShare;
+    supersedes: boolean;
+  },
 ): Printed {
   const capabilities = report.capabilities.map(capabilityOf);
   return {
@@ -114,7 +126,7 @@ function printedOf(
     firstLive: report.firstLive,
     twoWayDoors: shares.twoWayDoors,
     defaultShare: shares.defaultShare,
-    notMeasured: NOT_MEASURED,
+    notMeasured: notMeasuredOf(shares.supersedes),
     skippedLines,
   };
 }
@@ -144,7 +156,7 @@ function weekLine(week: LadderWeek): string {
 }
 
 /** The human report: the capabilities, the climbs and falls apart, the weeks, the mismatches, the problems, then what is not measured. */
-function text(printed: Printed): string {
+function text(printed: Printed, supersedes: boolean): string {
   const { climbs } = printed;
   const lines = [
     `Capability ladder as of ${printed.asOf}; climbs count from the rungs held at ${printed.startingPosition}`,
@@ -160,7 +172,7 @@ function text(printed: Printed): string {
       ? ["Weeks: no rung moved after the starting position"]
       : ["Weeks:", ...climbs.weeks.map(weekLine)]),
     ...twoWayLines(printed.twoWayDoors),
-    ...defaultShareLines(printed.defaultShare),
+    ...defaultShareLines(printed.defaultShare, supersedes),
     ...(printed.mismatches.length === 0
       ? ["Mismatches: none"]
       : [
@@ -236,8 +248,13 @@ export const ladder: Command = {
     const printed = printedOf(report, asOf, read.problems, read.skipped, {
       twoWayDoors,
       defaultShare: defaults.share,
+      supersedes: defaults.supersedes,
     });
-    deps.stdout(json ? `${JSON.stringify(printed)}\n` : text(printed));
+    deps.stdout(
+      json
+        ? `${JSON.stringify(printed)}\n`
+        : text(printed, defaults.supersedes),
+    );
     return 0;
   },
 };

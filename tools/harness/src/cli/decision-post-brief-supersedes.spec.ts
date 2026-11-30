@@ -1,9 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { postBrief, type PostedBrief } from "../decision/index.js";
-import { briefPorts, supersedesOf } from "./decision-post-brief.js";
+import {
+  DecisionError,
+  postBrief,
+  type BriefPorts,
+  type PostedBrief,
+} from "../decision/index.js";
+import {
+  briefOptionsOf,
+  briefPorts,
+  supersedesOf,
+} from "./decision-post-brief.js";
 import { postCommands } from "./decision-post-commands.js";
 import { fail } from "./decision-post-fail.js";
-import { contextWith } from "./command-support.js";
+import { contextWith, fakeLedger } from "./command-support.js";
 import { postOneVerdict } from "./decision-post-verdict.js";
 import { openLedger } from "./ledger-commands.js";
 
@@ -40,7 +49,16 @@ const ENV = {
   KORE_MODEL: "claude-haiku-5-5",
 };
 const BRIEF = "the brief text read from stdin";
-const PORTS = { env: ENV } as never;
+// The brief's ports are handed through, never called here, so each method is a bare spy.
+const PORTS: BriefPorts = {
+  env: ENV,
+  file: vi.fn(),
+  record: vi.fn(),
+  issueLabels: vi.fn(),
+  supersede: vi.fn(),
+  filedWithTitle: vi.fn(),
+  briefRecorded: vi.fn(),
+};
 const POSTED: PostedBrief = {
   number: 2600,
   url: "https://github.com/corekraft/kore/issues/2600",
@@ -72,7 +90,7 @@ const post = () => postCommands["post"];
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(openLedger).mockResolvedValue({ ledger: {} } as never);
+  vi.mocked(openLedger).mockResolvedValue({ ledger: fakeLedger().ledger });
   vi.mocked(briefPorts).mockReturnValue(PORTS);
   vi.mocked(supersedesOf).mockReturnValue({ options: {} });
   vi.mocked(postBrief).mockResolvedValue(POSTED);
@@ -101,6 +119,19 @@ describe("decision post brief: what the command hands postBrief", () => {
 });
 
 describe("decision post brief: refusals of --supersedes", () => {
+  it("refuses --supersedes with decision-supersedes off: exit 1 with the flag's message, and nothing is filed (#2777)", async () => {
+    const message =
+      "--supersedes names the decision this brief replaces, but the decision-supersedes flag is off in the local overlay, so nothing is filed. Drop --supersedes, or have decision-supersedes activated with harness flag activate, then rerun the same command.";
+    vi.mocked(supersedesOf).mockReturnValue({ options: { supersedes: 2189 } });
+    vi.mocked(briefOptionsOf).mockRejectedValueOnce(new DecisionError(message));
+    const { ctx } = context({ supersedes: "2189" });
+
+    expect(await post()?.run(ctx)).toBe(1);
+
+    expect(fail).toHaveBeenCalledWith(ctx, message, 1);
+    expect(postBrief).not.toHaveBeenCalled();
+  });
+
   it("prints the refusal supersedesOf gives, with exit 2, and files nothing", async () => {
     const message =
       '--supersedes "2189x" is not an issue number: give the earlier decision\'s number alone, such as --supersedes 2189.';
