@@ -108,3 +108,14 @@ export {
   type Verdict,
   type Writer,
 } from "./markers.js";
+export {
+  ANSWER_COMMAND,
+  applyAnswer,
+  decideAnswer,
+  type AnswerAction,
+  type AnswerClose,
+  type AnswerComment,
+  type AnswerInput,
+  type AnswerTarget,
+  type ApplyResult,
+} from "./answer.js";

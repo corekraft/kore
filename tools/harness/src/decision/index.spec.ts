@@ -14,6 +14,7 @@ import * as defaultRule from "./default-rule.js";
 import * as twoWayFlag from "./two-way-flag.js";
 import * as twoWayRoute from "./two-way-route.js";
 import * as verdictRouteRecord from "./verdict-route-record.js";
+import * as answer from "./answer.js";
 
 vi.mock("./decision.js", () => ({
   CATEGORY_NAME: /^x$/,
@@ -49,6 +50,7 @@ vi.mock("./verdict-route-record.js");
 describe("the decision barrel", () => {
   it("exposes the domain's public names, and no file's internals", () => {
     expect(Object.keys(barrel).sort()).toEqual([
+      "ANSWER_COMMAND",
       "ASK_LABEL",
       "BRIEF_LABEL",
       "DECISION_FLAG",
@@ -56,10 +58,12 @@ describe("the decision barrel", () => {
       "DIGEST_LINE_CAP",
       "DecisionError",
       "RESERVED_CATEGORIES",
+      "applyAnswer",
       "askOwner",
       "briefDigest",
       "checkRoute",
       "classify",
+      "decideAnswer",
       "decideDefault",
       "decisionFlagOn",
       "decisionRoute",
@@ -107,5 +111,8 @@ describe("the decision barrel", () => {
       verdictRouteRecord.recordVerdictRoute,
     );
     expect(barrel.DEFAULT_PERIOD_HOURS).toBe(defaultRule.DEFAULT_PERIOD_HOURS);
+    expect(barrel.decideAnswer).toBe(answer.decideAnswer);
+    expect(barrel.applyAnswer).toBe(answer.applyAnswer);
+    expect(barrel.ANSWER_COMMAND).toBe(answer.ANSWER_COMMAND);
   });
 });
