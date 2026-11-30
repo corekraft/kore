@@ -236,6 +236,9 @@ The `owns:` globs above are the claim; the ownership check reads them.
   `prometheus-disk-rules.yaml` with its vps values. The disk template also
   records the free-space series Evidence and activation reads, because that
   series and the rules share one source and one flag.
+- The Service alert group settings and the alert destination:
+  `infra/charts/service-observability/Chart.yaml`, `values.yaml` and
+  `values.schema.json`, which the Service rules template reads.
 - The path: `alert-email.ts` (settings, validation and the contact point's
   Helm arguments), `alert-forwarding.ts` (the alerting sidecar's Helm
   arguments) and `smtp-secret.ts` (the SMTP login's stdin apply), with their

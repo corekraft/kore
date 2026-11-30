@@ -275,16 +275,19 @@ the globs list the engine's files by name.
   because `reconcile*` would take in `reconcile-token-version.spec.ts`, which
   Secrets owns. `readiness*` is listed file by file, because it would take in
   `readiness-gateway*` (Name serving), `readiness-openbao*` (Secrets) and
-  `readiness-organization*`, which no charter claims
-  ([open questions](#open-questions)).
+  `readiness-organization*`, which this charter claims
+  ([#2573](https://github.com/corekraft/kore/issues/2573)).
 - `tools/kore/src/config/`: `order*`, `readiness*` (the readiness loader and its
   fixtures), `component-values*`, `crd-ownership*` and `patch-validation*`.
 - `tools/kore/src/cluster/readiness.ts`: the wait for the API server and a Ready
   node after a restart (ADR 0065).
 
-Not claimed: `gated-release*`, `capacity-status*`, `release-recovery*` (Platform
-releases), the domain-specific `helm-*` argument modules, and the integration
-specs for the engine's modules, which the Code line does not name. Their
+Claimed by this charter as settled by [#2573](https://github.com/corekraft/kore/issues/2573):
+`gated-release*`, and the integration specs for the engine's modules, which the
+Code line does not name.
+
+Not claimed: `capacity-status*` (Host and node's), `release-recovery*` (Platform
+releases) and the domain-specific `helm-*` argument modules. The `helm-*`
 disposition is an open question.
 
 ## Capability requests
@@ -336,14 +339,11 @@ flag for them; their capability entries say so. See the open questions.
 For #2573 to settle. None of
 these blocks this draft; each is left as drafted.
 
-- **`readiness-organization*`.** Suborg tenancy's charter names it in its text
-  and attributes it to Identity and access. Identity's charter says the context
-  map gives it to the catalog engine. No charter's `owns:` claims the file, so it
-  is unclaimed here.
-- **`gated-release*` and `capacity-status*`.** They sit outside the map's Code
-  line. Platform releases says the fail-fast check on a release left by a flag
-  turned off belongs with the engine's diagnosis; Host and node says something
-  about `capacity-status*`. Both are unclaimed here.
+- **`readiness-organization*` and `gated-release*`.** Settled by
+  [#2573](https://github.com/corekraft/kore/issues/2573): this charter claims
+  both.
+- **`capacity-status*`.** Host and node says something about it; it is
+  unclaimed here.
 - **Catalog files no charter owns.** `infra/catalog/versions.yaml`,
   `infra/catalog/seeds.yaml`, `infra/catalog/schemas/components.schema.json`,
   `infra/catalog/schemas/readiness.schema.json` and
