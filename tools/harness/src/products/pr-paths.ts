@@ -10,8 +10,8 @@ import type { ProductRow } from "./table.js";
 
 const PRODUCT = "product-";
 const NONE = "none";
-/** The issue a body links, as pr open writes it: Refs by default, Closes with --closes. */
-const LINK = /\b(?:Refs|Closes) #(\d+)\b/;
+/** A trailer line a body carries: Refs, Closes or Fixes and an issue, at the start of its line, nothing else on it. */
+const TRAILER = /^(?:Refs|Closes|Fixes) #(\d+)[ \t\r]*$/gm;
 const NO_LINK =
   "the body links no issue: add a Refs #<n> line that names the issue, then rerun";
 
@@ -33,10 +33,19 @@ export type ProductLabel =
   | { status: "several"; labels: string[] }
   | { status: "one"; slug: string };
 
+/**
+ * The issues a pull request body links: none, several distinct ones (a refusal the audit names), or the one
+ * issue with its labels. The audit checks a path against the product of that one issue only.
+ */
+export type LinkedIssue =
+  | { status: "none" }
+  | { status: "several"; numbers: number[] }
+  | { status: "one"; number: number; labels: readonly string[] };
+
 export interface PrPathsInput {
   pr: number;
-  /** The issue the body links, with its labels; undefined when the body links none. */
-  issue: { number: number; labels: readonly string[] } | undefined;
+  /** The issues the body links, as linkedIssuesOf reads them and the labels of the one it names. */
+  linked: LinkedIssue;
   changed: readonly string[];
   rows: readonly ProductRow[];
   owners: readonly Owner[];
@@ -53,10 +62,13 @@ export interface PrPathsReport {
   outside: OutsidePath[];
 }
 
-/** The issue number a body links with Refs or Closes, the first one it names; undefined when it names none. */
-export function linkedIssueOf(body: string): number | undefined {
-  const match = LINK.exec(body);
-  return match === null ? undefined : Number(match[1]);
+/**
+ * The distinct issues a body links with a Refs, Closes or Fixes line at the start of a line, in the order the
+ * body first names them. A trailer quoted inside the text, or indented, names no issue.
+ */
+export function linkedIssuesOf(body: string): number[] {
+  const numbers = [...body.matchAll(TRAILER)].map((match) => Number(match[1]));
+  return [...new Set(numbers)];
 }
 
 /** The product labels among an issue's labels: unlabelled, several, or the one slug it carries. */
@@ -102,58 +114,65 @@ function noOwnsReason(slug: string, kind: ProductRow["kind"]): string {
   return `product-${slug} has no owns: globs to check against; ${fix}, then rerun`;
 }
 
+/** The reason a body that links several issues is not audited: one issue is checked, so the body keeps one. */
+function severalReason(numbers: readonly number[]): string {
+  const named = numbers.map((number) => `#${number}`).join(", ");
+  return `the body links ${numbers.length} issues (${named}); keep one Refs #<n> line that names the issue this pull request delivers, then rerun`;
+}
+
 /**
- * Audits one pull request. Nothing is checked, and a reason says why, when the body links no issue, the
- * issue carries no product label or several, the label is product-none, or the product has no owns list.
- * Otherwise each changed path outside the product's owns is reported with the owners that claim it.
+ * Audits one pull request. Nothing is checked, and a reason says why, when the body links no issue or several,
+ * the issue carries no product label or several, the label is product-none, or the product has no owns globs
+ * (a missing owns list or an empty one). Otherwise each changed path outside the product's owns is reported
+ * with the owners that claim it.
  */
 export function auditPrPaths(input: PrPathsInput): PrPathsReport {
-  const base: PrPathsReport = {
-    pr: input.pr,
-    issue: input.issue?.number,
-    checked: 0,
-    outside: [],
-  };
-  if (input.issue === undefined) {
+  const base: PrPathsReport = { pr: input.pr, checked: 0, outside: [] };
+  const linked = input.linked;
+  if (linked.status === "none") {
     return { ...base, reason: NO_LINK };
   }
-  const number = input.issue.number;
-  const label = productLabelOf(input.issue.labels);
+  if (linked.status === "several") {
+    return { ...base, reason: severalReason(linked.numbers) };
+  }
+  const number = linked.number;
+  const issued: PrPathsReport = { ...base, issue: number };
+  const label = productLabelOf(linked.labels);
   if (label.status === "unlabelled") {
     return {
-      ...base,
+      ...issued,
       reason: `issue #${number} carries no product label; give it exactly one product-<slug> label from the products table`,
     };
   }
   if (label.status === "several") {
     return {
-      ...base,
+      ...issued,
       reason: `issue #${number} carries ${label.labels.length} product labels (${label.labels.join(", ")}); keep exactly one`,
     };
   }
   const slug = label.slug;
   if (slug === NONE) {
     return {
-      ...base,
+      ...issued,
       reason: `issue #${number} carries product-none, which owns no paths, so no path can be checked against it; give the issue its product`,
     };
   }
   const row = input.rows.find((candidate) => candidate.slug === slug);
   if (row === undefined) {
     return {
-      ...base,
+      ...issued,
       reason: `product-${slug} names no product in the products table; use a slug from the table`,
     };
   }
   const product = input.owners.find((owner) => owner.name === slug);
-  if (product === undefined) {
-    return { ...base, reason: noOwnsReason(slug, row.kind) };
+  if (product === undefined || product.owns.length === 0) {
+    return { ...issued, reason: noOwnsReason(slug, row.kind) };
   }
   const outside = input.changed
     .filter((path) => ownersOf(path, [product]).length === 0)
     .map((path) => ({ path, owners: ownersOf(path, input.owners) }));
   return {
-    ...base,
+    ...issued,
     product: slug,
     checked: input.changed.length,
     outside,

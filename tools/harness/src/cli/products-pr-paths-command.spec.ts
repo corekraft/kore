@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   auditPrPaths,
-  linkedIssueOf,
+  linkedIssuesOf,
   ownersFrom,
   parseCrossDomainTable,
   parseProductTable,
@@ -17,7 +17,7 @@ import { guardRefusals, repoOf } from "./products-support.js";
 
 vi.mock("../products/index.js", () => ({
   auditPrPaths: vi.fn(),
-  linkedIssueOf: vi.fn(),
+  linkedIssuesOf: vi.fn(),
   ownersFrom: vi.fn(),
   parseCrossDomainTable: vi.fn(),
   parseProductTable: vi.fn(),
@@ -90,7 +90,7 @@ beforeEach(() => {
     body: "Refs #34",
     files: CHANGED,
   });
-  vi.mocked(linkedIssueOf).mockReturnValue(34);
+  vi.mocked(linkedIssuesOf).mockReturnValue([34]);
   vi.mocked(readIssueLabels).mockResolvedValue(["product-factory"]);
   vi.mocked(auditPrPaths).mockReturnValue(
     auditedReport([
@@ -172,17 +172,17 @@ describe("products pr-paths, reading the repository and the PR", () => {
 });
 
 describe("products pr-paths, the linked issue", () => {
-  it("reads the labels of the issue the body links, for the named repository", async () => {
+  it("reads the labels of the one issue the body links, for the named repository", async () => {
     const { h, context } = contextWith();
 
     await prPathsCommand.run(context);
 
-    expect(linkedIssueOf).toHaveBeenCalledWith("Refs #34");
+    expect(linkedIssuesOf).toHaveBeenCalledWith("Refs #34");
     expect(readIssueLabels).toHaveBeenCalledWith(h.deps.runner, ROOT, REPO, 34);
   });
 
-  it("reads no issue when the body links none, and audits with no issue", async () => {
-    vi.mocked(linkedIssueOf).mockReturnValue(undefined);
+  it("reads no labels when the body links several issues, and audits with them as several", async () => {
+    vi.mocked(linkedIssuesOf).mockReturnValue([5, 6]);
     const { context } = contextWith();
 
     await prPathsCommand.run(context);
@@ -190,14 +190,30 @@ describe("products pr-paths, the linked issue", () => {
     expect(readIssueLabels).not.toHaveBeenCalled();
     expect(auditPrPaths).toHaveBeenCalledWith({
       pr: 12,
-      issue: undefined,
+      linked: { status: "several", numbers: [5, 6] },
       changed: CHANGED,
       rows: ROWS,
       owners: OWNERS,
     });
   });
 
-  it("audits the pull request's paths against the owners, with the issue's labels", async () => {
+  it("reads no issue when the body links none, and audits with none", async () => {
+    vi.mocked(linkedIssuesOf).mockReturnValue([]);
+    const { context } = contextWith();
+
+    await prPathsCommand.run(context);
+
+    expect(readIssueLabels).not.toHaveBeenCalled();
+    expect(auditPrPaths).toHaveBeenCalledWith({
+      pr: 12,
+      linked: { status: "none" },
+      changed: CHANGED,
+      rows: ROWS,
+      owners: OWNERS,
+    });
+  });
+
+  it("audits the pull request's paths against the owners, with the one issue's labels", async () => {
     const { context } = contextWith();
 
     await prPathsCommand.run(context);
@@ -205,7 +221,7 @@ describe("products pr-paths, the linked issue", () => {
     expect(ownersFrom).toHaveBeenCalledWith(CHARTERS, CROSS);
     expect(auditPrPaths).toHaveBeenCalledWith({
       pr: 12,
-      issue: { number: 34, labels: ["product-factory"] },
+      linked: { status: "one", number: 34, labels: ["product-factory"] },
       changed: CHANGED,
       rows: ROWS,
       owners: OWNERS,

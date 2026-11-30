@@ -12,7 +12,7 @@ describe("the products domain's public surface", () => {
       "applyLabelPlan",
       "auditPrPaths",
       "auditProductLabels",
-      "linkedIssueOf",
+      "linkedIssuesOf",
       "ownersFrom",
       "parseCrossDomainTable",
       "parseExemptTable",

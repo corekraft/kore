@@ -6,7 +6,7 @@
 
 import {
   auditPrPaths,
-  linkedIssueOf,
+  linkedIssuesOf,
   ownersFrom,
   parseCrossDomainTable,
   parseProductTable,
@@ -14,6 +14,7 @@ import {
   readCharters,
   readIssueLabels,
   readPullRequest,
+  type LinkedIssue,
   type PrPathsReport,
 } from "../products/index.js";
 import type { Command, CommandContext } from "../runtime/index.js";
@@ -63,6 +64,21 @@ function linesOf(report: PrPathsReport): string[] {
   ];
 }
 
+/** The issues a body links, as the audit reads them: the labels of the one issue, read only when it names exactly one. */
+async function linkedOf(
+  numbers: readonly number[],
+  labelsOf: (number: number) => Promise<string[]>,
+): Promise<LinkedIssue> {
+  if (numbers.length > 1) {
+    return { status: "several", numbers: [...numbers] };
+  }
+  const [number] = numbers;
+  if (number === undefined) {
+    return { status: "none" };
+  }
+  return { status: "one", number, labels: await labelsOf(number) };
+}
+
 /** Reads the tables, the charters, the pull request and its linked issue, audits the paths, and prints the report. */
 async function runPrPaths(context: CommandContext): Promise<number> {
   const { deps, json, options, operand } = context;
@@ -74,17 +90,12 @@ async function runPrPaths(context: CommandContext): Promise<number> {
   const crossDomain = parseCrossDomainTable(text);
   const charters = await readCharters(deps.fs, root, rows, text);
   const view = await readPullRequest(deps.runner, root, repo, pr);
-  const number = linkedIssueOf(view.body);
-  const issue =
-    number === undefined
-      ? undefined
-      : {
-          number,
-          labels: await readIssueLabels(deps.runner, root, repo, number),
-        };
+  const linked = await linkedOf(linkedIssuesOf(view.body), (number) =>
+    readIssueLabels(deps.runner, root, repo, number),
+  );
   const report = auditPrPaths({
     pr,
-    issue,
+    linked,
     changed: view.files,
     rows,
     owners: ownersFrom(charters, crossDomain),

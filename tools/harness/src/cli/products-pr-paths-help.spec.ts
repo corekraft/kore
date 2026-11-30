@@ -27,4 +27,21 @@ describe("the products pr-paths help", () => {
   it("names the exit codes: 0 for every audit run, and 1 only for a refusal", () => {
     expect(prPathsHelp.exits.map((exit) => exit.code)).toEqual([0, 1]);
   });
+
+  it("says the issue comes from a Refs, Closes or Fixes line, and names each reason a pull request is not audited", () => {
+    expect(prPathsHelp.purpose).toContain("a Refs, Closes or Fixes line");
+    expect(prPathsHelp.purpose).toContain("links no issue or several");
+    expect(prPathsHelp.purpose).toContain("no owns");
+  });
+
+  it("names the refusals that exit 1: a missing --repo, and a file list of 100 or more files", () => {
+    const refusal = prPathsHelp.exits.find((exit) => exit.code === 1);
+
+    expect(refusal?.meaning).toContain("--repo");
+    expect(refusal?.meaning).toContain("100 or more changed files");
+  });
+
+  it("names the operand's floor: a pull request number of 1 or more", () => {
+    expect(prPathsHelp.operand).toContain("1 or more");
+  });
 });

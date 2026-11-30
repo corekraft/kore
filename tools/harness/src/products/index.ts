@@ -16,8 +16,9 @@ export {
 } from "./exempt.js";
 export {
   auditPrPaths,
-  linkedIssueOf,
+  linkedIssuesOf,
   ownersFrom,
+  type LinkedIssue,
   type PrPathsReport,
 } from "./pr-paths.js";
 export { readCharters, readIssueLabels, readPullRequest } from "./pr-read.js";
