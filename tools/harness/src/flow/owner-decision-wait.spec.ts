@@ -49,14 +49,9 @@ describe("ownerDecisionWaits over 30k events on one issue", () => {
   // Copying an issue's list on each append is quadratic: 30k appends take about 5 s, so
   // this fails at its 2000 ms timeout there, and takes a few milliseconds appending in place.
   it("reads all 30k events of one issue into its one span, reading each stamp once and without copying the issue's list", () => {
-    const added = {
-      kind: "issue.labelled",
-      occurredAt: "1",
-      number: 7,
-      label: OWNER,
-    } as LedgerEvent;
+    const added = issue(1, "issue.labelled");
     const events = Array<LedgerEvent>(30_000).fill(added);
-    events[29_999] = { ...added, kind: "issue.unlabelled", occurredAt: "2" };
+    events[29_999] = issue(2, "issue.unlabelled");
     expect(ownerDecisionWaits(events, WINDOW, ASOF)).toEqual({
       resolved: [[1, 2]],
       open: [],

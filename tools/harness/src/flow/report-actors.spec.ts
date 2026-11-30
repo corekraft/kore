@@ -7,7 +7,7 @@ import { buildReport } from "./report.js";
 // call, and the case below makes several calls for each of its 30k events. An event's id is
 // its time in milliseconds; each event maps to the write stage, and none is in the window, so
 // only the pane's own time is charged.
-const state = vi.hoisted(() => ({ events: [] as unknown[] }));
+const state = vi.hoisted((): { events: LedgerEvent[] } => ({ events: [] }));
 vi.mock("./github-waits.js", () => ({
   time: (e: { id: string }) => Number(e.id),
   firstTime: () => undefined,
@@ -72,8 +72,15 @@ vi.mock("./idea-metrics.js", () => ({
 vi.mock("./source-figures.js", () => ({ sourceFigures: () => ({}) }));
 
 /** A writer pane's event at a time in milliseconds. */
-const writer = (ms: number, kind: LedgerEvent["kind"]) =>
-  ({ id: String(ms), kind, pane: "x-writer" }) as LedgerEvent;
+const writer = (ms: number, kind: LedgerEvent["kind"]): LedgerEvent => ({
+  schema: 1,
+  id: String(ms),
+  source: "herdr",
+  kind,
+  occurredAt: new Date(ms).toISOString(),
+  recordedAt: new Date(ms).toISOString(),
+  pane: "x-writer",
+});
 
 describe("buildReport actor time over 30k events of one pane", () => {
   // Copying a pane's list on each append is quadratic: 30k appends take about 5 s, so this fails
