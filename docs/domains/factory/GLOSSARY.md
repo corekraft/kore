@@ -13,14 +13,12 @@ brief, default on silence, owner inbox), the flag terms (feature flag, environme
 flag, harness flag) and _shape_ from the work graph. The root glossary defines
 these terms this domain uses in its own sense, and this glossary links them
 rather than repeating them: [outcome](../../../GLOSSARY.md#delivery-loop)
-(delivery loop),
-[writer](../../../GLOSSARY.md#agent-roles),
-[orchestrator](../../../GLOSSARY.md#agent-roles),
-[precheck](../../../GLOSSARY.md#agent-roles),
-[harness](../../../GLOSSARY.md#self-improvement),
+(delivery loop), [harness](../../../GLOSSARY.md#self-improvement),
 [guardrail](../../../GLOSSARY.md#self-improvement),
 [tier](../../../GLOSSARY.md#self-improvement) and
 [primary metric](../../../GLOSSARY.md#self-improvement) (self-improvement).
+The writer, orchestrator and precheck are defined in this file's
+[Agent roles](#agent-roles) section, not in the root glossary.
 
 ## Roles and sessions
 
@@ -509,12 +507,13 @@ pair, and each domain keeps its own sense.
 
 ## Open questions
 
-These four words also have homonyms the map does not list, so they are not
-defined here. They stay open for [#2573](https://github.com/corekraft/kore/issues/2573)
+These four words also have homonyms the map does not list, so their other senses
+are not defined here. They stay open for [#2573](https://github.com/corekraft/kore/issues/2573)
 (the charter's open question 5):
 
-- **Judge**: an identity (`kore-judge`), an app (ADR 0122), a role, and the
-  precheck's package.
+- **Judge**: this file defines the Judge role under [Agent roles](#agent-roles).
+  The homonym question is only about other domains' senses: an identity
+  (`kore-judge`), an app (ADR 0122), and the precheck's package.
 - **Guard**: a hook that enforces an AGENTS.md rule, and a role guard that
   ADR 0091 does not count as containment.
 - **Session**: an hc session and `session spawn`.
