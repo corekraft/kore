@@ -9,6 +9,7 @@ import {
   HELP_REFUSED_FLAG_OFF,
   HELP_STILL_REFUSED,
 } from "./guard-corpus-help.js";
+import { READ_ONLY_ROLES } from "./guard-roles.js";
 
 describe("help-request corpus data", () => {
   it("refuses every help request under the gated rule while the flag is off", () => {
@@ -44,19 +45,21 @@ describe("help-request corpus data", () => {
     expect(inputs("judge")).toEqual([...levels, ...gated]);
   });
 
-  it("refuses each help near-miss for the read-only roles and the judge, as role-read-only (#1802)", () => {
+  it("refuses each help near-miss for the judge, as role-read-only (#1802)", () => {
     expect(new Set(HELP_NEAR_MISS_REFUSED.map((c) => c.role))).toEqual(
-      new Set([
-        "challenger",
-        "judge",
-        "judgment",
-        "principles-review",
-        "reader",
-        "researcher",
-      ]),
+      new Set(["judge"]),
     );
     expect(
       HELP_NEAR_MISS_REFUSED.filter((c) => c.rule !== "role-read-only"),
+    ).toEqual([]);
+  });
+
+  it("holds no role-read-only near-miss for a read-only role: its role definition bounds it (#2763 b)", () => {
+    expect(
+      HELP_NEAR_MISS_REFUSED.filter(
+        (c) =>
+          c.rule === "role-read-only" && READ_ONLY_ROLES.includes(c.role ?? ""),
+      ),
     ).toEqual([]);
   });
 
