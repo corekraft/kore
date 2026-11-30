@@ -394,6 +394,7 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0098-release-recovery-argocd-refusal.md`](ideas/0098-release-recovery-argocd-refusal.md) — Refuse a Helm rollback of an Argo CD-owned release, behind the release-recovery-argocd-refusal flag
 - [`docs/ideas/0099-judge-evidence.md`](ideas/0099-judge-evidence.md) — Audit each PR's evidence against its head and profile, listing misses for the judge without sending any PR back
 - [`docs/ideas/0100-poll-schedule.md`](ideas/0100-poll-schedule.md) — Session starts skip their own GitHub poll while a scheduled ledger poll keeps the ledger fresh
+- [`docs/ideas/0101-hook-server.md`](ideas/0101-hook-server.md) — Guard and feedback hooks go through a resident server instead of a cold bundle start
 
 ## Operations and Guides
 
