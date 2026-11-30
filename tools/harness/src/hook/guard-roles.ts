@@ -3,8 +3,7 @@
 // by roleCoverage in guard-corpus.spec.ts: that check fails in CI when a registry role has no corpus
 // case or a corpus case names a role the registry lacks.
 //
-// The factory's roles (idea 0090) each sit in a group here. A role only the factory defines starts
-// only while factory-roles is on (session/role-source.ts), so binding it changes nothing before then.
+// The factory's roles (idea 0090) each sit in a group here; their definitions live in .claude/agents.
 
 // The researcher and the challenger (#2368) write a decision brief and test one. Each posts through
 // `harness decision post` (#2251, #2252), the one posting command the guard allows them (guard-role-shell.ts).
@@ -39,9 +38,6 @@ export const REPORTING_ROLES = ["judge"];
 
 /** Read-only roles whose job hands reads to a reader: each may spawn a reader and wait on it, and spawn nothing else. */
 export const CONSULTING_ROLES = ["advisor", "answerer", "evidence-freshness"];
-
-/** Roles the guard binds only while factory-roles is on: the live advisor runs unbounded until then, as before. */
-export const FLAGGED_ROLES = ["advisor"];
 
 /** The harness commands a read-only role keeps from its live definition beyond the shared reads. */
 export const ROLE_HARNESS: Readonly<Record<string, readonly string[]>> = {

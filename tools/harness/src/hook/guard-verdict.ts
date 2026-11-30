@@ -42,8 +42,6 @@ export interface GuardContext {
   readonly verifiedBash?: boolean;
   /** True only while gated-help-exempt is on in the local overlay, so a writer's help request on a gated command passes; absent means off. */
   readonly helpExempt?: boolean;
-  /** True only while factory-roles is on in the local overlay and the call's role is a flagged one, so the guard binds it; absent means off. */
-  readonly factoryRoles?: boolean;
   /** The role the session record of this hc terminal names; absent means the payload's agent_type decides. */
   readonly role?: string;
   /** The platform domain KORE_PLATFORM_DOMAIN names on this machine, lower-cased; absent when unset (ADR 0164). */
