@@ -229,3 +229,19 @@ test("with every tracked file owned, there is no summary and no detail", () => {
   );
   expect(result).toEqual({ findings: [], warnings: [], details: [] });
 });
+
+test("a glob is never matched against a path outside its literal prefix, so the check does not compile every glob for every file", () => {
+  check(
+    [
+      charter(ALPHA, "alpha", ["tools/kore/src/a/**"]),
+      charter(BETA, "beta", ["**/*.md", "docs/{x,y}.md"]),
+    ],
+    ["tools/kore/src/a/one.ts", "docs/x.md"],
+  );
+  expect(vi.mocked(matchesGlob).mock.calls).toEqual([
+    ["tools/kore/src/a/one.ts", "tools/kore/src/a/**"],
+    ["tools/kore/src/a/one.ts", "**/*.md"],
+    ["docs/x.md", "**/*.md"],
+    ["docs/x.md", "docs/{x,y}.md"],
+  ]);
+});
