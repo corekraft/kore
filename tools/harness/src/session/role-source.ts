@@ -26,11 +26,14 @@ export const FACTORY_ROLES: readonly string[] = [
 
 const FLAG_ENVIRONMENT = "local";
 
-/** The definition a role is read from, relative to the checkout: the factory's while the flag is on and the factory defines the role, otherwise .claude/agents. */
-export function definitionPath(role: string, factoryOn: boolean): string {
-  return factoryOn && FACTORY_ROLES.includes(role)
-    ? `.claude/factory/${role}/agent.md`
-    : `.claude/agents/${role}.md`;
+/**
+ * The definition a role is read from, relative to the checkout: always .claude/agents, where
+ * `hc run claude --agent <role>` reads it too, so both launch paths start the same definition. The
+ * factory-only roles live there since the owner's decision of 2026-11-30; .claude/factory keeps the
+ * lab expectations. The flag still binds the factory roles' guard groups.
+ */
+export function definitionPath(role: string, _factoryOn: boolean): string {
+  return `.claude/agents/${role}.md`;
 }
 
 /**

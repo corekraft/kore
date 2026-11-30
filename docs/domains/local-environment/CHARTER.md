@@ -90,7 +90,7 @@ and the image tag reuse and registry tag pruning that ADR 0094 also decides
   the platform's one host entry point is 443.
 - **A local run counting above `built`.** A capability's rung never rises above
   `built` from local evidence
-  ([ADR 0188](../../decisions/0188-local-proof-clears-a-flag-for-every-non-local-environment.md#decision),
+  ([ADR 0188](../evidence-activation/decisions/0188-local-proof-clears-a-flag-for-every-non-local-environment.md#decision),
   as the capability status command reads it). A local run may clear a flag for
   another environment only through the release gate.
 - **A local build altering the release lock.** Local builds never alter the
@@ -164,7 +164,7 @@ and the image tag reuse and registry tag pruning that ADR 0094 also decides
   ([AGENTS.md](../../../AGENTS.md#platform), Deploy what was verified).
 - **Local evidence never counts above `built`.** A capability's rung reads only
   vps evidence above built
-  ([ADR 0188](../../decisions/0188-local-proof-clears-a-flag-for-every-non-local-environment.md#decision);
+  ([ADR 0188](../evidence-activation/decisions/0188-local-proof-clears-a-flag-for-every-non-local-environment.md#decision);
   [ADR 0193](../../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md),
   Refinements of 2026-11-29).
 - **The Gateway's host entry point is 443, through the overlay's declared

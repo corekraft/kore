@@ -117,13 +117,19 @@ describe("every agent definition runs on Haiku or Sonnet", () => {
   it("lists the definitions, so an empty folder cannot pass vacuously", () => {
     expect([...definitions().keys()].sort()).toEqual([
       "advisor",
+      "answerer",
       "challenger",
+      "evidence-freshness",
+      "goal-check",
+      "griller",
       "judge",
       "judgment",
       "principles-review",
       "product-lead",
       "reader",
+      "release-gate",
       "researcher",
+      "ticket-review",
       "writer",
     ]);
   });
