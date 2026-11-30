@@ -4,10 +4,11 @@
 // case or a corpus case names a role the registry lacks.
 //
 // The factory's roles (idea 0090) each sit in a group here; their definitions live in .claude/agents.
+// Since #2806 (G2) the guard bounds a read-only role only by checkProtected: its definition disallows
+// the file tools (#2847), and its shell and REPL are no longer checked (guard-role-shell.ts keeps the
+// read-only shell check for a later slice). The groups below still name the roles, for that protected check.
 
-// The researcher and the challenger (#2368) write a decision brief and test one. Each posts through
-// `harness decision post` (#2251, #2252), the one posting command the guard allows them (guard-role-shell.ts).
-/** Roles that read and report and never write a file: the delivery loop's, then the factory's. */
+/** Roles that read and report and never write a file, by their definitions: the delivery loop's, then the factory's. */
 export const READ_ONLY_ROLES = [
   "reader",
   "principles-review",
