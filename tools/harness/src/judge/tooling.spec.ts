@@ -14,6 +14,7 @@ describe("isTooling: paths", () => {
     "tools/kore/lint-staged.config.js",
     "tools/kore/.oxlintrc.json",
     ".github/workflows/check.yml",
+    ".github/workflows/full.yml",
     ".github/workflows/nightly.yml",
     ".github/workflows/integration.yml",
     ".github/workflows/release.yaml",
