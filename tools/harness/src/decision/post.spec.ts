@@ -138,12 +138,28 @@ describe("postBrief: what it reads, and checks, before it files", () => {
     expect(senderFrom).toHaveBeenCalledWith(ENV, "decision post brief");
   });
 
-  it("hands the body to the brief parser", async () => {
+  it("hands the body to the brief parser with research-first off when no setting is given, as on main", async () => {
     const { ports } = portsFor();
 
     await postBrief(ports, BODY);
 
-    expect(parseBrief).toHaveBeenCalledWith(BODY);
+    expect(parseBrief).toHaveBeenCalledWith(BODY, { researchFirst: false });
+  });
+
+  it("hands the body to the brief parser with research-first on when the caller turns the flag on", async () => {
+    const { ports } = portsFor();
+
+    await postBrief(ports, BODY, { researchFirst: true });
+
+    expect(parseBrief).toHaveBeenCalledWith(BODY, { researchFirst: true });
+  });
+
+  it("hands the body to the brief parser with research-first off when the caller turns the flag off", async () => {
+    const { ports } = portsFor();
+
+    await postBrief(ports, BODY, { researchFirst: false });
+
+    expect(parseBrief).toHaveBeenCalledWith(BODY, { researchFirst: false });
   });
 
   it("checks the body for guardrail approval syntax", async () => {

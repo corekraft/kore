@@ -15,6 +15,7 @@ import { openLedger } from "./ledger-commands.js";
 vi.mock("../decision/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../decision/index.js")>()),
   postBrief: vi.fn(),
+  decisionResearchFirstOn: vi.fn(() => Promise.resolve(false)),
 }));
 vi.mock("./ledger-commands.js");
 
@@ -144,6 +145,7 @@ describe("decision post brief: what it hands postBrief", () => {
     expect(postBrief).toHaveBeenCalledWith(
       { env: ENV, file: expect.any(Function), record: expect.any(Function) },
       BRIEF,
+      { researchFirst: false },
     );
   });
 });

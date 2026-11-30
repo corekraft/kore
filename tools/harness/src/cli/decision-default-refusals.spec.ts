@@ -1,0 +1,93 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { decisionDefaultOn, defaultDecisions } from "../decision/index.js";
+import { readDueDecisions, repoOf } from "./decision-default-reads.js";
+import { ownerLogin } from "./poll-helpers.js";
+import {
+  arrangeDefaults,
+  command,
+  context,
+} from "./decision-default-support.js";
+
+// The refusals are the unit's: a failed repository, owner or decision read, or a failed step, exits 1 and names
+// the error, and no default is taken on a partial read. Each module with behaviour the command imports is mocked
+// here; the flag module stays real for its error class (#2836).
+
+vi.mock("../decision/index.js", () => ({
+  decisionDefaultOn: vi.fn(),
+  decisionTwoWayCheckOn: vi.fn(),
+  defaultDecisions: vi.fn(),
+}));
+vi.mock("../flag/index.js", async (importOriginal) => ({
+  FlagError: (await importOriginal<typeof import("../flag/index.js")>())
+    .FlagError,
+}));
+vi.mock("./decision-default-help.js", () => ({ decisionDefaultHelp: {} }));
+vi.mock("./decision-default-ports.js", () => ({
+  dryRunnerOf: vi.fn(),
+  ledgerPortOf: vi.fn(),
+}));
+vi.mock("./decision-default-reads.js", () => ({
+  readDueDecisions: vi.fn(),
+  repoOf: vi.fn(),
+}));
+vi.mock("./ledger-commands.js", () => ({ openLedger: vi.fn() }));
+vi.mock("./poll-helpers.js", () => ({ ownerLogin: vi.fn() }));
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  arrangeDefaults();
+});
+
+describe("decision default refuses with exit 1 when a read or a step fails", () => {
+  it("refuses with the repository read's message and runs nothing", async () => {
+    vi.mocked(repoOf).mockResolvedValue({ error: "gh repo view failed" });
+    const { ctx, deps } = context();
+
+    expect(await command()?.run(ctx)).toBe(1);
+
+    expect(deps.stderr).toHaveBeenCalledWith("gh repo view failed\n");
+    expect(readDueDecisions).not.toHaveBeenCalled();
+    expect(defaultDecisions).not.toHaveBeenCalled();
+  });
+
+  it("refuses with the owner's login read's message and runs nothing", async () => {
+    vi.mocked(ownerLogin).mockResolvedValue({ error: "gh api user failed" });
+    const { ctx, deps } = context();
+
+    expect(await command()?.run(ctx)).toBe(1);
+
+    expect(deps.stderr).toHaveBeenCalledWith("gh api user failed\n");
+    expect(defaultDecisions).not.toHaveBeenCalled();
+  });
+
+  it("refuses with the reads' message when the decisions cannot be read", async () => {
+    vi.mocked(readDueDecisions).mockResolvedValue({
+      error: "gh issue view failed for #7",
+    });
+    const { ctx, deps } = context();
+
+    expect(await command()?.run(ctx)).toBe(1);
+
+    expect(deps.stderr).toHaveBeenCalledWith("gh issue view failed for #7\n");
+    expect(defaultDecisions).not.toHaveBeenCalled();
+  });
+
+  it("exits 1 and names the error of a decision whose step failed, leaving the rest in its results", async () => {
+    vi.mocked(defaultDecisions).mockResolvedValue([
+      {
+        issue: 7,
+        action: "defaulted",
+        reasons: [],
+        error: "gh issue close failed for #7: boom",
+      },
+    ]);
+    vi.mocked(decisionDefaultOn).mockResolvedValue(true);
+    const { ctx, deps } = context();
+
+    expect(await command()?.run(ctx)).toBe(1);
+
+    expect(deps.stderr).toHaveBeenCalledWith(
+      "gh issue close failed for #7: boom\n",
+    );
+  });
+});

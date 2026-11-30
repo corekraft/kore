@@ -4,6 +4,7 @@
 // (#2259) posts a reading on a decision's issue and is dispatched to decision-post-reading.ts.
 import {
   DecisionError,
+  decisionResearchFirstOn,
   decisionTwoWayCheckOn,
   postBrief,
   postVerdict,
@@ -297,9 +298,13 @@ const post: Command = {
       if ("error" in opened) {
         return fail(context, opened.error, FAILED);
       }
+      const root = await deps.root();
+      // With decision-research-first on, the brief's reversibility section must carry its five lines (#2471); off, it is main's.
+      const researchFirst = await decisionResearchFirstOn(deps.fs, root);
       const filed = await postBrief(
-        ports(context, await deps.root(), opened.ledger),
+        ports(context, root, opened.ledger),
         await deps.stdin(),
+        { researchFirst },
       );
       deps.stdout(
         json
@@ -308,7 +313,7 @@ const post: Command = {
       );
       return 0;
     } catch (error) {
-      if (error instanceof DecisionError) {
+      if (error instanceof DecisionError || error instanceof FlagError) {
         return fail(context, error.message, FAILED);
       }
       throw error;
