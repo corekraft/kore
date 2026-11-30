@@ -7,7 +7,7 @@ last-verified: 2026-11-16
 
 # ADR 0001: Implement `kore` as a Node.js TypeScript executable
 
-Source: [`infra/plans/2-implementation.md` § Step 6](../../infra/plans/2-implementation.md#step-6-repository-and-local-cluster-foundation)
+Source: [`infra/plans/2-implementation.md` § Step 6](../../../../infra/plans/2-implementation.md#step-6-repository-and-local-cluster-foundation)
 
 ## Context
 

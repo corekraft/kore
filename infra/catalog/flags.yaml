@@ -360,6 +360,11 @@
       { "name": "signed-main-sends", "kind": "harness", "applies": ["local"] },
       { "name": "main-session-wait", "kind": "harness", "applies": ["local"] },
       { "name": "decision-advisor", "kind": "harness", "applies": ["local"] },
+      {
+        "name": "decision-two-way-check",
+        "kind": "harness",
+        "applies": ["local"]
+      },
       { "name": "role-tokens", "kind": "harness", "applies": ["local"] },
       { "name": "owner-writer", "kind": "harness", "applies": ["local"] },
       { "name": "tick-self-update", "kind": "harness", "applies": ["local"] },

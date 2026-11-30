@@ -8,6 +8,7 @@ export {
   type Made,
 } from "./decision.js";
 export { decisionFlagOn } from "./flag.js";
+export { decisionTwoWayCheckOn } from "./two-way-flag.js";
 export { classify } from "./classify.js";
 export {
   DEFAULT_PERIOD_HOURS,
@@ -22,6 +23,12 @@ export {
   type RouteDecision,
   type RouteInput,
 } from "./two-way-check.js";
+export { decisionRoute, type GatedRoute } from "./two-way-route.js";
+export {
+  recordVerdictRoute,
+  type PostedRoute,
+  type RoutePorts,
+} from "./verdict-route-record.js";
 export { RESERVED_CATEGORIES, reservedCategory } from "./reserved.js";
 export {
   ASK_LABEL,
@@ -46,10 +53,15 @@ export {
   postVerdict,
   type BriefPorts,
   type PostedBrief,
-  type PostedVerdict,
   type VerdictOptions,
-  type VerdictPorts,
 } from "./post.js";
+export {
+  type IssueComment,
+  type PostedVerdict,
+  type RecordedPort,
+  type VerdictEventKind,
+  type VerdictPorts,
+} from "./verdict-ports.js";
 export {
   parseVerdictInput,
   type VerdictDoor,

@@ -568,6 +568,15 @@ these is a recommended merge.
 - **Candidate:** an image digest built and signed but not yet deployed
   (Images and App release pipeline); the ruleset that audit rules sync into
   before promotion (Factory delivery loop, ADR 0090).
+- **Flag:** a command-line option such as `--json` (Kore CLI, _command-line
+  flag_); a feature, environment or harness flag everywhere else
+  ([shared terms](#shared-terms)).
+- **Lock:** the environment lock a mutation holds (Kore CLI, _environment
+  lock_); a file of pinned versions or digests (Platform releases, _chart
+  lock_, _main chart lock_, _release chart lock_; Images, _release lock_).
+- **Enrollment:** putting a namespace or pod in the ambient mesh with its label
+  (Mesh and network security, _mesh enrollment_); Images' inclusion label for
+  Policy Controller image admission (ADR 0056), which is not mesh enrollment.
 
 ## What reaches the owner from this map
 

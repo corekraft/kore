@@ -16,7 +16,7 @@ Refinements of 2026-11-29). What each one offers and refuses is in the
 The list is empty. A capability enters it only once it is decided, by an
 accepted ADR in `decided-by` or a closed `shape:decision` item among its items.
 Every capability below rests on
-[ADR 0171](../../decisions/0171-app-migrations-run-before-the-rollout-expand-first-and-contract-after-the-soak.md),
+[ADR 0171](decisions/0171-app-migrations-run-before-the-rollout-expand-first-and-contract-after-the-soak.md),
 which is `proposed`, so the status command refuses each one. #2505 asks for the
 decision; once it closes, each entry is added with `decided-by: [171]` and #2505
 among its items, and the status command writes its rung.

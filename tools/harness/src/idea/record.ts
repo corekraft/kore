@@ -1,5 +1,8 @@
 import { IdeaError } from "./error.js";
+import { readGuard, renderGuard } from "./guard.js";
 import { readTier, renderTier, type Tier } from "./tier.js";
+
+export { withIssue } from "./issue-line.js";
 
 export const SAFETY_PATTERNS = [
   "no-behaviour-change",
@@ -18,6 +21,8 @@ export interface Hypothesis {
   window: string;
   /** Set only on a model-tier idea: the agent-frontmatter edit and its guard metric. */
   tier?: Tier;
+  /** A flow report metric that must not worsen, printed beside the primary in the outcome summary; a tier idea keeps its own in `tier`. */
+  guardMetric?: string;
 }
 
 const DIRECTIONS = ["up", "down"] as const;
@@ -150,6 +155,7 @@ function readHarness(
     direction,
     window: get("hypothesis-window"),
     ...readTier(get),
+    ...readGuard(get),
   };
 }
 
@@ -257,6 +263,7 @@ export function renderIdea(
       `hypothesis-direction: ${idea.harness.direction}`,
       `hypothesis-window: ${idea.harness.window}`,
       ...renderTier(idea.harness.tier),
+      ...renderGuard(idea.harness),
     );
   }
   if (idea.issue !== undefined) {
@@ -266,24 +273,6 @@ export function renderIdea(
     lines.push(`parent: ${idea.parent}`);
   }
   lines.push("---", "", `# Idea ${number}: ${idea.title}`, "");
-  return lines.join("\n");
-}
-
-/** Sets the `issue:` frontmatter line, replacing any existing one; the rest of the file is untouched. */
-export function withIssue(text: string, issue: string): string {
-  const lines = text.split("\n");
-  const end = lines.indexOf("---", 1);
-  if (lines[0] !== "---" || end === -1) {
-    throw new IdeaError("The idea has no frontmatter to record the issue in.");
-  }
-  const at = lines.findIndex(
-    (l, i) => i > 0 && i < end && l.startsWith("issue:"),
-  );
-  if (at === -1) {
-    lines.splice(end, 0, `issue: ${issue}`);
-  } else {
-    lines[at] = `issue: ${issue}`;
-  }
   return lines.join("\n");
 }
 

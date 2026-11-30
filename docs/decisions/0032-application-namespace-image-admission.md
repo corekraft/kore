@@ -9,7 +9,7 @@ last-verified: 2026-11-16
 
 Source: [`infra/plans/2-implementation.md` § Step 9](../../infra/plans/2-implementation.md)
 
-Refines: [ADR 0028](0028-image-trust-authority.md) (replaces "no namespace is opted in yet"), [ADR 0025](0025-application-namespace-ambient-enrollment.md) (same owner, second label).
+Refines: [ADR 0028](0028-image-trust-authority.md) (replaces "no namespace is opted in yet"), [ADR 0025](../domains/mesh-security/decisions/0025-application-namespace-ambient-enrollment.md) (same owner, second label).
 
 ## Context
 

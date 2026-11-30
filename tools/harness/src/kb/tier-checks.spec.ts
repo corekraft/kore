@@ -120,13 +120,50 @@ test("a tier change on an idea that is not a harness idea is rejected", () => {
   ]);
 });
 
-test("a guard metric with no tier change is rejected", () => {
-  tierProblems(FILE, keys({ "tier-change": null }), METRICS);
+test("a harness idea's guard metric with no tier change is clean when it is another flow report metric (#2406)", () => {
+  expect(tierProblems(FILE, keys({ "tier-change": null }), METRICS)).toEqual(
+    [],
+  );
+  expect(finding).not.toHaveBeenCalled();
+});
+
+test("a guard metric on an idea that is not a harness idea is rejected", () => {
+  tierProblems(FILE, keys({ "tier-change": null, kind: null }), METRICS);
+  expect(messages()).toEqual([
+    [
+      10,
+      "frontmatter guard-metric needs kind: harness",
+      "add kind: harness with the hypothesis fields, or remove the line",
+    ],
+  ]);
+});
+
+test("a guard metric that is not a flow report metric is rejected, naming the metrics", () => {
+  tierProblems(
+    FILE,
+    keys({ "tier-change": null, "guard-metric": "gone.metric" }),
+    METRICS,
+  );
   expect(messages()).toEqual([
     [
       11,
-      "frontmatter guard-metric has no tier-change",
-      "add tier-change: model or effort, or remove the line",
+      "frontmatter guard-metric gone.metric is not a flow report metric",
+      "use one of metrics.tokensPerIdea, rework.sendBacksPerIdea (see `harness flow report --json`)",
+    ],
+  ]);
+});
+
+test("a guard metric that is the hypothesis metric itself is rejected", () => {
+  tierProblems(
+    FILE,
+    keys({ "tier-change": null, "guard-metric": "metrics.tokensPerIdea" }),
+    METRICS,
+  );
+  expect(messages()).toEqual([
+    [
+      11,
+      "frontmatter guard-metric is the hypothesis metric metrics.tokensPerIdea",
+      "name another flow report metric, or remove the line",
     ],
   ]);
 });
