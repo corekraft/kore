@@ -1,0 +1,48 @@
+import { describe, expect, it } from "vitest";
+import { decisionInboxHelp } from "./decision-inbox-help.js";
+
+// The decision inbox help record is data. These tests pin what it must say: that the command writes
+// the owner-items issue's body and posts no comment, that --dry-run writes nothing, its exits, and
+// that its examples name the command.
+
+describe("the decision inbox help record", () => {
+  it("states its purpose, when and whenNot as text", () => {
+    expect(decisionInboxHelp.purpose.trim()).not.toBe("");
+    expect(decisionInboxHelp.when.trim()).not.toBe("");
+    expect(decisionInboxHelp.whenNot.trim()).not.toBe("");
+  });
+
+  it("says it edits the owner-items issue's body only and posts no comment, so it sends no notification", () => {
+    expect(decisionInboxHelp.purpose).toMatch(/posts no comment/);
+    expect(decisionInboxHelp.purpose).toMatch(/no notification/);
+    expect(decisionInboxHelp.effects.kind).toBe("mutates");
+    expect(decisionInboxHelp.effects.detail).toMatch(/posts no comment/);
+  });
+
+  it("describes --dry-run as rendering both blocks and writing nothing", () => {
+    expect(decisionInboxHelp.flags["dry-run"]).toMatch(/writes nothing/);
+  });
+
+  it("gives examples that start with harness decision inbox and say what they show", () => {
+    expect(decisionInboxHelp.examples.length).toBeGreaterThan(0);
+    for (const example of decisionInboxHelp.examples) {
+      expect(example.command.startsWith("harness decision inbox")).toBe(true);
+      expect(example.shows.trim()).not.toBe("");
+    }
+  });
+
+  it("names exit 0 for a written or dry-run inbox and exit 1 for a refusal", () => {
+    expect(decisionInboxHelp.exits.map((exit) => exit.code)).toEqual([0, 1]);
+    expect(decisionInboxHelp.exits[1]?.meaning).toMatch(/with nothing written/);
+  });
+
+  it("names a malformed local overlay's decision-two-way-check flag among its exit 1 refusals", () => {
+    expect(decisionInboxHelp.exits[1]?.meaning).toMatch(
+      /decision-two-way-check flag is malformed/,
+    );
+  });
+
+  it("does not say a tick runs it, since no tick calls the command yet", () => {
+    expect(decisionInboxHelp.when).not.toMatch(/tick/);
+  });
+});
