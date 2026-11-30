@@ -8,6 +8,7 @@ import { IdeaError, numberedIssue } from "../idea/index.js";
 import {
   ResumeError,
   readResume,
+  spawnEnvError,
   writeResume,
   type ResumePorts,
 } from "../plan/index.js";
@@ -24,6 +25,7 @@ vi.mock("../plan/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../plan/index.js")>()),
   readResume: vi.fn(),
   writeResume: vi.fn(),
+  spawnEnvError: vi.fn(),
 }));
 vi.mock("./plan-resume-gh.js", () => ({
   resumePortsOf: vi.fn(),
@@ -79,6 +81,8 @@ function runWith(
 beforeEach(() => {
   vi.mocked(numberedIssue).mockResolvedValue({ number: "2231", repo: REPO });
   vi.mocked(resumePortsOf).mockReturnValue(PORTS);
+  // The spawn check passes unless a test says the environment is missing.
+  vi.mocked(spawnEnvError).mockReturnValue(undefined);
 });
 
 describe("plan resume write", () => {
@@ -125,6 +129,9 @@ describe("plan resume write", () => {
     expect(runner.run).not.toHaveBeenCalled();
   });
   it("refuses a write with no spawn environment before it reads stdin, and calls no gh port", async () => {
+    vi.mocked(spawnEnvError).mockReturnValueOnce(
+      "KORE_ROLE and KORE_AGENT are not both set, so the Resume comment's sender line cannot name the session. Run plan resume write from a session that `harness session spawn` started, which sets both, then rerun.",
+    );
     const { run, readStdin, runner } = runWith(
       "write",
       { issue: "2231" },
