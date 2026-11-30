@@ -11,9 +11,17 @@ const THIRD_LINE =
 const DOMAIN_LINE =
   "- [`docs/domains/identity/decisions/0150-sessions.md`](domains/identity/decisions/0150-sessions.md) — Sessions expire.";
 
-/** The fixture with a domain's ADR 0150 in its decisions folder, and its index line after the third ADR's. */
+/** The classification list: 0001 and 0003 stay at the root, 0150 belongs to identity. */
+const CLASSIFIED = JSON.stringify({
+  "0001": { home: "platform", why: "Stays at the root." },
+  "0003": { home: "platform", why: "Stays at the root." },
+  "0150": { home: "identity", why: "Sessions belong to identity." },
+});
+
+/** The fixture with a domain's ADR 0150 in its decisions folder, classified to identity, and its index line after the third ADR's. */
 function withDomainAdr() {
   const f = fixture();
+  f.fs.files.set("docs/decisions/classification.yaml", CLASSIFIED);
   f.fs.files.set(DOMAIN, adrFile("0150", "sessions"));
   const index = f.fs.files.get("docs/index.md") ?? "";
   f.fs.files.set(
