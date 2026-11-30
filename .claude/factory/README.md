@@ -1,21 +1,38 @@
-# Factory agent definitions (dark)
+# Factory agent definitions (behind factory-roles)
+
+**Since 2026-11-30 (owner):** the six factory-only roles (answerer, evidence-freshness, goal-check, griller, release-gate, ticket-review) are live in `.claude/agents/`, where both `session spawn` and `hc run claude --agent <role>` read them. The live advisor, reader, writer and principles-review keep their `.claude/agents/` definitions, which carry the Kore rules added since; the orchestrator stays here, as `orchestrate tick` does its work. This folder keeps the lab definitions and expectations; `factory-roles` still binds the guard groups.
 
 Behavioural definitions for the eleven roles of the expectations-first software
 factory, graduated from the herdr lab where every case passed in three
-consecutive runs. Each role has an `agent.md` (its job) and an
+consecutive runs. Each role has an `agent.md` (its front matter, its job and an
+`## In Kore` section with the harness commands it runs) and an
 `expectations.md` (the lab cases it passed, unchanged during tuning).
 
-These files are **not live**. `session spawn` reads only `.claude/agents/`, so
-nothing here can be started as a role, and no existing role changes. Wiring a
-role in is a separate change that must:
+These files are **dark until the `factory-roles` flag is on** in the local
+overlay (idea 0090, #2019). Off, `session spawn`, `session tier` and
+`session exec` read only `.claude/agents/`, a factory-only role is refused with
+the flag named, and no live role changes. On, those commands read
+`.claude/factory/<role>/agent.md` for each of the eleven roles, the four live
+ones (advisor, reader, writer, principles-review) included. The definitions stay
+here, outside `.claude/agents/`, because Claude Code loads that directory as
+project subagents: a factory writer there would be live in every session, and
+would clash with the live writer of the same name.
 
-- merge its job into the live definition, keeping that definition's harness
-  commands (for example `decision make`, `pr open`, `review post`), or add a
-  new definition with front matter;
-- give a new role a guard group in `tools/harness/src/hook/guard-roles.ts` and
-  its bypass-corpus cases before it can be spawned;
-- turn on the flag its ADR names: `factory-orchestrator` (ADR 0186),
-  `factory-merge` (ADR 0187), the release gate's clearance in
+- Each role has a guard group in `tools/harness/src/hook/guard-roles.ts` and
+  bypass-corpus cases in `guard-corpus-factory.ts`. Every role but the writer is
+  read-only. The advisor, answerer and evidence freshness may consult a reader
+  (`session spawn --role reader`, then `session wait`) and start nothing else.
+  The advisor keeps `decision make`, and the guard binds it only while the flag
+  is on, so the live advisor runs as before.
+- The four live roles keep their harness commands (`decision make`,
+  `review post`, `pr open`, `pr check`, `session report`) in `## In Kore`.
+- The griller is bound read-only like the rest, so the issue writes of
+  `/to-spec` and `/to-tickets` are refused under the guard and reported as a
+  blocked stage. Letting it file tickets needs its own guard case first.
+- The lab cases run as the opt-in `factory` eval kind:
+  `node .claude/evals/eval.mjs --kind factory` (`.claude/evals/factory.json`).
+- Later steps turn on the flag their ADR names: `factory-orchestrator`
+  (ADR 0186), `factory-merge` (ADR 0187), the release gate's clearance in
   `flag activate` (ADR 0188); goal check records outcomes (ADR 0189).
 
 Open work is tracked as ideas: the roles under `session spawn` (idea 0090,
@@ -29,19 +46,19 @@ Griller runs only on the owner's machine, where the
 `/mattpocock:to-tickets` skills are installed; it chains every ticket to
 ticket review.
 
-| Role | Model in the lab | Cases |
-| --- | --- | --- |
-| orchestrator | claude-haiku-5-5 | 2 |
-| griller | claude-sonnet-5-5 | 5 |
-| answerer | claude-haiku-5-5 | 4 |
-| reader | claude-haiku-5-5 | 3 |
-| advisor | claude-sonnet-5-5 | 5 |
-| ticket-review | claude-haiku-5-5 | 2 |
-| writer | claude-haiku-5-5 | 4 |
-| principles-review | claude-sonnet-5-5 | 9 |
-| evidence-freshness | claude-haiku-5-5 | 3 |
-| release-gate | claude-haiku-5-5 | 6 |
-| goal-check | claude-haiku-5-5 | 2 |
+| Role               | Model in the lab  | Cases |
+| ------------------ | ----------------- | ----- |
+| orchestrator       | claude-haiku-5-5  | 2     |
+| griller            | claude-sonnet-5-5 | 5     |
+| answerer           | claude-haiku-5-5  | 4     |
+| reader             | claude-haiku-5-5  | 3     |
+| advisor            | claude-sonnet-5-5 | 5     |
+| ticket-review      | claude-haiku-5-5  | 2     |
+| writer             | claude-haiku-5-5  | 4     |
+| principles-review  | claude-sonnet-5-5 | 9     |
+| evidence-freshness | claude-haiku-5-5  | 3     |
+| release-gate       | claude-haiku-5-5  | 6     |
+| goal-check         | claude-haiku-5-5  | 2     |
 
 The lab ran each role in Pi with Opus scoring the visible pane; Answerer and
 Advisor reached a separate read-only Reader through a `consult_reader` tool.

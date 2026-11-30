@@ -276,6 +276,7 @@ repository root; `mise run kb-check` keeps this list complete.
 - [`docs/decisions/0195-every-pull-request-carries-evidence-tied-to-its-head-commit.md`](decisions/0195-every-pull-request-carries-evidence-tied-to-its-head-commit.md) — A pull request shows its change run, a diagram of what changed and the proofs of its guarantee, produced by a tool run locally for the head commit, and the judge refuses one without it; this evidence is what lets a two-way door merge without the owner.
 - [`docs/decisions/0196-the-judge-precheck-treats-issue-forms-as-developer-tooling.md`](decisions/0196-the-judge-precheck-treats-issue-forms-as-developer-tooling.md) — A GitHub issue form under .github/ISSUE_TEMPLATE runs nothing in a cluster or for a user, it only shapes the tracker, so the judge precheck counts a form at the issue-template root as developer tooling; this refines ADR 0099.
 - [`docs/decisions/0197-a-pull-request-secret-scan-reads-only-the-commits-it-adds.md`](decisions/0197-a-pull-request-secret-scan-reads-only-the-commits-it-adds.md) — Refines ADR 0030: a pull request's TruffleHog history pass reads only the commits between its merge base and its head, and a push or a local run reads the checked-out commit's history, so no run reads every branch on origin.
+- [`docs/decisions/0198-factory-roles-start-from-their-own-definitions-behind-a-flag.md`](decisions/0198-factory-roles-start-from-their-own-definitions-behind-a-flag.md) — Refines ADR 0078: while factory-roles is on, session spawn, tier and exec read the eleven factory roles from .claude/factory, where Claude Code never loads them, and each role has a guard group; off, every role starts as before.
 
 ## Proposed Decisions
 
@@ -395,6 +396,7 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0099-judge-evidence.md`](ideas/0099-judge-evidence.md) — Audit each PR's evidence against its head and profile, listing misses for the judge without sending any PR back
 - [`docs/ideas/0100-poll-schedule.md`](ideas/0100-poll-schedule.md) — Session starts skip their own GitHub poll while a scheduled ledger poll keeps the ledger fresh
 - [`docs/ideas/0101-hook-server.md`](ideas/0101-hook-server.md) — Guard and feedback hooks go through a resident server instead of a cold bundle start
+- [`docs/ideas/0102-decision-two-way-check.md`](ideas/0102-decision-two-way-check.md) — Behind decision-two-way-check, decision post records the check's two-way route beside each challenger verdict and resumes a half-posted verdict without posting twice.
 
 ## Operations and Guides
 

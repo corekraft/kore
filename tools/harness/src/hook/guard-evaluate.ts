@@ -30,6 +30,7 @@ export async function evaluate(
       ? checkRole(ctx.role ?? call.agent_type, tool, input, ctx.root, {
           cwd: ctx.cwd,
           helpExempt: ctx.helpExempt === true,
+          factoryRoles: ctx.factoryRoles === true,
         })
       : null;
   if (bounded !== null) {
