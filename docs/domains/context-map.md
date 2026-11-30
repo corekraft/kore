@@ -525,6 +525,8 @@ request brings its shared terms here (#2314). The shared terms today:
   cross-domain product, charter, context map, platform-wide ADR
   ([glossary](../../GLOSSARY.md#product-lanes)), and code domain
   ([glossary](../../GLOSSARY.md#testing)).
+- **Lane:** defined below under [Lane](#lane), since the root glossary's
+  product-lane terms use it without defining it.
 - **Delivery loop:** ADR, idea, outcome, safety pattern, two-way door, one-way
   door, decision brief, default on silence, owner inbox
   ([glossary](../../GLOSSARY.md#delivery-loop)).
@@ -542,8 +544,17 @@ request brings its shared terms here (#2314). The shared terms today:
   Admission gate, Namespace activation, Platform namespace, Composition, Database
   claim, Reference app, Retention label, Local environment, Local overlay,
   Profile and Host lease, Platform domain, Run-time value, Foreign name and
-  Distroless runtime image, defined once below under
+  Distroless runtime image, Internal zone, defined once below under
   [Shared domain terms](#shared-domain-terms).
+
+### Lane
+
+**Lane**:
+The line of work the factory runs for one product: its own backlog, researcher,
+challenger, judge and workers. A domain product's lane builds one domain, and a
+cross-domain product's lane owns the integration of the domains it needs
+([glossary](../../GLOSSARY.md#product-lanes)). The factory runs one lane per
+product ([ADR 0190](../decisions/0190-lanes-are-products-built-from-capabilities.md)).
 
 ### Change safety
 
@@ -684,6 +695,17 @@ refuses a new writer while it is held
 ([ADR 0094](local-environment/decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md#decision)).
 _Avoid_: Host lock, machine lock
 
+#### From Name serving
+
+**Internal zone**:
+`<organizationId>.<internal domain>`: the name an organization owns under the
+internal domain, beside its public zone, so suborg `api` owns
+`api.internal.example.com` on a platform with an external Gateway. On a
+one-domain platform the internal zone is the public zone. A suborg states its
+internal zone in its record, as it states its zone; the two never coincide
+where the domains differ.
+_Avoid_: Private zone, tailnet zone
+
 #### From Names and certificates
 
 **Platform domain**:
@@ -729,13 +751,17 @@ these is a recommended merge.
   window_).
 - **Release:** a catalog component, the release the catalog declares and the
   engine installs (Catalog engine, _component_); a platform release, a version
-  tag of this repository (Platform releases, _platform release_).
+  tag of this repository (Platform releases, _platform release_); an app's
+  release, as in Database change safety's _contract release_ and _last-used
+  release_.
 - **Resume:** the engine's resume of a partial run (Catalog engine, _resume_,
   ADR 0063); an interrupted operation the Kore CLI keeps in its journal (Kore
   CLI).
 - **Rollout:** how an app flag is exposed, with its criteria (App flags,
   _rollout_); a run that brings an environment to a release (Platform releases,
-  _rollout run_).
+  _rollout run_); the Kubernetes rollout of a workload's pods (Kore CLI,
+  _rollout feasibility_; Database change safety, _N-1 check_, which names a
+  failed rollout's old pods).
 - **Contract:** the render-only step of a capability's chain (Factory delivery
   loop, _shape_); a schema change that removes what an earlier release stopped
   using (Database change safety, _contract migration_ and _contract release_).
