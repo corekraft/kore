@@ -17,7 +17,7 @@ const ALLOWED_OPENER =
  * quoted form to retype.
  */
 const UNQUOTED_OPENER =
-  /^node skills\/bin\/harness\.mjs (session report|decision post(?= (?:brief|verdict) ))((?: [A-Za-z0-9_./:=@+,-]+)*) <<([A-Za-z_][A-Za-z0-9_]*)$/;
+  /^node skills\/bin\/harness\.mjs (?:session report|decision post(?= (?:brief|verdict) ))(?: [A-Za-z0-9_./:=@+,-]+)* <<[A-Za-z_][A-Za-z0-9_]*$/;
 
 /** A session report or decision post opener whose tag is unquoted: the harness, the command without `<<TAG`, and the tag. */
 export interface UnquotedOpener {
@@ -28,18 +28,18 @@ export interface UnquotedOpener {
 
 /** The unquoted-tag opener of a command's first line, or undefined when the first line is any other shape. */
 export function unquotedOpener(command: string): UnquotedOpener | undefined {
-  const match = UNQUOTED_OPENER.exec(command.split("\n")[0] as string);
-  if (match === null) {
+  const line = command.split("\n", 1).join("");
+  if (!UNQUOTED_OPENER.test(line)) {
     return undefined;
   }
-  // The regex always captures all three groups, so each is a string.
-  const harness = match[1] as string;
-  const args = match[2] as string;
-  const tag = match[3] as string;
+  // The shape allows one `<<`, before the tag, which is the last word and holds no `<`.
+  const at = line.lastIndexOf(" <<");
   return {
-    harness,
-    command: `node skills/bin/harness.mjs ${harness}${args}`,
-    tag,
+    harness: line.startsWith("node skills/bin/harness.mjs session report")
+      ? "session report"
+      : "decision post",
+    command: line.slice(0, at),
+    tag: line.slice(at + " <<".length),
   };
 }
 
