@@ -179,9 +179,12 @@ or it would come as a filed capability request.
 - **Catalog engine** owns the readiness manifest that decides when the gate
   opens, the bootstrap run around it, `kore platform status` and the
   `kore-policy-templates` and `kore-policy-constraints` components in
-  `infra/catalog/components.yaml`. ADR 0067 is the catalog engine's by
-  classification; this charter cites it only for the gate's closing and for the
-  evidence the gate writes.
+  `infra/catalog/components.yaml`. The rerun rule is the catalog engine's: a
+  rerun of bootstrap changes nothing, and a first run from an existing profile
+  converges ([ADR 0067](../../decisions/0067-platform-readiness-manifest-and-evidence.md#decision);
+  [AGENTS.md](../../../AGENTS.md#safety), Idempotent and resumable). ADR 0067 is
+  the catalog engine's by classification; this charter cites it only for the
+  gate's closing, the controller exemption and the evidence the gate writes.
 - **Identity and access** (dormant) owns OPA, `infra/policies/opa/**`, and the
   workload-identity rule ([ADR 0007](../../decisions/0007-workload-identity-and-layered-authorization.md)).
 - **Golden-path app kit** and **App release pipeline** own the workload charts
@@ -207,10 +210,6 @@ or it would come as a filed capability request.
   ([ADR 0067](../../decisions/0067-platform-readiness-manifest-and-evidence.md#decision)).
 - **The closed gate exempts the cluster's own controllers by identity, never by
   owner reference** ([ADR 0067](../../decisions/0067-platform-readiness-manifest-and-evidence.md#decision)).
-- **A rerun changes nothing.** A first run from an existing profile converges,
-  and a rerun changes nothing
-  ([ADR 0067](../../decisions/0067-platform-readiness-manifest-and-evidence.md#decision);
-  [AGENTS.md](../../../AGENTS.md#safety), Idempotent and resumable).
 - **New constraints start in dryrun, the gate included.** A constraint leaves
   dryrun only through its own promotion record
   ([ADR 0017](../../decisions/0017-gatekeeper-policy-families-audit-first.md#decision);
@@ -233,7 +232,8 @@ or it would come as a filed capability request.
 - **The application gate goes to deny only after its live proof.** A live run
   must admit an application first
   ([ADR 0054](../../decisions/0054-application-admission-gate-closed-at-foundation.md#decision);
-  [ADR 0077](../../decisions/0077-live-proof-gates-activation-not-merge.md#decision)).
+  [ADR 0077](../../decisions/0077-live-proof-gates-activation-not-merge.md#decision),
+  accepted: live proof gates a flag's turning on, not a merge).
 - **Policies have tests beside them, and the pinned tools run them.** Each
   family's suite runs offline with the pinned `gator`; live round trips are
   opt-in ([ADR 0017](../../decisions/0017-gatekeeper-policy-families-audit-first.md#decision);
@@ -317,8 +317,9 @@ This domain's ADRs, from
 [ADR 0004](../../decisions/0004-fail-closed-application-admission-gate.md),
 [ADR 0017](../../decisions/0017-gatekeeper-policy-families-audit-first.md),
 [ADR 0054](../../decisions/0054-application-admission-gate-closed-at-foundation.md),
-[ADR 0059](../../decisions/0059-identity-policy-evidence.md) (its signer and OPA
-parts are Images' and Identity and access') and
+[ADR 0059](../../decisions/0059-identity-policy-evidence.md) (classified to this
+domain, `home: policy`; its signer and OPA parts are Images' and Identity and
+access' by reading the ADR, and the classification does not split it) and
 [ADR 0072](../../decisions/0072-constraint-promotion-procedure.md), all
 `accepted`. They move into `decisions/` here with #2438. ADR 0067 is the catalog
 engine's by classification and is cited above. ADR 0154, which binds the workload

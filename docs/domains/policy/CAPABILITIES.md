@@ -10,7 +10,7 @@ capabilities:
       status: decided,
       flag: none,
       flag-reason: "Older than flags: ADR 0004 (2026-09-12) and ADR 0054 and ADR 0067 (2026-11-08) predate ADR 0077 (2026-11-11), and kore-admission-gate carries no featureFlag; the constraint ships in dryrun, so the cluster refuses nothing from it until promotion to deny",
-      products: [policy, catalog-engine, golden-path, app-release, ship-an-app],
+      products: [policy, catalog-engine, golden-path, app-release],
       items: [],
       decided-by: [4, 54, 67],
       environments: {},
@@ -73,7 +73,7 @@ is verified, staged or applied.
   admits an application ([ADR 0054](../../decisions/0054-application-admission-gate-closed-at-foundation.md#decision)).
 - **Products:** Admission policy itself; the catalog engine, whose readiness
   opens it; the golden-path app kit and App release pipeline, whose workloads
-  and namespaces it admits or refuses; Ship an app from push to flag-on.
+  and namespaces it admits or refuses.
 - **Items:** none open.
 - **Environments:** none activated; it has no flag.
 
@@ -138,3 +138,13 @@ Refinements of 2026-11-29).
   update, a memory request equal to its limit and no priority class. Items: #2004
   (the PodDisruptionBudget and the autoscaled replica count, `shape:impl`), which
   must land before the constraint can be promoted.
+
+## Open questions
+
+- **Ship an app may file a capability request against policy.** The context
+  map's Needs for Ship an app from push to flag-on omit this domain, so no
+  request is filed today. If that product's contract needs a change to the
+  admission gate or to a constraint, it files a capability request against
+  Admission policy, which then waits as an unranked request until the owner
+  ranks this domain or the request
+  ([context map](../context-map.md#dormant-domains)).

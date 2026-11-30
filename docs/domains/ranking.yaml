@@ -41,6 +41,5 @@
       "app-flag-reading": { "value": 13, "timeCriticality": "urgent" },
       "in-cluster-ca": { "value": 5, "timeCriticality": "normal" },
       "default-host-certificate": { "value": 13, "timeCriticality": "urgent" },
-      "admission-gate": { "value": 13, "timeCriticality": "urgent" },
     },
 }

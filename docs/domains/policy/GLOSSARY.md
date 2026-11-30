@@ -13,11 +13,11 @@ safety pattern, and the app model's suborg namespace (the
 [root glossary](../../../GLOSSARY.md#flags-and-production) and
 [app model](../../../GLOSSARY.md#app-model)).
 
-A word with another meaning elsewhere is listed as a pair under
-[Terms with two meanings](../context-map.md#terms-with-two-meanings). This
-domain reads _activation_ as the namespace label the gate writes, not as a flag
-activated in an environment, which is Evidence and activation's sense; and
-_gate_ as the admission gate below, not a Gateway (Name serving).
+A word with another meaning elsewhere keeps that meaning in its own domain. This
+domain's senses of _activation_ and _gate_ are the namespace label and the
+admission gate below. Neither word is listed under
+[Terms with two meanings](../context-map.md#terms-with-two-meanings) yet, so both
+are homonym candidates under [Open questions](#open-questions).
 
 ## The gate
 
@@ -132,3 +132,18 @@ The one Gatekeeper `Config`, named `config`, that replicates the objects the
 constraints read, such as HTTPRoutes, Namespaces and Organizations
 (`infra/charts/kore-policy-sync`).
 _Avoid_: Gatekeeper config (alone), cache
+
+## Open questions
+
+These go to the context map follow-up #2573. They are candidates for the map,
+not owner decisions.
+
+- **Homonym candidates.** _Activation_: Namespace activation, the label this
+  domain defines, against Evidence and activation's flag activation in an
+  environment. _Gate_: the admission gate, this domain's sense, against Name
+  serving's Gateway, which the map lists under Terms with two meanings without
+  this word. The map lists neither pair today; it either lists them or decides
+  they need no entry.
+- **Shared-term candidates.** _Constraint_ and _Dryrun_, defined above. Mesh and
+  network security and Secrets use both in the same sense, for their `dryrun`
+  constraints. The map may add them to its shared terms if it agrees.
