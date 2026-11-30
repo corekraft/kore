@@ -10,6 +10,7 @@ vi.mock("./adr.js", async (original) => ({
   Adrs: vi.fn(),
 }));
 vi.mock("./supersede.js", () => ({ Supersession: vi.fn() }));
+vi.mock("./domain.js", () => ({ domainSlug: vi.fn(), charterOnMain: vi.fn() }));
 
 const create = vi.fn<Adrs["create"]>();
 const supersede = vi.fn<Supersession["supersede"]>();
@@ -255,6 +256,7 @@ describe("the adr command table", () => {
       status: "string",
       source: "string",
       refines: "string",
+      domain: "string",
       "dry-run": "boolean",
     });
     expect(command("supersede").options).toEqual({
