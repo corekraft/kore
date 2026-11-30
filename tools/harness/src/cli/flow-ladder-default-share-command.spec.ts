@@ -20,7 +20,9 @@ vi.mock("./flow-ladder-two-way.js", () => ({
   readTwoWayDoors: vi.fn(),
   REVERTS_FROM: "2026-11-08",
 }));
-vi.mock("./flow-ladder-two-way-print.js", () => ({ twoWayLines: () => [] }));
+vi.mock("./flow-ladder-two-way-print.js", () => ({
+  twoWayLines: () => ["TWO-WAY MARKER"],
+}));
 vi.mock("./flow-ladder-default-share.js", () => ({
   readDefaultShare: vi.fn(),
   defaultShareLines: vi.fn(),
@@ -87,8 +89,11 @@ it("prints the default share's lines after the two-way door share's", async () =
   await ladder.run(context);
 
   expect(defaultShareLines).toHaveBeenCalledWith({ weeks: [] });
-  expect(String(stdout.mock.calls[0]?.[0]).split("\n")).toContain(
-    "DEFAULT SHARE LINE",
+  const lines = String(stdout.mock.calls[0]?.[0]).split("\n");
+  expect(lines).toContain("TWO-WAY MARKER");
+  expect(lines).toContain("DEFAULT SHARE LINE");
+  expect(lines.indexOf("DEFAULT SHARE LINE")).toBeGreaterThan(
+    lines.indexOf("TWO-WAY MARKER"),
   );
 });
 
