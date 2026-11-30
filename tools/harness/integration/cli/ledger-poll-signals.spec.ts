@@ -10,17 +10,36 @@ const comment = (id: number, login: string) => ({
   user: { login },
 });
 
-/** gh answers the issue comments as given and everything else as an empty list. */
+/** The runs API's answer for a workflow with no completed runs in the window. */
+const NO_RUNS = JSON.stringify({ total_count: 0, workflow_runs: [] });
+const isRunListing = (c: string, a: readonly string[]) =>
+  c === "gh" && a.join(" ").includes("actions/workflows/");
+
+/** gh answers the issue comments as given, no ready-for-agent issue, and everything else as an empty list. */
 function polling(comments: unknown[], config?: unknown) {
   const h = harness("", { env: { KORE_ROOT: "/repo" } });
   if (config !== undefined) {
     h.fs.files.set("/repo/.claude/harness.json", JSON.stringify(config));
   }
+  const noReadyIssues = {
+    data: {
+      search: {
+        issueCount: 0,
+        pageInfo: { hasNextPage: false, endCursor: null },
+        nodes: [],
+      },
+    },
+  };
   const runner = new FakeRunner([
     {
       match: (c, a) => c === "gh" && a.join(" ").includes("issues/comments"),
       result: { stdout: JSON.stringify(comments) },
     },
+    {
+      match: (c, a) => c === "gh" && a.join(" ").includes("graphql"),
+      result: { stdout: JSON.stringify(noReadyIssues) },
+    },
+    { match: isRunListing, result: { stdout: NO_RUNS } },
     { match: (c) => c === "gh", result: { stdout: "[]" } },
   ]);
   const ids = async (argv: string[]) => {
@@ -72,23 +91,40 @@ describe("ledger poll-github owner login", () => {
   });
 });
 
+/** The ready-for-agent search when no open issue carries the label. */
+const NO_READY = JSON.stringify({
+  data: {
+    search: {
+      issueCount: 0,
+      pageInfo: { hasNextPage: false, endCursor: null },
+      nodes: [],
+    },
+  },
+});
+const isReadySearch = (c: string, a: readonly string[]) =>
+  c === "gh" && a.join(" ").includes("graphql");
+
 describe("ledger poll-github outcome signals", () => {
   it("also polls the outcome signals and counts them in the total", async () => {
     const h = harness("", { env: { KORE_ROOT: "/repo" } });
     const runner = new FakeRunner([
       {
-        match: (c, a) => c === "gh" && a[0] === "run",
+        match: isRunListing,
         result: {
-          stdout: JSON.stringify([
-            {
-              databaseId: 5,
-              conclusion: "failure",
-              updatedAt: "2026-01-05T09:00:00Z",
-              attempt: 1,
-            },
-          ]),
+          stdout: JSON.stringify({
+            total_count: 1,
+            workflow_runs: [
+              {
+                id: 5,
+                conclusion: "failure",
+                updated_at: "2026-01-05T09:00:00Z",
+                run_attempt: 1,
+              },
+            ],
+          }),
         },
       },
+      { match: isReadySearch, result: { stdout: NO_READY } },
       { match: (c) => c === "gh", result: { stdout: "[]" } },
     ]);
     expect(
@@ -103,6 +139,8 @@ describe("ledger poll-github outcome signals", () => {
   it("passes --since to the signals", async () => {
     const h = harness("", { env: { KORE_ROOT: "/repo" } });
     const runner = new FakeRunner([
+      { match: isReadySearch, result: { stdout: NO_READY } },
+      { match: isRunListing, result: { stdout: NO_RUNS } },
       { match: (c) => c === "gh", result: { stdout: "[]" } },
     ]);
     await run(["ledger", "poll-github", "--since", "2026-01-05T00:00:00Z"], {
@@ -111,7 +149,7 @@ describe("ledger poll-github outcome signals", () => {
     });
     expect(
       runner.calls.some((c) =>
-        c.args.join(" ").includes("--created >=2026-01-05"),
+        c.args.join(" ").includes("created=%3E%3D2026-01-05T00%3A00%3A00Z"),
       ),
     ).toBe(true);
   });

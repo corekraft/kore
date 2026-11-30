@@ -11,7 +11,9 @@ import {
   fakeClock,
   fakeFileSystem,
 } from "./adr-support.js";
+import { adrFiles } from "./lookup.js";
 vi.mock("../runtime/index.js", () => ({ localDate: vi.fn() }));
+vi.mock("./lookup.js", () => ({ adrFiles: vi.fn() }));
 
 const NOW = new Date(2026, 10, 11, 23, 59, 59);
 const DATE = "2026-11-11";
@@ -60,9 +62,20 @@ const adrBody = (refines: string[] = []) =>
 const numbered = (texts: string[]) =>
   texts.map((text, i) => ({ number: i + 1, text }));
 
+/** The numbered ADR files the lookup lists for these files: one in the root folder or any domain's. */
+const listed = (files: Record<string, string>) =>
+  Object.keys(files).flatMap((path) => {
+    const number =
+      /^docs\/(?:decisions|domains\/[^/]+\/decisions)\/(\d{4})-[^/]+\.md$/.exec(
+        path,
+      )?.[1];
+    return number === undefined ? [] : [{ path, number }];
+  });
+
 function adrs(files: Record<string, string> = REPOSITORY) {
   const fs = fakeFileSystem(files);
   const clock = fakeClock(NOW);
+  vi.mocked(adrFiles).mockResolvedValue(listed(files));
   return { fs, clock, adrs: new Adrs(fs, clock, ROOT) };
 }
 
@@ -120,7 +133,7 @@ describe("Adrs.create numbering", () => {
       "docs/decisions/README.md": "# Decisions\n",
     });
     expect((await decisions.create(NEW_ADR, true)).number).toBe("0004");
-    expect(fs.readdir).toHaveBeenCalledWith(`${ROOT}/docs/decisions`);
+    expect(adrFiles).toHaveBeenCalledWith(fs, ROOT);
   });
 
   it("numbers the first ADR 0001 when the decisions directory holds no ADR", async () => {

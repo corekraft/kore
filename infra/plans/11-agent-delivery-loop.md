@@ -120,13 +120,14 @@ do not yet bound anything
 
 ## Step 6: Orchestrator and Concierge
 
-Next: Merged: queue and escalation counting ([#707](https://github.com/corekraft/kore/pull/707)), orchestrator tracer ([#710](https://github.com/corekraft/kore/pull/710)), loop health in the flow report ([#711](https://github.com/corekraft/kore/pull/711)). Still open: the item that `orchestrate run` fills the Orchestrator role, whose ledger criterion needs a live or integration run (#197); the item that the person's main session answers status from plans, issues and the ledger and files requests as ideas, which its evals do not yet cover; Step 7 (plan 7 as first workload; plan 7 has no open items, #199 closed). Full state: #366.
+Next: Merged: queue and escalation counting ([#707](https://github.com/corekraft/kore/pull/707)), orchestrator tracer ([#710](https://github.com/corekraft/kore/pull/710)), loop health in the flow report ([#711](https://github.com/corekraft/kore/pull/711)). Still open: the item that `orchestrate tick --idea <n> --loop` fills the Orchestrator role, whose ledger criterion needs a live or integration run (#197); the item that the person's main session answers status from plans, issues and the ledger and files requests as ideas, which its evals do not yet cover; Step 7 (plan 7 as first workload; plan 7 has no open items, #199 closed). The orchestrator tick was turned off on 2026-11-23 (#1921) and long-running lane sessions replaced it (plan 18); #197 closed on 2026-11-16, after the owner deferred its work on 2026-11-12 until the judge has its own GitHub identity (#336) and metrics agents cannot set (#338). #366, the old handoff, closed on 2026-11-16 as not planned; lane state is kept by the lane coordinator, kore-lanes (plan 18).
 
 ### Work
 
 - [ ] `orchestrate tick --idea <n> --loop` fills the Orchestrator role, which no agent does: it
       reads the queue only between pieces of work, and launches readers,
-      writers and judges as panes.
+      writers and judges as panes. The tick has been off since 2026-11-23
+      (#1921), and #197 is closed, its work deferred by the owner, so this item has no open ticket.
 - [x] Writers escalate from Haiku to Sonnet after two judge send-backs, by
       relaunching with different parameters.
 - [ ] The person's own main session answers status, loop health and requests

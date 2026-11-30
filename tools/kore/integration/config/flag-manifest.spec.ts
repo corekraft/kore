@@ -11,7 +11,7 @@ import {
 } from "../../src/config/index.js";
 import type { Repository } from "../../src/config/index.js";
 
-// Docs: docs/decisions/0148-a-flag-manifest-declares-each-flags-kind-environments-and-prerequisites.md
+// ADR: 0148
 
 /** The repository of an environment with its overlay's features replaced, as `kore validate` would load it. */
 async function withFeatures(
@@ -166,6 +166,7 @@ test("the real manifest declares each prerequisite the overlay check enforces, s
   ]);
   assert.deepEqual(requiredFlags(flags, "service-listener-sets"), [
     "platform-shared-gateway",
+    "platform-hostname-ownership",
   ]);
   assert.deepEqual(requiredFlags(flags, "external-gateway"), [
     "service-listener-sets",

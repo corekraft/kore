@@ -1,12 +1,15 @@
 // Knowledge health check as a hook: `harness hook kb-check [--strict]`.
 // Warn mode prints findings and exits 0; --strict exits 1 when there are any,
-// or when a skill is over its budget (ADR 0080). Staleness and the flag audit
-// are warnings only, so they never change the exit code.
+// or when a skill is over its budget (ADR 0080). Staleness, the flag audit and
+// the domain warnings (unowned files, ADR 0193) are warnings only, so they never
+// change the exit code.
 // Docs: infra/plans/4-knowledge.md#step-3-knowledge-health-check
 
+import { adrPathByNumber } from "../adr/index.js";
 import { FlagError, unprovenFlags, unprovenLine } from "../flag/index.js";
 import { run } from "../kb/index.js";
-import type { KbDeps } from "../kb/index.js";
+import type { KbDeps, TreeDeps } from "../kb/index.js";
+import { rankingCoverage } from "../plan/index.js";
 import { skillAudit } from "../skill/index.js";
 import { CommandError, type CliDeps } from "../runtime/index.js";
 import type { HookResult } from "./io.js";
@@ -102,17 +105,22 @@ async function readTree(
   return tree;
 }
 
-/** Runs the knowledge health check against the repository. */
+/** Runs the knowledge health check against the repository. `listUnowned` prints each unowned file, not only the summary (ADR 0193). */
 export async function kbCheck(
   strict: boolean,
   deps: CliDeps,
+  { listUnowned = false }: { listUnowned?: boolean } = {},
 ): Promise<HookResult> {
   const root = await deps.root();
   const tree = await readTree(deps, root);
   const lines: string[] = [];
-  const kbDeps: KbDeps = {
+  const treeDeps: TreeDeps = {
     files: () => [...tree.keys()],
     read: (path) => tree.get(path) ?? null,
+  };
+  const kbDeps: KbDeps = {
+    ...treeDeps,
+    adrPath: (number) => adrPathByNumber(deps.fs, root, number),
     commitDate: async (path) =>
       (
         await git(deps, root, ["log", "-1", "--format=%cs", "--", path])
@@ -120,10 +128,13 @@ export async function kbCheck(
     audit: () => skillAudit(deps.fs, root),
     flagAudit: () => flagAudit(deps, root),
     repositoryProblems: () => repositoryProblems(deps, root),
+    rankingProblems: async () => rankingCoverage(treeDeps),
     commands: () => deps.commands,
   };
-  const code = await run(strict ? ["--strict"] : [], kbDeps, (line) =>
-    lines.push(line),
-  );
+  const flags = [
+    ...(strict ? ["--strict"] : []),
+    ...(listUnowned ? ["--list-unowned"] : []),
+  ];
+  const code = await run(flags, kbDeps, (line) => lines.push(line));
   return { code, stdout: lines.map((line) => `${line}\n`).join("") };
 }

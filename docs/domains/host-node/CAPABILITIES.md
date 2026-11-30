@@ -1,0 +1,298 @@
+---
+status: active
+summary: The capabilities Host and node offers, each with its status written by harness capability status from its evidence; the host playbook, tailnet-only access, the one k3s node, the agents VM, the vps overlay and the node's registry trust are decided, and the windowed, capacity, rehearsal, port and backup-target capabilities wait on #2594's decision on ADRs 0151 and 0152 and on their neighbours' ADRs.
+last-verified: 2026-11-29
+capabilities:
+  [
+    {
+      id: vps-host-playbook,
+      title: "One Ansible playbook in the repository converges the vps host, shown as a diff by vps-check and applied by vps-apply",
+      status: decided,
+      flag: none,
+      flag-reason: "A host playbook, not a cluster change: ADR 0141 decided the host layer with no flag, and it changes the host only when the owner runs mise run vps-apply; each later host behaviour change reads its own flag from the vps overlay",
+      products: [host-node, host-maintenance, rebuild-the-box],
+      items: [],
+      decided-by: [141],
+      environments: {},
+    },
+    {
+      id: tailnet-only-host-access,
+      title: "The host firewall drops inbound traffic except the tailnet, never flushes other tables, and removes itself unless the playbook reconnects",
+      status: decided,
+      flag: none,
+      flag-reason: "Part of the host layer ADR 0141 decided with no flag; a newly applied firewall guards itself with a rollback timer instead",
+      products: [host-node, names-on-vps, rebuild-the-box],
+      items: [],
+      decided-by: [141],
+      environments: {},
+    },
+    {
+      id: single-node-k3s,
+      title: "The k3s role installs one pinned k3s node with its API on the tailnet only and writes the kore-vps context",
+      status: decided,
+      flag: none,
+      flag-reason: "The node every flag runs on cannot sit behind one: ADR 0141 and ADR 0142 decided it with no flag",
+      products:
+        [host-node, host-maintenance, platform-releases, rebuild-the-box],
+      items: [],
+      decided-by: [141, 142],
+      environments: {},
+    },
+    {
+      id: agents-vm,
+      title: "The incus role runs the kore-agents VM on the host, capped at 40 GiB, and the playbook converges the tools agent panes run",
+      status: decided,
+      flag: none,
+      flag-reason: "Host tooling for agent panes, outside the cluster: ADR 0141 decided the host layer, Incus among it, with no flag",
+      products: [host-node, factory],
+      items: [],
+      decided-by: [141],
+      environments: {},
+    },
+    {
+      id: vps-managed-overlay,
+      title: "The vps overlay targets the Ansible-installed node as a managed cluster through the kore-vps context, with every flag off",
+      status: decided,
+      flag: none,
+      flag-reason: "The overlay turns nothing on by itself: ADR 0142 lists every feature flag in it as false, and each turns on only through its own activation",
+      products: [host-node, platform-releases, names-on-vps, ship-an-app],
+      items: [],
+      decided-by: [142],
+      environments: {},
+    },
+    {
+      id: node-registry-ca-trust,
+      title: "The k3s role installs the in-cluster registry's public CA on the node from its Secret, with no by-hand export",
+      status: decided,
+      flag: k3s-registry-trust,
+      products: [host-node, images, ship-an-app],
+      items: [],
+      decided-by: [142],
+      environments: {},
+    },
+  ]
+---
+
+# Host and node capabilities
+
+Each capability's `status` is written by `harness capability status --write`
+from its evidence, never by hand
+([ADR 0193](../../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md),
+Refinements of 2026-11-29). What each one offers and refuses is in the
+[charter](CHARTER.md).
+
+The six below are decided by accepted ADRs. The windowed and capacity
+capabilities rest on ADRs 0151 and 0152, which are `proposed`, and the rest on
+neighbours' proposed ADRs. They are listed under
+[Not yet a capability](#not-yet-a-capability) until #2594 and those ADRs'
+decisions decide them.
+
+## vps-host-playbook
+
+`infra/hosts/vps/site.yaml` converges `kore-vps` with the roles `base`,
+`tailscale`, `sshd`, `network`, `neovim`, `incus`, `k3s` and `openbao`, and
+its second play converges the agents VM with `base`, `sshd`, `agents` and
+`tailscale`. `mise run vps-check` runs it in check mode and shows the diff;
+`mise run vps-apply` converges; `mise run vps-lint` runs `ansible-lint
+--strict`. `ansible-core` and `ansible-lint` are exact versions in
+`.mise.toml`, and the roles use only `ansible.builtin` modules, so no
+collection needs a pin. The provider's OS install and the Tailscale sign-in
+approval stay manual.
+
+- **Decided by**
+  [ADR 0141](../../decisions/0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md#decision)
+  (accepted).
+- **Flag:** none. It is the host layer, and it changes the host only when the
+  owner runs `vps-apply`.
+- **Products:** Host and node itself; Host maintenance with no hand, whose
+  playbooks run through it; Rebuild the box, which reconverges a new host
+  from it (`infra/hosts/vps/README.md`, Rebuilding from nothing).
+- **Items:** none open.
+- **Environments:** none activated; it has no flag.
+
+## tailnet-only-host-access
+
+The `network` role owns one nftables table, `kore_host`. It drops inbound
+traffic except loopback, replies, the tailnet, Tailscale's WireGuard port,
+ICMP and DHCP replies. It never flushes the ruleset, so the tables Tailscale,
+Incus and k3s own survive a reload, and it leaves forwarding to them. A newly
+applied firewall arms a timer that removes it unless the playbook reconnects
+and disarms it. The playbook refuses to close public SSH until the host is
+signed in to the tailnet. The tailnet's access policy and machine tags are
+OpenTofu's, in `infra/tofu/stacks/tailnet`.
+
+- **Decided by**
+  [ADR 0141](../../decisions/0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md#decision)
+  (accepted).
+- **Flag:** none. The rollback timer guards each new firewall instead.
+- **Products:** Host and node itself; Names serve on vps, whose internal path
+  is reached only over the tailnet; Rebuild the box, whose first apply closes
+  public SSH.
+- **Items:** none open. Publishing the Gateways' node ports adds to this table
+  behind `host-published-ports` (#1628), listed below.
+- **Environments:** none activated; it has no flag.
+
+## single-node-k3s
+
+The `k3s` role installs k3s at the pinned `k3s_version` on one node, with the
+SQLite datastore, Traefik and servicelb disabled, secrets encryption on, its
+data on its own volume at `/var/lib/rancher`, and CPU and IO weight over the
+agents VM. The API's certificate names only the host's tailnet name and
+address, and the firewall drops its port publicly. `vps-apply` writes the
+controller's kubeconfig to `~/.kube/kore-vps.yaml` with the context
+`kore-vps`; it never enters the repository.
+
+- **Decided by**
+  [ADR 0141](../../decisions/0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md#decision)
+  ("Later roles (Incus, k3s) join it") and
+  [ADR 0142](../../decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md#context)
+  (the cluster's facts), both accepted.
+- **Flag:** none. It is the node every flag runs on.
+- **Products:** Host and node itself; Host maintenance with no hand, which
+  restarts it in place; Platform releases, whose releases it runs; Rebuild
+  the box, which reinstalls it.
+- **Items:** none open.
+- **Environments:** none activated; it has no flag.
+
+## agents-vm
+
+The `incus` role initialises Incus from a preseed and runs `kore-agents`, a VM
+on the private bridge `incusbr0`, capped at 40 GiB of memory and started on
+boot. The playbook's second play reaches it through the host and converges
+it: the `agents` role installs herdr-core, bd, Claude Code, gh, mise and tmux
+for the `agent` account, a local mkcert CA trusted in the system store, a
+`kore-dns` link for `platform.kore.internal` names, and the lane tooling
+(#2180). Its sign-ins (`gh auth login`, `claude`) stay manual and are never
+backed up.
+
+- **Decided by**
+  [ADR 0141](../../decisions/0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md#decision)
+  (accepted): Ansible owns the host's layer, Incus among it.
+- **Flag:** none. It sits outside the cluster.
+- **Products:** Host and node itself; Factory delivery loop, whose panes run
+  in it.
+- **Items:** none open. Its OOM priority (#1538) is listed below.
+- **Environments:** none activated; it has no flag.
+
+## vps-managed-overlay
+
+`infra/environments/vps/environment.yaml` has provider `managed`, cluster
+profile and driver `external`, containerd and Kubernetes `1.37.2`, and the
+context `kore-vps`. It declares `cpus` 4, `memoryMB` 20480 and `diskSize`
+`300g` as the share kore may plan for, the domain `kore.internal`, an
+in-cluster registry on the pinned ClusterIP `10.43.0.50:5000`, and the
+release mirror. Every feature flag is listed and `false`. `mise run validate`
+checks it in CI beside `local` and `managed-example`.
+
+- **Decided by**
+  [ADR 0142](../../decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md#decision)
+  (accepted), which refines
+  [ADR 0012](../../decisions/0012-environment-overlays-hold-provider-specifics.md).
+- **Flag:** none. The overlay turns nothing on by itself.
+- **Products:** Host and node itself; Platform releases, which rolls releases
+  out to it; Names serve on vps and Ship an app from push to flag-on, whose
+  vps runs read it.
+- **Items:** none open.
+- **Environments:** none activated; it has no flag.
+
+## node-registry-ca-trust
+
+The node's containerd trusts the in-cluster registry's CA, so k3s pulls from
+it over TLS. With `k3s-registry-trust` on, the `k3s` role reads only the
+`ca.crt` key of the TLS Secret `kore-registry/oci-registry-tls` through the
+controller's kubeconfig, and refuses a value that holds a private key. It
+writes the CA to `/etc/rancher/k3s/registry-ca.crt` and a `registries.yaml`
+entry for the overlay's `registry.address`, and restarts k3s only when one of
+them changed. While the Secret is absent the task skips and says the registry
+is not deployed yet. With the flag off it changes nothing.
+
+- **Decided by**
+  [ADR 0142](../../decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md#consequences)
+  (accepted). The owner's answer of 2026-11-20 on #1479, which removed the
+  by-hand export, is recorded in ADR 0151 (`proposed`); ADR 0142's
+  Consequences already state it.
+- **Flag:** `k3s-registry-trust`, an environment flag for vps and
+  managed-example, never retired.
+- **Products:** Host and node itself; Images, whose registry and CA it
+  trusts; Ship an app from push to flag-on, whose images the node pulls.
+- **Items:** none open. #1505 built it, and #2111 named a missing controller
+  kubeconfig.
+- **Environments:** none activated.
+
+## Not yet a capability
+
+These rest on ADRs that are `proposed`. A capability enters the list above
+only once an accepted ADR or a closed `shape:decision` item decides it.
+#2594 asks for the decision on
+[ADR 0151](../../decisions/0151-host-and-k3s-changes-follow-the-same-safety-patterns-and-run-in-a-maintenance-window.md)
+and
+[ADR 0152](../../decisions/0152-one-node-capacity-is-a-declared-budget-that-quotas-enforce-and-memory-favours-the-cluster.md),
+and on the one window's day and hour. The last three wait on their own
+domains' ADRs. Once each is decided, it is added with its `decided-by`, and
+the status command writes its rung.
+
+- **`host-check-mode-preflight`**: the vps preflight of `kore platform up`
+  runs the host playbook in check mode and refuses unless it changed,
+  failed and left unreachable zero tasks, without echoing the diff
+  (`preflight-host.ts`). ADR 0151 (and ADR 0147). No flag: it is a read-only
+  check before any mutation. Products: host-node, platform-releases. Items:
+  none open; built.
+- **`k3s-version-agreement`**: `kore validate` fails when the k3s role's
+  `k3s_version` and the vps overlay's `kubernetesVersion` disagree
+  (`k3s-pin.ts`). ADR 0151. No flag: it is a validation before any mutation.
+  Products: host-node, platform-releases. Items: none open; built.
+- **`k3s-upgrade-window`**: a k3s upgrade runs only inside the maintenance
+  window held in the vps inventory, one minor version at a time, after a
+  datastore snapshot, restarting k3s in place and never draining, unless the
+  run names the override the playbook prints. ADR 0151. Flag
+  `k3s-upgrade-window`. Products: host-node, host-maintenance. Items: #1500
+  (built by PR #2136; the window is unconfirmed and the kore-vps check-mode
+  run is owed).
+- **`kernel-reboot-in-window`**: unattended-upgrades keeps installing and
+  never reboots. When a kernel update leaves `/var/run/reboot-required`, a
+  playbook run in the window stops the delivery tick and the agent panes,
+  reboots, and waits until every release is Ready. ADR 0151, whose
+  `Automatic-Reboot` line #2594 asks to refine. A new host flag. Products:
+  host-node, host-maintenance. Items: #1539 (Host maintenance with no hand's
+  integration ticket, which #2303 splits); the base role already installs
+  `reboot-notifier`.
+- **`kubelet-reserves`**: the k3s config carries `kube-reserved`,
+  `system-reserved`, one `eviction-hard` with a memory floor above the
+  kubelet's 100Mi default, image garbage collection thresholds and graceful
+  node shutdown, all from the overlay's `cluster.kubelet`. A missing figure
+  stops the run before it writes the config. ADR 0152. Flag
+  `k3s-kubelet-reserves`. Products: host-node, host-maintenance,
+  platform-releases. Items: #1537 (built by PR #2124), #1542 (the
+  measurement on kore-vps).
+- **`agents-vm-oom-priority`**: the agents VM carries an Incus
+  `limits.memory.oom_priority`, so the kernel takes it before a pod, and a
+  read-only check prints the cgroup of a pod and of the k3s unit. ADR 0152. A
+  new host flag. Products: host-node, factory. Items: #1538.
+- **`node-capacity-budget`**: the budget is the overlay's allocatable, less
+  the kubelet's reserves and the platform's own pod requests read from the
+  rendered releases; the suborg quotas together may commit 80 percent of it,
+  and the verdict refuses to judge while a platform pod has no request
+  (`node-capacity.ts`, `capacity-fit.ts`, `platform-requests.ts`). ADR 0152.
+  No flag: it is a validation before any mutation. Products: host-node,
+  suborgs, platform-releases. Items: #1542 (the measurement that fills the
+  reserves).
+- **`rehearsal-k3s`**: the same k3s role and pin in an Incus VM on the host,
+  built only while rehearsing and removed after, sized by shrinking the
+  agents VM, with its own kube context. ADR 0147 (`proposed`) and ADR 0156
+  (`proposed`). Built and removed by a consented, named operation, so no flag
+  yet. Products: host-node, rebuild-the-box, evidence-activation. Items:
+  #1506.
+- **`host-published-ports`**: one port table publishes each Gateway and the
+  platform DNS per address; a forward-path rule drops every node port that
+  arrives off the tailnet, except the external Gateway's; the host writes its
+  addresses to the `kore-host-addresses` ConfigMap from its facts, never into
+  the repository; and `kore validate` refuses an overlay that disagrees with
+  the table. ADR 0160 (`proposed`, Name serving's). Flag
+  `host-published-ports`. Products: host-node, name-serving, names-on-vps.
+  Items: #1628 (built by PR #1939; the kore-vps apply is owed), #1632.
+- **`interim-backup-target`**: a pinned SeaweedFS in its own Incus container
+  on the host, with its own thin-pool volume, outside k3s, labelled interim
+  and same-RAID1, with the bucket and the three credentials' policies, and a
+  report on whether object lock works. ADR 0155 (`proposed`, Data protection
+  and recovery's). A dark-launched host role. Products: host-node,
+  data-protection, rebuild-the-box. Items: #1668.

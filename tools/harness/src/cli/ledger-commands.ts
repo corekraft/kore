@@ -1,10 +1,9 @@
 import { resolve } from "node:path";
-import { pollOutcomeSignals, pollerOnly, repoOf } from "./poll-helpers.js";
+import { pollerOnly, repoOf } from "./poll-helpers.js";
 import {
   DEFAULT_LEDGER,
   KINDS,
   Ledger,
-  pollGithub,
   SOURCES,
   isTimestamp,
   type Kind,
@@ -18,6 +17,8 @@ import {
   type CommandContext,
 } from "../runtime/index.js";
 import * as help from "./ledger-help.js";
+import { pollEveryPeriod } from "./ledger-poll-every.js";
+import { pollOnce } from "./ledger-poll-once.js";
 import { watchCommand } from "./ledger-watch-command.js";
 
 const EVENT_FLAGS = [
@@ -241,7 +242,7 @@ const list: Command = {
 const pollGithubCommand: Command = {
   summary:
     "append GitHub's issue, pull request and outcome events to the ledger",
-  options: STRING_FLAGS(["ledger", "since", "repo"]),
+  options: STRING_FLAGS(["ledger", "since", "repo", "every"]),
   help: help.pollGithubHelp,
   async run(context) {
     const since = context.options["since"];
@@ -253,6 +254,26 @@ const pollGithubCommand: Command = {
         2,
       );
     }
+    const every = context.options["every"];
+    if (
+      every !== undefined &&
+      !(typeof every === "string" && /^[1-9]\d*$/.test(every))
+    ) {
+      return reject(
+        context,
+        `Invalid --every "${String(every)}". Use a whole number of seconds, such as 300.`,
+        "every",
+        2,
+      );
+    }
+    if (every !== undefined && context.json) {
+      return reject(
+        context,
+        "--every prints one plain line per poll and cannot take --json. Drop --json to poll on a period, or drop --every to poll once and print JSON.",
+        "every",
+        2,
+      );
+    }
     const repoName = repoOf(context.options);
     if (typeof repoName !== "string") {
       return reject(context, repoName.error, "repo", 2);
@@ -261,31 +282,40 @@ const pollGithubCommand: Command = {
     if ("error" in opened) {
       return reject(context, opened.error, "ledger");
     }
-    const { runner, clock, fs } = context.deps;
-    const result = await pollGithub({
-      ledger: opened.ledger,
-      runner,
-      clock,
-      fs,
-      repo: repoName,
-      ...(typeof since === "string" ? { since } : {}),
-    });
+    const sinceText = typeof since === "string" ? since : undefined;
+    if (typeof every === "string") {
+      await pollEveryPeriod(
+        context,
+        opened.ledger,
+        repoName,
+        sinceText,
+        Number(every) * 1000,
+      );
+      return 0;
+    }
+    const result = await pollOnce(context, opened.ledger, repoName, sinceText);
     if (!result.ok) {
-      return reject(context, result.message, "github");
+      return reject(context, result.message, result.field);
     }
-    const signals = await pollOutcomeSignals(context, opened.ledger, repoName);
-    if (!signals.ok) {
-      return reject(context, signals.message, signals.field);
-    }
-    const events = [...result.events, ...signals.events];
-    context.deps.stdout(
-      context.json
-        ? `${JSON.stringify({ recorded: events.length, events })}\n`
-        : `recorded ${events.length} github event(s)\n`,
-    );
+    printPolled(context, result);
     return 0;
   },
 };
+
+/** A poll's count, each partial-listing warning on stderr; or one --json payload with both (#2481). */
+function printPolled(
+  context: CommandContext,
+  { events, warnings = [] }: { events: unknown[]; warnings?: string[] },
+): void {
+  for (const warning of context.json ? [] : warnings) {
+    context.deps.stderr(`warning: ${warning}\n`);
+  }
+  context.deps.stdout(
+    context.json
+      ? `${JSON.stringify({ recorded: events.length, events, warnings })}\n`
+      : `recorded ${events.length} github event(s)\n`,
+  );
+}
 
 export const ledgerCommands: Record<string, Command> = {
   record,

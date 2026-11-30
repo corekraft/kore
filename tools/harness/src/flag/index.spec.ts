@@ -22,6 +22,7 @@ test("the flag barrel exposes exactly the overlay, proof, audit, app window and 
       "FlagError",
       "activationProof",
       "assertMayTurnOn",
+      "datedProofs",
       "environments",
       "findProof",
       "flagRequires",

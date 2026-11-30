@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { test } from "vitest";
 import { findRoot } from "../../src/config/index.js";
 
-// Docs: docs/decisions/0134-the-shared-gateway-admits-routes-only-from-platform-labelled-namespaces.md
+// ADR: 0134
 
 const root = await findRoot();
 const chart = join(root, "infra/charts/platform-apis");

@@ -1,0 +1,950 @@
+{
+  "0001":
+    {
+      "home": "cli",
+      "why": "Kore is one TypeScript CLI that coordinates upstream tools: the Kore CLI's founding decision.",
+    },
+  "0002":
+    {
+      "home": "platform",
+      "why": "Sets which tool owns which layer for every domain (AGENTS.md: desired state lives in the repository, Kore coordinates).",
+    },
+  "0003":
+    {
+      "home": "platform",
+      "why": "Every app keeps resources apart from its workload and retains data behind a second opt-in (AGENTS.md rules for every domain).",
+    },
+  "0004":
+    {
+      "home": "policy",
+      "why": "The fail-closed application admission gate, which Admission policy owns and opens.",
+    },
+  "0005":
+    {
+      "home": "images",
+      "why": "Workloads run only from signed, digest-qualified images verified at admission.",
+    },
+  "0006":
+    {
+      "home": "platform",
+      "why": "Binds four domains at once: the Gateway API (name-serving), the ambient mesh (mesh-security), workload identity (identity) and certificate issuers (names-certificates).",
+    },
+  "0007":
+    {
+      "home": "identity",
+      "why": "Workload identity as mesh principals, authorized by native policy and then the OPA authorizer.",
+    },
+  "0008":
+    {
+      "home": "data-services",
+      "why": "Apps claim PostgreSQL through the Crossplane platform API with a fixed connection Secret.",
+    },
+  "0009":
+    {
+      "home": "secrets",
+      "why": "App secrets reach charts through the platform-secrets store and External Secrets, never in plaintext.",
+    },
+  "0010":
+    {
+      "home": "telemetry",
+      "why": "Apps send OTLP only to the Collector, which exports to the metric, log and trace stores.",
+    },
+  "0011":
+    {
+      "home": "catalog-engine",
+      "why": "The catalog declares every release, owner, dependency, readiness check and pin, and the engine derives its order from it.",
+    },
+  "0012":
+    {
+      "home": "platform",
+      "why": "Provider specifics live only in environment overlays, for every domain (AGENTS.md: applications stay provider-neutral).",
+    },
+  "0013":
+    {
+      "home": "names-certificates",
+      "why": "The local TLS certificate is issued in its own release before the Gateway waits.",
+    },
+  "0014":
+    {
+      "home": "identity",
+      "why": "Native Istio policy enforces caller identity before OPA decides on request context.",
+    },
+  "0015":
+    {
+      "home": "images",
+      "why": "Local candidate images are signed with a local Cosign key and deployed by digest into k3d.",
+    },
+  "0016":
+    {
+      "home": "catalog-engine",
+      "why": "Mandatory readiness checks drive both bootstrap waits and platform status.",
+    },
+  "0017":
+    {
+      "home": "policy",
+      "why": "Gatekeeper constraint families ship in dryrun and are tested offline: audit first.",
+    },
+  "0018":
+    {
+      "home": "identity",
+      "why": "The OPA authorizer chart carries the tested bundle as its single source.",
+    },
+  "0019":
+    {
+      "home": "telemetry",
+      "why": "The telemetry pipeline's gateway Collector, node agent, rules chart and attribute allowlist.",
+    },
+  "0020":
+    {
+      "home": "data-services",
+      "why": "The PostgreSQL API's scoped RBAC, health status and retained-volume labels.",
+    },
+  "0021":
+    {
+      "home": "catalog-engine",
+      "why": "Redacting rendered output and rendering charts for portability: rendering is the engine's, and the CLI links it.",
+    },
+  "0023":
+    {
+      "home": "catalog-engine",
+      "why": "Crossplane Functions are their own catalog release with a readiness kind of their own.",
+    },
+  "0024":
+    {
+      "home": "data-services",
+      "why": "The reference app's database access, readiness probe and schema hook against the PostgreSQL API.",
+    },
+  "0025":
+    {
+      "home": "mesh-security",
+      "why": "Ambient enrollment of application namespaces, a Mesh and network security capability.",
+    },
+  "0026":
+    {
+      "home": "images",
+      "why": "The seed manifest records every digest-pinned seed artifact and its evidence.",
+    },
+  "0027":
+    {
+      "home": "catalog-engine",
+      "why": "Bootstrap installs only controllers and image trust; the rest moves to the configuration phase.",
+    },
+  "0028":
+    {
+      "home": "images",
+      "why": "Each environment declares one image trust authority that renders the ClusterImagePolicy.",
+    },
+  "0029":
+    {
+      "home": "data-protection",
+      "why": "Retained databases are exported encrypted and restored into a fresh profile.",
+    },
+  "0030":
+    {
+      "home": "platform",
+      "why": "Repository-wide security and quality scans gate every merge (AGENTS.md: scans pass before merge).",
+    },
+  "0031":
+    {
+      "home": "images",
+      "why": "One registry address per environment, from which every image reference derives.",
+    },
+  "0032":
+    {
+      "home": "images",
+      "why": "Application namespaces are enrolled in Sigstore image admission, warn first.",
+    },
+  "0033":
+    {
+      "home": "images",
+      "why": "The release workflow mirrors every approved platform image.",
+    },
+  "0034":
+    {
+      "home": "images",
+      "why": "The internal registry's authentication proxy and its push and read credentials.",
+    },
+  "0035":
+    {
+      "home": "catalog-engine",
+      "why": "Fail-fast readiness diagnosis names the failing component and cause while it installs.",
+    },
+  "0036":
+    {
+      "home": "cli",
+      "why": "Opt-in rollout-feasibility and container smoke checks that the CLI runs before first live contact.",
+    },
+  "0037":
+    {
+      "home": "suborgs",
+      "why": "Tenants are isolated per namespace by mesh, network policy, quotas and admission.",
+    },
+  "0038":
+    {
+      "home": "suborgs",
+      "why": "Organization nesting depth and the labels a namespace carries.",
+    },
+  "0039":
+    {
+      "home": "suborgs",
+      "why": "A service is shared only by its owner's explicit grant.",
+    },
+  "0040":
+    {
+      "home": "identity",
+      "why": "Each tenant root gets its own Keycloak with nested groups per sub-organization.",
+    },
+  "0041":
+    {
+      "home": "portal",
+      "why": "Each tenant root gets its own Backstage and namespace-scoped Argo CD.",
+    },
+  "0042":
+    {
+      "home": "names-certificates",
+      "why": "Organizations bring domains by delegating a zone to the platform DNS.",
+    },
+  "0043":
+    {
+      "home": "portal",
+      "why": "Argo CD syncs the configuration phase from git while Kore installs the earlier phases.",
+    },
+  "0044":
+    {
+      "home": "images",
+      "why": "Managed environments pull approved platform images from the mirror by digest.",
+    },
+  "0045":
+    {
+      "home": "golden-path",
+      "why": "Static frontends are served as signed images beside the service's BFF: the golden-path kit's frontend.",
+    },
+  "0046":
+    {
+      "home": "golden-path",
+      "why": "The Kotlin BFF runs on the GraalVM JVM with the OpenTelemetry agent and an AOT cache.",
+    },
+  "0047":
+    {
+      "home": "golden-path",
+      "why": "The service workload chart's autoscaling defaults, with metrics-server first and KEDA later.",
+    },
+  "0048":
+    {
+      "home": "data-services",
+      "why": "Tenancy tiers for PostgreSQL, document, key-value, Kafka and object stores.",
+    },
+  "0049":
+    {
+      "home": "data-services",
+      "why": "The open-source implementations behind each data service.",
+    },
+  "0050":
+    {
+      "home": "telemetry",
+      "why": "Tenant isolation in the shared telemetry backends.",
+    },
+  "0051":
+    {
+      "home": "telemetry",
+      "why": "Per-tenant telemetry retention in Then; for its tenant alerting half (alert rules, contact points), the signals-alerts charter (#2300) should link here.",
+    },
+  "0052":
+    {
+      "home": "telemetry",
+      "why": "Usage metering per organization with OpenCost.",
+    },
+  "0053":
+    { "home": "telemetry", "why": "The unsampled forensic telemetry archive." },
+  "0054":
+    {
+      "home": "policy",
+      "why": "The application admission gate is one constraint, closed at each bootstrap and opened per generation.",
+    },
+  "0055":
+    {
+      "home": "images",
+      "why": "Rotating the registry's push and read credentials without breaking admission.",
+    },
+  "0056":
+    {
+      "home": "images",
+      "why": "A read-only inventory of every running platform image and its admission enrollment.",
+    },
+  "0057":
+    {
+      "home": "catalog-engine",
+      "why": "Catalog components claim the CRD groups their controllers install at runtime.",
+    },
+  "0058":
+    {
+      "home": "images",
+      "why": "The internal registry serves TLS only, from a Kore-owned CA.",
+    },
+  "0059":
+    {
+      "home": "policy",
+      "why": "A constraint leaves dryrun only through a promotion record with zero-violation evidence.",
+    },
+  "0060":
+    {
+      "home": "local-environment",
+      "why": "Superseded by 0076; follows its domain: Minikube tunnel recovery for the local environment.",
+    },
+  "0061":
+    {
+      "home": "data-protection",
+      "why": "Retained-data discovery also finds released volumes by storage class.",
+    },
+  "0062":
+    {
+      "home": "telemetry",
+      "why": "Telemetry proofs: mesh identity in metrics and trace-to-log correlation.",
+    },
+  "0063":
+    {
+      "home": "catalog-engine",
+      "why": "Lifecycle resume, and app up deploys only a release-signed lock entry.",
+    },
+  "0065":
+    {
+      "home": "catalog-engine",
+      "why": "Waiting for the API server after a restart, and retrying transient kubectl mutations.",
+    },
+  "0066":
+    {
+      "home": "identity",
+      "why": "OPA receives the peer identity through the XFCC header and requires it.",
+    },
+  "0067":
+    {
+      "home": "catalog-engine",
+      "why": "The platform readiness manifest that decides when the admission gate opens; policy owns the gate and links it.",
+    },
+  "0070":
+    {
+      "home": "data-protection",
+      "why": "Recovery objectives for every stateful component, checked offline.",
+    },
+  "0072":
+    {
+      "home": "policy",
+      "why": "The constraint promotion and rollback procedure from recorded audit evidence.",
+    },
+  "0073":
+    {
+      "home": "images",
+      "why": "Image admission requires digest-pinned references.",
+    },
+  "0074":
+    {
+      "home": "data-protection",
+      "why": "Backup freshness is reported against the RPO as an audit-only status row.",
+    },
+  "0075":
+    {
+      "home": "secrets",
+      "why": "The token source has one owner and its rotation reaches every consumer.",
+    },
+  "0076":
+    {
+      "home": "local-environment",
+      "why": "The local environment runs on k3d instead of Minikube.",
+    },
+  "0077":
+    {
+      "home": "platform",
+      "why": "Live proof gates activation, not merge, for every cluster-facing change (AGENTS.md: it just works).",
+    },
+  "0078":
+    {
+      "home": "factory",
+      "why": "Delivery-loop roles run as agent panes with their model and effort.",
+    },
+  "0079":
+    {
+      "home": "factory",
+      "why": "Ideas and outcomes are markdown records mirrored to GitHub issues.",
+    },
+  "0080":
+    {
+      "home": "factory",
+      "why": "Harness guardrails change freely and enforce only with a person's approval.",
+    },
+  "0081":
+    {
+      "home": "name-serving",
+      "why": "agentgateway replaces Istio as the ingress Gateway API implementation.",
+    },
+  "0082":
+    {
+      "home": "factory",
+      "why": "The harness is its own TypeScript package bundled for skills.",
+    },
+  "0083":
+    {
+      "home": "images",
+      "why": "On k3d, images are published through the node's containerd client.",
+    },
+  "0084":
+    {
+      "home": "images",
+      "why": "On k3d, nodes trust the registry CA through a mounted directory.",
+    },
+  "0085":
+    {
+      "home": "local-environment",
+      "why": "On k3d, the Gateway answers through a fixed node port instead of a tunnel.",
+    },
+  "0086":
+    {
+      "home": "catalog-engine",
+      "why": "Resources-only releases do not wait on claims that bind later.",
+    },
+  "0087":
+    {
+      "home": "images",
+      "why": "Cosign reads the pinned kubeconfig from a file descriptor when it signs.",
+    },
+  "0088":
+    {
+      "home": "catalog-engine",
+      "why": "Provider-owned CRD groups count as owned in the CRD ownership check.",
+    },
+  "0089":
+    {
+      "home": "catalog-engine",
+      "why": "Declarative probe patches applied through a Helm post-renderer.",
+    },
+  "0090":
+    {
+      "home": "factory",
+      "why": "The main ruleset stays active and audit rules sync into a candidate ruleset.",
+    },
+  "0091":
+    {
+      "home": "factory",
+      "why": "Agent containment comes from identities and a sandbox, not role guards.",
+    },
+  "0092":
+    {
+      "home": "factory",
+      "why": "The harness bundle is a build output, not a committed file.",
+    },
+  "0093":
+    {
+      "home": "local-environment",
+      "why": "The nightly proof of a clean local up on a hosted runner, with bounded command timeouts.",
+    },
+  "0094":
+    {
+      "home": "local-environment",
+      "why": "Worktrees sharing a local cluster share its locks, tags and forward.",
+    },
+  "0095":
+    {
+      "home": "factory",
+      "why": "Writer panes run sandboxed with a writer token.",
+    },
+  "0096":
+    {
+      "home": "factory",
+      "why": "Superseded by 0179; follows its domain: role tokens through a FIFO handoff.",
+    },
+  "0097":
+    {
+      "home": "platform",
+      "why": "An outcome issue closes on recorded proof, not on merge, for every pull request (AGENTS.md: Refs until green).",
+    },
+  "0098":
+    {
+      "home": "platform",
+      "why": "The unit and integration test tiers for every package (AGENTS.md: a unit test tests one unit alone).",
+    },
+  "0099":
+    {
+      "home": "factory",
+      "why": "The judge precheck treats developer tooling as no-behaviour-change.",
+    },
+  "0100":
+    {
+      "home": "factory",
+      "why": "Writers may edit hook test files while the hooks stay protected.",
+    },
+  "0101":
+    {
+      "home": "factory",
+      "why": "Harness developer tools may make deterministic steps tools; the freeze covers guards.",
+    },
+  "0102":
+    {
+      "home": "factory",
+      "why": "The judge precheck treats .mise.toml as developer tooling.",
+    },
+  "0103":
+    {
+      "home": "factory",
+      "why": "The judge precheck treats the kore lint config as developer tooling.",
+    },
+  "0104":
+    {
+      "home": "platform",
+      "why": "Refines 0098 for every package: integration specs may stub a domain's own cluster-facing modules.",
+    },
+  "0105":
+    {
+      "home": "factory",
+      "why": "The judge precheck treats the release workflow as developer tooling.",
+    },
+  "0106":
+    {
+      "home": "platform",
+      "why": "The unit run budget for every package, under the test tiers of 0098.",
+    },
+  "0107":
+    {
+      "home": "factory",
+      "why": "The judge precheck accepts a contract once its expand step is proven.",
+    },
+  "0108":
+    {
+      "home": "factory",
+      "why": "The judge precheck treats the ruleset files as developer tooling.",
+    },
+  "0109":
+    {
+      "home": "factory",
+      "why": "The judge approves a pull request through its own tool.",
+    },
+  "0110":
+    {
+      "home": "factory",
+      "why": "The judge precheck treats the PR declaration workflow as developer tooling.",
+    },
+  "0111":
+    {
+      "home": "portal",
+      "why": "The platform organization's Backstage and Argo CD for operators.",
+    },
+  "0112":
+    {
+      "home": "factory",
+      "why": "The judge precheck treats the live workflow as developer tooling.",
+    },
+  "0113":
+    {
+      "home": "identity",
+      "why": "The platform organization's Keycloak for operators.",
+    },
+  "0114":
+    {
+      "home": "signals-alerts",
+      "why": "Default dashboards, notify-only alerts and default retention: the alert path Signals and alerts owns.",
+    },
+  "0115":
+    {
+      "home": "suborgs",
+      "why": "The Organization and Service platform APIs are cluster-scoped.",
+    },
+  "0116":
+    {
+      "home": "images",
+      "why": "Every runtime image Kore builds or templates is distroless.",
+    },
+  "0117": { "home": "factory", "why": "The delivery loop's role set." },
+  "0118":
+    {
+      "home": "factory",
+      "why": "Retro proposals are filed as ideas by a tool.",
+    },
+  "0119":
+    {
+      "home": "factory",
+      "why": "Each harness idea is measured on a primary metric only it moves.",
+    },
+  "0120":
+    {
+      "home": "factory",
+      "why": "Recommended decisions go to an advisor, reserved ones to the owner: factory-specific, per the issue.",
+    },
+  "0121":
+    {
+      "home": "factory",
+      "why": "The orchestrator is a tick with judgment panes.",
+    },
+  "0122":
+    {
+      "home": "factory",
+      "why": "Writer panes act as the owner and the judge is an app.",
+    },
+  "0123":
+    {
+      "home": "factory",
+      "why": "The main session waits and sends through harness tools, not guards.",
+    },
+  "0124":
+    {
+      "home": "factory",
+      "why": "Main-session figures are recorded behind a flag for the repository's own scans.",
+    },
+  "0125":
+    {
+      "home": "factory",
+      "why": "Writer cost is read per merged change by the first launch's tier.",
+    },
+  "0126":
+    {
+      "home": "factory",
+      "why": "A writer's idea is read from its pull request.",
+    },
+  "0127":
+    {
+      "home": "evidence-activation",
+      "why": "An owner waiver recorded in an outcome counts as proof for a flag.",
+    },
+  "0128":
+    {
+      "home": "signals-alerts",
+      "why": "Fired service alerts are forwarded to Grafana's alert manager.",
+    },
+  "0129":
+    {
+      "home": "factory",
+      "why": "The judge precheck treats the measurement helpers as developer tooling.",
+    },
+  "0130":
+    {
+      "home": "factory",
+      "why": "The judge precheck also counts the golden-path load helpers as developer tooling.",
+    },
+  "0131":
+    {
+      "home": "local-environment",
+      "why": "k3d publishes host ports on the loopback address.",
+    },
+  "0132":
+    {
+      "home": "names-certificates",
+      "why": "Local names resolve through the platform DNS and one loopback entry point.",
+    },
+  "0133":
+    {
+      "home": "name-serving",
+      "why": "The platform owns the shared Gateway and its listeners; charts own routes only.",
+    },
+  "0134":
+    {
+      "home": "name-serving",
+      "why": "The shared Gateway admits routes only from platform-labelled namespaces.",
+    },
+  "0135":
+    {
+      "home": "names-certificates",
+      "why": "Pods resolve platform names through the bundled DNS and trust the local CA.",
+    },
+  "0136":
+    {
+      "home": "name-serving",
+      "why": "The shared Gateway's database passthrough listener behind database-routes.",
+    },
+  "0137":
+    {
+      "home": "data-services",
+      "why": "The PostgreSQL composition becomes a chart that takes database routes.",
+    },
+  "0138":
+    {
+      "home": "platform-releases",
+      "why": "Signed configuration charts and the main chart lock published for local proofs.",
+    },
+  "0139":
+    {
+      "home": "data-services",
+      "why": "Each database gets a TLS route in its own namespace.",
+    },
+  "0140":
+    {
+      "home": "telemetry",
+      "why": "OTLP is routed by name to the standard Collector receiver.",
+    },
+  "0141":
+    {
+      "home": "host-node",
+      "why": "The vps host is converged by an Ansible playbook in the repository.",
+    },
+  "0142":
+    {
+      "home": "host-node",
+      "why": "The vps environment targets the persistent k3s node as a managed cluster.",
+    },
+  "0143":
+    {
+      "home": "images",
+      "why": "The controller reaches a managed cluster's registry through a forward over the tailnet.",
+    },
+  "0144":
+    {
+      "home": "golden-path",
+      "why": "The Kotlin BFF runs on the OL9 GraalVM base so it starts on x86-64-v2 hosts.",
+    },
+  "0145":
+    {
+      "home": "images",
+      "why": "The local registry is reached by name and its port-forward is retired.",
+    },
+  "0146":
+    {
+      "home": "telemetry",
+      "why": "Host telemetry is sent by name and the OTLP port-forward is retired.",
+    },
+  "0147":
+    {
+      "home": "platform",
+      "why": "Sets how every domain's flags reach production (each proven live from release locks); refines 0077, the parent of the rule 0194 sets.",
+    },
+  "0148":
+    {
+      "home": "evidence-activation",
+      "why": "The flag manifest declares each flag's kind, environments and prerequisites.",
+    },
+  "0149":
+    {
+      "home": "evidence-activation",
+      "why": "A feature flag retires after it soaks on in every environment.",
+    },
+  "0150":
+    {
+      "home": "platform-releases",
+      "why": "Platform releases reach vps by a recorded rollout and roll back by revert.",
+    },
+  "0151":
+    {
+      "home": "host-node",
+      "why": "Host and k3s changes follow the safety patterns and run in a maintenance window.",
+    },
+  "0152":
+    {
+      "home": "host-node",
+      "why": "One node's capacity is a declared budget that quotas enforce.",
+    },
+  "0153":
+    {
+      "home": "platform-releases",
+      "why": "Rollback goes through the release owner, and host maintenance never drains.",
+    },
+  "0154":
+    {
+      "home": "platform",
+      "why": "Binds five domains: rollout defaults for app workloads (golden-path), the gateway proxy (name-serving), database instances (data-services), node capacity (host-node) and admission (policy).",
+    },
+  "0155":
+    {
+      "home": "data-protection",
+      "why": "Retained databases get a scheduled encrypted dump, restored only from the controller.",
+    },
+  "0156":
+    {
+      "home": "platform",
+      "why": "Protection classes for everything on the box, binding images, host-node and data-protection (the rebuild-the-box product has no folder).",
+    },
+  "0157":
+    {
+      "home": "names-certificates",
+      "why": "A name under another domain is served after an HTTP-01 proof, with ACME certificates.",
+    },
+  "0158":
+    {
+      "home": "names-certificates",
+      "why": "Internal names resolve through the platform DNS on the tailnet by split DNS.",
+    },
+  "0159":
+    {
+      "home": "name-serving",
+      "why": "Services attach to the platform Gateways through ListenerSets and hostname claims.",
+    },
+  "0160":
+    {
+      "home": "name-serving",
+      "why": "vps has an internal Gateway on the tailnet and an external Gateway on public 443.",
+    },
+  "0161":
+    {
+      "home": "names-certificates",
+      "why": "cert-manager solves DNS-01 through Cloudflare and issues per-suborg wildcards.",
+    },
+  "0162":
+    {
+      "home": "names-certificates",
+      "why": "external-dns publishes route records for the external Gateway.",
+    },
+  "0163":
+    {
+      "home": "names-certificates",
+      "why": "One Cloudflare zone holds the platform domain; OpenTofu owns the fixed records.",
+    },
+  "0164":
+    {
+      "home": "names-certificates",
+      "why": "The platform domain is a run-time value and the repository holds a placeholder.",
+    },
+  "0165":
+    {
+      "home": "suborgs",
+      "why": "A suborg is the namespace, quota and trust boundary of its services.",
+    },
+  "0166":
+    {
+      "home": "platform",
+      "why": "The app record binds every app-facing domain: suborgs, app-release, app-flags, name-serving, images and golden-path.",
+    },
+  "0167":
+    {
+      "home": "secrets",
+      "why": "Application secrets come from OpenBao, one path per suborg.",
+    },
+  "0168":
+    {
+      "home": "secrets",
+      "why": "The OpenBao static seal key is the recorded exception to no plaintext on disk.",
+    },
+  "0169":
+    {
+      "home": "app-flags",
+      "why": "An app declares its flags and the platform holds their state, mounted into the pod.",
+    },
+  "0170":
+    {
+      "home": "images",
+      "why": "App images are trusted by the platform workflow identity and three attestations.",
+    },
+  "0171":
+    {
+      "home": "database-change",
+      "why": "App migrations run before the rollout: expand first, contract after the soak.",
+    },
+  "0172":
+    {
+      "home": "app-release",
+      "why": "The platform bumps the app record and the judge merges it dark.",
+    },
+  "0173":
+    {
+      "home": "evidence-activation",
+      "why": "The platform turns an app flag on under a controlled rollout from pre-registered criteria.",
+    },
+  "0174":
+    {
+      "home": "evidence-activation",
+      "why": "The platform turns an app flag on from evidence it collected itself.",
+    },
+  "0175":
+    {
+      "home": "names-certificates",
+      "why": "The local domain is kore.internal, with kore.local a deprecated alias.",
+    },
+  "0176":
+    {
+      "home": "names-certificates",
+      "why": "The kore.local listener and the 8443 mapping are removed.",
+    },
+  "0177":
+    {
+      "home": "signals-alerts",
+      "why": "Service alert rules are Grafana-managed rules on the one contact point.",
+    },
+  "0178":
+    {
+      "home": "factory",
+      "why": "Agent sessions follow hc's model behind a terminals port.",
+    },
+  "0179":
+    {
+      "home": "factory",
+      "why": "A session's token is made inside its launch wrapper from the identity store.",
+    },
+  "0180":
+    {
+      "home": "portal",
+      "why": "Backstage reads the Argo CD view as its own service account.",
+    },
+  "0181":
+    {
+      "home": "images",
+      "why": "Namespaces delivered from git are enrolled in image admission by their creator.",
+    },
+  "0182":
+    {
+      "home": "signals-alerts",
+      "why": "Platform alerts for external-dns and certificates are Grafana-managed rules.",
+    },
+  "0183":
+    {
+      "home": "secrets",
+      "why": "A suborg's secret store reads its own source namespace.",
+    },
+  "0185":
+    {
+      "home": "images",
+      "why": "An application image is bound to its record by one enforce policy per record.",
+    },
+  "0186":
+    {
+      "home": "factory",
+      "why": "The orchestrator asks the advisor when no rule picks the next step.",
+    },
+  "0187":
+    {
+      "home": "factory",
+      "why": "A deterministic merge tool merges on the principles review verdict.",
+    },
+  "0188":
+    {
+      "home": "evidence-activation",
+      "why": "Local proof clears a flag for every non-local environment.",
+    },
+  "0189":
+    {
+      "home": "factory",
+      "why": "Goal check decides an idea's outcome from observed evidence.",
+    },
+  "0190":
+    {
+      "home": "platform",
+      "why": "Lanes are products built from capabilities: how the whole repository is divided into domains.",
+    },
+  "0191":
+    {
+      "home": "platform",
+      "why": "What reaches the owner, for every domain's decisions: researched, challenged briefs.",
+    },
+  "0192":
+    {
+      "home": "platform",
+      "why": "Every capability in every domain is shaped as one fixed chain of tickets.",
+    },
+  "0193":
+    {
+      "home": "platform",
+      "why": "The domain layout itself: charters, glossaries and ADR folders for every domain.",
+    },
+  "0194":
+    {
+      "home": "platform",
+      "why": "Sets how every domain's live proofs run on kore-vps, top outcomes first: a factory-wide rule like 0077.",
+    },
+  "0195":
+    {
+      "home": "platform",
+      "why": "Every pull request carries evidence tied to its head commit.",
+    },
+  "0196":
+    {
+      "home": "factory",
+      "why": "The judge precheck treats issue forms as developer tooling.",
+    },
+  "0197":
+    {
+      "home": "factory",
+      "why": "Sets how CI's secret scan reads a pull request's commits (factory item #1978); refines platform's 0030 without a repository-wide rule.",
+    },
+}

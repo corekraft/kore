@@ -62,11 +62,16 @@ export function fakeFileSystem(files: Record<string, string> = {}) {
   const store = new Map(
     Object.entries(files).map(([path, text]) => [`${ROOT}/${path}`, text]),
   );
-  const children = (dir: string) =>
-    [...store.keys()]
-      .filter((key) => key.startsWith(`${dir}/`))
-      .map((key) => key.slice(dir.length + 1))
-      .filter((rest) => !rest.includes("/"));
+  /** The names directly under `dir`: its files and the first level of its folders. */
+  const children = (dir: string) => [
+    ...new Set(
+      [...store.keys()]
+        .filter((key) => key.startsWith(`${dir}/`))
+        .map((key) => key.slice(dir.length + 1).split("/")[0] ?? ""),
+    ),
+  ];
+  const isDirectory = (path: string) =>
+    [...store.keys()].some((key) => key.startsWith(`${path}/`));
   return {
     readFile: vi.fn<FileSystem["readFile"]>((path) => {
       const text = store.get(path);
@@ -89,7 +94,9 @@ export function fakeFileSystem(files: Record<string, string> = {}) {
     remove: vi.fn<FileSystem["remove"]>(unreached("remove")),
     readlink: vi.fn<FileSystem["readlink"]>(unreached("readlink")),
     mtimeMs: vi.fn<FileSystem["mtimeMs"]>(unreached("mtimeMs")),
-    isDirectory: vi.fn<FileSystem["isDirectory"]>(unreached("isDirectory")),
+    isDirectory: vi.fn<FileSystem["isDirectory"]>((path) =>
+      Promise.resolve(isDirectory(path)),
+    ),
     readHead: vi.fn<FileSystem["readHead"]>(unreached("readHead")),
     readFrom: vi.fn<FileSystem["readFrom"]>(unreached("readFrom")),
     hasGlobMatch: vi.fn<FileSystem["hasGlobMatch"]>(unreached("hasGlobMatch")),

@@ -85,17 +85,29 @@ function checked(input: DecisionInput): void {
   }
 }
 
+/**
+ * How a caller puts a reserved question to the owner. `decision ask` takes only --idea, so a
+ * plain ticket's caller is pointed at its issue instead.
+ */
+function ownerRoute(input: DecisionInput): string {
+  const idea = (input.idea ?? "").trim();
+  if (idea !== "") {
+    return "put the question to the owner with `harness decision ask --idea <idea>`";
+  }
+  return `ask the owner on issue #${(input.issue ?? "").trim()}`;
+}
+
 /** Refuses a question the reserved list covers, and a category that is itself a reserved one. */
 function refuseReserved(input: DecisionInput): void {
   const matched = reservedCategory(input.question);
   if (matched !== undefined) {
     throw new DecisionError(
-      `The question matches the reserved category "${matched}", which belongs to the owner (ADR 0120). Record no decision; ask the owner on the idea's issue instead.`,
+      `The question matches the reserved category "${matched}", which belongs to the owner (ADR 0120). Record no decision; ${ownerRoute(input)} instead.`,
     );
   }
   if (reservedCategory(input.category) !== undefined) {
     throw new DecisionError(
-      `The category "${input.category}" is reserved, so a decision cannot be recorded under it. Declare the category the question belongs to, or ask the owner.`,
+      `The category "${input.category}" is reserved, so a decision cannot be recorded under it. Declare the category the question belongs to, or ${ownerRoute(input)}.`,
     );
   }
 }

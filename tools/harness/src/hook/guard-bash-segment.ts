@@ -12,6 +12,7 @@ import {
   checkContext,
   checkHcWrite,
   checkDestructive,
+  checkEvidenceStatus,
   checkIdeaIssueBody,
   checkIdeaIssueClose,
   checkNoVerify,
@@ -80,6 +81,7 @@ export async function checkBashSegment(
     checkDenyRemovalBash(name, args),
     checkRulesetSyncBash(name, args),
     checkAgentStart(name, args),
+    checkEvidenceStatus(name, args),
     ...checkDenyAudit("Bash", text, ctx),
   ];
 }

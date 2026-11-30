@@ -1,13 +1,23 @@
-// Docs: docs/decisions/0042-organization-domains-by-delegation.md
-import { expect, test } from "vitest";
+// ADR: 0042
+import { expect, test, vi } from "vitest";
 import { fakeEnvironment, malformed } from "./config-support.js";
+import { featureEnabled, serviceListenerSetsFlag } from "./features.js";
 import {
   externalGateway,
+  gatewayArgs,
   gatewayErrors,
   internalDomain,
   internalGateway,
 } from "./gateways.js";
 import type { Environment } from "./types.js";
+
+// featureEnabled is a spy: the validation tests below keep its real reading of the features
+// field, and the gatewayArgs tests pin what it returns (ADR 0098). mockReset restores the real
+// implementation before each test.
+vi.mock("./features.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./features.js")>();
+  return { ...actual, featureEnabled: vi.fn(actual.featureEnabled) };
+});
 
 const platform = { domain: "example.com", organizationId: "platform" };
 const legacy = { namespace: "kore-system", name: "kore-gateway", port: 443 };
@@ -79,6 +89,41 @@ test("an external Gateway under the internal domain has no validation errors", (
       staging({
         platform: { ...platform, internalDomain: "internal.example.com" },
         gateways: { internal, external },
+      }),
+    ),
+  ).toEqual([]);
+});
+
+const issuerNeeded =
+  "service-listener-sets is on in environment staging, which needs an issuer on gateways.internal: each suborg's wildcard certificate comes from it; add gateways.internal with name, namespace, port and issuer, for example kore-gateway in kore-system on port 443 with issuer kore-local-ca, or turn service-listener-sets off";
+
+test("service-listener-sets on with no issuer on gateways.internal is refused before any mutation, naming the entry to add", () => {
+  const listenerSets = { features: { [serviceListenerSetsFlag]: true } };
+  expect(
+    gatewayErrors(staging({ ...listenerSets, gateways: { internal: legacy } })),
+  ).toEqual([issuerNeeded]);
+  expect(gatewayErrors(staging({ ...listenerSets, gateway: legacy }))).toEqual([
+    issuerNeeded,
+  ]);
+});
+
+test("service-listener-sets on with an issuer on gateways.internal has no validation errors", () => {
+  expect(
+    gatewayErrors(
+      staging({
+        features: { [serviceListenerSetsFlag]: true },
+        gateways: { internal },
+      }),
+    ),
+  ).toEqual([]);
+});
+
+test("service-listener-sets off needs no issuer, so the single gateway field alone is valid", () => {
+  expect(
+    gatewayErrors(
+      staging({
+        features: { [serviceListenerSetsFlag]: false },
+        gateway: legacy,
       }),
     ),
   ).toEqual([]);
@@ -191,4 +236,59 @@ test("an external Gateway with the internal Gateway's name is refused", () => {
   ).toEqual([
     "gateways.external.name must differ from gateways.internal.name (kore-gateway) in environment staging",
   ]);
+});
+
+// Issue 1634: with service-listener-sets on, gatewayArgs hands the platform-apis chart the
+// internal Gateway each suborg's ListenerSet attaches to, and the issuer its wildcard
+// Certificate comes from. featureEnabled is pinned, so the flag reading is not under test here.
+
+/** The internal Gateway arguments gatewayArgs hands a chart, without the set flags. */
+function internalGatewayValues(args: string[]): string[] {
+  return args.filter((arg) => arg.startsWith("internalGateway."));
+}
+
+test("with service-listener-sets on, the platform-apis chart is handed the internal Gateway and its issuer, as set and set-string pairs", () => {
+  vi.mocked(featureEnabled).mockReturnValue(true);
+  const environment = staging({ gateways: { internal } });
+  expect(gatewayArgs(environment, "kore-platform-apis")).toEqual([
+    "--set-string",
+    "internalGateway.name=kore-gateway",
+    "--set-string",
+    "internalGateway.namespace=kore-system",
+    "--set",
+    "internalGateway.port=443",
+    "--set-string",
+    "internalGateway.issuer=kore-local-ca",
+  ]);
+  expect(featureEnabled).toHaveBeenCalledWith(
+    environment,
+    serviceListenerSetsFlag,
+  );
+});
+
+test("with service-listener-sets off the platform-apis chart is handed no internal Gateway argument", () => {
+  vi.mocked(featureEnabled).mockReturnValue(false);
+  expect(
+    gatewayArgs(staging({ gateways: { internal } }), "kore-platform-apis"),
+  ).toEqual([]);
+});
+
+test("with service-listener-sets on, an environment that names its Gateway only in the single field passes no issuer, so the chart refuses to render without one", () => {
+  vi.mocked(featureEnabled).mockReturnValue(true);
+  expect(
+    internalGatewayValues(
+      gatewayArgs(staging({ gateway: legacy }), "kore-platform-apis"),
+    ),
+  ).toEqual([
+    "internalGateway.name=kore-gateway",
+    "internalGateway.namespace=kore-system",
+    "internalGateway.port=443",
+  ]);
+});
+
+test("the internal Gateway arguments go to the platform-apis chart only, never to another component", () => {
+  vi.mocked(featureEnabled).mockReturnValue(true);
+  expect(
+    gatewayArgs(staging({ gateways: { internal } }), "kore-platform-backstage"),
+  ).toEqual([]);
 });

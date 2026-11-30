@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0034-registry-authentication-and-authorization.md
+// ADR: 0034
 import { createHash, randomBytes } from "node:crypto";
 import { beforeEach, expect, test, vi } from "vitest";
 import { registryPlan } from "../config/index.js";

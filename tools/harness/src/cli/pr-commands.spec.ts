@@ -3,9 +3,22 @@ import { renderPrBody, type PrBody } from "../judge/index.js";
 import type { CommandContext } from "../runtime/index.js";
 import { APPROVAL_REFUSAL } from "../sender/index.js";
 import { failed, repoOf } from "./judge-shared.js";
-import { linkPullRequest } from "./pr-link.js";
 import { prCommands, prOpenRun } from "./pr-commands.js";
+import { reportOpened } from "./pr-open-report.js";
 import { fixture, REQUIRED, refusedWith, URL } from "./pr-open-support.js";
+
+vi.mock("./pr-open-report.js", () => ({
+  reportOpened:
+    vi.fn<
+      (
+        context: CommandContext,
+        url: string,
+        warnings: readonly string[],
+        idea: string,
+        commands: readonly string[],
+      ) => Promise<void>
+    >(),
+}));
 
 vi.mock("../judge/index.js", () => ({
   JudgeError: class JudgeError extends Error {},
@@ -14,12 +27,6 @@ vi.mock("../judge/index.js", () => ({
 vi.mock("./judge-shared.js", () => ({
   failed: vi.fn<(context: CommandContext, error: unknown) => number>(),
   repoOf: vi.fn<(context: CommandContext) => Promise<string>>(),
-}));
-vi.mock("./pr-link.js", () => ({
-  linkPullRequest:
-    vi.fn<
-      (deps: unknown, url: string, idea: string) => Promise<string | undefined>
-    >(),
 }));
 
 beforeEach(() => {
@@ -31,12 +38,12 @@ beforeEach(() => {
   });
   vi.mocked(failed).mockReset();
   vi.mocked(failed).mockReturnValue(1);
-  vi.mocked(linkPullRequest).mockReset();
-  vi.mocked(linkPullRequest).mockResolvedValue(undefined);
+  vi.mocked(reportOpened).mockReset();
+  vi.mocked(reportOpened).mockResolvedValue(undefined);
 });
 
 describe("harness pr open creates the PR through the runner with the rendered body", () => {
-  it("passes the rendered body, title and repository to gh pr create and prints the URL", async () => {
+  it("passes the rendered body, title and repository to gh pr create", async () => {
     const f = fixture(REQUIRED);
     expect(await prOpenRun(f.context)).toBe(0);
     expect(f.run).toHaveBeenCalledWith(
@@ -53,7 +60,6 @@ describe("harness pr open creates the PR through the runner with the rendered bo
       ],
       { cwd: "/repo" },
     );
-    expect(f.stdout).toHaveBeenCalledWith(`${URL}\n`);
   });
 
   it("writes the sender line first, and keeps the renderer's body and declaration after it", async () => {
@@ -99,14 +105,6 @@ describe("harness pr open creates the PR through the runner with the rendered bo
     await prOpenRun(f.context);
     expect(f.run.mock.calls[0]?.[1]).toEqual(
       expect.arrayContaining(["--base", "main", "--head", "my-branch"]),
-    );
-  });
-
-  it("reports the URL as JSON under --json", async () => {
-    const f = fixture(REQUIRED, true);
-    await prOpenRun(f.context);
-    expect(f.stdout).toHaveBeenCalledWith(
-      `${JSON.stringify({ url: URL, warnings: [] })}\n`,
     );
   });
 });
@@ -167,6 +165,22 @@ describe("harness pr open warns and previews", () => {
     expect(f.run).toHaveBeenCalled();
   });
 
+  it("hands the rendered warnings to the report, so they reach the JSON output too", async () => {
+    const f = fixture(REQUIRED, true);
+    vi.mocked(renderPrBody).mockReturnValue({
+      body: "B\n",
+      warnings: ["ADR 0079 warning"],
+    });
+    await prOpenRun(f.context);
+    expect(reportOpened).toHaveBeenCalledWith(
+      f.context,
+      URL,
+      ["ADR 0079 warning"],
+      "none",
+      [],
+    );
+  });
+
   it("prints the body and creates nothing under --dry-run", async () => {
     const f = fixture({ ...REQUIRED, "dry-run": true });
     expect(await prOpenRun(f.context)).toBe(0);
@@ -177,65 +191,53 @@ describe("harness pr open warns and previews", () => {
   });
 });
 
-describe("harness pr open links the pull request it opened, and a failed link never blocks it", () => {
-  it("passes the command's deps, the URL gh printed and the idea, once gh has created the PR", async () => {
-    const f = fixture(REQUIRED);
-    await prOpenRun(f.context);
-    expect(linkPullRequest).toHaveBeenCalledWith(f.context.deps, URL, "none");
-  });
-
-  it("links the pull request to the idea it was given, and writes that idea into the body", async () => {
+describe("harness pr open reports the PR it opened, with its idea, and never blocks on the report", () => {
+  it("reports the idea it was given, and writes that idea into the body", async () => {
     const f = fixture({ ...REQUIRED, idea: "0030" });
     await prOpenRun(f.context);
-    expect(linkPullRequest).toHaveBeenCalledWith(f.context.deps, URL, "0030");
+    expect(reportOpened).toHaveBeenCalledWith(f.context, URL, [], "0030", []);
     expect(renderPrBody).toHaveBeenCalledWith(
       expect.objectContaining({ idea: "0030" }),
     );
   });
 
-  it("links an explicit none and renders no Idea line for it, the same body as a PR with no idea", async () => {
+  it("reports an explicit none and renders no Idea line for it, the same body as a PR with no idea", async () => {
     const withNone = fixture({ ...REQUIRED, idea: "none" });
     await prOpenRun(withNone.context);
     const withNoFlag = fixture(REQUIRED);
     await prOpenRun(withNoFlag.context);
-    expect(linkPullRequest).toHaveBeenNthCalledWith(
+    expect(reportOpened).toHaveBeenNthCalledWith(
       1,
-      withNone.context.deps,
+      withNone.context,
       URL,
+      [],
       "none",
+      [],
     );
-    expect(linkPullRequest).toHaveBeenNthCalledWith(
+    expect(reportOpened).toHaveBeenNthCalledWith(
       2,
-      withNoFlag.context.deps,
+      withNoFlag.context,
       URL,
+      [],
       "none",
+      [],
     );
     const [noneInput] = vi.mocked(renderPrBody).mock.calls[0] ?? [];
     expect(noneInput).not.toHaveProperty("idea");
     expect(vi.mocked(renderPrBody).mock.calls[1]?.[0]).toEqual(noneInput);
   });
 
-  it("prints the link's warning on stderr and still prints the URL, exiting 0", async () => {
-    const f = fixture(REQUIRED);
-    vi.mocked(linkPullRequest).mockResolvedValue("the link was not recorded");
-    expect(await prOpenRun(f.context)).toBe(0);
-    expect(f.stderr).toHaveBeenCalledWith(
-      "warning: the link was not recorded\n",
-    );
-    expect(f.stdout).toHaveBeenCalledWith(`${URL}\n`);
-  });
-
-  it("links nothing when gh refuses to create the PR", async () => {
+  it("reports nothing when gh refuses to create the PR", async () => {
     const f = fixture(REQUIRED);
     f.run.mockResolvedValue({ code: 1, stdout: "", stderr: "no branch" });
     expect(await prOpenRun(f.context)).toBe(1);
-    expect(linkPullRequest).not.toHaveBeenCalled();
+    expect(reportOpened).not.toHaveBeenCalled();
   });
 
-  it("links nothing under --dry-run, which creates no PR", async () => {
+  it("reports nothing under --dry-run, which creates no PR", async () => {
     const f = fixture({ ...REQUIRED, "dry-run": true });
     await prOpenRun(f.context);
-    expect(linkPullRequest).not.toHaveBeenCalled();
+    expect(reportOpened).not.toHaveBeenCalled();
   });
 });
 
@@ -303,6 +305,7 @@ describe("harness pr open is declared as a mutating command", () => {
       "idea",
       "issue",
       "pattern",
+      "run",
       "title",
     ]);
   });

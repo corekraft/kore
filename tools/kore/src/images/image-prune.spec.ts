@@ -5,7 +5,7 @@ import { shellQuote } from "./local-image-args.js";
 import { requireK3d } from "./local-publish.js";
 import { pruneStaleImageTags } from "./image-prune.js";
 
-// Docs: docs/decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md
+// ADR: 0094
 
 vi.mock("./local-image-args.js");
 vi.mock("./local-publish.js");

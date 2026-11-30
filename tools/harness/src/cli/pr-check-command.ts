@@ -70,7 +70,8 @@ async function recordChecked(
 /**
  * `harness pr check <pr>`: the judge's precheck, read the way the writer must act on it. Exits 0
  * when no failure the writer owns remains (pending CI or review is listed, not failed) and 1 when
- * one does. Reads the same report the judge reads; records one pr.checked event.
+ * one does. Reads the same report the judge reads, and warns about the change-evidence findings the
+ * judge-evidence item read onto it as audit items; records one pr.checked event.
  */
 export async function prCheckRun(context: CommandContext): Promise<number> {
   const { deps, json } = context;
@@ -85,7 +86,9 @@ export async function prCheckRun(context: CommandContext): Promise<number> {
       pr,
       await reviewersOf(context, repo),
     );
-    const view = authorCheck(report);
+    const judged = authorCheck(report);
+    const audits = [...(judged.audits ?? []), ...(report.evidence ?? [])];
+    const view = audits.length === 0 ? judged : { ...judged, audits };
     await recordChecked(context, report.idea, view);
     deps.stdout(json ? `${JSON.stringify(view)}\n` : render(view));
     return view.ok ? 0 : FAILED;
@@ -96,7 +99,7 @@ export async function prCheckRun(context: CommandContext): Promise<number> {
 
 const checkHelp: CommandHelp = {
   purpose:
-    "Checks a pull request the way its writer must act on the judge's precheck: prints the failures the writer owns to fix and the pending items the judge waits on, and records one pr.checked event.",
+    "Checks a pull request the way its writer must act on the judge's precheck: prints the failures the writer owns to fix and the pending items the judge waits on, and records one pr.checked event. It also warns, as an audit item that never fails the check, when the head has no kore/evidence status, when the status is on an earlier commit, when its digest does not match the body's Evidence section, or when the section leaves out a part its evidence profile requires, and names the pr evidence rerun.",
   when: "After a push to a PR you opened, once its checks have run, to see which failures are yours to fix.",
   whenNot:
     "When you only need the CI state: use pr checks. This check never sends a change back.",

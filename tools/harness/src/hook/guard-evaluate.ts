@@ -5,6 +5,9 @@ import { checkRole } from "./guard-role.js";
 import { allow, type GuardContext, type Verdict } from "./guard-verdict.js";
 import type { Call } from "./feedback.js";
 
+// The writer token budget (idea 0088) is decided on top of these rules by the guard entry; re-exported beside them.
+export { withWriterBudget } from "./writer-budget.js";
+
 export interface GuardCall extends Call {
   agent_type?: unknown;
   tool_input?: Record<string, unknown> & { file_path?: unknown };

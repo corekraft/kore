@@ -15,6 +15,7 @@ import {
   LABEL_EVENT,
   PR,
   PR_CALLS,
+  READY,
   UNLABEL_CALLS,
   UNLABEL_EVENT,
   answerGh,
@@ -24,11 +25,18 @@ import {
 } from "./github-poll-support.js";
 import { acquire } from "./poll-lock.js";
 import { isTimestamp } from "./schema.js";
+import { readyEvents } from "./github-poll-ready.js";
+import { readPollCursor, writePollCursor } from "./poll-cursor.js";
 import { pollGithub } from "./github-poll.js";
 
 // Factories, not automocks: an automock loads the real module, which the budget charges to each test.
 vi.mock("./poll-lock.js", () => ({ acquire: vi.fn() }));
 vi.mock("./schema.js", () => ({ isTimestamp: vi.fn() }));
+vi.mock("./github-poll-ready.js", () => ({ readyEvents: vi.fn() }));
+vi.mock("./poll-cursor.js", () => ({
+  readPollCursor: vi.fn(),
+  writePollCursor: vi.fn(),
+}));
 
 const REPO = "corekraft/kore";
 
@@ -60,6 +68,9 @@ const eventReads = (runner: ReturnType<typeof fakeRunner>) =>
 beforeEach(() => {
   vi.mocked(isTimestamp).mockReturnValue(true);
   vi.mocked(acquire).mockResolvedValue(heldLock());
+  vi.mocked(readyEvents).mockResolvedValue({ events: [] });
+  vi.mocked(readPollCursor).mockResolvedValue({});
+  vi.mocked(writePollCursor).mockResolvedValue();
 });
 
 describe("pollGithub: the lock", () => {
@@ -90,8 +101,20 @@ describe("pollGithub: the lock", () => {
     const held = heldLock();
     vi.mocked(acquire).mockResolvedValue(held);
     await poll();
-    // Issues, pull requests and one event page.
+    // Issues, pull requests and one event page; readyEvents refreshes its own.
     expect(held.refresh).toHaveBeenCalledTimes(3);
+  });
+
+  it("hands the ready issues reader the runner, the repo and the lock's refresh", async () => {
+    const { runner, poll } = setup({});
+    const held = heldLock();
+    vi.mocked(acquire).mockResolvedValue(held);
+    await poll();
+    const [readRunner, readRefresh, readRepo] =
+      vi.mocked(readyEvents).mock.calls[0] ?? [];
+    expect([readRunner, readRepo]).toEqual([runner, REPO]);
+    await readRefresh?.();
+    expect(held.refresh).toHaveBeenCalledTimes(4);
   });
 });
 
@@ -174,6 +197,46 @@ describe("pollGithub: what it records from label events", () => {
     });
     expect(await poll()).toEqual({ ok: true, recorded: 0, events: [] });
     expect(fake.record).not.toHaveBeenCalled();
+  });
+});
+
+describe("pollGithub: the issue.ready events it records", () => {
+  it("merges the ready issues' events with the others, in time order", async () => {
+    const { fake, poll } = setup({ issues: [ISSUE] });
+    vi.mocked(readyEvents).mockResolvedValue({ events: [READY] });
+    await poll();
+    expect(fake.record.mock.calls).toEqual([
+      ISSUE_CALLS[0],
+      [READY],
+      ISSUE_CALLS[1],
+    ]);
+  });
+
+  it("records nothing again for a readiness the ledger already holds", async () => {
+    const { fake, poll } = setup({});
+    vi.mocked(readyEvents).mockResolvedValue({ events: [READY] });
+    fake.list.mockResolvedValue({
+      events: [known(READY.id ?? "", READY.occurredAt)],
+      skipped: 0,
+    });
+    expect(await poll()).toEqual({ ok: true, recorded: 0, events: [] });
+    expect(fake.record).not.toHaveBeenCalled();
+  });
+
+  it("stops with the ready issues reader's message, and records nothing", async () => {
+    const { fake, poll } = setup({ issues: [ISSUE] });
+    vi.mocked(readyEvents).mockResolvedValue("gh issue 7 timeline failed");
+    expect(await poll()).toEqual({
+      ok: false,
+      message: "gh issue 7 timeline failed",
+    });
+    expect(fake.record).not.toHaveBeenCalled();
+  });
+
+  it("does not read the ready issues once a listing has failed", async () => {
+    const { poll } = setup({ failure: { code: 1, stderr: "boom" } });
+    await poll();
+    expect(readyEvents).not.toHaveBeenCalled();
   });
 });
 

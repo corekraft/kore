@@ -75,6 +75,12 @@ slug of a heading in that file. `Plan:` and `ADR:` are accepted as the same
 marker, so existing headers such as `// Plan: infra/plans/3-agent-harness.md`
 count.
 
+An ADR is linked by number, not path: `// ADR: 0155`. The number resolves in
+`docs/decisions/` or a domain's `decisions/`, so moving an ADR to its domain
+never rewrites code
+([ADR 0193](../../docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md),
+refined 2026-11-28).
+
 ## Step 1: Extract Decisions into ADRs
 
 ### Work

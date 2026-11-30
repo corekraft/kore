@@ -1,7 +1,7 @@
 import type { FileSystem } from "../runtime/index.js";
 import { FlagError, type Overlay } from "./overlay.js";
 
-// Docs: docs/decisions/0148-a-flag-manifest-declares-each-flags-kind-environments-and-prerequisites.md
+// ADR: 0148
 
 /** The flag manifest, JSON-compatible YAML, that declares each flag's requires (ADR 0148). */
 export const FLAG_MANIFEST = "infra/catalog/flags.yaml";

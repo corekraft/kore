@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md
+// ADR: 0167
 import { readdir, readFile } from "node:fs/promises";
 import { beforeEach, expect, test, vi } from "vitest";
 import {

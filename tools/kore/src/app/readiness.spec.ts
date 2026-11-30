@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0054-application-admission-gate-closed-at-foundation.md
+// ADR: 0054
 import { createHash } from "node:crypto";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { assertExpectedCluster } from "../cluster/index.js";

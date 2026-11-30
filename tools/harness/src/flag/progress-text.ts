@@ -1,6 +1,6 @@
 import type { FlagRow, ProgressReport } from "./progress.js";
 
-// Docs: docs/decisions/0148-a-flag-manifest-declares-each-flags-kind-environments-and-prerequisites.md
+// ADR: 0148
 
 const PROOF_TEXT: Record<FlagRow["proof"], string> = {
   "live-run": "live run recorded",

@@ -4,6 +4,13 @@ import * as decision from "./decision.js";
 import * as classify from "./classify.js";
 import * as flag from "./flag.js";
 import * as reserved from "./reserved.js";
+import * as issueBlocks from "./issue-blocks.js";
+import * as issueBlocksWrite from "./issue-blocks-write.js";
+import * as brief from "./brief.js";
+import * as twoWayDigest from "./two-way-digest-render.js";
+import * as inboxRender from "./inbox-render.js";
+import * as twoWayCheck from "./two-way-check.js";
+import * as defaultRule from "./default-rule.js";
 
 vi.mock("./decision.js", () => ({
   CATEGORY_NAME: /^x$/,
@@ -19,20 +26,52 @@ vi.mock("./reserved.js", () => ({
 vi.mock("./classify.js", () => ({
   classify: vi.fn(),
 }));
+// The barrel's other sources are mocked too: each identity check below compares the barrel's export
+// with the mocked source's own, so the test runs the barrel alone (ADR 0098).
+vi.mock("./ask.js");
+vi.mock("./brief.js");
+vi.mock("./default-rule.js");
+vi.mock("./inbox-render.js");
+vi.mock("./issue-blocks.js");
+vi.mock("./issue-blocks-write.js");
+vi.mock("./markers.js");
+vi.mock("./owner-queue.js");
+vi.mock("./post.js");
+vi.mock("./two-way-check.js");
+vi.mock("./two-way-digest-render.js");
 
 describe("the decision barrel", () => {
   it("exposes the domain's public names, and no file's internals", () => {
     expect(Object.keys(barrel).sort()).toEqual([
       "ASK_LABEL",
+      "BRIEF_LABEL",
       "DECISION_FLAG",
+      "DEFAULT_PERIOD_HOURS",
+      "DIGEST_LINE_CAP",
       "DecisionError",
       "RESERVED_CATEGORIES",
       "askOwner",
+      "briefDigest",
+      "checkRoute",
       "classify",
+      "decideDefault",
       "decisionFlagOn",
       "makeDecision",
       "openOwnerQuestions",
+      "parseBrief",
+      "parseVerdict",
+      "parseVerdictInput",
+      "parseWriterMarker",
+      "postBrief",
+      "postVerdict",
+      "renderBrief",
+      "renderInbox",
+      "renderTwoWayDigest",
+      "renderVerdict",
+      "renderWriterMarker",
       "reservedCategory",
+      "spliceBlocks",
+      "writeIssueBlocks",
     ]);
   });
 
@@ -43,5 +82,14 @@ describe("the decision barrel", () => {
     expect(barrel.reservedCategory).toBe(reserved.reservedCategory);
     expect(barrel.RESERVED_CATEGORIES).toBe(reserved.RESERVED_CATEGORIES);
     expect(barrel.classify).toBe(classify.classify);
+    expect(barrel.spliceBlocks).toBe(issueBlocks.spliceBlocks);
+    expect(barrel.writeIssueBlocks).toBe(issueBlocksWrite.writeIssueBlocks);
+    expect(barrel.parseBrief).toBe(brief.parseBrief);
+    expect(barrel.renderTwoWayDigest).toBe(twoWayDigest.renderTwoWayDigest);
+    expect(barrel.DIGEST_LINE_CAP).toBe(twoWayDigest.DIGEST_LINE_CAP);
+    expect(barrel.renderInbox).toBe(inboxRender.renderInbox);
+    expect(barrel.checkRoute).toBe(twoWayCheck.checkRoute);
+    expect(barrel.decideDefault).toBe(defaultRule.decideDefault);
+    expect(barrel.DEFAULT_PERIOD_HOURS).toBe(defaultRule.DEFAULT_PERIOD_HOURS);
   });
 });

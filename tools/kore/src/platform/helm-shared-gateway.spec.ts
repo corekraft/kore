@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0133-the-platform-owns-the-gateway-its-listeners-and-its-certificate-charts-own-routes-only.md
+// ADR: 0133
 import { beforeEach, expect, test, vi } from "vitest";
 import { featureHelmArgs } from "../config/index.js";
 import { helmUpgradeArgs } from "./helm.js";

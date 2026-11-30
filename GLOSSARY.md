@@ -18,7 +18,9 @@ _Avoid_: Feature request, task
 
 **Outcome**:
 The observed result that closes an idea: an experiment result, a usage result,
-or a verification result. A merge is not an outcome.
+or a verification result. A merge is not an outcome. A ranked end-to-end result,
+such as shipping an app from push to flag-on, is a cross-domain product, not an
+outcome.
 _Avoid_: Done, shipped
 
 **Autopilot**:
@@ -72,6 +74,52 @@ _Avoid_: Changelog, advisor digest
 Anything that makes Kore fail to just work for its user; treated as a breaking
 point.
 _Avoid_: Papercut, nice-to-have
+
+## Product lanes
+
+**Capability**:
+One thing the platform offers, said in user terms, such as "an operator
+restores a database into a scratch copy". It climbs from decided to contract,
+built behind a flag, proven and live.
+_Avoid_: Feature, story
+
+**Domain**:
+A set of capabilities that share vocabulary, invariants and data, and change
+together. It is found by grouping capabilities, never by folder, and it owns
+the code it declares.
+_Avoid_: Code domain, area, topic lane
+
+**Dormant domain**:
+A domain with no open work. It has a charter, capabilities, a glossary and
+ADRs, but no lane until work arrives.
+_Avoid_: Inactive domain, legacy area
+
+**Domain product**:
+The lane that builds one domain. It is the domain, with its own backlog,
+researcher, challenger, judge and workers.
+_Avoid_: Topic lane, team
+
+**Cross-domain product**:
+A lane that owns a result needing several domains. It owns only the
+integration: the end-to-end contract, the glue, the end-to-end live proof and
+the activation. It asks domains for capabilities and never changes their code.
+_Avoid_: Epic, integration team
+
+**Charter**:
+A domain's statement of what it offers and refuses, its invariants and the
+code it owns.
+_Avoid_: Mission, README
+
+**Context map**:
+The list of domains and cross-domain products, how they depend on each other,
+the terms they share and the terms that mean different things in different
+domains.
+_Avoid_: Domain map, architecture diagram
+
+**Platform-wide ADR**:
+An ADR that sets a rule for how the whole repository or factory works, or binds
+many domains. It stays at the root; every other ADR lives with its domain.
+_Avoid_: Global ADR, shared ADR
 
 ## Agent roles
 
@@ -427,6 +475,43 @@ _Avoid_: Shipped, delivered idea
 An idea whose issue has closed, which is its outcome. The flow report names a
 bottleneck only once enough ideas have completed.
 
+## Progress and evidence
+
+**Capability ladder**:
+The five rungs a capability climbs on its way to users: decided, contract
+merged, built behind a flag, proven on kore-vps, live. A rung is read from what
+has happened to the capability's items, never kept by hand. Progress is the
+rungs climbed per week, while no capability is live yet.
+_Avoid_: Status, maturity level
+
+**Live (capability)**:
+A capability whose flag is activated on kore-vps. Activation in local counts
+for no rung above built.
+_Avoid_: Done, shipped, enabled
+
+**Fall**:
+A rung a capability loses after climbing it, such as a reverted contract or a
+flag turned back off. Reported beside the climbs, never subtracted from them.
+_Avoid_: Regression, rollback
+
+**Flow baseline**:
+The waits, work in progress and shares measured over the 14 days to
+2026-11-28, frozen in plan 18, against which each later step's effect is an
+outcome.
+_Avoid_: Benchmark, before-state
+
+**Change evidence**:
+What a pull request shows of itself: the change run with its real output, a
+diagram of what changed, and the proofs of its guarantee, made by a tool for
+its head commit. A part is present or skipped by a stated reason, never
+silently absent.
+_Avoid_: Evidence set (an app flag's activation signals), PR description, proof
+
+**Stale change evidence**:
+Change evidence made for a commit that is no longer the pull request's head.
+It counts as missing.
+_Avoid_: Outdated, old evidence
+
 ## Harness commands
 
 **Help guide**:
@@ -464,10 +549,11 @@ _Avoid_: Script test, wiring test, bundle test
 A test that creates, changes or destroys a cluster. It runs only when asked.
 _Avoid_: Integration test, live spec, e2e test
 
-**Domain**:
-A group of units with one area of responsibility. Units in other domains
-reach it only through its public surface.
-_Avoid_: Package, layer
+**Code domain**:
+A group of units with one area of responsibility inside one tool. Units in
+other code domains reach it only through its public surface. It sits inside
+one domain's owned code. Older ADRs and plans call it a domain.
+_Avoid_: Domain (that is the capability grouping), package, layer
 
 **Distroless runtime image**:
 The image an application runs in, holding no shell and no package manager. Images may be built in any stage, but only a distroless one runs.
@@ -648,10 +734,6 @@ _Avoid_: Registration, service manifest
 The half of an app record that says what a service is and may do: its suborg, repository, components, resources, grants, hostnames and gateway.
 _Avoid_: Service definition
 
-**Release file**:
-The half of an app record that says what runs: the signed digest of each component and the on or off state of each flag. Only the platform writes it.
-_Avoid_: Lock, deploy file
-
 **Suborg**:
 An organization one level below the tenant root. It is the namespace, quota and trust boundary of its services, the second label of their hostnames, and may be a short-lived sandbox that is torn down whole.
 _Avoid_: Team, project, tenant
@@ -691,30 +773,11 @@ The platform's change to an application record in git that points it at a
 it touches nothing but the digest and its attestation references.
 _Avoid_: Deploy, promotion
 
-**App flag**:
-A flag an application declares in its own repository (name, default off, owner,
-safety pattern) and reads at run time. The platform alone holds its on/off state
-and alone turns it on, from live evidence and a recorded outcome. A flag in an
-environment overlay is a platform flag, not an app flag.
-_Avoid_: Feature toggle, runtime flag
-
-**Rollout**:
-How an **App flag** is exposed in a controlled way: a kind (flag, canary or dark
-launch), the criteria that must hold and a **Soak window**, all declared by the
-app. The platform turns the flag on only when a rollout's criteria hold.
-_Avoid_: Release, launch
-
 **Soak window**:
-The time a rollout must hold its criteria before the platform acts on it, set
-per rollout and as short as hours. It is also the time a release named as
-last-used must have run before a **Contract release** may follow. There is no
-fixed minimum.
+The time a release named as last-used must have run before a **Contract release**
+may follow. There is no fixed minimum. Not a rollout's soak window, which App
+flags defines ([its glossary](docs/domains/app-flags/GLOSSARY.md)).
 _Avoid_: Bake time, cooldown
-
-**Dark deploy**:
-Rolling a **Candidate** out with every flag it introduces off, so the new code
-runs and the new behaviour does not.
-_Avoid_: Silent deploy
 
 **Expand migration**:
 A schema change that the previous release still runs correctly against. A

@@ -1,11 +1,11 @@
 ---
 status: accepted
-summary: Refines ADR 0188: live proofs run on kore-vps away from the agents' load, rehearsed locally first (never live), two or three flags per bring-up, with proof slots and activation going first to the top-ranked outcomes.
+summary: Refines ADR 0188: live proofs run on kore-vps away from the agents' load, rehearsed locally first (never live), two or three flags per bring-up, with proof slots and activation going first to the top-ranked cross-domain products.
 date: 2026-11-28
 last-verified: 2026-11-28
 ---
 
-# ADR 0194: Live proofs run on kore-vps, top outcomes first
+# ADR 0194: Live proofs run on kore-vps, top cross-domain products first
 
 Source: [`infra/plans/18-product-lanes.md` § Live proofs on kore-vps](../../infra/plans/18-product-lanes.md#live-proofs-on-kore-vps)
 
@@ -33,7 +33,7 @@ place where proof is gathered.
   their rendered objects (kind, namespace, name) are disjoint. No flag takes
   a slot without a passing rehearsal at the same head commit.
 - **Proof slots and activation go first to the one or two top-ranked
-  outcomes,** so something finishes while the other products keep building
+  cross-domain products,** so something finishes while the other products keep building
   behind flags.
 - **Blast radius:** while nothing real runs on kore-vps, proofs run on the
   platform itself. Once something does, they move to a throwaway k3s on the

@@ -497,11 +497,12 @@ read or stored.
 
 Host pressure is recorded by `session spawn` as one `host-sample` event per
 spawn, after the `session.launch` event: the 1-minute `load`, free `memory` as a
-share of total, `swap` in bytes, the `sessions` live in herdr, and whether the
-local `platform` was up (the local journal's last operation is not a stop, down
-or destroy and did not fail). A reading the host cannot give (no load, a failing
-`memory_pressure`, `sysctl` or `free`) is left out of the event, never stored as
-zero. A failed reading or append never blocks the spawn. `harness ledger list` shows them, filtered as its help (`harness ledger list --help`) describes.
+share of total, `swap` in bytes, the `sessions` (live hc agent terminals), and
+whether the local `platform` was up (the local journal's last operation is not a
+stop, down or destroy and did not fail). A reading the host cannot give (no load,
+a failing `memory_pressure`, `sysctl` or `free`) is left out of the event, never
+stored as zero, and a warning names it on stderr. A session count hc cannot give
+writes no event, with a warning. A failed reading or append never blocks the spawn. `harness ledger list` shows them, filtered as its help (`harness ledger list --help`) describes.
 
 Each of `tokensPerIdea` and `sessionsPerIdea` gives `currentIdea` and `current`
 (the most recently closed idea), `trailingAverage` over the N closed ideas
@@ -1117,6 +1118,10 @@ It refuses, with nothing posted, a question the advisor decides (use `decision m
 and a consent prompt: an action that matches the destruction list stays inline with
 its gate and is never routed. It is refused while the `decision-advisor` flag is off.
 
+`decision post brief` (`harness decision post brief --help` gives its form) files a decision brief read from stdin as a `shape:decision` issue, titled `Decision:` and the question. The brief parser checks it first: an incomplete brief is refused, naming each missing field, with nothing filed. The sender line and the writer marker that names the model are read from the spawn environment (`KORE_ROLE`, `KORE_AGENT` and `KORE_MODEL`, which `session exec` stamps), never from the text. It records `decision.brief-posted` with the issue number, the category and the writer's role, session and model ([ADR 0191](../decisions/0191-product-scope-and-architecture-reach-the-owner-as-researched-challenged-briefs.md)).
+
+`decision post verdict --issue <n>` (`harness decision post verdict --help` gives its form) posts a challenger's verdict on brief `<n>`, read from stdin, as a comment on that issue under the sender line and the challenger's recorded model. The stdin carries the route (`two-way` or `one-way`), the four two-way-door tests as checkboxes (all ticked for a two-way route), the strongest counter-argument and the escalation (`yes` or `no`). `--outside-product` records that the challenger tested the brief from outside the product. The verdict carries the brief's digest. It is refused, with nothing posted, when the brief carries no writer marker, when the verdict's model equals the brief's, when the verdict comes from the brief author's session, or when the sender is not a challenger. It records `decision.verdict` with the door, the two flags and the challenger's role, session and model.
+
 `harness status` lists the open reserved questions after the idea counts, blocking
 first. A tick writes `decision.blocking` to mark an idea whose question blocks it; the
 tick does not write that mark yet.
@@ -1242,14 +1247,138 @@ reviewer login with a line `Expand proof: #<number>` for that PR. The expand
 PR must merge before the contract's head commit. Without all three, the
 precheck refuses and says what to add.
 
-A listing too long to page through (200 runs or PRs, or 300 comments, events or
-commits) fails the poll instead of recording part of it: pass a since time to bound
-a first poll. Later polls start a day before the latest recorded signal, and
-the since time can only reach back past that, never later, so it cannot step over a
-failed run.
+A listing too long to page through (200 PRs, 300 comments, events or commits, or
+1000 workflow runs per workflow, the most GitHub lists for one filtered listing) fails
+the poll instead of recording part of it: pass a since time to bound a first poll.
+Later polls start a day before the latest recorded signal, and the since time can only
+reach back past that, never later, so it cannot step over a failed run.
 Each rate is `null`, never zero, when nothing was measured, and each counts only
 events inside the since and until bounds. Only counts, conclusions and times are
 stored, never a title, body or login.
+
+## Flow constraint
+
+`node skills/bin/harness.mjs flow constraint` prints the four waits of plan 18's
+baseline, each with its resolved spans (ended before as-of) and its still-open spans
+(which run to as-of, or to `--until`), and names the largest by waited seconds,
+resolved and open together. The waits are the owner decision wait (the `needs-info`
+label on an issue, until it is removed or the issue closes), the slot wait (an issue
+ready for an agent, until the first session launched for it), the PR wait (a pull
+request, from its opening until its merge, or to the window's end while it is open)
+and the proof-to-activation wait (a recorded proof for a flag in an environment, from
+the day it is recorded until `flag.activated` for that flag there). Proof waits print
+per environment, so local and kore-vps are never summed.
+
+The PR wait's line also gives the p50, p75 and p90 of the hours from opening to merge
+over the merged pull requests in the window, and the open pull requests with the
+oldest named. Each safety pattern in a pull request's body splits them into two-way
+doors (`no-behaviour-change`, `feature-flagged`, `dark-launched`, `expand-contract`)
+and the rest; a body with no pattern counts as the rest. The merged pull requests are
+read from GitHub a week at a time, so each `gh` listing stays under its limit.
+
+The flag domain decides which outcome is a proof, by the rule `flag activate`
+applies, so a wait never starts at a proof activation would refuse. A main-lock
+live run counts only when `--chart-lock <platform-charts.lock.json>` names the
+release lock its charts equal; without it no main-lock live run counts. An owner
+waiver does not count in an environment whose overlay is marked production (ADR
+0147), and an outcome with an invalid lock record or an unknown source never counts.
+
+The window runs from `--since`, or from the earliest recorded time when it is absent,
+to `--until` or as-of. A proof's start is the day its outcome was recorded, read at
+UTC midnight, so a proof wait is accurate to a day. `--json` prints the same figures
+as one object, with each span's start, end and seconds. The command writes nothing.
+Its options and exits are in `harness flow constraint --help`.
+
+It then prints the send-back share and the host load, so a review bottleneck can be
+told from a host ceiling. The send-back share is the flow report's own figure:
+send-backs per merged change over the window, with the trailing days before it, and
+the minimum merged changes from the harness config's cost settings. The host load is
+the 1-minute load per live-session count from `host-sample` events, with the median
+and peak per level, flagged when above the trailing median by more than its spread.
+A window with no `host-sample` says so rather than printing zero.
+
+It then prints the work in progress against plan 18's flow limits, each with its
+limit and whether it binds (at or above the limit). Open pull requests are counted
+per `product-*` label on the issue each one refs (its `Refs`, `Closes` or `Fixes`
+line), one line per product with an open pull request, against 2. A pull request
+with a product label counts under those products alone, even when it also carries a
+`plan18-*` lane. A pull request none of whose issues has a product label falls back
+to its `plan18-*` lane, printed as its own line marked `(no product label)`, against
+the same 2. A pull request with neither label is in no row.
+
+The open pull requests are then counted per shape stage of ADR 0192 (decision,
+contract, implementation, live proof, activation), from the `shape:*` labels on the
+issues each one refs. A pull request counts once in each stage its issues carry. One
+in no stage, or with only `shape:dev-tooling`, is counted apart as `no shape stage`,
+and the stages carry no limit.
+
+Approved but unlanded pull requests are open at as-of with a latest review of
+`APPROVED`, against 4. Dark unproven flags are off in every environment with no
+counted proof, against 1.5 times the weekly proof capacity: the counted proofs in the
+14 days to as-of, divided by 2. Until a counted proof falls in those 14 days, the dark
+limit is the provisional 6. The pull requests come from `gh pr list`, so `gh` must be
+installed and logged in.
+
+`--json` carries the approved and dark figures under `limits`, with `provisional` set
+while the dark limit is provisional, and keeps `limits.lanes` for the per-lane gate
+that `queue lanes-ready` still enforces. The product and stage figures sit beside it
+under `wip`: `products` (each with `group`, `basis`, `open`, `limit` and `binds`),
+`stages` (each with `stage` and `open`), and `unstaged`.
+
+## Flow hooks
+
+`node skills/bin/harness.mjs flow hooks` prints what the hooks cost the host in a
+window: the hook runs it holds, the CPU seconds they used, the same per minute, the
+share of one CPU, and each hook's part. It reads the hook-times file,
+`.kore/state/hook-times.jsonl` under the main checkout, beside the ledger but not
+part of it. A hook run appends one line there (when it ended, the hook, its CPU
+milliseconds and its session) only while the `hook-server` flag is on in the local
+overlay; with it off the file is not written, and a window with no runs reads as
+none. When the file cannot be written for an expected reason (no state directory, no
+permission, a read-only disk) the run is skipped quietly; any other failure prints
+one `[hook:<name>] timing not recorded: <reason> (unexpected; check .kore/state is writable)` line and leaves the hook's exit
+code alone.
+
+The window runs from `--since` (default an hour before now) to `--until` (default
+now); `--file` reads another hook-times file and `--json` prints one object. The
+command writes nothing. Its options and exits are in `harness flow hooks --help`.
+
+## Flow ladder
+
+`node skills/bin/harness.mjs flow ladder` prints each capability's rung on the
+capability ladder (decided, contract, built, proven, live) for the items its
+`CAPABILITIES.md` lists, computed from GitHub, the ledger and the flag proofs. It
+then prints the rungs climbed and lost per week, overall and per product. Climbs and
+falls are printed apart and never netted; a rung held at the end of 2026-11-28 is the
+starting position, not a climb. It also lists each capability whose hand-written
+status differs from its computed rung (a mismatch), and each listed item that carries
+no role (a problem). The command writes nothing.
+
+It also prints the time to first live capability of `ship-an-app`, the cross-domain
+product that ships an app from push to flag-on: the whole days, of 24 hours each, from
+the merge of #2130 at 2026-11-29T00:17:34Z to the first of that product's capabilities
+to be activated on kore-vps, with its live date. While none is live it prints the days
+so far, still open. The figure sets no target and has no pass or fail, and a capability
+once live stays counted. `--json` carries it as `firstLive`.
+
+`--json` prints the same figures as one object, with a null rung for a capability
+that reaches none. `--ledger <file>` reads a ledger other than the shared one in the
+main checkout. `--chart-lock <platform-charts.lock.json>` names the release lock, so a
+main-lock live run counts as a proof only when its charts equal that lock, as
+activation requires; without it no main-lock live run counts.
+
+A limit is printed every time, so a bare zero is never shown:
+
+- A fall is booked only for a revert on main of a listed item's pull request. Falls
+  from a reopened issue or from a flag turned off are not measured, because the ledger
+  has no `issue.reopened` or flag-off event.
+
+A capability reaches decided from the day an ADR it lists in `decided-by` is accepted,
+read from that ADR's `date:`. A listed number that names no single ADR counts for
+nothing; `kb-check` reports it.
+
+Its options and exits are in `harness flow ladder --help`. The flow waits and the
+bottleneck are in `flow constraint` and `flow report`.
 
 ## Retro due and record
 
@@ -1423,6 +1552,17 @@ loosens or removes one with no matching `guardrail.activated` event; a new rule
 must start in audit. That item starts in audit mode, so today it is reported
 under `audited`, and a person turns it on with the same request and activate
 steps.
+
+The judge's `judge-evidence` item ([ADR 0195](../decisions/0195-every-pull-request-carries-evidence-tied-to-its-head-commit.md))
+would refuse a pull request whose change evidence is missing, stale, or does not
+match its profile: a code profile whose Evidence section skips its Diagram or
+its named tests, or a decision that names no brief. It starts in audit mode, so
+it never changes the verdict. Each would-refuse is an `evidence.would-refuse`
+ledger event naming the pull request, its head commit and every reason, and a
+verdict that passes with the evidence missing is also an
+`evidence.would-pass-missing` event; a rerun at the same head writes neither
+again. A failed evidence read is an `evidence-unreadable` reason, never an
+error that stops the judge. `pr check` shows the same findings as audit items.
 
 ## Guard replay
 

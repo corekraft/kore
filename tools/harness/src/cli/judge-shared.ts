@@ -2,6 +2,7 @@ import { join, resolve } from "node:path";
 import { HARNESS_CONFIG, parseHarnessConfig } from "../flow/index.js";
 import { DEFAULT_LEDGER, Ledger } from "../ledger/index.js";
 import { bundleMainRoot, type CommandContext } from "../runtime/index.js";
+import { recordEvidence, withEvidence } from "./judge-evidence.js";
 import { GuardrailError, readInventory } from "../guardrail/index.js";
 import {
   JudgeError,
@@ -90,7 +91,10 @@ async function activatedBy(
   );
 }
 
-/** The precheck under the checklist's modes; the modes are read first, so a refused inventory reads no PR. */
+/**
+ * The precheck under the checklist's modes; the modes are read first, so a refused inventory reads no
+ * PR. The change evidence is read onto the report before the modes apply, for the judge-evidence item.
+ */
 export async function checkedPrecheck(
   context: CommandContext,
   root: string,
@@ -99,7 +103,12 @@ export async function checkedPrecheck(
   reviewers: readonly string[],
 ): Promise<Report> {
   const modes = await checklistModes(context);
-  const report = await precheck(context, root, repo, pr, reviewers);
+  const report = await withEvidence(
+    context,
+    root,
+    repo,
+    await precheck(context, root, repo, pr, reviewers),
+  );
   return applyChecklist(report, modes, await activatedBy(context, report));
 }
 
@@ -143,7 +152,7 @@ async function recordAudits(
   }
 }
 
-/** Records the verdict, and the audit items that fired, at the shared ledger. */
+/** Records the verdict, the audit items that fired and the judge-evidence events, at the shared ledger. */
 export async function record(
   context: CommandContext,
   report: Report,
@@ -151,6 +160,7 @@ export async function record(
   const ledger = await openJudgeLedger(context);
   await recordVerdict(context, ledger, report);
   await recordAudits(context, ledger, report);
+  await recordEvidence(context, ledger, report);
 }
 
 async function recordVerdict(

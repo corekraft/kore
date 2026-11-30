@@ -1,20 +1,25 @@
-// The kb-check report: findings, staleness, the flag audit and the skill audit.
+// The kb-check report: findings, domain warnings, staleness, the flag audit and the skill audit.
 // Docs: infra/plans/4-knowledge.md#step-3-knowledge-health-check
 // Plan: infra/plans/5-self-maintenance.md#step-5-stale-documents
 // Plan: infra/plans/8-harness-measurement.md#step-2-skill-budget-audit
 
 import { CommandError } from "../runtime/index.js";
+import { domainWarnings } from "./domain-checks.js";
 import { findings } from "./findings.js";
 import type { Finding } from "./markdown.js";
 import { staleDocuments, type HistoryDeps } from "./stale.js";
 
 export interface KbDeps extends HistoryDeps {
+  /** The path of the ADR a bare `ADR: NNNN` marker or a capability's decided-by names, in either decision folder; rejects when the number names no single ADR. */
+  adrPath(number: string): Promise<string>;
   /** The skill audit: its report text, and whether a skill is over budget or invalid. */
   audit?(): Promise<{ text: string; failing: boolean }>;
   /** The flag audit as warning lines: none when every flag that is on has live proof. */
   flagAudit?(): Promise<string[]>;
   /** Problems with the repository itself, as full lines; each counts as a finding. */
   repositoryProblems?(): Promise<string[]>;
+  /** The product ranking checked against the charters (#2613): each single-product capability without its ranking entry is a finding. */
+  rankingProblems?(): Promise<Finding[]>;
 }
 
 /** One finding as `file:line: message; fix`. */
@@ -72,13 +77,23 @@ async function printAudit(
   return report.failing;
 }
 
-async function runChecks(
-  argv: readonly string[],
+/** Prints the findings (with each bare ADR marker and decided-by ADR resolved through adrPath), the repository problems, then the domain warnings (ADR 0193), which are counted but never fail --strict. The details behind them print only with --list-unowned. */
+async function printProblems(
   deps: KbDeps,
   log: (line: string) => void,
-): Promise<number> {
-  const strict = argv.includes("--strict");
-  const problems = findings(deps);
+  listDetails: boolean,
+): Promise<{ total: number; warnings: Finding[] }> {
+  // Loaded on demand: adr-markers and decided-by-check import the adr barrel,
+  // which loads kb's barrel back through classification.ts, so a static import
+  // is a load cycle.
+  const { adrMarkerFindings } = await import("./adr-markers.js");
+  const { decidedByFindings } = await import("./decided-by-check.js");
+  const problems = [
+    ...findings(deps),
+    ...(await adrMarkerFindings(deps, (number) => deps.adrPath(number))),
+    ...(await decidedByFindings(deps, (number) => deps.adrPath(number))),
+    ...((await deps.rankingProblems?.()) ?? []),
+  ];
   for (const problem of problems) {
     log(format(problem));
   }
@@ -86,7 +101,24 @@ async function runChecks(
   for (const line of repository) {
     log(line);
   }
-  const total = problems.length + repository.length;
+  const { warnings, details } = domainWarnings(deps);
+  for (const warning of [...warnings, ...(listDetails ? details : [])]) {
+    log(`warning: ${format(warning)}`);
+  }
+  return { total: problems.length + repository.length, warnings };
+}
+
+async function runChecks(
+  argv: readonly string[],
+  deps: KbDeps,
+  log: (line: string) => void,
+): Promise<number> {
+  const strict = argv.includes("--strict");
+  const { total, warnings } = await printProblems(
+    deps,
+    log,
+    argv.includes("--list-unowned"),
+  );
   // Staleness is warn-only for now: it never changes the exit code, even --strict.
   const stale = await staleDocuments(deps);
   for (const item of stale) {
@@ -110,9 +142,14 @@ async function runChecks(
         `kb-check: ${flags.length} flag audit ${flags.length === 1 ? "warning" : "warnings"} (warn only)`,
       );
     }
+    if (warnings.length > 0) {
+      log(
+        `kb-check: ${warnings.length} domain ${warnings.length === 1 ? "warning" : "warnings"} (warn only)`,
+      );
+    }
   };
   if (total === 0) {
-    if (stale.length === 0 && flags.length === 0) {
+    if (stale.length === 0 && flags.length === 0 && warnings.length === 0) {
       log("kb-check: clean");
     } else {
       staleNote();

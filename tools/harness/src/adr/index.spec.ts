@@ -6,8 +6,18 @@ const table = vi.hoisted(() => ({ new: {}, supersede: {} }));
 vi.mock("./commands.js", () => ({ adrCommands: table }));
 
 describe("the adr domain's public surface", () => {
-  it("exports only the command table", () => {
-    expect(Object.keys(adr)).toEqual(["adrCommands"]);
+  it("exports the command table, the ADR lookup by number and the classification list reader, and nothing else", () => {
+    expect(Object.keys(adr)).toEqual([
+      "adrCommands",
+      "AdrDuplicateError",
+      "AdrNotFoundError",
+      "adrPathByNumber",
+      "CLASSIFICATION",
+      "ClassificationError",
+      "PLATFORM",
+      "parseClassification",
+      "unclassifiedNumbers",
+    ]);
   });
 
   it("exposes the command table that commands.ts builds", () => {

@@ -19,7 +19,8 @@ import {
 } from "./guard-host-shell.js";
 import { launchRoot } from "./guard-launch-root.js";
 import { recordEvent } from "./ledger-event.js";
-import { allow, block, type Verdict } from "./guard-verdict.js";
+import { allow, type Verdict } from "./guard-verdict.js";
+import { blockVerdict } from "./guard-entry-support.js";
 
 vi.mock("node:crypto", () => ({ createHash: vi.fn() }));
 vi.mock("../guardrail/index.js", async (importOriginal) => ({
@@ -28,7 +29,11 @@ vi.mock("../guardrail/index.js", async (importOriginal) => ({
   findInventory: vi.fn(),
   modeOf: vi.fn(),
 }));
-vi.mock("./guard-evaluate.js", () => ({ asCall: vi.fn(), evaluate: vi.fn() }));
+vi.mock("./guard-evaluate.js", () => ({
+  asCall: vi.fn(),
+  evaluate: vi.fn(),
+  withWriterBudget: vi.fn((verdict: unknown) => Promise.resolve(verdict)),
+}));
 vi.mock("./guard-host-shell.js", () => ({
   helpExemptOn: vi.fn(),
   hostFacts: vi.fn(),
@@ -161,7 +166,7 @@ describe("guard entry", () => {
 describe("guard verdict output", () => {
   it("blocks with exit 2, names the rule, and records the failed end and the block", async () => {
     vi.mocked(evaluate).mockResolvedValue(
-      block("secret-path", "read it by hand"),
+      blockVerdict("secret-path", "read it by hand"),
     );
     const { deps } = fakeDeps();
     expect(await guard({}, deps)).toEqual({
@@ -218,7 +223,7 @@ describe("guard verdict output", () => {
 describe("guard verdict fallbacks", () => {
   it("hashes a call with no tool input, and records a warning with no rule list under its own rule", async () => {
     vi.mocked(asCall).mockReturnValue({ session_id: "s1", tool_name: "Bash" });
-    vi.mocked(evaluate).mockResolvedValue(block("secret-path", "stop"));
+    vi.mocked(evaluate).mockResolvedValue(blockVerdict("secret-path", "stop"));
     await guard({}, fakeDeps().deps);
     expect(recordEvent).toHaveBeenCalledWith(
       expect.anything(),
@@ -249,7 +254,7 @@ describe("guard inventory", () => {
     vi.mocked(findInventory).mockRejectedValue(
       new GuardrailError("the file is invalid"),
     );
-    vi.mocked(evaluate).mockResolvedValue(block("bare-glob", "stop"));
+    vi.mocked(evaluate).mockResolvedValue(blockVerdict("bare-glob", "stop"));
     const result = await guard({}, fakeDeps().deps);
     expect(result).toEqual({
       code: 2,

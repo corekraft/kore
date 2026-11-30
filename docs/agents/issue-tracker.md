@@ -44,3 +44,13 @@ Used by `/wayfinder`. The **map** is a single issue with **child** issues as tic
 - **Frontier query**: list the map's open children (`gh issue list --state open`, scoped to the map's sub-issues / task list), drop any with an open blocker (`issue_dependencies_summary.blocked_by > 0`, or an open issue in the `Blocked by` line) or an assignee; first in map order wins.
 - **Claim**: `gh issue edit <n> --add-assignee @me`, the session's first write.
 - **Resolve**: `gh issue comment <n> --body "<answer>"`, then `gh issue close <n>`, then append a context pointer (gist + link) to the map's Decisions-so-far.
+
+## Shape labels and the Files section
+
+Every ticket carries exactly one shape label and a `## Files` section (ADR 0192). The shape labels are `shape:decision`, `shape:contract`, `shape:impl`, `shape:live-proof`, `shape:activation` and `shape:dev-tooling`; the triage label guide defines each one. The shape is the step of the capability's chain that the ticket is, and the ticket body states it on its `**Shape:**` line.
+
+The `## Files` section lists the files or directories the ticket changes. Tools read it to see which tickets touch the same file.
+
+Each blocked-by link has a kind, needed-to-build or needed-to-prove. The kind is never typed by hand: an edge into a `shape:live-proof` or `shape:activation` ticket is needed-to-prove, and any other edge is needed-to-build. The blocked ticket's `## Edges` section names each edge with its kind.
+
+A blocked-by link that exists only because two tickets share a file is a hot-file edge. Label the blocked ticket `edge:hot-file`, and name the shared file in its `## Edges` section. A link with another reason, such as a build that needs the other ticket's contract, does not take the label, even when the two tickets also share a file.

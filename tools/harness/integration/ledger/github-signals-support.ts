@@ -8,7 +8,34 @@ const PATH = "/repo/.kore/state/ledger.jsonl";
 /** A JSON value gh prints, or a function that answers by the call's arguments. */
 type Answer = unknown;
 
-/** Answers each `gh` call by a fragment of its arguments; anything else is an empty list. */
+/** The query of a `gh api` path the call names, as the URL parses it. */
+export const queryOf = (text: string) =>
+  new URLSearchParams(/\?(\S*)/.exec(text)?.[1] ?? "");
+
+/** The runs API's answer for the page a call asks for: `runs` split into pages of 100, and the total. */
+export function runsPage(runs: unknown[], text: string) {
+  const page = Number(queryOf(text).get("page") ?? 1);
+  return {
+    total_count: runs.length,
+    workflow_runs: runs.slice((page - 1) * 100, page * 100),
+  };
+}
+
+/** The GraphQL pull request search's answer: one page holding these pull requests. */
+export const prSearch = (nodes: unknown[]) => ({
+  data: {
+    search: {
+      issueCount: nodes.length,
+      pageInfo: { hasNextPage: false, endCursor: null },
+      nodes,
+    },
+  },
+});
+
+/**
+ * Answers each `gh` call by a fragment of its arguments; anything else is an empty list, or an empty
+ * pull request search. A workflow's run list is paged by the call's page.
+ */
 export function setup(answers: Record<string, Answer>, code = 0) {
   const fs = new MemoryFileSystem();
   const clock = {
@@ -23,7 +50,8 @@ export function setup(answers: Record<string, Answer>, code = 0) {
       const text = args.join(" ");
       calls.push(text);
       const key = Object.keys(answers).find((k) => text.includes(k));
-      const answer = key === undefined ? [] : answers[key];
+      const fallback = text.includes("is:pr") ? prSearch([]) : [];
+      const answer = key === undefined ? fallback : answers[key];
       if (typeof answer === "function") {
         const got = (answer as (t: string) => object)(text) as {
           stdout?: string;
@@ -32,8 +60,10 @@ export function setup(answers: Record<string, Answer>, code = 0) {
         };
         return Promise.resolve({ stdout: "", stderr: "", code: 0, ...got });
       }
+      const listing =
+        text.includes("/actions/workflows/") && Array.isArray(answer);
       return Promise.resolve({
-        stdout: JSON.stringify(answer),
+        stdout: JSON.stringify(listing ? runsPage(answer, text) : answer),
         stderr: code === 0 ? "" : "boom",
         code,
       });
@@ -53,15 +83,16 @@ export function setup(answers: Record<string, Answer>, code = 0) {
   return { poll, stored, calls, ledger };
 }
 
+/** A run as the runs API lists it, with a title that must never be recorded. */
 export const run = (
-  databaseId: number,
+  id: number,
   conclusion: string,
   updatedAt: string,
   attempt = 1,
 ) => ({
-  databaseId,
+  id,
   conclusion,
-  updatedAt,
-  attempt,
-  displayTitle: "secret title",
+  updated_at: updatedAt,
+  run_attempt: attempt,
+  display_title: "secret title",
 });

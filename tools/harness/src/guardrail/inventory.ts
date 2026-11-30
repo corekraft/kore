@@ -8,13 +8,14 @@ export const INVENTORY_PATH = ".claude/guardrails.yaml";
 export const MODES = ["audit", "enforce"] as const;
 export type Mode = (typeof MODES)[number];
 
-/** What a rule inspects: Bash commands, file reads and writes, or both; for "ruleset", one rule of a GitHub ruleset; for "checklist", one item of the judge's checklist. */
+/** What a rule inspects: Bash commands, file reads and writes, or both; for "ruleset", one rule of a GitHub ruleset; for "checklist", one item of the judge's checklist; for "report", one harness command's check, which reads its mode here and fails or passes on it. */
 export const KINDS = [
   "bash",
   "file",
   "bash-and-file",
   "ruleset",
   "checklist",
+  "report",
 ] as const;
 export type GuardrailKind = (typeof KINDS)[number];
 
@@ -112,6 +113,7 @@ function checkDeny(where: string, deny: unknown, kind: GuardrailKind): void {
     if (
       kind === "ruleset" ||
       kind === "checklist" ||
+      kind === "report" ||
       (bash ? kind === "file" : kind === "bash")
     ) {
       fail(

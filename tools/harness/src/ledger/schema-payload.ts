@@ -1,7 +1,12 @@
+import { EVIDENCE_RULES, type EvidenceOrigin } from "./schema-evidence.js";
 import { HOST_RULES } from "./schema-host.js";
 import { ROLLOUT_RULES, type RolloutOrigin } from "./schema-rollout.js";
 
-export type { RolloutOrigin };
+export type { EvidenceOrigin, RolloutOrigin };
 
-/** The payload fields of the kinds that carry their own: host-sample's and platform.rolled-out's. */
-export const PAYLOAD_RULES = [...HOST_RULES, ...ROLLOUT_RULES];
+/** The payload fields of the kinds that carry their own: host-sample's, platform.rolled-out's and the judge-evidence kinds'. */
+export const PAYLOAD_RULES = [
+  ...HOST_RULES,
+  ...ROLLOUT_RULES,
+  ...EVIDENCE_RULES,
+];

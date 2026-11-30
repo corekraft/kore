@@ -45,6 +45,8 @@ export interface Report {
   guardrailChanges?: string[];
   /** Present only when a changed file is over a limit: the audit items, shown here and never a reason the check fails. */
   audits?: AuditFinding[];
+  /** Present once the change evidence was read: its findings, none when it holds (ADR 0195). */
+  evidence?: AuditFinding[];
   /** Present only when the PR changes a claim input: its claims against main, and each refusal that fails the check. */
   hostnames?: HostnameClaimReport;
 }

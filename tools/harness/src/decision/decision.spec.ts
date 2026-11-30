@@ -113,6 +113,50 @@ describe("makeDecision", () => {
   });
 });
 
+describe("makeDecision refusals for product scope and architecture", () => {
+  it.each(["product-scope", "architecture"])(
+    "refuses a question in the %s category, naming it and pointing to decision ask, posting and recording nothing",
+    async (category) => {
+      vi.mocked(reservedCategory).mockReturnValue(category);
+      const p = ports();
+
+      const refusal = makeDecision(p, INPUT);
+
+      await expect(refusal).rejects.toThrow(DecisionError);
+      await expect(refusal).rejects.toThrow(
+        new RegExp(
+          `matches the reserved category "${category}".*harness decision ask`,
+          "s",
+        ),
+      );
+      expect(p.post).not.toHaveBeenCalled();
+      expect(p.record).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(["product-scope", "architecture"])(
+    "refuses a declared %s category, naming it and pointing to decision ask, posting and recording nothing",
+    async (category) => {
+      vi.mocked(reservedCategory).mockImplementation((text) =>
+        text === category ? category : undefined,
+      );
+      const p = ports();
+
+      const refusal = makeDecision(p, { ...INPUT, category });
+
+      await expect(refusal).rejects.toThrow(DecisionError);
+      await expect(refusal).rejects.toThrow(
+        new RegExp(
+          `category "${category}" is reserved.*harness decision ask`,
+          "s",
+        ),
+      );
+      expect(p.post).not.toHaveBeenCalled();
+      expect(p.record).not.toHaveBeenCalled();
+    },
+  );
+});
+
 describe("makeDecision for a plain ticket", () => {
   it("posts on the ticket's issue and records decision.made with the issue number and category, never an idea", async () => {
     const p = ports();
@@ -251,5 +295,50 @@ describe("makeDecision refusals before anything is posted", () => {
     await expect(makeDecision(p, INPUT)).rejects.toThrow(
       `The decision was posted at ${COMMENT}, but its ledger event was rejected: ledger is full Record it with \`harness ledger record --source claude --kind decision.made --idea 0008 --label naming --occurred-at <now, ISO 8601 UTC>\`; do not post the decision again.`,
     );
+  });
+});
+
+async function refusalMessage(refusal: Promise<unknown>): Promise<string> {
+  const error = await refusal.then(
+    () => undefined,
+    (caught: unknown) => caught,
+  );
+  if (!(error instanceof DecisionError)) {
+    throw new Error(`expected a DecisionError, got ${String(error)}`);
+  }
+  return error.message;
+}
+
+describe("makeDecision refusals on a plain ticket point to the owner on that issue, never to decision ask", () => {
+  it("refuses a reserved question on --issue, naming the issue for the owner and not decision ask, posting and recording nothing", async () => {
+    vi.mocked(reservedCategory).mockReturnValue("destruction");
+    const p = ports();
+
+    const message = await refusalMessage(makeDecision(p, ISSUE_INPUT));
+
+    expect(message).toMatch(
+      /matches the reserved category "destruction".*ask the owner on issue #1435/s,
+    );
+    expect(message).not.toMatch(/decision ask/);
+    expect(p.post).not.toHaveBeenCalled();
+    expect(p.record).not.toHaveBeenCalled();
+  });
+
+  it("refuses a reserved category on --issue, naming the issue for the owner and not decision ask, posting and recording nothing", async () => {
+    vi.mocked(reservedCategory).mockImplementation((text) =>
+      text === "credentials" ? "credentials" : undefined,
+    );
+    const p = ports();
+
+    const message = await refusalMessage(
+      makeDecision(p, { ...ISSUE_INPUT, category: "credentials" }),
+    );
+
+    expect(message).toMatch(
+      /category "credentials" is reserved.*ask the owner on issue #1435/s,
+    );
+    expect(message).not.toMatch(/decision ask/);
+    expect(p.post).not.toHaveBeenCalled();
+    expect(p.record).not.toHaveBeenCalled();
   });
 });

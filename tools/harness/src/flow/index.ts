@@ -30,6 +30,16 @@ export type {
   HostLevel,
   HostPressure,
 } from "./host-pressure.js";
+export {
+  hookCpu,
+  type HookCpu,
+  type HookCpuRow,
+  type HookRun,
+} from "./hook-cpu.js";
+export {
+  ownerDecisionWaits,
+  type OwnerDecisionWait,
+} from "./owner-decision-wait.js";
 export type { LeadTime } from "./idea-metrics.js";
 export type { ReviewMisses } from "./review-misses.js";
 export type { SetupLabel, Stretch } from "./main-session-setups.js";
@@ -52,5 +62,70 @@ export type {
   TierViolations,
   ViolationsByRule,
 } from "./violation-rules.js";
+export { slotWaits, type SlotWaits } from "./slot-wait.js";
+export {
+  proofActivationWaits,
+  type ProofActivationWaits,
+  type ProofStart,
+} from "./proof-activation.js";
+export {
+  constraintOf,
+  constraintWindowOf,
+  type Constraint,
+  type ConstraintInput,
+  type WaitName,
+  type WaitRow,
+} from "./constraint.js";
+export {
+  prWaitOf,
+  type HoursPercentiles,
+  type OpenFigures,
+  type OpenPull,
+  type PrWait,
+  type PrWaitPull,
+} from "./pr-wait.js";
+export type { ConstraintShares } from "./constraint-shares.js";
+export {
+  flowLimitsOf,
+  type FlagFacts,
+  type FlowLimits,
+  type Figure,
+  type GroupFigure,
+  type LaneFigure,
+  type LimitsInput,
+  type PullRequestFacts,
+  type ReviewFact,
+  type ShapeStage,
+  type StageFigure,
+  type WipGroups,
+} from "./flow-limits.js";
+export type { Span } from "./intervals.js";
 export type { Wip } from "./wip.js";
 export type { ArmRow, ArmSide, WriterArms } from "./writer-arms.js";
+export {
+  capabilityRung,
+  type CapabilityFacts,
+  type EnvironmentRecord,
+  type LadderItem,
+} from "./ladder-rungs.js";
+export {
+  STARTING_POSITION,
+  ladderClimbs,
+  type FactsObservation,
+  type LadderClimbs,
+  type LadderWeek,
+  type RungCount,
+  type RungHistory,
+} from "./ladder-climbs.js";
+export type { FirstLive } from "./ladder-first-live.js";
+export {
+  ladderReport,
+  type ItemFacts,
+  type LadderCapability,
+  type LadderInput,
+  type LadderProblem,
+  type LadderReport,
+  type LadderRole,
+  type Reopen,
+  type Revert,
+} from "./ladder-report.js";

@@ -15,24 +15,37 @@ export interface Gh {
   rateLimit?: string;
 }
 
+/** A string is printed as it is, anything else as JSON; a missing value prints the fallback. */
+const printed = (value: unknown, fallback: string): string => {
+  if (typeof value === "string") {
+    return value;
+  }
+  return value === undefined || value === null
+    ? fallback
+    : JSON.stringify(value);
+};
+
+/** The text `gh` prints for one call, by its arguments. */
+function answer(gh: Gh, args: readonly string[]): string {
+  const text = args.join(" ");
+  const page = Number(/&page=(\d+)/.exec(text)?.[1] ?? "1");
+  if (text.includes("rate_limit")) {
+    return gh.rateLimit ?? "{}";
+  }
+  if (args[0] === "issue" || args[0] === "pr") {
+    return printed(args[0] === "issue" ? gh.issues : gh.prs, "[]");
+  }
+  return JSON.stringify(gh.events?.[page - 1] ?? []);
+}
+
 /** Answers each `gh` call the way GitHub does, by the arguments; a string is printed as it is. */
 export function answerGh(runner: FakeRunner, gh: Gh) {
   runner.run.mockImplementation((_command, args) => {
-    const text = args.join(" ");
-    if (text.includes("rate_limit")) {
-      return Promise.resolve(ok(gh.rateLimit ?? "{}"));
-    }
-    if (gh.failure !== undefined) {
+    const isRateLimit = args.join(" ").includes("rate_limit");
+    if (gh.failure !== undefined && !isRateLimit) {
       return Promise.resolve(failed(gh.failure.code, gh.failure.stderr));
     }
-    if (args[0] === "issue" || args[0] === "pr") {
-      const value = args[0] === "issue" ? gh.issues : gh.prs;
-      return Promise.resolve(
-        ok(typeof value === "string" ? value : JSON.stringify(value ?? [])),
-      );
-    }
-    const page = Number(/&page=(\d+)/.exec(text)?.[1] ?? "1");
-    return Promise.resolve(ok(JSON.stringify(gh.events?.[page - 1] ?? [])));
+    return Promise.resolve(ok(answer(gh, args)));
   });
 }
 
@@ -169,6 +182,39 @@ export const UNLABEL_CALLS = [
       occurredAt: "2026-01-08T00:00:00Z",
       number: 7,
       label: "ready-for-agent",
+    },
+  ],
+];
+
+/** A readiness the ready issues reader returns, between ISSUE's opening and close. */
+export const READY = {
+  id: "github:issue.ready:7:11",
+  source: "github" as const,
+  kind: "issue.ready" as const,
+  occurredAt: "2026-01-07T00:00:00Z",
+  number: 7,
+};
+
+/** An issue reopened from the timeline, the event the poll records as issue.reopened; it carries no label. */
+export const REOPEN_EVENT = [
+  [
+    {
+      id: 9,
+      event: "reopened",
+      created_at: "2026-01-09T00:00:00Z",
+      issue: { number: 7 },
+    },
+  ],
+];
+
+export const REOPEN_CALLS = [
+  [
+    {
+      id: "github:issue.reopened:9",
+      source: "github",
+      kind: "issue.reopened",
+      occurredAt: "2026-01-09T00:00:00Z",
+      number: 7,
     },
   ],
 ];

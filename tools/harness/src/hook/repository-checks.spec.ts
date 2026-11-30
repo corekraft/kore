@@ -100,6 +100,7 @@ describe("kb-check hook: the knowledge-base check it runs", () => {
     expect(kbCall[3]).toEqual({
       payload: false,
       faultCode: 1,
+      flags: { "list-unowned": "boolean" },
       help: expect.objectContaining({ purpose: expect.any(String) }),
     });
   });
@@ -110,8 +111,20 @@ describe("kb-check hook: the knowledge-base check it runs", () => {
     await runHandler(kbCall, deps, { strict: true });
     await runHandler(kbCall, deps, {});
 
-    expect(kbCheck).toHaveBeenNthCalledWith(1, true, deps);
-    expect(kbCheck).toHaveBeenNthCalledWith(2, false, deps);
+    expect(kbCheck).toHaveBeenNthCalledWith(1, true, deps, {
+      listUnowned: false,
+    });
+    expect(kbCheck).toHaveBeenNthCalledWith(2, false, deps, {
+      listUnowned: false,
+    });
+  });
+
+  it("passes --list-unowned through as listUnowned, so each unowned file prints", async () => {
+    const deps = asCliDeps({ tag: "deps" });
+
+    await runHandler(kbCall, deps, { "list-unowned": true });
+
+    expect(kbCheck).toHaveBeenCalledWith(false, deps, { listUnowned: true });
   });
 
   it("returns the knowledge-base check's own result unchanged", async () => {

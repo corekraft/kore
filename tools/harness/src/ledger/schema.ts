@@ -1,14 +1,22 @@
-import { PAYLOAD_RULES, type RolloutOrigin } from "./schema-payload.js";
 import {
+  PAYLOAD_RULES,
+  type EvidenceOrigin,
+  type RolloutOrigin,
+} from "./schema-payload.js";
+import {
+  DECISION_BRIEF_RULES,
   DECISION_ROUTE_RULES,
   KINDS,
   LABEL_KINDS,
   LINK_RULES,
   NUMBER_KINDS,
+  POLLER_KINDS,
   COMPACTION_RULES,
   SPLIT_RULES,
   TERMINAL_RULES,
+  WRITER_KINDS,
   type CompactionOrigin,
+  type DecisionBriefOrigin,
   type DecisionRouteOrigin,
   type Kind,
   type SplitOrigin,
@@ -26,7 +34,7 @@ export { isTimestamp };
 export const SOURCES = ["claude", "herdr", "github", "terminal"] as const;
 export type Source = (typeof SOURCES)[number];
 
-export { KINDS, type Kind };
+export { KINDS, POLLER_KINDS, type Kind };
 
 export const OUTCOMES = ["success", "failure"] as const;
 export type Outcome = (typeof OUTCOMES)[number];
@@ -35,22 +43,6 @@ const TOOL_KINDS: readonly Kind[] = ["tool.start", "tool.end"];
 
 /** Workflow runs GitHub concluded: only the conclusion and its time are kept. */
 const RUN_KINDS: readonly Kind[] = ["tool.end", "ci.main", "ci.nightly"];
-
-/** Kinds only `ledger poll-github` writes, from GitHub's own records; `ledger record` refuses them. */
-export const POLLER_KINDS: readonly Kind[] = [
-  "issue.opened",
-  "issue.labelled",
-  "issue.unlabelled",
-  "issue.closed",
-  "pr.opened",
-  "pr.merged",
-  "ci.main",
-  "ci.nightly",
-  "main.revert",
-  "owner.action",
-  "owner.replied",
-  "advisor.overturned",
-];
 
 const LAUNCH_KINDS: readonly Kind[] = ["session.launch"];
 const TOKEN_KINDS: readonly Kind[] = ["token.usage"];
@@ -68,10 +60,12 @@ export interface EventInput
     Partial<TierOrigin>,
     Partial<MergedOrigin>,
     Partial<DecisionRouteOrigin>,
+    Partial<DecisionBriefOrigin>,
     Partial<SplitOrigin>,
     Partial<CompactionOrigin>,
     Partial<TerminalOrigin>,
-    Partial<RolloutOrigin> {
+    Partial<RolloutOrigin>,
+    Partial<EvidenceOrigin> {
   id?: string;
   source: Source;
   kind: Kind;
@@ -170,7 +164,9 @@ const ALLOWED = new Set<string>([
   ...MERGED_RULES.map((rule) => rule.field),
   ...RESULT_RULES.map((rule) => rule.field),
   ...BACKGROUND_RULES.map((rule) => rule.field),
-  ...DECISION_ROUTE_RULES.map((rule) => rule.field),
+  ...[...DECISION_ROUTE_RULES, ...DECISION_BRIEF_RULES].map(
+    (rule) => rule.field,
+  ),
   ...SPLIT_RULES.map((rule) => rule.field),
   ...COMPACTION_RULES.map((rule) => rule.field),
   ...TERMINAL_RULES.map((rule) => rule.field),
@@ -256,7 +252,7 @@ const RULES: readonly Rule[] = [
     field: "role",
     check: isText(NAME),
     hint: NAME_HINT,
-    kinds: [...LAUNCH_KINDS, "spawn.unstamped"],
+    kinds: [...LAUNCH_KINDS, "spawn.unstamped", ...WRITER_KINDS],
   },
   { field: "tier", check: isText(NAME), hint: NAME_HINT, kinds: LAUNCH_KINDS },
   ...LINK_RULES,
@@ -270,6 +266,7 @@ const RULES: readonly Rule[] = [
   ...RESULT_RULES,
   ...PAYLOAD_RULES,
   ...DECISION_ROUTE_RULES,
+  ...DECISION_BRIEF_RULES,
   ...SPLIT_RULES,
   ...COMPACTION_RULES,
   ...TERMINAL_RULES,

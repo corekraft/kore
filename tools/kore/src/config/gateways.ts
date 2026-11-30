@@ -1,5 +1,6 @@
-// Docs: docs/decisions/0042-organization-domains-by-delegation.md
+// ADR: 0042
 // Spec #1612: the environment declares an internal Gateway and an optional external one.
+import { featureEnabled, serviceListenerSetsFlag } from "./features.js";
 import type { Environment, GatewayEntry, GatewayRef } from "./types.js";
 
 /** A lowercase DNS label: the rule a Gateway's name, namespace and issuer follow. */
@@ -13,6 +14,9 @@ type DeclaredPlatform = Partial<Environment["platform"]>;
 
 const noGateway = (name: string) =>
   `environment ${name} must declare gateways.internal (or the single gateway field), for example kore-gateway in kore-system`;
+
+const listenerSetsIssuer = (name: string) =>
+  `service-listener-sets is on in environment ${name}, which needs an issuer on gateways.internal: each suborg's wildcard certificate comes from it; add gateways.internal with name, namespace, port and issuer, for example kore-gateway in kore-system on port 443 with issuer kore-local-ca, or turn service-listener-sets off`;
 
 const missingInternal = (name: string) =>
   `gateways.internal is required when gateways is declared; add gateways.internal with name, namespace, port and issuer (for example kore-gateway in kore-system on port 443 with issuer kore-local-ca) in environment ${name}`;
@@ -28,6 +32,38 @@ export function internalGateway(environment: Environment): GatewayRef {
     throw new Error(noGateway(environment.name));
   }
   return entry;
+}
+
+/**
+ * With service-listener-sets on, the Helm arguments that name the internal Gateway each
+ * suborg's ListenerSet attaches to, and the issuer its wildcard Certificate comes from (issue
+ * 1634), for the platform-apis chart. The issuer is the one gateways.internal declares; the
+ * single gateway field declares none, so none is passed and the chart refuses to render without
+ * one. Off, or for any other component, nothing is passed.
+ */
+export function gatewayArgs(
+  environment: Environment,
+  component: string,
+): string[] {
+  if (
+    component !== "kore-platform-apis" ||
+    !featureEnabled(environment, serviceListenerSetsFlag)
+  ) {
+    return [];
+  }
+  const gateway = internalGateway(environment);
+  const issuer = environment.gateways?.internal?.issuer;
+  return [
+    "--set-string",
+    `internalGateway.name=${gateway.name}`,
+    "--set-string",
+    `internalGateway.namespace=${gateway.namespace}`,
+    "--set",
+    `internalGateway.port=${gateway.port}`,
+    ...(issuer === undefined
+      ? []
+      : ["--set-string", `internalGateway.issuer=${issuer}`]),
+  ];
 }
 
 /** The external Gateway, when gateways.external is declared. */
@@ -112,7 +148,14 @@ function entriesErrors(environment: Environment): string[] {
     errors.push(...entryErrors("gateway", gateway, name, false));
   }
   if (internal !== undefined) {
-    errors.push(...entryErrors("gateways.internal", internal, name, true));
+    // With service-listener-sets on, a missing issuer is named by listenerSetIssuerErrors instead.
+    const issuerRequired = !(
+      featureEnabled(environment, serviceListenerSetsFlag) &&
+      internal.issuer === undefined
+    );
+    errors.push(
+      ...entryErrors("gateways.internal", internal, name, issuerRequired),
+    );
   }
   if (external !== undefined) {
     errors.push(...entryErrors("gateways.external", external, name, true));
@@ -168,15 +211,28 @@ function domainErrors(environment: Environment): string[] {
 }
 
 /**
+ * With service-listener-sets on, each suborg's wildcard Certificate comes from the issuer
+ * gateways.internal declares (issue 1634). Without one, the chart refuses to render only after
+ * earlier components may already be applied, so validation refuses it first.
+ */
+function listenerSetIssuerErrors(environment: Environment): string[] {
+  return featureEnabled(environment, serviceListenerSetsFlag) &&
+    environment.gateways?.internal?.issuer === undefined
+    ? [listenerSetsIssuer(environment.name)]
+    : [];
+}
+
+/**
  * Schema checks of the Gateways and the internal domain, run before any cluster
- * command: a Gateway is declared, each entry is valid, the entries agree, and the
+ * command: a Gateway is declared, each entry is valid, the entries agree, the
  * internal domain is the platform domain with no external Gateway, or
- * internal.<domain> with one.
+ * internal.<domain> with one, and service-listener-sets has the issuer it needs.
  */
 export function gatewayErrors(environment: Environment): string[] {
   return [
     ...presenceErrors(environment),
     ...entriesErrors(environment),
     ...domainErrors(environment),
+    ...listenerSetIssuerErrors(environment),
   ];
 }

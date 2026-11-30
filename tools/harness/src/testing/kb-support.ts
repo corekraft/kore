@@ -1,17 +1,20 @@
 // Shared fixtures for the knowledge health check specs.
 // Docs: infra/plans/4-knowledge.md#step-3-knowledge-health-check
 
-import { findings, format, type TreeDeps } from "../kb/index.js";
+import { findings, format, type KbDeps, type TreeDeps } from "../kb/index.js";
 import { HARNESS_COMMANDS } from "./command-table-support.js";
 
 export type Tree = Record<string, string | null>;
 
-export function fakeDeps(tree: Tree): TreeDeps {
+/** The tree's files and text. Its ADR lookup rejects, so a fixture with a bare ADR marker must supply its own adrPath rather than pass one silently. */
+export function fakeDeps(tree: Tree): TreeDeps & Pick<KbDeps, "adrPath"> {
   const files = Object.keys(tree).filter((path) => tree[path] !== null);
   return {
     files: () => files,
     read: (path) => tree[path] ?? null,
     commands: () => HARNESS_COMMANDS,
+    adrPath: (number) =>
+      Promise.reject(new Error(`no ADR lookup in this fixture for ${number}`)),
   };
 }
 
@@ -65,10 +68,33 @@ export const usage = [
   "`;",
 ].join("\n");
 
-/** A tree that passes every check. Override or add files per test. */
+const CONTEXT_MAP = "docs/domains/context-map.md";
+
+/** A context map whose owns list names the given paths, so the ownership audit finds no unowned file (ADR 0193). */
+export function contextMapOwning(paths: readonly string[]): string {
+  return [
+    "---",
+    "status: active",
+    "summary: Owns the fixture's files.",
+    "last-verified: 2026-11-29",
+    `owns: ${JSON.stringify([...new Set([...paths, CONTEXT_MAP])])}`,
+    "---",
+    "",
+    "# Context map",
+    "",
+  ].join("\n");
+}
+
+/** A tree that passes every check, its files all owned by the context map. Override or add files per test. */
 export function cleanTree(
   overrides: Record<string, string | null> = {},
 ): Record<string, string | null> {
+  const files = { ...baseTree(), ...overrides };
+  const owned = Object.keys(files).filter((path) => files[path] !== null);
+  return { [CONTEXT_MAP]: contextMapOwning(owned), ...files };
+}
+
+function baseTree(): Record<string, string | null> {
   return {
     "README.md": [
       "# Kore",
@@ -105,7 +131,6 @@ export function cleanTree(
     "tools/kore/src/cli/cli.ts": `// Docs: infra/plans/1-a.md#step-1-do-it\n${usage}\n`,
     "tools/kore/src/app/index.ts":
       "// Plan: docs/decisions/0001-a.md. Main module.\nexport {};\n",
-    ...overrides,
   };
 }
 

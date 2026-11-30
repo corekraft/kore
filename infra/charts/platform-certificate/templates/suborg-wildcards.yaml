@@ -7,8 +7,13 @@ record is not listed and renders nothing; the names carry no service name and no
 internal address, only the suborg's own labels. Each Certificate references
 acmeDns01.certificateIssuer, which defaults to the staging issuer: production is
 referenced only by a later change to that value, after staging is Ready.
+While the Organization composition owns the suborg's internal wildcard (suborg-tenancy,
+service-listener-sets and platform-hostname-ownership all on, issue 1634), the internal
+Certificate is not rendered here, so one owner issues each name; the platform wildcard
+is always rendered.
 */}}
 {{- $zone := required "set acmeDns01.zone, which kore passes as the platform domain while acme-dns01 is on" .Values.acmeDns01.zone }}
+{{- $composed := and (index .Values.features "suborg-tenancy") (index .Values.features "service-listener-sets") (index .Values.features "platform-hostname-ownership") }}
 {{- range .Values.acmeDns01.suborgs }}
 ---
 apiVersion: cert-manager.io/v1
@@ -22,6 +27,7 @@ spec:
   issuerRef:
     kind: ClusterIssuer
     name: {{ $.Values.acmeDns01.certificateIssuer }}
+{{- if not $composed }}
 ---
 apiVersion: cert-manager.io/v1
 kind: Certificate
@@ -34,5 +40,6 @@ spec:
   issuerRef:
     kind: ClusterIssuer
     name: {{ $.Values.acmeDns01.certificateIssuer }}
+{{- end }}
 {{- end }}
 {{- end }}

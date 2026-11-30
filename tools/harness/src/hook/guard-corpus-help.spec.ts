@@ -46,7 +46,14 @@ describe("help-request corpus data", () => {
 
   it("refuses each help near-miss for the read-only roles and the judge, as role-read-only (#1802)", () => {
     expect(new Set(HELP_NEAR_MISS_REFUSED.map((c) => c.role))).toEqual(
-      new Set(["judge", "judgment", "principles-review", "reader"]),
+      new Set([
+        "challenger",
+        "judge",
+        "judgment",
+        "principles-review",
+        "reader",
+        "researcher",
+      ]),
     );
     expect(
       HELP_NEAR_MISS_REFUSED.filter((c) => c.rule !== "role-read-only"),

@@ -25,10 +25,16 @@ const OWNER = "junners";
 const REPO = "corekraft/kore";
 const ISSUE = 862;
 
+/** Today's value: the sender line of an advisor's decision, which fromOverturns passes for every issue. */
+const ADVISOR_DECISION = { role: "advisor", command: "decision make" };
+/** The sender line of a writer's review post, measured the same way as a decision. */
+const WRITER_REVIEW = { role: "writer", command: "review post" };
+
 /** Comment bodies, keyed so the mocked sender reader can answer for each. */
 const DECISION = "decision body";
 const ADVISOR_OTHER_COMMAND = "advisor other body";
 const WRITER = "writer body";
+const WRITER_DECISION = "writer decision body";
 const PLAIN = "plain owner reply";
 const APPROVED = "<!-- harness:auto-approved -->\nthe approval";
 
@@ -48,6 +54,10 @@ const SENDERS = new Map<string, Sender>([
   [
     WRITER,
     { command: "review post", session: { role: "writer", name: "fix-x" } },
+  ],
+  [
+    WRITER_DECISION,
+    { command: "decision make", session: { role: "writer", name: "fix-x" } },
   ],
 ]);
 
@@ -79,6 +89,7 @@ describe("overturnEvents: the owner's reply to an advisor decision", () => {
         comment(2, PLAIN, "2026-11-16T11:00:00Z"),
       ],
       OWNER,
+      ADVISOR_DECISION,
     );
 
     expect(events).toEqual([
@@ -101,6 +112,7 @@ describe("overturnEvents: the owner's reply to an advisor decision", () => {
         comment(2, WRITER, "2026-11-16T11:00:00Z"),
       ],
       OWNER,
+      ADVISOR_DECISION,
     );
 
     expect(events).toEqual([]);
@@ -114,6 +126,7 @@ describe("overturnEvents: the owner's reply to an advisor decision", () => {
         comment(2, PLAIN, "2026-11-16T11:00:00Z", "someone-else"),
       ],
       OWNER,
+      ADVISOR_DECISION,
     );
 
     expect(events).toEqual([]);
@@ -124,6 +137,7 @@ describe("overturnEvents: the owner's reply to an advisor decision", () => {
       ISSUE,
       [comment(1, PLAIN, "2026-11-16T11:00:00Z")],
       OWNER,
+      ADVISOR_DECISION,
     );
 
     expect(events).toEqual([]);
@@ -137,6 +151,7 @@ describe("overturnEvents: the owner's reply to an advisor decision", () => {
         comment(2, PLAIN, "2026-11-16T11:00:00Z"),
       ],
       OWNER,
+      ADVISOR_DECISION,
     );
 
     expect(events).toEqual([]);
@@ -153,6 +168,7 @@ describe("overturnEvents: one overturn per decision", () => {
         comment(3, PLAIN, "2026-11-16T12:00:00Z"),
       ],
       OWNER,
+      ADVISOR_DECISION,
     );
 
     expect(events.map((e) => e.id)).toEqual(["github:advisor.overturned:2"]);
@@ -168,6 +184,7 @@ describe("overturnEvents: one overturn per decision", () => {
         comment(4, PLAIN, "2026-11-16T13:00:00Z"),
       ],
       OWNER,
+      ADVISOR_DECISION,
     );
 
     expect(events.map((e) => e.id)).toEqual([
@@ -184,6 +201,7 @@ describe("overturnEvents: one overturn per decision", () => {
         comment(1, DECISION, "2026-11-16T10:00:00Z"),
       ],
       OWNER,
+      ADVISOR_DECISION,
     );
 
     expect(events.map((e) => e.id)).toEqual(["github:advisor.overturned:2"]);
@@ -199,6 +217,7 @@ describe("overturnEvents: what is never counted", () => {
         comment(2, APPROVED, "2026-11-16T11:00:00Z"),
       ],
       OWNER,
+      ADVISOR_DECISION,
     );
 
     expect(events).toEqual([]);
@@ -212,6 +231,51 @@ describe("overturnEvents: what is never counted", () => {
         comment(2, PLAIN, undefined),
       ],
       OWNER,
+      ADVISOR_DECISION,
+    );
+
+    expect(events).toEqual([]);
+  });
+});
+
+describe("overturnEvents: the sender line it measures replies to", () => {
+  it("records the owner's first untagged reply after a comment carrying the given sender line as an overturn", () => {
+    const events = overturnEvents(
+      ISSUE,
+      [
+        comment(1, WRITER, "2026-11-16T10:00:00Z"),
+        comment(2, PLAIN, "2026-11-16T11:00:00Z"),
+      ],
+      OWNER,
+      WRITER_REVIEW,
+    );
+
+    expect(events.map((e) => e.id)).toEqual(["github:advisor.overturned:2"]);
+  });
+
+  it("does not count a reply after a comment carrying another sender line", () => {
+    const events = overturnEvents(
+      ISSUE,
+      [
+        comment(1, DECISION, "2026-11-16T10:00:00Z"),
+        comment(2, PLAIN, "2026-11-16T11:00:00Z"),
+      ],
+      OWNER,
+      WRITER_REVIEW,
+    );
+
+    expect(events).toEqual([]);
+  });
+
+  it("does not count a reply after a comment with the same command from another role", () => {
+    const events = overturnEvents(
+      ISSUE,
+      [
+        comment(1, WRITER_DECISION, "2026-11-16T10:00:00Z"),
+        comment(2, PLAIN, "2026-11-16T11:00:00Z"),
+      ],
+      OWNER,
+      ADVISOR_DECISION,
     );
 
     expect(events).toEqual([]);
@@ -232,9 +296,9 @@ describe("fromOverturns: reading the comments of each decision's issue", () => {
       "api issues/862/comments",
       "repos/corekraft/kore/issues/862/comments",
     );
-    expect(events).toEqual([
-      expect.objectContaining({ id: "github:advisor.overturned:2" }),
-    ]);
+    expect(events).toEqual({
+      events: [expect.objectContaining({ id: "github:advisor.overturned:2" })],
+    });
   });
 
   it("returns the message of a listing that failed, so the poll fails with its cause", async () => {
@@ -251,7 +315,7 @@ describe("fromOverturns: reading the comments of each decision's issue", () => {
     const events = await fromOverturns({} as Runner, REPO, OWNER, []);
 
     expect(pages).not.toHaveBeenCalled();
-    expect(events).toEqual([]);
+    expect(events).toEqual({ events: [] });
   });
 });
 

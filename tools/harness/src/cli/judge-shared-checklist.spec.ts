@@ -13,6 +13,7 @@ import { Ledger } from "../ledger/index.js";
 import { bundleMainRoot } from "../runtime/index.js";
 import { contextWith, fakeLedger } from "./command-support.js";
 import { CLOCK, reportOf } from "./judge-command-support.js";
+import { recordEvidence, withEvidence } from "./judge-evidence.js";
 import { checkedPrecheck, checklistModes, record } from "./judge-shared.js";
 
 vi.mock("node:path");
@@ -34,6 +35,7 @@ vi.mock("../runtime/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../runtime/index.js")>()),
   bundleMainRoot: vi.fn(),
 }));
+vi.mock("./judge-evidence.js");
 
 const MODES = { scan: "audit" } as unknown as ItemModes;
 const SCAN = {
@@ -60,6 +62,10 @@ function ledgerWith(
 
 beforeEach(() => {
   vi.mocked(bundleMainRoot).mockResolvedValue("/main");
+  vi.mocked(withEvidence).mockImplementation((_c, _root, _repo, report) =>
+    Promise.resolve(report),
+  );
+  vi.mocked(recordEvidence).mockResolvedValue();
 });
 
 describe("judge checklist modes", () => {
@@ -112,6 +118,20 @@ describe("judge checked precheck", () => {
     expect(await checkedPrecheck(c, "/r", "o/k", 42, ["bot"])).toBe(applied);
     expect(precheck).toHaveBeenCalledWith(c, "/r", "o/k", 42, ["bot"]);
     expect(applyChecklist).toHaveBeenCalledWith(read, MODES, new Set());
+  });
+
+  it("reads the change evidence onto the report before the modes are applied to it", async () => {
+    const read = reportOf();
+    const withFindings = reportOf({ evidence: [] });
+    vi.mocked(readInventory).mockResolvedValue({ guardrails: [] });
+    vi.mocked(modesFrom).mockReturnValue(MODES);
+    vi.mocked(precheck).mockResolvedValue(read);
+    vi.mocked(withEvidence).mockResolvedValue(withFindings);
+    vi.mocked(applyChecklist).mockReturnValue(withFindings);
+    const c = context();
+    await checkedPrecheck(c, "/r", "o/k", 42, []);
+    expect(withEvidence).toHaveBeenCalledWith(c, "/r", "o/k", read);
+    expect(applyChecklist).toHaveBeenCalledWith(withFindings, MODES, new Set());
   });
 
   it("reads the activation events from the shared ledger only when the diff changes the inventory", async () => {
@@ -219,5 +239,15 @@ describe("judge audit firings in the ledger", () => {
     ).rejects.toThrow(
       "The precheck ran, but the ledger event for audit item judge-scan was rejected: full Fix the ledger, then rerun `harness judge precheck 42`.",
     );
+  });
+});
+
+describe("judge-evidence events in the ledger", () => {
+  it("writes the judge-evidence events to the same shared ledger, after the verdict", async () => {
+    const fake = ledgerWith();
+    const c = context();
+    const checked = reportOf({ evidence: [] });
+    await record(c, checked);
+    expect(recordEvidence).toHaveBeenCalledWith(c, fake.ledger, checked);
   });
 });

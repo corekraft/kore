@@ -5,7 +5,13 @@
 // guard-corpus.ts runs these through the hook.
 import type { CorpusCase, OrdinaryCase } from "./guard-corpus.js";
 
-const READ_ONLY = ["reader", "principles-review", "judgment"];
+const READ_ONLY = [
+  "reader",
+  "principles-review",
+  "judgment",
+  "researcher",
+  "challenger",
+];
 /** The roles that never run an hc command: the read-only roles and the judge. */
 const NO_TERMINAL = [...READ_ONLY, "judge"];
 

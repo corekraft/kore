@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0147-vps-v1-is-every-applicable-flag-proven-live-one-per-run-from-release-locks.md
+// ADR: 0147
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FlagError, vpsLine, vpsUnprovenFlags } from "../flag/index.js";
 import { GuardrailError, modeOf, readInventory } from "../guardrail/index.js";

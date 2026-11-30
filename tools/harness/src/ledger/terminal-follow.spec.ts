@@ -5,7 +5,12 @@ import {
   NOW,
   recordsEverything,
 } from "./ledger-support.js";
-import type { Terminal, TerminalEvent, Terminals } from "../terminal/index.js";
+import type {
+  Terminal,
+  TerminalEvent,
+  TerminalNotice,
+  Terminals,
+} from "../terminal/index.js";
 import { followTerminals } from "./terminal-follow.js";
 import { reconcileTerminals } from "./terminal-reconcile.js";
 import { lastReadings, planTerminals } from "./terminal-watch.js";
@@ -27,7 +32,7 @@ const TERMINAL: Terminal = {
 };
 
 /** An event stream that yields these events, then ends (or throws, when given an error). */
-function streamOf(events: TerminalEvent[], fails?: Error) {
+function streamOf(events: (TerminalEvent | TerminalNotice)[], fails?: Error) {
   return (async function* () {
     yield* events;
     if (fails !== undefined) {
@@ -36,7 +41,7 @@ function streamOf(events: TerminalEvent[], fails?: Error) {
   })();
 }
 
-function setup(events: () => AsyncIterable<TerminalEvent>) {
+function setup(events: () => AsyncIterable<TerminalEvent | TerminalNotice>) {
   const fake = fakeLedger();
   recordsEverything(fake.record);
   fake.list.mockResolvedValue({ events: [], skipped: 0 });
@@ -47,8 +52,10 @@ function setup(events: () => AsyncIterable<TerminalEvent>) {
   const eventsSpy = vi.fn(events);
   const terminals = { get, events: eventsSpy } as unknown as Terminals;
   const clock = fakeClock();
-  const run = () => followTerminals({ ledger: fake.ledger, terminals, clock });
-  return { fake, get, terminals, eventsSpy, run };
+  const log = vi.fn();
+  const run = () =>
+    followTerminals({ ledger: fake.ledger, terminals, clock, log });
+  return { fake, get, terminals, eventsSpy, log, run };
 }
 
 const RECORD = {
@@ -176,11 +183,29 @@ describe("followTerminals: the end of the stream", () => {
 
   it("ends with the message of a stream that fails", async () => {
     const { run } = setup(() =>
-      streamOf([], new Error("hc events printed a line that is not an event")),
+      streamOf([], new Error("hc events ended with exit code 1")),
     );
     expect(await run()).toEqual({
       ok: false,
-      message: "hc events printed a line that is not an event",
+      message: "hc events ended with exit code 1",
     });
+  });
+});
+
+describe("followTerminals: a line that is no event", () => {
+  it("logs the line's note, skips it, and keeps following the stream", async () => {
+    vi.mocked(planTerminals).mockReturnValueOnce({
+      events: [RECORD],
+      last: new Map(),
+    });
+    const { fake, get, log, run } = setup(() =>
+      streamOf([{ notice: '"garbage"' }, { kind: "changed", terminal: "t2" }]),
+    );
+    expect(await run()).toEqual({ ok: true });
+    expect(log).toHaveBeenCalledWith(
+      'hc events printed a line that is not an event; skipped it: "garbage"',
+    );
+    expect(get).toHaveBeenCalledTimes(1);
+    expect(fake.record.mock.calls).toEqual([[RECORD]]);
   });
 });

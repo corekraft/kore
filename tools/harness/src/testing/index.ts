@@ -81,6 +81,7 @@ export {
   adrFrontmatter,
   check,
   cleanTree,
+  contextMapOwning,
   fakeDeps,
   ideaFields,
   ideaFile,

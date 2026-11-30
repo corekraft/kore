@@ -4,7 +4,7 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import { commandFindings } from "./command-checks.js";
 import { checkFrontmatter } from "./document-checks.js";
-import { findings } from "./findings.js";
+import { findings, INDEX } from "./findings.js";
 import { checkIdea } from "./idea-checks.js";
 import { FIX_INDEX, FIX_LINK, PROBLEM } from "./kb-support.js";
 import {
@@ -16,7 +16,8 @@ import {
 } from "./markdown.js";
 
 vi.mock("./document-checks.js", () => ({ checkFrontmatter: vi.fn() }));
-vi.mock("../flow/index.js", () => ({
+vi.mock("../flow/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../flow/index.js")>()),
   flowMetricNames: vi.fn(() => ["friction.total"]),
 }));
 vi.mock("./command-checks.js", () => ({ commandFindings: vi.fn(() => []) }));
@@ -276,6 +277,11 @@ test("Docs:, Plan: and ADR: markers whose path or anchor does not resolve are re
     "ADR: anchor #no-such is not a heading in docs/decisions/0001-a.md",
     "use one of its heading slugs, e.g. #adr-0001-a",
   ]);
+});
+
+test("findings() leaves a bare ADR number to adrMarkerFindings, and a Docs: number keeps its path check", () => {
+  scan({ [INDEX]: "", "a.ts": "// ADR: 0155", "b.ts": "// Docs: 0155" });
+  expect(calls().map(([file]) => file)).toEqual(["b.ts"]);
 });
 
 test("the CLI usage text's commands must each appear in README.md, once each", () => {

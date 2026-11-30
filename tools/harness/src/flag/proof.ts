@@ -190,6 +190,24 @@ function lockJudge(release: ReleaseLock | undefined): Judge {
 }
 
 /**
+ * The source a confirmed verification outcome counts as, or undefined when
+ * activation would refuse it: a live run the judge accepts, or an owner waiver
+ * outside a production environment (ADR 0147). Any other source never counts.
+ */
+function countedSource(
+  path: string,
+  fields: Map<string, string>,
+  judge: Judge,
+  production: boolean,
+): ProofSource | undefined {
+  const source = fields.get("Source");
+  if (source === "live-run") {
+    return judge(path, fields) === undefined ? source : undefined;
+  }
+  return source === "owner-waiver" && !production ? source : undefined;
+}
+
+/**
  * Every flag's proof on record in one environment, read in one pass over the
  * ideas: a live run that counts under the same rules as activation, else the
  * flag's owner waiver. A live run always wins over a waiver, and in a
@@ -212,7 +230,6 @@ export async function recordedProofs(
     }
     const fields = lines(section);
     const flag = fields.get("Flag");
-    const source = fields.get("Source");
     if (
       flag === undefined ||
       fields.get("Result") !== "confirmed" ||
@@ -221,15 +238,72 @@ export async function recordedProofs(
     ) {
       continue;
     }
+    const source = countedSource(record.path, fields, judge, production);
     const at = { idea: record.number, path: record.path };
+    if (source === "live-run" && found.get(flag)?.source !== "live-run") {
+      found.set(flag, { ...at, source });
+    } else if (source === "owner-waiver" && !found.has(flag)) {
+      found.set(flag, { ...at, source });
+    }
+  }
+  return found;
+}
+
+/** A proof activation would count, with the flag and environment it proves and the day it was recorded, at UTC midnight. */
+export interface DatedProof extends Proof {
+  flag: string;
+  environment: string;
+  at: Date;
+}
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * Every proof on record that activation would count, in every environment,
+ * each with the day it was recorded: the same rule as `recordedProofs`, but
+ * every counting outcome is kept, not one per flag, so a reader can date the
+ * wait each one starts. `production` says whether an environment is marked
+ * production, where an owner waiver does not count (ADR 0147). An outcome
+ * whose `Recorded` field is not a day is left out, since it has no date.
+ */
+export async function datedProofs(
+  repo: IdeaRepository,
+  release: ReleaseLock | undefined,
+  production: (environment: string) => boolean,
+): Promise<DatedProof[]> {
+  const judge = lockJudge(release);
+  const found: DatedProof[] = [];
+  for (const record of await repo.list()) {
+    const section = outcomeSection(await repo.source(record));
+    const fields =
+      section === undefined ? new Map<string, string>() : lines(section);
+    const flag = fields.get("Flag") ?? "";
+    const environment = fields.get("Environment") ?? "";
+    const recorded = fields.get("Recorded") ?? "";
     if (
-      source === "live-run" &&
-      judge(record.path, fields) === undefined &&
-      found.get(flag)?.source !== "live-run"
+      flag === "" ||
+      environment === "" ||
+      !DAY.test(recorded) ||
+      fields.get("Result") !== "confirmed" ||
+      fields.get("Kind") !== "verification"
     ) {
-      found.set(flag, { ...at, source: "live-run" });
-    } else if (source === "owner-waiver" && !production && !found.has(flag)) {
-      found.set(flag, { ...at, source: "owner-waiver" });
+      continue;
+    }
+    const source = countedSource(
+      record.path,
+      fields,
+      judge,
+      production(environment),
+    );
+    if (source !== undefined) {
+      found.push({
+        idea: record.number,
+        path: record.path,
+        source,
+        flag,
+        environment,
+        at: new Date(`${recorded}T00:00:00Z`),
+      });
     }
   }
   return found;

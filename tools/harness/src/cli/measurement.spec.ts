@@ -4,7 +4,7 @@ import { measurement } from "./measurement.js";
 
 const {
   ledgerCommands,
-  flowCommands,
+  flowDomain,
   queueDomain,
   retroCommands,
   orchestrateCommands,
@@ -28,7 +28,7 @@ const {
   };
   return {
     ledgerCommands: { record: command },
-    flowCommands: { report: command },
+    flowDomain: { report: command, constraint: command },
     queueDomain: { next: command },
     retroCommands: { due: command },
     orchestrateCommands: { run: command },
@@ -38,7 +38,7 @@ const {
 });
 
 vi.mock("./ledger-commands.js", () => ({ ledgerCommands }));
-vi.mock("./flow-commands.js", () => ({ flowCommands }));
+vi.mock("./flow-domain.js", () => ({ flowDomain }));
 vi.mock("./queue-help.js", () => ({ queueDomain }));
 vi.mock("./retro-commands.js", () => ({ retroCommands }));
 vi.mock("./approve-commands.js", () => ({ approveCommand }));
@@ -49,7 +49,7 @@ describe("measurement command map", () => {
   it("maps the ledger domain to the ledger commands and the flow domain to the flow commands", () => {
     expect(measurement).toEqual({
       ledger: ledgerCommands,
-      flow: flowCommands,
+      flow: flowDomain,
       queue: queueDomain,
       retro: retroCommands,
       orchestrate: orchestrateCommands,
@@ -60,7 +60,7 @@ describe("measurement command map", () => {
 
   it("maps each domain word to the same command map object, not a copy", () => {
     expect(measurement.ledger).toBe(ledgerCommands);
-    expect(measurement.flow).toBe(flowCommands);
+    expect(measurement.flow).toBe(flowDomain);
     expect(measurement.queue).toBe(queueDomain);
     expect(measurement.retro).toBe(retroCommands);
     expect(measurement.orchestrate).toBe(orchestrateCommands);

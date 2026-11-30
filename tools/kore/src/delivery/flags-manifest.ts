@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0169-an-app-declares-its-flags-and-the-platform-holds-their-state.md
+// ADR: 0169
 // The schema of an application's flags.yaml. The file is JSON-compatible YAML (AGENTS.md),
 // so it parses with JSON.parse and needs no YAML dependency.
 

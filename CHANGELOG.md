@@ -1,5 +1,186 @@
 # Changelog
 
+## [0.34.0](https://github.com/corekraft/kore/compare/v0.33.0...v0.34.0) (2026-11-29)
+
+
+### Features
+
+* **adr:** print an ADR's path from its number ([#2476](https://github.com/corekraft/kore/issues/2476)) ([32cb98c](https://github.com/corekraft/kore/commit/32cb98c3a3d48d500842a424811e1be29e8a00e0)), closes [#2308](https://github.com/corekraft/kore/issues/2308)
+* **agents:** add the researcher and challenger decision-brief definitions ([#2368](https://github.com/corekraft/kore/issues/2368)) ([3bf784c](https://github.com/corekraft/kore/commit/3bf784c4227e6a52c0eca4dedb4dc2a8f72e4977))
+* **agents:** install the lanes' tooling from the agents role ([#2419](https://github.com/corekraft/kore/issues/2419)) ([293263a](https://github.com/corekraft/kore/commit/293263aa32a033bd76912c6516e50dc09a995394)), closes [#2180](https://github.com/corekraft/kore/issues/2180)
+* **decision:** decide a two-way default on silence by a pure rule ([#2397](https://github.com/corekraft/kore/issues/2397)) ([a27ce35](https://github.com/corekraft/kore/commit/a27ce356cfa00d1e962ab42fef72512cd5c8e249)), closes [#2263](https://github.com/corekraft/kore/issues/2263)
+* **decision:** render the inbox one-way by unblock count, then two-way by default date ([#2386](https://github.com/corekraft/kore/issues/2386)) ([dcab080](https://github.com/corekraft/kore/commit/dcab0801c34a880dc6469afc809ccd97e4ed0a18))
+* **decision:** render the two-way digest from typed items, counts first ([#2378](https://github.com/corekraft/kore/issues/2378)) ([ad1987c](https://github.com/corekraft/kore/commit/ad1987c1d54783b849f269d4d24f1547a24c9786))
+* **decision:** reserve product scope and architecture in the reserved list ([#2357](https://github.com/corekraft/kore/issues/2357)) ([5ab22ee](https://github.com/corekraft/kore/commit/5ab22eecccf8ef9f85f9a1c0ee045667f12078fa))
+* **decision:** route a brief to the advisor, two-way or one-way by a pure check ([#2391](https://github.com/corekraft/kore/issues/2391)) ([49da3aa](https://github.com/corekraft/kore/commit/49da3aaff0f6e0ffa16f41e187eafdf8128ee658)), closes [#2253](https://github.com/corekraft/kore/issues/2253)
+* **flow:** compute a capability's rung from its GitHub facts as of a time ([#2379](https://github.com/corekraft/kore/issues/2379)) ([ed27256](https://github.com/corekraft/kore/commit/ed27256c351bc364c7864ed3cb7630a610570f27))
+* **flow:** flow ladder prints the time to first live capability of ship-an-app ([#2418](https://github.com/corekraft/kore/issues/2418)) ([d7bcfad](https://github.com/corekraft/kore/commit/d7bcfadb1468fc5ce692c80beab23295bc7a0ce3))
+* **flow:** harness flow ladder prints each capability's rung, climbs, falls and mismatches ([#2398](https://github.com/corekraft/kore/issues/2398)) ([abb419c](https://github.com/corekraft/kore/commit/abb419cb62c3bc9618dc84f6a6948b0427bd6d3b))
+* **flow:** show WIP per stage against the plan 18 flow limits ([#2400](https://github.com/corekraft/kore/issues/2400)) ([23a3f04](https://github.com/corekraft/kore/commit/23a3f04d2f13eb823bb1f79b9450f4378e90affb))
+* **guard:** audit a kore/evidence status posted outside pr evidence ([#2451](https://github.com/corekraft/kore/issues/2451)) ([19d7926](https://github.com/corekraft/kore/commit/19d7926bfe9c4182d28f6f7639d906b714a851a5)), closes [#2211](https://github.com/corekraft/kore/issues/2211)
+* **harness:** a live proof's Proof part shows its recorded kore-vps outcome ([#2519](https://github.com/corekraft/kore/issues/2519)) ([908c328](https://github.com/corekraft/kore/commit/908c32815698bb12b648b0b8b738cf1bbd2fa2f6))
+* **harness:** capability status writes each status from its evidence ([#2374](https://github.com/corekraft/kore/issues/2374)) ([0ba6392](https://github.com/corekraft/kore/commit/0ba639272b2577250a02596e22c541c4dae94ddf))
+* **harness:** count the capability ladder's climbs and falls per week ([#2389](https://github.com/corekraft/kore/issues/2389)) ([f399a8d](https://github.com/corekraft/kore/commit/f399a8d31c97319c9bb8313a4c7976d5a8eee2be)), closes [#2175](https://github.com/corekraft/kore/issues/2175)
+* **harness:** flow constraint prints the PR wait beside the other waits ([#2496](https://github.com/corekraft/kore/issues/2496)) ([a2ed897](https://github.com/corekraft/kore/commit/a2ed897a2ee4d2ef0d935bf9d42c08137b148e3e))
+* **harness:** flow constraint prints the three waits and names the largest ([#2376](https://github.com/corekraft/kore/issues/2376)) ([41c5fe4](https://github.com/corekraft/kore/commit/41c5fe456ef398051e6962e33e32824b11d7747a))
+* **harness:** flow constraint shows the send-back share and host load ([#2478](https://github.com/corekraft/kore/issues/2478)) ([7be8f86](https://github.com/corekraft/kore/commit/7be8f867032bac5acd745714d48526835c92eb59))
+* **harness:** lanes sync ends each pass with the whole-graph check's report ([#2457](https://github.com/corekraft/kore/issues/2457)) ([cd45806](https://github.com/corekraft/kore/commit/cd458062a006b90dd60933463bf034e5bdadea2d))
+* **harness:** lanes sync proposes the next product lead ([#2511](https://github.com/corekraft/kore/issues/2511)) ([a757ca1](https://github.com/corekraft/kore/commit/a757ca1cabf1e7c8bd206124baeb2f267c8c923b))
+* **harness:** measure hook CPU and serve hooks from a resident process behind hook-server ([#2464](https://github.com/corekraft/kore/issues/2464)) ([a6570a0](https://github.com/corekraft/kore/commit/a6570a0f4b5b8ac4adb11538783bacd3fa564c77))
+* **harness:** order rehearsed flags for kore-vps bring-up slots ([#2542](https://github.com/corekraft/kore/issues/2542)) ([a544b6b](https://github.com/corekraft/kore/commit/a544b6b3942f6dc12b2a3aad79ae390ebed62ba4))
+* **harness:** plan ranking-ask posts the ranking item to the owner inbox ([#2525](https://github.com/corekraft/kore/issues/2525)) ([2553a0b](https://github.com/corekraft/kore/commit/2553a0b6d5bf37319c68ff7a2b25dbb0e342f6ec))
+* **harness:** poll the ledger on one schedule behind poll-schedule ([#2420](https://github.com/corekraft/kore/issues/2420)) ([bf32b3d](https://github.com/corekraft/kore/commit/bf32b3d77b44a1e8e45160a2b6a6c938a77d9fa8))
+* **harness:** pr evidence chooses a profile and writes the Diagram part ([#2380](https://github.com/corekraft/kore/issues/2380)) ([c7b5008](https://github.com/corekraft/kore/commit/c7b500873046e761e9a1ec7b498ec92873d1514f))
+* **harness:** pr evidence picks a docs-only profile with a kb-check Run ([#2477](https://github.com/corekraft/kore/issues/2477)) ([d92b194](https://github.com/corekraft/kore/commit/d92b194f6aa88316959cac2f4db6ff4b2dbbfab3))
+* **harness:** pr evidence proves named tests fail at the merge base ([#2362](https://github.com/corekraft/kore/issues/2362)) ([864aae4](https://github.com/corekraft/kore/commit/864aae47e9716088f44ef99c3034b80af6fc6373))
+* **harness:** pr evidence renders a contract's overlays byte for byte at the merge base and head ([#2491](https://github.com/corekraft/kore/issues/2491)) ([1b03feb](https://github.com/corekraft/kore/commit/1b03feb5ec9b12d7afb882b545ac4aa90d07375d))
+* **harness:** products check audits each open issue's product label ([#2475](https://github.com/corekraft/kore/issues/2475)) ([a0c95b9](https://github.com/corekraft/kore/commit/a0c95b916e528f95225a2c69bac3d820cef4107c))
+* **harness:** session spawn verifies a researcher's or challenger's model before its brief ([#2393](https://github.com/corekraft/kore/issues/2393)) ([0775921](https://github.com/corekraft/kore/commit/077592198208b199ebd86dfa34ecdab04243ac9f))
+* **judge:** judge-evidence checklist item in audit, with would-refuse ledger events ([#2399](https://github.com/corekraft/kore/issues/2399)) ([debd700](https://github.com/corekraft/kore/commit/debd7008cfa2be26f8a3135ea4b42a952d36c165))
+* **kb:** kb-check fails on overlapping owns and warns on unowned files ([#2366](https://github.com/corekraft/kore/issues/2366)) ([0a8d210](https://github.com/corekraft/kore/commit/0a8d21073fd1a361e2751ee16b008039576711cd))
+* **kb:** kb-check reports a capability's missing fields and a term defined twice in one glossary ([#2490](https://github.com/corekraft/kore/issues/2490)) ([7eb0027](https://github.com/corekraft/kore/commit/7eb00276655d480dbd0d07755a72c4b5714b11d2)), closes [#2280](https://github.com/corekraft/kore/issues/2280)
+* **kb:** resolve a bare ADR: NNNN code marker in either decision folder ([#2394](https://github.com/corekraft/kore/issues/2394)) ([c1a7e36](https://github.com/corekraft/kore/commit/c1a7e36cd9905f062bae180882a5eeeefd2f6236))
+* **lanes:** stop idle product leads and brief product documents ([#2549](https://github.com/corekraft/kore/issues/2549)) ([71c8f47](https://github.com/corekraft/kore/commit/71c8f47367719d326b65650bf3ca4842d35ca252))
+* **ledger:** overturnEvents takes the decision's sender line as a parameter ([#2454](https://github.com/corekraft/kore/issues/2454)) ([3bf9707](https://github.com/corekraft/kore/commit/3bf9707e84d52b83f9cf06f906cdc4795bc73e3e)), closes [#2185](https://github.com/corekraft/kore/issues/2185)
+* **plan:** add the graph-check rules over the work graph ([#2385](https://github.com/corekraft/kore/issues/2385)) ([99a82e5](https://github.com/corekraft/kore/commit/99a82e5e1b691ad5882c3286e8ea946f11bfb0f3))
+* **plan:** graph-check --all checks the whole open graph in audit mode ([#2447](https://github.com/corekraft/kore/issues/2447)) ([ea80163](https://github.com/corekraft/kore/commit/ea80163012b73d662838fd7f0e92e6b937cee50c))
+* **plan:** graph-check --measure reports the trial's three numbers and gate ([#2461](https://github.com/corekraft/kore/issues/2461)) ([caf5ade](https://github.com/corekraft/kore/commit/caf5adee4598b4df9d01e50825049730c613ad9e))
+* **plan:** graph-check checks one feature's work graph ([#2411](https://github.com/corekraft/kore/issues/2411)) ([da6334c](https://github.com/corekraft/kore/commit/da6334c546714237d51b93f7bcadd07bb9f4d130))
+* **plan:** graph-check flags shared files and cross-product build edges ([#2395](https://github.com/corekraft/kore/issues/2395)) ([7cb2c1b](https://github.com/corekraft/kore/commit/7cb2c1b481c207baf8ccad8b21694b88954051a6))
+* **plan:** read and schema-check the cross-domain product ranking ([#2387](https://github.com/corekraft/kore/issues/2387)) ([0a5dea2](https://github.com/corekraft/kore/commit/0a5dea2116bd1adcd294468f751697c759c3cc85))
+* **platform:** kore platform render --offline renders without a kubectl call ([#2466](https://github.com/corekraft/kore/issues/2466)) ([ff0c3d4](https://github.com/corekraft/kore/commit/ff0c3d43ce3e33acd29add50273ea67957907cfa)), closes [#2446](https://github.com/corekraft/kore/issues/2446)
+* **products:** label each open issue with its product from the context map ([#2456](https://github.com/corekraft/kore/issues/2456)) ([720169e](https://github.com/corekraft/kore/commit/720169e5598ce9c206a96cdf728bb9cd37b8ee3c))
+* **proof:** proof rehearse runs a flag's tests and renders it at the head commit ([#2480](https://github.com/corekraft/kore/issues/2480)) ([5d60621](https://github.com/corekraft/kore/commit/5d6062106a6f4f664f8c8a52d2fd17bf9fbe17dd))
+* **queue:** count an item's open transitive dependents and its directly ready ones ([#2373](https://github.com/corekraft/kore/issues/2373)) ([26d80b9](https://github.com/corekraft/kore/commit/26d80b9c3869e18bcbedcaa2f855f60d5b6b0913))
+* **queue:** lanes-ready computes class and score from the product ranking ([#2402](https://github.com/corekraft/kore/issues/2402)) ([3c282ce](https://github.com/corekraft/kore/commit/3c282ce9ed1680a9a86476565e08eab6779f8a8a))
+* **queue:** lanes-ready reports the flow limits in audit ([#2492](https://github.com/corekraft/kore/issues/2492)) ([f359de2](https://github.com/corekraft/kore/commit/f359de27d519199bcae66ebc4e23c8b79a08be04))
+* **queue:** plan the merge queue in computed-priority order ([#2540](https://github.com/corekraft/kore/issues/2540)) ([5325bc6](https://github.com/corekraft/kore/commit/5325bc6a6786a4b4a21ab46afc2cd93d71cb8595)), closes [#2229](https://github.com/corekraft/kore/issues/2229)
+* **queue:** read the unblock counter's edges from graph's GitHub reader ([#2396](https://github.com/corekraft/kore/issues/2396)) ([00892da](https://github.com/corekraft/kore/commit/00892da5c687e3a82bdc11f283ef8e05879a6e6b)), closes [#2255](https://github.com/corekraft/kore/issues/2255)
+
+
+### Bug fixes
+
+* **decision:** leave product scope and architecture out of the reserved-matcher spec ([#2485](https://github.com/corekraft/kore/issues/2485)) ([f21f065](https://github.com/corekraft/kore/commit/f21f0654a04c272d510fa66bc64224f43fe42001)), closes [#2482](https://github.com/corekraft/kore/issues/2482)
+* **harness:** bound ledger poll-github by a rate reserve and a request budget ([#2537](https://github.com/corekraft/kore/issues/2537)) ([0bba626](https://github.com/corekraft/kore/commit/0bba62656f1f2e7f85a6b6c33a2a16597c833b78))
+* **harness:** catch up a stale poll window through since= and a 10-page bound ([#2489](https://github.com/corekraft/kore/issues/2489)) ([f3e0ff8](https://github.com/corekraft/kore/commit/f3e0ff8a5e5616bcc83511b0735d43b03a519169))
+* **harness:** guard the researcher and challenger panes as read-only roles ([#2383](https://github.com/corekraft/kore/issues/2383)) ([2acccdd](https://github.com/corekraft/kore/commit/2acccddf6f8862fb3f66b18bcd9115fc697ed510)), closes [#2377](https://github.com/corekraft/kore/issues/2377)
+* **harness:** lanes sync closes with --force so a blocked bd item still closes ([#2468](https://github.com/corekraft/kore/issues/2468)) ([dd44d84](https://github.com/corekraft/kore/commit/dd44d84be168fb64ce87d00da87543e2fa80d534)), closes [#2462](https://github.com/corekraft/kore/issues/2462)
+* **harness:** lanes sync creates no spec parent or filtered issue ([#2382](https://github.com/corekraft/kore/issues/2382)) ([1f6e0a7](https://github.com/corekraft/kore/commit/1f6e0a70ce9c4599635b06c45d41467e37e03f41))
+* **harness:** only a scheduled ledger poll writes the freshness stamp ([#2469](https://github.com/corekraft/kore/issues/2469)) ([39c2ff5](https://github.com/corekraft/kore/commit/39c2ff50cfb0278a3ff4da735f7f06745d426448)), closes [#2459](https://github.com/corekraft/kore/issues/2459) [#2408](https://github.com/corekraft/kore/issues/2408)
+* **harness:** page the poll's workflow run listing past 200 runs ([#2463](https://github.com/corekraft/kore/issues/2463)) ([be9fc1f](https://github.com/corekraft/kore/commit/be9fc1f39a5707d33dda661fbb9b8436c29d0571))
+* **harness:** restore the host-sample write on the hc spawn path ([#2452](https://github.com/corekraft/kore/issues/2452)) ([c9178a9](https://github.com/corekraft/kore/commit/c9178a9983df0ee93d8b9618a2fab00cd7f482c2))
+* **harness:** route a brief with no default or no default date one-way ([#2416](https://github.com/corekraft/kore/issues/2416)) ([fd15150](https://github.com/corekraft/kore/commit/fd15150dbf58ec2533ff8038a458bd72c3b8d7de)), closes [#2410](https://github.com/corekraft/kore/issues/2410)
+* **ledger:** page the owner-action pull request search past 200 ([#2520](https://github.com/corekraft/kore/issues/2520)) ([4dfc235](https://github.com/corekraft/kore/commit/4dfc23521f5e7c625c90265ff3a95ff5b362ee57))
+* **ledger:** page the ready-for-agent search instead of refusing past 100 issues ([#2412](https://github.com/corekraft/kore/issues/2412)) ([52ae065](https://github.com/corekraft/kore/commit/52ae065eaed0959fb7544aa92eacd3979a171c56))
+* **scan:** scan a pull request's own commits in the secret history pass ([#2141](https://github.com/corekraft/kore/issues/2141)) ([5311602](https://github.com/corekraft/kore/commit/5311602d11c1ccfc5567b5acf22573605a5cf3ab))
+
+
+### Documentation
+
+* **agents:** add the judge-evidence change-evidence line to Changes, audited ([#2403](https://github.com/corekraft/kore/issues/2403)) ([7b3e0cc](https://github.com/corekraft/kore/commit/7b3e0cce4e92763de95e1d849a29d217019c7813))
+* **agents:** document the contract-test convention between products ([#2409](https://github.com/corekraft/kore/issues/2409)) ([4f024e5](https://github.com/corekraft/kore/commit/4f024e5f010ae29bd866cd4768ead345a649f0a5)), closes [#2172](https://github.com/corekraft/kore/issues/2172)
+* **decisions:** classify ADR 0197 to factory ([#2470](https://github.com/corekraft/kore/issues/2470)) ([3b688b0](https://github.com/corekraft/kore/commit/3b688b015452cec892942f06f8820030624f971b)), closes [#2314](https://github.com/corekraft/kore/issues/2314)
+* **decisions:** classify every ADR to a domain or platform ([#2372](https://github.com/corekraft/kore/issues/2372)) ([6d939b4](https://github.com/corekraft/kore/commit/6d939b45552806540b062b9799703fb391e14c0c))
+* **domains:** add the app flags charter, capabilities and glossary ([#2497](https://github.com/corekraft/kore/issues/2497)) ([a2ac512](https://github.com/corekraft/kore/commit/a2ac5121542ce93f47e81e8718cb406f4c92de6e))
+* **domains:** add the app release pipeline charter, capabilities and glossary ([#2501](https://github.com/corekraft/kore/issues/2501)) ([9b926d1](https://github.com/corekraft/kore/commit/9b926d1bbbb9e3d5e56e8facec2740448cde3c9e))
+* **domains:** add the database change safety charter, capabilities and glossary ([#2507](https://github.com/corekraft/kore/issues/2507)) ([f2862cf](https://github.com/corekraft/kore/commit/f2862cfb8445f0faeeed1793ec423b0237ee903b))
+* **domains:** add the kore cli charter, capabilities and glossary ([#2523](https://github.com/corekraft/kore/issues/2523)) ([bba915f](https://github.com/corekraft/kore/commit/bba915f433a80230de90a187cb3e15e0d6f2e682))
+* **domains:** add the mesh and network security charter, capabilities and glossary ([#2510](https://github.com/corekraft/kore/issues/2510)) ([b3d9f21](https://github.com/corekraft/kore/commit/b3d9f21c0a20d7d8fd9d844497eaf962dded79f6))
+* **domains:** add the platform releases charter, capabilities and glossary ([#2530](https://github.com/corekraft/kore/issues/2530)) ([f317242](https://github.com/corekraft/kore/commit/f317242e044c535a58080168eba0568d995a0341))
+* **domains:** add the signals and alerts charter, capabilities and glossary ([#2546](https://github.com/corekraft/kore/issues/2546)) ([7119d70](https://github.com/corekraft/kore/commit/7119d707ba1f0f760b348b77697ee8d88b227ba0))
+* **plans:** freeze plan 18's flow baseline for the 14 days to 2026-11-28 ([#2392](https://github.com/corekraft/kore/issues/2392)) ([e5c9c8d](https://github.com/corekraft/kore/commit/e5c9c8d64dd54981432c86e3395b69a89c2ae497)), closes [#2165](https://github.com/corekraft/kore/issues/2165)
+* **plans:** reconcile plan 18 with delivered work ([#2388](https://github.com/corekraft/kore/issues/2388)) ([d30eb98](https://github.com/corekraft/kore/commit/d30eb98d1a963497c1d343e5a4df956c442111a8))
+* **plans:** reconcile plan 18 with delivered work ([#2401](https://github.com/corekraft/kore/issues/2401)) ([e7634e7](https://github.com/corekraft/kore/commit/e7634e78dd9f86849a1610dfea203546cb7817d9))
+* **plans:** reconcile plan 18 with delivered work ([#2415](https://github.com/corekraft/kore/issues/2415)) ([bfd58dd](https://github.com/corekraft/kore/commit/bfd58dd5efb43c9fee0445b208e779ab13bd9e21))
+* **plans:** reconcile plan 18 with delivered work ([#2425](https://github.com/corekraft/kore/issues/2425)) ([dc317fc](https://github.com/corekraft/kore/commit/dc317fc5592ced27551e7b6d148a4a44adbdd51a))
+* **plans:** reconcile plan 18 with delivered work ([#2453](https://github.com/corekraft/kore/issues/2453)) ([16feeb8](https://github.com/corekraft/kore/commit/16feeb87dfc326c8a76e3d9727203cd0821d7339))
+* **plans:** reconcile plan 18 with delivered work ([#2474](https://github.com/corekraft/kore/issues/2474)) ([6f4865c](https://github.com/corekraft/kore/commit/6f4865cb9c4c45f45fea87f6fcc73b84c81fb6d7))
+* **plans:** reconcile plan 18 with delivered work ([#2487](https://github.com/corekraft/kore/issues/2487)) ([80111db](https://github.com/corekraft/kore/commit/80111dbad558d6debd2bbf4751a56b76e9607f84))
+* **plans:** reconcile plan 18 with delivered work ([#2500](https://github.com/corekraft/kore/issues/2500)) ([9f99bdb](https://github.com/corekraft/kore/commit/9f99bdbed85f4a4cefecfd3b03d2312cf73c5ddf))
+* **plans:** reconcile plan 18 with delivered work ([#2508](https://github.com/corekraft/kore/issues/2508)) ([47be6ac](https://github.com/corekraft/kore/commit/47be6ac5214f6dd99893bab56eea2ecc38ce2a20))
+* **plans:** reconcile plan 18 with delivered work ([#2521](https://github.com/corekraft/kore/issues/2521)) ([db7ebd0](https://github.com/corekraft/kore/commit/db7ebd0e17c65bfccd004f654e8c7ba4906bd885))
+* **plans:** reconcile plan 18 with delivered work ([#2547](https://github.com/corekraft/kore/issues/2547)) ([f44a9ba](https://github.com/corekraft/kore/commit/f44a9ba3f81069fa1f34016b1f49b2f97ff6ccb8))
+* **plans:** reconcile plans 11, 12 and 14 with delivered work ([#2364](https://github.com/corekraft/kore/issues/2364)) ([b8c1ee9](https://github.com/corekraft/kore/commit/b8c1ee963d25874f857e89f64c998e34e8d8cd79))
+* **tracker:** record the shape and Files backfill on open tickets ([#2515](https://github.com/corekraft/kore/issues/2515)) ([2bb716f](https://github.com/corekraft/kore/commit/2bb716f0574d615e1ce0bf995824623e637c0ac9))
+
+## [0.33.0](https://github.com/corekraft/kore/compare/v0.32.0...v0.33.0) (2026-11-29)
+
+
+### Features
+
+* **adr:** find an ADR's path by number across both decision folders ([#2347](https://github.com/corekraft/kore/issues/2347)) ([27e20bc](https://github.com/corekraft/kore/commit/27e20bce115b0a630f9aaaddc52e86367af3faa0)), closes [#2307](https://github.com/corekraft/kore/issues/2307)
+* **decision:** add the decision brief markers, verdict and ledger events ([#2345](https://github.com/corekraft/kore/issues/2345)) ([d39ecc4](https://github.com/corekraft/kore/commit/d39ecc484b851e1ac2b97952c4400f92b51345af))
+* **decision:** parse a decision brief into its typed fields or the missing ones ([#2363](https://github.com/corekraft/kore/issues/2363)) ([96754dd](https://github.com/corekraft/kore/commit/96754ddfb16b4b48811bab05742badf375d00aa0))
+* **decision:** splice a marked block of an issue body and write it back checked ([#2358](https://github.com/corekraft/kore/issues/2358)) ([44a29ef](https://github.com/corekraft/kore/commit/44a29efe4ee2fc679b8c2f65ff007d1e144d1cab))
+* **flow:** add the slot wait as a pure flow function ([#2346](https://github.com/corekraft/kore/issues/2346)) ([5406980](https://github.com/corekraft/kore/commit/5406980f6f8c6f602147b6cee2fb9b5925a320c3))
+* **flow:** detect reverted pull requests from merged revert commits ([#2359](https://github.com/corekraft/kore/issues/2359)) ([83f53c7](https://github.com/corekraft/kore/commit/83f53c7811165fe325d968971ed9bb8207b574e7))
+* **flow:** read each capability's listed items and status through the kb reader ([#2369](https://github.com/corekraft/kore/issues/2369)) ([cc8957b](https://github.com/corekraft/kore/commit/cc8957be8e0045e604e39a351f642bfeed360777))
+* **flow:** read proof-to-activation spans per environment ([#2164](https://github.com/corekraft/kore/issues/2164)) ([#2367](https://github.com/corekraft/kore/issues/2367)) ([f8045c1](https://github.com/corekraft/kore/commit/f8045c196b15ab99e56bea72ddfb873f57b15300))
+* **harness:** add the owner decision wait as a pure flow function ([#2323](https://github.com/corekraft/kore/issues/2323)) ([06fe5e7](https://github.com/corekraft/kore/commit/06fe5e7de3a223f7fd55c09c79af0cdf425cc907))
+* **harness:** pr check warns about missing or stale change evidence ([#2365](https://github.com/corekraft/kore/issues/2365)) ([d18ad6d](https://github.com/corekraft/kore/commit/d18ad6d3fda27dbe431ed10dae8be978b495309b))
+* **harness:** pr evidence posts the kore/evidence status with a digest of the section ([#2348](https://github.com/corekraft/kore/issues/2348)) ([b2a0b21](https://github.com/corekraft/kore/commit/b2a0b2156a61c9fa6bc5165eba7008ae4a9fd099))
+* **harness:** pr open runs pr evidence after it opens the PR ([#2360](https://github.com/corekraft/kore/issues/2360)) ([6fa790d](https://github.com/corekraft/kore/commit/6fa790de5fee3dfacad219c31058c0720d432aa6))
+* **harness:** record issue.ready once per readiness in the poll ([#2324](https://github.com/corekraft/kore/issues/2324)) ([96691cd](https://github.com/corekraft/kore/commit/96691cddab7ad82bc2d96eab8296db60b04857ad))
+* **harness:** treat issue forms as developer tooling in the judge precheck ([#2327](https://github.com/corekraft/kore/issues/2327)) ([1f84cc8](https://github.com/corekraft/kore/commit/1f84cc857ccb7446acb09ebe3fde416c9382a314))
+* **harness:** wire lanes sync to the planner with --dry-run and --json ([#2340](https://github.com/corekraft/kore/issues/2340)) ([b5d542e](https://github.com/corekraft/kore/commit/b5d542e7df86bbcf4fc4c25b62d29c170faaf7bf))
+* **kb:** read domain charter and capability front matter into typed records ([#2343](https://github.com/corekraft/kore/issues/2343)) ([f2529b6](https://github.com/corekraft/kore/commit/f2529b640a3b5dd616fb91bc3a5700c81110db7a))
+* **ledger:** classify the owner's untagged replies on decision issues ([#2356](https://github.com/corekraft/kore/issues/2356)) ([80b89fa](https://github.com/corekraft/kore/commit/80b89fa660c960fe03247b66713eba3f11798da1))
+* **plan:** read the graph's issues and blocked-by links from GitHub ([#2342](https://github.com/corekraft/kore/issues/2342)) ([76bf825](https://github.com/corekraft/kore/commit/76bf825cee1ed673d12e571c7a783d0274c4fd41)), closes [#2190](https://github.com/corekraft/kore/issues/2190)
+* **platform:** compose each suborg's internal wildcard ListenerSet and certificate ([#2135](https://github.com/corekraft/kore/issues/2135)) ([6eb1ab3](https://github.com/corekraft/kore/commit/6eb1ab399af9724608263fd8bc487339353e9897))
+* **proof:** compare the flag-off render and build the rehearsal record ([#2350](https://github.com/corekraft/kore/issues/2350)) ([e6b22e5](https://github.com/corekraft/kore/commit/e6b22e5e224e4f6eb950d96141e9ef75f09944c8))
+* **queue:** add the unblock counter's signature and a stub ([#2344](https://github.com/corekraft/kore/issues/2344)) ([4161c6c](https://github.com/corekraft/kore/commit/4161c6cc54312a4d2edcb4ddfa9cd446519ecf6b))
+* **queue:** list a lane's ready items in priority order ([#2361](https://github.com/corekraft/kore/issues/2361)) ([665008a](https://github.com/corekraft/kore/commit/665008aafb8ce915fc86a79218bd12283f5dc1b7))
+* **tracker:** file owner decisions through a decision brief issue form ([#2326](https://github.com/corekraft/kore/issues/2326)) ([eec9c87](https://github.com/corekraft/kore/commit/eec9c87af32a2bf2c911f04091c349700114237a))
+
+
+### Bug fixes
+
+* **hosts:** name a missing controller kubeconfig instead of an undeployed registry ([#2121](https://github.com/corekraft/kore/issues/2121)) ([6aaf14a](https://github.com/corekraft/kore/commit/6aaf14aca15b773ca1500bc0ed1a9f0a951f2109))
+
+
+### Documentation
+
+* **domains:** add the context map with slugs, dormant domains and platform owns ([#2328](https://github.com/corekraft/kore/issues/2328)) ([52b5d61](https://github.com/corekraft/kore/commit/52b5d61d20d1838a79b676a79749b57394deffd2))
+* **plans:** reconcile plan 18 with delivered work ([#2355](https://github.com/corekraft/kore/issues/2355)) ([f471055](https://github.com/corekraft/kore/commit/f471055e6b843c187ffcb6faffba7b2797a2cf31))
+* **plans:** settle plan 18's measurement and pull request evidence ([#2152](https://github.com/corekraft/kore/issues/2152)) ([42890f2](https://github.com/corekraft/kore/commit/42890f2e1e91c31d87e4f246eee4511d229eb334))
+
+## [0.32.0](https://github.com/corekraft/kore/compare/v0.31.0...v0.32.0) (2026-11-29)
+
+
+### Features
+
+* **config:** refuse a requires edge that can never bind where the required flag does not apply ([#2097](https://github.com/corekraft/kore/issues/2097)) ([594a3b2](https://github.com/corekraft/kore/commit/594a3b2e1b1c91bca62f4f6304c299733e64184d)), closes [#2055](https://github.com/corekraft/kore/issues/2055)
+* **harness:** plan lanes sync as a pure add-only and close-only planner ([#2325](https://github.com/corekraft/kore/issues/2325)) ([e3596bb](https://github.com/corekraft/kore/commit/e3596bbdcc88b49ecc4e762827fa5d097ef1745c))
+* **harness:** pr evidence writes the Run part of a pull request's Evidence section ([#2320](https://github.com/corekraft/kore/issues/2320)) ([b1aad37](https://github.com/corekraft/kore/commit/b1aad37281edb53c0b45bfe20abdbb79afd857b5))
+* **harness:** record a label removal as issue.unlabelled from the github poll ([#2319](https://github.com/corekraft/kore/issues/2319)) ([2130a3e](https://github.com/corekraft/kore/commit/2130a3eecf5172c22710aa960c23adeff986e709)), closes [#2159](https://github.com/corekraft/kore/issues/2159)
+* **harness:** retire a soaked feature flag through flag retire ([#2093](https://github.com/corekraft/kore/issues/2093)) ([23a206f](https://github.com/corekraft/kore/commit/23a206fb87205376af8fe98f70125c8ee568c021))
+* **harness:** stop a writer at its token handoff point behind writer-token-budget ([#2129](https://github.com/corekraft/kore/issues/2129)) ([f0b82d9](https://github.com/corekraft/kore/commit/f0b82d94c358f40276550480c8181b2e190267f5))
+* **observability:** alert on vps node disk and volume fill, notify-only, and record free space ([#2006](https://github.com/corekraft/kore/issues/2006)) ([e86d5cf](https://github.com/corekraft/kore/commit/e86d5cf6f263369ea4217cf460a483864ada9728))
+* **plan:** build the work graph from issues ([#2329](https://github.com/corekraft/kore/issues/2329)) ([d996b45](https://github.com/corekraft/kore/commit/d996b4562d6b5f954e68ab177a64216c2d54c976))
+* **platform:** bind each app record's images to its repository behind suborg-image-policy ([#2099](https://github.com/corekraft/kore/issues/2099)) ([2d87277](https://github.com/corekraft/kore/commit/2d8727731d6a0a1a7d1ed12908e12ac2bdba60fc))
+* **platform:** give each foreign name its own HTTP-01 certificate behind acme-dns01 ([#2098](https://github.com/corekraft/kore/issues/2098)) ([fa0527b](https://github.com/corekraft/kore/commit/fa0527b3e3f944f894789fe3469a0316c3908718))
+* **platform:** publish the backup target kind and each service's data fact ([#2095](https://github.com/corekraft/kore/issues/2095)) ([f70f095](https://github.com/corekraft/kore/commit/f70f095b41e81c1e8e8b5ee86ae8f8c61f4e9334))
+* **platform:** put the data-plane scrape bypass behind its own flag ([#2127](https://github.com/corekraft/kore/issues/2127)) ([413bb53](https://github.com/corekraft/kore/commit/413bb534d703c12529f2cd05fe8be0ffbf4c6d69)), closes [#2118](https://github.com/corekraft/kore/issues/2118) [#1514](https://github.com/corekraft/kore/issues/1514)
+* **secrets:** roll the external-dns Deployment when its token changes ([#2084](https://github.com/corekraft/kore/issues/2084)) ([7193870](https://github.com/corekraft/kore/commit/71938705d916cc7ab7264f749ce6f9cf887b7fac))
+* **vps:** k3s upgrades run only in the maintenance window, behind a flag, after a snapshot ([#2136](https://github.com/corekraft/kore/issues/2136)) ([4b4b7ba](https://github.com/corekraft/kore/commit/4b4b7baaf6e7693b446bc830fdfb3104d2b9496a))
+* **vps:** write the kubelet reserves into the k3s config behind k3s-kubelet-reserves ([#2124](https://github.com/corekraft/kore/issues/2124)) ([8b796dd](https://github.com/corekraft/kore/commit/8b796dd56a62376c41617793314f6ce4d1458cf8))
+
+
+### Documentation
+
+* **agents:** adopt the factory agents and their rules ([#1983](https://github.com/corekraft/kore/issues/1983)) ([71f79bf](https://github.com/corekraft/kore/commit/71f79bf867ed04d57aa3cfcd9078954eb639cdf0))
+* **decisions:** accept ADRs 0190 to 0195 for plan 18 ([#2236](https://github.com/corekraft/kore/issues/2236)) ([b3d217a](https://github.com/corekraft/kore/commit/b3d217a0527266259cda15dab6cb8ccc7e6b139e)), closes [#1923](https://github.com/corekraft/kore/issues/1923)
+* **ideas:** link the data-plane flag ideas to their GitHub issues ([#2118](https://github.com/corekraft/kore/issues/2118)) ([#2139](https://github.com/corekraft/kore/issues/2139)) ([80fe2c2](https://github.com/corekraft/kore/commit/80fe2c2829bd42668610c32f47278876d35a88aa))
+* **ideas:** record the confirmed outcome of idea 0097 ([#2143](https://github.com/corekraft/kore/issues/2143)) ([c582b3d](https://github.com/corekraft/kore/commit/c582b3de4e3ecc692407623dc45511defb154a99))
+* **ideas:** record the confirmed outcomes of ideas 0095 and 0096 ([#2118](https://github.com/corekraft/kore/issues/2118)) ([#2146](https://github.com/corekraft/kore/issues/2146)) ([335f05e](https://github.com/corekraft/kore/commit/335f05e32757d29135b6e568504c716acb5b494b))
+* **ideas:** record the platform-sync-window and release-recovery-argocd-refusal proofs ([#2126](https://github.com/corekraft/kore/issues/2126)) ([7b2438d](https://github.com/corekraft/kore/commit/7b2438d1b7799cb1f42dc8c47c5af168781a3d14))
+* **plans:** grill plan 18 step 2, the decision pipeline ([#2183](https://github.com/corekraft/kore/issues/2183)) ([842dde8](https://github.com/corekraft/kore/commit/842dde86b05847edcd1519380c8e86a6e4c937f9))
+* **plans:** keep outcome for what closes an idea and keep the ci check required ([#2237](https://github.com/corekraft/kore/issues/2237)) ([0bb181a](https://github.com/corekraft/kore/commit/0bb181ac236016753fedf6f5ba009ef5ba369a98))
+* **plans:** propose product lanes, a decision pipeline and per-domain documents ([#2130](https://github.com/corekraft/kore/issues/2130)) ([afd2409](https://github.com/corekraft/kore/commit/afd24095a536f44b474c378787f0c13c772a9e49))
+* **plans:** settle plan 18 steps 4 and 5 for the domains topic ([#2155](https://github.com/corekraft/kore/issues/2155)) ([d18606b](https://github.com/corekraft/kore/commit/d18606b6ea31b9a90036dee6e6f6338d4fa31b06))
+* **plans:** settle plan 18's dependency-shaped work and product lanes running ([#2153](https://github.com/corekraft/kore/issues/2153)) ([55be1b7](https://github.com/corekraft/kore/commit/55be1b78dad42873fc227fb4bd74e97dfa5791b8))
+* **tracker:** define shape labels, the Files section and edge:hot-file ([#2322](https://github.com/corekraft/kore/issues/2322)) ([ddf5cc4](https://github.com/corekraft/kore/commit/ddf5cc4895c322809ff98c833d54ba2673930ada)), closes [#2168](https://github.com/corekraft/kore/issues/2168)
+
 ## [0.31.0](https://github.com/corekraft/kore/compare/v0.30.0...v0.31.0) (2026-11-28)
 
 

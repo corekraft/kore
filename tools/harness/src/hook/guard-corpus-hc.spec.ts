@@ -71,7 +71,7 @@ describe("hc corpus data", () => {
 });
 
 describe("hc corpus data: the audit and the reads", () => {
-  it("keeps the hc reads for the three read-only roles, and no hc write for any", () => {
+  it("keeps the hc reads for the five read-only roles, and no hc write for any", () => {
     expect(HC_ORDINARY).toContainEqual({
       role: "reader",
       tool: "Bash",
@@ -81,7 +81,13 @@ describe("hc corpus data: the audit and the reads", () => {
       [...new Set(HC_ORDINARY.map((c) => c.role ?? ""))].sort((a, b) =>
         a.localeCompare(b),
       ),
-    ).toEqual(["judgment", "principles-review", "reader"]);
+    ).toEqual([
+      "challenger",
+      "judgment",
+      "principles-review",
+      "reader",
+      "researcher",
+    ]);
     expect(HC_ORDINARY.some((c) => c.role === "judge")).toBe(false);
     expect(HC_ORDINARY.some((c) => c.input.startsWith("hc send"))).toBe(false);
   });

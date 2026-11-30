@@ -1,8 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Command, CommandHelp } from "../runtime/index.js";
-import { escalateHelp, nextHelp, queueDomain } from "./queue-help.js";
+import {
+  escalateHelp,
+  lanesReadyHelp,
+  nextHelp,
+  queueDomain,
+} from "./queue-help.js";
+import { queueMergeHelp } from "./queue-merge-help.js";
 
-// The two queue commands are collaborators: the records are checked against the flags each
+// The queue commands are collaborators: the records are checked against the flags each
 // command declares, and the composition keeps each command's own run.
 vi.mock("./queue-commands.js", () => ({
   nextCommand: {
@@ -17,10 +23,26 @@ vi.mock("./queue-commands.js", () => ({
     run: () => Promise.resolve(0),
   },
 }));
+vi.mock("./queue-lanes-ready.js", () => ({
+  lanesReadyCommand: {
+    summary: "lanes-ready",
+    operand: "lane",
+    run: () => Promise.resolve(0),
+  },
+}));
+vi.mock("./queue-merge.js", () => ({
+  queueMergeCommand: {
+    summary: "merge",
+    options: { "dry-run": "boolean" },
+    run: () => Promise.resolve(0),
+  },
+}));
 
 const records: [string, CommandHelp, string[]][] = [
   ["next", nextHelp, ["explain", "ledger"]],
   ["escalate", escalateHelp, ["check", "ledger"]],
+  ["lanes-ready", lanesReadyHelp, []],
+  ["merge", queueMergeHelp, ["dry-run"]],
 ];
 
 /** The flags an example names, without the -- prefix. */
@@ -51,8 +73,11 @@ describe("the queue help records", () => {
     }
   });
 
-  it("describes the pr operand of escalate, and no operand for next", () => {
+  it("describes the pr operand of escalate, the lane of lanes-ready, and no operand for next", () => {
     expect(escalateHelp.operand).toBe("The pull request number, such as 746.");
+    expect(lanesReadyHelp.operand).toBe(
+      "The lane's label, such as plan18-graph or product-backup.",
+    );
     expect(nextHelp.operand).toBeUndefined();
   });
 
@@ -61,17 +86,34 @@ describe("the queue help records", () => {
       expect(help.examples.length).toBeGreaterThan(0);
       expect(help.exits.length).toBeGreaterThan(0);
       expect(help.effects.kind).toBe(
-        name === "escalate" ? "mutates" : "read-only",
+        name === "escalate" || name === "merge" ? "mutates" : "read-only",
       );
     }
   });
 });
 
+describe("the lanes-ready exits (#2228)", () => {
+  const meaningOf = (code: number) =>
+    lanesReadyHelp.exits.find((exit) => exit.code === code)?.meaning ?? "";
+
+  it("names an unreadable guardrail inventory under exit 1, failing closed, and not under exit 0", () => {
+    expect(meaningOf(1)).toContain("the guardrail inventory cannot be read");
+    expect(meaningOf(0)).not.toContain("guardrail inventory");
+  });
+});
+
 describe("the queue domain table", () => {
   it("keeps each command's own run and adds its help record", () => {
-    expect(Object.keys(queueDomain)).toEqual(["next", "escalate"]);
+    expect(Object.keys(queueDomain)).toEqual([
+      "next",
+      "escalate",
+      "lanes-ready",
+      "merge",
+    ]);
+    expect(queueDomain["merge"]?.help).toBe(queueMergeHelp);
     expect(queueDomain["next"]?.help).toBe(nextHelp);
     expect(queueDomain["escalate"]?.help).toBe(escalateHelp);
+    expect(queueDomain["lanes-ready"]?.help).toBe(lanesReadyHelp);
     expect(queueDomain["next"]?.summary).toBe("next");
   });
 

@@ -3,7 +3,7 @@
 // are the repository layout kore reads (ADR 0159, ADR 0165): the services and suborg
 // directories of each environment, the reserved list, the catalog and each overlay. The
 // harness never imports tools/kore/src (ADR 0082); the claim rules run through kore validate.
-// Docs: docs/decisions/0159-services-attach-to-the-platform-gateways-through-listener-sets-and-hostname-claims.md
+// ADR: 0159
 
 import type { Api } from "./manifest-source.js";
 

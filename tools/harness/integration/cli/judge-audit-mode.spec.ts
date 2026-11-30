@@ -73,8 +73,11 @@ describe("judge checklist audit mode", () => {
     ).guardrails.filter(
       // judge-guardrail-activation is new and starts in audit (audit before
       // enforce) until a person activates it; every older item enforces.
+      // judge-evidence is new in plan 18 Step 7 (#2206) and starts in audit too.
       (g) =>
-        g.rule.startsWith("judge-") && g.rule !== "judge-guardrail-activation",
+        g.rule.startsWith("judge-") &&
+        g.rule !== "judge-guardrail-activation" &&
+        g.rule !== "judge-evidence",
     );
     expect(items.map((g) => g.rule)).toEqual([
       "judge-ci",

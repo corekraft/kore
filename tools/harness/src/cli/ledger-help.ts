@@ -131,14 +131,16 @@ export const listHelp: CommandHelp = {
 
 export const pollGithubHelp: CommandHelp = {
   purpose:
-    "Reads GitHub through gh and appends what it finds: issue.opened, issue.labelled, issue.unlabelled (a label removed), pr.opened and pr.merged from the issues and pull requests; then the outcome signals agents cannot write: ci.main and ci.nightly from workflow runs, main.revert from commits on main, and advisor.overturned, owner.action and owner.replied from the owner login's comments, events and reviews. It records numbers, labels, conclusions and GitHub times only, never titles, bodies, messages or logins. A run counts by its first attempt, so a failure later re-run to success still shows.",
+    "Reads GitHub through gh and appends what it finds: issue.opened, issue.labelled, issue.unlabelled (a label removed), issue.reopened (an issue reopened), issue.ready (an open ready-for-agent issue with no open blocker, once per readiness), pr.opened and pr.merged from the issues and pull requests; then the outcome signals agents cannot write: ci.main and ci.nightly from workflow runs, main.revert from commits on main, and advisor.overturned, owner.action and owner.replied from the owner login's comments, events and reviews. It records numbers, labels, conclusions and GitHub times only, never titles, bodies, messages or logins. A run counts by its first attempt, so a failure later re-run to success still shows. Every lane shares one login's GitHub quota (#2517): a poll first checks gh api rate_limit and, with fewer than RATE_RESERVE (1500) core or GraphQL requests left, records nothing and warns with the reset time. Otherwise it makes at most POLL_REQUEST_BUDGET (150) gh calls, in fixed shares for the listings, the ready issues and the decided issues; what does not fit goes on at the next poll.",
   when: "When the ledger needs GitHub's records, such as a merged pull request for evaluate or an owner's reply to a reserved question. A session start already runs it in the background.",
   whenNot:
     "When you need one pull request's checks: use pr checks. This command only reads GitHub: it never comments, labels or merges.",
   flags: {
     since:
-      "The earliest time gh is asked for, as an ISO 8601 UTC time. It bounds only what gh is asked for, since recorded ids decide what is new. Default: the latest recorded GitHub event, and for the outcome signals a day before the latest recorded signal. A listing that reaches the limit fails the poll; pass a later --since.",
+      "The earliest time gh is asked for, as an ISO 8601 UTC time. It bounds only what gh is asked for, since recorded ids decide what is new. Default: the latest recorded GitHub event, and for the outcome signals a day before the latest recorded signal. A record, run or commit listing that reaches its limit fails the poll; for the GitHub records, pass a later --since. The owner's comment and issue-event listings record what they read up to their limit and print a `warning:` line naming the stretch they did not reach, or under --json add it to the payload's warnings list (#2481). A window of runs and commits longer than two days is read a day at a time, oldest first, so a catch-up larger than one poll's budget advances poll by poll (#2517).",
     repo: "The repository to poll, as owner/name. Default: corekraft/kore. A value that is not owner/name is refused with exit 2.",
+    every:
+      "Polls again every this many seconds, a whole number, until the process is stopped (#2408): each poll prints one line, a `warning:` line follows a poll for each listing it read only in part (#2481), and a failed poll prints `poll failed:` with its reason without stopping the loop. Refused with --json, since the loop prints plain lines. Default: one poll, then exit. One scheduled poller on a shared checkout lets session starts skip their own poll under the poll-schedule flag.",
     ledger:
       "The ledger file to append to, resolved from the working directory. Default: the shared ledger under the main checkout root (.kore/state/ledger.jsonl), where KORE_ROOT overrides the root.",
   },
@@ -148,12 +150,17 @@ export const pollGithubHelp: CommandHelp = {
       shows:
         "the number of GitHub events recorded from that time on; polling the same window again records 0",
     },
+    {
+      command: "harness ledger poll-github --every 300",
+      shows:
+        "a poll every five minutes, one line each, until stopped, where a `warning:` line follows a poll for each listing it read only in part; each poll that succeeds stamps the ledger",
+    },
   ],
   exits: [
     {
       code: 0,
       meaning:
-        "the poll ran; the number of GitHub events recorded is printed, possibly 0",
+        "the poll ran; the number of GitHub events recorded is printed, possibly 0, or under --json {recorded, events, warnings}, where warnings names each listing read only in part, each pass that spent its share of the request budget and where it resumes, or the rate reserve that kept the poll from listing anything",
     },
     {
       code: 1,
@@ -163,23 +170,23 @@ export const pollGithubHelp: CommandHelp = {
     {
       code: 2,
       meaning:
-        "--since is not an ISO 8601 UTC time, or --repo is not owner/name",
+        "--since is not an ISO 8601 UTC time, --repo is not owner/name, --every is not a whole number of seconds, or --every is given with --json",
     },
   ],
   effects: {
     kind: "mutates",
     detail:
-      "reads issues, pull requests, workflow runs, commits and the owner's events through gh, and appends the new events to the ledger, which is append-only and written only here. It holds a lock file beside the ledger while it runs. It writes nothing on GitHub.",
+      "reads issues, pull requests, workflow runs, commits and the owner's events through gh, and appends the new events to the ledger, which is append-only and written only here. It holds a lock file beside the ledger while it runs. After each poll under --every that succeeds it writes the time it finished to a freshness stamp beside the ledger (ledger.jsonl.polled), which a session start reads under the poll-schedule flag; a one-shot poll writes no stamp (#2459). A pass that spends its share of the request budget keeps where the next poll resumes in a cursor file beside the ledger (ledger.jsonl.cursor), removed once every pass has caught up (#2517). It writes nothing on GitHub.",
   },
   seeAlso: ["ledger list", "harness wait"],
 };
 
 export const watchHelp: CommandHelp = {
   purpose:
-    "Follows hc's terminals and appends each session terminal's reading to the ledger when it changes: pane.busy for working, pane.waiting for idle or done, pane.stalled for blocked or error, pane.spawned while nothing is reported, and pane.finished when it ends. It first records the terminals that changed while it was not running, then follows every hc event and reads each event's terminal, recording only the terminals that carry a kore-session label. hc's events take one K=V label at most, so the labels are read here, not in hc.",
+    "Follows hc's terminals and appends each session terminal's reading to the ledger when it changes: pane.busy for working, pane.waiting for idle or done, pane.stalled for blocked or error, pane.spawned while nothing is reported, and pane.finished when it ends. It first records the terminals that changed while it was not running, then follows every hc event and reads each event's terminal, recording only the terminals that carry a kore-session label. hc's events take one K=V label at most, so the labels are read here, not in hc. A line hc prints that is no event is logged with its text, secrets redacted and cut, and skipped; the watch goes on. When the watch stops, it tells its owning terminal why.",
   when: "When the ledger should hold the sessions' statuses as they happen, without a poll. Run it by hand; session spawn will start it in a later step.",
   whenNot:
-    "When you want one terminal's status now: use session wait, or hc get. This command follows the stream and never sends anything to a terminal.",
+    "When you want one terminal's status now: use session wait, or hc get. This command follows the stream; its only send is one line to the terminal that owns it, when it stops (hc send), saying why.",
   flags: {
     ledger:
       "The ledger file to append to, resolved from the working directory. Default: the shared ledger under the main checkout root (.kore/state/ledger.jsonl), where KORE_ROOT overrides the root.",

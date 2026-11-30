@@ -1,19 +1,14 @@
 import { JudgeError, renderPrBody } from "../judge/index.js";
-import type {
-  CliDeps,
-  Command,
-  CommandContext,
-  CommandHelp,
-} from "../runtime/index.js";
+import type { Command, CommandContext, CommandHelp } from "../runtime/index.js";
 import { signedBody } from "../sender/index.js";
 import { failed, repoOf } from "./judge-shared.js";
 import { prCheckCommand } from "./pr-check-command.js";
 import { prChecksRun } from "./pr-checks-command.js";
-import { linkPullRequest } from "./pr-link.js";
 import { readPrBody } from "./pr-open-body.js";
+import { reportOpened } from "./pr-open-report.js";
 
 const USAGE =
-  "Run `harness pr open --title <title> --pattern <pattern> [--body <summary> | --body-file <path>] [--issue <n>] [--closes] [--idea <number or slug, or none>] [--expand-step <pr or none>] [--base <branch>] [--head <branch>] [--dry-run] [--json]`.";
+  "Run `harness pr open --title <title> --pattern <pattern> [--body <summary> | --body-file <path>] [--issue <n>] [--closes] [--idea <number or slug, or none>] [--expand-step <pr or none>] [--run <command>...] [--base <branch>] [--head <branch>] [--dry-run] [--json]`.";
 
 /** The idea a pull request serves none of: no `Idea:` line, and `none` on its pr.linked event (ADR 0126). */
 const NONE = "none";
@@ -63,32 +58,13 @@ function signedPrBody(context: CommandContext, body: string): string {
 }
 
 /**
- * Links the pull request gh just opened to its writer and the idea it serves, then prints its
- * URL. A link problem is a warning on stderr: it never fails the open, because the pull request
- * already exists.
- */
-async function reportOpened(
-  deps: CliDeps,
-  json: boolean,
-  url: string,
-  warnings: readonly string[],
-  idea: string,
-): Promise<void> {
-  const linkWarning = await linkPullRequest(deps, url, idea);
-  if (linkWarning !== undefined) {
-    deps.stderr(`warning: ${linkWarning}\n`);
-  }
-  deps.stdout(json ? `${JSON.stringify({ url, warnings })}\n` : `${url}\n`);
-}
-
-/**
  * Opens the PR with a body the declaration module rendered, so the precheck never reads a
  * hand-written declaration. gh runs through the runner in the pane's own environment, so
  * the PR is authored by the identity the pane holds. Everything is validated, and the
  * body rendered, before gh is reached: a refused contract creates no PR.
  */
 export async function prOpenRun(context: CommandContext): Promise<number> {
-  const { deps, json } = context;
+  const { deps } = context;
   try {
     const title = required(context, "title");
     const pattern = required(context, "pattern");
@@ -138,7 +114,13 @@ export async function prOpenRun(context: CommandContext): Promise<number> {
         `gh pr create failed: ${done.stderr.trim()}. Check \`gh auth status\`, that the branch is pushed, and that no PR is open for it, then rerun \`harness pr open\`.`,
       );
     }
-    await reportOpened(deps, json, done.stdout.trim(), rendered.warnings, idea);
+    await reportOpened(
+      context,
+      done.stdout.trim(),
+      rendered.warnings,
+      idea,
+      context.lists?.["run"] ?? [],
+    );
     return 0;
   } catch (error) {
     return failed(context, error);
@@ -212,6 +194,7 @@ const openHelp: CommandHelp = {
     idea: "The idea the PR serves, by number or slug, written as an Idea: line. none, the default, writes no Idea line and records none on the link.",
     "expand-step":
       "The merged expand PR's number, written as an Expand step: line. Required for expand-contract, and refused for any other pattern. none, for a contract that is itself the expand step, writes no Expand step line.",
+    run: "One command to run at the new PR's head in a clean checkout, through pr evidence, to write its Evidence section and kore/evidence status. Repeatable: the commands run in the order given. Without it, pr open warns that no Evidence section was written.",
     base: "The base branch, passed to gh pr create.",
     head: "The head branch, passed to gh pr create.",
     "dry-run": "Prints the body that would be posted and creates nothing.",
@@ -234,7 +217,7 @@ const openHelp: CommandHelp = {
     {
       code: 0,
       meaning:
-        "the PR is open and its URL printed; with --dry-run, the body printed and nothing created",
+        "the PR is open and its URL printed; with --dry-run, the body printed and nothing created. A link problem, an evidence refusal or a failing --run command is a warning on stderr and never changes this code",
     },
     {
       code: 1,
@@ -245,7 +228,7 @@ const openHelp: CommandHelp = {
   effects: {
     kind: "mutates",
     detail:
-      "opens a PR through gh in the repository, its body led by the sender line; when this pane is a writer, appends one pr.linked ledger event (PR number, session, idea), and a failed link is only a warning on stderr. --dry-run and every refusal change nothing",
+      "opens a PR through gh in the repository, its body led by the sender line; when this pane is a writer, appends one pr.linked ledger event (PR number, session, idea), and a failed link is only a warning on stderr; then runs pr evidence for the PR with its --run commands, writing the Evidence section and the kore/evidence status, where a refusal or a failing command is only a warning on stderr. --dry-run and every refusal change nothing",
   },
   seeAlso: ["pr check", "pr checks", "session spawn"],
 };
@@ -272,6 +255,7 @@ export const prCommands: Record<string, Command> = {
       closes: "boolean",
       idea: "string",
       "expand-step": "string",
+      run: "list",
       base: "string",
       head: "string",
       "dry-run": "boolean",

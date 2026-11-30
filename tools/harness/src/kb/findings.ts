@@ -3,7 +3,9 @@
 // Docs: infra/plans/4-knowledge.md#step-3-knowledge-health-check
 
 import { flowMetricNames } from "../flow/index.js";
+import { ADR } from "./adr-pattern.js";
 import { commandFindings, type CommandDeps } from "./command-checks.js";
+import { domainFindings } from "./domain-checks.js";
 import { checkFrontmatter } from "./document-checks.js";
 import { checkIdea, ideaNumbers } from "./idea-checks.js";
 import {
@@ -20,7 +22,6 @@ import { visionProblems } from "./vision-problems.js";
 export const INDEX = "docs/index.md";
 const CLI = "tools/kore/src/cli/cli.ts";
 export const PLAN = /^infra\/plans\/[^/]+\.md$/;
-export const ADR = /^docs\/decisions\/[^/]+\.md$/;
 const IDEA = /^docs\/ideas\/[^/]+\.md$/;
 const SKILL = /^skills\/[^/]+\/SKILL\.md$/;
 export const MARKER =
@@ -33,7 +34,7 @@ export interface TreeDeps extends CommandDeps {
 }
 
 /** What every check pass shares: the sorted tracked files and how to look a path or an anchor up. */
-interface Tree {
+export interface Tree {
   deps: TreeDeps;
   files: string[];
   tracked: Set<string>;
@@ -47,7 +48,7 @@ interface Tree {
   ): Finding | null;
 }
 
-function openTree(deps: TreeDeps): Tree {
+export function openTree(deps: TreeDeps): Tree {
   const files = [...deps.files()].sort();
   const tracked = new Set(files);
   const anchorCache = new Map<string, string[]>();
@@ -196,7 +197,23 @@ function indexProblems(tree: Tree): Finding[] {
 
 const TRAILING = /[.,;:)]+$/;
 
-/** Docs:, Plan: and ADR: markers in code comments whose path or anchor does not resolve. */
+/** A marker that names an ADR by its bare number, with the anchor it carries, if any. */
+export interface BareAdr {
+  number: string;
+  anchor: string | undefined;
+}
+
+/** The bare ADR number a marker names, with its anchor, or null when it names a path (ADR 0193). */
+export function bareAdr(match: RegExpExecArray): BareAdr | null {
+  const [, label = "", value = ""] = match;
+  const number = value.replace(TRAILING, "");
+  if (label !== "ADR" || !/^\d+$/.test(number)) {
+    return null;
+  }
+  return { number, anchor: match[3]?.replace(TRAILING, "") };
+}
+
+/** Docs:, Plan: and ADR: markers in code comments whose path or anchor does not resolve. A bare ADR number is adrMarkerFindings' (ADR 0193). */
 function markerProblems(tree: Tree): Finding[] {
   const problems: Finding[] = [];
   for (const file of tree.files.filter((name) => !name.endsWith(".md"))) {
@@ -206,7 +223,7 @@ function markerProblems(tree: Tree): Finding[] {
     }
     text.split("\n").forEach((line, position) => {
       const match = MARKER.exec(line);
-      if (!match) {
+      if (!match || bareAdr(match)) {
         return;
       }
       const [, label = "", rawPath = "", anchor] = match;
@@ -295,5 +312,6 @@ export function findings(deps: TreeDeps): Finding[] {
     ...markerProblems(tree),
     ...readmeProblems(tree),
     ...visionProblems(tree.files, (path) => tree.deps.read(path)),
+    ...domainFindings(deps),
   ];
 }

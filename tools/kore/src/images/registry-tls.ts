@@ -3,7 +3,7 @@ import type { Runner } from "../runtime/index.js";
 import { k3dTrustDirectory, writeK3dRegistryCa } from "./k3d-registry-trust.js";
 import { koreManagesRegistryAuth, registryNamespace } from "./registry-auth.js";
 
-// Docs: docs/decisions/0058-registry-transport-tls.md
+// ADR: 0058
 
 /** cert-manager's output: tls.crt, tls.key, and the issuing CA as ca.crt. */
 export const registryTlsSecret = "oci-registry-tls";

@@ -1,0 +1,247 @@
+# Lane protocol
+
+This is the versioned copy of the lane protocol. The source the lanes run from
+is `~/lanes/PROTOCOL.md` on kore-agents, which this repository does not change.
+This copy follows that source (lanes from 2026-11-23, bd work graph from
+2026-11-28) and carries the coordinator rule from #2245.
+
+The owner turned the orchestrator tick off (#1921). Eleven long-running sessions
+replace it. Ten are **lane leads**, each owning one set of tickets. One is the
+**coordinator** (`kore-lanes`). Sequencing lives only in GitHub blocked-by links,
+which were settled on 2026-11-23. Any ticket with zero open blockers can start,
+and no two unblocked tickets share a hot file.
+
+t4, the owner's own kore-agents main session, is not running (its #1880, #1884
+and #1683 are closed). If the owner starts it again, leave it, its panes and
+worktrees alone, and never message it (only the coordinator does).
+
+Checkout: `~/development/corekraft/kore` (the main checkout, kept on clean
+`main`). Harness: `node skills/bin/harness.mjs <domain> <command>` (`H` below).
+Read `AGENTS.md` once.
+
+## The work graph: bd (from 2026-11-28)
+
+The owner moved the lanes onto bd (beads 1.3.4, installed by the `agents`
+Ansible role). The database is `~/lanes/beads` (`export
+BEADS_DIR=~/lanes/beads/.beads`). GitHub stays the source of truth:
+`~/lanes/bd-sync.py`, which only the coordinator runs, mirrors open tickets, open
+PRs and blocked-by links into bd, and closes what GitHub closed. After the
+cutover, `harness lanes sync` (merged in #2340) replaces `bd-sync.py`.
+
+- **Items:** `kore-<n>` is issue #n; `kore-pr<n>` is PR #n, and it blocks the
+  ticket it refs.
+- **Labels:** `lane-<lane>`, `gh-<n>` or `pr-<n>`, `owner-action`
+  (ready-for-human or needs-info), `live-proof`.
+- **Priority:** P0 open PRs (land them first), P1 owner-gated prep, P2 tickets.
+- **Lanes (10):** factory (PR #1983 and its ideas, first), flags, observe,
+  capacity, appmodel, delivery, backup, dns, ingress, local.
+- **Feature check:** `harness plan graph-check <parent>` reads a feature's
+  issues and every issue they are blocked by, prints the critical path, and
+  fails on a cycle or a finding (ADR 0192). `plan graph-check --from <file>`
+  checks a draft graph before any issue is filed. `plan graph-check --all`
+  checks every open issue as one graph. Its guardrail `graph-check-whole` is
+  not in the inventory yet, so the check is audit: it reports and exits 0, and
+  unshaped open tickets are counted as legacy, not failed, until the shape
+  labelling pass. It reads GitHub and writes nothing.
+  `plan graph-check --label <name>` checks one label's open issues the same
+  way. `--measure` adds the trial's three numbers (chain depth, parallel items
+  and live gates) for a feature or a label, and `--json` writes them as a
+  record; `--baseline <file>` reads that record back and evaluates the trial
+  gate (two of three targets, ADR 0192 and plan 18 Step 3).
+
+## Lane lead: never edit code yourself
+
+You drive tickets through writers and judges. You change no file in the
+repository. Only the coordinator runs `git pull` in the main checkout.
+
+### Loop, up to 3 tickets in flight per lane (owner, 2026-11-29)
+
+Keep up to 3 tickets in flight: claim the next ready one while earlier ones wait
+on a writer, a judge or CI. Priority 0 first: it is the chain to #2276 that sets
+plan 18's finish date. Two tickets in flight never share a `## Files` entry (the
+graph's hot-file edges already enforce this; re-check before claiming).
+
+0. **On start, resume first.** `bd list -l lane-<lane> --status in_progress
+--json`: those are yours from before a relaunch (`bd ready` does not list
+   them). Pick each up where its PR and panes left it.
+1. **Frontier.** `bd ready -l lane-<lane> --json`, highest priority first, then
+   `bd update <id> --claim`. Before spawning, confirm on GitHub (bd can lag a
+   sync) that it is still startable:
+   - `gh api repos/corekraft/kore/issues/N/dependencies/blocked_by --jq
+'[.[]|select(.state=="open")]|length'` is `0`;
+   - it is labelled `ready-for-agent`, and not `paused`, `ready-for-human` or
+     `needs-info`;
+   - it has no assignee;
+   - no open PR references it (`gh pr list -R corekraft/kore --state open
+--search "N in:body"`).
+
+   For a `kore-pr<n>` item, skip the spawn: go to step 5 with that PR (or send
+   its writer the merge from main when it conflicts). For an `owner-action`
+   item, do the prep (step 2b) instead of a writer.
+
+2. **Read before spawning.** Read the issue and all its comments (`gh issue view
+N --json body,comments`).
+   - **Advisor decisions** in the comments override the body.
+   - **Stale or obviously done** (criteria already met in main): comment the
+     proof and close it (ADR 0097 permitting), or move on.
+   - **Open decision:** send it to the advisor (`H decision make`, see
+     `--help`).
+   - **Reserved decision** (ADR 0120: destruction, credentials, external
+     actions, flag activation, reversing an accepted ADR): use `H decision
+ask`. That labels the issue, and you skip it.
+     2b. **Owner-gated (ready-for-human) prep.** Do every step short of the owner's
+     act and post it on the issue: a ready-to-run wizard script for a kore-vps
+     apply or proof (the coordinator runs kore-vps proofs, see Coordinator step
+     4), a one-page choice with the advisor's recommendation for a reserved
+     decision, or a pinned-head summary for a pattern ruling. Then `bd update <id>
+--status blocked` and tell the coordinator.
+3. **Spawn the writer** from the main checkout:
+   `H session spawn --role writer --worktree --effort high --idea N --name
+issue-N-<word> --brief "Work issue #N: <title>. Read the issue and every
+comment first; later advisor or owner comments override the body. Follow
+.claude/agents/writer.md. Open the PR with harness pr open, Refs #N."`
+   - It runs on Haiku (the definition).
+   - Escalate to Sonnet (`--model claude-sonnet-5-5 --reason "<why>"`) only for a
+     design-heavy ticket, or when `H queue escalate --check` says so after
+     send-backs.
+   - Never use Opus or Fable.
+4. **Wait** with `H harness wait <session-name>` (see `--help`), never sleep or
+   poll. Then `H session wait <name>` prints its result.
+5. **Review and judge.**
+   - Run `H review run <pr>`, then `H judge precheck <pr>`.
+   - **Precheck fails:** `H judge send-back <pr> --reason ... --category ...`,
+     close the old writer, and relaunch a fresh writer with `--pr <pr>` and the
+     same `--idea`.
+   - **Precheck passes:** `H session spawn --role judge --name pr<pr>-judge --pr
+<pr> --idea N --brief "Judge PR #<pr> for issue #N. Approve with judge
+approve; do not run judge merge (the kore-judge App token is contents:read
+and cannot merge); the coordinator merges."`, then wait.
+   - **Judge approved:** `hc send kore-lanes "<lane>: merge #<pr>"`. The
+     coordinator runs the merge; wait for its reply (`hc wait kore-lanes`), then
+     continue at step 6.
+   - **A PR that conflicts or falls behind main:** `H session send <writer>
+"merge origin/main into your branch (never rebase or force-push), fix
+conflicts, push, run pr check"`.
+   - **Third send-back:** stop the ticket, comment why on the issue, and tell the
+     coordinator.
+6. **After the merge.** Close your panes (`H session close <name>`). Then:
+   - **Unit proof is enough** (no flag to prove live, no host): close the issue
+     with a comment citing the PR.
+   - **Needs a local live run:** add the `live-proof` label, leave it open, and
+     `hc send kore-lanes "<lane>: #N live proof owed (<what to run>)"`.
+   - **Needs kore-vps or the owner:** comment exactly what the owner must run,
+     add `ready-for-human`, and tell the coordinator.
+7. **bd.** `bd close <id> --reason "<PR or proof>"` once GitHub closed or merged
+   it; `live-proof` or owner-gated: `bd update <id> --status blocked`. Never edit
+   another lane's items. A ticket your lane files on GitHub (a split, a
+   follow-up): create its bd item yourself, with `bd create "#<n> <title>" --id
+kore-<n> -l lane-<lane>,gh-<n> --deps <blocker ids>`, so the sync keeps it in
+   your lane.
+8. Next item.
+
+### Bounds
+
+- **Load:** run `uptime` before each spawn. If the 1-minute load is above 12 (2x
+  the 6 CPUs, owner 2026-11-29), or less than 8 GB of memory is available, wait.
+  A live run kore-lanes has queued outranks new spawns: while kore-lanes says one
+  is waiting for load, start nothing new. Otherwise wait: `hc wait kore-lanes
+--timeout 600`, then re-check.
+- **Host lease:** a writer spawn refused because a live run holds it is not an
+  error; retry after the wait above.
+- **Nothing startable in your lane:** wait on the PR that blocks you (`H harness
+wait <pr>`). If no PR exists yet, run `hc wait kore-lanes --timeout 1800` and
+  re-check the frontier.
+- **Owner messages:** a message without an hc tag is the owner's and outranks
+  this file.
+
+### Never
+
+- Run `harness flag activate`, merge by hand, or push to `main`.
+- Run `kore local up` or any live run (the coordinator does them).
+- Reach `kore-vps` (only the coordinator does, one slot at a time), or dispatch
+  `live.yml`, the nightly or a release.
+- Touch another lane's tickets.
+- Edit `AGENTS.md` or ADR 0120 outside a ticket that says so.
+- Stop or restart the hc core, or close a terminal you did not start.
+
+### Reporting and the end
+
+- **Reports:** send one short line to the coordinator for each merge, block or
+  owner item: `hc send kore-lanes "<lane>: ..."`.
+- **Lane done:** when `bd ready -l lane-<lane>` is empty and every lane item is
+  closed, blocked (owner-action or live-proof), or waits on another lane's item,
+  send `hc send kore-lanes "<lane>: DONE <summary>"`. The goal is then met.
+
+## Product leads stand only while they have ready work (plan 18 Step 6, #2352)
+
+A product's lead stands only while the product has ready work. `harness lanes
+sync` reads GitHub's open graph once and proposes, read-only, the one product
+lead to start next and each running product lead (the live hc terminal
+`lane-product-<slug>`) whose product has no ready work left, which the
+coordinator stops. The proposal starts and stops nothing.
+
+A researcher, challenger or judge spawned for an item with a `product-<slug>`
+label gets that product's domain documents in its brief: the charter, the
+capabilities and the glossary under `docs/domains/<slug>/`, read through the kb
+records ([ADR 0193](../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md)).
+The spawn finds the item's product from its `--idea`. An item with no product
+label, or a product with no folder such as a cross-domain product, names no
+document. So no standing pane holds a product's expertise; its documents do.
+
+## Coordinator (kore-lanes)
+
+Each pass, about every 20 minutes or when a lane reports:
+
+0. **Sync bd.** `cd ~/lanes/beads && BEADS_DIR=~/lanes/beads/.beads python3 -I
+~/lanes/bd-sync.py` (about 20 s). After the cutover, `harness lanes sync`
+   replaces `bd-sync.py`. After an owner acts on an owner-action item, `bd update
+<id> --status open` so its lane picks it up.
+1. **Update main.** In the main checkout, on clean `main` only: `git pull
+--ff-only`, then `mise run harness-build` when `tools/harness` changed.
+2. **Merges.** For each "merge #<pr>" a lane sends: in the main checkout run `H
+judge merge <pr>` (it re-runs the precheck, pins the head and squash-merges
+   with the owner's login; the judge pane cannot). On success reply `hc send
+<lane> "merged #<pr>"` and pull. On "merge conflicts" or BEHIND reply `hc send
+<lane> "#<pr> conflicts: have the writer merge origin/main"`. Never `gh pr
+merge` by hand and never `--admin`.
+3. **Lane health.**
+   - **A lane terminal has exited or is in `error`:** relaunch it with
+     `~/lanes/relaunch.sh <lane>`. That starts it top-level, in its own Herdr
+     tab, from the same goal file. Never use a plain `hc run`, which would make
+     the lane your child.
+   - **A lane is `blocked`:** read its screen and report to the owner. Never
+     answer a permission prompt yourself.
+4. **Live proofs (local and kore-vps).** The owner granted the coordinator a
+   kore-vps slot on 2026-11-28: a kore-vps proof or apply is a live run like any
+   other, one at a time, through the same lease, and never two at once on either
+   host. Lane factory gets the first slot. Run one at a time, only when the
+   1-minute load is below 4.8 (80% of the 6 CPUs, owner rule 2026-11-24), at
+   least 8 GB of memory is available (`free -g`), and no live run holds the
+   lease.
+   - Take the oldest open `live-proof` ticket. Spawn `H session spawn --role
+writer --worktree --model claude-sonnet-5-5 --idea N --name live-proof-N
+--brief "<the brief below>"`.
+   - The brief follows `liveProofBrief` in
+     `tools/harness/src/orchestrator/tick-live-proof.ts`:
+     - run `kore local up`, then the test task the issue names;
+     - record a verification outcome through `harness outcome record` for each
+       flag the ticket proves;
+     - comment the result through a harness command;
+     - never run `harness flag activate`; reach `kore-vps` only when the ticket
+       is a kore-vps proof, and then only with the commands its issue names.
+   - **Every live run on the host goes through you, t4's included (owner rule
+     2026-11-24).** t4 asks for a slot with hc send; reply "go" or "hold" and fit
+     it into the one-at-a-time queue.
+   - Once the result is recorded, close the issue if the run passed and nothing
+     else is owed. Remove `live-proof` either way.
+5. **Owner needs.** Write only inside the `lanes-status` block of #1923. Its
+   markers are added by #2245. Anything the coordinator finds that needs the owner
+   is filed as a `shape:decision` brief from the form, not listed in the block.
+   The "Needs the owner" list retires, and the current items stay inside
+   `lanes-status` until each is filed as a decision. The former "Lane run: owner
+   items" issue is closed and is not written to again.
+6. **Docker.** After every 3 live runs, run `kore local stop` (data kept) before
+   the next one.
+7. **End.** When all ten lanes have reported DONE and no `live-proof` ticket is
+   runnable: post the final summary in the `lanes-status` block of #1923, close
+   your own panes, and stop.

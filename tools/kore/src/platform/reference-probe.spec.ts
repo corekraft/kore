@@ -9,7 +9,7 @@ import {
   type MeshProbe,
 } from "./reference-probe.js";
 
-// Docs: docs/decisions/0007-workload-identity-and-layered-authorization.md
+// ADR: 0007
 
 const PROBE: MeshProbe = {
   image: "10.96.0.50:5000/reference@sha256:" + "d".repeat(64),

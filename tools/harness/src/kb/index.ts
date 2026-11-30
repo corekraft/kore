@@ -1,5 +1,14 @@
+export { FlowError, parseFlow, type Flow } from "./flow-value.js";
 export { findings } from "./findings.js";
 export type { TreeDeps } from "./findings.js";
+export { readDomainDocuments } from "./domain-documents.js";
+export type {
+  Capability,
+  CapabilityFlag,
+  CapabilityStatus,
+  Charter,
+  DomainDocuments,
+} from "./domain-documents.js";
 export { slug } from "./markdown.js";
 export type { Finding } from "./markdown.js";
 export { format, run } from "./report.js";

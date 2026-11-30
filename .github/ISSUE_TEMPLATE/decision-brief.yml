@@ -1,0 +1,85 @@
+name: Decision brief
+description: File an owner decision with its brief (ADR 0191)
+title: "Decision: "
+labels: ["shape:decision"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A decision reaches the owner only as this brief. Every field but the four two-way-door tests is required. A one-way door never takes a default and waits for the owner.
+  - type: input
+    id: question
+    attributes:
+      label: Question
+      description: The one decision to be made, in one sentence.
+    validations:
+      required: true
+  - type: dropdown
+    id: category
+    attributes:
+      label: Declared category
+      description: The category this decision belongs to. A reserved category is a one-way door by definition.
+      options:
+        - Product scope
+        - Architecture (a new dependency or external service, a change of who owns a resource)
+        - ADR refinement (the accepted ADR stands)
+        - Another reserved category (destruction, guardrail mode, credentials, accounts or spend, flag activation, dispatch or merge, idea approval, superseding an ADR, advisor files)
+    validations:
+      required: true
+  - type: textarea
+    id: options
+    attributes:
+      label: Options
+      description: Each option the decision could take, one per line, with what it means and what it costs.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence links
+      description: Links to the issues, pull requests, runs and docs the recommendation rests on.
+    validations:
+      required: true
+  - type: textarea
+    id: recommendation
+    attributes:
+      label: Recommendation
+      description: The option the researcher recommends, and why. Include the strongest counter-argument if a challenger has made one.
+    validations:
+      required: true
+  - type: checkboxes
+    id: two-way-tests
+    attributes:
+      label: Two-way-door tests
+      description: |
+        Tick each test the decision passes. An unticked test makes the decision one-way: it never takes a default and waits for the owner. Leave a test unticked when it does not pass; that is an honest answer.
+      options:
+        - label: "Behind an off flag, or changes no behaviour"
+          required: false
+        - label: "git revert undoes it completely"
+          required: false
+        - label: "No external effect: nothing bought, published, emailed or issued as a credential"
+          required: false
+        - label: "Destroys nothing and supersedes no accepted ADR"
+          required: false
+  - type: textarea
+    id: reversibility
+    attributes:
+      label: What was tried to make it reversible
+      description: Say which of these was tried and what came of it - a flag, a split of the irreversible core from a reversible part, a staged step (a dry run, a shadow, a sandbox), a reversible alternative, or the smallest reversible first step. Write none tried, with why, if nothing was.
+    validations:
+      required: true
+  - type: textarea
+    id: unblocks
+    attributes:
+      label: Unblocks
+      description: The issue numbers this decision unblocks, for example #101 and #102.
+    validations:
+      required: true
+  - type: input
+    id: default
+    attributes:
+      label: Recommended default and its date, or none
+      description: For a two-way door, the default taken on silence and the date it takes effect, as YYYY-MM-DD. Write none for a one-way door.
+    validations:
+      required: true

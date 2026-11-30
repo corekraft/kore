@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0140-otlp-is-routed-by-name-to-the-standard-collector-receiver-behind-otlp-route.md
+// ADR: 0140
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import {

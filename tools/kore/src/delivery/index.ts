@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0169-an-app-declares-its-flags-and-the-platform-holds-their-state.md
+// ADR: 0169
 // The public surface of the app delivery domain: the deterministic eval of one candidate, and the
 // validated image declaration the platform's reusable workflow builds (ADR 0170).
 export { evaluateApp } from "./app-eval.js";

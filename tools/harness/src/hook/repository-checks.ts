@@ -98,12 +98,14 @@ export const workflowPermissions = hookCommand(
 const kbCheckHelp: CommandHelp = {
   purpose:
     "Checks the knowledge base: document links, the index, frontmatter, Docs: markers and README coverage, the repository's git configuration, and the flag and skill audits. Stale documents and flags without proof print as warnings that never change the exit code.",
-  when: "After editing docs, skills or the knowledge base, to read the findings. mise run kb-check and the test-hooks task run it in warn mode.",
+  when: "After editing docs, skills or the knowledge base, to read the findings. mise run kb-check runs it in warn mode; CI check runs it with --strict.",
   whenNot:
     "To audit one skill's budget, use harness skill audit; to check only the skill links, use harness hook skill-links.",
   flags: {
     strict:
       "Exit 1 when there is any finding, a skill is over budget or invalid, or the skill audit cannot run. A fault exits 1 either way.",
+    "list-unowned":
+      "Print one warning line for each tracked file no charter owns, after the summary warning that counts them by top-level directory. Without it the unowned files are the summary alone.",
   },
   examples: [
     {
@@ -115,6 +117,11 @@ const kbCheckHelp: CommandHelp = {
       command: "harness hook kb-check --strict",
       shows:
         "the same report, with exit 1 when there is a finding or a failing skill audit",
+    },
+    {
+      command: "harness hook kb-check --list-unowned",
+      shows:
+        "the same report, with a warning line for each file no charter owns",
     },
   ],
   exits: [
@@ -139,6 +146,14 @@ const kbCheckHelp: CommandHelp = {
 export const kbCheckHook = hookCommand(
   "kb-check",
   "report knowledge-base problems; --strict exits 1 on findings",
-  ({ deps, options }) => kbCheck(options["strict"] === true, deps),
-  { payload: false, faultCode: 1, help: kbCheckHelp },
+  ({ deps, options }) =>
+    kbCheck(options["strict"] === true, deps, {
+      listUnowned: options["list-unowned"] === true,
+    }),
+  {
+    payload: false,
+    faultCode: 1,
+    flags: { "list-unowned": "boolean" },
+    help: kbCheckHelp,
+  },
 );
