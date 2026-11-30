@@ -149,3 +149,60 @@ describe("lineOf prints the reply that did not close and the refusal, by number"
     ).toBe("#16: The reply names option C, which is not one of #16's options.");
   });
 });
+
+const PAUSE_MESSAGE =
+  "#17 is paused: its default waits until the owner's next reply that is not a question.";
+
+describe("lineOf prints a label action as the message it carries, with the comment's URL when it posted one", () => {
+  it("prints a labelled decision's message, and names the comment it posted", () => {
+    expect(
+      lineOf({
+        issue: 17,
+        outcome: "labelled",
+        message: PAUSE_MESSAGE,
+        add: ["decision:paused"],
+        remove: [],
+        commentUrl: URL,
+      }),
+    ).toBe(`${PAUSE_MESSAGE} ${URL}`);
+  });
+
+  it("prints a labelled decision that posted no comment as the message alone", () => {
+    expect(
+      lineOf({
+        issue: 17,
+        outcome: "labelled",
+        message: PAUSE_MESSAGE,
+        add: ["decision:paused"],
+        remove: [],
+        commentUrl: null,
+      }),
+    ).toBe(PAUSE_MESSAGE);
+  });
+
+  it("prints a would-label line with the comment it would post under it", () => {
+    expect(
+      lineOf({
+        issue: 17,
+        outcome: "would-label",
+        message: PAUSE_MESSAGE,
+        add: ["decision:paused"],
+        remove: [],
+        comment: REJECT_COMMENT,
+      }),
+    ).toBe(`${PAUSE_MESSAGE}\nWould post:\n${REJECT_COMMENT}`);
+  });
+
+  it("prints a would-label line with no comment as the message alone", () => {
+    expect(
+      lineOf({
+        issue: 17,
+        outcome: "would-label",
+        message: PAUSE_MESSAGE,
+        add: ["decision:paused"],
+        remove: [],
+        comment: null,
+      }),
+    ).toBe(PAUSE_MESSAGE);
+  });
+});

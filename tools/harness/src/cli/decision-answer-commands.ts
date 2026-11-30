@@ -11,6 +11,7 @@ import {
   parseBrief,
   type AnswerAction,
   type AnswerComment,
+  type AnswerLabels,
 } from "../decision/index.js";
 import { ghJson } from "../ledger/index.js";
 import {
@@ -140,6 +141,47 @@ async function decide(
   };
 }
 
+/** Labels a hold or a question through applyAnswer, or reports the labels and comment it would write under --dry-run. */
+async function labelled(
+  context: CommandContext,
+  repo: string,
+  dryRun: boolean,
+  issue: number,
+  action: AnswerLabels,
+): Promise<Result<Reported>> {
+  const { message, add, remove } = action;
+  if (dryRun) {
+    return {
+      value: {
+        issue,
+        outcome: "would-label",
+        message,
+        add,
+        remove,
+        comment: action.comment ?? null,
+      },
+    };
+  }
+  const done = await applyAnswer(
+    context.deps.runner,
+    { repo, cwd: await context.deps.root() },
+    action,
+  );
+  if (!done.ok) {
+    return { error: done.error };
+  }
+  return {
+    value: {
+      issue,
+      outcome: "labelled",
+      message,
+      add,
+      remove,
+      commentUrl: done.commentUrl ?? null,
+    },
+  };
+}
+
 /** Closes one decision through applyAnswer, or reports what it would do under --dry-run. */
 async function act(
   context: CommandContext,
@@ -155,6 +197,9 @@ async function act(
   }
   if (action.outcome === "refused") {
     return { value: { issue, outcome: "refused", reason: action.reason } };
+  }
+  if (action.outcome === "labels") {
+    return labelled(context, repo, dryRun, issue, action);
   }
   // A reject closes as not planned and reports the direct dependents it sent to triage; an approve or option closes as completed.
   const closedAs: ClosedAs =

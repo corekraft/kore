@@ -28,6 +28,22 @@ export type Reported =
     }
   | {
       readonly issue: number;
+      readonly outcome: "labelled";
+      readonly message: string;
+      readonly add: readonly string[];
+      readonly remove: readonly string[];
+      readonly commentUrl: string | null;
+    }
+  | {
+      readonly issue: number;
+      readonly outcome: "would-label";
+      readonly message: string;
+      readonly add: readonly string[];
+      readonly remove: readonly string[];
+      readonly comment: string | null;
+    }
+  | {
+      readonly issue: number;
       readonly outcome: "not-handled";
       readonly message: string;
     }
@@ -60,6 +76,16 @@ export function lineOf(report: Reported): string {
     return report.comment === null
       ? `Would close ${headOf(report.issue, report.closedAs)}: already answered, so nothing would be posted.${triageOf(report.triaged)}`
       : `Would close ${headOf(report.issue, report.closedAs)}, posting:\n${report.comment}`;
+  }
+  if (report.outcome === "labelled") {
+    return report.commentUrl === null
+      ? report.message
+      : `${report.message} ${report.commentUrl}`;
+  }
+  if (report.outcome === "would-label") {
+    return report.comment === null
+      ? report.message
+      : `${report.message}\nWould post:\n${report.comment}`;
   }
   if (report.outcome === "not-handled") {
     return `#${report.issue}: ${report.message}`;

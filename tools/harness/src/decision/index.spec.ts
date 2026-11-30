@@ -15,6 +15,8 @@ import * as twoWayFlag from "./two-way-flag.js";
 import * as twoWayRoute from "./two-way-route.js";
 import * as verdictRouteRecord from "./verdict-route-record.js";
 import * as answer from "./answer.js";
+import * as answerApply from "./answer-apply.js";
+import * as answerLabels from "./answer-labels.js";
 
 vi.mock("./decision.js", () => ({
   CATEGORY_NAME: /^x$/,
@@ -46,6 +48,7 @@ vi.mock("./two-way-digest-render.js");
 vi.mock("./two-way-flag.js");
 vi.mock("./two-way-route.js");
 vi.mock("./verdict-route-record.js");
+vi.mock("./answer-apply.js");
 
 describe("the decision barrel", () => {
   it("exposes the domain's public names, and no file's internals", () => {
@@ -57,6 +60,8 @@ describe("the decision barrel", () => {
       "DEFAULT_PERIOD_HOURS",
       "DIGEST_LINE_CAP",
       "DecisionError",
+      "ONE_WAY_WAIT_LABEL",
+      "PAUSED_DECISION_LABEL",
       "RESERVED_CATEGORIES",
       "applyAnswer",
       "askOwner",
@@ -89,7 +94,9 @@ describe("the decision barrel", () => {
       "writeIssueBlocks",
     ]);
   });
+});
 
+describe("the decision barrel's re-exports", () => {
   it("re-exports each unit's own names, not copies", () => {
     expect(barrel.makeDecision).toBe(decision.makeDecision);
     expect(barrel.DecisionError).toBe(decision.DecisionError);
@@ -112,7 +119,11 @@ describe("the decision barrel", () => {
     );
     expect(barrel.DEFAULT_PERIOD_HOURS).toBe(defaultRule.DEFAULT_PERIOD_HOURS);
     expect(barrel.decideAnswer).toBe(answer.decideAnswer);
-    expect(barrel.applyAnswer).toBe(answer.applyAnswer);
+    expect(barrel.applyAnswer).toBe(answerApply.applyAnswer);
     expect(barrel.ANSWER_COMMAND).toBe(answer.ANSWER_COMMAND);
+    expect(barrel.ONE_WAY_WAIT_LABEL).toBe(answerLabels.ONE_WAY_WAIT_LABEL);
+    expect(barrel.PAUSED_DECISION_LABEL).toBe(
+      answerLabels.PAUSED_DECISION_LABEL,
+    );
   });
 });

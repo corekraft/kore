@@ -9,6 +9,7 @@ import {
   type AnswerInput,
 } from "./answer.js";
 import { isRejectAnswer, rejectOf } from "./answer-reject.js";
+import { resumeOf } from "./answer-hold.js";
 import type { DecisionBrief } from "./brief.js";
 vi.mock("../ledger/index.js", () => ({
   classifyDecisionReply: vi.fn(),
@@ -25,6 +26,12 @@ vi.mock("./answer-reject.js", () => ({
   applyReject: vi.fn(),
   isRejectAnswer: vi.fn(),
   rejectOf: vi.fn(),
+}));
+vi.mock("./answer-hold.js", () => ({
+  holdOf: vi.fn(),
+  liftOf: vi.fn(),
+  questionOf: vi.fn(),
+  resumeOf: vi.fn(),
 }));
 
 const DECISION = 2300;
@@ -102,6 +109,7 @@ beforeEach(() => {
     dependents: new Set<number>(),
     ready: new Set<number>(),
   });
+  vi.mocked(resumeOf).mockReturnValue({});
 });
 
 describe("decideAnswer closes the decision on approve or option X", () => {
@@ -156,8 +164,6 @@ describe("decideAnswer closes the decision on approve or option X", () => {
 
 describe("decideAnswer reports the other reply classes as not handled yet", () => {
   it.each([
-    ["hold", "hold"],
-    ["is it safe?", "question"],
     ["maybe, check the flag", "free-text"],
     ["approve all", "approve-all"],
   ])("a %s reply is not handled yet and closes nothing", (body, label) => {
@@ -281,27 +287,6 @@ describe("decideAnswer does not read a reject's notice on a dependent as an answ
 });
 
 describe("decideAnswer reads a posted answer against the owner's latest reply", () => {
-  it.each([["hold", "hold"]])(
-    "a reopened decision with a later %s reply is not closed, though an answer is already on it",
-    (body, label) => {
-      const posted = owner(
-        `${SENDER}\nAnswered: approve, so the decision closes on its recommendation, A.`,
-        T2,
-      );
-
-      const action = decideAnswer(
-        input({ comments: [owner("approve", T1), posted, owner(body, T3)] }),
-      );
-
-      expect(action).toEqual({
-        outcome: "not-handled",
-        issue: DECISION,
-        message: `Not handled yet: the owner's ${label} reply on #2300 closes nothing; only approve and option <X> close a decision.`,
-      });
-      expect(signedBody).not.toHaveBeenCalled();
-    },
-  );
-
   it("an answer newer than the latest owner reply closes without a new comment, even after an earlier reject", () => {
     const posted = owner(
       `${SENDER}\nAnswered: approve, so the decision closes on its recommendation, A.`,

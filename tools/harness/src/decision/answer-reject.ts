@@ -9,6 +9,8 @@ import { unblockInputOf, unblockOf } from "../queue/index.js";
 import type { Runner } from "../runtime/index.js";
 import { readSender, signedBody } from "../sender/index.js";
 import { ANSWER_COMMAND } from "./answer-command.js";
+import { liftPause } from "./answer-hold-apply.js";
+import { resumeOf } from "./answer-hold.js";
 import type { AnswerInput, AnswerTarget, ApplyResult } from "./answer.js";
 import type { DecisionBrief } from "./brief.js";
 
@@ -33,6 +35,8 @@ export interface AnswerReject {
   readonly direct: readonly number[];
   /** The notice each direct dependent gets, sender line first; the same text for every one. */
   readonly notice: string;
+  /** Set when the decision is paused: decision:paused is lifted before the close (#2258). */
+  readonly resume?: true;
 }
 
 export interface RejectRefusal {
@@ -149,6 +153,7 @@ export function rejectOf(
     dependents,
     direct,
     notice: notice.body,
+    ...resumeOf(input),
   };
 }
 
@@ -282,6 +287,12 @@ export async function applyReject(
     const failure = await noticeDependent(runner, target, action, dependent);
     if (failure !== undefined) {
       return { ok: false, error: failure };
+    }
+  }
+  if (action.resume === true) {
+    const lifted = await liftPause(runner, target, action.issue);
+    if (lifted !== undefined) {
+      return { ok: false, error: lifted };
     }
   }
   const closed = await runner.run(

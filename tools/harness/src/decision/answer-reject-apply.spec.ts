@@ -9,6 +9,13 @@ vi.mock("../sender/index.js", () => ({
   signedBody: vi.fn(),
 }));
 
+vi.mock("./answer-hold-apply.js", () => ({
+  liftPause: vi.fn(),
+}));
+vi.mock("./answer-hold.js", () => ({
+  resumeOf: vi.fn(),
+}));
+
 vi.mock("../queue/index.js", () => ({
   unblockInputOf: vi.fn(),
   unblockOf: vi.fn(),
