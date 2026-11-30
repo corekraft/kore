@@ -33,7 +33,7 @@ _Avoid_: Persona, bot
 **Role definition**:
 The file in `.claude/agents/` that declares a role's tier and instructions. A
 role starts from it as an hc session, and the `factory-roles` flag that once chose
-between two copies is gone
+between two copies was retired by #2669
 ([ADR 0198](../../decisions/0198-factory-roles-start-from-their-own-definitions-behind-a-flag.md)).
 _Avoid_: Prompt, config
 
@@ -165,12 +165,13 @@ pair, and each domain keeps its own sense.
   activation uses it for one activation window's verdict on an app flag.
 - **Tier**: the model and effort a role runs at. Data services uses it for a
   tenancy level.
-- **Candidate**: the candidate ruleset, as above. The root glossary's candidate
-  is an image digest.
+- **Candidate**: the candidate ruleset, as above. Images and App release uses
+  it for its candidate, an image digest, as the context map's list of terms with
+  two meanings gives it.
 
 ## Open questions
 
-These five words also have homonyms the map does not list, so they are not
+These four words also have homonyms the map does not list, so they are not
 defined here. They stay open for [#2573](https://github.com/corekraft/kore/issues/2573)
 (the charter's open question 5):
 
@@ -181,4 +182,6 @@ defined here. They stay open for [#2573](https://github.com/corekraft/kore/issue
 - **Session**: an hc session and `session spawn`.
 - **Ledger**: the stage ledger here, and the rollout schema ledger in Platform
   releases.
-- **Lane**: ADR 0190's product lane, which is platform-homed.
+
+**Lane** is not listed here: ADR 0190's product lane is one of the context map's
+[shared terms](../context-map.md#shared-terms), so it is linked there.

@@ -9,7 +9,7 @@ capabilities:
       title: "Delivery roles run as agent sessions from their definitions in .claude/agents",
       status: decided,
       flag: none,
-      flag-reason: "The factory-roles flag was decommissioned by ADR 0198's refinement, and a role's session changes nothing a cluster runs by itself",
+      flag-reason: "The factory-roles flag was retired by #2669, and its retirement is Evidence and activation's; a role's session changes nothing a cluster runs by itself",
       products: [factory],
       items: [],
       decided-by: [78, 117, 178, 179, 198],
@@ -155,9 +155,10 @@ Each delivery role is an agent session that starts from its one definition in
   [ADR 0178](../../decisions/0178-agent-sessions-follow-hc-s-model-behind-a-terminals-port.md#decision),
   [ADR 0179](../../decisions/0179-a-session-s-token-is-made-inside-its-launch-wrapper-from-the-identity-store.md#decision)
   and [ADR 0198](../../decisions/0198-factory-roles-start-from-their-own-definitions-behind-a-flag.md#decision)
-  (accepted; its refinement of 2026-11-30 retires the flag).
-- **Flag:** none. The `factory-roles` flag was decommissioned, and a session
-  changes nothing a cluster runs by itself.
+  (accepted).
+- **Flag:** none. The `factory-roles` flag was retired by #2669, and its
+  retirement is Evidence and activation's. A session changes nothing a cluster
+  runs by itself.
 - **Products:** Factory delivery loop.
 - **Items:** none filed.
 - **Environments:** none.
@@ -332,6 +333,8 @@ it, so the status command would refuse it.
 - **Role guards.** Items #2100, #2101 and #2105 ask for role guards. ADR 0091
   says containment comes from identities and a sandbox, not role guards, so
   whether they fit is open ([charter](CHARTER.md), question 1).
+- **Map items no capability decides.** Items #1978, #2020, #2021, #2102–#2104
+  and #2106–#2108 ([charter](CHARTER.md), question 7).
 - **Developer tooling for golden-path load helpers.** ADR 0130, which would make
   the judge precheck count them as developer tooling, is `proposed`, so it is
   not decided here.

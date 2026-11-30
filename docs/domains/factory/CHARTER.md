@@ -129,9 +129,10 @@ ADR that decides it.
   store ([ADR 0179](../../decisions/0179-a-session-s-token-is-made-inside-its-launch-wrapper-from-the-identity-store.md#decision)).
   Every role's definition is in `.claude/agents/`. #2669 deleted the dark
   `.claude/factory/<role>/agent.md` copies, and `.claude/factory/` keeps only
-  the lab expectations. So the role path is settled, and the `factory-roles`
-  flag is gone: [ADR 0198](../../decisions/0198-factory-roles-start-from-their-own-definitions-behind-a-flag.md)
-  is refined by that (2026-11-30).
+  the lab expectations. So the role path is settled under
+  [ADR 0198](../../decisions/0198-factory-roles-start-from-their-own-definitions-behind-a-flag.md#decision).
+  The `factory-roles` flag's retirement is named under Evidence and activation
+  below.
 - **Writers run sandboxed, with a token of their own.** A writer pane runs under
   an OS sandbox that confines its writes to its worktree, with a writer token
   over HTTPS ([ADR 0095](../../decisions/0095-writer-panes-run-under-macos-sandbox-exec-with-a-writer-token-over-https.md#decision)).
@@ -201,9 +202,8 @@ questions).
   judge identity merges
   ([ADR 0091](../../decisions/0091-containment-comes-from-identities-and-a-sandbox-not-role-guards.md#decision);
   [ADR 0187](../../decisions/0187-a-deterministic-merge-tool-merges-on-the-principles-review-verdict.md#decision)).
-- **Writing an outcome or a ledger record by hand.** Eval history, operation
-  journals and the stage ledger are append-only and are written only through
-  their owning script
+- **Writing an outcome or a ledger record by hand.** Eval history and the stage
+  ledger are append-only and are written only through their owning script
   ([AGENTS.md](../../../AGENTS.md#safety), Destruction requires consent, data
   destruction requires more). An outcome is recorded from observed evidence
   ([ADR 0079](../../decisions/0079-idea-and-outcome-records.md#decision);
@@ -214,7 +214,10 @@ questions).
 ## Next to other domains
 
 - **Evidence and activation** owns what a verification outcome proves, the
-  clearances and `flag activate`. This domain owns the idea's outcome record
+  clearances, `flag activate`, and the retirement of the `factory-roles` flag
+  that #2669 left behind
+  ([ADR 0198](../../decisions/0198-factory-roles-start-from-their-own-definitions-behind-a-flag.md#decision)).
+  This domain owns the idea's outcome record
   ([ADR 0079](../../decisions/0079-idea-and-outcome-records.md#decision)) and goal
   check ([ADR 0189](../../decisions/0189-goal-check-decides-an-idea-s-outcome-from-observed-evidence.md#decision)),
   as [Evidence and activation](../evidence-activation/CHARTER.md) names them.
@@ -250,16 +253,18 @@ questions).
 - **Data protection** owns the backup and restore rules. The step that copies the
   stage ledger runs on kore-agents as this domain's
   ([Data protection](../data-protection/CHARTER.md), #1664).
-- **Kore CLI** owns the `kore` command table and its output. The harness is a
-  separate tool; this domain claims its source except the paths the charters
-  above name (see Owned code).
+- **Kore CLI** owns the `kore` command table and its output, and the operation
+  journals, which are append-only and written only through their owning script
+  ([AGENTS.md](../../../AGENTS.md#safety), Destruction requires consent, data
+  destruction requires more). The harness is a separate tool; this domain claims
+  its source except the paths the charters above name (see Owned code).
 
 ## Invariants
 
 - **A role starts as an agent session from its definition.** A role terminal
   starts as hc from its definition, with the environment that names its sender
-  ([AGENTS.md](../../../AGENTS.md#platform), Role terminals start as hc terminals;
-  [ADR 0078](../../decisions/0078-agent-roles-run-as-herdr-panes.md#decision)).
+  ([AGENTS.md](../../../AGENTS.md#safety), Role terminals start as hc terminals;
+  [ADR 0178](../../decisions/0178-agent-sessions-follow-hc-s-model-behind-a-terminals-port.md#decision)).
 - **Only the judge's identity merges.** Writers and the judge have separate
   identities, each with only what its role needs
   ([ADR 0091](../../decisions/0091-containment-comes-from-identities-and-a-sandbox-not-role-guards.md#decision)).
@@ -288,9 +293,7 @@ questions).
 - **Developer tooling is no behaviour change for the judge.**
   ([ADR 0099](../../decisions/0099-the-judge-precheck-treats-developer-tooling-as-no-behaviour-change.md#decision)).
 - **The secret scan reads only the commits a pull request adds.**
-  ([ADR 0197](../../decisions/0197-a-pull-request-secret-scan-reads-only-the-commits-it-adds.md#decision);
-  [AGENTS.md](../../../AGENTS.md#platform), Secrets never touch disk or git in
-  plaintext).
+  ([ADR 0197](../../decisions/0197-a-pull-request-secret-scan-reads-only-the-commits-it-adds.md#decision)).
 - **The main session sends through harness tools, not guard rules.**
   ([ADR 0123](../../decisions/0123-the-main-session-waits-and-sends-through-harness-tools-not-guards.md#decision)).
 
@@ -425,5 +428,9 @@ For #2573 unless a question says otherwise.
 6. **For #2306, not decided here.** A refusal of role guards, if the owner wants
    one, drops #2100, #2101 and #2105, so it goes to the batched brief, not into a
    refusal in this charter (question 1).
+7. **Map items no capability decides.** The context map sends #1978 and
+   #2100–#2108 to this domain. Items #2100, #2101 and #2105 are question 1.
+   Items #1978, #2020, #2021, #2102–#2104 and #2106–#2108 are not decided by any
+   capability here, so they stay open for #2573.
 
 Challenger sign-off: pending.
