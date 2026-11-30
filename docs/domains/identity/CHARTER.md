@@ -305,7 +305,8 @@ unowned until #2573 places it.
   this charter claims neither side.
 - **`readiness-organization*` in `tools/kore/src/platform/`.** The Suborg tenancy
   charter says it is Identity's (ADR 0113). The map gives `readiness*` to the
-  catalog engine. #2573 decides.
+  catalog engine. Settled by [#2573](https://github.com/corekraft/kore/issues/2573):
+  the catalog engine owns it, not Identity.
 - **The workload-identity constraint.** The Admission policy charter names the
   workload-identity rule (ADR 0007) as this domain's, but the Gatekeeper folder is
   not in this domain's Code line, so this charter claims no constraint. The
