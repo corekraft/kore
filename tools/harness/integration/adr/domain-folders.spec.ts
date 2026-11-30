@@ -91,10 +91,30 @@ describe("harness adr new --domain", () => {
   const DOMAIN_NEW =
     "docs/domains/identity/decisions/0151-harness-tools-are-great.md";
   const ROOT_NEW = "docs/decisions/0151-harness-tools-are-great.md";
+  const CHARTER_ON_MAIN = "origin/main:docs/domains/identity/CHARTER.md";
 
   it("writes into the domain's folder and indexes it there when its charter is on origin/main", async () => {
     const f = withDomainAdr();
+    const runner = new FakeRunner([
+      {
+        match: (command, args) =>
+          command === "git" &&
+          args[0] === "cat-file" &&
+          args[2] === CHARTER_ON_MAIN,
+        result: { code: 0 },
+      },
+      {
+        match: (command, args) => command === "git" && args[0] === "cat-file",
+        result: { code: 1 },
+      },
+    ]);
+    f.deps.runner = runner;
     expect(await run([...NEW, "--domain", "identity"], f.deps)).toBe(0);
+    expect(
+      runner.calls
+        .filter((call) => call.command === "git")
+        .map((call) => call.args),
+    ).toEqual([["cat-file", "-e", CHARTER_ON_MAIN]]);
     expect(f.fs.files.has(DOMAIN_NEW)).toBe(true);
     expect(f.fs.files.has(ROOT_NEW)).toBe(false);
     const lines = (f.fs.files.get("docs/index.md") ?? "").split("\n");
@@ -121,10 +141,13 @@ describe("harness adr new --domain", () => {
 
   it("refuses a --domain that is not a slug, and writes nothing", async () => {
     const f = withDomainAdr();
+    const index = f.fs.files.get("docs/index.md");
     expect(await run([...NEW, "--domain", "Identity"], f.deps)).toBe(1);
     expect(f.err()).toBe(
       '"Identity" is not a domain slug; pass one from docs/domains/context-map.md, such as cli.\n',
     );
     expect(f.fs.files.has(ROOT_NEW)).toBe(false);
+    expect(f.fs.files.has(DOMAIN_NEW)).toBe(false);
+    expect(f.fs.files.get("docs/index.md")).toBe(index);
   });
 });

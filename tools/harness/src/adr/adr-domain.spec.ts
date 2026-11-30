@@ -144,3 +144,35 @@ describe("Adrs.create domain folder", () => {
     expect(fs.writeFile).not.toHaveBeenCalled();
   });
 });
+
+describe("Adrs.create scope line", () => {
+  it("writes no scope line into a domain ADR, since its folder scopes it", async () => {
+    const { fs, adrs: decisions } = adrs();
+    await decisions.create(
+      { ...NEW_ADR, domain: { slug: "identity", charterOnMain: true } },
+      false,
+    );
+    expect(fs.writeFile.mock.calls[0]?.[1]?.split("\n").slice(0, 6)).toEqual([
+      "---",
+      "status: proposed",
+      "summary: Tools are great.",
+      `date: ${DATE}`,
+      `last-verified: ${DATE}`,
+      "---",
+    ]);
+  });
+
+  it("keeps scope: platform in a root ADR's frontmatter, since only the root carries it", async () => {
+    const { fs, adrs: decisions } = adrs();
+    await decisions.create(NEW_ADR, false);
+    expect(fs.writeFile.mock.calls[0]?.[1]?.split("\n").slice(0, 7)).toEqual([
+      "---",
+      "status: proposed",
+      "scope: platform",
+      "summary: Tools are great.",
+      `date: ${DATE}`,
+      `last-verified: ${DATE}`,
+      "---",
+    ]);
+  });
+});

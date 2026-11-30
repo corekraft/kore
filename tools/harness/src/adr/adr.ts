@@ -136,10 +136,12 @@ export class Adrs {
     const path = `${home.folder}/${file}`;
     const indexText = await this.readIndex();
     const date = localDate(this.clock.now());
+    // Only a root ADR carries scope: platform; a domain's ADR is scoped by its folder (ADR 0193).
+    const scope = home.folder === DECISIONS ? ["scope: platform"] : [];
     const body = [
       "---",
       `status: ${input.status}`,
-      "scope: platform",
+      ...scope,
       `summary: ${input.summary}`,
       `date: ${date}`,
       `last-verified: ${date}`,

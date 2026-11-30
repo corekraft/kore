@@ -85,7 +85,7 @@ const newAdr: Command = {
   },
   help: {
     purpose:
-      "Creates the next numbered ADR, numbered one past the highest ADR in docs/decisions and in every domain's decisions folder, with its frontmatter (status, scope: platform, summary, dates), its title, a Source link to a plan, and empty Context, Decision and Consequences sections, and adds its entry to the Decisions section of docs/index.md. It goes in docs/decisions, or with --domain in docs/domains/<slug>/decisions once that domain's charter is on origin/main; otherwise it goes in docs/decisions and the output says why.",
+      "Creates the next numbered ADR, numbered one past the highest ADR in docs/decisions and in every domain's decisions folder, with its frontmatter (status, summary, dates, and scope: platform only when it goes in docs/decisions), its title, a Source link to a plan, and empty Context, Decision and Consequences sections, and adds its entry to the Decisions section of docs/index.md. It goes in docs/decisions, or with --domain in docs/domains/<slug>/decisions once that domain's charter is on origin/main; otherwise it goes in docs/decisions and the output says why.",
     when: "When a significant decision is settled and a future change would need its reason. When a plan step refines an earlier decision, record the reason in a new ADR and name the one it refines with --refines. When the decision belongs to one domain, name it with --domain.",
     whenNot:
       "When the decision replaces an older ADR: create the new one here, then run adr supersede on the old one. Every run creates a new number, so when an ADR for the decision already exists, read docs/decisions instead. The command refuses --status superseded, which only adr supersede sets.",
