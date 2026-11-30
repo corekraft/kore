@@ -2,18 +2,26 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import {
   ladderReport,
+  twoWayDoorShare,
   type FirstLive,
   type LadderReport,
+  type TwoWayDoorShare,
 } from "../flow/index.js";
 import { contextWith } from "./command-support.js";
 import { ladder } from "./flow-ladder-command.js";
 import { readLadder } from "./flow-ladder-facts.js";
+import { readTwoWayDoors } from "./flow-ladder-two-way.js";
 
 vi.mock("../flow/index.js", () => ({
   ladderReport: vi.fn(),
+  twoWayDoorShare: vi.fn(),
   STARTING_POSITION: new Date("2026-11-28T23:59:59.999Z"),
 }));
 vi.mock("./flow-ladder-facts.js", () => ({ readLadder: vi.fn() }));
+vi.mock("./flow-ladder-two-way.js", () => ({
+  readTwoWayDoors: vi.fn(),
+  REVERTS_FROM: "2026-11-08",
+}));
 
 const ASOF = "2026-12-10T00:00:00.000Z";
 const OPEN: FirstLive = {
@@ -67,6 +75,15 @@ beforeEach(() => {
     activations: new Map(),
     skipped: 0,
   });
+  vi.mocked(readTwoWayDoors).mockResolvedValue({ changes: [], commits: [] });
+  vi.mocked(twoWayDoorShare).mockReturnValue({
+    revertsFrom: "2026-11-08",
+    merged: 0,
+    declared: 0,
+    reverted: 0,
+    declaredTwoWayShare: null,
+    weeks: [],
+  } satisfies TwoWayDoorShare);
 });
 
 it("says none is live yet and prints the running count, as text", async () => {

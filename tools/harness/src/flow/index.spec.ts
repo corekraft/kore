@@ -41,6 +41,7 @@ describe("flow barrel", () => {
         "promptStepOf",
         "proofActivationWaits",
         "slotWaits",
+        "twoWayDoorShare",
       ].sort(),
     );
   });

@@ -129,3 +129,10 @@ export {
   type Reopen,
   type Revert,
 } from "./ladder-report.js";
+export type { MainCommit } from "./reverted-changes.js";
+export {
+  twoWayDoorShare,
+  type MergedChange,
+  type TwoWayDoorShare,
+  type TwoWayWeek,
+} from "./two-way-door-share.js";

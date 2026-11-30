@@ -1361,6 +1361,15 @@ to be activated on kore-vps, with its live date. While none is live it prints th
 so far, still open. The figure sets no target and has no pass or fail, and a capability
 once live stays counted. `--json` carries it as `firstLive`.
 
+It also prints the two-way door share by week of merge: the share of merged changes
+whose PR body declares a two-way safety pattern (no-behaviour-change, feature-flagged,
+dark-launched or expand-contract), read the way the judge reads the body. The figure is
+declared, never a checker's verdict, and reads as "no merged change declares a two-way
+door yet" until one does. A two-way door that a commit on main reverts counts against
+its merge week, however late the revert lands; reverts are read from main's commits
+since 2026-11-08. `--json` carries it as `twoWayDoors`, with `declaredTwoWayShare` and
+the declared, merged and reverted counts per week.
+
 `--json` prints the same figures as one object, with a null rung for a capability
 that reaches none. `--ledger <file>` reads a ledger other than the shared one in the
 main checkout. `--chart-lock <platform-charts.lock.json>` names the release lock, so a
@@ -1372,6 +1381,8 @@ A limit is printed every time, so a bare zero is never shown:
 - A fall is booked only for a revert on main of a listed item's pull request. Falls
   from a reopened issue or from a flag turned off are not measured, because the ledger
   has no `issue.reopened` or flag-off event.
+- A revert of a two-way door that landed before 2026-11-08 is not counted, because main's
+  commits are read from then.
 
 A capability reaches decided from the day an ADR it lists in `decided-by` is accepted,
 read from that ADR's `date:`. A listed number that names no single ADR counts for
