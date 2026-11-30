@@ -1,14 +1,14 @@
-import { expect, test, vi } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 import { CommandError, type Runner } from "../runtime/index.js";
-import {
-  detectDocument,
-  plaintextFailures,
-  type PlaintextSource,
-} from "./plaintext-scan.js";
+import { detectDocument, type Finding } from "./plaintext-document.js";
+import { plaintextFailures, type PlaintextSource } from "./plaintext-scan.js";
 
-// The scan is the unit under test: its one external process goes through the fake runner, and its
-// source is a fake tree, so each test observes the findings it reports and the commands it ran (ADR 0098).
+// The scan is the unit under test: its one external process goes through the fake runner, its
+// source is a fake tree, and the document detector is a sibling unit, mocked (ADR 0098), so each
+// test observes the findings the scan reports and the commands it ran.
 // The literal token below is a placeholder; the report must never contain it.
+vi.mock("./plaintext-document.js");
+
 const dir = "/work/leads";
 const TOKEN = "sk_live_fixture-never-printed";
 
@@ -40,6 +40,11 @@ const REFERENCES = [
 ].join("\n");
 
 const LITERAL = ["name: leads", `stripe: ${TOKEN}`].join("\n");
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.mocked(detectDocument).mockReturnValue([]);
+});
 
 /** A fake tree: its tracked paths and each file's text at HEAD. */
 function tree(files: Record<string, string>): PlaintextSource {
@@ -77,30 +82,6 @@ async function errorOf(promise: Promise<unknown>): Promise<string> {
   return "";
 }
 
-test("a private-key header is a finding at its line, and the key body adds none", () => {
-  expect(
-    detectDocument("certs/app.key", `name: leads\nkeys:\n${PEM}\n`),
-  ).toEqual([{ path: "certs/app.key", line: 3, rule: "private-key" }]);
-});
-
-test("a SOPS document is a finding at its sops key, and each encrypted value is a finding at its line", () => {
-  expect(detectDocument("config/secrets.sops.yaml", SOPS)).toEqual([
-    { path: "config/secrets.sops.yaml", line: 2, rule: "sops-encrypted-value" },
-    { path: "config/secrets.sops.yaml", line: 3, rule: "sops-document" },
-    { path: "config/secrets.sops.yaml", line: 6, rule: "sops-encrypted-value" },
-  ]);
-});
-
-test("a sops key with no mac or lastmodified beneath it is not a SOPS document", () => {
-  expect(detectDocument("notes.yaml", "sops:\n  note: kept by hand\n")).toEqual(
-    [],
-  );
-});
-
-test("a file with only secret names and secretKeyRef references has no finding", () => {
-  expect(detectDocument("deploy/app.yaml", REFERENCES)).toEqual([]);
-});
-
 test("a literal token is reported as file and line only, and the value never appears in the report", async () => {
   const runner = trufflehog({
     stdout: `${finding(`${dir}/config.yaml`, 2, "Stripe")}\n`,
@@ -111,6 +92,16 @@ test("a literal token is reported as file and line only, and the value never app
   });
   expect(report).toEqual(["config.yaml:2: plaintext-secret:Stripe"]);
   expect(JSON.stringify(report)).not.toContain(TOKEN);
+});
+
+test("each tracked file's HEAD text goes to the document detector, by its path", async () => {
+  const runner = trufflehog({ stdout: "" });
+  await plaintextFailures(
+    tree({ "config.yaml": LITERAL, "certs/app.key": `${PEM}\n` }),
+    { runner, dir },
+  );
+  expect(detectDocument).toHaveBeenCalledWith("config.yaml", LITERAL);
+  expect(detectDocument).toHaveBeenCalledWith("certs/app.key", `${PEM}\n`);
 });
 
 test("the scanner runs once over the tracked files' paths in the app directory, without network or update", async () => {
@@ -132,6 +123,23 @@ test("the scanner runs once over the tracked files' paths in the app directory, 
 });
 
 test("an app with a literal token, a private key and a SOPS document fails, naming each file and line, and no value", async () => {
+  const documents: Record<string, Finding[]> = {
+    "certs/app.key": [{ path: "certs/app.key", line: 1, rule: "private-key" }],
+    "config/secrets.sops.yaml": [
+      {
+        path: "config/secrets.sops.yaml",
+        line: 2,
+        rule: "sops-encrypted-value",
+      },
+      { path: "config/secrets.sops.yaml", line: 3, rule: "sops-document" },
+      {
+        path: "config/secrets.sops.yaml",
+        line: 6,
+        rule: "sops-encrypted-value",
+      },
+    ],
+  };
+  vi.mocked(detectDocument).mockImplementation((path) => documents[path] ?? []);
   const runner = trufflehog({
     stdout: `${finding(`${dir}/config.yaml`, 2, "Stripe")}\n`,
   });
@@ -166,6 +174,7 @@ test("an app with no tracked files runs no scanner and reports nothing", async (
   const runner = trufflehog({ stdout: "" });
   expect(await plaintextFailures(tree({}), { runner, dir })).toEqual([]);
   expect(runner.run).not.toHaveBeenCalled();
+  expect(detectDocument).not.toHaveBeenCalled();
 });
 
 test("a missing trufflehog names the pinned version and how to install it, with no value", async () => {
@@ -202,5 +211,34 @@ test("a line of trufflehog output that is not a finding fails the scan rather th
     ),
   ).toBe(
     "plaintext scan: trufflehog printed a line that is not JSON, so the scan cannot be trusted",
+  );
+});
+
+test("a line of trufflehog output that is JSON but not an object fails the scan, naming no value", async () => {
+  const runner = trufflehog({ stdout: "null\n" });
+  expect(
+    await errorOf(
+      plaintextFailures(tree({ "config.yaml": LITERAL }), { runner, dir }),
+    ),
+  ).toBe(
+    "plaintext scan: trufflehog reported a finding with no tracked file, line or detector name, so the scan cannot be trusted",
+  );
+});
+
+test("a finding whose detector name is not a string fails the scan rather than naming a rule from it", async () => {
+  const runner = trufflehog({
+    stdout: `${JSON.stringify({
+      SourceMetadata: {
+        Data: { Filesystem: { file: `${dir}/config.yaml`, line: 2 } },
+      },
+      DetectorName: 7,
+    })}\n`,
+  });
+  expect(
+    await errorOf(
+      plaintextFailures(tree({ "config.yaml": LITERAL }), { runner, dir }),
+    ),
+  ).toBe(
+    "plaintext scan: trufflehog reported a finding with no tracked file, line or detector name, so the scan cannot be trusted",
   );
 });

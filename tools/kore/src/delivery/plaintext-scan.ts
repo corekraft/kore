@@ -6,13 +6,7 @@
 // the value, and TruffleHog's Raw field is never read.
 import { join } from "node:path";
 import { CommandError, type Runner } from "../runtime/index.js";
-
-/** One finding: the file, the line, and the rule that found it. The value is never part of it. */
-export interface Finding {
-  path: string;
-  line: number;
-  rule: string;
-}
+import { detectDocument, type Finding } from "./plaintext-document.js";
 
 /** The tracked tree the scan reads: its paths, and each file's text at HEAD. */
 export interface PlaintextSource {
@@ -33,12 +27,6 @@ const TRUFFLEHOG_ARGS = [
   "--no-verification",
   "--no-color",
 ];
-const PRIVATE_KEY = /-----BEGIN [A-Z0-9 ]*PRIVATE KEY( BLOCK)?-----/;
-const SOPS_ENCRYPTED = /\bENC\[[A-Z0-9_]+,/;
-const TOP_LEVEL_SOPS = /^sops:\s*$/;
-const TOP_LEVEL_KEY = /^[^\s#]/;
-const SOPS_METADATA = /^\s+(mac|lastmodified):/;
-
 /** The failures the plaintext scan reports, one per finding, as "<path>:<line>: <rule>". */
 export async function plaintextFailures(
   source: PlaintextSource,
@@ -51,35 +39,6 @@ export async function plaintextFailures(
   }
   const tokens = await tokenFindings(input.runner, input.dir, paths);
   return [...tokens, ...documents].sort(byLocation).map(formatFinding);
-}
-
-/** The findings a file's text holds by its own shape: private-key headers and SOPS documents. */
-export function detectDocument(path: string, text: string): Finding[] {
-  const findings: Finding[] = [];
-  let sopsLine: number | undefined;
-  let inSops = false;
-  let sopsMetadata = false;
-  text.split("\n").forEach((line, index) => {
-    const number = index + 1;
-    if (PRIVATE_KEY.test(line)) {
-      findings.push({ path, line: number, rule: "private-key" });
-    }
-    if (SOPS_ENCRYPTED.test(line)) {
-      findings.push({ path, line: number, rule: "sops-encrypted-value" });
-    }
-    if (TOP_LEVEL_SOPS.test(line)) {
-      sopsLine = number;
-      inSops = true;
-    } else if (TOP_LEVEL_KEY.test(line)) {
-      inSops = false;
-    } else if (inSops && SOPS_METADATA.test(line)) {
-      sopsMetadata = true;
-    }
-  });
-  if (sopsLine !== undefined && sopsMetadata) {
-    findings.push({ path, line: sopsLine, rule: "sops-document" });
-  }
-  return findings.sort(byLocation);
 }
 
 /** TruffleHog's findings for the tracked files, run once over all of them, with no network. */
@@ -107,40 +66,46 @@ async function tokenFindings(
     .map((line) => toFinding(line, files));
 }
 
-interface TruffleHogResult {
-  DetectorName?: string;
-  SourceMetadata?: {
-    Data?: { Filesystem?: { file?: string; line?: number } };
-  };
-}
-
-/** One TruffleHog JSON line as a finding; its Raw value is never read. */
+/**
+ * One TruffleHog JSON line as a finding; its Raw value is never read. The line is parsed as
+ * unknown and narrowed field by field, so a shape TruffleHog did not print is refused, not cast.
+ */
 function toFinding(line: string, files: Map<string, string>): Finding {
-  let result: TruffleHogResult;
+  let parsed: unknown;
   try {
-    result = JSON.parse(line) as TruffleHogResult;
+    parsed = JSON.parse(line);
   } catch {
     throw new Error(
       "plaintext scan: trufflehog printed a line that is not JSON, so the scan cannot be trusted",
     );
   }
-  const filesystem = result.SourceMetadata?.Data?.Filesystem;
-  const path =
-    filesystem?.file === undefined ? undefined : files.get(filesystem.file);
+  const filesystem = field(
+    field(field(parsed, "SourceMetadata"), "Data"),
+    "Filesystem",
+  );
+  const file = field(filesystem, "file");
+  const lineNumber = field(filesystem, "line");
+  const detector = field(parsed, "DetectorName");
+  const path = typeof file === "string" ? files.get(file) : undefined;
   if (
     path === undefined ||
-    filesystem?.line === undefined ||
-    result.DetectorName === undefined
+    typeof lineNumber !== "number" ||
+    typeof detector !== "string"
   ) {
     throw new Error(
       "plaintext scan: trufflehog reported a finding with no tracked file, line or detector name, so the scan cannot be trusted",
     );
   }
-  return {
-    path,
-    line: filesystem.line,
-    rule: `plaintext-secret:${result.DetectorName}`,
-  };
+  return { path, line: lineNumber, rule: `plaintext-secret:${detector}` };
+}
+
+/** One named field of an unknown JSON value, or undefined when the value is not an object. */
+function field(value: unknown, name: string): unknown {
+  return isObject(value) ? value[name] : undefined;
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
 }
 
 function scanError(error: unknown): Error {
