@@ -155,8 +155,8 @@ export const domainGuides: Record<DomainName, DomainGuide> = {
   },
   products: {
     purpose:
-      "Gives each open issue named in the product table of docs/domains/context-map.md exactly one product-<slug> label (plan 18 Step 4, ADR 0193), so each product lane sees its whole backlog. Audits that every open issue carries exactly one such label, excluding the containers the context map's exempt list names (#2284).",
-    flow: "Run products apply --repo <owner/name> --dry-run to read the labels it would create and the issue edits it would make, then products apply to make them; a rerun changes nothing once the labels are in place, and --override <issue>=<slug> re-applies a researcher's correction. Run products check --repo <owner/name> to list each open issue without exactly one product label; it reports and exits 0.",
-    seeAlso: ["lanes sync"],
+      "Gives each open issue named in the product table of docs/domains/context-map.md exactly one product-<slug> label (plan 18 Step 4, ADR 0193), so each product lane sees its whole backlog. Audits that every open issue carries exactly one such label, excluding the containers the context map's exempt list names (#2284), and, with pr-paths, that a pull request's changed paths stay inside the product its linked issue names (#2286).",
+    flow: "Run products apply --repo <owner/name> --dry-run to read the labels it would create and the issue edits it would make, then products apply to make them; a rerun changes nothing once the labels are in place, and --override <issue>=<slug> re-applies a researcher's correction. Run products check --repo <owner/name> to list each open issue without exactly one product label; it reports and exits 0. Run products pr-paths <pr> --repo <owner/name> to audit one pull request's changed paths against the product its linked issue names; it reports each path outside that product and exits 0.",
+    seeAlso: ["lanes sync", "products pr-paths"],
   },
 };
