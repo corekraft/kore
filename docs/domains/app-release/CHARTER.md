@@ -43,7 +43,7 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
 ### Waiting on ADR 0172
 
 The rest of this domain's offer rests on
-[ADR 0172](../../decisions/0172-the-platform-bumps-the-app-record-and-the-judge-merges-it-dark.md),
+[ADR 0172](decisions/0172-the-platform-bumps-the-app-record-and-the-judge-merges-it-dark.md),
 which is `proposed`. These are not yet capabilities: a capability enters
 `CAPABILITIES.md` only once an accepted ADR or a closed decision item decides
 it (ADR 0193, Refinements of 2026-11-29). #2498 asks for that decision, and
@@ -233,5 +233,5 @@ App release pipeline: #2495 (App flags).
 
 This domain's ADRs, from
 [`docs/decisions/classification.yaml`](../../decisions/classification.yaml):
-[ADR 0172](../../decisions/0172-the-platform-bumps-the-app-record-and-the-judge-merges-it-dark.md)
+[ADR 0172](decisions/0172-the-platform-bumps-the-app-record-and-the-judge-merges-it-dark.md)
 (`proposed`). It moves into `decisions/` here with #2422.

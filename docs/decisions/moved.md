@@ -6,3 +6,4 @@ An old link to `docs/decisions/NNNN-….md` in an issue or a comment leads to th
 path listed under its number.
 
 - ADR 0169 (app-flags): [`docs/domains/app-flags/decisions/0169-an-app-declares-its-flags-and-the-platform-holds-their-state.md`](../domains/app-flags/decisions/0169-an-app-declares-its-flags-and-the-platform-holds-their-state.md)
+- ADR 0172 (app-release): [`docs/domains/app-release/decisions/0172-the-platform-bumps-the-app-record-and-the-judge-merges-it-dark.md`](../domains/app-release/decisions/0172-the-platform-bumps-the-app-record-and-the-judge-merges-it-dark.md)
