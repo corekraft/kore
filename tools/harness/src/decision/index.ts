@@ -17,6 +17,17 @@ export {
   type DefaultOutcome,
   type OwnerComment,
 } from "./default-rule.js";
+export { DEFAULT_FLAG, decisionDefaultOn } from "./default-flag.js";
+export {
+  defaultDecisions,
+  type DefaultAction,
+  type DefaultLedger,
+  type DefaultPorts,
+  type DefaultResult,
+  type DefaultRun,
+  type DefaultTarget,
+  type DueDecision,
+} from "./default.js";
 export {
   checkRoute,
   type Route,
