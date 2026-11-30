@@ -110,18 +110,10 @@ Data goes only through the data-removal command and its second opt-in
 (ADR 0165, ADR 0003, #1582).
 _Avoid_: Purge, wipe
 
-**Service**:
-The deployed unit of an application: one name, one suborg, one set of components, one app record. A repository may hold several.
-_Avoid_: App (informal only), microservice, workload
+- [Service](../context-map.md#app-model): shared (context map)
 
-**Suborg**:
-An organization one level below the tenant root. It is the namespace, quota and trust boundary of its services, the second label of their hostnames, and may be a short-lived sandbox that is torn down whole.
-_Avoid_: Team, project, tenant
+- [Suborg](../context-map.md#app-model): shared (context map)
 
-**Suborg namespace**:
-The one namespace a suborg's services share, named exactly like the suborg and owned by the platform, never by Argo CD or a service.
-_Avoid_: App namespace, service namespace
+- [Suborg namespace](../context-map.md#app-model): shared (context map)
 
-**Grant**:
-An entry in a service's spec that lets another named service in another suborg reach it. Without one, traffic between suborgs is denied.
-_Avoid_: Allow rule, exception
+- [Grant](../context-map.md#app-model): shared (context map)

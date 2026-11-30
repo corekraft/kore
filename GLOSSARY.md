@@ -233,17 +233,14 @@ _Avoid_: Domain (that is the capability grouping), package, layer
 
 ## Flags and production
 
-- [Feature flag](docs/domains/evidence-activation/GLOSSARY.md): Evidence and activation
-- [Environment flag](docs/domains/evidence-activation/GLOSSARY.md): Evidence and activation
-- [Harness flag](docs/domains/evidence-activation/GLOSSARY.md): Evidence and activation
+- [Feature flag](docs/domains/context-map.md#flags): shared (context map)
+- [Environment flag](docs/domains/context-map.md#flags): shared (context map)
+- [Harness flag](docs/domains/context-map.md#flags): shared (context map)
 
-**Flag manifest**:
-The one file that declares each flag's kind, the environments it applies to and
-the flags it requires.
-_Avoid_: Flag registry, flag list
+- [Flag manifest](docs/domains/context-map.md#flags): shared (context map)
 
-- [Proof run](docs/domains/evidence-activation/GLOSSARY.md): Evidence and activation
-- [Retirement](docs/domains/evidence-activation/GLOSSARY.md): Evidence and activation
+- [Proof run](docs/domains/context-map.md#flags): shared (context map)
+- [Retirement](docs/domains/context-map.md#flags): shared (context map)
 
 ## Backup and recovery
 
@@ -259,13 +256,13 @@ _Avoid_: Private zone, tailnet zone
 
 ## App model
 
-- [Service](docs/domains/suborgs/GLOSSARY.md): Suborg tenancy
+- [Service](docs/domains/context-map.md#app-model): shared (context map)
 - [App repository](docs/domains/app-release/GLOSSARY.md): App release pipeline
-- [App record](docs/domains/app-release/GLOSSARY.md): App release pipeline
+- [App record](docs/domains/context-map.md#app-model): shared (context map)
 - [Spec file](docs/domains/app-release/GLOSSARY.md): App release pipeline
-- [Suborg](docs/domains/suborgs/GLOSSARY.md): Suborg tenancy
-- [Suborg namespace](docs/domains/suborgs/GLOSSARY.md): Suborg tenancy
-- [Grant](docs/domains/suborgs/GLOSSARY.md): Suborg tenancy
+- [Suborg](docs/domains/context-map.md#app-model): shared (context map)
+- [Suborg namespace](docs/domains/context-map.md#app-model): shared (context map)
+- [Grant](docs/domains/context-map.md#app-model): shared (context map)
 
 ## App delivery
 

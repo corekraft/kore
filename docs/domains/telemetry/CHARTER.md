@@ -361,7 +361,7 @@ the requests above.
 - **Which homonym and shared-term pairs go on the context map's list (#2573)?**
   The map's list does not name these, and this charter does not claim them as
   listed:
-  - _proof_: an Evidence and activation **Proof** (a [proof run](../../../GLOSSARY.md#flags-and-production) that clears a flag)
+  - _proof_: an Evidence and activation **Proof** (a [proof run](../context-map.md#flags) that clears a flag)
     and a Telemetry proof (an offline or opt-in spec that proves the pipeline,
     ADR 0062). The glossary's **Telemetry proof** takes the second sense.
   - _tenant_: a Suborg tenancy **Tenant** and **Tenant root**, which ADR 0050 uses

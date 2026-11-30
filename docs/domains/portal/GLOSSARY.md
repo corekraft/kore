@@ -10,8 +10,8 @@ The terms this domain defines. A term every domain uses with one meaning is a
 shared term in the [context map](../context-map.md#shared-terms). From it this
 domain uses the app model's **Service**, the flag terms (feature flag,
 environment flag, flag manifest, proof run) and the delivery loop's safety
-pattern, all in the [root glossary](../../../GLOSSARY.md#app-model) and its
-[flags section](../../../GLOSSARY.md#flags-and-production). Two words it uses
+pattern, all in the [context map](../context-map.md#app-model) and its
+[flags section](../context-map.md#flags). Two words it uses
 also mean other things elsewhere, and each is read in this domain's sense:
 _application_ (an Argo CD Application here, not an app record) and _operator_
 (a platform operator here, not a Kubernetes operator).
@@ -96,6 +96,6 @@ The shared terms are linked from the [context map](../context-map.md#shared-term
 this domain uses them in their shared sense. Four terms this domain defines are
 used the same way by other domains, so the [context map](../context-map.md#shared-domain-terms)
 defines them once: **Operator portal**, **Platform organization**, **Backstage**
-and **Argo CD**. See the root glossary's
-[app model](../../../GLOSSARY.md#app-model) for **Service** and
-[flags and production](../../../GLOSSARY.md#flags-and-production) for the flag terms.
+and **Argo CD**. See the context map's
+[app model](../context-map.md#app-model) for **Service** and
+[flags](../context-map.md#flags) for the flag terms.
