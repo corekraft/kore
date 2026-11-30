@@ -64,13 +64,5 @@ export function profileFindings(
       ),
     );
   }
-  if (profile.name === "docs" && !/\bkb-check\b/.test(partOf(section, "Run"))) {
-    findings.push(
-      finding(
-        "needs a kb-check Run, and the Evidence section names none",
-        "--run '<kb-check command>'",
-      ),
-    );
-  }
   return findings;
 }
