@@ -24,7 +24,6 @@ import {
   type Mode,
 } from "../guardrail/index.js";
 import {
-  factoryRolesFor,
   helpExemptOn,
   hostFacts,
   terminalNotice,
@@ -40,26 +39,6 @@ export { evaluate };
 // Globs resolve from the call's directory, as the shell runs them; the root when the payload has none.
 function callDirectory(call: { cwd?: unknown }, root: string): string {
   return typeof call.cwd === "string" && call.cwd !== "" ? call.cwd : root;
-}
-
-/**
- * The role the hc terminal's session record names, and whether factory-roles binds the call's role:
- * the record's role first, else the payload's agent type; read only for a flagged role (idea 0090).
- */
-async function roleContext(
-  deps: CliDeps,
-  root: string,
-  call: GuardCall,
-): Promise<{ role?: string; factoryRoles: boolean }> {
-  const facts = await terminalRoleFacts(deps);
-  return {
-    ...facts,
-    factoryRoles: await factoryRolesFor(
-      deps.fs,
-      root,
-      facts.role ?? call.agent_type,
-    ),
-  };
 }
 
 /** Runs the guard against the payload the host sent; a block exits 2. */
@@ -149,8 +128,8 @@ export async function guard(
   // The writer token budget (idea 0088) stops a writer past its handoff point; a rule's own block stands.
   const verdict = await withWriterBudget(
     await evaluate(payload, {
-      // The record's role, and whether factory-roles binds the call's role (idea 0090).
-      ...(await roleContext(deps, root, call)),
+      // The role the hc terminal's session record names; the payload's agent type otherwise.
+      ...(await terminalRoleFacts(deps)),
       root,
       cwd: callDirectory(call, root),
       // The home a leading ~ expands to, and whether the hook's own environment names bash (the zsh rules skip only then).

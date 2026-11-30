@@ -1,11 +1,6 @@
 import { join } from "node:path";
 import type { CliDeps } from "../runtime/index.js";
-import {
-  FACTORY_ROLES,
-  FACTORY_ROLES_FLAG,
-  definitionPath,
-  factoryRolesOn,
-} from "./role-source.js";
+import { definitionPath } from "./role-source.js";
 
 /** The launch settings an agent definition's frontmatter declares. */
 export interface Definition {
@@ -41,9 +36,9 @@ export function parseDefinition(markdown: string): Definition {
 
 const ROLE = /^[a-z][a-z0-9-]*$/;
 
-/** The definition file a role is read from, relative to the root: the factory's while factory-roles is on (role-source.ts). */
-async function sourceOf(deps: CliDeps, root: string, role: string) {
-  return definitionPath(role, await factoryRolesOn(deps.fs, root));
+/** The definition file a role is read from, relative to the root (role-source.ts). */
+function sourceOf(role: string): string {
+  return definitionPath(role);
 }
 
 /**
@@ -59,7 +54,7 @@ export async function readTier(
     return {};
   }
   const root = await deps.root();
-  const path = join(root, await sourceOf(deps, root, role));
+  const path = join(root, sourceOf(role));
   try {
     return parseDefinition(await deps.fs.readFile(path));
   } catch (error) {
@@ -81,7 +76,7 @@ export async function resolveTier(
   flags: { model?: string | undefined; effort?: string | undefined },
 ): Promise<{ model: string; effort: string } | { error: string }> {
   const declared = await readTier(deps, role);
-  const source = await sourceOf(deps, await deps.root(), role);
+  const source = sourceOf(role);
   const model = flags.model ?? declared.model;
   const effort = flags.effort ?? declared.effort;
   for (const [flag, value] of [
@@ -100,8 +95,7 @@ export async function resolveTier(
 /**
  * The refusal for a role with no agent definition, naming the roles that have
  * one; undefined when the role is defined. Without a definition a caller could
- * pick any model by flag, so no session starts. A factory role is defined only
- * while factory-roles is on; off, it is refused with the flag named.
+ * pick any model by flag, so no session starts.
  */
 export async function undefinedRoleError(
   deps: CliDeps,
@@ -112,14 +106,9 @@ export async function undefinedRoleError(
   const live = files
     .filter((file) => file.endsWith(".md"))
     .map((file) => file.slice(0, -3));
-  const factoryOn = await factoryRolesOn(deps.fs, root);
-  const roles = [
-    ...new Set([...live, ...(factoryOn ? FACTORY_ROLES : [])]),
-  ].sort();
+  const roles = [...live].sort();
   if (roles.includes(role)) {
     return undefined;
   }
-  return FACTORY_ROLES.includes(role)
-    ? `Role ${role} is a factory role, defined under .claude/factory and started only while the ${FACTORY_ROLES_FLAG} flag is on in the local overlay, so no session starts. The defined roles are ${roles.join(", ")}.`
-    : `Role ${role} has no agent definition, so no session starts. The defined roles are ${roles.join(", ")}; brief a verifier or fixer as a reader or a writer.`;
+  return `Role ${role} has no agent definition, so no session starts. The defined roles are ${roles.join(", ")}; brief a verifier or fixer as a reader or a writer.`;
 }
