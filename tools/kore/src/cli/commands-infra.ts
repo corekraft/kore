@@ -19,6 +19,7 @@ import {
   composeChartDelivery,
   composeGoldenPathDelivery,
   composeSuborgDelivery,
+  composePlatformDelivery,
   platformPreflight,
   platformUp,
   readinessFailureSummary,
@@ -124,6 +125,41 @@ async function platformUpAction(
   );
 }
 
+/** Whether the render was given a release lock. With neither, the render is the one it always was. */
+function renderLocksGiven(context: CommandContext): boolean {
+  return (
+    stringFlag(context.parsed, "platform-chart-lock") !== undefined ||
+    stringFlag(context.parsed, "platform-template-lock") !== undefined
+  );
+}
+
+/**
+ * Renders with the locks it was given. Each lock is composed through the platform
+ * composition before anything is rendered, so a refused lock stops the render with
+ * nothing printed or written (issue 2483).
+ */
+async function platformRenderWithLocks(
+  context: CommandContext,
+): Promise<number> {
+  const output = stringFlag(context.parsed, "output");
+  const composed = await composePlatformDelivery(
+    context.repository,
+    context.runner,
+    {
+      chartLock: stringFlag(context.parsed, "platform-chart-lock"),
+      templateLock: stringFlag(context.parsed, "platform-template-lock"),
+    },
+  );
+  await platformRender(composed, context.runner, output, {
+    offline: boolFlag(context.parsed, "offline"),
+  });
+  print(
+    { status: "valid", output: output ?? "stdout discarded" },
+    context.json,
+  );
+  return 0;
+}
+
 export async function platformCommand(
   context: CommandContext,
 ): Promise<number> {
@@ -145,6 +181,9 @@ export async function platformCommand(
     )
       ? 1
       : 0;
+  }
+  if (context.action === "render" && renderLocksGiven(context)) {
+    return await platformRenderWithLocks(context);
   }
   if (context.action === "render") {
     return await platformRenderCommand(context);
