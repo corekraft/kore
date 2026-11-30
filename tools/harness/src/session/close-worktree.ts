@@ -1,4 +1,5 @@
-import type { Runner } from "../runtime/index.js";
+import type { Links, Runner } from "../runtime/index.js";
+import type { Terminals } from "../terminal/index.js";
 import { describeFailure } from "./describe-failure.js";
 import type { Worktree } from "./worktree.js";
 import type { WorktreeEntry } from "./worktree-list.js";
@@ -141,11 +142,97 @@ export type WorktreeVerdict =
 
 const kept = (reason: string): WorktreeVerdict => ({ verdict: "kept", reason });
 
-/** One entry's verdict: only an in-folder branch can be removed, and only when its merge check is mergeable. */
+/** A live hc terminal, with the real path of its cwd. */
+interface LiveAt {
+  id: string;
+  real: string;
+}
+
+/**
+ * The live hc terminals, or why none can be checked: hc could not list them,
+ * or a live terminal's cwd could not be resolved, so it could be at any worktree.
+ */
+type Live = { terminals: LiveAt[] } | { blind: { cause: string; fix: string } };
+
+/**
+ * A path's real path; `"missing"` when it does not exist (ENOENT), which
+ * matches nothing; or the failure to resolve it, which keeps what it blocks.
+ */
+type Resolved = { real: string } | "missing" | { failure: string };
+
+/** A filesystem error: an Error that carries a string errno code. */
+const isFilesystemError = (error: unknown): error is Error & { code: string } =>
+  error instanceof Error && "code" in error && typeof error.code === "string";
+
+/** Resolves `path`; any rejection that is not a filesystem error is a bug, so it is rethrown. */
+async function resolvedOf(links: Links, path: string): Promise<Resolved> {
+  try {
+    return { real: await links.realpath(path) };
+  } catch (error) {
+    if (!isFilesystemError(error)) {
+      throw error;
+    }
+    return error.code === "ENOENT" ? "missing" : { failure: error.message };
+  }
+}
+
+/** Every live hc terminal with its cwd's real path, from one unfiltered list; or why the list cannot be checked. */
+async function liveTerminals(
+  terminals: Pick<Terminals, "list">,
+  links: Links,
+): Promise<Live> {
+  const listed = await terminals.list();
+  if ("error" in listed) {
+    return {
+      blind: {
+        cause: `could not list the hc terminals: ${listed.error.message}.`,
+        fix: listed.error.hint ?? "Fix hc (for example with `hc --version`).",
+      },
+    };
+  }
+  const running = listed.filter((terminal) => terminal.state === "live");
+  const resolved = await Promise.all(
+    running.map(async (terminal) => ({
+      id: terminal.id,
+      resolved: await resolvedOf(links, terminal.cwd),
+    })),
+  );
+  const found: LiveAt[] = [];
+  for (const { id, resolved: at } of resolved) {
+    if (at === "missing") {
+      continue;
+    }
+    if ("failure" in at) {
+      return {
+        blind: {
+          cause: `could not resolve the cwd of hc terminal ${id}: ${at.failure}.`,
+          fix: "Fix that terminal's cwd or its permissions.",
+        },
+      };
+    }
+    found.push({ id, real: at.real });
+  }
+  return { terminals: found };
+}
+
+/** The id of the live terminal whose cwd is `real` or inside it, by real path; undefined when none is. */
+function liveTerminalAt(
+  real: string,
+  live: readonly LiveAt[],
+): string | undefined {
+  return live.find(
+    (terminal) =>
+      terminal.real === real || terminal.real.startsWith(`${real}/`),
+  )?.id;
+}
+
+/** One entry's verdict: only an in-folder branch can be removed, and only when no live terminal is at it and its merge check is mergeable. */
 async function classifyWorktree(
   runner: Runner,
   entry: WorktreeEntry,
   mainRoot: string,
+  live: Live,
+  links: Links,
 ): Promise<WorktreeVerdict> {
   const folder = `${mainRoot}/.claude/worktrees/`;
   if (entry.path === mainRoot) {
@@ -166,6 +253,26 @@ async function classifyWorktree(
   if (entry.branch === undefined) {
     return kept(`${entry.path} has no branch, so no merged PR can name it.`);
   }
+  if ("blind" in live) {
+    return kept(
+      `${entry.path} cannot be checked for a live hc terminal: ${live.blind.cause} ${live.blind.fix}`,
+    );
+  }
+  const at = await resolvedOf(links, entry.path);
+  if (typeof at === "object" && "failure" in at) {
+    return kept(
+      `${entry.path} cannot be checked for a live hc terminal: its path could not be resolved: ${at.failure}. Fix the worktree at ${entry.path} or its permissions.`,
+    );
+  }
+  const liveId =
+    typeof at === "object"
+      ? liveTerminalAt(at.real, live.terminals)
+      : undefined;
+  if (liveId !== undefined) {
+    return kept(
+      `${entry.path} has a live hc terminal ${liveId} at it, so a prune keeps it.`,
+    );
+  }
   const check = await checkMergedWorktree(
     runner,
     { path: entry.path, branch: entry.branch },
@@ -178,20 +285,27 @@ async function classifyWorktree(
 
 /**
  * Classifies each `git worktree list` entry, in order, for a prune: an agent
- * worktree under `<mainRoot>/.claude/worktrees/` is "would remove" when its
- * merge check is mergeable, else kept with that check's cause and fix. The main
- * checkout, detached or branchless entries and paths outside the folder are
- * kept with a reason. It only reads: it runs no `git worktree remove` and no
- * `git branch -D`.
+ * worktree under `<mainRoot>/.claude/worktrees/` is "would remove" when no live
+ * hc terminal is at it and its merge check is mergeable, else kept with that
+ * check's cause and fix. A worktree that a live hc terminal is at, or inside,
+ * by real path, is kept with that terminal's id. A missing path (ENOENT)
+ * matches nothing; any other realpath failure keeps what it blocks, and if hc
+ * cannot list its terminals, or a live terminal's cwd cannot be resolved, each
+ * agent worktree is kept, since none can be checked. The main checkout, detached or
+ * branchless entries and paths outside the folder are kept with a reason. It
+ * only reads: it runs no `git worktree remove` and no `git branch -D`.
  */
 export async function classifyWorktrees(
   runner: Runner,
   entries: readonly WorktreeEntry[],
   mainRoot: string,
+  terminals: Pick<Terminals, "list">,
+  links: Links,
 ): Promise<WorktreeVerdict[]> {
+  const live = await liveTerminals(terminals, links);
   const verdicts: WorktreeVerdict[] = [];
   for (const entry of entries) {
-    verdicts.push(await classifyWorktree(runner, entry, mainRoot));
+    verdicts.push(await classifyWorktree(runner, entry, mainRoot, live, links));
   }
   return verdicts;
 }

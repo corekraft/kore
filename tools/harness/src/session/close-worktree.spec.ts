@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { RunResult } from "../runtime/index.js";
+import type { Links, RunResult } from "../runtime/index.js";
+import { FakeTerminals, type Terminals } from "../terminal/index.js";
 import {
   checkMergedWorktree,
   classifyWorktrees,
@@ -222,10 +223,15 @@ const DETACHED = entry(AGENT("d"), undefined, true);
 const OLD_SIBLING = entry(`${MAIN_ROOT}/.claude/worktrees-old/x`, "feat/old");
 const OUTSIDE = entry("/elsewhere/y", "feat/y");
 
+/** A links fake that resolves no alias: each path is its own real path. */
+const NO_ALIASES: Links = { realpath: (path) => Promise.resolve(path) };
+
 const classifyIt = (
   fake: ReturnType<typeof runnerWith>,
   entries: WorktreeEntry[],
-) => classifyWorktrees(fake.runner, entries, MAIN_ROOT);
+  terminals: Pick<Terminals, "list"> = new FakeTerminals(),
+  links: Links = NO_ALIASES,
+) => classifyWorktrees(fake.runner, entries, MAIN_ROOT, terminals, links);
 
 /** The arguments of the `gh` calls only, in order: the one list the merge check makes. */
 const ghArgsOf = (run: { mock: { calls: unknown[][] } }) =>
