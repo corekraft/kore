@@ -80,6 +80,14 @@ describe("the decision post help record", () => {
   });
 });
 
+describe("the decision post help record: the researcher-only brief (#2471)", () => {
+  it("says that with decision-research-first on, decision post brief refuses a brief from a session whose role is not researcher, and how to fix it", () => {
+    expect(postHelp.purpose).toContain(
+      "With decision-research-first on, decision post brief refuses a brief from a session whose role is not researcher: it names the session's role and says to post the brief from a researcher spawned with harness session spawn, and nothing is filed or recorded.",
+    );
+  });
+});
+
 describe("the decision post help record: the reading operand (#2259)", () => {
   it("says the reading operand posts one sender-lined comment on the issue named by --issue, under a model marker, and records no ledger event", () => {
     expect(postHelp.purpose).toContain(
