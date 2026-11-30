@@ -524,6 +524,8 @@ decisions; read one only when planning that area, and expect it to change.
   before its plan step is finished.
 - [`skills/pin-upgrade/SKILL.md`](../skills/pin-upgrade/SKILL.md) — upgrading or
   adding a pinned version.
+- [`skills/plan-feature/SKILL.md`](../skills/plan-feature/SKILL.md) — building a
+  feature's chain of issues and checking it before any issue is filed.
 - [`skills/retro/SKILL.md`](../skills/retro/SKILL.md) — reviewing recent
   sessions and proposing harness changes.
 - [`skills/test-driven-development/SKILL.md`](../skills/test-driven-development/SKILL.md)
