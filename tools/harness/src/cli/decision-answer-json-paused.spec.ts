@@ -82,9 +82,7 @@ describe("decision answer --json names the labels a close changes", () => {
   });
 
   it("a reject that lifts a paused decision's pause names decision:paused as removed, and its triage labels", async () => {
-    expect(
-      await answerJson({ ...reject(12), resume: true } as AnswerAction),
-    ).toMatchObject({
+    expect(await answerJson({ ...reject(12), resume: true })).toMatchObject({
       outcome: "closed",
       closedAs: "not planned",
       triaged: [13],
