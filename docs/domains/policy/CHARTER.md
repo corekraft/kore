@@ -110,7 +110,7 @@ The domain is dormant: it has no lane until the owner ranks it or its item
   workload for two replicas, a rolling update of one surge pod with no
   unavailable pod, a memory request equal to its limit and no priority class
   ([ADR 0154](../../decisions/0154-workloads-run-two-replicas-roll-out-one-surge-pod-at-a-time-and-keep-a-disruption-budget.md),
-  proposed; [ADR 0152](../../decisions/0152-one-node-capacity-is-a-declared-budget-that-quotas-enforce-and-memory-favours-the-cluster.md)).
+  proposed; [ADR 0152](../host-node/decisions/0152-one-node-capacity-is-a-declared-budget-that-quotas-enforce-and-memory-favours-the-cluster.md)).
   ADR 0154 is `proposed`, so the constraint is not a capability until the ADR is
   decided. Its PodDisruptionBudget rule and its autoscaled-replica rule are
   #2004, which must land before the constraint can be promoted
