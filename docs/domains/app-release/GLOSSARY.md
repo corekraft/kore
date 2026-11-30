@@ -85,3 +85,15 @@ The one queue per app that orders its **Bumps**, flag state changes and
 a flag turned on waits while a bump is in flight or being watched. Not the merge
 queue, which orders pull requests into main.
 _Avoid_: Merge queue, release train
+
+**App repository**:
+The repository an application's source lives in, outside the Kore repository. It holds source, a build file and the application's declarations, never manifests.
+_Avoid_: App repo mirror, source mirror
+
+**App record**:
+The pair of files in the Kore repository that describe one service: the spec file, which people review, and the release file, which only the platform writes.
+_Avoid_: Registration, service manifest
+
+**Spec file**:
+The half of an app record that says what a service is and may do: its suborg, repository, components, resources, grants, hostnames and gateway.
+_Avoid_: Service definition
