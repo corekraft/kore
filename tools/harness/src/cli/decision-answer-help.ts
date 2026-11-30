@@ -4,7 +4,7 @@ import type { CommandHelp } from "../runtime/index.js";
 
 export const decisionAnswerHelp: CommandHelp = {
   purpose:
-    "Acts on the owner's latest reply on each open shape:decision issue. An approve closes the decision on its recommendation, and an option X closes it on that option; each close posts one comment under the sender line first, naming the outcome, the open issues it transitively unblocks, and the ones now directly ready. Any other reply is reported as not handled yet and closes nothing. A decision whose answer is already on the issue closes with no new comment, so a rerun posts nothing twice, unless the owner has replied since that answer: that reply is read afresh. A reply that names an option the brief does not have is refused, and exits 1.",
+    "Acts on the owner's latest reply on each open shape:decision issue. An approve closes the decision on its recommendation, and an option X closes it on that option; each close posts one comment under the sender line first, naming the outcome, the open issues it transitively unblocks, and the ones now directly ready. A reject closes the decision as not planned: its comment says the open issues that transitively wait on it are affected, not unblocked, and names the ones that wait on it directly as sent to triage. Each of those direct dependents gets one notice naming the rejected decision and the needs-triage label, so the researcher re-plans it. Any other reply (hold, a question, free text, approve all) is reported as not handled yet and closes nothing. A decision whose answer is already on the issue closes with no new comment, so a rerun posts nothing twice, unless the owner has replied since that answer: that reply is read afresh. A reply that names an option the brief does not have is refused, and exits 1.",
   when: "When the owner has replied to an open decision and the reply should close it: run it from the terminal to act on the replies now.",
   whenNot:
     "When you want to see what a reply would do without closing anything: run it with --dry-run. A decision the owner has not answered is left open, and the advisor's own decisions are made with decision make, not answered here.",
@@ -33,18 +33,18 @@ export const decisionAnswerHelp: CommandHelp = {
     {
       code: 0,
       meaning:
-        "every answer was handled: each approved or option-answered decision is closed, and each other reply is listed as not handled yet; a run with no reply to act on says so",
+        "every answer was handled: each approved, option-answered or rejected decision is closed, and each other reply is listed as not handled yet; a run with no reply to act on says so",
     },
     {
       code: 1,
       meaning:
-        "a reply is refused (an option the brief does not have, or an environment that cannot sign the comment), or a gh read or close fails; a refusal closes nothing, and the other decisions are still answered; a failed close stops the run, and rerunning closes the issue without a new comment",
+        "a reply is refused (an option the brief does not have, or an environment that cannot sign the comment), or a gh read, comment, label or close fails; a refusal closes nothing, and the other decisions are still answered; a failed step stops the run before the close, and rerunning finishes the rest without posting anything twice",
     },
   ],
   effects: {
     kind: "mutates",
     detail:
-      "posts one sender-lined comment and closes each approved or option-answered open shape:decision issue; with --dry-run it writes nothing. It reads the repository's name, the open issues and each decision's comments from GitHub, and reads no ledger.",
+      "posts one sender-lined comment and closes each approved or option-answered open shape:decision issue. A reject posts the decision's comment, then for each direct open dependent that lacks it a notice comment and the needs-triage label, and closes the decision as not planned. Each dependent is read first, so a notice or label already there is not repeated. With --dry-run it writes nothing. It reads the repository's name, the open issues, each decision's comments, and each rejected decision's direct dependents from GitHub, and reads no ledger.",
   },
   seeAlso: ["decision post", "decision two-way-digest"],
 };

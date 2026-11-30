@@ -24,6 +24,18 @@ beforeEach(() => {
   setUpDecisions();
 });
 
+/** The report an approve close makes under --json: it closes as completed and triages nothing. */
+const APPROVED_REPORT = {
+  issue: 12,
+  outcome: "closed",
+  closedAs: "completed",
+  comment: "sender: the main session (decision answer)\nAnswered: approve.",
+  commentUrl: URL,
+  dependents: [13],
+  ready: [14],
+  triaged: [],
+};
+
 describe("decision answer --json", () => {
   it("prints one object: whether it was a dry run, each answer's outcome with its comment and what it unblocks, and how many decisions had nothing to act on", async () => {
     vi.mocked(readGraphIssues).mockResolvedValue([
@@ -52,15 +64,7 @@ describe("decision answer --json", () => {
     expect(JSON.parse(out())).toEqual({
       dryRun: false,
       answers: [
-        {
-          issue: 12,
-          outcome: "closed",
-          comment:
-            "sender: the main session (decision answer)\nAnswered: approve.",
-          commentUrl: URL,
-          dependents: [13],
-          ready: [14],
-        },
+        APPROVED_REPORT,
         {
           issue: 15,
           outcome: "not-handled",
@@ -86,10 +90,12 @@ describe("decision answer --json", () => {
         {
           issue: 12,
           outcome: "would-close",
+          closedAs: "completed",
           comment:
             "sender: the main session (decision answer)\nAnswered: approve.",
           dependents: [13],
           ready: [14],
+          triaged: [],
         },
       ],
       skipped: 0,

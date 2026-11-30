@@ -145,7 +145,7 @@ describe("decideAnswer closes the decision on approve or option X", () => {
     });
   });
 
-  it("the latest owner reply decides, so an earlier approve does not close over a later reject", () => {
+  it("the latest owner reply decides, so an earlier approve does not close over a later reject, which closes as not planned", () => {
     const action = decideAnswer(
       input({
         comments: [owner("approve", T1), owner("reject", T2)],
@@ -153,17 +153,18 @@ describe("decideAnswer closes the decision on approve or option X", () => {
     );
 
     expect(action).toEqual({
-      outcome: "not-handled",
+      outcome: "reject",
       issue: DECISION,
-      message:
-        "Not handled yet: the owner's reject reply on #2300 closes nothing; only approve and option <X> close a decision.",
+      comment: `${SENDER}\nRejected: the decision closes as not planned.\nAffected, not unblocked: none.\nSent to triage: none.`,
+      dependents: [],
+      direct: [],
+      notice: `${SENDER}\nRejected: #2300 (Which store holds the backups?) closed as not planned, so this issue is affected, not unblocked. It is sent to triage so the researcher re-plans it.`,
     });
   });
 });
 
 describe("decideAnswer reports the other reply classes as not handled yet", () => {
   it.each([
-    ["reject", "reject"],
     ["hold", "hold"],
     ["is it safe?", "question"],
     ["maybe, check the flag", "free-text"],
@@ -271,10 +272,7 @@ describe("decideAnswer is idempotent and refuses what it cannot sign", () => {
 });
 
 describe("decideAnswer reads a posted answer against the owner's latest reply", () => {
-  it.each([
-    ["reject", "reject"],
-    ["hold", "hold"],
-  ])(
+  it.each([["hold", "hold"]])(
     "a reopened decision with a later %s reply is not closed, though an answer is already on it",
     (body, label) => {
       const posted = owner(
