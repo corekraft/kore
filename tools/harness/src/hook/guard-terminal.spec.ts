@@ -11,7 +11,6 @@ import {
 import { asCall, evaluate, type GuardCall } from "./guard-evaluate.js";
 import { guard } from "./guard.js";
 import {
-  factoryRolesFor,
   hostFacts,
   terminalNotice,
   terminalRoleFacts,
@@ -33,7 +32,6 @@ vi.mock("./guard-evaluate.js", () => ({
   withWriterBudget: vi.fn((verdict: unknown) => Promise.resolve(verdict)),
 }));
 vi.mock("./guard-host-shell.js", () => ({
-  factoryRolesFor: vi.fn(),
   helpExemptOn: vi.fn(),
   hostFacts: vi.fn(),
   terminalNotice: vi.fn(),
@@ -97,29 +95,6 @@ describe("guard: the role its session record names", () => {
     expect(vi.mocked(evaluate).mock.calls[0]?.[1]).toMatchObject({
       role: "reader",
     });
-  });
-
-  it("reads factory-roles for the role the terminal record names, before the payload's", async () => {
-    vi.mocked(terminalRoleFacts).mockResolvedValue({ role: "advisor" });
-    vi.mocked(asCall).mockReturnValue({ ...CALL, agent_type: "reader" });
-    vi.mocked(factoryRolesFor).mockResolvedValue(true);
-    const deps = hcTerminalDeps();
-
-    await guard({}, deps);
-
-    expect(factoryRolesFor).toHaveBeenCalledWith(deps.fs, "/repo", "advisor");
-    expect(vi.mocked(evaluate).mock.calls[0]?.[1].factoryRoles).toBe(true);
-  });
-
-  it("reads factory-roles for the payload's agent type when no terminal record names a role", async () => {
-    vi.mocked(asCall).mockReturnValue({ ...CALL, agent_type: "advisor" });
-    vi.mocked(factoryRolesFor).mockResolvedValue(false);
-    const deps = hcTerminalDeps();
-
-    await guard({}, deps);
-
-    expect(factoryRolesFor).toHaveBeenCalledWith(deps.fs, "/repo", "advisor");
-    expect(vi.mocked(evaluate).mock.calls[0]?.[1].factoryRoles).toBe(false);
   });
 });
 
