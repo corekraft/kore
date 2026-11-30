@@ -83,7 +83,7 @@ Refinements of 2026-11-29). What each one offers and refuses is in the
 `local` is the k3d overlay, and kore-vps is the `vps` overlay
 ([ADR 0194](../../decisions/0194-live-proofs-run-on-kore-vps-top-outcomes-first.md)).
 Local evidence never counts above `built`
-([ADR 0188](../../decisions/0188-local-proof-clears-a-flag-for-every-non-local-environment.md)).
+([ADR 0188](decisions/0188-local-proof-clears-a-flag-for-every-non-local-environment.md)).
 
 ## flag-activation-gate
 
@@ -94,7 +94,7 @@ The proof is a live run, or an owner waiver backed by the owner's comment.
 
 - **Decided by** [ADR 0077](../../decisions/0077-live-proof-gates-activation-not-merge.md)
   (live proof gates activation) and
-  [ADR 0127](../../decisions/0127-an-owner-waiver-recorded-in-an-outcome-counts-as-proof-for-a-flag.md)
+  [ADR 0127](decisions/0127-an-owner-waiver-recorded-in-an-outcome-counts-as-proof-for-a-flag.md)
   (an owner waiver counts as proof), both accepted.
 - **Flag:** none. It is the gate itself.
 - **Products:** this domain, and each cross-domain product, which owns its own
@@ -129,7 +129,7 @@ candidate. With ADR 0194, the proof that clears is a kore-vps proof, and
 `local` keeps its own recorded local run.
 
 - **Decided by**
-  [ADR 0188](../../decisions/0188-local-proof-clears-a-flag-for-every-non-local-environment.md)
+  [ADR 0188](decisions/0188-local-proof-clears-a-flag-for-every-non-local-environment.md)
   and [ADR 0194](../../decisions/0194-live-proofs-run-on-kore-vps-top-outcomes-first.md),
   both accepted.
 - **Flag:** none today. The two ideas behind it (0089 and 0093) are
@@ -167,9 +167,9 @@ changes the flag's state as a git change the judge merges.
 - **Decided by** ADR 0077's refinement of 2026-11-23 (accepted): an app flag's
   proof is a `platform-window` outcome over series the platform produces. The
   window's own rules are in
-  [ADR 0174](../../decisions/0174-the-platform-turns-an-app-flag-on-from-evidence-it-collected-itself.md)
+  [ADR 0174](decisions/0174-the-platform-turns-an-app-flag-on-from-evidence-it-collected-itself.md)
   and who acts in
-  [ADR 0173](../../decisions/0173-the-platform-turns-an-app-flag-on-under-a-controlled-rollout.md),
+  [ADR 0173](decisions/0173-the-platform-turns-an-app-flag-on-under-a-controlled-rollout.md),
   both `proposed`; #2560 and #2270 decide them, and `decided-by` names them
   once they are accepted.
 - **Flag:** `app-delivery`, the flag that holds the app delivery machinery
@@ -194,8 +194,8 @@ no status):
 - **The flag manifest.** `infra/catalog/flags.yaml` declares every flag's kind,
   the environments it applies to, the flags it requires and where it does not
   apply, and validation refuses a flag it does not declare
-  ([ADR 0148](../../decisions/0148-a-flag-manifest-declares-each-flags-kind-environments-and-prerequisites.md)).
+  ([ADR 0148](decisions/0148-a-flag-manifest-declares-each-flags-kind-environments-and-prerequisites.md)).
 - **Flag retirement.** `harness flag retire` removes a feature flag that has
   soaked on in every environment it applies to, and lists what remains for the
   writer to delete
-  ([ADR 0149](../../decisions/0149-a-feature-flag-retires-after-it-soaks-on-in-every-environment-it-applies-to.md)).
+  ([ADR 0149](decisions/0149-a-feature-flag-retires-after-it-soaks-on-in-every-environment-it-applies-to.md)).

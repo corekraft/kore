@@ -40,6 +40,7 @@ describe("flow barrel", () => {
         "prWaitOf",
         "promptStepOf",
         "proofActivationWaits",
+        "revertedChanges",
         "slotWaits",
         "twoWayDoorShare",
       ].sort(),

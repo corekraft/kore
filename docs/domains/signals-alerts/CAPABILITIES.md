@@ -75,12 +75,12 @@ address set, Grafana's alerting sidecar loads every ConfigMap labelled
 another domain renders to put an alert on it.
 
 - **Decided by**
-  [ADR 0114](../../decisions/0114-give-the-platform-organization-default-dashboards-notify-only-alerts-and-default-retention.md)
+  [ADR 0114](decisions/0114-give-the-platform-organization-default-dashboards-notify-only-alerts-and-default-retention.md)
   (accepted), which gives the platform notify-only alerts;
-  [ADR 0128](../../decisions/0128-forward-fired-service-alerts-from-the-metrics-store-to-grafana-s-alert-manager.md)
+  [ADR 0128](decisions/0128-forward-fired-service-alerts-from-the-metrics-store-to-grafana-s-alert-manager.md)
   (accepted), which keeps one contact point in Grafana and names the
   notify-only label; and
-  [ADR 0177](../../decisions/0177-service-alert-rules-are-grafana-managed-rules-over-the-prometheus-datasource.md)
+  [ADR 0177](decisions/0177-service-alert-rules-are-grafana-managed-rules-over-the-prometheus-datasource.md)
   (accepted), which makes Grafana evaluate the routed rules.
 - **Flag:** `platform-portal`, declared in `infra/catalog/flags.yaml` and owned
   by Operator portal and GitOps, plus an address set at run time. It is on in

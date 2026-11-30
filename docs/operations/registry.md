@@ -68,7 +68,7 @@ Retained databases are the only data worth backing up. `kore data export
 ignored `.kore/exports/<environment>/`; `kore data restore --environment local
 --from <file> --identity <age key>` loads it into a fresh profile and refuses a
 database that already holds tables unless `--overwrite-data --yes` is given
-([ADR 0029](../decisions/0029-local-export-and-restore.md)).
+([ADR 0029](../domains/data-protection/decisions/0029-local-export-and-restore.md)).
 **Gap:** no schedule runs exports; they are manual. Keep the age identity off
 the machine that holds the exports.
 
