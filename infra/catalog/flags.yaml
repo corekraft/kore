@@ -366,6 +366,11 @@
         "applies": ["local"]
       },
       {
+        "name": "decision-ask-outside-product",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      {
         "name": "decision-default-on-silence",
         "kind": "harness",
         "applies": ["local"]

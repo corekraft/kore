@@ -63,6 +63,7 @@ describe("the decision barrel", () => {
     expect(Object.keys(barrel).sort()).toEqual([
       "ANSWER_COMMAND",
       "ASK_LABEL",
+      "ASK_OUTSIDE_FLAG",
       "BRIEF_LABEL",
       "DECISION_FLAG",
       "DEFAULT_FLAG",
@@ -80,6 +81,7 @@ describe("the decision barrel", () => {
       "applyAnswer",
       "approveAllsOf",
       "approvedInputOf",
+      "askOutsideProductOn",
       "askOwner",
       "bodyAt",
       "briefDigest",

@@ -9,6 +9,7 @@ import {
   DecisionError,
   type DecisionTarget,
 } from "./decision.js";
+import { outsideProductRefusal, type IssueRead } from "./ask-outside.js";
 import { classify } from "./classify.js";
 import { reservedCategory } from "./reserved.js";
 
@@ -30,6 +31,10 @@ export interface AskPorts {
   readonly env: Readonly<Record<string, string | undefined>>;
   readonly flagOn: () => Promise<boolean>;
   readonly target: (idea: string) => Promise<DecisionTarget>;
+  /** Whether decision-ask-outside-product is on; off, the issue is not read and the question posts as before. */
+  readonly outsideProductOn: () => Promise<boolean>;
+  /** Reads the target issue's body and comments, which hold a brief and its verdicts. Read only while the check is on. */
+  readonly read: (target: DecisionTarget) => Promise<IssueRead>;
   /** Adds the label to the issue. */
   readonly label: (target: DecisionTarget, label: string) => Promise<void>;
   /** Posts the comment and returns its URL. */
@@ -74,8 +79,9 @@ function checked(input: AskInput): void {
 /**
  * Posts one reserved question on the idea's issue and records decision.routed to the owner.
  * Refused with nothing posted while the flag is off, for an invalid input, for a consent prompt
- * (a destructive action), for a question the advisor decides, and when the sender line cannot be
- * written. The label goes on before the comment, so a refused comment leaves no label behind.
+ * (a destructive action), for a question the advisor decides, for a brief with no counted
+ * outside-product verdict while decision-ask-outside-product is on, and when the sender line cannot
+ * be written. The label goes on before the comment, so a refused comment leaves no label behind.
  */
 export async function askOwner(
   ports: AskPorts,
@@ -111,6 +117,15 @@ export async function askOwner(
     throw new DecisionError(signed.error);
   }
   const target = await ports.target(input.idea);
+  if (await ports.outsideProductOn()) {
+    const refusal = outsideProductRefusal(
+      await ports.read(target),
+      Number(target.number),
+    );
+    if (refusal !== undefined) {
+      throw new DecisionError(refusal);
+    }
+  }
   await ports.label(target, ASK_LABEL);
   const commentUrl = await ports.post(target, signed.body);
   const recorded = await ports.record({
