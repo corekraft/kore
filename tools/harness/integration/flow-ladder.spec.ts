@@ -123,6 +123,12 @@ const responses = [
         .startsWith("api --method GET repos/corekraft/kore/commits?"),
     result: { stdout: "[]" },
   },
+  // The default share lists the closed shape:decision issues. None is closed by default here, so the list is empty.
+  {
+    match: (command: string, args: readonly string[]) =>
+      command === "gh" && args[0] === "issue" && args[1] === "list",
+    result: { stdout: "[]" },
+  },
 ];
 
 /** The harness with the documents, the ledger and a clock after every event, so the ladder reads them as of ASOF. */
