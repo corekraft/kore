@@ -246,7 +246,7 @@ describe("decideAnswer resumes a paused decision's close, so the pause is lifted
   });
 });
 
-describe("decideAnswer leaves a paused one-way decision's pause for its approve, and lifts it on a two-way close (#2259)", () => {
+describe("decideAnswer lifts a paused one-way decision's pause on its reading, and closes a paused decision on its approve or two-way reading (#2259)", () => {
   const READING = owner(
     `sender: the main session (${READING_COMMAND})\nread as option B with X capped; acting on it`,
     T2,
