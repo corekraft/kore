@@ -171,7 +171,7 @@ describe("the handoff skill", () => {
 });
 
 describe("the glossary", () => {
-  const glossary = read("GLOSSARY.md");
+  const glossary = read("docs/domains/factory/GLOSSARY.md");
   const entry =
     glossary
       .split("\n\n")

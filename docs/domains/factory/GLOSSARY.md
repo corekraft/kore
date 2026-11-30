@@ -12,15 +12,13 @@ domain uses the delivery loop terms (idea, safety pattern, two-way door, decisio
 brief, default on silence, owner inbox), the flag terms (feature flag, environment
 flag, harness flag) and _shape_ from the work graph. The root glossary defines
 these terms this domain uses in its own sense, and this glossary links them
-rather than repeating them: [idea](../../../GLOSSARY.md#delivery-loop) and
-[outcome](../../../GLOSSARY.md#delivery-loop) (delivery loop),
-[writer](../../../GLOSSARY.md#agent-roles),
-[orchestrator](../../../GLOSSARY.md#agent-roles),
-[precheck](../../../GLOSSARY.md#agent-roles),
-[harness](../../../GLOSSARY.md#self-improvement),
+rather than repeating them: [outcome](../../../GLOSSARY.md#delivery-loop)
+(delivery loop), [harness](../../../GLOSSARY.md#self-improvement),
 [guardrail](../../../GLOSSARY.md#self-improvement),
 [tier](../../../GLOSSARY.md#self-improvement) and
 [primary metric](../../../GLOSSARY.md#self-improvement) (self-improvement).
+The writer, orchestrator and precheck are defined in this file's
+[Agent roles](#agent-roles) section, not in the root glossary.
 
 ## Roles and sessions
 
@@ -393,6 +391,103 @@ A retro finding in a fixed form that a tool files as an idea. It is not an idea
 until filed.
 _Avoid_: Suggestion, recommendation
 
+## Delivery loop
+
+- [Idea](../context-map.md#delivery-loop): shared (context map)
+
+**Safe delivery**:
+A change that can land on trunk without exposing users to unproven behaviour.
+_Avoid_: Safe to deploy
+
+- [Safety pattern](../context-map.md#delivery-loop): shared (context map)
+
+- [Two-way door](../context-map.md#delivery-loop): shared (context map)
+
+- [One-way door](../context-map.md#delivery-loop): shared (context map)
+
+- [Decision brief](../context-map.md#delivery-loop): shared (context map)
+
+- [Default on silence](../context-map.md#delivery-loop): shared (context map)
+
+- [Owner inbox](../context-map.md#delivery-loop): shared (context map)
+
+**Friction**:
+Anything that makes Kore fail to just work for its user; treated as a breaking
+point.
+_Avoid_: Papercut, nice-to-have
+
+## Agent roles
+
+**Orchestrator**:
+The role that drives an approved idea to an outcome, filled by a tool rather
+than an agent.
+_Avoid_: Planner, manager, lead
+
+**Challenger**:
+The role that tests a decision brief on a different model from its
+researcher, judges whether it is a two-way door, and adds its strongest
+counter-argument. One from outside the product also tests every brief that
+reaches the owner.
+_Avoid_: Reviewer, critic
+
+**Main session**:
+The session the owner attends, which starts role sessions and talks to them. It
+has no agent definition, holds the owner's token and is never spawned.
+_Avoid_: Orchestrator session, orchestrating session, driver
+
+**Terminal**:
+A process run by hc: it has a parent, labels and a live or finished state, and
+is addressed as `t7` or `kore-agents/t7`. A session is one terminal. The harness
+reads a terminal's status from hc, never from its screen.
+_Avoid_: Process, shell
+
+**Report**:
+A session's result as a file, `.kore/report/<session>.json`, written with the
+next `seq` before a one-line notice names the file to its parent. Only a report
+makes a session done; a terminal that stopped with no report is blocked.
+_Avoid_: Result line, result scrape
+
+**Reader**:
+An agent that only reads and summarizes for another agent.
+_Avoid_: Explorer, researcher
+
+**Writer**:
+An agent that changes files for one piece of work.
+_Avoid_: Implementer, coder
+
+**Follow-up**:
+A message sent to a writer session after its brief, by the main session or a
+tool. hc's tag names its sender, so the message carries its provenance without a
+typed line. A GitHub comment a tool writes keeps its sender line.
+_Avoid_: Nudge, ping
+
+**Judge**:
+An agent that decides whether a change is a safe delivery under its declared
+safety pattern, merges it through the merge tool, and, when it is not, sends it
+back to its writer through the orchestrator with the reason.
+_Avoid_: Approver, Reviewer (a separate role)
+
+**Precheck**:
+The deterministic evidence a change is checked against before any judgement. A
+failing precheck sends the change back by itself.
+_Avoid_: Lint, gate
+
+**Tool**:
+A deterministic script that does a step in place of an agent, and may launch
+agents.
+_Avoid_: Helper, utility
+
+## Harness commands
+
+**Help guide**:
+The `--help` output of the `harness` command, in three layers: the root guide
+(`harness --help`), a domain guide (`harness <domain> --help`) and a command
+guide (`harness <domain> <command> --help`). The root and domain guides are
+declared in the help domain. Each command guide and its flags come from the
+command's help record, kept beside the command, so a flag cannot drift from its
+description.
+_Avoid_: Usage text, man page
+
 ## Terms with two meanings
 
 These words mean something else elsewhere. The context map's
@@ -412,12 +507,13 @@ pair, and each domain keeps its own sense.
 
 ## Open questions
 
-These four words also have homonyms the map does not list, so they are not
-defined here. They stay open for [#2573](https://github.com/corekraft/kore/issues/2573)
+These four words also have homonyms the map does not list, so their other senses
+are not defined here. They stay open for [#2573](https://github.com/corekraft/kore/issues/2573)
 (the charter's open question 5):
 
-- **Judge**: an identity (`kore-judge`), an app (ADR 0122), a role, and the
-  precheck's package.
+- **Judge**: this file defines the Judge role under [Agent roles](#agent-roles).
+  The homonym question is only about other domains' senses: an identity
+  (`kore-judge`), an app (ADR 0122), and the precheck's package.
 - **Guard**: a hook that enforces an AGENTS.md rule, and a role guard that
   ADR 0091 does not count as containment.
 - **Session**: an hc session and `session spawn`.
