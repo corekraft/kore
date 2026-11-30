@@ -21,9 +21,17 @@ interface CloseLabels {
 export type Reported =
   | {
       readonly issue: number;
-      readonly outcome: "spawned" | "would-spawn" | "already-spawned";
+      readonly outcome: "spawned" | "would-spawn";
       readonly name: string;
       readonly reason: string;
+    }
+  | {
+      readonly issue: number;
+      readonly outcome: "already-spawned";
+      readonly name: string;
+      readonly reason: string;
+      /** The researcher's session has closed; it posted no reading, so the lead has to act. */
+      readonly closed: boolean;
     }
   | ({
       readonly issue: number;
@@ -126,7 +134,9 @@ function wouldLabelOf(
 /** The one line a reported decision prints in text: the close it made, or the reason it did not act. */
 export function lineOf(report: Reported): string {
   if (report.outcome === "already-spawned") {
-    return `Already spawned ${report.name} for #${report.issue}: its session is still open, so no second researcher was started. Nothing closes until its reading is posted.`;
+    return report.closed
+      ? `Already spawned ${report.name} for #${report.issue}: its session has closed without posting a reading, so no researcher was started again. The lead has to act: read that session, and nothing closes until a reading is posted.`
+      : `Already spawned ${report.name} for #${report.issue}: its session is still open, so no second researcher was started. Nothing closes until its reading is posted.`;
   }
   if (report.outcome === "spawned" || report.outcome === "would-spawn") {
     const started = report.outcome === "spawned" ? "Spawned" : "Would spawn";

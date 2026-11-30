@@ -9,8 +9,8 @@ import { spawnedOf } from "./decision-answer-spawned.js";
 // runner gives, and the session registry a rerun reads are its siblings, so all are mocked. What is asserted: a
 // live run starts the researcher once, through applyAnswer with the port, and reports it spawned; a dry run calls
 // nothing and reports the spawn it would make; a failed start is the error the command reports; and a rerun whose
-// reply already has an open researcher session starts nothing and reports it already spawned, while a rerun whose
-// researcher closed without a reading spawns it again.
+// reply already has a researcher session, open or closed, starts nothing and reports it already spawned. A closed
+// one is reported with closed set, since it posted no reading, so the lead can act.
 
 vi.mock("../decision/index.js", () => ({
   applyAnswer: vi.fn(),
@@ -122,7 +122,7 @@ describe("spawnedOf on a rerun: one researcher per reply, found by its session n
     expect(applyAnswer).not.toHaveBeenCalled();
     expect(researcherPortOf).not.toHaveBeenCalled();
     expect(result).toEqual({
-      value: { ...REPORT, outcome: "already-spawned" },
+      value: { ...REPORT, outcome: "already-spawned", closed: false },
     });
   });
 
@@ -133,23 +133,31 @@ describe("spawnedOf on a rerun: one researcher per reply, found by its session n
 
     expect(applyAnswer).not.toHaveBeenCalled();
     expect(result).toEqual({
-      value: { ...REPORT, outcome: "already-spawned" },
+      value: { ...REPORT, outcome: "already-spawned", closed: false },
     });
   });
 
-  it("a rerun whose researcher closed without posting a reading spawns it again under the same name", async () => {
-    registryHolding(recordOf("2026-11-29T10:30:00.000Z"));
-    vi.mocked(researcherPortOf).mockReturnValue(RESEARCHER);
-    vi.mocked(applyAnswer).mockResolvedValueOnce({
-      ok: true,
-      commentUrl: undefined,
-    });
+  it("a rerun whose researcher closed without posting a reading starts nothing, and reports it closed so the lead can act", async () => {
+    const read = registryHolding(recordOf("2026-11-29T10:30:00.000Z"));
 
     const result = await spawnedOf(DEPS, TARGET, false, SPAWN);
 
-    expect(applyAnswer).toHaveBeenCalledWith(RUNNER, TARGET, SPAWN, RESEARCHER);
+    expect(read).toHaveBeenCalledWith(SPAWN.name);
+    expect(applyAnswer).not.toHaveBeenCalled();
+    expect(researcherPortOf).not.toHaveBeenCalled();
     expect(result).toEqual({
-      value: { ...REPORT, outcome: "spawned" },
+      value: { ...REPORT, outcome: "already-spawned", closed: true },
+    });
+  });
+
+  it("a dry run of a rerun whose researcher closed also reports it closed, and starts nothing", async () => {
+    registryHolding(recordOf("2026-11-29T10:30:00.000Z"));
+
+    const result = await spawnedOf(DEPS, TARGET, true, SPAWN);
+
+    expect(applyAnswer).not.toHaveBeenCalled();
+    expect(result).toEqual({
+      value: { ...REPORT, outcome: "already-spawned", closed: true },
     });
   });
 });

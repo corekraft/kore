@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { decisionTwoWayCheckOn, type AnswerSpawn } from "../decision/index.js";
 import { readGraphIssues } from "../plan/index.js";
-import { decideOne } from "./decision-answer-decide.js";
+import { decideOne, repoName } from "./decision-answer-decide.js";
 import { lineOf } from "./decision-answer-lines.js";
 import { spawnedOf } from "./decision-answer-spawned.js";
 import {
@@ -27,6 +27,7 @@ vi.mock("../plan/index.js", async (importOriginal) => ({
 vi.mock("./decision-answer-decide.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./decision-answer-decide.js")>()),
   decideOne: vi.fn(),
+  repoName: vi.fn(),
 }));
 vi.mock("./decision-answer-lines.js", () => ({
   lineOf: vi.fn(),
@@ -51,6 +52,7 @@ const REPORT = {
 
 beforeEach(() => {
   setUpDecisions();
+  vi.mocked(repoName).mockResolvedValue({ value: REPO });
   vi.mocked(lineOf).mockReturnValue("the line lineOf prints for the report");
 });
 

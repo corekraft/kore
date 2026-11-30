@@ -50,11 +50,13 @@ describe("decision answer's usage summary names every reply it acts on, with its
     expect(summary).toMatch(/question pauses its default \(decision:paused\)/);
   });
 
-  it("names the researcher a free-text reply with no reading starts, and that a rerun finds it already started", () => {
+  it("names the flag a free-text reply's researcher needs, the researcher it starts, and that a rerun starts no second one", () => {
     const summary = run()?.summary ?? "";
 
-    expect(summary).toMatch(/free text with no reading starts one researcher/);
-    expect(summary).toMatch(/a rerun starts no second one while it is open/);
+    expect(summary).toMatch(
+      /with decision-two-way-check on, free text with no reading starts one researcher/,
+    );
+    expect(summary).toMatch(/a rerun starts no second one, open or closed/);
   });
 });
 

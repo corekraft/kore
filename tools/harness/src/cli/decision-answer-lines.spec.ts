@@ -21,10 +21,25 @@ describe("lineOf says a rerun found its researcher already running, and starts n
       outcome: "already-spawned",
       name: "reading-2300-1764410405",
       reason: "one researcher reads the owner's reply back",
+      closed: false,
     };
 
     expect(lineOf(report)).toBe(
       "Already spawned reading-2300-1764410405 for #2300: its session is still open, so no second researcher was started. Nothing closes until its reading is posted.",
+    );
+  });
+
+  it("says a closed researcher posted no reading, so none was started again and the lead has to act", () => {
+    const report: Reported = {
+      issue: 2300,
+      outcome: "already-spawned",
+      name: "reading-2300-1764410405",
+      reason: "one researcher reads the owner's reply back",
+      closed: true,
+    };
+
+    expect(lineOf(report)).toBe(
+      "Already spawned reading-2300-1764410405 for #2300: its session has closed without posting a reading, so no researcher was started again. The lead has to act: read that session, and nothing closes until a reading is posted.",
     );
   });
 });

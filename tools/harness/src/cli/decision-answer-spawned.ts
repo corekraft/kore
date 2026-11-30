@@ -14,10 +14,11 @@ import { researcherPortOf } from "./decision-answer-researcher.js";
 
 /**
  * Starts the researcher the spawn names, through applyAnswer and the researcher port the runner gives: one spawn
- * for the reply. A rerun finds the reply's researcher by its session name in the session registry: while that
- * session is still open it starts nothing and reports it already spawned, under a dry run too; once it has closed,
- * the rerun spawns it again. Under a dry run it otherwise reports the spawn it would make and calls nothing. A
- * failed start is an error the command reports.
+ * for the reply. A rerun finds the reply's researcher by its session name in the session registry: whether that
+ * session is still open or has closed, the rerun starts nothing and reports it already spawned, under a dry run
+ * too, with closed set once it has closed, since a closed session posted no reading the rerun could read. Under a
+ * dry run it otherwise reports the spawn it would make and calls nothing. A failed start is an error the command
+ * reports.
  */
 export async function spawnedOf(
   deps: CliDeps,
@@ -32,8 +33,14 @@ export async function spawnedOf(
   };
   const sessions = await SessionRegistry.open(deps);
   const existing = await sessions.read(action.name);
-  if (existing !== undefined && existing.closedAt === undefined) {
-    return { value: { ...named, outcome: "already-spawned" } };
+  if (existing !== undefined) {
+    return {
+      value: {
+        ...named,
+        outcome: "already-spawned",
+        closed: existing.closedAt !== undefined,
+      },
+    };
   }
   if (dryRun) {
     return { value: { ...named, outcome: "would-spawn" } };

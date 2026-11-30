@@ -182,10 +182,10 @@ describe("decisionAnswerHelp says what a free-text reply's researcher does, and 
       /pause is lifted first, since the owner's reply is not a question/,
     );
     expect(decisionAnswerHelp.purpose).toMatch(
-      /reports it already spawned and starts no second researcher/,
+      /by its session name, open or closed: it reports it already spawned and starts no second researcher/,
     );
     expect(decisionAnswerHelp.purpose).toMatch(
-      /once it has closed without a reading, the rerun spawns it again/,
+      /researcher that closed without posting a reading is named as closed without one, so the lead can act/,
     );
   });
 
