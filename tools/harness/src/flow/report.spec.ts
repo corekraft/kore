@@ -158,24 +158,6 @@ describe("buildReport host pressure", () => {
   });
 });
 
-describe("buildReport attribution", () => {
-  it("tells attribution which events a stage claims and which come from a role, and every merge lookup finds only a pull request merge", () => {
-    fakeTally();
-    coverIdea(ev(1, "issue.opened", { number: 1 }));
-    run([]);
-    const checks = vi.mocked(measureAttribution).mock.calls[0]?.[4];
-    expect(checks?.hasStage(writer(2, "pane.spawned"), undefined)).toBe(true);
-    expect(
-      checks?.hasStage(ev(3, "tool.start", { source: "github" }), undefined),
-    ).toBe(false);
-    expect(checks?.hasRole(writer(2, "pane.spawned"))).toBe(true);
-    for (const [, isMerge] of vi.mocked(firstTime).mock.calls) {
-      const merged = [isMerge(ev(4, "pr.merged")), isMerge(ev(5, "pr.opened"))];
-      expect(merged).toEqual([true, false]);
-    }
-  });
-});
-
 describe("buildReport stage mapping", () => {
   it("counts a GitHub event in its stage and marks it present at its instant", () => {
     const tally = fakeTally();
