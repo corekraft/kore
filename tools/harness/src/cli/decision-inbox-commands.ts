@@ -4,7 +4,9 @@
 // renders both and writes nothing. The run itself is decision/inbox.ts; this file reads what the run needs
 // and prints what it returns.
 import {
+  decisionInboxRecheckOn,
   decisionTwoWayCheckOn,
+  heldLines,
   runDecisionInbox,
   type InboxOutcome,
 } from "../decision/index.js";
@@ -49,10 +51,14 @@ function nameWithOwnerOf(view: unknown): string {
   return typeof view.nameWithOwner === "string" ? view.nameWithOwner : "";
 }
 
-/** Prints what the run returned: one JSON object under --json, else the inbox, the digest and whether it was written. */
+/**
+ * Prints what the run returned: one JSON object under --json, else the inbox, the digest and whether it was written.
+ * The object carries held only while the re-check is on (#2232); with it off the object is main's, without the key.
+ */
 function printOutcome(
   context: CommandContext,
   dryRun: boolean,
+  recheckOn: boolean,
   outcome: InboxOutcome,
 ): number {
   if (!outcome.ok) {
@@ -61,14 +67,43 @@ function printOutcome(
   const { deps, json } = context;
   const { run } = outcome;
   if (json) {
+    const object = {
+      dryRun,
+      written: run.written,
+      since: run.since,
+      inbox: run.inbox,
+      digest: run.digest.model,
+    };
     deps.stdout(
-      `${JSON.stringify({ dryRun, written: run.written, since: run.since, inbox: run.inbox, digest: run.digest.model })}\n`,
+      `${JSON.stringify(recheckOn ? { ...object, held: run.held } : object)}\n`,
     );
     return 0;
   }
   const status = run.written ? WRITTEN : DRY_RUN;
-  deps.stdout(`${run.inbox}\n${run.digest.text}\n${status}`);
+  deps.stdout(
+    `${run.inbox}\n${heldLines(run.held)}${run.digest.text}\n${status}`,
+  );
   return 0;
+}
+
+/** The two inbox flags from the local overlay, or the message of the flag error that says what to fix. */
+async function inboxFlags(
+  deps: CommandContext["deps"],
+  root: string,
+): Promise<
+  { readonly twoWayOn: boolean; readonly recheckOn: boolean } | string
+> {
+  try {
+    return {
+      twoWayOn: await decisionTwoWayCheckOn(deps.fs, root),
+      recheckOn: await decisionInboxRecheckOn(deps.fs, root),
+    };
+  } catch (error) {
+    if (error instanceof FlagError) {
+      return error.message;
+    }
+    throw error;
+  }
 }
 
 const decisionInbox: Command = {
@@ -106,26 +141,23 @@ const decisionInbox: Command = {
       return fail(context, owner.error, FAILED);
     }
     const root = await deps.root();
-    let twoWayOn: boolean;
-    try {
-      twoWayOn = await decisionTwoWayCheckOn(deps.fs, root);
-    } catch (error) {
-      if (error instanceof FlagError) {
-        return fail(context, error.message, FAILED);
-      }
-      throw error;
+    const flags = await inboxFlags(deps, root);
+    if (typeof flags === "string") {
+      return fail(context, flags, FAILED);
     }
+    const { twoWayOn, recheckOn } = flags;
     const outcome = await runDecisionInbox(deps.runner, {
       repo,
       cwd: root,
       owner,
       now: deps.clock.now().toISOString(),
       twoWayOn,
+      recheckOn,
       dryRun,
       readDigest: (since) =>
         readDigestSource(context, ledger, repo, since, LIMIT_HINT),
     });
-    return printOutcome(context, dryRun, outcome);
+    return printOutcome(context, dryRun, recheckOn, outcome);
   },
 };
 

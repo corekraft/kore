@@ -13,6 +13,8 @@ import { isRejectAnswer } from "./answer-reject.js";
 import {
   labelOf,
   namedOptionOf,
+  optionNameOf,
+  optionNamed,
   readingOf,
   type ReadingAt,
 } from "./answer-reading.js";
@@ -23,6 +25,8 @@ import { READING_COMMAND } from "./post.js";
 // by a two-way decision at once, and by a one-way one only once an untagged approve follows it. The
 // collaborators are mocked, so this spec tests only what decideAnswer hands over and returns.
 
+// The option readers reach this spec through answer-reading.ts's re-export of option-name.ts, which option-name.spec.ts tests.
+vi.mock("./option-name.js");
 vi.mock("../ledger/index.js", () => ({
   classifyDecisionReply: vi.fn(),
 }));
@@ -49,6 +53,8 @@ vi.mock("./answer-reading.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./answer-reading.js")>()),
   labelOf: vi.fn(),
   namedOptionOf: vi.fn(),
+  optionNameOf: vi.fn(),
+  optionNamed: vi.fn(),
   readingOf: vi.fn(),
   spawnOf: vi.fn(() => ({ outcome: "spawn", issue: 2300 })),
 }));
@@ -144,6 +150,10 @@ beforeEach(() => {
   }));
   vi.mocked(isRejectAnswer).mockReturnValue(false);
   vi.mocked(labelOf).mockImplementation((option) => LETTERS[option] ?? "");
+  vi.mocked(optionNameOf).mockImplementation((option) => LETTERS[option] ?? "");
+  vi.mocked(optionNamed).mockImplementation((options, name) =>
+    options.find((option) => LETTERS[option] === name.toUpperCase()),
+  );
   vi.mocked(unblockInputOf).mockReturnValue(UNBLOCK_INPUT);
   vi.mocked(unblockOf).mockReturnValue({
     dependents: new Set<number>(),

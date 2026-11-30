@@ -11,6 +11,8 @@ export { decisionFlagOn } from "./flag.js";
 export { decisionTwoWayCheckOn } from "./two-way-flag.js";
 export { decisionResearchFirstOn } from "./research-first-flag.js";
 export { decisionSupersedesOn } from "./supersedes-flag.js";
+export { decisionInboxRecheckOn } from "./inbox-recheck-flag.js";
+export { heldLines, type HeldBrief } from "./inbox-recheck.js";
 export { decisionFreeTextReadbackOn } from "./free-text-readback-flag.js";
 export { classify } from "./classify.js";
 export { matchedBy } from "./matcher.js";

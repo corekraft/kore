@@ -27,6 +27,8 @@ import type { DecisionBrief } from "./brief.js";
 import {
   labelOf,
   namedOptionOf,
+  optionNameOf,
+  optionNamed,
   readingOf,
   REPLY_LABELS,
   spawnOf,
@@ -315,16 +317,14 @@ function readingActionOf(
       `#${input.issue} is one-way, so its reading waits for an untagged approve that follows it`,
     );
   }
-  const letters = brief.options.map(labelOf).join(", ");
+  const letters = brief.options.map((o) => optionNameOf(o, labelOf)).join(", ");
   const named = namedOptionOf(reading.body);
   if (named === undefined) {
     return refused(
       `The reading on #${input.issue} names no option, so nothing closes on it: post a reading that says read as option <X> with one of the options (${letters}), then rerun.`,
     );
   }
-  const found = brief.options.find(
-    (option) => labelOf(option).toLowerCase() === named.toLowerCase(),
-  );
+  const found = optionNamed(brief.options, named, labelOf);
   if (found === undefined) {
     return refused(
       `The reading on #${input.issue} reads option ${named}, which is not one of #${input.issue}'s options (${letters}): post a reading that reads one of them, then rerun.`,
@@ -332,7 +332,7 @@ function readingActionOf(
   }
   return closeWith(
     input,
-    `Answered: the reading on #${input.issue} reads option ${labelOf(found)}, so the decision closes on ${found}.`,
+    `Answered: the reading on #${input.issue} reads option ${optionNameOf(found, labelOf)}, so the decision closes on ${found}.`,
   );
 }
 
@@ -375,19 +375,18 @@ export function decideAnswer(input: AnswerInput): AnswerAction {
     );
   }
   if (reply.kind === "option") {
-    const wanted = reply.option.toLowerCase();
-    const found = brief.options.find(
-      (option) => labelOf(option).toLowerCase() === wanted,
-    );
+    const found = optionNamed(brief.options, reply.option, labelOf);
     if (found === undefined) {
-      const letters = brief.options.map(labelOf).join(", ");
+      const letters = brief.options
+        .map((o) => optionNameOf(o, labelOf))
+        .join(", ");
       return refused(
         `The reply names option ${reply.option}, which is not one of #${issue}'s options (${letters}): reply with one of them.`,
       );
     }
     return closeWith(
       input,
-      `Answered: option ${labelOf(found)}, so the decision closes on ${found}.`,
+      `Answered: option ${optionNameOf(found, labelOf)}, so the decision closes on ${found}.`,
     );
   }
   return otherReplyOf(input, brief, reply, latest);

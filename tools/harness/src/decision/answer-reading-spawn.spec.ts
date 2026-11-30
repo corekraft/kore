@@ -11,6 +11,8 @@ vi.mock("./answer-researcher.js", () => ({
   researcherBriefOf: vi.fn(),
   researcherNameOf: vi.fn(),
 }));
+// The option readers are answer-reading.ts's re-export of option-name.ts, which option-name.spec.ts tests.
+vi.mock("./option-name.js");
 vi.mock("../ledger/index.js", () => ({
   classifyDecisionReply: vi.fn(),
 }));

@@ -42,6 +42,25 @@ describe("the decision inbox help record", () => {
     );
   });
 
+  it("says the re-check is flag-gated, holds a stale brief rather than listing it, and names the refresh command", () => {
+    expect(decisionInboxHelp.purpose).toMatch(
+      /decision-inbox-recheck flag on \(off by default\)/,
+    );
+    expect(decisionInboxHelp.purpose).toMatch(/held back from the list/);
+    expect(decisionInboxHelp.purpose).toMatch(
+      /harness plan resume write --issue <n>/,
+    );
+  });
+
+  it("names the re-check flag and a Resume state that cannot be read among its exit 1 refusals", () => {
+    expect(decisionInboxHelp.exits[1]?.meaning).toMatch(
+      /decision-inbox-recheck flag is malformed/,
+    );
+    expect(decisionInboxHelp.exits[1]?.meaning).toMatch(
+      /Resume state cannot be read/,
+    );
+  });
+
   it("does not say a tick runs it, since no tick calls the command yet", () => {
     expect(decisionInboxHelp.when).not.toMatch(/tick/);
   });
