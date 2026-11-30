@@ -64,7 +64,7 @@ describe("the decision answer help examples and exits", () => {
     }
   });
 
-  it("says the dry-run example prints a would-label line for a hold or question, and the JSON one names the labels it would add and remove", () => {
+  it("says the dry-run example prints a Would label line for a hold or question, and the JSON one names the labels it would add and remove", () => {
     const text = decisionAnswerHelp.examples.find(
       (example) => example.command === "harness decision answer --dry-run",
     );
@@ -72,8 +72,14 @@ describe("the decision answer help examples and exits", () => {
       (example) =>
         example.command === "harness decision answer --dry-run --json",
     );
-    expect(text?.shows).toMatch(/a would-label line for a hold or question/);
+    expect(text?.shows).toMatch(/a Would label line for a hold or question/);
     expect(json?.shows).toMatch(/the labels it would add and remove/);
+  });
+
+  it("says a free-text or approve-all reply closes nothing, and on a paused decision lifts the pause as well as being not handled yet", () => {
+    expect(decisionAnswerHelp.purpose).toMatch(
+      /Any other reply \(free text, approve all\) closes nothing: it is reported as not handled yet, and on a paused decision it also lifts the pause/,
+    );
   });
 
   it("lists exits 0 and 1, each code once, with a meaning", () => {

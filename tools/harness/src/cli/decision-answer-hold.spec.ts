@@ -78,10 +78,10 @@ describe("decision answer on a hold", () => {
     expect(lineOf).toHaveBeenCalledWith({
       issue: 12,
       outcome: "would-label",
-      message: HELD,
       add: ["decision:one-way-wait"],
       remove: [],
       comment: HOLD_COMMENT,
+      note: null,
     });
   });
 

@@ -37,10 +37,10 @@ export type Reported =
   | {
       readonly issue: number;
       readonly outcome: "would-label";
-      readonly message: string;
       readonly add: readonly string[];
       readonly remove: readonly string[];
       readonly comment: string | null;
+      readonly note: string | null;
     }
   | {
       readonly issue: number;
@@ -65,6 +65,21 @@ function triageOf(triaged: readonly number[]): string {
     : `\nSent to triage: ${triaged.map((number) => `#${number}`).join(", ")}.`;
 }
 
+/** The labels a dry run would change, named as the change it would make: nothing is labelled, so no line says it is. */
+function wouldLabelOf(
+  issue: number,
+  add: readonly string[],
+  remove: readonly string[],
+): string {
+  const changes = [
+    ...add.map((label) => `add ${label}`),
+    ...remove.map((label) => `remove ${label}`),
+  ];
+  return changes.length === 0
+    ? `Would label #${issue}: no label changes.`
+    : `Would label #${issue}: ${changes.join(", ")}.`;
+}
+
 /** The one line a reported decision prints in text: the close it made, or the reason it did not act. */
 export function lineOf(report: Reported): string {
   if (report.outcome === "closed") {
@@ -83,9 +98,10 @@ export function lineOf(report: Reported): string {
       : `${report.message} ${report.commentUrl}`;
   }
   if (report.outcome === "would-label") {
+    const line = `${wouldLabelOf(report.issue, report.add, report.remove)}${report.note === null ? "" : ` ${report.note}`}`;
     return report.comment === null
-      ? report.message
-      : `${report.message}\nWould post:\n${report.comment}`;
+      ? line
+      : `${line}\nWould post:\n${report.comment}`;
   }
   if (report.outcome === "not-handled") {
     return `#${report.issue}: ${report.message}`;

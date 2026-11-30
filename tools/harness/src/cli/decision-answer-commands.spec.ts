@@ -31,6 +31,17 @@ vi.mock("./decision-answer-lines.js", () => ({
 
 const LINE = "the line lineOf prints for the report";
 
+describe("decision answer's usage summary names every reply it acts on, with its labels", () => {
+  it("names the decision:one-way-wait label a hold adds and the decision:paused label a question adds", () => {
+    const summary = run()?.summary ?? "";
+
+    expect(summary).toMatch(
+      /hold makes it a one-way wait \(decision:one-way-wait\)/,
+    );
+    expect(summary).toMatch(/question pauses its default \(decision:paused\)/);
+  });
+});
+
 beforeEach(() => {
   setUpDecisions();
   vi.mocked(lineOf).mockReturnValue(LINE);

@@ -4,7 +4,7 @@ import type { CommandHelp } from "../runtime/index.js";
 
 export const decisionAnswerHelp: CommandHelp = {
   purpose:
-    "Acts on the owner's latest reply on each open shape:decision issue. An approve closes the decision on its recommendation, and an option X closes it on that option; each close posts one comment under the sender line first (none when its answer is already on the issue), naming the outcome, the open issues it transitively unblocks, and the ones now directly ready. A reject closes the decision as not planned: its comment says the open issues that transitively wait on it are affected, not unblocked, and names the ones that wait on it directly as sent to triage. Each of those direct dependents gets one notice naming the rejected decision, the needs-triage label, and ready-for-agent removed, so the researcher re-plans it and no writer builds on the rejected decision. A hold makes the decision a one-way wait: it gets the decision:one-way-wait label and a comment, under the sender line, that says it will not take its default; it stays open. A question pauses the decision's default: it gets the decision:paused label, with no comment, and the owner's next reply that is not a question removes that label. Any other reply (free text, approve all) is reported as not handled yet and closes nothing, though it lifts a pause. A decision whose answer is already on the issue closes with no new comment, so a rerun posts nothing twice, unless the owner has replied since that answer: that reply is read afresh. A reply that names an option the brief does not have is refused, and exits 1.",
+    "Acts on the owner's latest reply on each open shape:decision issue. An approve closes the decision on its recommendation, and an option X closes it on that option; each close posts one comment under the sender line first (none when its answer is already on the issue), naming the outcome, the open issues it transitively unblocks, and the ones now directly ready. A reject closes the decision as not planned: its comment says the open issues that transitively wait on it are affected, not unblocked, and names the ones that wait on it directly as sent to triage. Each of those direct dependents gets one notice naming the rejected decision, the needs-triage label, and ready-for-agent removed, so the researcher re-plans it and no writer builds on the rejected decision. A hold makes the decision a one-way wait: it gets the decision:one-way-wait label and a comment, under the sender line, that says it will not take its default; it stays open. A question pauses the decision's default: it gets the decision:paused label, with no comment, and the owner's next reply that is not a question removes that label. Any other reply (free text, approve all) closes nothing: it is reported as not handled yet, and on a paused decision it also lifts the pause. A decision whose answer is already on the issue closes with no new comment, so a rerun posts nothing twice, unless the owner has replied since that answer: that reply is read afresh. A reply that names an option the brief does not have is refused, and exits 1.",
   when: "When the owner has replied to an open decision and the reply should act on it: run it from the terminal to act on the replies now. A hold labels the decision a one-way wait, and a question pauses its default; an approve, option or reject closes it.",
   whenNot:
     "When you want to see what a reply would do without closing anything: run it with --dry-run. A decision the owner has not answered is left open, and the advisor's own decisions are made with decision make, not answered here.",
@@ -16,12 +16,12 @@ export const decisionAnswerHelp: CommandHelp = {
     {
       command: "harness decision answer --dry-run",
       shows:
-        "one line per answered decision: a would-close with the comment it would post, a would-label line for a hold or question (a hold with the comment it would post), or a not-handled reply; a refused reply goes to stderr",
+        "one line per answered decision: a would-close with the comment it would post, a Would label line for a hold or question naming the labels it would add and remove (a hold with the comment it would post), or a not-handled reply; a refused reply goes to stderr",
     },
     {
       command: "harness decision answer --dry-run --json",
       shows:
-        "the answers as one object: dryRun true, each answer with its outcome, comment, dependents, ready and triaged issues, or for a hold or question the labels it would add and remove, and skipped, the count of decisions with no owner reply",
+        "the answers as one object: dryRun true, each answer with its outcome, comment, dependents, ready and triaged issues, or for a hold or question the labels it would add and remove, with the comment a hold would post and, when a reply lifts a paused decision's pause, its note, and skipped, the count of decisions with no owner reply",
     },
     {
       command: "harness decision answer",
@@ -33,7 +33,7 @@ export const decisionAnswerHelp: CommandHelp = {
     {
       code: 0,
       meaning:
-        "every answer was handled: each approved, option-answered or rejected decision is closed, each hold or question is labelled, and each other reply is listed as not handled yet; a run with no reply to act on says so",
+        "every answer was handled: each approved, option-answered or rejected decision is closed, each hold or question is labelled, and each other reply is listed as not handled yet (a paused decision's pause is lifted and listed with that reply); a run with no reply to act on says so",
     },
     {
       code: 1,

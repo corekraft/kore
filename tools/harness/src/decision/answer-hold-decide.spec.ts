@@ -50,8 +50,9 @@ const T2 = "2026-11-29T11:00:00.000Z";
 const T3 = "2026-11-29T12:00:00.000Z";
 const SENDER = `sender: the main session (${ANSWER_COMMAND})`;
 const UNBLOCK_INPUT = { edges: [], open: new Set<number>() };
-const LIFT =
-  "Not handled yet: the owner's free-text reply on #2300 closes nothing; only approve and option <X> close a decision. Its pause is lifted: decision:paused is removed.";
+const NOT_HANDLED =
+  "Not handled yet: the owner's free-text reply on #2300 closes nothing; only approve and option <X> close a decision.";
+const LIFT = `${NOT_HANDLED} Its pause is lifted: decision:paused is removed.`;
 
 const BRIEF: DecisionBrief = {
   question: "Which store holds the backups?",
@@ -185,7 +186,7 @@ describe("decideAnswer hands a question to questionOf, and never to holdOf", () 
 });
 
 describe("decideAnswer lifts a pause on the owner's non-question reply", () => {
-  it("a free-text reply is handed to liftOf with the line that says the pause is lifted, and its result is returned", () => {
+  it("a free-text reply is handed to liftOf with the line that says the pause is lifted, and its result carries the reply's not-handled note for a dry run", () => {
     const lift: AnswerLabels = {
       outcome: "labels",
       issue: DECISION,
@@ -201,7 +202,7 @@ describe("decideAnswer lifts a pause on the owner's non-question reply", () => {
     );
 
     expect(liftOf).toHaveBeenCalledWith(expect.anything(), LIFT);
-    expect(action).toBe(lift);
+    expect(action).toEqual({ ...lift, note: NOT_HANDLED });
   });
 });
 

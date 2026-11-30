@@ -265,12 +265,14 @@ function otherReplyOf(
     return questionOf(input);
   }
   const message = `Not handled yet: the owner's ${REPLY_LABELS[reply.kind]} reply on #${input.issue} closes nothing; only approve and option <X> close a decision.`;
-  return (
-    liftOf(
-      input,
-      `${message} Its pause is lifted: decision:paused is removed.`,
-    ) ?? { outcome: "not-handled", issue: input.issue, message }
+  const lift = liftOf(
+    input,
+    `${message} Its pause is lifted: decision:paused is removed.`,
   );
+  if (lift === undefined) {
+    return { outcome: "not-handled", issue: input.issue, message };
+  }
+  return { ...lift, note: message };
 }
 
 /**

@@ -30,6 +30,11 @@ export interface AnswerLabels {
   readonly add: readonly DecisionLabel[];
   readonly remove: readonly DecisionLabel[];
   readonly message: string;
+  /**
+   * The reply that did not close the decision, set only when a non-question reply lifts a pause: the
+   * report of a dry run prints it beside the label change it would make.
+   */
+  readonly note?: string;
 }
 
 /** The labels the graph read gives the decision, which the answer reads before it acts. */

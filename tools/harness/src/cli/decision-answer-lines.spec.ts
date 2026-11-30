@@ -179,30 +179,67 @@ describe("lineOf prints a label action as the message it carries, with the comme
       }),
     ).toBe(PAUSE_MESSAGE);
   });
+});
 
-  it("prints a would-label line with the comment it would post under it", () => {
-    expect(
-      lineOf({
-        issue: 17,
-        outcome: "would-label",
-        message: PAUSE_MESSAGE,
-        add: ["decision:paused"],
-        remove: [],
-        comment: REJECT_COMMENT,
-      }),
-    ).toBe(`${PAUSE_MESSAGE}\nWould post:\n${REJECT_COMMENT}`);
+describe("lineOf prints a dry run's label action as a would-label line, never as a label already set", () => {
+  it("starts a question's would-label line with Would label #N and names the label it would add, saying nothing is paused", () => {
+    const line = lineOf({
+      issue: 17,
+      outcome: "would-label",
+      add: ["decision:paused"],
+      remove: [],
+      comment: null,
+      note: null,
+    });
+
+    expect(line).toBe("Would label #17: add decision:paused.");
+    expect(line).not.toMatch(/is paused/);
   });
 
-  it("prints a would-label line with no comment as the message alone", () => {
+  it("names every label a hold would add and remove, with the comment it would post under it, and says nothing is held", () => {
+    const line = lineOf({
+      issue: 17,
+      outcome: "would-label",
+      add: ["decision:one-way-wait"],
+      remove: ["decision:paused"],
+      comment: REJECT_COMMENT,
+      note: null,
+    });
+
+    expect(line).toBe(
+      `Would label #17: add decision:one-way-wait, remove decision:paused.\nWould post:\n${REJECT_COMMENT}`,
+    );
+    expect(line).not.toMatch(/is a one-way wait|is held|is paused/);
+  });
+
+  it("carries the reply's not-handled note after the labels it would remove, when a paused decision's pause would lift", () => {
+    const note =
+      "Not handled yet: the owner's free-text reply on #17 closes nothing; only approve and option <X> close a decision.";
+
     expect(
       lineOf({
         issue: 17,
         outcome: "would-label",
-        message: PAUSE_MESSAGE,
-        add: ["decision:paused"],
-        remove: [],
+        add: [],
+        remove: ["decision:paused"],
         comment: null,
+        note,
       }),
-    ).toBe(PAUSE_MESSAGE);
+    ).toBe(`Would label #17: remove decision:paused. ${note}`);
+  });
+
+  it("says no label changes when the dry run would only post a comment", () => {
+    expect(
+      lineOf({
+        issue: 17,
+        outcome: "would-label",
+        add: [],
+        remove: [],
+        comment: REJECT_COMMENT,
+        note: null,
+      }),
+    ).toBe(
+      `Would label #17: no label changes.\nWould post:\n${REJECT_COMMENT}`,
+    );
   });
 });
