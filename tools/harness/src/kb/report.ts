@@ -18,6 +18,8 @@ export interface KbDeps extends HistoryDeps {
   flagAudit?(): Promise<string[]>;
   /** Problems with the repository itself, as full lines; each counts as a finding. */
   repositoryProblems?(): Promise<string[]>;
+  /** The product ranking checked against the charters (#2613): each single-product capability without its ranking entry is a finding. */
+  rankingProblems?(): Promise<Finding[]>;
 }
 
 /** One finding as `file:line: message; fix`. */
@@ -90,6 +92,7 @@ async function printProblems(
     ...findings(deps),
     ...(await adrMarkerFindings(deps, (number) => deps.adrPath(number))),
     ...(await decidedByFindings(deps, (number) => deps.adrPath(number))),
+    ...((await deps.rankingProblems?.()) ?? []),
   ];
   for (const problem of problems) {
     log(format(problem));

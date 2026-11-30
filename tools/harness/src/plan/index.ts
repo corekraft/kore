@@ -29,6 +29,12 @@ export {
   type TrialGate,
 } from "./graph-measure.js";
 export {
+  prefillRanking,
+  rankingCoverage,
+  rankingCoverageFindings,
+} from "./ranking-coverage.js";
+export { singleProductRank } from "./single-product-rank.js";
+export {
   RANKING_PATH,
   RankingError,
   capabilityRank,

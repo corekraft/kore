@@ -98,7 +98,7 @@ export const workflowPermissions = hookCommand(
 const kbCheckHelp: CommandHelp = {
   purpose:
     "Checks the knowledge base: document links, the index, frontmatter, Docs: markers and README coverage, the repository's git configuration, and the flag and skill audits. Stale documents and flags without proof print as warnings that never change the exit code.",
-  when: "After editing docs, skills or the knowledge base, to read the findings. mise run kb-check and the test-hooks task run it in warn mode.",
+  when: "After editing docs, skills or the knowledge base, to read the findings. mise run kb-check runs it in warn mode; CI check runs it with --strict.",
   whenNot:
     "To audit one skill's budget, use harness skill audit; to check only the skill links, use harness hook skill-links.",
   flags: {
