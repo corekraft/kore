@@ -1,7 +1,7 @@
 // The test budget as a hook: `harness hook test-budget --package tools/kore --report <report>`, the report the BudgetReporter writes.
 // A unit test over 100 ms, a unit spec file over its budget, or a package unit
 // run over 120 s fails, naming what was slow. The spec file budget is 1 s at two
-// workers and scales up with the workers the run used (#2584). Only converted
+// workers and scales up with the workers the run used (ADR 0199, #2584). Only converted
 // code is budgeted: each domain's `unconverted.txt` lists the source files not
 // yet converted, one per line relative to the domain directory, and a file is
 // converted unless a list names it. The 120 s limit applies once every list is
@@ -166,8 +166,9 @@ function slowestLines(
 function specProblems(
   spec: SpecResult,
   file: string,
-  specMs: number,
+  workers: number,
 ): string[] {
+  const specMs = specBudgetMs(workers);
   const problems: string[] = [];
   for (const test of spec.tests) {
     if (test.ms > TEST_MS) {
@@ -178,7 +179,7 @@ function specProblems(
   }
   if (spec.ms > specMs) {
     problems.push(
-      `test-budget: ${file} took ${whole(spec.ms)} ms, ${whole(spec.ms - specMs)} ms over the ${specMs} ms spec file budget, import and collection included; mock what the file imports, or split the spec (ADR 0098)`,
+      `test-budget: ${file} took ${whole(spec.ms)} ms, ${whole(spec.ms - specMs)} ms over the ${specMs} ms spec file budget at ${workers} ${workers === 1 ? "worker" : "workers"} (ADR 0199 scales it from ${SPEC_MS} ms at two), import and collection included; mock what the file imports, or split the spec (ADR 0098)`,
     );
   }
   return problems;
@@ -232,10 +233,10 @@ async function check(
   const lists = await readLists(deps, srcDir);
   const problems = await staleEntries(deps, lists, relative);
   // A report with no worker count is an older run's: judged at the base budget.
-  const specMs = specBudgetMs(report.workers ?? BASE_WORKERS);
+  const workers = report.workers ?? BASE_WORKERS;
   for (const spec of results) {
     if (await isConverted(deps, lists, spec.name, srcDir)) {
-      problems.push(...specProblems(spec, relative(spec.name), specMs));
+      problems.push(...specProblems(spec, relative(spec.name), workers));
     }
   }
   problems.push(...packageProblems(report, lists, packageDir));

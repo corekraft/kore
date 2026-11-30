@@ -11,6 +11,8 @@ Source: [`infra/plans/14-test-tiers.md` § Step 3](../../infra/plans/14-test-tie
 
 Refines: ADR 0098
 
+> Refined by [ADR 0199](0199-the-spec-file-budget-scales-with-the-vitest-worker-count.md): the spec file budget scales with the worker count; this package budget does not.
+
 ## Context
 
 ADR 0098 set a package's whole unit run under 20 s. With every unconverted
