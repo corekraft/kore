@@ -2,10 +2,7 @@
 status: active
 summary: The Factory delivery loop starts the delivery roles as agent sessions, has the writers work under a sandbox and a token of their own, merges a pull request only on the judge's principles verdict, and records each idea and its outcome as markdown. It claims its charter folder and no code, because the context map gives it no Code line.
 last-verified: 2026-11-30
-owns:
-  [
-    "docs/domains/factory/**",
-  ]
+owns: ["docs/domains/factory/**"]
 ---
 
 # Factory delivery loop
@@ -39,8 +36,11 @@ ADR that decides it.
   ([ADR 0178](../../decisions/0178-agent-sessions-follow-hc-s-model-behind-a-terminals-port.md#decision)).
   A session's token is made inside its own launch wrapper, from the identity
   store ([ADR 0179](../../decisions/0179-a-session-s-token-is-made-inside-its-launch-wrapper-from-the-identity-store.md#decision)).
-  Behind the factory-roles flag, each role starts from its own definition
-  ([ADR 0198](../../decisions/0198-factory-roles-start-from-their-own-definitions-behind-a-flag.md#decision)).
+  Every role's definition is in `.claude/agents/`. #2669 deleted the dark
+  `.claude/factory/<role>/agent.md` copies, and `.claude/factory/` keeps only
+  the lab expectations. So the role path is settled, and the `factory-roles`
+  flag is gone: [ADR 0198](../../decisions/0198-factory-roles-start-from-their-own-definitions-behind-a-flag.md)
+  is refined by that (2026-11-30).
 - **Writers run sandboxed, with a token of their own.** A writer pane runs under
   an OS sandbox that confines its writes to its worktree, with a writer token
   over HTTPS ([ADR 0095](../../decisions/0095-writer-panes-run-under-macos-sandbox-exec-with-a-writer-token-over-https.md#decision)).
@@ -288,41 +288,36 @@ For #2573 unless a question says otherwise.
    (the guards, including `guard-secrets*`); `tools/harness/src/terminal/`
    (ADR 0178); `session spawn`, the host load, pressure and lease modules, and
    the stage-ledger copy step, each as the charter that names it puts them;
-   `.claude/agents/**`, `.claude/factory/**` and `.claude/hooks/**`; and
-   `skills/**`. Platform releases already claims `tools/harness/src/rollout/**`
+   `.claude/agents/**`, `.claude/factory/**` (now only the lab expectations)
+   and `.claude/hooks/**`; and `skills/**`. Platform releases already claims `tools/harness/src/rollout/**`
    and `tools/harness/src/ledger/schema-rollout*`, so a ledger glob must leave
    those out.
-2. **Where role definitions live.** ADR 0078 and AGENTS.md put them in
-   `.claude/agents/`. ADR 0198 keeps the factory-roles definitions in
-   `.claude/factory/` behind its flag, and Evidence and activation names
-   `.claude/factory/` for the release gate and freshness roles. The owner
-   settles which path is the record once the flag is on.
-3. **Guard items against the containment rule.** ADR 0091 says containment comes
+2. **Guard items against the containment rule.** ADR 0091 says containment comes
    from identities and a sandbox, not role guards. Items #2100, #2101 and #2105
    ask for role guards, and #2019 (closed) was titled "with their own guards".
    Whether those items fit the rule is undecided here. Any refusal of them goes
    to the batched owner brief #2306, not into this charter.
-4. **A writer budget.** Item #1988 asks for a 100K cumulative token budget for
+3. **A writer budget.** Item #1988 asks for a 100K cumulative token budget for
    writers. ADR 0095 covers the writer's token, not a budget, so no accepted ADR
    decides a limit. This needs a decision before the domain offers it.
-5. **Goal check is missing from the map's row.** #2023 is goal check
+4. **Goal check is missing from the map's row.** #2023 is goal check
    ([ADR 0189](../../decisions/0189-goal-check-decides-an-idea-s-outcome-from-observed-evidence.md#decision)).
    [Evidence and activation](../evidence-activation/CHARTER.md) says it is this
    domain's and labelled `product-factory`, but the products table lists it in
    Evidence and activation's row, and this domain's row does not list it.
-6. **Unowned files.** `docs/ideas/**` holds the idea records
+5. **Unowned files.** `docs/ideas/**` holds the idea records
    (ADR 0079), and `docs/agents/**` holds the lanes notes. Neither is in any
    charter's `owns:`. The PR secret-scan and declaration workflows under
    `.github/workflows/` are not named in any charter either.
-7. **Homonyms.** "Judge" is an identity (`kore-judge`), an app (ADR 0122) and a
+6. **Homonyms.** "Judge" is an identity (`kore-judge`), an app (ADR 0122) and a
    role, and `tools/harness/src/judge/` is the precheck. "Guard" is a hook that
    enforces an AGENTS.md rule and a role guard that ADR 0091 does not count as
    containment. "Session" is an hc session and `session spawn`. "Ledger" is the
    stage ledger here and the rollout schema ledger in Platform releases. "Lane" is
    ADR 0190's product lane, which is platform-homed. "Candidate" and "outcome" are
    already on the context map's list of terms with two meanings.
-8. **For #2306, not decided here.** A refusal of role guards, if the owner wants
+7. **For #2306, not decided here.** A refusal of role guards, if the owner wants
    one, drops #2100, #2101 and #2105, so it goes to the batched brief, not into a
-   refusal in this charter (question 3).
+   refusal in this charter (question 2).
 
 Challenger sign-off: pending.
