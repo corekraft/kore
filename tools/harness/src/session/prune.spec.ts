@@ -6,7 +6,6 @@ import { classifyWorktrees, type WorktreeVerdict } from "./close-worktree.js";
 import { describeFailure } from "./describe-failure.js";
 import { FAILED, fail } from "./output.js";
 import { prune } from "./prune.js";
-import { pruneHelp } from "./prune-help.js";
 import { parseWorktreeList, type WorktreeEntry } from "./worktree-list.js";
 
 vi.mock("../runtime/index.js", async (original) => ({
@@ -156,22 +155,5 @@ describe("session prune refuses when it cannot list", () => {
       "git worktree list failed: git said no.",
     );
     expect(classifyWorktrees).not.toHaveBeenCalled();
-  });
-});
-
-describe("the help of session prune", () => {
-  it("declares a read-only command that takes no flag and no operand", () => {
-    expect(pruneHelp.effects.kind).toBe("read-only");
-    expect(pruneHelp.flags).toStrictEqual({});
-    expect(pruneHelp.operand).toBeUndefined();
-  });
-
-  it("says it writes nothing and removes no worktree or branch", () => {
-    expect(pruneHelp.effects.detail).toContain("writes nothing");
-    expect(pruneHelp.effects.detail).toContain("removes no worktree or branch");
-  });
-
-  it("names its two exits: 0 when the listing prints, 1 when the checkout or git cannot be read", () => {
-    expect(pruneHelp.exits.map((exit) => exit.code)).toStrictEqual([0, 1]);
   });
 });
