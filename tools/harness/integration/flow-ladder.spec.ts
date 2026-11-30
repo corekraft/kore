@@ -7,6 +7,8 @@ const DOC = "docs/domains/knowledge/CAPABILITIES.md";
 const MERGE = "a".repeat(40);
 const REVERT = "b".repeat(40);
 const ASOF = "2026-12-10T00:00:00.000Z";
+const SUPERSEDING =
+  "superseding decisions: a default that a later decision supersedes is not counted as reverted, since the supersedes link is not read until #2777";
 
 /** A capability read from CAPABILITIES.md: one implementation, one decision, and an item with no role. */
 const DOCUMENT = [
@@ -190,6 +192,15 @@ describe("harness flow ladder through command dispatch", () => {
           "#2402 has no role: its issue or pull request has no shape:decision, shape:contract or shape:impl label, so it counts toward no rung",
       },
     ]);
+    expect(printed.defaultShare).toEqual({
+      defaulted: 0,
+      answered: 0,
+      wouldDefault: 0,
+      reverted: 0,
+      defaultShare: null,
+      weeks: [],
+    });
+    expect(printed.notMeasured).toContain(SUPERSEDING);
   });
 
   it("prints the same figures as text, with climbs and falls never netted", async () => {
@@ -205,6 +216,8 @@ describe("harness flow ladder through command dispatch", () => {
     expect(h.out()).toContain(
       "  kb-check (knowledge): rung decided, status built, MISMATCH\n",
     );
+    expect(h.out()).toContain("  no default is recorded yet\n");
+    expect(h.out()).toContain(`  ${SUPERSEDING}\n`);
   });
 });
 

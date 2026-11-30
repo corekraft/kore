@@ -35,6 +35,7 @@ const FILE = "docs/domains/knowledge/CAPABILITIES.md";
 const NOT_MEASURED = [
   "falls from a flag turned off: the ledger has no flag-off event, so a flag turned off by hand is not counted as a fall",
   "reverts that landed before 2026-11-08: main's commits are read from then, so a revert of a two-way door before it is not counted",
+  "superseding decisions: a default that a later decision supersedes is not counted as reverted, since the supersedes link is not read until #2777",
 ];
 const PROBLEM =
   "#2343 has no role: its issue or pull request has no shape:decision, shape:contract or shape:impl label, so it counts toward no rung";
