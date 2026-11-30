@@ -14,6 +14,7 @@ import {
   noteUnstamped,
   recordIdeaLabels,
   recordLaunch,
+  reportBaselineOf,
 } from "./spawn-record.js";
 
 /** The exec wrapper's argv: the main checkout's bundle, the role, the session name, its model and effort, and what follows: the brief, or --hold. */
@@ -127,7 +128,12 @@ export async function startSession(
     return { error: unknown };
   }
   const createdAt = deps.clock.now().toISOString();
-  const base = startingRecord(admitted, createdAt);
+  // The report already in the checkout under this name is a leftover of an earlier session: this one's wait settles only above it.
+  const baseline = await reportBaselineOf(deps.fs, reserved.cwd, values.name);
+  const base: SessionRecord = {
+    ...startingRecord(admitted, createdAt),
+    ...(baseline === undefined ? {} : { reportBaseline: baseline }),
+  };
   await registry.create({ ...base, starting: true });
   const brief = buildBrief({
     task: values.brief,

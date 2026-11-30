@@ -43,6 +43,11 @@ export interface SessionRecord {
   starting?: boolean;
   /** The sequence number of the last report wait consumed. */
   reportSeq?: number;
+  /**
+   * The seq of the report already in the checkout under this session's name when it was spawned. A wait
+   * settles only on a report above it, so a leftover report of an earlier session of the same name never settles this one.
+   */
+  reportBaseline?: number;
   model: string;
   role: string;
   effort: string;
@@ -77,6 +82,8 @@ function optionalFieldsTyped(record: Record<string, unknown>): boolean {
     (record.terminal === undefined || typeof record.terminal === "string") &&
     (record.idea === undefined || typeof record.idea === "string") &&
     (record.reportSeq === undefined || typeof record.reportSeq === "number") &&
+    (record.reportBaseline === undefined ||
+      typeof record.reportBaseline === "number") &&
     (record.starting === undefined || typeof record.starting === "boolean") &&
     (record.closeEventAt === undefined ||
       typeof record.closeEventAt === "string")
