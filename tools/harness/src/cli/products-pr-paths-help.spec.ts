@@ -34,6 +34,22 @@ describe("the products pr-paths help", () => {
     expect(prPathsHelp.purpose).toContain("no owns");
   });
 
+  it("names every reason a pull request is not audited, each as its own phrase in the purpose", () => {
+    expect(prPathsHelp.purpose).toContain(
+      "when its body links no issue or several",
+    );
+    expect(prPathsHelp.purpose).toContain(
+      "its issue has no product label or several",
+    );
+    expect(prPathsHelp.purpose).toContain("the label is product-none");
+    expect(prPathsHelp.purpose).toContain(
+      "its product-<slug> label names no product in the products table",
+    );
+    expect(prPathsHelp.purpose).toContain(
+      "its product has no owns to check against",
+    );
+  });
+
   it("names the refusals that exit 1: a missing --repo, and a file list of 100 or more files", () => {
     const refusal = prPathsHelp.exits.find((exit) => exit.code === 1);
 
