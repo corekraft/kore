@@ -340,7 +340,7 @@ Decided in [ADR 0003: Separate claims from workloads and retain data by default]
 
 ### Observability
 
-Decided in [ADR 0010: Make the OpenTelemetry Collector the only telemetry ingress](../../docs/decisions/0010-opentelemetry-collector-ingestion.md).
+Decided in [ADR 0010: Make the OpenTelemetry Collector the only telemetry ingress](../../docs/domains/telemetry/decisions/0010-opentelemetry-collector-ingestion.md).
 
 ## Repository and Release Topology
 

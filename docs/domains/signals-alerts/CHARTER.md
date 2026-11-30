@@ -76,7 +76,7 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   platform rule file holds five rules on the OpenTelemetry Collector's own
   metrics: down, queue near capacity, dropped data, refused data and exporter
   failure. Decided by
-  [ADR 0019](../../decisions/0019-telemetry-pipeline-wiring.md), which put them
+  [ADR 0019](../telemetry/decisions/0019-telemetry-pipeline-wiring.md), which put them
   in a plain rule file, and ADR 0114. Like the disk alerts, they reach no
   contact point until #2543 is decided.
 
@@ -136,7 +136,7 @@ nothing else from this domain:
   approval.
 - **Tenant alerts in each tenant's Grafana.** Signals and alerts does not offer
   them today. They are the Then half of telemetry's
-  [ADR 0051](../../decisions/0051-telemetry-retention-and-alerting.md)
+  [ADR 0051](../telemetry/decisions/0051-telemetry-retention-and-alerting.md)
   (`proposed`), with contact points from each `Organization`, and would come
   as a filed capability request once a tenant exists.
 - **SLO burn-rate alerts and a probe-failure alert.** Signals and alerts does

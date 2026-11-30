@@ -16,7 +16,7 @@ and [ADR 0085](../domains/local-environment/decisions/0085-k3d-gateway-answers-t
 
 > Refined by [ADR 0136](../domains/name-serving/decisions/0136-the-shared-gateway-serves-database-routes-on-a-loopback-5432-passthrough-listener-behind-database-routes.md): the 5432 passthrough listener, its Service port and its loopback mapping are rendered behind `database-routes`, with a per-environment opt-out.
 >
-> Refined by [ADR 0140](0140-otlp-is-routed-by-name-to-the-standard-collector-receiver-behind-otlp-route.md): the OTLP name is an HTTPS route to the standard receiver on 4318 behind `otlp-route`, and its exposure is recorded there.
+> Refined by [ADR 0140](../domains/telemetry/decisions/0140-otlp-is-routed-by-name-to-the-standard-collector-receiver-behind-otlp-route.md): the OTLP name is an HTTPS route to the standard receiver on 4318 behind `otlp-route`, and its exposure is recorded there.
 
 ## Context
 
@@ -71,7 +71,7 @@ in an explicit command. ADR 0085 fixes the Gateway on host port 8443.
   certificate, authentication and ADR 0058's end-to-end verification through a
   passthrough route.
 - **OTLP trade-off.** The OTLP route reaches the standard receiver, not the
-  loopback-only receiver [ADR 0062](0062-telemetry-proofs-and-mesh-identity.md)
+  loopback-only receiver [ADR 0062](../domains/telemetry/decisions/0062-telemetry-proofs-and-mesh-identity.md)
   added, whose "unreachable from the network"
   guarantee therefore holds. The receiver has no authentication, so once the
   route exists any process on the host can send telemetry through the entry

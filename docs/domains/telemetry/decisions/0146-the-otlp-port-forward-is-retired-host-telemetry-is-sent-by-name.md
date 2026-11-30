@@ -7,7 +7,7 @@ last-verified: 2026-11-21
 
 # ADR 0146: The OTLP port-forward is retired: host telemetry is sent by name
 
-Source: [`infra/plans/9-k3d-local-cluster.md` § Step 7](../../infra/plans/9-k3d-local-cluster.md#step-7-live-proof)
+Source: [`infra/plans/9-k3d-local-cluster.md` § Step 7](../../../../infra/plans/9-k3d-local-cluster.md#step-7-live-proof)
 
 Refines: 0140, 0062
 

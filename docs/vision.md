@@ -31,7 +31,7 @@ Markdown file is the source; update both together.
 | **Every dependency, scoped to the organization** | Object storage, a durable message bus, document, relational, and key-value stores are claims against platform APIs, isolated by organization.                                                                            | [ADR 0008](domains/data-services/decisions/0008-crossplane-postgresql-platform-api.md), [ADR 0003](decisions/0003-separate-claims-and-retain-data.md)                                                                                      |
 | **A developer portal out of the box**            | Every tenant gets its own Backstage, Argo CD, and Keycloak (the platform Keycloak first, tenant Keycloaks later), wired to the tenancy model: each organization sees its own catalog and delivers its services from git. | New: portal, GitOps delivery                                                                                                                                                                                         |
 | **Business and developer platform**              | Business users manage companies, members, domains, and usage. Developers ship, observe, and operate services. Both views read the same model.                                                                            | New: human identity, usage                                                                                                                                                                                           |
-| **Observed from the first request**              | Logs, metrics, and traces from every service, data store, and platform component reach org-scoped backends with no setup. Dashboards and alerts come with each service.                                                  | [ADR 0010](decisions/0010-opentelemetry-collector-ingestion.md), [ADR 0019](decisions/0019-telemetry-pipeline-wiring.md)                                                                                             |
+| **Observed from the first request**              | Logs, metrics, and traces from every service, data store, and platform component reach org-scoped backends with no setup. Dashboards and alerts come with each service.                                                  | [ADR 0010](domains/telemetry/decisions/0010-opentelemetry-collector-ingestion.md), [ADR 0019](domains/telemetry/decisions/0019-telemetry-pipeline-wiring.md)                                                                                             |
 | **Secure and verified by default**               | Signed digests only, mesh identity, mutual TLS, policy, and encrypted secrets come with every service. A tenant cannot opt out.                                                                                          | [ADR 0005](decisions/0005-release-automation-signed-image-trust.md), [ADR 0007](domains/identity/decisions/0007-workload-identity-and-layered-authorization.md), [ADR 0017](domains/policy/decisions/0017-gatekeeper-policy-families-audit-first.md) |
 | **Provider-neutral, local first**                | A service moves from the local k3d cluster to a managed cloud by changing environment configuration, never service code.                                                                                                 | [ADR 0012](decisions/0012-environment-overlays-hold-provider-specifics.md)                                                                                                                                           |
 
@@ -305,8 +305,8 @@ Rules every data service keeps:
 Telemetry is part of the platform, not a step each team adds. Plan 2 Step 11
 installs the pipeline: services send OTLP to the Collector, which exports to
 Prometheus, Loki, and Tempo, with Grafana in front
-([ADR 0010](decisions/0010-opentelemetry-collector-ingestion.md),
-[ADR 0019](decisions/0019-telemetry-pipeline-wiring.md)). The vision makes it
+([ADR 0010](domains/telemetry/decisions/0010-opentelemetry-collector-ingestion.md),
+[ADR 0019](domains/telemetry/decisions/0019-telemetry-pipeline-wiring.md)). The vision makes it
 automatic for every service and scopes it to the organization.
 
 What a service gets without writing any instrumentation:
@@ -335,13 +335,13 @@ What a service gets without writing any instrumentation:
   Prometheus is read through a label-enforcing proxy, and Mimir replaces it
   when a tenant needs its own metric retention or limits. Within a tenant,
   dashboards are foldered per organization
-  ([ADR 0050](decisions/0050-tenant-telemetry-isolation.md)).
+  ([ADR 0050](domains/telemetry/decisions/0050-tenant-telemetry-isolation.md)).
 - **Dashboards and alerts come with each service.** Every service gets a
   dashboard for request rate, errors, latency, saturation, replicas, and its
   data claims, plus default alerts. Tenant alerts run in the tenant's Grafana
   with contact points from the `Organization` resource; Alertmanager serves
   only platform alerts
-  ([ADR 0051](decisions/0051-telemetry-retention-and-alerting.md)).
+  ([ADR 0051](domains/telemetry/decisions/0051-telemetry-retention-and-alerting.md)).
 - **Bounded per tenant.** Cardinality stays bounded by the attribute allowlist
   in ADR 0019. Logs keep 14 days and traces 7 days by default, overridable per
   tenant with ingestion limits; metrics keep one platform retention until
@@ -353,7 +353,7 @@ What a service gets without writing any instrumentation:
 ### Forensic Archive
 
 Beside the hot tier, every log record and every span is kept as evidence
-([ADR 0053](decisions/0053-forensic-telemetry-archive.md)).
+([ADR 0053](domains/telemetry/decisions/0053-forensic-telemetry-archive.md)).
 
 | Tier     | Holds                                                               | Kept for                           | Searched by                                |
 | -------- | ------------------------------------------------------------------- | ---------------------------------- | ------------------------------------------ |
@@ -495,7 +495,7 @@ What exists or is in flight today, and what the vision adds.
 | Key-value store (Redis protocol)                                                                                           | New                                                                                  |
 | Organization scoping and quotas for every data service                                                                     | New                                                                                  |
 | Organization domains, service hostnames, and DNS automation                                                                | New                                                                                  |
-| Usage metering per organization with OpenCost, for visibility ([ADR 0052](decisions/0052-usage-metering-with-opencost.md)) | New                                                                                  |
+| Usage metering per organization with OpenCost, for visibility ([ADR 0052](domains/telemetry/decisions/0052-usage-metering-with-opencost.md)) | New                                                                                  |
 | Multi-cluster mesh and management                                                                                          | Deferred in Plan 1                                                                   |
 
 ## Horizons
@@ -595,7 +595,7 @@ numbers stay stable so earlier references still resolve.
 10. **Usage and cost.** Chosen, proposed (ADR 0052): OpenCost and platform counters meter usage
     per organization for visibility, rolled up the tree; enforcement stays
     with quotas and there is no billing
-    ([ADR 0052](decisions/0052-usage-metering-with-opencost.md)).
+    ([ADR 0052](domains/telemetry/decisions/0052-usage-metering-with-opencost.md)).
 11. **Domain verification and DNS.** Decided (ADR 0042): organizations at any level
     delegate zones under any TLD, services are subdomains inside them, and
     ExternalDNS writes the records
@@ -613,12 +613,12 @@ numbers stay stable so earlier references still resolve.
 15. **Telemetry isolation.** Chosen, proposed (ADR 0050): shared backends, a Grafana per tenant,
     Loki and Tempo multi-tenant, a label-enforcing proxy for Prometheus, and
     Mimir later
-    ([ADR 0050](decisions/0050-tenant-telemetry-isolation.md)).
+    ([ADR 0050](domains/telemetry/decisions/0050-tenant-telemetry-isolation.md)).
 16. **Telemetry retention and alert routing.** Chosen, proposed (ADR 0051): 14 days of logs and 7
     of traces by default with per-tenant overrides, tenant alerts in the
     tenant's Grafana, and Alertmanager for platform alerts only
-    ([ADR 0051](decisions/0051-telemetry-retention-and-alerting.md)).
+    ([ADR 0051](domains/telemetry/decisions/0051-telemetry-retention-and-alerting.md)).
 17. **Forensic telemetry.** Chosen, proposed (ADR 0053): every log record and span kept unsampled
     in a Quickwit archive on the object store, fed through Kafka, write-once
     with signed batch digests
-    ([ADR 0053](decisions/0053-forensic-telemetry-archive.md)).
+    ([ADR 0053](domains/telemetry/decisions/0053-forensic-telemetry-archive.md)).

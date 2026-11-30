@@ -714,7 +714,7 @@ policy telemetry with correlated local metrics, logs, and traces.
       metrics, Istio telemetry, and policy decision telemetry where appropriate.
       An `otel-agent` DaemonSet reads pod logs and kubelet stats, Istio traces go to
       the Collector through a mesh `Telemetry` resource, and OPA writes masked
-      console decision logs ([ADR 0019](../../docs/decisions/0019-telemetry-pipeline-wiring.md)).
+      console decision logs ([ADR 0019](../../docs/domains/telemetry/decisions/0019-telemetry-pipeline-wiring.md)).
 - [x] Enrich signals with cluster, environment, namespace, application,
       ServiceAccount, and workload identity attributes. Cluster and environment
       come from environment overlays.
@@ -730,7 +730,7 @@ test-promtool` unit-tests them. Alertmanager stays disabled locally.
 - [x] Define local retention and storage limits for every backend.
 - [x] Add synthetic telemetry tests for all three signals and their correlation
       (`platform.telemetry-proofs.spec.ts`, `apps/reference/src/server.test.ts`;
-      live `telemetry` suite 3 of 3, 2026-11-09, [ADR 0062](../../docs/decisions/0062-telemetry-proofs-and-mesh-identity.md)).
+      live `telemetry` suite 3 of 3, 2026-11-09, [ADR 0062](../../docs/domains/telemetry/decisions/0062-telemetry-proofs-and-mesh-identity.md)).
 
 ### Exit Criteria
 

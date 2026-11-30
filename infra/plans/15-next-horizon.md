@@ -43,7 +43,7 @@ In Next, only the platform organization exists.
 - Tenant repositories, namespaced tenant APIs, trust roots, secret stores and
   quotas.
 - Tenant alert routing and per-tenant retention overrides
-  ([ADR 0051](../../docs/decisions/0051-telemetry-retention-and-alerting.md)).
+  ([ADR 0051](../../docs/domains/telemetry/decisions/0051-telemetry-retention-and-alerting.md)).
 
 **Left to Later:** the 15-minute template check, from a Backstage template to a
 working HTTPS address.
@@ -316,7 +316,7 @@ ready.
       rollout.
 - [x] Provision each delivered service's default dashboard and notify-only
       alerts in Grafana
-      ([ADR 0051](../../docs/decisions/0051-telemetry-retention-and-alerting.md)),
+      ([ADR 0051](../../docs/domains/telemetry/decisions/0051-telemetry-retention-and-alerting.md)),
       with the platform alert destination. The destination is settled and
       supplied at run time (#709, Parked Owner Questions) and the wiring that
       carries fired alerts to it is built (ADR 0128, #1117); the live delivery

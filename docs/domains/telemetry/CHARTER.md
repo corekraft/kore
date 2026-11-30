@@ -59,7 +59,7 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   them with Kubernetes and workload identity attributes, exports metrics to
   Prometheus, logs to Loki and traces to Tempo, and Grafana is the query
   interface. Decided by
-  [ADR 0010](../../decisions/0010-opentelemetry-collector-ingestion.md#decision)
+  [ADR 0010](decisions/0010-opentelemetry-collector-ingestion.md#decision)
   (accepted).
 - **The pipeline is split and its cardinality is bounded** (capability
   `telemetry-pipeline-wiring`). A gateway Collector keeps OTLP ingestion and the
@@ -68,21 +68,21 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   `kore-observability-config`, owns the rule file, the dashboards and the mesh
   `Telemetry` resource. Metrics pass an attribute allowlist that drops the pod
   name and UID; logs and traces keep pod identity for correlation. Decided by
-  [ADR 0019](../../decisions/0019-telemetry-pipeline-wiring.md#decision)
+  [ADR 0019](decisions/0019-telemetry-pipeline-wiring.md#decision)
   (accepted).
 - **Mesh identity in metrics, and trace-to-log correlation** (capability
   `mesh-identity-in-metrics`). Prometheus scrapes ztunnel's metrics, so the
   connection series carry the source and destination principals, and a Kore Mesh
   Identity dashboard shows them. Tempo links a trace to its Loki logs by trace
   id. Decided by
-  [ADR 0062](../../decisions/0062-telemetry-proofs-and-mesh-identity.md#decision)
+  [ADR 0062](decisions/0062-telemetry-proofs-and-mesh-identity.md#decision)
   (accepted).
 - **Host senders reach OTLP by name through the route** (capability
   `host-otlp-by-name-through-otlp-route`). A host's synthetic send posts to the
   organization's OTLP name through the shared Gateway, and no host caller starts a
   port-forward to the Collector. With `otlp-route` off the send is refused, naming
   the flag. Behind `otlp-route`. Decided by
-  [ADR 0146](../../decisions/0146-the-otlp-port-forward-is-retired-host-telemetry-is-sent-by-name.md#decision)
+  [ADR 0146](decisions/0146-the-otlp-port-forward-is-retired-host-telemetry-is-sent-by-name.md#decision)
   (accepted), which refines ADR 0140.
 
 ### Not yet a capability
@@ -94,19 +94,19 @@ once an accepted ADR or a closed decision item decides it
 Refinements of 2026-11-29).
 
 - **Per-tenant telemetry isolation, retention and alerting**
-  ([ADR 0050](../../decisions/0050-tenant-telemetry-isolation.md),
-  [ADR 0051](../../decisions/0051-telemetry-retention-and-alerting.md), both
+  ([ADR 0050](decisions/0050-tenant-telemetry-isolation.md),
+  [ADR 0051](decisions/0051-telemetry-retention-and-alerting.md), both
   `proposed`). Shared backends with tenant separation, and per-tenant retention
   and limits, are written as proposed. Their tenant-alert half is Signals' once
   decided.
 - **Usage metering with OpenCost**
-  ([ADR 0052](../../decisions/0052-usage-metering-with-opencost.md), `proposed`).
+  ([ADR 0052](decisions/0052-usage-metering-with-opencost.md), `proposed`).
   Visibility only, with no billing and no enforcement.
 - **The unsampled forensic archive**
-  ([ADR 0053](../../decisions/0053-forensic-telemetry-archive.md), `proposed`).
+  ([ADR 0053](decisions/0053-forensic-telemetry-archive.md), `proposed`).
   Every log record and span kept beside the hot tier.
 - **The route's own mechanics**
-  ([ADR 0140](../../decisions/0140-otlp-is-routed-by-name-to-the-standard-collector-receiver-behind-otlp-route.md),
+  ([ADR 0140](decisions/0140-otlp-is-routed-by-name-to-the-standard-collector-receiver-behind-otlp-route.md),
   `proposed`). The HTTPS route to the standard receiver is the mechanism the
   capability above rests on; ADR 0146 is accepted and decides the host send, so
   the route's acceptance is an open question below.
@@ -129,8 +129,8 @@ refused here: they stay filed.
 
 - **An app or a host sending a signal to a backend directly.** Restates a
   decided rule: applications send only to the Collector, and a host reaches it
-  by name ([ADR 0010](../../decisions/0010-opentelemetry-collector-ingestion.md#decision);
-  [ADR 0146](../../decisions/0146-the-otlp-port-forward-is-retired-host-telemetry-is-sent-by-name.md#decision)).
+  by name ([ADR 0010](decisions/0010-opentelemetry-collector-ingestion.md#decision);
+  [ADR 0146](decisions/0146-the-otlp-port-forward-is-retired-host-telemetry-is-sent-by-name.md#decision)).
 - **A kubectl port-forward as a way to reach the Collector from a host.** Restates
   a decided rule: ADR 0146 retires the forward, and no host caller starts one.
 - **A host send past a refused route.** Restates ADR 0146: with `otlp-route` off
@@ -138,19 +138,19 @@ refused here: they stay filed.
   decision does.
 - **Per-tenant retention, metering and the unsampled archive.** Not offered today:
   ADRs 0050 to 0053 are `proposed`, and their clauses are not decided here
-  ([ADR 0051](../../decisions/0051-telemetry-retention-and-alerting.md#decision),
+  ([ADR 0051](decisions/0051-telemetry-retention-and-alerting.md#decision),
   as proposed).
 - **Alert rules, the notify-only path and its contact point.** Not this domain's:
   Signals and alerts owns them ([ADR 0114](../signals-alerts/decisions/0114-give-the-platform-organization-default-dashboards-notify-only-alerts-and-default-retention.md#decision)).
   The rules this domain renders are recording rules and dashboards only.
 - **The mesh's inbound capture and its bypass.** Not this domain's: Mesh and
   network security decides each trade-off that lets traffic past capture
-  ([ADR 0062](../../decisions/0062-telemetry-proofs-and-mesh-identity.md#decision)
+  ([ADR 0062](decisions/0062-telemetry-proofs-and-mesh-identity.md#decision)
   names the scrape, and the bypass is #2118).
 - **A decision log that keeps a secret header.** Restates a decided rule: the
   authorizer's decision records keep only the secret headers masked. Identity owns
   that log (see Next to other domains)
-  ([ADR 0062](../../decisions/0062-telemetry-proofs-and-mesh-identity.md#decision)).
+  ([ADR 0062](decisions/0062-telemetry-proofs-and-mesh-identity.md#decision)).
 
 ## Next to other domains
 
@@ -200,34 +200,34 @@ refused here: they stay filed.
 
 - **Apps send OTLP only to the Collector.** Applications never send a log,
   metric or trace directly to a backend
-  ([ADR 0010](../../decisions/0010-opentelemetry-collector-ingestion.md#decision);
+  ([ADR 0010](decisions/0010-opentelemetry-collector-ingestion.md#decision);
   [AGENTS.md](../../../AGENTS.md#platform), One owner per resource).
 - **The Collector exports each signal to its store.** Metrics go to Prometheus,
   logs to Loki and traces to Tempo, and Grafana is the correlated query interface
-  ([ADR 0010](../../decisions/0010-opentelemetry-collector-ingestion.md#decision)).
+  ([ADR 0010](decisions/0010-opentelemetry-collector-ingestion.md#decision)).
 - **One owner per file in the observability chart.** The local chart
   `kore-observability-config` owns the rule file, the dashboards and the mesh
   `Telemetry` resource, and each file has one owner
-  ([ADR 0019](../../decisions/0019-telemetry-pipeline-wiring.md#decision);
+  ([ADR 0019](decisions/0019-telemetry-pipeline-wiring.md#decision);
   [AGENTS.md](../../../AGENTS.md#platform), One owner per resource). The alert
   rules inside that file are Signals' (see Next to other domains).
 - **Metrics pass an allowlist, and logs and traces keep pod identity.** Metric
   attributes pass the allowlist, which excludes the pod name and UID, and only
   metrics are filtered that way
-  ([ADR 0019](../../decisions/0019-telemetry-pipeline-wiring.md#decision)).
+  ([ADR 0019](decisions/0019-telemetry-pipeline-wiring.md#decision)).
 - **Mesh identity is the one non-OTLP metric source.** Platform components are
   not applications, so the scrape of ztunnel's metrics does not break the
   apps-to-Collector rule
-  ([ADR 0062](../../decisions/0062-telemetry-proofs-and-mesh-identity.md#decision)).
+  ([ADR 0062](decisions/0062-telemetry-proofs-and-mesh-identity.md#decision)).
 - **Correlation is by trace id.** Tempo links a trace to its Loki logs filtered by
   trace id. The authorizer's decision records keep `traceparent` and
   `x-request-id`, so the same query finds them; Identity owns those records (see
   Next to other domains)
-  ([ADR 0062](../../decisions/0062-telemetry-proofs-and-mesh-identity.md#decision)).
+  ([ADR 0062](decisions/0062-telemetry-proofs-and-mesh-identity.md#decision)).
 - **Host senders post by name through the route, never a forward.** No host caller
   starts a port-forward to the Collector, and a send with `otlp-route` off is
   refused, naming the flag
-  ([ADR 0146](../../decisions/0146-the-otlp-port-forward-is-retired-host-telemetry-is-sent-by-name.md#decision)).
+  ([ADR 0146](decisions/0146-the-otlp-port-forward-is-retired-host-telemetry-is-sent-by-name.md#decision)).
 - **A flag guarding this domain goes live only by activation.** `otlp-route` is
   off wherever no recorded outcome turns it on, and only `harness flag activate`
   turns it on, after a recorded live outcome for that flag and environment
@@ -381,16 +381,16 @@ the requests above.
 
 This domain's ADRs, from
 [`docs/decisions/classification.yaml`](../../decisions/classification.yaml):
-[ADR 0010](../../decisions/0010-opentelemetry-collector-ingestion.md),
-[ADR 0019](../../decisions/0019-telemetry-pipeline-wiring.md),
-[ADR 0062](../../decisions/0062-telemetry-proofs-and-mesh-identity.md) and
-[ADR 0146](../../decisions/0146-the-otlp-port-forward-is-retired-host-telemetry-is-sent-by-name.md)
+[ADR 0010](decisions/0010-opentelemetry-collector-ingestion.md),
+[ADR 0019](decisions/0019-telemetry-pipeline-wiring.md),
+[ADR 0062](decisions/0062-telemetry-proofs-and-mesh-identity.md) and
+[ADR 0146](decisions/0146-the-otlp-port-forward-is-retired-host-telemetry-is-sent-by-name.md)
 (`accepted`), and
-[ADR 0050](../../decisions/0050-tenant-telemetry-isolation.md),
-[ADR 0051](../../decisions/0051-telemetry-retention-and-alerting.md),
-[ADR 0052](../../decisions/0052-usage-metering-with-opencost.md),
-[ADR 0053](../../decisions/0053-forensic-telemetry-archive.md) and
-[ADR 0140](../../decisions/0140-otlp-is-routed-by-name-to-the-standard-collector-receiver-behind-otlp-route.md)
+[ADR 0050](decisions/0050-tenant-telemetry-isolation.md),
+[ADR 0051](decisions/0051-telemetry-retention-and-alerting.md),
+[ADR 0052](decisions/0052-usage-metering-with-opencost.md),
+[ADR 0053](decisions/0053-forensic-telemetry-archive.md) and
+[ADR 0140](decisions/0140-otlp-is-routed-by-name-to-the-standard-collector-receiver-behind-otlp-route.md)
 (`proposed`). They stay where they are until
 [#2441](https://github.com/corekraft/kore/issues/2441) moves them into
 `decisions/` here, so the links above name their current paths.

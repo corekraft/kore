@@ -13,7 +13,7 @@ Refines: ADR 0051
 
 ## Context
 
-[ADR 0051](../../../decisions/0051-telemetry-retention-and-alerting.md) mixes two horizons. Tenant
+[ADR 0051](../../telemetry/decisions/0051-telemetry-retention-and-alerting.md) mixes two horizons. Tenant
 alert routing and per-tenant retention overrides need the tenancy model, so
 they arrive in Then. Default dashboards, notify-only alerts, default retention
 and platform alerts need none, and services in the platform organization need

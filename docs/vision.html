@@ -903,12 +903,12 @@
             <div class="chips">
               <a
                 class="chip"
-                href="https://github.com/corekraft/kore/blob/main/docs/decisions/0010-opentelemetry-collector-ingestion.md"
+                href="https://github.com/corekraft/kore/blob/main/docs/domains/telemetry/decisions/0010-opentelemetry-collector-ingestion.md"
                 >ADR 0010</a
               >
               <a
                 class="chip"
-                href="https://github.com/corekraft/kore/blob/main/docs/decisions/0019-telemetry-pipeline-wiring.md"
+                href="https://github.com/corekraft/kore/blob/main/docs/domains/telemetry/decisions/0019-telemetry-pipeline-wiring.md"
                 >ADR 0019</a
               >
             </div>
@@ -1716,11 +1716,11 @@
             Step 11 installs the pipeline: services send OTLP to the Collector,
             which exports to Prometheus, Loki, and Tempo, with Grafana in front
             (<a
-              href="https://github.com/corekraft/kore/blob/main/docs/decisions/0010-opentelemetry-collector-ingestion.md"
+              href="https://github.com/corekraft/kore/blob/main/docs/domains/telemetry/decisions/0010-opentelemetry-collector-ingestion.md"
               >ADR 0010</a
             >,
             <a
-              href="https://github.com/corekraft/kore/blob/main/docs/decisions/0019-telemetry-pipeline-wiring.md"
+              href="https://github.com/corekraft/kore/blob/main/docs/domains/telemetry/decisions/0019-telemetry-pipeline-wiring.md"
               >ADR 0019</a
             >). The vision makes it automatic for every service and scopes it to
             the organization.
@@ -1804,7 +1804,7 @@
                 Keycloak. Loki and Tempo separate tenants natively, Prometheus
                 is read through a label-enforcing proxy, and Mimir replaces it
                 when a tenant needs its own metric retention (<a
-                  href="https://github.com/corekraft/kore/blob/main/docs/decisions/0050-tenant-telemetry-isolation.md"
+                  href="https://github.com/corekraft/kore/blob/main/docs/domains/telemetry/decisions/0050-tenant-telemetry-isolation.md"
                   >ADR 0050</a
                 >).</span
               >
@@ -1818,7 +1818,7 @@
                 into the tenant's Grafana, with contact points from the
                 Organization resource. Alertmanager serves platform alerts only
                 (<a
-                  href="https://github.com/corekraft/kore/blob/main/docs/decisions/0051-telemetry-retention-and-alerting.md"
+                  href="https://github.com/corekraft/kore/blob/main/docs/domains/telemetry/decisions/0051-telemetry-retention-and-alerting.md"
                   >ADR 0051</a
                 >).</span
               >
@@ -1849,7 +1849,7 @@
             Beside the hot tier, the Collector sends everything through a Kafka
             topic per tenant to Quickwit, which indexes every message and
             attribute in the object store (<a
-              href="https://github.com/corekraft/kore/blob/main/docs/decisions/0053-forensic-telemetry-archive.md"
+              href="https://github.com/corekraft/kore/blob/main/docs/domains/telemetry/decisions/0053-forensic-telemetry-archive.md"
               >ADR 0053</a
             >). Quickwit is licensed under Apache 2.0.
           </p>
@@ -2597,7 +2597,7 @@
                 billing.</span
               ><a
                 class="pill plan"
-                href="https://github.com/corekraft/kore/blob/main/docs/decisions/0052-usage-metering-with-opencost.md"
+                href="https://github.com/corekraft/kore/blob/main/docs/domains/telemetry/decisions/0052-usage-metering-with-opencost.md"
                 >Chosen, proposed · ADR 0052</a
               >
             </div>
@@ -2665,7 +2665,7 @@
                 later.</span
               ><a
                 class="pill plan"
-                href="https://github.com/corekraft/kore/blob/main/docs/decisions/0050-tenant-telemetry-isolation.md"
+                href="https://github.com/corekraft/kore/blob/main/docs/domains/telemetry/decisions/0050-tenant-telemetry-isolation.md"
                 >Chosen, proposed · ADR 0050</a
               >
             </div>
@@ -2679,7 +2679,7 @@
                 for platform alerts only.</span
               ><a
                 class="pill plan"
-                href="https://github.com/corekraft/kore/blob/main/docs/decisions/0051-telemetry-retention-and-alerting.md"
+                href="https://github.com/corekraft/kore/blob/main/docs/domains/telemetry/decisions/0051-telemetry-retention-and-alerting.md"
                 >Chosen, proposed · ADR 0051</a
               >
             </div>
@@ -2693,7 +2693,7 @@
                 batch digests, per-tenant indexes, and audited access.</span
               ><a
                 class="pill plan"
-                href="https://github.com/corekraft/kore/blob/main/docs/decisions/0053-forensic-telemetry-archive.md"
+                href="https://github.com/corekraft/kore/blob/main/docs/domains/telemetry/decisions/0053-forensic-telemetry-archive.md"
                 >Chosen, proposed · ADR 0053</a
               >
             </div>
