@@ -11,6 +11,7 @@ describe("the decision brief event kinds", () => {
     "decision.route-checked",
     "decision.defaulted",
     "decision.overturned",
+    "decision.superseded",
   ])("lists %s as a ledger kind", (kind) => {
     expect(KINDS).toContain(kind);
   });
@@ -277,4 +278,45 @@ describe("the decision.overturned event", () => {
       parseEvent({ ...github, kind: "decision.overturned" }, "input"),
     ).toMatchObject({ ok: false, field: "number" });
   });
+});
+
+describe("the decision.superseded event", () => {
+  it("records the new brief's issue and the earlier decision's issue it supersedes", () => {
+    expect(
+      parseEvent(
+        {
+          ...stamp,
+          kind: "decision.superseded",
+          number: 2777,
+          supersedes: 2189,
+        },
+        "input",
+      ).ok,
+    ).toBe(true);
+  });
+
+  it("is written by the brief post command, never by GitHub's poller", () => {
+    expect(POLLER_KINDS).not.toContain("decision.superseded");
+  });
+
+  it("refuses a supersession with no earlier issue, since the default it reverts is found by it", () => {
+    expect(
+      parseEvent(
+        { ...stamp, kind: "decision.superseded", number: 2777 },
+        "input",
+      ),
+    ).toMatchObject({ ok: false, field: "supersedes" });
+  });
+
+  it.each([0, 1.5, "2189"])(
+    "refuses a supersedes of %s, which is not a positive issue number",
+    (supersedes) => {
+      expect(
+        parseEvent(
+          { ...stamp, kind: "decision.superseded", number: 2777, supersedes },
+          "input",
+        ),
+      ).toMatchObject({ ok: false, field: "supersedes" });
+    },
+  );
 });

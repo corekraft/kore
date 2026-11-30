@@ -1,0 +1,160 @@
+// `decision post brief` ports (ADR 0191, #2251, #2777): the GitHub writes that file a brief and the ledger writes
+// that record it, and the supersession reads and writes a brief that names the decision it replaces. Moved out of
+// decision-post-commands.ts so that file stays within its line budget.
+import {
+  BRIEF_LABEL,
+  DecisionError,
+  type BriefOptions,
+  type BriefPorts,
+} from "../decision/index.js";
+import type { CommandContext } from "../runtime/index.js";
+import type { Opened } from "./ledger-commands.js";
+
+/** The ledger openLedger opens, named through its result so this file needs no import of its own. */
+type Ledger = Extract<Opened, { ledger: unknown }>["ledger"];
+
+/** The issue's number from the URL `gh issue create` prints, such as https://github.com/o/r/issues/12. */
+const ISSUE_URL = /\/issues\/(\d+)\s*$/;
+
+export function briefPorts(
+  context: CommandContext,
+  root: string,
+  ledger: Ledger,
+) {
+  const { deps } = context;
+  const result: BriefPorts = {
+    env: deps.env,
+    ...supersessionPorts(context, root, ledger),
+    async file({ title, body, label }) {
+      // The body goes in on stdin, so a long brief never reaches the argument list.
+      const done = await deps.runner.run(
+        "gh",
+        [
+          "issue",
+          "create",
+          "--title",
+          title,
+          "--label",
+          label,
+          "--body-file",
+          "-",
+        ],
+        { cwd: root, input: body },
+      );
+      if (done.code !== 0) {
+        throw new DecisionError(
+          `gh issue create failed: ${done.stderr.trim()}. Check \`gh auth status\` and that the label ${label} exists, then rerun the same command.`,
+        );
+      }
+      const url = done.stdout.trim();
+      const number = ISSUE_URL.exec(url)?.[1];
+      if (number === undefined) {
+        throw new DecisionError(
+          `gh issue create printed "${url}", not an issue URL, so the new issue's number is unknown. Find the brief on GitHub before filing it again.`,
+        );
+      }
+      return { number: Number(number), url };
+    },
+    async record(event) {
+      const written = await ledger.record({
+        source: "claude",
+        kind: "decision.brief-posted",
+        occurredAt: deps.clock.now().toISOString(),
+        number: event.number,
+        label: event.label,
+        role: event.role,
+        session: event.session,
+        writerModel: event.writerModel,
+      });
+      return written.ok
+        ? { ok: true }
+        : { ok: false, message: written.message };
+    },
+  };
+  return result;
+}
+
+/** The ports a brief's supersession reads and writes: the earlier issue's labels through gh, and decision.superseded. */
+export function supersessionPorts(
+  context: CommandContext,
+  root: string,
+  ledger: Ledger,
+): Pick<BriefPorts, "issueLabels" | "supersede"> {
+  const { deps } = context;
+  return {
+    async issueLabels(number) {
+      const done = await deps.runner.run(
+        "gh",
+        ["issue", "view", String(number), "--json", "labels"],
+        { cwd: root },
+      );
+      if (done.code !== 0) {
+        return {
+          error: `gh issue view #${number} failed: ${done.stderr.trim()}. Check \`gh auth status\` and that issue #${number} exists, then rerun.`,
+        };
+      }
+      const labels = labelsOf(done.stdout);
+      return labels === undefined
+        ? {
+            error: `gh issue view printed no labels for #${number}, so its ${BRIEF_LABEL} label cannot be checked. Check the issue on GitHub, then rerun.`,
+          }
+        : { labels };
+    },
+    async supersede(event) {
+      const written = await ledger.record({
+        source: "claude",
+        kind: "decision.superseded",
+        occurredAt: deps.clock.now().toISOString(),
+        number: event.number,
+        supersedes: event.supersedes,
+      });
+      return written.ok
+        ? { ok: true }
+        : { ok: false, message: written.message };
+    },
+  };
+}
+
+/** The label names of a `gh issue view --json labels` reply, or undefined when it names none. */
+function labelsOf(stdout: string): string[] | undefined {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(stdout);
+  } catch {
+    return undefined;
+  }
+  if (typeof parsed !== "object" || parsed === null || !("labels" in parsed)) {
+    return undefined;
+  }
+  if (!Array.isArray(parsed.labels)) {
+    return undefined;
+  }
+  return parsed.labels.flatMap((label: unknown) =>
+    typeof label === "object" &&
+    label !== null &&
+    "name" in label &&
+    typeof label.name === "string"
+      ? [label.name]
+      : [],
+  );
+}
+
+/**
+ * The earlier decision --supersedes names, as the brief's options. Refused, with the fix, when the value is
+ * not an issue number; absent, it names no decision and the brief supersedes none (#2777).
+ */
+export function supersedesOf(
+  options: CommandContext["options"],
+): { options: BriefOptions } | { error: string } {
+  const raw = options["supersedes"];
+  if (raw === undefined) {
+    return { options: {} };
+  }
+  const text = typeof raw === "string" ? raw.trim() : "";
+  if (!/^[1-9]\d*$/.test(text)) {
+    return {
+      error: `--supersedes "${String(raw)}" is not an issue number: give the earlier decision's number alone, such as --supersedes 2189.`,
+    };
+  }
+  return { options: { supersedes: Number(text) } };
+}

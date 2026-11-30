@@ -65,6 +65,9 @@ beforeEach(() => {
       "decision.overturned": [
         { number: 12, occurredAt: "2026-11-19T10:00:00Z" },
       ],
+      "decision.superseded": [
+        { number: 13, supersedes: 10, occurredAt: "2026-11-21T10:00:00Z" },
+      ],
     }),
   } as never);
   vi.mocked(ghList).mockResolvedValue([
@@ -94,7 +97,7 @@ const SHARE_STUB: DefaultShare = {
 };
 
 describe("readDefaultShare: the inputs the share is computed from", () => {
-  it("passes each defaulted decision's owner reply through overturnEvents, and the closed decisions and overturns to defaultShare", async () => {
+  it("passes each defaulted decision's owner reply through overturnEvents, and the closed decisions, overturns and supersessions to defaultShare", async () => {
     const read = await readDefaultShare(CONTEXT);
 
     expect(read).toEqual({ share: SHARE_STUB });
@@ -110,6 +113,13 @@ describe("readDefaultShare: the inputs the share is computed from", () => {
       OWNER,
       DEFAULT_DECISION,
     );
+  });
+});
+
+describe("readDefaultShare: what defaultShare is handed", () => {
+  it("passes the defaults, the audit would-defaults, the closed decisions, the overturns and the supersessions to defaultShare", async () => {
+    await readDefaultShare(CONTEXT);
+
     expect(defaultShare).toHaveBeenCalledWith({
       defaulted: [{ number: 10, at: new Date("2026-11-17T10:00:00Z") }],
       wouldDefault: [{ number: 11, at: new Date("2026-11-18T10:00:00Z") }],
@@ -121,7 +131,23 @@ describe("readDefaultShare: the inputs the share is computed from", () => {
         { number: 12, at: new Date("2026-11-19T10:00:00Z") },
         { number: 10, at: new Date("2026-11-18T11:00:00Z") },
       ],
+      superseded: [{ number: 10, at: new Date("2026-11-21T10:00:00Z") }],
     } satisfies DefaultShareInput);
+  });
+
+  it("reads a decision.superseded as the earlier decision it replaces, named by its supersedes, not by the new brief", async () => {
+    await readDefaultShare(CONTEXT);
+
+    expect(defaultShare).toHaveBeenCalledWith(
+      expect.objectContaining({
+        superseded: [{ number: 10, at: new Date("2026-11-21T10:00:00Z") }],
+      }),
+    );
+    expect(defaultShare).not.toHaveBeenCalledWith(
+      expect.objectContaining({
+        superseded: [{ number: 13, at: new Date("2026-11-21T10:00:00Z") }],
+      }),
+    );
   });
 
   it("lists only closed shape:decision issues", async () => {
@@ -163,7 +189,7 @@ describe("readDefaultShare: the inputs the share is computed from", () => {
 describe("defaultShareLines: the text of the share", () => {
   it("prints that no default is recorded yet, rather than a share, while no week has one", () => {
     expect(defaultShareLines(SHARE_STUB)).toEqual([
-      "Default share, from decision.defaulted by week of the default (an audit would-default counts apart); reverts are the owner's first reply after a default comment or a decision.overturned, by week of the default:",
+      "Default share, from decision.defaulted by week of the default (an audit would-default counts apart); reverts are the owner's first reply after a default comment, a decision.overturned, or a decision.superseded that names the default's decision, by week of the default:",
       "  no default is recorded yet",
     ]);
   });
@@ -196,7 +222,7 @@ describe("defaultShareLines: the text of the share", () => {
     };
 
     expect(defaultShareLines(share)).toEqual([
-      "Default share, from decision.defaulted by week of the default (an audit would-default counts apart); reverts are the owner's first reply after a default comment or a decision.overturned, by week of the default:",
+      "Default share, from decision.defaulted by week of the default (an audit would-default counts apart); reverts are the owner's first reply after a default comment, a decision.overturned, or a decision.superseded that names the default's decision, by week of the default:",
       "  1 of 3 closed decisions closed by default (33%); reverted 1; audit would-defaults 1",
       "  2026-11-16: 1 of 2 closed by default (50%); reverted 1; audit would-defaults 1",
       "  2026-11-23: 0 of 1 closed by default (0%); reverted 0; audit would-defaults 0",

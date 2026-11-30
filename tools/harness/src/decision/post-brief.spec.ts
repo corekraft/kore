@@ -9,14 +9,15 @@ import {
 import { parseBrief, type DecisionBrief } from "./brief.js";
 import { DecisionError } from "./decision.js";
 import { renderBrief, type Writer } from "./markers.js";
-import { BRIEF_LABEL, postBrief, type BriefPorts } from "./post.js";
+import { BRIEF_LABEL, postBrief, type BriefPorts } from "./post-brief.js";
 
-// postBrief is the unit: the sender reader, the approval check, the brief parser and the marker
-// renderer are mocked, so each test asserts what postBrief does with their results (ADR 0098).
+// postBrief is the unit: every module it imports that has behaviour is mocked, so each test asserts what
+// postBrief does with their results (ADR 0098). Only constants and the DecisionError class are real.
 
 vi.mock("../sender/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../sender/index.js")>()),
   carriesApproval: vi.fn(),
+  formatSender: vi.fn(),
   senderFrom: vi.fn(),
   withoutSender: vi.fn(),
 }));
@@ -27,6 +28,10 @@ vi.mock("./brief.js", async (importOriginal) => ({
 vi.mock("./markers.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./markers.js")>()),
   renderBrief: vi.fn(),
+}));
+vi.mock("./post-supersession.js", () => ({
+  checkSuperseded: vi.fn(),
+  recordSupersession: vi.fn(),
 }));
 
 const ENV = {
@@ -70,8 +75,20 @@ function portsFor(env: Readonly<Record<string, string | undefined>> = ENV) {
   const record = vi.fn<BriefPorts["record"]>(() =>
     Promise.resolve({ ok: true as const }),
   );
-  const ports: BriefPorts = { env, file, record };
-  return { ports, file, record };
+  const issueLabels = vi.fn<BriefPorts["issueLabels"]>(() =>
+    Promise.resolve({ labels: [BRIEF_LABEL] }),
+  );
+  const supersede = vi.fn<BriefPorts["supersede"]>(() =>
+    Promise.resolve({ ok: true as const }),
+  );
+  const ports: BriefPorts = {
+    env,
+    file,
+    record,
+    issueLabels,
+    supersede,
+  };
+  return { ports, file, record, issueLabels, supersede };
 }
 
 beforeEach(() => {

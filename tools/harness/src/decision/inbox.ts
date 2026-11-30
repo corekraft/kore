@@ -20,7 +20,7 @@ import {
   type TwoWayDigest,
 } from "./inbox-digest.js";
 import { inboxItemOf, type OpenDecision } from "./inbox-route.js";
-import { BRIEF_LABEL } from "./post.js";
+import { BRIEF_LABEL } from "./post-brief.js";
 import { writeIssueBlocks } from "./issue-blocks-write.js";
 
 /** The marked block of the owner-items issue the inbox is written into. */

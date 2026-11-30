@@ -15,6 +15,9 @@ const ROUTE_CHECK_KINDS: readonly Kind[] = ["decision.route-checked"];
 /** The kinds a default writes: the audit flag says whether it only would have closed the decision. */
 const DEFAULT_KINDS: readonly Kind[] = ["decision.defaulted"];
 
+/** The kinds a supersession writes: the earlier decision's issue, which the new brief replaces (#2777). */
+const SUPERSEDED_KINDS: readonly Kind[] = ["decision.superseded"];
+
 /** A two-way door takes its default on silence; a one-way door never does (ADR 0191). */
 export const DECISION_DOORS = ["two-way", "one-way"] as const;
 export type DecisionDoor = (typeof DECISION_DOORS)[number];
@@ -88,6 +91,12 @@ const FIELD_RULES = [
     hint: BOOLEAN_HINT,
     kinds: DEFAULT_KINDS,
   },
+  {
+    field: "supersedes",
+    check: (v: unknown) => Number.isSafeInteger(v) && (v as number) >= 1,
+    hint: "must be the earlier decision's issue number, a positive integer",
+    kinds: SUPERSEDED_KINDS,
+  },
 ] as const;
 
 /**
@@ -126,4 +135,6 @@ export interface DecisionBriefOrigin {
   digest: string;
   /** decision.defaulted: true when the default only would have closed the decision (audit mode). */
   wouldDefault: boolean;
+  /** decision.superseded: the earlier decision's issue number, which the new brief supersedes. */
+  supersedes: number;
 }
