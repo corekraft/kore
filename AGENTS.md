@@ -129,8 +129,7 @@ Default vocabulary: `needs-triage`, `needs-info`, `ready-for-agent`,
 
 ### Domain docs
 
-Single-context: `GLOSSARY.md` at the root, ADRs in `docs/decisions/`. See
-`docs/agents/domain.md`.
+Multi-context: read `docs/domains/context-map.md`, then the domain's `CHARTER.md`, `GLOSSARY.md` and `decisions/` (ADR 0193); the root `GLOSSARY.md` is the term index and `docs/decisions/` holds platform-wide ADRs. See `docs/agents/domain.md`.
 
 ## Enforcement
 

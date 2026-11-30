@@ -527,9 +527,9 @@ request brings its shared terms here (#2314). The shared terms today:
   ([glossary](../../GLOSSARY.md#testing)).
 - **Lane:** defined below under [Lane](#lane), since the root glossary's
   product-lane terms use it without defining it.
-- **Delivery loop:** ADR, idea, outcome, safety pattern, two-way door, one-way
-  door, decision brief, default on silence, owner inbox
-  ([glossary](../../GLOSSARY.md#delivery-loop)).
+- **Delivery loop:** ADR and outcome ([glossary](../../GLOSSARY.md#delivery-loop));
+  idea, safety pattern, two-way door, one-way door, decision brief, default on
+  silence and owner inbox, defined below under [Delivery loop](#delivery-loop).
 - **Flags:** feature flag, environment flag, harness flag, flag manifest, proof
   run, retirement ([glossary](../../GLOSSARY.md#flags-and-production)).
 - **Work graph:** shape, needed-to-build edge, needed-to-prove edge, hot-file
@@ -578,9 +578,10 @@ _Avoid_: Downtime, outage window
 
 ### Shared domain terms
 
-Each term below is defined by one domain's glossary, and at least one other
-domain uses it in the same sense. It is defined here once; the glossary of each
-domain named under a term links to this section rather than repeating it.
+Each term below is defined once, here, and at least one domain other than the
+one it comes from uses it in the same sense. The glossary of the domain each
+heading names links to this section rather than repeating the definitions; the
+Delivery loop terms come from the factory glossary.
 
 #### From Operator portal and GitOps
 
@@ -743,6 +744,45 @@ _Avoid_: External domain, custom domain
 **Distroless runtime image**:
 The image an application runs in, holding no shell and no package manager. Images may be built in any stage, but only a distroless one runs.
 _Avoid_: Slim image, minimal image
+
+#### Delivery loop
+
+**Idea**:
+A proposed change, stated with the outcome it is expected to produce. The
+start of the delivery loop.
+_Avoid_: Feature request, task
+
+**Safety pattern**:
+The declared reason a change is safe to land on trunk: no behaviour change,
+feature flagged, dark launched, branch by abstraction, or expand and contract.
+_Avoid_: Merge strategy
+
+**Two-way door**:
+A change or decision that is behind an off flag or changes no behaviour, is
+undone completely by a revert, has no external effect and destroys or
+supersedes nothing. Something other than its author judges it so.
+_Avoid_: Low-risk, safe decision
+
+**One-way door**:
+A change or decision that fails any part of the two-way-door test. It never
+takes a default and waits for the owner.
+_Avoid_: Risky change
+
+**Decision brief**:
+The one-page form in which a decision reaches the owner: question, options,
+evidence, recommendation, reversibility and what was tried to make it
+reversible, what it unblocks, and its default if it is a two-way door.
+_Avoid_: Proposal, RFC
+
+**Default on silence**:
+A two-way-door decision taking its recommended option when the owner has not
+answered by its stated date.
+_Avoid_: Auto-approval, lazy consensus
+
+**Owner inbox**:
+The one place the owner reads decisions waiting for them, sorted by how many
+items each unblocks.
+_Avoid_: Owner queue, needs-the-owner list
 
 ## Terms with two meanings
 

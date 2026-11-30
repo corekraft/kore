@@ -5,14 +5,16 @@ import { ownerCommands } from "./decision-owner-commands.js";
 // summaries (primitives are kept) and their run functions are not the real ones (ADR 0098).
 vi.mock("./decision-answer-commands.js");
 vi.mock("./decision-ask-commands.js");
+vi.mock("./decision-inbox-commands.js");
 vi.mock("./decision-post-commands.js");
 vi.mock("./decision-two-way-digest-commands.js");
 
 describe("the owner-facing decision commands", () => {
-  it("offers answer, ask, post and two-way-digest, and nothing else: decision digest is removed (#1787), post files a brief (#2251), two-way-digest lists the window (#2261), and answer closes a decision on approve or option X (#2256)", () => {
+  it("offers answer, ask, inbox, post and two-way-digest, and nothing else: decision digest is removed (#1787), post files a brief (#2251), two-way-digest lists the window (#2261), answer closes a decision on approve or option X (#2256), and inbox writes the inbox and the digest into #1923 (#2262)", () => {
     expect(Object.keys(ownerCommands).sort()).toEqual([
       "answer",
       "ask",
+      "inbox",
       "post",
       "two-way-digest",
     ]);

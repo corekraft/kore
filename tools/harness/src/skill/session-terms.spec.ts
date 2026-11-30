@@ -20,8 +20,7 @@ const LEDGER_EVENT_NAMES = /`pane\.(finished|stalled)`/g;
 const LINK_TARGET = /\]\([^)]*\)/g;
 
 describe("the session terms in the glossary", () => {
-  // Session terms moved to the factory glossary; Terminal, Report, Group and
-  // the follow-up provenance stayed in the root glossary.
+  // Session terms moved to the factory glossary; only Group stays in the root glossary.
   const glossary = read("docs/domains/factory/GLOSSARY.md");
   const rootGlossary = read("GLOSSARY.md");
 
@@ -73,8 +72,8 @@ describe("the session terms in the glossary", () => {
   });
 
   it("takes follow-up's provenance from hc's tag, not a sender line on every message", () => {
-    expect(rootGlossary).not.toContain("always carrying a sender line");
-    expect(rootGlossary).toContain("hc's tag");
+    expect(glossary).not.toContain("always carrying a sender line");
+    expect(glossary).toContain("hc's tag");
   });
 
   it("says the read of a term changes with its source", () => {

@@ -130,3 +130,12 @@ export {
   PAUSED_DECISION_LABEL,
   type DecisionLabel,
 } from "./answer-labels.js";
+export {
+  DIGEST_BLOCK,
+  INBOX_BLOCK,
+  runDecisionInbox,
+  type DecisionInboxInput,
+  type InboxOutcome,
+  type InboxRun,
+} from "./inbox.js";
+export type { DigestSource } from "./inbox-digest.js";
