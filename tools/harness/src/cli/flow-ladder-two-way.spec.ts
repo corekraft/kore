@@ -46,6 +46,16 @@ const RECORDED_LISTING = ok(JSON.stringify(RECORDED_MERGED));
 /** The recorded commits page, as the commits API prints it. */
 const commitsOf = (entries: readonly unknown[]) => ok(JSON.stringify(entries));
 
+/** The merged listing command, as the owner runs it by hand (the reader's own arguments). */
+const LISTING =
+  "gh pr list --repo corekraft/kore --state merged --limit 5000 --json number,mergedAt,mergeCommit,body";
+/** The commits page 1 command, quoted so a shell takes its `?` and `&` as text. */
+const COMMITS =
+  "gh api --method GET 'repos/corekraft/kore/commits?sha=main&since=2026-11-08T00:00:00Z&per_page=100&page=1'";
+/** The next step every JSON refusal names. */
+const NEXT_STEP =
+  "Run that command by hand to see its output; if gh changed its format, update listOf in tools/harness/src/cli/flow-ladder-two-way.ts, then rerun.";
+
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(parseDeclaration).mockReturnValue(undeclared);
@@ -131,13 +141,23 @@ describe("the merged listing's refusals (#2187)", () => {
     });
   });
 
-  it("refuses a merged listing that is not a JSON list", async () => {
+  it("refuses a merged listing that is not a JSON list, naming the gh command to run by hand", async () => {
     const read = await readTwoWayDoors(
       contextOf(runnerWith(ok('{"message":"not a list"}'))),
     );
 
     expect(read).toEqual({
-      error: expect.stringContaining("did not print a JSON list"),
+      error: `${LISTING} printed JSON that is not a list. ${NEXT_STEP}`,
+    });
+  });
+
+  it("refuses a merged listing that is not JSON at all, naming the gh command to run by hand", async () => {
+    const read = await readTwoWayDoors(
+      contextOf(runnerWith(ok("Warning: a new gh release is out"))),
+    );
+
+    expect(read).toEqual({
+      error: `${LISTING} printed no JSON. ${NEXT_STEP}`,
     });
   });
 });
@@ -200,6 +220,16 @@ describe("main's commits the reverts are read from (#2187)", () => {
 
     expect(read).toEqual({
       error: expect.stringContaining("Raise COMMIT_PAGES"),
+    });
+  });
+
+  it("refuses a commits page that is not JSON, naming the gh command to run by hand", async () => {
+    const read = await readTwoWayDoors(
+      contextOf(runnerWith(ok("[]"), () => ok("<html>rate limited</html>"))),
+    );
+
+    expect(read).toEqual({
+      error: `${COMMITS} printed no JSON. ${NEXT_STEP}`,
     });
   });
 

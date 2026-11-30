@@ -52,22 +52,34 @@ function changeOf(raw: Raw): MergedChange | undefined {
   };
 }
 
-/** A gh answer's JSON list, or the message saying why it is not one. */
-function listOf(stdout: string, what: string): Raw[] | string {
+/** The gh command as a shell line the owner can paste: an argument with a shell character is quoted. */
+function shellLine(args: readonly string[]): string {
+  return ["gh", ...args]
+    .map((arg) => (/^[\w./:,=-]+$/.test(arg) ? arg : `'${arg}'`))
+    .join(" ");
+}
+
+/** What a JSON refusal tells the owner to do: run the command by hand, then fix the reader if gh changed. */
+const NEXT_STEP =
+  "Run that command by hand to see its output; if gh changed its format, update listOf in tools/harness/src/cli/flow-ladder-two-way.ts, then rerun.";
+
+/** A gh answer's JSON list, or the message naming the command that printed it wrong and the next step. */
+function listOf(stdout: string, args: readonly string[]): Raw[] | string {
+  const command = shellLine(args);
   let value: unknown;
   try {
     value = JSON.parse(stdout);
   } catch {
-    return `${what} did not print JSON; the gh version may have changed its output.`;
+    return `${command} printed no JSON. ${NEXT_STEP}`;
   }
   return Array.isArray(value)
     ? value.map(asRecord)
-    : `${what} did not print a JSON list; the gh version may have changed its output.`;
+    : `${command} printed JSON that is not a list. ${NEXT_STEP}`;
 }
 
 /** Every merged pull request in one listing, or the message saying why it could not be read. */
 async function mergedOf(runner: Runner): Promise<MergedChange[] | string> {
-  const found = await runner.run("gh", [
+  const args = [
     "pr",
     "list",
     "--repo",
@@ -78,12 +90,13 @@ async function mergedOf(runner: Runner): Promise<MergedChange[] | string> {
     String(MERGED_LIMIT),
     "--json",
     FIELDS,
-  ]);
+  ];
+  const found = await runner.run("gh", args);
   if (found.code !== 0) {
     const text = `${found.stderr}${found.stdout}`.trim();
     return `gh pr list failed: ${text === "" ? `exit code ${found.code}` : text}. Is gh installed and logged in (gh auth status)?`;
   }
-  const listed = listOf(found.stdout, "gh pr list");
+  const listed = listOf(found.stdout, args);
   if (typeof listed === "string") {
     return listed;
   }
@@ -110,17 +123,18 @@ function commitsIn(entries: Raw[]): MainCommit[] {
 async function commitsOf(runner: Runner): Promise<MainCommit[] | string> {
   const commits: MainCommit[] = [];
   for (let page = 1; page <= COMMIT_PAGES; page++) {
-    const found = await runner.run("gh", [
+    const args = [
       "api",
       "--method",
       "GET",
       `repos/${REPO}/commits?sha=main&since=${REVERTS_FROM}T00:00:00Z&per_page=${COMMIT_PAGE}&page=${page}`,
-    ]);
+    ];
+    const found = await runner.run("gh", args);
     if (found.code !== 0) {
       const text = `${found.stderr}${found.stdout}`.trim();
       return `gh could not read main's commits: ${text === "" ? `exit code ${found.code}` : text}. Check gh auth status, then rerun.`;
     }
-    const listed = listOf(found.stdout, "gh api commits");
+    const listed = listOf(found.stdout, args);
     if (typeof listed === "string") {
       return listed;
     }

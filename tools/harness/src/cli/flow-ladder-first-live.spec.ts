@@ -22,6 +22,9 @@ vi.mock("./flow-ladder-two-way.js", () => ({
   readTwoWayDoors: vi.fn(),
   REVERTS_FROM: "2026-11-08",
 }));
+vi.mock("./flow-ladder-two-way-print.js", () => ({
+  twoWayLines: () => [],
+}));
 
 const ASOF = "2026-12-10T00:00:00.000Z";
 const OPEN: FirstLive = {
