@@ -49,21 +49,22 @@ test("the workflow is read-only and uses no secrets", () => {
   assert.doesNotMatch(text, /secrets\./);
 });
 
-test("the workflow runs every check the commit and stop hooks run, in order", () => {
-  // One-line steps only: the `check` aggregator's `run: |` script is not a check.
-  const runs = [...check().matchAll(/^\s+run: ([^|].*)$/gm)].map((m) => m[1]);
-  const setup = [
-    "npm ci --prefix tools/kore",
-    "npm ci --prefix tools/harness",
-    "mise run harness-build",
-  ];
+const full = () => readFileSync(join(workflows, "full.yml"), "utf8");
+const installSteps = [
+  "npm ci --prefix tools/kore",
+  "npm ci --prefix tools/harness",
+  "mise run harness-build",
+];
+
+test("full.yml runs every full-suite check the commit and stop hooks run, in order", () => {
+  // One-line steps only: the `full` gate's `run: |` script is not a check.
+  const runs = [...full().matchAll(/^\s+run: ([^|].*)$/gm)].map((m) => m[1]);
   assert.deepEqual(runs, [
-    ...setup,
-    ...setup,
+    ...installSteps,
     "mise run test-kore",
-    ...setup,
+    ...installSteps,
     "mise run harness-test",
-    ...setup,
+    ...installSteps,
     "npm --prefix tools/kore run check",
     "mise run test-hooks",
     "mise run harness-check",
@@ -73,8 +74,27 @@ test("the workflow runs every check the commit and stop hooks run, in order", ()
     "mise run validate",
     "mise run validate-tofu",
     "mise run kb-check -- --strict",
-    "mise run scan",
   ]);
+});
+
+test("check.yml runs the scans, and its fast job the unit tests related to the changed files", () => {
+  const text = check();
+  assert.match(
+    text,
+    /^ {10}printf '%s\\n' "\$files" \| xargs -d '\\n' mise run test-related$/m,
+  );
+  const runs = [...text.matchAll(/^\s+run: ([^|].*)$/gm)].map((m) => m[1]);
+  assert.deepEqual(runs, [...installSteps, "mise run scan"]);
+});
+
+test("full.yml is dispatch-only, so a pull request or a push never runs the full suites", () => {
+  assert.match(full(), /^on:\n {2}workflow_dispatch:\n/m);
+  assert.doesNotMatch(full(), /^ {2}(?:push|pull_request|schedule):/m);
+});
+
+test("check needs only fast, and check.yml has no dispatch trigger, so a dispatch never posts a check", () => {
+  assert.match(check(), /^ {4}needs: \[fast\]$/m);
+  assert.doesNotMatch(check(), /workflow_dispatch/);
 });
 
 test("mise installs only the tools the checks need", () => {
@@ -97,7 +117,7 @@ test("mise tasks cannot install tools beyond the ones each job installed", () =>
   const jobs = check()
     .split(/^ {2}(?=[\w-]+:\n)/m)
     .filter((job) => job.includes("jdx/mise-action@"));
-  assert.equal(jobs.length, 5);
+  assert.equal(jobs.length, 2);
   for (const job of jobs) {
     assert.match(
       job,
