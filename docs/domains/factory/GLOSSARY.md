@@ -215,9 +215,8 @@ _Avoid_: Review cycle, iteration
 
 **Failed review round**:
 A review round that found fault: a "Sent back by the judge" comment, or a
-principles-review verdict with one or more violations. It differs from
-**Rework**: a failure the writer fixes without a send is a failed review round
-but not rework.
+principles-review verdict with one or more violations. It differs from **Rework**: a failure the writer fixes without a send is a failed
+review round but not rework.
 _Avoid_: Rejection, failed review
 
 **Review coverage**:
