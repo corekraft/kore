@@ -6,6 +6,9 @@ import { READING_COMMAND } from "./post.js";
 import type { DecisionBrief } from "./brief.js";
 import { researcherBriefOf, researcherNameOf } from "./answer-researcher.js";
 
+/** How an option is named by its letter or its label, for a reply, a reading and a message (#2846). */
+export { optionNameOf, optionNamed } from "./option-name.js";
+
 /** One comment on the decision's issue, as the reading rules read it: its body and its time as GitHub holds it. */
 export interface TimedComment {
   readonly body: string;

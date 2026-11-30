@@ -1,3 +1,4 @@
+import { optionLetterOf } from "./option-name.js";
 import type { DoorTests } from "./markers.js";
 
 /**
@@ -161,6 +162,19 @@ function listOf(text: string, what: string): Outcome<string[]> {
     : { value: lines };
 }
 
+/**
+ * The options of an Options section (#2846): the lines that open with their letter, so a sentence written after
+ * the options is no option. A list with no lettered line reads each line as an option, as it always has.
+ */
+function optionsOf(text: string): Outcome<string[]> {
+  const listed = listOf(text, "option");
+  if ("reason" in listed) {
+    return listed;
+  }
+  const lettered = listed.value.filter((line) => optionLetterOf(line));
+  return { value: lettered.length > 0 ? lettered : listed.value };
+}
+
 function categoryOf(text: string): Outcome<BriefCategory> {
   const match = CATEGORIES.find(([prefix]) => text.startsWith(prefix));
   return match === undefined
@@ -305,10 +319,7 @@ export function parseBrief(
 
   const question = take("question", text("question"));
   const category = take("category", mapOutcome(text("category"), categoryOf));
-  const options = take(
-    "options",
-    mapOutcome(text("options"), (value) => listOf(value, "option")),
-  );
+  const options = take("options", mapOutcome(text("options"), optionsOf));
   const evidence = take(
     "evidence",
     mapOutcome(text("evidence"), (value) => listOf(value, "evidence link")),
