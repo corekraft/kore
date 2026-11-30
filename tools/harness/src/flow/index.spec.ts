@@ -31,6 +31,7 @@ describe("flow barrel", () => {
         "capabilityRung",
         "constraintOf",
         "constraintWindowOf",
+        "defaultShare",
         "flowLimitsOf",
         "flowMetricNames",
         "hookCpu",
