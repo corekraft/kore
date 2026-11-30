@@ -115,6 +115,7 @@
       "decision-two-way-check": true,
       "decision-ask-outside-product": false,
       "decision-default-on-silence": false,
+      "decision-research-first": false,
       "decision-advisor": true
     },
   "imageInventory": "audit",

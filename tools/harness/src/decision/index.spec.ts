@@ -14,6 +14,7 @@ import * as defaultRule from "./default-rule.js";
 import * as defaultFlag from "./default-flag.js";
 import * as defaultRun from "./default.js";
 import * as twoWayFlag from "./two-way-flag.js";
+import * as researchFirstFlag from "./research-first-flag.js";
 import * as twoWayRoute from "./two-way-route.js";
 import * as verdictRouteRecord from "./verdict-route-record.js";
 import * as answer from "./answer.js";
@@ -52,6 +53,7 @@ vi.mock("./owner-queue.js");
 vi.mock("./post.js");
 vi.mock("./two-way-check.js");
 vi.mock("./two-way-digest-render.js");
+vi.mock("./research-first-flag.js");
 vi.mock("./two-way-flag.js");
 vi.mock("./two-way-route.js");
 vi.mock("./verdict-route-record.js");
@@ -93,6 +95,7 @@ describe("the decision barrel", () => {
       "decideDefault",
       "decisionDefaultOn",
       "decisionFlagOn",
+      "decisionResearchFirstOn",
       "decisionRoute",
       "decisionTwoWayCheckOn",
       "defaultDecisions",
@@ -146,6 +149,9 @@ describe("the decision barrel's re-exports", () => {
     expect(barrel.decideDefault).toBe(defaultRule.decideDefault);
     expect(barrel.decisionRoute).toBe(twoWayRoute.decisionRoute);
     expect(barrel.decisionTwoWayCheckOn).toBe(twoWayFlag.decisionTwoWayCheckOn);
+    expect(barrel.decisionResearchFirstOn).toBe(
+      researchFirstFlag.decisionResearchFirstOn,
+    );
     expect(barrel.decisionDefaultOn).toBe(defaultFlag.decisionDefaultOn);
     expect(barrel.defaultDecisions).toBe(defaultRun.defaultDecisions);
     expect(barrel.recordVerdictRoute).toBe(
