@@ -24,13 +24,13 @@ this domain uses each in that sense, never its own:
   map's [Shared domain terms](../context-map.md#from-names-and-certificates),
   and the _platform domain_ listed under _Domain_ in the context map's
   [Terms with two meanings](../context-map.md#terms-with-two-meanings);
-- the _internal zone_, defined in the root
-  [glossary](../../../GLOSSARY.md#ingress) until #2573 decides its word and its
-  move.
+- the _internal zone_, listed in the context map's
+  [Shared terms](../context-map.md#shared-terms) until #2573 decides its word and
+  its move.
 
-Both domains use the internal zone with one meaning, so it belongs in the
-context map's [Shared terms](../context-map.md#shared-terms). That move is a
-follow-up for the context map's owner. The terms below were split out of the
+Both domains use the internal zone with one meaning, so its definition is the
+context map's shared [Internal zone](../context-map.md#from-name-serving) entry,
+not one of this domain's. The terms below were split out of the
 root glossary by #2429 and keep its meaning.
 
 **Platform Gateway**:

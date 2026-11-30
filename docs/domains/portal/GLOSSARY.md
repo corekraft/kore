@@ -70,7 +70,7 @@ _Avoid_: Deploy, apply
 The one-time move of a configuration release from Helm to Argo CD, behind
 `platform-argocd-delivery`. The amendment to ADR 0043 describes it and is not yet
 accepted (see the charter's open questions). This is a different thing from the
-root glossary's **Handover**, which passes a case between sessions.
+Factory delivery loop's **Handover**, which passes a case between sessions.
 _Avoid_: Migration, cutover, takeover
 
 **Argo CD view**:
