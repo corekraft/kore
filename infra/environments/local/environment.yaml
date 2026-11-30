@@ -112,8 +112,8 @@
       "app-sizing": false,
       "workload-defaults-admission": false,
       "pvc-ownership-admission": false,
-      "factory-roles": false,
-      "decision-two-way-check": false,
+      "factory-roles": true,
+      "decision-two-way-check": true,
       "decision-advisor": true
     },
   "imageInventory": "audit",
