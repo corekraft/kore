@@ -1,8 +1,97 @@
 ---
 status: active
-summary: The Factory delivery loop starts the delivery roles as agent sessions, has the writers work under a sandbox and a token of their own, merges a pull request only on the judge's principles verdict, and records each idea and its outcome as markdown. It claims its charter folder and no code, because the context map gives it no Code line.
+summary: The Factory delivery loop starts the delivery roles as agent sessions, has the writers work under a sandbox and a token of their own, merges a pull request only on the judge's principles verdict, and records each idea and its outcome as markdown. It claims its charter folder, the harness source its globs leave to it, the role, hook and skill definitions, and the idea records.
 last-verified: 2026-11-30
-owns: ["docs/domains/factory/**"]
+owns:
+  [
+    "docs/domains/factory/**",
+    ".claude/agents/**",
+    ".claude/factory/**",
+    ".claude/hooks/**",
+    "skills/**",
+    "docs/ideas/**",
+    "tools/harness/src/main*",
+    "tools/harness/src/mock-reset*",
+    "tools/harness/src/adr/**",
+    "tools/harness/src/approve/**",
+    "tools/harness/src/capability/**",
+    "tools/harness/src/decision/**",
+    "tools/harness/src/evaluate/**",
+    "tools/harness/src/evidence/**",
+    "tools/harness/src/flow/**",
+    "tools/harness/src/guardrail/**",
+    "tools/harness/src/help/**",
+    "tools/harness/src/hook/**",
+    "tools/harness/src/idea/**",
+    "tools/harness/src/kb/**",
+    "tools/harness/src/lanes/**",
+    "tools/harness/src/orchestrator/**",
+    "tools/harness/src/outcome/**",
+    "tools/harness/src/plan/**",
+    "tools/harness/src/products/**",
+    "tools/harness/src/queue/**",
+    "tools/harness/src/retro/**",
+    "tools/harness/src/revert/**",
+    "tools/harness/src/ruleset/**",
+    "tools/harness/src/runtime/**",
+    "tools/harness/src/sender/**",
+    "tools/harness/src/session/**",
+    "tools/harness/src/skill/**",
+    "tools/harness/src/terminal/**",
+    "tools/harness/src/testing/[!f]*",
+    "tools/harness/src/testing/filesystem*",
+    "tools/harness/src/testing/flow*",
+    "tools/harness/src/cli/[!fp]*",
+    "tools/harness/src/cli/flow*",
+    "tools/harness/src/cli/plan*",
+    "tools/harness/src/cli/poll*",
+    "tools/harness/src/cli/posting*",
+    "tools/harness/src/cli/pr-*",
+    "tools/harness/src/cli/products*",
+    "tools/harness/src/judge/author-check*",
+    "tools/harness/src/judge/cast-audit*",
+    "tools/harness/src/judge/checklist*",
+    "tools/harness/src/judge/checks*",
+    "tools/harness/src/judge/closing-audit*",
+    "tools/harness/src/judge/code-lines*",
+    "tools/harness/src/judge/declaration*",
+    "tools/harness/src/judge/diff*",
+    "tools/harness/src/judge/errors*",
+    "tools/harness/src/judge/expand-*",
+    "tools/harness/src/judge/file-length*",
+    "tools/harness/src/judge/freshness*",
+    "tools/harness/src/judge/guardrail-changes*",
+    "tools/harness/src/judge/hints*",
+    "tools/harness/src/judge/index*",
+    "tools/harness/src/judge/manifest-source*",
+    "tools/harness/src/judge/parse-*",
+    "tools/harness/src/judge/pr-body*",
+    "tools/harness/src/judge/precheck-audit*",
+    "tools/harness/src/judge/precheck-summary*",
+    "tools/harness/src/judge/precheck-support*",
+    "tools/harness/src/judge/precheck.*",
+    "tools/harness/src/judge/reviewers*",
+    "tools/harness/src/judge/review-*",
+    "tools/harness/src/judge/send-back*",
+    "tools/harness/src/judge/tooling*",
+    "tools/harness/src/judge/verdict*",
+    "tools/harness/src/ledger/background*",
+    "tools/harness/src/ledger/decision-reply*",
+    "tools/harness/src/ledger/github-*",
+    "tools/harness/src/ledger/idea-state*",
+    "tools/harness/src/ledger/index*",
+    "tools/harness/src/ledger/ledger*",
+    "tools/harness/src/ledger/open-question*",
+    "tools/harness/src/ledger/poll-*",
+    "tools/harness/src/ledger/schema.*",
+    "tools/harness/src/ledger/schema-[!r]*",
+    "tools/harness/src/ledger/schema-ready*",
+    "tools/harness/src/ledger/schema-result*",
+    "tools/harness/src/ledger/schema-retro-filing*",
+    "tools/harness/src/ledger/schema-review*",
+    "tools/harness/src/ledger/schema-revert*",
+    "tools/harness/src/ledger/terminal-*",
+  ]
 ---
 
 # Factory delivery loop
@@ -12,7 +101,9 @@ merged pull request through agent sessions. It starts the delivery roles from
 their definitions, gives each writer a sandbox and a token of its own, has an
 advisor decide what no rule decides, merges only on the judge's principles
 verdict, and records each idea and its outcome. It also keeps the harness that
-runs all of this: built from source, never committed.
+runs all of this: its source under `tools/harness/src/` (the parts its `owns:`
+leaves to it), the role, hook and skill definitions, and the idea records. The
+harness is built from source, never committed.
 
 Read [`AGENTS.md`](../../../AGENTS.md), then the [context map](../context-map.md),
 then this charter, then this domain's [glossary](GLOSSARY.md) and
@@ -160,8 +251,8 @@ questions).
   stage ledger runs on kore-agents as this domain's
   ([Data protection](../data-protection/CHARTER.md), #1664).
 - **Kore CLI** owns the `kore` command table and its output. The harness is a
-  separate tool, and which of its files this domain claims is open (see open
-  questions).
+  separate tool; this domain claims its source except the paths the charters
+  above name (see Owned code).
 
 ## Invariants
 
@@ -205,14 +296,40 @@ questions).
 
 ## Owned code
 
-The context map gives this domain no Code line. Its Code lines name only the
-dormant domains' code, so this charter claims no code. Its `owns:` is its own
-charter folder, `docs/domains/factory/**`, which no other charter claims, so the
-ownership check finds no overlap.
+The context map's Code lines are a starting point, not the claim: the `owns:`
+globs above are the claim ([context map](../context-map.md#dormant-domains)).
+This domain claims:
 
-Every harness, hook, role and skill path that this domain's ADRs and the other
-charters name as its is unclaimed. The open questions list them. A claim begins
-once the map gives the domain a Code line.
+- its charter folder, `docs/domains/factory/**`;
+- the role, hook and skill definitions: `.claude/agents/**`,
+  `.claude/factory/**` (now only the lab expectations and its README),
+  `.claude/hooks/**` and `skills/**`;
+- the idea records, `docs/ideas/**`
+  ([ADR 0079](../../decisions/0079-idea-and-outcome-records.md#decision));
+- the harness source, `tools/harness/src/**`, except the paths the three
+  charters below claim.
+
+The matcher has no exclusion syntax, so the harness source is claimed by a
+narrower glob for each family, and the globs leave out what another charter
+claims:
+
+- [Evidence and activation](../evidence-activation/CHARTER.md) claims
+  `src/flag/**`, `src/proof/**`, `src/cli/flag-*`, `src/cli/proof-*` and
+  `src/testing/flag-support.ts`.
+- [Name serving](../name-serving/CHARTER.md) claims
+  `src/judge/hostname-claims*` and `src/judge/precheck-hostnames.spec.ts`.
+- [Platform releases](../platform-releases/CHARTER.md) claims `src/rollout/**`,
+  `src/cli/platform-*` and `src/ledger/schema-rollout*`.
+
+The ownership check (#2279) reports the split of `src/judge/`, `src/cli/`,
+`src/ledger/` and `src/testing/` between these charters as a code-domain
+warning, not a failure. The rest of `tools/harness/`, outside `src/`, is
+claimed by no charter, except the few integration specs and the wizard that
+[Name serving](../name-serving/CHARTER.md),
+[Names and certificates](../names-certificates/CHARTER.md) and
+[Evidence and activation](../evidence-activation/CHARTER.md) claim (see open
+questions). This domain has no contract tests folder yet, so it claims none
+under `tools/*/integration/contracts/`.
 
 ## Capability requests
 
@@ -277,47 +394,36 @@ It also leans on [ADR 0193](../../decisions/0193-each-domain-keeps-its-own-chart
 
 For #2573 unless a question says otherwise.
 
-1. **The map has no Code line for this domain.** The context map's Code lines
-   cover only the dormant domains. So this charter claims no code, and the
-   candidate paths below stay unclaimed until the owner or #2573 gives the
-   domain a Code line. The candidates: `tools/harness/src/outcome/**` and
-   `tools/harness/src/cli/outcome-*`, which
-   [Evidence and activation](../evidence-activation/CHARTER.md) names as this
-   domain's but does not claim; `tools/harness/src/judge/**`, excluding
-   Name serving's `hostname-claims*` and its spec; `tools/harness/src/hook/`
-   (the guards, including `guard-secrets*`); `tools/harness/src/terminal/`
-   (ADR 0178); `session spawn`, the host load, pressure and lease modules, and
-   the stage-ledger copy step, each as the charter that names it puts them;
-   `.claude/agents/**`, `.claude/factory/**` (now only the lab expectations)
-   and `.claude/hooks/**`; and `skills/**`. Platform releases already claims `tools/harness/src/rollout/**`
-   and `tools/harness/src/ledger/schema-rollout*`, so a ledger glob must leave
-   those out.
-2. **Guard items against the containment rule.** ADR 0091 says containment comes
+1. **Guard items against the containment rule.** ADR 0091 says containment comes
    from identities and a sandbox, not role guards. Items #2100, #2101 and #2105
    ask for role guards, and #2019 (closed) was titled "with their own guards".
    Whether those items fit the rule is undecided here. Any refusal of them goes
    to the batched owner brief #2306, not into this charter.
-3. **A writer budget.** Item #1988 asks for a 100K cumulative token budget for
+2. **A writer budget.** Item #1988 asks for a 100K cumulative token budget for
    writers. ADR 0095 covers the writer's token, not a budget, so no accepted ADR
    decides a limit. This needs a decision before the domain offers it.
-4. **Goal check is missing from the map's row.** #2023 is goal check
+3. **Goal check is missing from the map's row.** #2023 is goal check
    ([ADR 0189](../../decisions/0189-goal-check-decides-an-idea-s-outcome-from-observed-evidence.md#decision)).
    [Evidence and activation](../evidence-activation/CHARTER.md) says it is this
    domain's and labelled `product-factory`, but the products table lists it in
    Evidence and activation's row, and this domain's row does not list it.
-5. **Unowned files.** `docs/ideas/**` holds the idea records
-   (ADR 0079), and `docs/agents/**` holds the lanes notes. Neither is in any
-   charter's `owns:`. The PR secret-scan and declaration workflows under
-   `.github/workflows/` are not named in any charter either.
-6. **Homonyms.** "Judge" is an identity (`kore-judge`), an app (ADR 0122) and a
+4. **Unowned files.** `docs/agents/**` holds the lanes notes, and no charter's
+   `owns:` names it. The PR secret-scan and declaration workflows under
+   `.github/workflows/` are not named in any charter either. Nor is the harness
+   outside `tools/harness/src/` (its package files, tests, scripts, wizards and
+   integration specs), except the few paths
+   [Names and certificates](../names-certificates/CHARTER.md) and
+   [Evidence and activation](../evidence-activation/CHARTER.md) claim. Its lock
+   file is the platform owner's ([context map](../context-map.md)).
+5. **Homonyms.** "Judge" is an identity (`kore-judge`), an app (ADR 0122) and a
    role, and `tools/harness/src/judge/` is the precheck. "Guard" is a hook that
    enforces an AGENTS.md rule and a role guard that ADR 0091 does not count as
    containment. "Session" is an hc session and `session spawn`. "Ledger" is the
    stage ledger here and the rollout schema ledger in Platform releases. "Lane" is
    ADR 0190's product lane, which is platform-homed. "Candidate" and "outcome" are
    already on the context map's list of terms with two meanings.
-7. **For #2306, not decided here.** A refusal of role guards, if the owner wants
+6. **For #2306, not decided here.** A refusal of role guards, if the owner wants
    one, drops #2100, #2101 and #2105, so it goes to the batched brief, not into a
-   refusal in this charter (question 2).
+   refusal in this charter (question 1).
 
 Challenger sign-off: pending.

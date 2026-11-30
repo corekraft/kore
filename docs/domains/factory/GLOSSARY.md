@@ -172,7 +172,7 @@ pair, and each domain keeps its own sense.
 
 These five words also have homonyms the map does not list, so they are not
 defined here. They stay open for [#2573](https://github.com/corekraft/kore/issues/2573)
-(the charter's open question 6):
+(the charter's open question 5):
 
 - **Judge**: an identity (`kore-judge`), an app (ADR 0122), a role, and the
   precheck's package.

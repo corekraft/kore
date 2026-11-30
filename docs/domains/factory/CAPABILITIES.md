@@ -328,10 +328,10 @@ it, so the status command would refuse it.
 
 - **Writer token budget.** Item #1988 asks for a 100K cumulative token budget
   for writers. ADR 0095 covers the writer's token, not a limit
-  ([charter](CHARTER.md), question 3).
+  ([charter](CHARTER.md), question 2).
 - **Role guards.** Items #2100, #2101 and #2105 ask for role guards. ADR 0091
   says containment comes from identities and a sandbox, not role guards, so
-  whether they fit is open ([charter](CHARTER.md), question 2).
+  whether they fit is open ([charter](CHARTER.md), question 1).
 - **Developer tooling for golden-path load helpers.** ADR 0130, which would make
   the judge precheck count them as developer tooling, is `proposed`, so it is
   not decided here.
