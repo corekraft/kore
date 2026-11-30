@@ -41,7 +41,7 @@ beforeEach(() => {
   vi.mocked(ghList).mockResolvedValue([]);
   vi.mocked(ghPagesUpTo).mockResolvedValue({ entries: [] });
   vi.mocked(revertedChanges).mockReturnValue([]);
-  vi.mocked(twoWayDigestItems).mockReturnValue([]);
+  vi.mocked(twoWayDigestItems).mockResolvedValue([]);
   vi.mocked(renderTwoWayDigest).mockReturnValue(DIGEST);
   vi.mocked(openLedger).mockResolvedValue({ ledger: ledgerWith([]).ledger });
   vi.mocked(readFalls).mockResolvedValue([]);
@@ -85,6 +85,29 @@ describe("decision two-way-digest: the falls of the ladder", () => {
     const message =
       "gh returned an unreadable answer for issue 2264; rerun the command.";
     vi.mocked(readFalls).mockResolvedValue(message);
+    const { ctx, deps } = context();
+
+    expect(await run()?.run(ctx)).toBe(1);
+    expect(deps.stderr).toHaveBeenCalledWith(`${message}\n`);
+    expect(deps.stdout).not.toHaveBeenCalled();
+    expect(renderTwoWayDigest).not.toHaveBeenCalled();
+  });
+});
+
+describe("decision two-way-digest: the evidence links", () => {
+  it("hands the gatherer the command's runner and repository, so each unasked merge's status is read through it", async () => {
+    const { ctx, deps } = context();
+
+    await run()?.run(ctx);
+
+    const handed = vi.mocked(twoWayDigestItems).mock.calls[0]?.[0];
+    expect(handed?.runner).toBe(deps.runner);
+    expect(handed?.repo).toBe(REPO);
+  });
+
+  it("refuses with the gatherer's message and exit 1, and prints no digest, when a status read is refused", async () => {
+    const message = `gh api could not read the kore/evidence status on ${"c".repeat(12)} for PR #2362: HTTP 404: Not Found. Check gh auth status, then rerun harness decision two-way-digest --since ${SINCE}.`;
+    vi.mocked(twoWayDigestItems).mockResolvedValue(message);
     const { ctx, deps } = context();
 
     expect(await run()?.run(ctx)).toBe(1);

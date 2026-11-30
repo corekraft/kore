@@ -152,6 +152,7 @@ export function ghPull(
     labels: [{ name: "product-harness" }],
     mergedAt: "2026-11-25T10:00:00Z",
     mergeCommit: { oid: String(number).padStart(40, "a") },
+    headRefOid: String(number).padStart(40, "c"),
     reviews: [],
     comments: [],
     ...overrides,
