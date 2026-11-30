@@ -5,11 +5,7 @@ it. This glossary names the concepts both share.
 
 ## Delivery loop
 
-**ADR**:
-An architecture decision record in `docs/decisions`: one numbered Markdown file
-holding a decision, the context behind it and its consequences, listed in
-`docs/index.md`.
-_Avoid_: Design doc, decision log
+- [ADR](docs/domains/context-map.md#delivery-loop): shared (context map)
 
 - [Idea](docs/domains/context-map.md#delivery-loop): shared (context map)
 
@@ -38,49 +34,14 @@ _Avoid_: Done, shipped
 
 ## Product lanes
 
-**Capability**:
-One thing the platform offers, said in user terms, such as "an operator
-restores a database into a scratch copy". It climbs from decided to contract,
-built behind a flag, proven and live.
-_Avoid_: Feature, story
-
-**Domain**:
-A set of capabilities that share vocabulary, invariants and data, and change
-together. It is found by grouping capabilities, never by folder, and it owns
-the code it declares.
-_Avoid_: Code domain, area, topic lane
-
-**Dormant domain**:
-A domain with no open work. It has a charter, capabilities, a glossary and
-ADRs, but no lane until work arrives.
-_Avoid_: Inactive domain, legacy area
-
-**Domain product**:
-The lane that builds one domain. It is the domain, with its own backlog,
-researcher, challenger, judge and workers.
-_Avoid_: Topic lane, team
-
-**Cross-domain product**:
-A lane that owns a result needing several domains. It owns only the
-integration: the end-to-end contract, the glue, the end-to-end live proof and
-the activation. It asks domains for capabilities and never changes their code.
-_Avoid_: Epic, integration team
-
-**Charter**:
-A domain's statement of what it offers and refuses, its invariants and the
-code it owns.
-_Avoid_: Mission, README
-
-**Context map**:
-The list of domains and cross-domain products, how they depend on each other,
-the terms they share and the terms that mean different things in different
-domains.
-_Avoid_: Domain map, architecture diagram
-
-**Platform-wide ADR**:
-An ADR that sets a rule for how the whole repository or factory works, or binds
-many domains. It stays at the root; every other ADR lives with its domain.
-_Avoid_: Global ADR, shared ADR
+- [Capability](docs/domains/context-map.md#product-lanes): shared (context map)
+- [Domain](docs/domains/context-map.md#product-lanes): shared (context map)
+- [Dormant domain](docs/domains/context-map.md#product-lanes): shared (context map)
+- [Domain product](docs/domains/context-map.md#product-lanes): shared (context map)
+- [Cross-domain product](docs/domains/context-map.md#product-lanes): shared (context map)
+- [Charter](docs/domains/context-map.md#product-lanes): shared (context map)
+- [Context map](docs/domains/context-map.md#product-lanes): shared (context map)
+- [Platform-wide ADR](docs/domains/context-map.md#product-lanes): shared (context map)
 
 ## Agent roles
 
@@ -155,35 +116,11 @@ _Avoid_: Level, size
 
 ## Testing
 
-**Unit**:
-One class, or one function treated as a class with a single method. It is the
-thing a unit test exercises.
-_Avoid_: Module, component
-
-**Unit test**:
-A test of one unit alone. Everything the unit depends on that has behaviour is
-replaced with a mock, including pure helpers and other units in its own
-domain. Only types, error classes and constants are real. Unit tests gate
-every commit.
-_Avoid_: Fast test, spec
-
-**Integration test**:
-A test that real units from built domains work together. It may run local
-processes and use files, but never a cluster or the network. It may replace a
-domain's own cluster-facing modules with scripted replies. Integration tests
-never gate a commit. They gate a merge only for a change to the commit
-hooks, and a failing one stops a release.
-_Avoid_: Script test, wiring test, bundle test
-
-**Live test**:
-A test that creates, changes or destroys a cluster. It runs only when asked.
-_Avoid_: Integration test, live spec, e2e test
-
-**Code domain**:
-A group of units with one area of responsibility inside one tool. Units in
-other code domains reach it only through its public surface. It sits inside
-one domain's owned code. Older ADRs and plans call it a domain.
-_Avoid_: Domain (that is the capability grouping), package, layer
+- [Unit](docs/domains/context-map.md#testing): shared (context map)
+- [Unit test](docs/domains/context-map.md#testing): shared (context map)
+- [Integration test](docs/domains/context-map.md#testing): shared (context map)
+- [Live test](docs/domains/context-map.md#testing): shared (context map)
+- [Code domain](docs/domains/context-map.md#testing): shared (context map)
 
 ## Flags and production
 
@@ -237,36 +174,11 @@ _Avoid_: Release candidate, build, artifact, release (alone)
 
 ## Work graph
 
-**Shape**:
-The one kind of step a ticket is in a capability's chain: decision, contract,
-implementation, live proof or activation, or developer tooling outside any
-chain.
-_Avoid_: Ticket type, category
-
-**Needed-to-build edge**:
-A blocked-by link without which the blocked ticket cannot be written. Any edge
-into a ticket that is not a live proof or an activation.
-_Avoid_: Hard dependency
-
-**Needed-to-prove edge**:
-A blocked-by link that only a proof needs: an edge into a live-proof or
-activation ticket. The build it belongs to proceeds against a stub.
-_Avoid_: Soft dependency
-
-**Hot-file edge**:
-A blocked-by link that exists only because two tickets change the same file,
-so they never run at once.
-_Avoid_: Merge conflict, lock
-
-**Contract test**:
-A test of the boundary between two products, written and owned by the
-product that asks for a capability and passed by the product that provides
-it before the request closes.
-_Avoid_: Integration test, acceptance test
-
-**Merge queue**:
-The single ordered line in which approved pull requests land, one at a time,
-each brought up to date with main and re-proven before it merges.
-_Avoid_: Auto-merge, merge train
+- [Shape](docs/domains/context-map.md#work-graph): shared (context map)
+- [Needed-to-build edge](docs/domains/context-map.md#work-graph): shared (context map)
+- [Needed-to-prove edge](docs/domains/context-map.md#work-graph): shared (context map)
+- [Hot-file edge](docs/domains/context-map.md#work-graph): shared (context map)
+- [Contract test](docs/domains/context-map.md#work-graph): shared (context map)
+- [Merge queue](docs/domains/context-map.md#work-graph): shared (context map)
 
 - [Resume state](docs/domains/factory/GLOSSARY.md#work-graph): Factory delivery loop
