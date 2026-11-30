@@ -279,8 +279,8 @@ only when the platform generation is ready.
   owns the hostname constraint (#1642). Policy owns the engine, the
   audit-first promotion procedure, the shared workload defaults and the gate.
 - Next to the 16, on evidence: Evidence and activation owns clearances and
-  what a verification outcome proves; outcomes are Factory delivery loop's
-  (ADR 0079), including the evidence a promotion reads. Policy owns only the
+  what a verification outcome proves, including the evidence a promotion reads;
+  outcomes are Factory delivery loop's (ADR 0079). Policy owns only the
   constraint promotion procedure (ADRs 0059, 0072), which consumes that
   evidence. The readiness manifest that decides when the gate opens is the
   catalog engine's.
