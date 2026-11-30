@@ -17,7 +17,10 @@ function parseComment(line: string): ResumeComment | undefined {
   if (typeof value !== "object" || value === null) {
     return undefined;
   }
-  const { id, body } = value as { id?: unknown; body?: unknown };
+  if (!("id" in value) || !("body" in value)) {
+    return undefined;
+  }
+  const { id, body } = value;
   return typeof id === "number" && typeof body === "string"
     ? { id, body }
     : undefined;
@@ -42,7 +45,7 @@ function commentsOf(stdout: string, number: string): ResumeComment[] {
 
 /** The gh-backed ports on one issue, each call run in the checkout and naming the issue's repository. */
 export function resumePortsOf(
-  deps: CliDeps,
+  deps: Pick<CliDeps, "runner" | "env">,
   root: string,
   issue: { number: string; repo: string },
 ): ResumePorts {

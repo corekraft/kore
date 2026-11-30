@@ -35,7 +35,14 @@ const MAIN = "1".repeat(40);
 const MOVED = "2".repeat(40);
 const URL_POSTED =
   "https://github.com/corekraft/kore/issues/2231#issuecomment-5";
-const PORTS = {} as ResumePorts;
+/** The gh ports the command hands to the plan; the plan's functions are mocked, so each port is a stub that is never called. */
+const PORTS: ResumePorts = {
+  env: {},
+  comments: vi.fn(),
+  main: vi.fn(),
+  post: vi.fn(),
+  update: vi.fn(),
+};
 
 /** A command run with the given operand and flags, its stdin, and its output captured. */
 function runWith(

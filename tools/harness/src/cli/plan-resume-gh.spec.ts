@@ -3,7 +3,7 @@
 // calls name the issue's repository, never the current one, and each is run in the checkout.
 
 import { describe, expect, it, vi } from "vitest";
-import { CommandError, type CliDeps } from "../runtime/index.js";
+import { CommandError } from "../runtime/index.js";
 import { resumePortsOf } from "./plan-resume-gh.js";
 
 const ROOT = "/repo";
@@ -27,7 +27,7 @@ function depsWith(reply: Reply = OK) {
   const run = vi.fn((_command: string, _args: readonly string[]) =>
     Promise.resolve(reply),
   );
-  const deps = { runner: { run }, env: {} } as unknown as CliDeps;
+  const deps = { runner: { run }, env: {} };
   return { deps, run };
 }
 
