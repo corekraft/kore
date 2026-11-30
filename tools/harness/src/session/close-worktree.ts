@@ -7,7 +7,7 @@ export type Removal =
   { removed: true; message: string } | { removed: false; reason: string };
 
 /** A refusal: what stopped the removal, and what the person does next. */
-interface Stop {
+export interface Stop {
   cause: string;
   fix: string;
 }
@@ -101,12 +101,45 @@ async function dirtyStop(
 }
 
 /**
- * Removes a session's worktree and deletes its branch, only when a merged PR
- * has the branch as its head at the worktree's HEAD and the worktree is clean.
- * The worktree goes without force; the branch is force-deleted only after
- * those checks, because squash merges make the safe delete refuse every merged
- * branch. A refusal names its cause and the fix, and ends by naming `rerun`,
- * the command that retries it.
+ * Whether the worktree may be removed: `"mergeable"` when a merged PR has its
+ * branch as the head at the worktree's HEAD and the worktree is clean, else the
+ * refusal that says why. It only reads; it removes nothing.
+ */
+export async function checkMergedWorktree(
+  runner: Runner,
+  worktree: Worktree,
+  cwd: string,
+): Promise<Stop | "mergeable"> {
+  const { path, branch } = worktree;
+  const merged = await mergedHeads(runner, branch, cwd);
+  if (!("heads" in merged)) {
+    return merged;
+  }
+  if (merged.heads.length === 0) {
+    return {
+      cause: `branch ${branch} is unmerged: no merged PR has it as its head.`,
+      fix: "Merge its PR.",
+    };
+  }
+  const head = await worktreeHead(runner, path);
+  if (!("sha" in head)) {
+    return head;
+  }
+  if (!merged.heads.includes(head.sha)) {
+    return {
+      cause: `worktree ${path} is at ${head.sha}, but the merged PR's head is ${merged.heads.join(", ")}: commits were added after the merge.`,
+      fix: "Merge the newer commits.",
+    };
+  }
+  return (await dirtyStop(runner, path)) ?? "mergeable";
+}
+
+/**
+ * Removes a session's worktree and deletes its branch, only when
+ * `checkMergedWorktree` finds it mergeable. The worktree goes without force;
+ * the branch is force-deleted only after those checks, because squash merges
+ * make the safe delete refuse every merged branch. A refusal names its cause
+ * and the fix, and ends by naming `rerun`, the command that retries it.
  */
 export async function removeMergedWorktree(
   runner: Runner,
@@ -120,29 +153,9 @@ export async function removeMergedWorktree(
     removed: false,
     reason: `${cause} Kept worktree ${path} and branch ${branch}. ${fix} ${then}`,
   });
-  const merged = await mergedHeads(runner, branch, cwd);
-  if (!("heads" in merged)) {
-    return refuse(merged);
-  }
-  if (merged.heads.length === 0) {
-    return refuse({
-      cause: `branch ${branch} is unmerged: no merged PR has it as its head.`,
-      fix: "Merge its PR.",
-    });
-  }
-  const head = await worktreeHead(runner, path);
-  if (!("sha" in head)) {
-    return refuse(head);
-  }
-  if (!merged.heads.includes(head.sha)) {
-    return refuse({
-      cause: `worktree ${path} is at ${head.sha}, but the merged PR's head is ${merged.heads.join(", ")}: commits were added after the merge.`,
-      fix: "Merge the newer commits.",
-    });
-  }
-  const dirty = await dirtyStop(runner, path);
-  if (dirty !== undefined) {
-    return refuse(dirty);
+  const check = await checkMergedWorktree(runner, worktree, cwd);
+  if (check !== "mergeable") {
+    return refuse(check);
   }
   const removed = await runner.run("git", ["worktree", "remove", path], {
     cwd,
