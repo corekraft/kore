@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { readMayRun } from "./guard-role-allow.js";
 import { spawnsReader } from "./guard-role-consult.js";
-import { shellOutsideBodies } from "./guard-heredoc.js";
+import { shellOutsideBodies, unquotedOpener } from "./guard-heredoc.js";
+import { unquotedTag } from "./guard-heredoc-tag.js";
 import {
   notifiesFinish,
   notRead,
@@ -17,6 +18,7 @@ import { checkReadOnlyBash } from "./guard-role-shell.js";
 vi.mock("./guard-role-allow.js");
 vi.mock("./guard-role-consult.js");
 vi.mock("./guard-heredoc.js");
+vi.mock("./guard-heredoc-tag.js");
 vi.mock("./guard-role-writes.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./guard-role-writes.js")>()),
   notifiesFinish: vi.fn(),
@@ -44,6 +46,10 @@ const bash = checkReadOnlyBash;
 
 beforeEach(() => {
   vi.mocked(shellOutsideBodies).mockImplementation((command) => command);
+  vi.mocked(unquotedOpener).mockReturnValue(undefined);
+  vi.mocked(unquotedTag).mockImplementation((command, tag) =>
+    hit("role-read-only", `${command} <<${tag} needs its tag quoted`),
+  );
   vi.mocked(splitSegments).mockImplementation(splitWords);
   vi.mocked(readMayRun).mockReturnValue(true);
   vi.mocked(notifiesFinish).mockReturnValue(false);
@@ -98,6 +104,45 @@ describe("checkReadOnlyBash: what a read-only role's shell refuses", () => {
       rule: "role-read-only",
       message: expect.stringContaining("changes files"),
     });
+  });
+});
+
+describe("checkReadOnlyBash: an unquoted heredoc tag on a report or a decision post", () => {
+  const REPORT = "node skills/bin/harness.mjs session report --summary -";
+  const BRIEF = "node skills/bin/harness.mjs decision post brief";
+
+  it("refuses an unquoted report with the quoted-tag refusal, before the substitution check", () => {
+    vi.mocked(unquotedOpener).mockReturnValue({
+      harness: "session report",
+      command: REPORT,
+      tag: "EOF",
+    });
+
+    expect(bash("reader", `${REPORT} <<EOF\n$(id)\nEOF`)).toEqual(
+      hit("role-read-only", `${REPORT} <<EOF needs its tag quoted`),
+    );
+    expect(unquotedTag).toHaveBeenCalledWith(REPORT, "EOF");
+    expect(notRead).not.toHaveBeenCalled();
+  });
+
+  it("refuses an unquoted decision post only from a role that may post one", () => {
+    vi.mocked(unquotedOpener).mockReturnValue({
+      harness: "decision post",
+      command: BRIEF,
+      tag: "EOF",
+    });
+    vi.mocked(readMayRun).mockReturnValue(false);
+
+    bash("reader", `${BRIEF} <<EOF\nx\nEOF`);
+    expect(unquotedTag).not.toHaveBeenCalled();
+
+    bash("researcher", `${BRIEF} <<EOF\nx\nEOF`);
+    expect(unquotedTag).toHaveBeenCalledWith(BRIEF, "EOF");
+  });
+
+  it("leaves a command the opener parser does not name to the other checks", () => {
+    expect(bash("reader", `${REPORT} <<'EOF'\nx\nEOF`)).toBeNull();
+    expect(unquotedTag).not.toHaveBeenCalled();
   });
 });
 

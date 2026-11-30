@@ -12,6 +12,35 @@ const ALLOWED_OPENER =
   /^node skills\/bin\/harness\.mjs (?:session (?:report|send)|decision post (?:brief|verdict))(?: [A-Za-z0-9_./:=@+,-]+)* <<'([A-Za-z_][A-Za-z0-9_]*)'$/;
 
 /**
+ * The first line of a session report, or a decision post brief or verdict, whose heredoc tag is unquoted: the same plain
+ * words as ALLOWED_OPENER, ending in `<<TAG` with no quotes. The shell expands such a body, so the guard names the
+ * quoted form to retype.
+ */
+const UNQUOTED_OPENER =
+  /^node skills\/bin\/harness\.mjs (session report|decision post(?= (?:brief|verdict) ))((?: [A-Za-z0-9_./:=@+,-]+)*) <<([A-Za-z_][A-Za-z0-9_]*)$/;
+
+/** A session report or decision post opener whose tag is unquoted: the harness, the command without `<<TAG`, and the tag. */
+export interface UnquotedOpener {
+  readonly harness: string;
+  readonly command: string;
+  readonly tag: string;
+}
+
+/** The unquoted-tag opener of a command's first line, or undefined when the first line is any other shape. */
+export function unquotedOpener(command: string): UnquotedOpener | undefined {
+  const match = UNQUOTED_OPENER.exec(command.split("\n")[0] ?? "");
+  if (match === null) {
+    return undefined;
+  }
+  const [, harness = "", args = "", tag = ""] = match;
+  return {
+    harness,
+    command: `node skills/bin/harness.mjs ${harness}${args}`,
+    tag,
+  };
+}
+
+/**
  * The shell a command runs, with the body of an allowed session report or send, or decision post brief or verdict,
  * heredoc removed. A command whose first line is anything else is returned whole. The lines after the terminator
  * stay, so a command placed after it is still checked (shellText cuts them).

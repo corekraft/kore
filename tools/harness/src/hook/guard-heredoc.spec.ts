@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { shellOutsideBodies } from "./guard-heredoc.js";
+import { shellOutsideBodies, unquotedOpener } from "./guard-heredoc.js";
 
 const REPORT = "node skills/bin/harness.mjs session report --summary -";
 
@@ -131,5 +131,57 @@ describe("shellOutsideBodies drops the body of an allowed decision post brief or
     ])("%s", (_name, command) => {
       expect(shellOutsideBodies(command)).toBe(command);
     });
+  });
+});
+
+describe("unquotedOpener names a session report or decision post opener with an unquoted tag", () => {
+  it("returns the harness, the command without its opener, and the tag of an unquoted report", () => {
+    expect(unquotedOpener(`${REPORT} <<EOF\n$(id)\nEOF`)).toEqual({
+      harness: "session report",
+      command: REPORT,
+      tag: "EOF",
+    });
+  });
+
+  it("returns the decision post harness for an unquoted brief or verdict", () => {
+    expect(unquotedOpener(`${BRIEF} <<EOF\nx\nEOF`)).toEqual({
+      harness: "decision post",
+      command: BRIEF,
+      tag: "EOF",
+    });
+    expect(unquotedOpener(`${VERDICT} <<EOF\nx\nEOF`)).toEqual({
+      harness: "decision post",
+      command: VERDICT,
+      tag: "EOF",
+    });
+  });
+
+  it("returns undefined for a quoted opener, which the shell check already reads", () => {
+    expect(unquotedOpener(`${REPORT} <<'EOF'\nx\nEOF`)).toBeUndefined();
+  });
+
+  it.each([
+    ["a double-quoted tag", `${REPORT} <<"EOF"\nx\nEOF`],
+    ["an indented opener", `${REPORT} <<-EOF\nx\nEOF`],
+    ["a command chained after the opener", `${REPORT} <<EOF; ls\nx\nEOF`],
+    ["a quoted argument", `${REPORT} "a b" <<EOF\nx\nEOF`],
+    ["a second opener", `${REPORT} <<EOF <<END\nx\nEOF`],
+    ["a command chained before the segment", `ls; ${REPORT} <<EOF\nx\nEOF`],
+    ["a segment on a later line", `ls\n${REPORT} <<EOF\nx\nEOF`],
+    [
+      "a decision post that is not brief or verdict",
+      "node skills/bin/harness.mjs decision post ask <<EOF\nx\nEOF",
+    ],
+    [
+      "a decision post subcommand fused to a word",
+      "node skills/bin/harness.mjs decision post brief-x <<EOF\nx\nEOF",
+    ],
+    [
+      "another harness command",
+      "node skills/bin/harness.mjs decision make <<EOF\nx\nEOF",
+    ],
+    ["a command with no heredoc", "ls -la"],
+  ])("returns undefined for %s", (_name, command) => {
+    expect(unquotedOpener(command)).toBeUndefined();
   });
 });
