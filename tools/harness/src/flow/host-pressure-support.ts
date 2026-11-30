@@ -19,7 +19,7 @@ export function sample(
   return {
     schema: 1,
     id: String(ms),
-    source: "herdr",
+    source: "terminal",
     kind: "host-sample",
     occurredAt: new Date(ms).toISOString(),
     recordedAt: new Date(ms).toISOString(),
