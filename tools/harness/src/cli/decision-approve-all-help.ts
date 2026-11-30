@@ -4,7 +4,7 @@ import type { CommandHelp } from "../runtime/index.js";
 
 export const decisionApproveAllHelp: CommandHelp = {
   purpose:
-    "Resolves each untagged approve all on the owner-items issue (#1923) to the open decisions its decision inbox listed when that reply was written, and approves each of them. The inbox block is read as the issue body stood at the reply's time, through the body's edit history, so a decision the inbox gained after the reply is never touched, and a listed decision no longer open is skipped. An approve on a decision is the owner's approve reply at the approve all's time, so the decision's own answer rules decide the close: it is posted under the sender line, names what it unblocks and what is now ready, and closes the decision as completed. A reply the owner made on a decision after the approve all stands, and that decision is left open. A tagged approve all, a comment a session wrote, does nothing. A rerun posts nothing twice, since a decision already closed is skipped.",
+    "Resolves each untagged approve all on the owner-items issue (#1923) to the open decisions its decision inbox listed when that reply was written, and approves each of them. The inbox block is read as the issue body stood at the reply's time, through the body's edit history, so a decision the inbox gained after the reply is never touched, and a listed decision no longer open is skipped. An approve on a decision is the owner's approve reply at the approve all's time, so the decision's own answer rules decide the close: it is posted under the sender line, names what it unblocks and what is now ready, and closes the decision as completed. A reply the owner made on a decision after the approve all stands, and that decision is left open. A tagged approve all, a comment a session wrote, does nothing. A rerun posts nothing twice, since a decision already closed is skipped. A decision whose answer is refused is reported with its reason and left open, and does not fail the run, so a rerun finishes the rest. An approve all whose body or inbox cannot be read at its time is reported with the next step and skipped, and the others are still resolved; only the newest untagged approve all fails the run when it cannot be read. A decision one approve all closes is not read or closed again by a later approve all in the same run.",
   when: "When the owner has replied approve all on #1923 to clear the decisions its inbox listed: run it from the terminal to act on that reply now. The kore-agents tick that runs decision answer and the inbox runs it too once it is wired (#2266).",
   whenNot:
     "When you want to see what an approve all would close without closing anything: run it with --dry-run. When a single decision is to be answered, reply to that decision and run decision answer; an approve all acts on the inbox as it stood when the reply was written.",
@@ -33,12 +33,12 @@ export const decisionApproveAllHelp: CommandHelp = {
     {
       code: 0,
       meaning:
-        "every untagged approve all was resolved: each listed decision still open is approved, or left open because the owner replied after the approve all, or has nothing to act on; an issue with no untagged approve all says so",
+        "every untagged approve all was resolved: each listed decision still open is approved, or left open because the owner replied after the approve all, or left open with its refusal reported because its answer is refused, or has nothing to act on; an approve all that cannot be read at its time is reported and skipped, and the others are still resolved; an issue with no untagged approve all says so",
     },
     {
       code: 1,
       meaning:
-        "an approve all could not be resolved (the edit history does not hold the body as it stood then, or the inbox block was missing then), a gh read or close failed, or a decision's answer is refused; a refusal or failure closes nothing for the approve all it stops at, and rerunning finishes the rest without posting anything twice",
+        "the newest untagged approve all cannot be read at its time (the edit history does not hold the body as it stood then, or the inbox block was missing then), and the message names the fresh approve all to post; or a gh read or close failed, which stops the run at that point: rerunning finishes the rest without posting anything twice",
     },
   ],
   effects: {

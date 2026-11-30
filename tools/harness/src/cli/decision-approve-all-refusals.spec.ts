@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   applyAnswer,
+  approveAllsOf,
   bodyAt,
   decideAnswer,
   listedDecisionsOf,
@@ -10,6 +11,7 @@ import { lineOf } from "./decision-answer-lines.js";
 import { readOpenGraph, readOwnerItems } from "./decision-approve-all-reads.js";
 import {
   AT,
+  BODY_AT,
   decision,
   harness,
   run,
@@ -17,7 +19,10 @@ import {
 } from "./decision-approve-all-support.js";
 
 // The command is the unit, as in decision-approve-all-commands.spec.ts: what it refuses and names, what it stops
-// at, and what it prints. A refusal exits 1 and writes nothing the refused approve all would have written.
+// at, and what it prints. A refusal is reported and its decision is left open, so the run exits 0 and a rerun
+// finishes the rest; an approve all it cannot read is skipped, and only the newest one fails the run.
+
+const OLDER = "2026-11-28T04:00:00Z";
 
 vi.mock("../decision/index.js");
 vi.mock("./decision-approve-all-reads.js");
@@ -75,7 +80,7 @@ describe("decision approve-all refuses what it cannot read, and names the next s
     expect(err()).toMatch(/boom/);
   });
 
-  it("reports a refused decision on stderr and exits 1, and still approves the others it lists", async () => {
+  it("reports a refused decision on stderr, leaves it open, still approves the others, and exits 0 so a rerun finishes", async () => {
     vi.mocked(targetsOf).mockReturnValue({
       targets: [2254, 2261],
       skipped: [],
@@ -101,20 +106,92 @@ describe("decision approve-all refuses what it cannot read, and names the next s
 
     const code = await run()?.run(ctx);
 
-    expect(code).toBe(1);
+    expect(code).toBe(0);
     expect(err()).toMatch(/the line lineOf prints/);
     expect(applyAnswer).toHaveBeenCalledTimes(1);
+    expect(applyAnswer).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.anything(),
+      expect.objectContaining({ issue: 2261 }),
+    );
+  });
+});
+
+describe("decision approve-all's refusal does not fail a rerun", () => {
+  it("exits 0 again on a rerun that finds the same refusal, so the rerun succeeds and posts nothing twice", async () => {
+    vi.mocked(decideAnswer).mockReturnValue({
+      outcome: "refused",
+      reason: "option X is not one of its options",
+    });
+    const first = harness();
+    const second = harness();
+
+    const firstCode = await run()?.run(first.ctx);
+    const secondCode = await run()?.run(second.ctx);
+
+    expect([firstCode, secondCode]).toEqual([0, 0]);
+    expect(applyAnswer).not.toHaveBeenCalled();
+  });
+});
+
+describe("decision approve-all skips an approve all it cannot read, and approves the rest", () => {
+  it("skips an older approve all it cannot read, reports it with the next step, and still approves what the newer one listed", async () => {
+    vi.mocked(approveAllsOf).mockReturnValue([{ at: OLDER }, { at: AT }]);
+    vi.mocked(bodyAt).mockImplementation((_body, _edits, at) =>
+      at === OLDER ? undefined : BODY_AT,
+    );
+    const { ctx, out } = harness({}, true);
+
+    const code = await run()?.run(ctx);
+
+    expect(code).toBe(0);
+    expect(applyAnswer).toHaveBeenCalledTimes(1);
+    const printed = JSON.parse(out()) as {
+      approvals: {
+        at: string;
+        unresolved: string | null;
+        answers: unknown[];
+      }[];
+    };
+    expect(printed.approvals[0]).toMatchObject({ at: OLDER });
+    expect(printed.approvals[0]?.unresolved).toMatch(
+      /post a fresh approve all/,
+    );
+    expect(printed.approvals[1]?.unresolved).toBeNull();
+    expect(printed.approvals[1]?.answers).toHaveLength(1);
+  });
+
+  it("exits 1 for the newest approve all when its body cannot be read, after approving the older one it could read", async () => {
+    vi.mocked(approveAllsOf).mockReturnValue([{ at: OLDER }, { at: AT }]);
+    vi.mocked(bodyAt).mockImplementation((_body, _edits, at) =>
+      at === AT ? undefined : BODY_AT,
+    );
+    const { ctx, err } = harness();
+
+    const code = await run()?.run(ctx);
+
+    expect(code).toBe(1);
+    expect(applyAnswer).toHaveBeenCalledTimes(1);
+    expect(err()).toMatch(new RegExp(AT));
+    expect(err()).toMatch(/post a fresh approve all/);
   });
 });
 
 describe("decision approve-all prints what it did", () => {
-  it("under --json, prints the refusal as one error object first", async () => {
+  it("under --json, prints the unreadable approve all in the object, with the next step, and writes no error line", async () => {
     vi.mocked(bodyAt).mockReturnValue(undefined);
-    const { ctx, err } = harness({}, true);
+    const { ctx, out, err } = harness({}, true);
 
-    await run()?.run(ctx);
+    const code = await run()?.run(ctx);
 
-    expect(err().split("\n")[0]).toMatch(/^\{"error":/);
+    expect(code).toBe(1);
+    expect(err()).toBe("");
+    const printed = JSON.parse(out()) as {
+      approvals: { unresolved: string }[];
+    };
+    expect(printed.approvals[0]?.unresolved).toMatch(
+      /post a fresh approve all/,
+    );
   });
 
   it("prints one line per decision it acted on, through the answer report's line", async () => {

@@ -29,6 +29,13 @@ describe("the decision approve-all help record", () => {
     expect(decisionApproveAllHelp.flags["dry-run"]).toMatch(/closing no issue/);
   });
 
+  it("says an approve all it cannot read is skipped, only the newest one fails the run, and a refused decision exits 0", () => {
+    const [ok, failed] = decisionApproveAllHelp.exits;
+    expect(ok?.meaning).toMatch(/refused/);
+    expect(ok?.meaning).toMatch(/skipped/);
+    expect(failed?.meaning).toMatch(/newest untagged approve all/);
+  });
+
   it("names the command in its examples and exits 0 and 1 with their meanings", () => {
     expect(
       decisionApproveAllHelp.examples.map((example) => example.command),

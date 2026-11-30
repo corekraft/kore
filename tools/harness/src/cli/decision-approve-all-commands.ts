@@ -20,8 +20,9 @@ import {
 } from "../decision/index.js";
 import type { IssueInput } from "../plan/index.js";
 import type { Command, CommandContext } from "../runtime/index.js";
-import { lineOf, type Reported } from "./decision-answer-lines.js";
+import type { Reported } from "./decision-answer-lines.js";
 import { decisionApproveAllHelp } from "./decision-approve-all-help.js";
+import { printApprovals, type Approval } from "./decision-approve-all-print.js";
 import {
   readComments,
   readEdits,
@@ -33,17 +34,6 @@ import {
 
 const FAILED = 1;
 
-/** One approve all as the command reports it: its time, the decisions its inbox listed, and what became of them. */
-interface Approval {
-  readonly at: string;
-  readonly listed: readonly number[];
-  /** Listed decisions no longer open, so skipped without being read. */
-  readonly closed: readonly number[];
-  /** Decisions with nothing to act on (no brief), counted without a line. */
-  readonly skipped: number;
-  readonly answers: readonly Reported[];
-}
-
 /** What every approve all is resolved against: the owner-items body and its history, and the open issues. */
 interface Board {
   readonly body: string;
@@ -53,12 +43,17 @@ interface Board {
   readonly decisions: readonly IssueInput[];
 }
 
-/** One run's inputs: the context it prints through, the repository it names, whether it writes, and its board. */
+/**
+ * One run's inputs: the context it prints through, the repository it names, whether it writes, its board, and the
+ * open set. The open set starts as the board's open decisions and loses each one this run closes (or would close
+ * under --dry-run), so a later approve all in the same run never reads or closes it again.
+ */
 interface Session {
   readonly context: CommandContext;
   readonly repo: string;
   readonly dryRun: boolean;
   readonly board: Board;
+  readonly open: Set<number>;
 }
 
 /** Prints a refusal as the command's message, plus a JSON object first under --json. */
@@ -71,13 +66,6 @@ function fail(
     `${json ? `${JSON.stringify({ error: message })}\n` : ""}${message}\n`,
   );
   return code;
-}
-
-/** The issue numbers as #n, in the order given, or none when there are none. */
-function refsOf(numbers: readonly number[]): string {
-  return numbers.length === 0
-    ? "none"
-    : numbers.map((number) => `#${number}`).join(", ");
 }
 
 /** The report of a close the command makes, or would make under --dry-run: completed, with the labels it changes. */
@@ -102,6 +90,7 @@ async function close(
 ): Promise<Result<Reported>> {
   const report = closedOf(action);
   if (session.dryRun) {
+    session.open.delete(action.issue);
     return { value: { ...report, outcome: "would-close" } };
   }
   const done = await applyAnswer(
@@ -112,6 +101,7 @@ async function close(
   if (!done.ok) {
     return { error: done.error };
   }
+  session.open.delete(action.issue);
   return {
     value: {
       ...report,
@@ -192,7 +182,23 @@ async function approveOne(
   return performed(session, decision.number, action);
 }
 
-/** Resolves one approve all to the decisions its inbox listed at its time, and approves each one still open. */
+/** An approve all that could not be read at its time: nothing listed, nothing approved, and why, for the next step. */
+function unresolvedAt(at: string, message: string): Approval {
+  return {
+    at,
+    listed: [],
+    closed: [],
+    skipped: 0,
+    answers: [],
+    unresolved: message,
+  };
+}
+
+/**
+ * Resolves one approve all to the decisions its inbox listed at its time, and approves each one still open. An approve
+ * all whose body or inbox cannot be read at its time is returned unresolved, not as an error: it is skipped, and the
+ * run goes on. Only a failed gh read or close is an error, which stops the run.
+ */
 async function approvalAt(
   session: Session,
   at: string,
@@ -200,19 +206,22 @@ async function approvalAt(
   const body = bodyAt(session.board.body, session.board.edits, at);
   if (body === undefined) {
     return {
-      error: `The edit history of #1923 does not hold its body as it stood at ${at}, so the decisions that approve all listed cannot be read. Nothing was approved for it: post a fresh approve all on #1923 to act on the inbox as it stands now.`,
+      value: unresolvedAt(
+        at,
+        `The edit history of #1923 does not hold its body as it stood at ${at}, so the decisions that approve all listed cannot be read. Nothing was approved for it: post a fresh approve all on #1923 to act on the inbox as it stands now.`,
+      ),
     };
   }
   const listed = listedDecisionsOf(body);
   if (listed === undefined) {
     return {
-      error: `#1923 had no decision-inbox block at ${at}, so the approve all at ${at} lists no decision it can act on. Nothing was approved for it: post a fresh approve all once the inbox is written, or check the block's markers with gh issue view 1923.`,
+      value: unresolvedAt(
+        at,
+        `#1923 had no decision-inbox block at ${at}, so the approve all at ${at} lists no decision it can act on. Nothing was approved for it: post a fresh approve all once the inbox is written, or check the block's markers with gh issue view 1923.`,
+      ),
     };
   }
-  const { targets, skipped } = targetsOf(
-    listed,
-    new Set(session.board.decisions.map((decision) => decision.number)),
-  );
+  const { targets, skipped } = targetsOf(listed, new Set(session.open));
   const answers: Reported[] = [];
   let nothing = 0;
   for (const decision of session.board.decisions.filter((open) =>
@@ -229,7 +238,14 @@ async function approvalAt(
     }
   }
   return {
-    value: { at, listed, closed: skipped, skipped: nothing, answers },
+    value: {
+      at,
+      listed,
+      closed: skipped,
+      skipped: nothing,
+      answers,
+      unresolved: null,
+    },
   };
 }
 
@@ -257,32 +273,6 @@ async function boardOf(
       ),
     },
   };
-}
-
-/** Prints the approve alls: one JSON object under --json, else a header per approve all and a line per decision it acted on. */
-function printApprovals(
-  context: CommandContext,
-  dryRun: boolean,
-  approvals: readonly Approval[],
-): void {
-  const { deps, json } = context;
-  if (json) {
-    deps.stdout(`${JSON.stringify({ dryRun, approvals })}\n`);
-    return;
-  }
-  if (approvals.length === 0) {
-    deps.stdout("No untagged approve all on #1923 to act on.\n");
-  }
-  for (const approval of approvals) {
-    deps.stdout(
-      `Approve all at ${approval.at}: listed ${refsOf(approval.listed)}; no longer open, skipped ${refsOf(approval.closed)}.\n`,
-    );
-    for (const report of approval.answers) {
-      deps[report.outcome === "refused" ? "stderr" : "stdout"](
-        `${lineOf(report)}\n`,
-      );
-    }
-  }
 }
 
 const approveAll: Command = {
@@ -314,6 +304,7 @@ const approveAll: Command = {
       repo: repo.value,
       dryRun,
       board: board.value,
+      open: new Set(board.value.decisions.map((decision) => decision.number)),
     };
     const approvals: Approval[] = [];
     for (const approve of approves) {
@@ -324,10 +315,8 @@ const approveAll: Command = {
       approvals.push(approval.value);
     }
     printApprovals(context, dryRun, approvals);
-    const refused = approvals.some((approval) =>
-      approval.answers.some((report) => report.outcome === "refused"),
-    );
-    return refused ? FAILED : 0;
+    const newest = approvals[approvals.length - 1];
+    return newest?.unresolved ? FAILED : 0;
   },
 };
 

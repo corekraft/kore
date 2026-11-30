@@ -40,6 +40,8 @@ vi.mock("../decision/index.js");
 vi.mock("./decision-approve-all-reads.js");
 vi.mock("./decision-answer-lines.js", () => ({ lineOf: vi.fn() }));
 
+const OLDER = "2026-11-28T04:00:00Z";
+
 beforeEach(() => {
   setUpApproveAll();
 });
@@ -132,6 +134,45 @@ describe("decision approve-all resolves each approve all to the inbox as it stoo
   });
 });
 
+describe("decision approve-all closes each decision once per run", () => {
+  /** Two approve alls that both list #2254, the earlier one first, with targetsOf reading the open set it is given. */
+  function twoApproveAlls(): void {
+    vi.mocked(approveAllsOf).mockReturnValue([{ at: OLDER }, { at: AT }]);
+    vi.mocked(targetsOf).mockImplementation((listed, open) => ({
+      targets: listed.filter((issue) => open.has(issue)),
+      skipped: listed.filter((issue) => !open.has(issue)),
+    }));
+  }
+
+  it("removes a decision the first approve all closed from the open set, so the second neither reads nor closes it again", async () => {
+    twoApproveAlls();
+    const { ctx } = harness();
+
+    const code = await run()?.run(ctx);
+
+    expect(code).toBe(0);
+    expect(targetsOf).toHaveBeenLastCalledWith([2254], new Set([2300]));
+    expect(applyAnswer).toHaveBeenCalledTimes(1);
+    expect(decideAnswer).toHaveBeenCalledTimes(1);
+  });
+
+  it("under --dry-run, reports the decision the second approve all would skip as no longer open, not as a second close", async () => {
+    twoApproveAlls();
+    const { ctx, out } = harness({ "dry-run": true }, true);
+
+    await run()?.run(ctx);
+
+    const printed = JSON.parse(out()) as {
+      approvals: { closed: number[]; answers: unknown[] }[];
+    };
+    expect(printed.approvals[0]?.answers).toHaveLength(1);
+    expect(printed.approvals[1]).toMatchObject({ closed: [2254] });
+    expect(printed.approvals[1]?.answers).toHaveLength(0);
+    expect(decideAnswer).toHaveBeenCalledTimes(1);
+    expect(applyAnswer).not.toHaveBeenCalled();
+  });
+});
+
 describe("decision approve-all closes what it approves, and only that", () => {
   it("closes each approved decision through applyAnswer, in the repository and directory the command was given", async () => {
     const { ctx, runner } = harness();
@@ -184,7 +225,7 @@ describe("decision approve-all closes what it approves, and only that", () => {
     const code = await run()?.run(ctx);
 
     expect(applyAnswer).not.toHaveBeenCalled();
-    expect(code).toBe(1);
+    expect(code).toBe(0);
     expect(lineOf).toHaveBeenCalledWith(
       expect.objectContaining({ issue: 2254, outcome: "refused" }),
     );
