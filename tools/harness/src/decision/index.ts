@@ -53,6 +53,7 @@ export {
 export {
   ASK_OUTSIDE_FLAG,
   askOutsideProductOn,
+  type BriefComment,
   type IssueRead,
 } from "./ask-outside.js";
 export { openOwnerQuestions, type OwnerQuestion } from "./owner-queue.js";
