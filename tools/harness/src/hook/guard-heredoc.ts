@@ -28,11 +28,14 @@ export interface UnquotedOpener {
 
 /** The unquoted-tag opener of a command's first line, or undefined when the first line is any other shape. */
 export function unquotedOpener(command: string): UnquotedOpener | undefined {
-  const match = UNQUOTED_OPENER.exec(command.split("\n")[0] ?? "");
+  const match = UNQUOTED_OPENER.exec(command.split("\n")[0] as string);
   if (match === null) {
     return undefined;
   }
-  const [, harness = "", args = "", tag = ""] = match;
+  // The regex always captures all three groups, so each is a string.
+  const harness = match[1] as string;
+  const args = match[2] as string;
+  const tag = match[3] as string;
   return {
     harness,
     command: `node skills/bin/harness.mjs ${harness}${args}`,

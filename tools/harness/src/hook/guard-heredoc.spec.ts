@@ -134,6 +134,14 @@ describe("shellOutsideBodies drops the body of an allowed decision post brief or
   });
 });
 
+describe("shellOutsideBodies keeps a quoted body that never closes out of the shell", () => {
+  it("drops the unclosed body, so no text after the opener is read as shell", () => {
+    expect(shellOutsideBodies(`${REPORT} <<'EOF'\nrm x`)).toBe(
+      `${REPORT} <<'EOF'`,
+    );
+  });
+});
+
 describe("unquotedOpener names a session report or decision post opener with an unquoted tag", () => {
   it("returns the harness, the command without its opener, and the tag of an unquoted report", () => {
     expect(unquotedOpener(`${REPORT} <<EOF\n$(id)\nEOF`)).toEqual({
