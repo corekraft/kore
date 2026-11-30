@@ -9,6 +9,11 @@ vi.mock("../sender/index.js", () => ({
   signedBody: vi.fn(),
 }));
 
+vi.mock("../queue/index.js", () => ({
+  unblockInputOf: vi.fn(),
+  unblockOf: vi.fn(),
+}));
+
 const DECISION = 2300;
 const REPO = "corekraft/kore";
 const CWD = "/work/issue-2300";
@@ -213,5 +218,90 @@ describe("applyReject counts only this decision's signed notice", () => {
     );
 
     expect(run.mock.calls[1]?.[1].slice(0, 2)).toEqual(["issue", "comment"]);
+  });
+});
+
+describe("applyReject takes ready-for-agent off a direct dependent before the close", () => {
+  it("a ready dependent loses ready-for-agent in the same edit that adds needs-triage, before the close", async () => {
+    const { run, runner } = runnerWith(
+      viewOf([], ["ready-for-agent"]),
+      ok(),
+      ok(),
+      ok(),
+    );
+
+    const result = await applyReject(
+      runner,
+      { repo: REPO, cwd: CWD },
+      { ...REJECT, comment: undefined },
+    );
+
+    expect(run.mock.calls).toEqual([
+      ["gh", VIEW_ARGS, { cwd: CWD }],
+      [
+        "gh",
+        ["issue", "comment", "2301", "--repo", REPO, "--body-file", "-"],
+        { cwd: CWD, input: NOTICE },
+      ],
+      [
+        "gh",
+        [
+          "issue",
+          "edit",
+          "2301",
+          "--repo",
+          REPO,
+          "--add-label",
+          "needs-triage",
+          "--remove-label",
+          "ready-for-agent",
+        ],
+        { cwd: CWD },
+      ],
+      [
+        "gh",
+        ["issue", "close", "2300", "--repo", REPO, "--reason", "not planned"],
+        { cwd: CWD },
+      ],
+    ]);
+    expect(result).toEqual({ ok: true, commentUrl: undefined });
+  });
+});
+
+describe("applyReject removes ready-for-agent from a dependent that already has needs-triage", () => {
+  it("a dependent labelled needs-triage that still has ready-for-agent loses only ready-for-agent", async () => {
+    const { run, runner } = runnerWith(
+      viewOf([NOTICE], ["needs-triage", "ready-for-agent"]),
+      ok(),
+      ok(),
+    );
+
+    await applyReject(
+      runner,
+      { repo: REPO, cwd: CWD },
+      { ...REJECT, comment: undefined },
+    );
+
+    expect(run.mock.calls).toEqual([
+      ["gh", VIEW_ARGS, { cwd: CWD }],
+      [
+        "gh",
+        [
+          "issue",
+          "edit",
+          "2301",
+          "--repo",
+          REPO,
+          "--remove-label",
+          "ready-for-agent",
+        ],
+        { cwd: CWD },
+      ],
+      [
+        "gh",
+        ["issue", "close", "2300", "--repo", REPO, "--reason", "not planned"],
+        { cwd: CWD },
+      ],
+    ]);
   });
 });

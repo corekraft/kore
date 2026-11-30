@@ -1,9 +1,10 @@
 // The reject branch of the decision answer (plan 18, #2257). A reject closes the decision as not planned.
 // Its comment names the open issues that transitively wait on it as affected, not unblocked, and the
 // ones that wait on it directly as sent to triage. Each direct dependent then gets one notice naming
-// the rejected decision, and the needs-triage label, so the researcher re-plans it. rejectOf is pure;
-// applyReject reads each direct dependent first and posts or labels only what is not already there,
-// so a rerun adds nothing that is on the issue.
+// the rejected decision, the needs-triage label, and no ready-for-agent label, so the researcher re-plans
+// it and no writer builds on the rejected decision. rejectOf is pure; applyReject reads each direct
+// dependent first and posts or labels only what is not already there, so a rerun adds nothing that is
+// on the issue.
 import { unblockInputOf, unblockOf } from "../queue/index.js";
 import type { Runner } from "../runtime/index.js";
 import { readSender, signedBody } from "../sender/index.js";
@@ -13,6 +14,9 @@ import type { DecisionBrief } from "./brief.js";
 
 /** The label that sends a rejected decision's direct dependent back to triage. */
 export const TRIAGE_LABEL = "needs-triage";
+
+/** The label that marks an issue ready for a writer; a rejected decision's direct dependent loses it. */
+const READY_LABEL = "ready-for-agent";
 
 /** The line that opens a reject answer's comment, which an answer already on the issue is recognized by. */
 const REJECT_OPENER = "Rejected: the decision closes as not planned.";
@@ -185,7 +189,10 @@ function dependentOf(stdout: string): Dependent | undefined {
   };
 }
 
-/** The failure of one direct dependent's step, or undefined when its notice and label are both on it. */
+/**
+ * The failure of one direct dependent's step, or undefined when its notice is on it and its labels are
+ * right: needs-triage added, ready-for-agent removed. The labels go in one edit, which runs before the close.
+ */
 async function noticeDependent(
   runner: Runner,
   target: AnswerTarget,
@@ -225,18 +232,17 @@ async function noticeDependent(
       return `gh issue comment failed for #${number}: ${posted.stderr.trim()}. ${rerun}`;
     }
   }
+  const labels: string[] = [];
   if (!state.labels.includes(TRIAGE_LABEL)) {
+    labels.push("--add-label", TRIAGE_LABEL);
+  }
+  if (state.labels.includes(READY_LABEL)) {
+    labels.push("--remove-label", READY_LABEL);
+  }
+  if (labels.length > 0) {
     const labelled = await runner.run(
       "gh",
-      [
-        "issue",
-        "edit",
-        number,
-        "--repo",
-        target.repo,
-        "--add-label",
-        TRIAGE_LABEL,
-      ],
+      ["issue", "edit", number, "--repo", target.repo, ...labels],
       { cwd: target.cwd },
     );
     if (labelled.code !== 0) {
@@ -248,7 +254,7 @@ async function noticeDependent(
 
 /**
  * Performs a reject through gh: the decision's comment (when none is on the issue yet), then each
- * direct dependent's notice and label where missing, then the close as not planned. The first failed
+ * direct dependent's notice and label edit where missing, then the close as not planned. The first failed
  * step stops the run and closes nothing; a rerun finds every step already done and only does the rest.
  */
 export async function applyReject(
