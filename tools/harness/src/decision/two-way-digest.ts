@@ -1,7 +1,14 @@
-// The items of the two-way digest (plan 18, ADR 0191; #2261): every two-way decision that defaulted and
-// every pull request merged without an owner approval, from one window. Pure: the defaults, the pull
-// requests and the reverts come in; nothing is read from the ledger, GitHub or the clock.
+// The items of the two-way digest (plan 18, ADR 0191; #2261; #2473): every two-way decision that defaulted
+// and every pull request merged without an owner approval, from one window. The gatherer reads one
+// kore/evidence status per such merge through the runner, and the rest comes in: the defaults, the pull
+// requests and the reverts. Nothing is read from the ledger or the clock, and nothing is written.
+import {
+  evidenceLinkOf,
+  evidenceStatusOf,
+  type EvidenceStatusRead,
+} from "../evidence/index.js";
 import { parseDeclaration } from "../judge/index.js";
+import type { Runner } from "../runtime/index.js";
 import { readSender } from "../sender/index.js";
 import type { DigestFall, DigestItem } from "./two-way-digest-render.js";
 
@@ -32,12 +39,14 @@ export interface DigestComment {
   at: string;
 }
 
-/** A merged pull request: its title and body, its labels, its reviews and comments, and when it merged. */
+/** A merged pull request: its title and body, its labels, its head commit, its reviews and comments, and when it merged. */
 export interface DigestPull {
   number: number;
   title: string;
   body: string;
   labels: readonly string[];
+  /** The head commit the pull request merged with; its kore/evidence status is the change's evidence. */
+  head: string;
   /** When the pull request merged, as an ISO time. */
   mergedAt: string;
   reviews: readonly DigestReview[];
@@ -53,6 +62,10 @@ export interface TwoWayDigestInput {
   pulls: readonly DigestPull[];
   /** The numbers of the merged pull requests a later commit on main reverted. */
   reverted: ReadonlySet<number>;
+  /** The runner the kore/evidence status of each unasked merge is read through: one read-only gh api call each. */
+  runner: Runner;
+  /** The `owner/name` every gh call names. */
+  repo: string;
 }
 
 /** The pattern a defaulted decision is shown under: decisions declare none, and a default only takes a two-way door. */
@@ -102,11 +115,42 @@ function patternOf(body: string): string {
   return declared.ok ? declared.pattern : NO_PATTERN;
 }
 
+/** The first 12 characters of a commit, as the messages name a commit. */
+const short = (sha: string): string => sha.slice(0, 12);
+
+/**
+ * The kore/evidence status on a merged head, read through gh api: the parsed status, undefined when the
+ * head has none, or the message that says what failed and what to run next. One read-only call.
+ */
+async function statusOn(
+  input: TwoWayDigestInput,
+  pull: DigestPull,
+): Promise<EvidenceStatusRead | undefined | string> {
+  const done = await input.runner.run("gh", [
+    "api",
+    `repos/${input.repo}/commits/${pull.head}/status`,
+  ]);
+  const command = `harness decision two-way-digest --since ${input.since}`;
+  if (done.code !== 0) {
+    return `gh api could not read the kore/evidence status on ${short(pull.head)} for PR #${pull.number}: ${done.stderr.trim()}. Check gh auth status, then rerun ${command}.`;
+  }
+  let raw: unknown;
+  try {
+    raw = JSON.parse(done.stdout);
+  } catch {
+    return `gh returned an unreadable kore/evidence status on ${short(pull.head)} for PR #${pull.number}. Rerun ${command}.`;
+  }
+  return evidenceStatusOf(raw);
+}
+
 /**
  * The digest items of one window: each default from `since` on, marked when overturned; then each pull
- * request merged from `since` on that the owner did not approve, marked when a later revert reverted it.
+ * request merged from `since` on that the owner did not approve, marked when a later revert reverted it
+ * and carrying the link to its evidence. A refused status read returns its message, and no item.
  */
-export function twoWayDigestItems(input: TwoWayDigestInput): DigestItem[] {
+export async function twoWayDigestItems(
+  input: TwoWayDigestInput,
+): Promise<DigestItem[] | string> {
   const start = Date.parse(`${input.since}T00:00:00Z`);
   const defaults: DigestItem[] = input.defaults
     .filter((decision) => Date.parse(decision.defaultedAt) >= start)
@@ -120,21 +164,35 @@ export function twoWayDigestItems(input: TwoWayDigestInput): DigestItem[] {
       evidence: undefined,
       mark: decision.overturned ? "overturned" : "none",
     }));
-  const merged: DigestItem[] = input.pulls
-    .filter(
-      (pull) =>
-        Date.parse(pull.mergedAt) >= start && !ownerApproved(pull, input.owner),
-    )
-    .map((pull) => ({
+  const merged: DigestItem[] = [];
+  const unasked = input.pulls.filter(
+    (pull) =>
+      Date.parse(pull.mergedAt) >= start && !ownerApproved(pull, input.owner),
+  );
+  for (const pull of unasked) {
+    const status = await statusOn(input, pull);
+    if (typeof status === "string") {
+      return status;
+    }
+    const evidence = evidenceLinkOf({
+      repo: input.repo,
+      number: pull.number,
+      head: pull.head,
+      body: pull.body,
+      status,
+    });
+    merged.push({
       kind: "unasked-merge",
       subject: `PR #${pull.number}`,
       title: pull.title,
       date: dayOf(pull.mergedAt),
       pattern: patternOf(pull.body),
       product: productOf(pull.labels),
-      evidence: undefined,
+      evidence: evidence.link,
+      evidenceReason: evidence.reason,
       mark: input.reverted.has(pull.number) ? "reverted" : "none",
-    }));
+    });
+  }
   return [...defaults, ...merged];
 }
 
