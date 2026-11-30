@@ -15,6 +15,7 @@ import * as defaultFlag from "./default-flag.js";
 import * as defaultRun from "./default.js";
 import * as twoWayFlag from "./two-way-flag.js";
 import * as researchFirstFlag from "./research-first-flag.js";
+import * as freeTextReadbackFlag from "./free-text-readback-flag.js";
 import * as twoWayRoute from "./two-way-route.js";
 import * as verdictRouteRecord from "./verdict-route-record.js";
 import * as answer from "./answer.js";
@@ -54,6 +55,7 @@ vi.mock("./post.js");
 vi.mock("./two-way-check.js");
 vi.mock("./two-way-digest-render.js");
 vi.mock("./research-first-flag.js");
+vi.mock("./free-text-readback-flag.js");
 vi.mock("./two-way-flag.js");
 vi.mock("./two-way-route.js");
 vi.mock("./verdict-route-record.js");
@@ -62,74 +64,77 @@ vi.mock("./answer-route.js");
 vi.mock("./answer.js");
 vi.mock("./approve-all.js");
 
+const PUBLIC_NAMES = [
+  "ANSWER_COMMAND",
+  "ASK_LABEL",
+  "ASK_OUTSIDE_FLAG",
+  "BRIEF_LABEL",
+  "DECISION_FLAG",
+  "DEFAULT_FLAG",
+  "DEFAULT_PERIOD_HOURS",
+  "DIGEST_BLOCK",
+  "DIGEST_LINE_CAP",
+  "DecisionError",
+  "INBOX_BLOCK",
+  "ONE_WAY_WAIT_LABEL",
+  "PAUSED_DECISION_LABEL",
+  "READING_COMMAND",
+  "READY_LABEL",
+  "RESERVED_CATEGORIES",
+  "TRIAGE_LABEL",
+  "applyAnswer",
+  "approveAllsOf",
+  "approvedInputOf",
+  "askOutsideProductOn",
+  "askOwner",
+  "bodyAt",
+  "briefDigest",
+  "checkRoute",
+  "classify",
+  "decideAnswer",
+  "decideDefault",
+  "decisionDefaultOn",
+  "decisionFlagOn",
+  "decisionFreeTextReadbackOn",
+  "decisionInboxRecheckOn",
+  "decisionResearchFirstOn",
+  "decisionRoute",
+  "decisionTwoWayCheckOn",
+  "defaultDecisions",
+  "editPageOf",
+  "heldLines",
+  "listedDecisionsOf",
+  "makeDecision",
+  "matchedBy",
+  "openOwnerQuestions",
+  "ownerApproved",
+  "parseBrief",
+  "parseVerdict",
+  "parseVerdictInput",
+  "parseWriterMarker",
+  "postBrief",
+  "postReading",
+  "postVerdict",
+  "recordVerdictRoute",
+  "renderBrief",
+  "renderInbox",
+  "renderTwoWayDigest",
+  "renderVerdict",
+  "renderWriterMarker",
+  "repliedSince",
+  "reservedCategory",
+  "runDecisionInbox",
+  "spliceBlocks",
+  "targetsOf",
+  "twoWayDigestFalls",
+  "twoWayDigestItems",
+  "twoWayOf",
+  "writeIssueBlocks",
+];
+
 describe("the decision barrel", () => {
   it("exposes the domain's public names, and no file's internals", () => {
-    expect(Object.keys(barrel).sort()).toEqual([
-      "ANSWER_COMMAND",
-      "ASK_LABEL",
-      "ASK_OUTSIDE_FLAG",
-      "BRIEF_LABEL",
-      "DECISION_FLAG",
-      "DEFAULT_FLAG",
-      "DEFAULT_PERIOD_HOURS",
-      "DIGEST_BLOCK",
-      "DIGEST_LINE_CAP",
-      "DecisionError",
-      "INBOX_BLOCK",
-      "ONE_WAY_WAIT_LABEL",
-      "PAUSED_DECISION_LABEL",
-      "READING_COMMAND",
-      "READY_LABEL",
-      "RESERVED_CATEGORIES",
-      "TRIAGE_LABEL",
-      "applyAnswer",
-      "approveAllsOf",
-      "approvedInputOf",
-      "askOutsideProductOn",
-      "askOwner",
-      "bodyAt",
-      "briefDigest",
-      "checkRoute",
-      "classify",
-      "decideAnswer",
-      "decideDefault",
-      "decisionDefaultOn",
-      "decisionFlagOn",
-      "decisionInboxRecheckOn",
-      "decisionResearchFirstOn",
-      "decisionRoute",
-      "decisionTwoWayCheckOn",
-      "defaultDecisions",
-      "editPageOf",
-      "heldLines",
-      "listedDecisionsOf",
-      "makeDecision",
-      "matchedBy",
-      "openOwnerQuestions",
-      "ownerApproved",
-      "parseBrief",
-      "parseVerdict",
-      "parseVerdictInput",
-      "parseWriterMarker",
-      "postBrief",
-      "postReading",
-      "postVerdict",
-      "recordVerdictRoute",
-      "renderBrief",
-      "renderInbox",
-      "renderTwoWayDigest",
-      "renderVerdict",
-      "renderWriterMarker",
-      "repliedSince",
-      "reservedCategory",
-      "runDecisionInbox",
-      "spliceBlocks",
-      "targetsOf",
-      "twoWayDigestFalls",
-      "twoWayDigestItems",
-      "twoWayOf",
-      "writeIssueBlocks",
-    ]);
+    expect(Object.keys(barrel).sort()).toEqual(PUBLIC_NAMES);
   });
 });
 
@@ -153,6 +158,9 @@ describe("the decision barrel's re-exports", () => {
     expect(barrel.decisionTwoWayCheckOn).toBe(twoWayFlag.decisionTwoWayCheckOn);
     expect(barrel.decisionResearchFirstOn).toBe(
       researchFirstFlag.decisionResearchFirstOn,
+    );
+    expect(barrel.decisionFreeTextReadbackOn).toBe(
+      freeTextReadbackFlag.decisionFreeTextReadbackOn,
     );
     expect(barrel.decisionDefaultOn).toBe(defaultFlag.decisionDefaultOn);
     expect(barrel.defaultDecisions).toBe(defaultRun.defaultDecisions);

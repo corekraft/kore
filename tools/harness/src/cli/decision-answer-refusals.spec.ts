@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { applyAnswer } from "../decision/index.js";
-import { ghJson } from "../ledger/index.js";
 import { GraphReadError, readGraphIssues } from "../plan/index.js";
-import { decideOne } from "./decision-answer-decide.js";
+import { decideOne, repoName } from "./decision-answer-decide.js";
 import { lineOf } from "./decision-answer-lines.js";
 import {
+  REPO,
   close,
   harness,
   issue,
@@ -22,8 +22,10 @@ vi.mock("../plan/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../plan/index.js")>()),
   readGraphIssues: vi.fn(),
 }));
-vi.mock("./decision-answer-decide.js", () => ({
+vi.mock("./decision-answer-decide.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./decision-answer-decide.js")>()),
   decideOne: vi.fn(),
+  repoName: vi.fn(),
 }));
 vi.mock("./decision-answer-lines.js", () => ({
   lineOf: vi.fn(),
@@ -33,6 +35,7 @@ const LINE = "the line lineOf prints for the report";
 
 beforeEach(() => {
   setUpDecisions();
+  vi.mocked(repoName).mockResolvedValue({ value: REPO });
   vi.mocked(decideOne).mockResolvedValue({
     value: { outcome: "none", reason: "no owner reply" },
   });
@@ -96,7 +99,9 @@ describe("decision answer: refusals", () => {
 
 describe("decision answer: failed reads close nothing", () => {
   it("exits 1 with gh's message when the repository cannot be read, and reads no graph", async () => {
-    vi.mocked(ghJson).mockResolvedValue("gh repo view failed: not logged in.");
+    vi.mocked(repoName).mockResolvedValue({
+      error: "gh repo view failed: not logged in.",
+    });
     const { ctx, err } = harness();
 
     expect(await run()?.run(ctx)).toBe(1);

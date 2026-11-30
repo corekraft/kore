@@ -12,6 +12,7 @@ export { decisionTwoWayCheckOn } from "./two-way-flag.js";
 export { decisionResearchFirstOn } from "./research-first-flag.js";
 export { decisionInboxRecheckOn } from "./inbox-recheck-flag.js";
 export { heldLines, type HeldBrief } from "./inbox-recheck.js";
+export { decisionFreeTextReadbackOn } from "./free-text-readback-flag.js";
 export { classify } from "./classify.js";
 export { matchedBy } from "./matcher.js";
 export {
@@ -152,6 +153,8 @@ export { twoWayOf } from "./answer-route.js";
 export type { AnswerReject } from "./answer-reject.js";
 export { READY_LABEL, TRIAGE_LABEL } from "./answer-reject.js";
 export type { AnswerLabels } from "./answer-hold.js";
+export type { AnswerSpawn } from "./answer-reading.js";
+export type { ResearcherPort, ResearcherStart } from "./answer-researcher.js";
 export {
   ONE_WAY_WAIT_LABEL,
   PAUSED_DECISION_LABEL,

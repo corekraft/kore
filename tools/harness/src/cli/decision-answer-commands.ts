@@ -1,13 +1,14 @@
 // `decision answer [--dry-run] [--json]` (plan 18, #2256): acts on the owner's latest classified reply on
-// every open shape:decision issue. approve and option <X> close the issue with a sender-lined comment
-// naming the outcome, the issues it unblocks and those now ready. A hold adds decision:one-way-wait and a
-// question adds decision:paused, and both leave the issue open. Any other reply (free text, approve all)
-// is reported as not handled yet, and on a paused decision also lifts the pause. A decision whose answer is already on it closes with no new comment, so a rerun posts
-// nothing twice, unless the owner has replied since that answer. --dry-run decides and prints what it
-// would do, and writes nothing.
+// every open shape:decision issue. approve and option <X> close the issue with a sender-lined comment naming
+// the outcome, the issues it unblocks and those now ready. A hold adds decision:one-way-wait and a question
+// adds decision:paused, and both leave the issue open. With decision-free-text-readback on, free text starts one researcher (#2259) when no reading
+// follows it, and the reading rules act; with it off the answer is main's. Any other reply is not handled yet, and on a paused decision also lifts the pause. A decision
+// whose answer is already on it closes with no new comment, so a rerun posts nothing twice, unless the owner
+// has replied since. --dry-run decides and prints what it would do, and writes nothing.
 import {
   applyAnswer,
   BRIEF_LABEL,
+  decisionFreeTextReadbackOn,
   decisionTwoWayCheckOn,
   PAUSED_DECISION_LABEL,
   READY_LABEL,
@@ -16,15 +17,20 @@ import {
   type AnswerLabels,
 } from "../decision/index.js";
 import { FlagError } from "../flag/index.js";
-import { ghJson } from "../ledger/index.js";
 import {
   GraphReadError,
   readGraphIssues,
   type IssueInput,
 } from "../plan/index.js";
 import type { Command, CommandContext } from "../runtime/index.js";
-import { decideOne, type Result } from "./decision-answer-decide.js";
+import {
+  decideOne,
+  repoName,
+  type AnswerFlags,
+  type Result,
+} from "./decision-answer-decide.js";
 import { decisionAnswerHelp } from "./decision-answer-help.js";
+import { spawnedOf } from "./decision-answer-spawned.js";
 import {
   lineOf,
   type ClosedAs,
@@ -33,33 +39,12 @@ import {
 
 const FAILED = 1;
 
-type Obj = Record<string, unknown>;
-const isObj = (value: unknown): value is Obj =>
-  typeof value === "object" && value !== null;
-const obj = (value: unknown): Obj => (isObj(value) ? value : {});
-const text = (value: unknown): string =>
-  typeof value === "string" ? value : "";
-
 /** Prints an expected failure as the command's message, plus a JSON object first under --json. */
 function fail({ json, deps }: CommandContext, message: string, code: number) {
   deps.stderr(
     `${json ? `${JSON.stringify({ error: message })}\n` : ""}${message}\n`,
   );
   return code;
-}
-
-/** The repository's name, read from gh. */
-async function repoName(context: CommandContext): Promise<Result<string>> {
-  const view = await ghJson(context.deps.runner, "repo view", [
-    "repo",
-    "view",
-    "--json",
-    "nameWithOwner",
-  ]);
-  if (typeof view === "string") {
-    return { error: view };
-  }
-  return { value: text(obj(view)["nameWithOwner"]) };
 }
 
 /** The graph of every open issue: the unblock counter needs each dependent, so the reader reads them all. */
@@ -150,6 +135,10 @@ async function act(
   if (action.outcome === "labels") {
     return labelled(context, repo, dryRun, issue, action);
   }
+  if (action.outcome === "spawn") {
+    const cwd = await context.deps.root();
+    return spawnedOf(context.deps, { repo, cwd }, dryRun, action);
+  }
   // A reject closes as not planned and reports the direct dependents it sent to triage; an approve or option closes as completed.
   const closedAs: ClosedAs =
     action.outcome === "reject" ? "not planned" : "completed";
@@ -186,18 +175,27 @@ async function act(
   };
 }
 
+/** The two flags the answer reads from the local overlay: decision-two-way-check, and decision-free-text-readback (#2259). */
+async function answerFlagsOf(context: CommandContext): Promise<AnswerFlags> {
+  const root = await context.deps.root();
+  return {
+    twoWayOn: await decisionTwoWayCheckOn(context.deps.fs, root),
+    readingOn: await decisionFreeTextReadbackOn(context.deps.fs, root),
+  };
+}
+
 /** The answers the open decisions yield, in ascending order: a decision with nothing to act on is counted as skipped. */
 async function answerAll(
   context: CommandContext,
   repo: string,
   graph: readonly IssueInput[],
   dryRun: boolean,
-  twoWayOn: boolean,
+  flags: AnswerFlags,
 ): Promise<Result<{ reports: Reported[]; skipped: number }>> {
   const reports: Reported[] = [];
   let skipped = 0;
   for (const decision of decisionsOf(graph)) {
-    const action = await decideOne(context, repo, graph, decision, twoWayOn);
+    const action = await decideOne(context, repo, graph, decision, flags);
     if ("error" in action) {
       return action;
     }
@@ -247,7 +245,7 @@ function printAnswers(
 
 const answer: Command = {
   summary:
-    "act on the owner's latest reply on each open shape:decision issue: approve or option <X> closes it with a sender-lined comment naming what it unblocks; reject closes it as not planned and sends its direct dependents to triage; hold makes it a one-way wait (decision:one-way-wait) and question pauses its default (decision:paused), both left open; --dry-run decides and prints, writing nothing",
+    "act on the owner's latest reply on each open shape:decision issue: approve or option <X> closes it with a sender-lined comment naming what it unblocks; reject closes it as not planned and sends its direct dependents to triage; hold makes it a one-way wait (decision:one-way-wait) and question pauses its default (decision:paused), both left open; with decision-free-text-readback on, free text with no reading starts one researcher to read it back, and a rerun starts no second one, open or closed; --dry-run decides and prints, writing nothing",
   options: { "dry-run": "boolean" },
   help: decisionAnswerHelp,
   async run(context) {
@@ -260,12 +258,9 @@ const answer: Command = {
     if ("error" in graph) {
       return fail(context, graph.error, FAILED);
     }
-    let twoWayOn: boolean;
+    let flags: AnswerFlags;
     try {
-      twoWayOn = await decisionTwoWayCheckOn(
-        context.deps.fs,
-        await context.deps.root(),
-      );
+      flags = await answerFlagsOf(context);
     } catch (error) {
       if (error instanceof FlagError) {
         return fail(context, error.message, FAILED);
@@ -277,7 +272,7 @@ const answer: Command = {
       repo.value,
       graph.value,
       dryRun,
-      twoWayOn,
+      flags,
     );
     if ("error" in answered) {
       return fail(context, answered.error, FAILED);
