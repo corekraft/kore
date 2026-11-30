@@ -20,6 +20,7 @@ const untouched = (): never => {
   throw new Error("the two-way flag reads no file: its overlay is mocked");
 };
 const fs: FileSystem = {
+  readLines: vi.fn<FileSystem["readLines"]>(),
   readFile: untouched,
   writeFile: untouched,
   createFile: untouched,

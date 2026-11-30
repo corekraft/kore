@@ -17,6 +17,7 @@ export type FakeFileSystem = { [K in keyof FileSystem]: Mock<FileSystem[K]> };
 
 export function fakeFileSystem(): FakeFileSystem {
   return {
+    readLines: vi.fn<FileSystem["readLines"]>(),
     readFile: vi.fn<FileSystem["readFile"]>(),
     writeFile: vi.fn<FileSystem["writeFile"]>(),
     createFile: vi.fn<FileSystem["createFile"]>(),

@@ -1,3 +1,4 @@
+import { vi } from "vitest";
 // Fixtures shared by the writer budget's unit specs (writer-budget.spec.ts, writer-budget-audit.spec.ts).
 // Not a unit: it builds test data only (ADR 0098).
 
@@ -14,6 +15,7 @@ const unused = (name: string) => (): Promise<never> =>
 
 /** A typed file system with every member rejecting, so a call to any of them fails the case. */
 export const budgetFs: FileSystem = {
+  readLines: vi.fn<FileSystem["readLines"]>(),
   readFile: unused("readFile"),
   writeFile: unused("writeFile"),
   createFile: unused("createFile"),

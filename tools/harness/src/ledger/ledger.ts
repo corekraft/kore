@@ -33,6 +33,9 @@ export interface ListResult {
   skipped: number;
 }
 
+/** One streamed line: a stored event that matches the filter, or a line that was skipped. */
+export type LedgerLine = { event: LedgerEvent } | { skipped: true };
+
 /** An append-only JSONL ledger of stage events at one path. */
 export class Ledger {
   constructor(
@@ -59,33 +62,41 @@ export class Ledger {
     return { ok: true, event };
   }
 
+  /**
+   * Streams the ledger line by line in file order: each matching event, and a skipped
+   * marker for each line that is not a stored event. A missing ledger yields nothing.
+   */
+  async *stream(filter: ListFilter): AsyncIterable<LedgerLine> {
+    try {
+      for await (const line of this.fs.readLines(this.path)) {
+        if (line === "") {
+          continue;
+        }
+        const event = parseLine(line);
+        if (event === undefined) {
+          yield { skipped: true };
+        } else if (matches(event, filter)) {
+          yield { event };
+        }
+      }
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
+        throw error;
+      }
+    }
+  }
+
   async list(filter: ListFilter): Promise<ListResult> {
-    const text = await this.read();
     const events: LedgerEvent[] = [];
     let skipped = 0;
-    for (const line of text.split("\n")) {
-      if (line === "") {
-        continue;
-      }
-      const event = parseLine(line);
-      if (event === undefined) {
+    for await (const line of this.stream(filter)) {
+      if ("skipped" in line) {
         skipped += 1;
-      } else if (matches(event, filter)) {
-        events.push(event);
+      } else {
+        events.push(line.event);
       }
     }
     return { events, skipped };
-  }
-
-  private async read(): Promise<string> {
-    try {
-      return await this.fs.readFile(this.path);
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-        return "";
-      }
-      throw error;
-    }
   }
 }
 

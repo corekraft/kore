@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { CliDeps } from "../src/cli/index.js";
 import { run } from "../src/cli/index.js";
 import { FakeRunner } from "../src/testing/index.js";
@@ -40,6 +40,7 @@ function harness(
     stdin: () => Promise.resolve(""),
     fs: {
       hasGlobMatch: () => Promise.resolve(false),
+      readLines: vi.fn(),
       readFile: (path) =>
         rel(path) in files
           ? Promise.resolve(files[rel(path)] ?? "")

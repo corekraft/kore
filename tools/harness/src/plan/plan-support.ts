@@ -26,6 +26,7 @@ export type FakeDeps = Omit<
 export function fakeFileSystem(): FakeFileSystem {
   return {
     hasGlobMatch: vi.fn<FileSystem["hasGlobMatch"]>(),
+    readLines: vi.fn<FileSystem["readLines"]>(),
     readFile: vi.fn<FileSystem["readFile"]>(),
     writeFile: vi.fn<FileSystem["writeFile"]>(),
     createFile: vi.fn<FileSystem["createFile"]>(),

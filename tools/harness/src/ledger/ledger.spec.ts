@@ -93,9 +93,18 @@ const stored = (id: string, extra: Record<string, unknown> = {}) => ({
   ...extra,
 });
 
-/** A file of the given lines, read through the fake file system. */
+/** A file of the given lines, read one at a time through the fake's readLines. */
 function fileOf(fs: ReturnType<typeof fakeFileSystem>, text: string) {
-  fs.readFile.mockResolvedValue(text);
+  fs.readLines.mockImplementation(async function* () {
+    yield* text.split("\n");
+  });
+}
+
+/** A read that rejects on its first next(), as node's fs does for a missing or unreadable file. */
+function readsFailWith(fs: ReturnType<typeof fakeFileSystem>, error: Error) {
+  fs.readLines.mockImplementation(() => ({
+    [Symbol.asyncIterator]: () => ({ next: () => Promise.reject(error) }),
+  }));
 }
 
 describe("Ledger.list", () => {
@@ -110,7 +119,8 @@ describe("Ledger.list", () => {
       events: [{ id: "e1" }, { id: "e2" }],
       skipped: 0,
     });
-    expect(fs.readFile.mock.calls).toEqual([[PATH]]);
+    expect(fs.readLines.mock.calls).toEqual([[PATH]]);
+    expect(fs.readFile).not.toHaveBeenCalled();
   });
 
   it("validates each stored line as a stored event", async () => {
@@ -125,13 +135,13 @@ describe("Ledger.list", () => {
 
   it("returns nothing, without error, when the ledger does not exist", async () => {
     const { fs, ledger } = setup();
-    fs.readFile.mockRejectedValue(withCode("ENOENT"));
+    readsFailWith(fs, withCode("ENOENT"));
     expect(await ledger.list({})).toEqual({ events: [], skipped: 0 });
   });
 
   it("rethrows a read error other than a missing file", async () => {
     const { fs, ledger } = setup();
-    fs.readFile.mockRejectedValue(withCode("EACCES", "EACCES"));
+    readsFailWith(fs, withCode("EACCES", "EACCES"));
     await expect(ledger.list({})).rejects.toThrow("EACCES");
   });
 
