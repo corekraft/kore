@@ -64,6 +64,16 @@ export {
   type RecordedComment,
 } from "./ranking-record.js";
 export {
+  ResumeError,
+  readResume,
+  spawnEnvError,
+  writeResume,
+  type ReadResume,
+  type ResumeComment,
+  type ResumePorts,
+  type Written as ResumeWritten,
+} from "./resume.js";
+export {
   checkGraph,
   criticalPathOf,
   type CriticalPath,
