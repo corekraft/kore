@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import * as products from "./index.js";
 
 describe("the products domain's public surface", () => {
-  it("exposes the table parser, the planner, the audit, the exempt list, the gh adapter and the error class the CLI uses", () => {
+  it("exposes the table parsers, the planner, the audits, the exempt list, the gh adapters and the error class the CLI uses", () => {
     expect(Object.keys(products).sort()).toEqual([
       "EXEMPT_KINDS",
       "LIST_LIMIT",
@@ -10,13 +10,20 @@ describe("the products domain's public surface", () => {
       "PRODUCT_LABEL_COLOR",
       "ProductsError",
       "applyLabelPlan",
+      "auditPrPaths",
       "auditProductLabels",
+      "linkedIssueOf",
+      "ownersFrom",
+      "parseCrossDomainTable",
       "parseExemptTable",
       "parseProductTable",
       "planProductLabels",
       "productLabel",
+      "readCharters",
+      "readIssueLabels",
       "readOpenIssues",
       "readProductState",
+      "readPullRequest",
     ]);
   });
 
