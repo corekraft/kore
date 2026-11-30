@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { harnessHelp, readMayRun } from "./guard-role-allow.js";
+import { harnessHelp, readMayRun, reportShell } from "./guard-role-allow.js";
 import {
   mergesPr,
   runsJudgeTool,
@@ -99,6 +99,7 @@ beforeEach(() => {
     hit("role-read-only", `${what} types into a pane; session notify`),
   );
   vi.mocked(block).mockImplementation(hit);
+  vi.mocked(reportShell).mockImplementation((command) => command);
 });
 
 describe("runsInline: an interpreter given code, or an editor told to edit in place", () => {
