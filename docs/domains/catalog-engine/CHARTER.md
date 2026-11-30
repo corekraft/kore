@@ -13,6 +13,7 @@ owns:
     "tools/kore/src/platform/reconcile.ts",
     "tools/kore/src/platform/reconcile.spec.ts",
     "tools/kore/src/platform/reconcile-class-change.spec.ts",
+    "tools/kore/src/platform/reconcile-[!t]*",
     "tools/kore/src/platform/readiness.ts",
     "tools/kore/src/platform/readiness.spec.ts",
     "tools/kore/src/platform/readiness-argocd*",
@@ -31,6 +32,9 @@ owns:
     "tools/kore/src/platform/readiness-support*",
     "tools/kore/src/platform/readiness-webhook*",
     "tools/kore/src/platform/readiness-xrd*",
+    "tools/kore/src/platform/readiness-[!go]*",
+    "tools/kore/src/platform/readiness-organization*",
+    "tools/kore/src/platform/gated-release*",
     "tools/kore/src/platform/render*",
     "tools/kore/src/platform/up.ts",
     "tools/kore/src/platform/up.spec.ts",
@@ -50,6 +54,10 @@ owns:
     "tools/kore/src/config/crd-ownership*",
     "tools/kore/src/config/patch-validation*",
     "tools/kore/src/cluster/readiness.ts",
+    "tools/kore/integration/platform/readiness*",
+    "tools/kore/integration/platform/platform.readiness-[!a]*",
+    "tools/kore/integration/platform/platform.readiness.spec.ts",
+    "tools/kore/integration/platform/render*",
   ]
 ---
 

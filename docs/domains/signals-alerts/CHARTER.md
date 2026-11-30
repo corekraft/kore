@@ -5,7 +5,10 @@ last-verified: 2026-11-29
 owns:
   [
     "docs/domains/signals-alerts/**",
+    "infra/charts/service-observability/Chart.yaml",
     "infra/charts/service-observability/templates/rules.yaml",
+    "infra/charts/service-observability/values.schema.json",
+    "infra/charts/service-observability/values.yaml",
     "infra/observability/config/files/rules/platform.yaml",
     "infra/observability/config/templates/platform-alert-rules.yaml",
     "infra/observability/config/templates/prometheus-disk-rules.yaml",

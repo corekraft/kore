@@ -56,7 +56,7 @@ Each line below is decided by an accepted ADR and names its capability id in
   ([ADR 0076](decisions/0076-k3d-replaces-minikube.md#decision); the
   registry is Images', see Next to other domains).
 - **Worktrees that share a cluster share its locks**
-  (`local-shared-cluster-locks`). The cluster lock is a host file, not a Lease
+  (`local-shared-cluster-locks`). The [cluster lock](../context-map.md#terms-with-two-meanings) is a host file, not a Lease
   in the cluster; the exclusive host lease is taken before it, and `session
 spawn` refuses a writer while it is held
   ([ADR 0094](decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md#decision)).

@@ -75,7 +75,7 @@ Minikube profile once, by hand.
 
 ## local-shared-cluster-locks
 
-Worktrees that share one local cluster share its cluster lock and the exclusive
+Worktrees that share one local cluster share its [cluster lock](../context-map.md#terms-with-two-meanings) and the exclusive
 host lease. The cluster lock is a host file, `~/.kore/locks/<cluster>.lock`,
 keyed by the cluster name, not a Lease in the cluster: a mutation waits for a
 live holder, names the holder's pid, worktree and lock path, and is refused if

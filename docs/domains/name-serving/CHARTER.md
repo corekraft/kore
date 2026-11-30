@@ -385,13 +385,13 @@ The `owns:` globs above are the claim; the ownership check reads them.
   - `infra/charts/platform-config/templates/gateway*.yaml` sit in
     `infra/charts/platform-config/**`, which the context map starts Operator
     portal and GitOps from. Mesh and network security already claims
-    `mesh-policy.yaml` from the same chart.
+    `mesh-policy.yaml` from the same chart. Carve-out: #2739.
   - The hostname test files sit under `infra/policies/gatekeeper/**`, which
     the context map starts Admission policy from. The context map also says
     the `kore-hostname-ownership*` charts stay with the domain whose rules they
-    hold, which is this one.
+    hold, which is this one. Carve-out: #2740.
   - `readiness-gateway*` sits in the catalog engine's `readiness*` family in
-    `tools/kore/src/platform/`.
+    `tools/kore/src/platform/`. Carve-out: #2741.
   - `gateway-proxy-budget.yaml` implements ADR 0154 (`proposed`,
     platform-wide).
 
