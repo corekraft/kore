@@ -1,15 +1,20 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Runner } from "../runtime/index.js";
 import { gatherChecks } from "./checks.js";
-import {
-  REVIEWERS,
-  ciJob,
-  jobs,
-  ok,
-  review,
-  rollupCheck,
-  view,
-} from "./checks-support.js";
+import { REVIEWERS, ok, review, rollupCheck, view } from "./checks-support.js";
+
+/** A CI job as `gh run view --json jobs` lists it, with the steps it ran. */
+const ciJob = (
+  name: string,
+  steps: { name: string; conclusion: string }[],
+) => ({
+  name,
+  steps,
+});
+
+/** The `gh run view --json jobs` output for these CI jobs. */
+const jobs = (...list: ReturnType<typeof ciJob>[]) =>
+  JSON.stringify({ jobs: list });
 
 const runner = { run: vi.fn<Runner["run"]>() };
 const clean = [review("principles-review: No violations.")];
