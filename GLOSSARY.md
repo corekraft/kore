@@ -734,10 +734,6 @@ _Avoid_: Registration, service manifest
 The half of an app record that says what a service is and may do: its suborg, repository, components, resources, grants, hostnames and gateway.
 _Avoid_: Service definition
 
-**Release file**:
-The half of an app record that says what runs: the signed digest of each component and the on or off state of each flag. Only the platform writes it.
-_Avoid_: Lock, deploy file
-
 **Suborg**:
 An organization one level below the tenant root. It is the namespace, quota and trust boundary of its services, the second label of their hostnames, and may be a short-lived sandbox that is torn down whole.
 _Avoid_: Team, project, tenant
@@ -782,11 +778,6 @@ The time a release named as last-used must have run before a **Contract release*
 may follow. There is no fixed minimum. Not a rollout's soak window, which App
 flags defines ([its glossary](docs/domains/app-flags/GLOSSARY.md)).
 _Avoid_: Bake time, cooldown
-
-**Dark deploy**:
-Rolling a **Candidate** out with every flag it introduces off, so the new code
-runs and the new behaviour does not.
-_Avoid_: Silent deploy
 
 **Expand migration**:
 A schema change that the previous release still runs correctly against. A

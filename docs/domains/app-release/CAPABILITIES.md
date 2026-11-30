@@ -53,7 +53,7 @@ admission still decides what runs.
 ## Not yet a capability
 
 These are built or planned, but rest on
-[ADR 0172](../../decisions/0172-the-platform-bumps-the-app-record-and-the-judge-merges-it-dark.md),
+[ADR 0172](decisions/0172-the-platform-bumps-the-app-record-and-the-judge-merges-it-dark.md),
 which is `proposed`. A capability enters this list only once an accepted ADR or
 a closed decision item decides it. #2498 asks for that decision.
 
