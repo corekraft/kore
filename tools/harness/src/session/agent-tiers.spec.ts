@@ -171,8 +171,8 @@ describe("the judge states which safety patterns merge without the owner", () =>
     },
   );
 
-  it("judge links ADR 0099 instead of copying the rule", () => {
-    expect(body("judge")).toContain(`(../../${FACTORY_ADRS}0099-`);
+  it("judge names ADR 0099 by number instead of copying the rule", () => {
+    expect(body("judge")).toContain("ADR 0099");
   });
 });
 
@@ -232,9 +232,9 @@ describe("the advisor definition", () => {
     expect(body()).toContain("node skills/bin/harness.mjs decision make");
   });
 
-  it("never downgrades a reserved question, and links ADR 0120 instead of copying its list", () => {
+  it("never downgrades a reserved question, and names ADR 0120 by number instead of copying its list", () => {
     expect(body()).toMatch(/escalate/);
-    expect(body()).toContain(`(../../${FACTORY_ADRS}0120-`);
+    expect(body()).toContain("ADR 0120");
   });
 });
 
@@ -317,10 +317,10 @@ describe("the judgment definition", () => {
     expect(found().tools).toEqual(["Read", "Grep", "Glob", "Bash"]);
   });
 
-  it("ends with the fenced plan and links ADR 0121 instead of copying its plan form", () => {
+  it("ends with the fenced plan and names ADR 0121 by number instead of copying its plan form", () => {
     expect(body()).toContain("PLAN-JSON");
     expect(body()).toContain("END-PLAN-JSON");
-    expect(body()).toContain(`(../../${FACTORY_ADRS}0121-`);
+    expect(body()).toContain("ADR 0121");
   });
 
   it("refuses to spawn, edit, merge, label, approve, record an outcome, turn a flag on or answer a reserved decision", () => {
