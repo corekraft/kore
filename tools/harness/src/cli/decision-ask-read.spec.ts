@@ -22,7 +22,7 @@ function runnerPrinting(stdout: string) {
 }
 
 describe("readIssue", () => {
-  it("reads the body and the comment bodies through gh, under the target's repository and the checkout root", async () => {
+  it("reads the body and each comment's body and URL through gh, under the target's repository and the checkout root", async () => {
     const { runner, run } = runnerPrinting(
       JSON.stringify({
         body: "BRIEF",
@@ -35,7 +35,10 @@ describe("readIssue", () => {
 
     expect(await readIssue(runner, ROOT, TARGET)).toEqual({
       body: "BRIEF",
-      comments: ["VERDICT ONE", "VERDICT TWO"],
+      comments: [
+        { body: "VERDICT ONE", url: "u1" },
+        { body: "VERDICT TWO", url: "u2" },
+      ],
     });
     expect(run).toHaveBeenCalledWith(
       "gh",
@@ -75,7 +78,7 @@ describe("readIssue's reading of the gh reply", () => {
 
     expect(await readIssue(runner, ROOT, TARGET)).toEqual({
       body: "BRIEF",
-      comments: [""],
+      comments: [{ body: "", url: "u1" }],
     });
   });
 
@@ -83,14 +86,30 @@ describe("readIssue's reading of the gh reply", () => {
     const { runner } = runnerPrinting(
       JSON.stringify({
         body: "BRIEF",
-        comments: [{ body: "first" }, { body: "second" }],
+        comments: [
+          { body: "first", url: "u1" },
+          { body: "second", url: "u2" },
+        ],
       }),
     );
 
-    expect((await readIssue(runner, ROOT, TARGET)).comments).toEqual([
-      "first",
-      "second",
-    ]);
+    expect(
+      (await readIssue(runner, ROOT, TARGET)).comments.map(
+        (comment) => comment.body,
+      ),
+    ).toEqual(["first", "second"]);
+  });
+
+  it("refuses a comment with no URL, since a verdict on it could not be linked", async () => {
+    const { runner } = runnerPrinting(
+      JSON.stringify({ body: "BRIEF", comments: [{ body: "VERDICT" }] }),
+    );
+
+    await expect(readIssue(runner, ROOT, TARGET)).rejects.toThrow(
+      new DecisionError(
+        "gh issue view printed a comment with no URL for issue #878, so a verdict on it cannot be linked. Rerun the command; if it persists, check the issue's comments with `gh issue view 878 --json comments`.",
+      ),
+    );
   });
 
   it("refuses a reply with no body, since whether the issue is a brief cannot be read", async () => {
