@@ -1,5 +1,6 @@
 ---
 status: accepted
+scope: platform
 summary: Refines ADR 0077: a pull request references, and does not close, an issue whose outcome needs a live or nightly run; the issue closes once a green run is recorded on it.
 date: 2026-11-12
 last-verified: 2026-11-12

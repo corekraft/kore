@@ -149,6 +149,7 @@ it("ADR frontmatter needs a date, and a superseded ADR needs a resolving superse
     "docs/decisions/0001-a.md": [
       "---",
       "status: superseded",
+      "scope: platform",
       "summary: Decides the thing.",
       "last-verified: 2026-11-07",
       "superseded-by: docs/decisions/0009-none.md",
@@ -158,7 +159,7 @@ it("ADR frontmatter needs a date, and a superseded ADR needs a resolving superse
     ].join("\n"),
   });
   assert.deepEqual(messages(tree), [
-    "docs/decisions/0001-a.md:5: frontmatter superseded-by docs/decisions/0009-none.md does not exist; use the replacing ADR's path from the repository root",
+    "docs/decisions/0001-a.md:6: frontmatter superseded-by docs/decisions/0009-none.md does not exist; use the replacing ADR's path from the repository root",
     "docs/decisions/0001-a.md:1: frontmatter date is missing; add a date: line",
   ]);
   tree["docs/decisions/0001-a.md"] = (tree["docs/decisions/0001-a.md"] ?? "")

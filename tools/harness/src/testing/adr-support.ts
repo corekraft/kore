@@ -26,6 +26,7 @@ export function adrFile(n: string, slug: string): string {
   return [
     "---",
     "status: accepted",
+    "scope: platform",
     "summary: Existing.",
     "date: 2026-01-01",
     "last-verified: 2026-01-01",

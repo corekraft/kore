@@ -30,6 +30,7 @@ export const planFrontmatter = [
 export const adrFrontmatter = [
   "---",
   "status: accepted",
+  "scope: platform",
   "date: 2026-09-13",
   "summary: Decides the thing.",
   "last-verified: 2026-11-07",

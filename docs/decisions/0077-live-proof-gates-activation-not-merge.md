@@ -1,5 +1,6 @@
 ---
 status: accepted
+scope: platform
 summary: Live proof of a cluster-facing change gates turning it on in an environment, not merging it, except for changes declared no-behaviour-change.
 date: 2026-11-11
 last-verified: 2026-11-23

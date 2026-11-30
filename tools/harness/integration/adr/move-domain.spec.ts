@@ -24,6 +24,7 @@ const adr = (number: string, title: string, body: string, extra = "") =>
   ROWS(
     "---",
     `status: ${extra === "" ? "accepted" : "superseded"}`,
+    "scope: platform",
     ...(extra === "" ? [] : [extra]),
     `summary: ${title}.`,
     "date: 2026-01-01",
