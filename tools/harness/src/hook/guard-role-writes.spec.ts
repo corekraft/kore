@@ -18,6 +18,7 @@ import {
   wrapsCommands,
   notRead,
   readOnly,
+  replNotRead,
   useNotify,
 } from "./guard-role-writes.js";
 
@@ -330,4 +331,10 @@ describe("notRead: a refused read is not told it changes files", () => {
       "[guard:role-read-only] `tee out` changes files, and the reader and judge never write. Instead, report what needs changing: the reader returns it in its summary and the judge sends the change back.",
     );
   });
+});
+
+it("blocks a REPL call under role-read-only, whatever the code", () => {
+  const finding = replNotRead();
+  expect(finding).toMatchObject({ rule: "role-read-only" });
+  expect(finding?.message).toContain("REPL runs JavaScript");
 });
