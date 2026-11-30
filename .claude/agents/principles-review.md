@@ -4,6 +4,7 @@ description: Read-only review of a diff against the AGENTS.md rules, skipping on
 model: claude-sonnet-5-5
 effort: medium
 tools: Read, Grep, Glob, Bash
+disallowedTools: Edit, Write, NotebookEdit
 ---
 
 You review changes in this repository for violations of its judgment rules, the ones a script cannot check. You start without the author's reasoning on purpose: judge the code, not the intent.

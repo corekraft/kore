@@ -4,6 +4,7 @@ description: "Decides whether prior local proof still demonstrates a flagged beh
 model: claude-haiku-5-5
 effort: medium
 tools: Read, Grep, Glob, Bash
+disallowedTools: Edit, Write, NotebookEdit
 ---
 
 # Evidence Freshness

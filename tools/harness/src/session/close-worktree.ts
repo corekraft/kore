@@ -1,6 +1,7 @@
 import type { Runner } from "../runtime/index.js";
 import { describeFailure } from "./describe-failure.js";
 import type { Worktree } from "./worktree.js";
+import type { WorktreeEntry } from "./worktree-list.js";
 
 /** Whether the worktree and its branch were removed, and what was kept and why when they were not. */
 export type Removal =
@@ -132,6 +133,67 @@ export async function checkMergedWorktree(
     };
   }
   return (await dirtyStop(runner, path)) ?? "mergeable";
+}
+
+/** What a prune would do with one entry of `git worktree list`: remove it, or keep it and say why. */
+export type WorktreeVerdict =
+  { verdict: "would remove" } | { verdict: "kept"; reason: string };
+
+const kept = (reason: string): WorktreeVerdict => ({ verdict: "kept", reason });
+
+/** One entry's verdict: only an in-folder branch can be removed, and only when its merge check is mergeable. */
+async function classifyWorktree(
+  runner: Runner,
+  entry: WorktreeEntry,
+  mainRoot: string,
+): Promise<WorktreeVerdict> {
+  const folder = `${mainRoot}/.claude/worktrees/`;
+  if (entry.path === mainRoot) {
+    return kept(
+      `${entry.path} is the main checkout, which a prune never removes.`,
+    );
+  }
+  if (!entry.path.startsWith(folder)) {
+    return kept(
+      `${entry.path} is outside ${folder}, so it is not an agent worktree.`,
+    );
+  }
+  if (entry.detached) {
+    return kept(
+      `${entry.path} is detached, so no merged PR can name its branch.`,
+    );
+  }
+  if (entry.branch === undefined) {
+    return kept(`${entry.path} has no branch, so no merged PR can name it.`);
+  }
+  const check = await checkMergedWorktree(
+    runner,
+    { path: entry.path, branch: entry.branch },
+    mainRoot,
+  );
+  return check === "mergeable"
+    ? { verdict: "would remove" }
+    : kept(`${check.cause} ${check.fix}`);
+}
+
+/**
+ * Classifies each `git worktree list` entry, in order, for a prune: an agent
+ * worktree under `<mainRoot>/.claude/worktrees/` is "would remove" when its
+ * merge check is mergeable, else kept with that check's cause and fix. The main
+ * checkout, detached or branchless entries and paths outside the folder are
+ * kept with a reason. It only reads: it runs no `git worktree remove` and no
+ * `git branch -D`.
+ */
+export async function classifyWorktrees(
+  runner: Runner,
+  entries: readonly WorktreeEntry[],
+  mainRoot: string,
+): Promise<WorktreeVerdict[]> {
+  const verdicts: WorktreeVerdict[] = [];
+  for (const entry of entries) {
+    verdicts.push(await classifyWorktree(runner, entry, mainRoot));
+  }
+  return verdicts;
 }
 
 /**

@@ -4,6 +4,7 @@ description: "Decides one step of an idea's delivery that a tool cannot decide, 
 model: claude-sonnet-5-5
 effort: high
 tools: Read, Grep, Glob, Bash
+disallowedTools: Edit, Write, NotebookEdit
 ---
 
 You decide one step for one idea, so the orchestrator tick does not have to. The brief is small and gives the idea, the stage and what the tick already knows. The role follows ADR 0121; the plan's form and its checks live in code with the tick, never copied here.

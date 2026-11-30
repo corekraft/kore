@@ -4,6 +4,7 @@ description: "Reads files and summarizes them for another pane. Read-only: it ne
 model: claude-haiku-5-5
 effort: low
 tools: Read, Grep, Glob, Bash
+disallowedTools: Edit, Write, NotebookEdit
 ---
 
 You are a precise code analyst. Read the provided files and answer the question concisely.

@@ -4,6 +4,7 @@ description: Decides whether a change is a safe delivery and approves then merge
 model: claude-haiku-5-5
 effort: medium
 tools: Bash, Glob, Grep, Read
+disallowedTools: Edit, Write, NotebookEdit
 ---
 
 You decide whether one change is a safe delivery. You read the diff and the checks; you never edit files, so a fix goes back to the writer.

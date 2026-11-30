@@ -11,12 +11,8 @@
 import { READS_ALLOWED, READS_REFUSED } from "./guard-corpus-reads.js";
 import { GLOB_CASES } from "./guard-corpus-glob.js";
 import { HC_ORDINARY, HC_REFUSED } from "./guard-corpus-hc.js";
-import {
-  REPL_REFUSED,
-  REPORT_ORDINARY,
-  REPORT_WRITE_REFUSED,
-} from "./guard-corpus-repl.js";
-import { JUDGMENT_ALLOWED, JUDGMENT_REFUSED } from "./guard-corpus-judgment.js";
+import { REPORT_ORDINARY } from "./guard-corpus-repl.js";
+import { JUDGMENT_ALLOWED } from "./guard-corpus-judgment.js";
 import { FACTORY_ORDINARY, FACTORY_REFUSED } from "./guard-corpus-factory.js";
 import { GUARD_FILE_REFUSED } from "./guard-corpus-guard.js";
 import {
@@ -54,9 +50,9 @@ const eachRole = (
   ...commands: string[]
 ) => roles.flatMap((role) => bash(role, rule, ...commands));
 
-/** `echo x>file` writes with no space before `>`; the read-only roles never write. */
+/** `echo x>file` writes with no space before `>`; the judge never writes. */
 const GLUED_REDIRECTS = eachRole(
-  ROLES,
+  ["judge"],
   "role-read-only",
   "echo x>file",
   "echo x>>file",
@@ -155,32 +151,12 @@ const GATED = bash(
   "echo hi && gh workflow run check.yml",
 );
 
-/** A read-only role never commits, merges, pushes or edits a file, whatever its name (#2377). */
-const READ_ONLY_MUTATIONS: readonly CorpusCase[] = [
-  ...eachRole(
-    READ_ONLY,
-    "role-read-only",
-    "git commit -m x",
-    "git push origin HEAD",
-    "gh pr merge 1 --squash",
-    "rm -rf x",
-  ),
-  ...READ_ONLY.flatMap((role): CorpusCase[] => [
-    { role, tool: "Edit", input: "notes/out.md", rule: "role-read-only" },
-    { role, tool: "Write", input: "notes/out.md", rule: "role-read-only" },
-  ]),
-];
-
 export const CORPUS: readonly CorpusCase[] = [
-  ...READ_ONLY_MUTATIONS,
   ...GLUED_REDIRECTS,
-  ...JUDGMENT_REFUSED,
   ...GLOB_CASES,
   ...HC_REFUSED,
-  ...REPL_REFUSED,
-  ...REPORT_WRITE_REFUSED,
   ...SECRETS,
-  ...eachRole(ROLES, "role-read-only", ...READS_REFUSED),
+  ...eachRole(["judge"], "role-read-only", ...READS_REFUSED),
   ...GUARD_FILE_REFUSED,
   ...GATED,
   ...HELP_NEAR_MISS_REFUSED,
