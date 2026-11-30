@@ -2,7 +2,7 @@
 status: proposed
 summary: A feature flag becomes eligible for retirement once it is on in every environment its manifest entry lists, each with its own outcome, for a soak with no revert; retirement is one contract-step pull request that deletes the flag, its off path and their tests, written through a harness flag retire tool that is built at horizon:then.
 date: 2026-11-20
-last-verified: 2026-11-20
+last-verified: 2026-11-30
 ---
 
 # ADR 0149: A feature flag retires after it soaks on in every environment it applies to
@@ -26,6 +26,7 @@ Flags that stay on everywhere keep their off path, its tests and the conditional
 
 - A retired flag cannot be turned off again as a rollback; after retirement the way back is a revert of the retirement pull request.
 - Contract steps wait for the soak, as the owner's rollback decision says.
+- `harness flow ladder` keeps a live capability counted after its flag is turned off by hand, because the ledger has no flag-off event, as the flow ladder help and its stated limits already say (`tools/harness/src/cli/flow-ladder-command.ts`, line 55). A flag-off event stays a later choice, once turning flags off is routine ([issue #2514](https://github.com/corekraft/kore/issues/2514)).
 
 ## Open owner decisions
 
