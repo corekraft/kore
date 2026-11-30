@@ -3,8 +3,11 @@
 // prices) over one week's ceiling, with the span from its first event to its last beside it. A
 // size, not a rate. A model with no plan weight is named, never read as zero.
 
+// oxlint-disable import/max-dependencies -- the shares read the idea rows, their grouping (#2753), the span and the share arithmetic, one module each (#1048)
+
 import type { LedgerEvent } from "../ledger/index.js";
 import type { Span } from "./scope.js";
+import { eventsByIdea } from "./cost-waiting-ideas.js";
 import { ideasWithWritingIn } from "./cost-waiting-ideas-writing.js";
 import { levelOf, readingOf, type ShareUnit } from "./cost-waiting-shares.js";
 import { ideaSpanSeconds } from "./cost-waiting-shares-span.js";
@@ -20,13 +23,14 @@ export function ideaSharesIn(
 ): IdeaShares {
   const planned = { ...options, prices: planPricesOf(events) };
   const ceiling = options.weeklyTokenCeiling;
+  const byIdea = eventsByIdea(events);
   const units = ideasWithWritingIn(events, window, planned).ideas.map(
     (row) => ({
       idea: row.idea,
       unit: {
         plan: row.dollars ?? 0,
         unweighted: row.unpricedModels ?? [],
-        spanSeconds: ideaSpanSeconds(events, row.idea),
+        spanSeconds: ideaSpanSeconds(byIdea.get(row.idea) ?? []),
       } satisfies ShareUnit,
     }),
   );
