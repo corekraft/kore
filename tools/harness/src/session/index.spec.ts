@@ -4,6 +4,8 @@ import { resolveTier } from "./agent-definition.js";
 import { check, checkHelp } from "./check.js";
 import { close, closeHelp } from "./close.js";
 import { resolveTier as exported, session } from "./index.js";
+import { prune } from "./prune.js";
+import { pruneHelp } from "./prune-help.js";
 import { report, reportHelp } from "./report.js";
 import { send, sendHelp } from "./send.js";
 import { spawnHc } from "./spawn-hc.js";
@@ -22,6 +24,8 @@ vi.mock("./close.js", () => ({
   close: vi.fn(),
   closeHelp: { purpose: "close help" },
 }));
+vi.mock("./prune.js", () => ({ prune: vi.fn() }));
+vi.mock("./prune-help.js", () => ({ pruneHelp: { purpose: "prune help" } }));
 vi.mock("./report.js", () => ({
   report: vi.fn(),
   reportHelp: { purpose: "report help" },
@@ -46,11 +50,12 @@ beforeEach(() => {
 });
 
 describe("the session domain's command set", () => {
-  it("exposes spawn, wait, report, send, check, close, tier and exec, and no other command", () => {
+  it("exposes spawn, wait, report, send, check, close, prune, tier and exec, and no other command", () => {
     expect(Object.keys(session).sort()).toEqual([
       "check",
       "close",
       "exec",
+      "prune",
       "report",
       "send",
       "spawn",
@@ -70,6 +75,7 @@ describe("the session domain's command set", () => {
     ["send", send],
     ["check", check],
     ["close", close],
+    ["prune", prune],
     ["tier", tier],
   ] as const)("runs %s through its own module", async (name, module) => {
     const context = {} as CommandContext;
@@ -85,9 +91,15 @@ describe("the session domain's command set", () => {
     ["send", sendHelp],
     ["check", checkHelp],
     ["close", closeHelp],
+    ["prune", pruneHelp],
     ["tier", tierHelp],
   ] as const)("takes %s's help record from its own module", (name, help) => {
     expect(session[name]?.help).toBe(help);
+  });
+
+  it("declares prune with no flags and no operand, since listing takes none", () => {
+    expect(session["prune"]?.options).toBeUndefined();
+    expect(session["prune"]?.operand).toBeUndefined();
   });
 });
 
