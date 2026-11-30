@@ -14,6 +14,8 @@ export interface AppSource {
   flagsText(): Promise<string | undefined>;
   /** The base commit's flags.yaml, or undefined when the base has none. */
   baseFlagsText(): Promise<string | undefined>;
+  /** The paths git tracks in the repository. */
+  trackedPaths(): Promise<string[]>;
   /** The paths changed between the base and HEAD. */
   changedPaths(): Promise<string[]>;
   /** The paths changed between the base and HEAD, each with its git status. */
@@ -38,6 +40,8 @@ export function gitAppSource(options: GitAppSourceOptions): AppSource {
   return {
     flagsText: () => options.readText(join(dir, "flags.yaml")),
     baseFlagsText: () => showOrUndefined(runner, dir, `${base}:flags.yaml`),
+    trackedPaths: async () =>
+      nulFields(await git(runner, dir, base, ["ls-files", "-z"])),
     changedPaths: async () =>
       nulFields(
         await git(runner, dir, base, [
