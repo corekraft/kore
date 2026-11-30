@@ -10,12 +10,10 @@ The terms this domain defines. A term every domain uses with one meaning is a
 shared term in the [context map](../context-map.md#shared-terms): from it this
 domain uses the delivery loop terms (idea, safety pattern, two-way door, decision
 brief, default on silence, owner inbox), the flag terms (feature flag, environment
-flag, harness flag) and _shape_ from the work graph. The root glossary defines
-these terms this domain uses in its own sense, and this glossary links them
-rather than repeating them: [outcome](../../../GLOSSARY.md#delivery-loop)
-(delivery loop) and [tier](../../../GLOSSARY.md#self-improvement)
-(self-improvement). The harness, guardrail and primary metric are defined in
-this file's [Self-improvement](#self-improvement) section, not in the root
+flag, harness flag) and _shape_ from the work graph. Outcome, tier, group and
+handover are defined in this file in their own sense, and the root glossary's
+index links each one here. The harness, guardrail and primary metric are defined
+in this file's [Self-improvement](#self-improvement) section, not in the root
 glossary, and so is the resume state in its [Work graph](#work-graph) section.
 The writer, orchestrator and precheck are defined in this file's
 [Agent roles](#agent-roles) section, not in the root glossary.
@@ -34,6 +32,18 @@ role starts from it as an hc session, and the `factory-roles` flag that once cho
 between two copies was retired by #2669
 ([ADR 0198](decisions/0198-factory-roles-start-from-their-own-definitions-behind-a-flag.md)).
 _Avoid_: Prompt, config
+
+**Tier**:
+The model and effort a role runs at. Its definition declares it, and only an
+escalation or a recorded override changes it. A launch's tier has one origin:
+the definition, an escalation, or a recorded override.
+_Avoid_: Level, size
+
+**Group**:
+The label `group=<name>` that `session spawn` sets on a session started as part
+of a pair. `session send` reaches a session's parent, its children and its group
+siblings, and nothing else.
+_Avoid_: Team, channel
 
 **Launch wrapper**:
 The wrapper a session starts in. It makes the session's token inside the wrapper,
@@ -118,6 +128,13 @@ only these
 _Avoid_: Branch history, diff
 
 ## Ideas and outcomes
+
+**Outcome**:
+The observed result that closes an idea: an experiment result, a usage result,
+or a verification result. A merge is not an outcome. A ranked end-to-end result,
+such as shipping an app from push to flag-on, is a cross-domain product, not an
+outcome.
+_Avoid_: Done, shipped
 
 **Idea record**:
 The markdown file in `docs/ideas/` that states an idea and its expected outcome,
@@ -302,6 +319,11 @@ The **Rework** rounds per **Merged change** at which Haiku's median
 **Merged-change cost** reaches Sonnet's. The cost of one round is read from
 Haiku's own changes, and a tier with too few merged changes has none.
 _Avoid_: Savings point, parity
+
+**Handover**:
+A message from a cheap session to the stronger one that passes on a case and
+names the reason for it. It is counted as a reading and never enforced.
+_Avoid_: Escalation, transfer
 
 ## Flow and measurement
 

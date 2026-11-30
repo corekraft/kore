@@ -1031,7 +1031,7 @@ these is a recommended merge.
   activation, _evidence freshness_); a backup's last-success record (Data
   protection and recovery, _freshness record_).
 - **Group:** the label `group=<name>` that `session spawn` sets on a session
-  started as part of a pair (the root glossary's _group_); a realm group that
+  started as part of a pair (Factory delivery loop, _group_); a realm group that
   mirrors one organization in Keycloak (Identity and access, _realm group_).
 - **Identity:** a workload's SPIFFE identity on a mutual TLS connection (Mesh
   and network security, _peer identity_); an age key that decrypts only the
@@ -1047,7 +1047,7 @@ these is a recommended merge.
   (_host lease_, _host port mapping_); against a served hostname, the name a
   service is reached at (Name serving, _default host_, _hostname owner_).
 - **Handover:** a message from a cheap session to the stronger one that passes
-  on a case (Factory delivery loop, the root glossary's _handover_); the one-time
+  on a case (Factory delivery loop, _handover_); the one-time
   move of a configuration release from Helm to Argo CD (Portal, _configuration
   handover_).
 

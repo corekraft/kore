@@ -20,14 +20,12 @@ const LEDGER_EVENT_NAMES = /`pane\.(finished|stalled)`/g;
 const LINK_TARGET = /\]\([^)]*\)/g;
 
 describe("the session terms in the glossary", () => {
-  // Session terms moved to the factory glossary; only Group stays in the root glossary.
+  // Session terms, Group included, are defined in the factory glossary; the root glossary only indexes them.
   const glossary = read("docs/domains/factory/GLOSSARY.md");
-  const rootGlossary = read("GLOSSARY.md");
 
   it("defines Terminal, Report, Delivery terminal and Group", () => {
-    const defined = `${rootGlossary}\n${glossary}`;
     for (const term of ["Terminal", "Report", "Delivery terminal", "Group"]) {
-      expect(defined).toContain(`**${term}**:`);
+      expect(glossary).toContain(`**${term}**:`);
     }
   });
 
