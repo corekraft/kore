@@ -16,6 +16,8 @@ import type { DecisionBrief } from "./brief.js";
 // spawn carries the pause's lift. With decision-two-way-check off the reply is not handled yet, as on main. Every
 // sibling is mocked: spawnOf builds the spawn and is asserted on here, and its shape is answer-reading-spawn.spec.ts's.
 
+// The option readers reach this spec through answer-reading.ts's re-export of option-name.ts, which option-name.spec.ts tests.
+vi.mock("./option-name.js");
 vi.mock("../ledger/index.js", () => ({
   classifyDecisionReply: vi.fn(),
 }));

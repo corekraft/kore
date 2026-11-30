@@ -19,6 +19,8 @@ import {
 } from "./answer-reading.js";
 import type { DecisionBrief } from "./brief.js";
 
+// The option readers reach this spec through answer-reading.ts's re-export of option-name.ts, which option-name.spec.ts tests.
+vi.mock("./option-name.js");
 vi.mock("../ledger/index.js", () => ({
   classifyDecisionReply: vi.fn(),
 }));

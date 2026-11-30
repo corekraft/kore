@@ -25,6 +25,8 @@ import { READING_COMMAND } from "./post.js";
 // yet (and lifts a pause), and no researcher is spawned. The collaborators are mocked, so this spec tests only what
 // decideAnswer hands over and returns.
 
+// The option readers reach this spec through answer-reading.ts's re-export of option-name.ts, which option-name.spec.ts tests.
+vi.mock("./option-name.js");
 vi.mock("../ledger/index.js", () => ({
   classifyDecisionReply: vi.fn(),
 }));
