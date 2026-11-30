@@ -10,8 +10,8 @@ The terms this domain defines. A term every domain uses with one meaning is a
 shared term in the [context map](../context-map.md#shared-terms). From it this
 domain uses the feature flag and environment flag, the flag manifest, the
 safety pattern, and the app model's suborg namespace (the
-[root glossary](../../../GLOSSARY.md#flags-and-production) and
-[app model](../../../GLOSSARY.md#app-model)).
+[context map](../context-map.md#flags) and
+[app model](../context-map.md#app-model)).
 
 A word with another meaning elsewhere keeps that meaning in its own domain. This
 domain's senses of _activation_ and _gate_ are the namespace label and the

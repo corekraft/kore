@@ -233,49 +233,20 @@ _Avoid_: Domain (that is the capability grouping), package, layer
 
 ## Flags and production
 
-**Feature flag**:
-A flag that holds back a platform capability until it is proven live. It is
-retired once it is on in every environment it applies to.
-_Avoid_: Toggle, switch
+- [Feature flag](docs/domains/context-map.md#flags): shared (context map)
+- [Environment flag](docs/domains/context-map.md#flags): shared (context map)
+- [Harness flag](docs/domains/context-map.md#flags): shared (context map)
 
-**Environment flag**:
-A flag that selects how one kind of environment is built, not a capability. It
-stays a flag and is never retired.
-_Avoid_: Feature flag, environment variable
+- [Flag manifest](docs/domains/context-map.md#flags): shared (context map)
 
-**Harness flag**:
-A flag for the delivery loop's own tooling. It is read where the loop runs, not
-in the cluster.
-_Avoid_: Platform flag
-
-**Flag manifest**:
-The one file that declares each flag's kind, the environments it applies to and
-the flags it requires.
-_Avoid_: Flag registry, flag list
-
-**Proof run**:
-A live run that turns one new flag on in an environment from the pull request
-that carries it, using only release chart and image locks, to produce that
-flag's outcome.
-_Avoid_: Test run, canary
-
-**Retirement**:
-Deleting a feature flag, its off path and their tests once it has soaked.
-_Avoid_: Cleanup, removal
+- [Proof run](docs/domains/context-map.md#flags): shared (context map)
+- [Retirement](docs/domains/context-map.md#flags): shared (context map)
 
 ## Backup and recovery
 
-**Protection class**:
-How a thing on the box comes back after the box is lost: rebuilt from git, rebuilt from elsewhere, regenerated, or backed up. Each thing on the box has exactly one.
-_Avoid_: Backup tier, recovery tier
-
-**Recovery kit**:
-The keys and credentials the owner holds off the box and off the controller so that every backup stays readable and the box can be rebuilt. The repository lists where each is held, never a value.
-_Avoid_: Key backup, escrow
-
-**Recovery hold**:
-The state of a rebuilt environment in which no application is synced until its databases are restored. It is lifted by the restore, never by the application.
-_Avoid_: Maintenance mode, freeze
+- [Protection class](docs/domains/data-protection/GLOSSARY.md): Data protection and recovery
+- [Recovery kit](docs/domains/data-protection/GLOSSARY.md): Data protection and recovery
+- [Recovery hold](docs/domains/data-protection/GLOSSARY.md): Data protection and recovery
 
 ## Ingress
 
@@ -285,48 +256,18 @@ _Avoid_: Private zone, tailnet zone
 
 ## App model
 
-**Service**:
-The deployed unit of an application: one name, one suborg, one set of components, one app record. A repository may hold several.
-_Avoid_: App (informal only), microservice, workload
-
-**App repository**:
-The repository an application's source lives in, outside the Kore repository. It holds source, a build file and the application's declarations, never manifests.
-_Avoid_: App repo mirror, source mirror
-
-**App record**:
-The pair of files in the Kore repository that describe one service: the spec file, which people review, and the release file, which only the platform writes.
-_Avoid_: Registration, service manifest
-
-**Spec file**:
-The half of an app record that says what a service is and may do: its suborg, repository, components, resources, grants, hostnames and gateway.
-_Avoid_: Service definition
-
-**Suborg**:
-An organization one level below the tenant root. It is the namespace, quota and trust boundary of its services, the second label of their hostnames, and may be a short-lived sandbox that is torn down whole.
-_Avoid_: Team, project, tenant
-
-**Suborg namespace**:
-The one namespace a suborg's services share, named exactly like the suborg and owned by the platform, never by Argo CD or a service.
-_Avoid_: App namespace, service namespace
-
-**Grant**:
-An entry in a service's spec that lets another named service in another suborg reach it. Without one, traffic between suborgs is denied.
-_Avoid_: Allow rule, exception
+- [Service](docs/domains/context-map.md#app-model): shared (context map)
+- [App repository](docs/domains/app-release/GLOSSARY.md): App release pipeline
+- [App record](docs/domains/context-map.md#app-model): shared (context map)
+- [Spec file](docs/domains/app-release/GLOSSARY.md): App release pipeline
+- [Suborg](docs/domains/context-map.md#app-model): shared (context map)
+- [Suborg namespace](docs/domains/context-map.md#app-model): shared (context map)
+- [Grant](docs/domains/context-map.md#app-model): shared (context map)
 
 ## App delivery
 
-**Platform workflow**:
-The reusable workflow the platform owns, which every application repository
-calls pinned by commit SHA. It builds the image, runs the deterministic evals
-and signs the **Attestations**; its identity is the only signer admission
-trusts, so an application can call the evals but cannot fake their result.
-_Avoid_: Pipeline, CI template
-
-**Attestation**:
-A signed statement about one image digest made by the **Platform workflow**: the
-eval result, the declared flags, or the classified migrations. Admission requires
-the image signature and every attestation before a pod runs.
-_Avoid_: Provenance, report
+- [Platform workflow](docs/domains/images/GLOSSARY.md): Images: supply and trust
+- [Attestation](docs/domains/images/GLOSSARY.md): Images: supply and trust
 
 **Candidate**:
 An image digest that release automation built and signed but that is not yet
@@ -338,11 +279,7 @@ are listed under the context map's
 [terms with two meanings](docs/domains/context-map.md#terms-with-two-meanings).
 _Avoid_: Release candidate, build, artifact, release (alone)
 
-**Bump**:
-The platform's change to an application record in git that points it at a
-**Candidate**'s digest. It is a pull request the judge verifies and merges, and
-it touches nothing but the digest and its attestation references.
-_Avoid_: Deploy, promotion
+- [Bump](docs/domains/app-release/GLOSSARY.md): App release pipeline
 
 ## Work graph
 

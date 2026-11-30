@@ -531,12 +531,12 @@ request brings its shared terms here (#2314). The shared terms today:
   idea, safety pattern, two-way door, one-way door, decision brief, default on
   silence and owner inbox, defined below under [Delivery loop](#delivery-loop).
 - **Flags:** feature flag, environment flag, harness flag, flag manifest, proof
-  run, retirement ([glossary](../../GLOSSARY.md#flags-and-production)).
+  run, retirement, defined below under [Flags](#flags).
 - **Work graph:** shape, needed-to-build edge, needed-to-prove edge, hot-file
   edge, contract test, merge queue
   ([glossary](../../GLOSSARY.md#work-graph)).
-- **App model:** service, suborg, suborg namespace, app record, grant
-  ([glossary](../../GLOSSARY.md#app-model)).
+- **App model:** service, suborg, suborg namespace, app record, grant, defined
+  below under [App model](#app-model).
 - **Change safety:** capacity budget and maintenance window, defined below
   under [Change safety](#change-safety), not in the root glossary.
 - **Domain terms that two or more domains use in one sense:** Argo CD,
@@ -581,7 +581,9 @@ _Avoid_: Downtime, outage window
 Each term below is defined once, here, and at least one domain other than the
 one it comes from uses it in the same sense. The glossary of the domain each
 heading names links to this section rather than repeating the definitions; the
-Delivery loop terms come from the factory glossary.
+Delivery loop terms come from the factory glossary, and the Flags and App model
+terms from the Evidence and activation, Suborg tenancy and App release pipeline
+glossaries and the root glossary, which now links here.
 
 #### From Operator portal and GitOps
 
@@ -783,6 +785,60 @@ _Avoid_: Auto-approval, lazy consensus
 The one place the owner reads decisions waiting for them, sorted by how many
 items each unblocks.
 _Avoid_: Owner queue, needs-the-owner list
+
+#### Flags
+
+**Feature flag**:
+A flag that holds back a platform capability until it is proven live. It is
+retired once it is on in every environment it applies to.
+_Avoid_: Toggle, switch
+
+**Environment flag**:
+A flag that selects how one kind of environment is built, not a capability. It
+stays a flag and is never retired.
+_Avoid_: Feature flag, environment variable
+
+**Harness flag**:
+A flag for the delivery loop's own tooling. It is read where the loop runs, not
+in the cluster.
+_Avoid_: Platform flag
+
+**Flag manifest**:
+The one file that declares each flag's kind, the environments it applies to and
+the flags it requires.
+_Avoid_: Flag registry, flag list
+
+**Proof run**:
+A live run that turns one new flag on in an environment from the pull request
+that carries it, using only release chart and image locks, to produce that
+flag's outcome.
+_Avoid_: Test run, canary
+
+**Retirement**:
+Deleting a feature flag, its off path and their tests once it has soaked.
+_Avoid_: Cleanup, removal
+
+#### App model
+
+**Service**:
+The deployed unit of an application: one name, one suborg, one set of components, one app record. A repository may hold several.
+_Avoid_: App (informal only), microservice, workload
+
+**Suborg**:
+An organization one level below the tenant root. It is the namespace, quota and trust boundary of its services, the second label of their hostnames, and may be a short-lived sandbox that is torn down whole.
+_Avoid_: Team, project, tenant
+
+**Suborg namespace**:
+The one namespace a suborg's services share, named exactly like the suborg and owned by the platform, never by Argo CD or a service.
+_Avoid_: App namespace, service namespace
+
+**App record**:
+The pair of files in the Kore repository that describe one service: the spec file, which people review, and the release file, which only the platform writes.
+_Avoid_: Registration, service manifest
+
+**Grant**:
+An entry in a service's spec that lets another named service in another suborg reach it. Without one, traffic between suborgs is denied.
+_Avoid_: Allow rule, exception
 
 ## Terms with two meanings
 
