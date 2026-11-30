@@ -28,13 +28,9 @@ describe("definitionPath: where a role's definition is read", () => {
     expect(definitionPath("writer", false)).toBe(".claude/agents/writer.md");
   });
 
-  it("reads a factory role from .claude/factory while the flag is on", () => {
-    expect(definitionPath("writer", true)).toBe(
-      ".claude/factory/writer/agent.md",
-    );
-    expect(definitionPath("griller", true)).toBe(
-      ".claude/factory/griller/agent.md",
-    );
+  it("reads every role from .claude/agents while the flag is on too, where hc run --agent reads it", () => {
+    expect(definitionPath("writer", true)).toBe(".claude/agents/writer.md");
+    expect(definitionPath("griller", true)).toBe(".claude/agents/griller.md");
   });
 
   it("keeps a role the factory does not define in .claude/agents even with the flag on", () => {

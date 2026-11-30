@@ -6,11 +6,11 @@ import { describe, expect, it } from "vitest";
 import { parseDefinition } from "./agent-definition.js";
 import { undeclaredTools } from "./agent-tools.js";
 import { parseAgentEntry } from "./exec-agent.js";
-import { FACTORY_ROLES, definitionPath } from "./role-source.js";
+import { FACTORY_ROLES } from "./role-source.js";
 
 const ROOT = join(import.meta.dirname, "../../../..");
 const read = (role: string) =>
-  readFileSync(join(ROOT, definitionPath(role, true)), "utf8");
+  readFileSync(join(ROOT, `.claude/factory/${role}/agent.md`), "utf8");
 
 describe("every factory definition", () => {
   it.each(FACTORY_ROLES)(

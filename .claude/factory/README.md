@@ -1,5 +1,7 @@
 # Factory agent definitions (behind factory-roles)
 
+**Since 2026-11-30 (owner):** the six factory-only roles (answerer, evidence-freshness, goal-check, griller, release-gate, ticket-review) are live in `.claude/agents/`, where both `session spawn` and `hc run claude --agent <role>` read them. The live advisor, reader, writer and principles-review keep their `.claude/agents/` definitions, which carry the Kore rules added since; the orchestrator stays here, as `orchestrate tick` does its work. This folder keeps the lab definitions and expectations; `factory-roles` still binds the guard groups.
+
 Behavioural definitions for the eleven roles of the expectations-first software
 factory, graduated from the herdr lab where every case passed in three
 consecutive runs. Each role has an `agent.md` (its front matter, its job and an
