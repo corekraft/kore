@@ -9,7 +9,7 @@ last-verified: 2026-11-20
 
 Source: [`infra/plans/15-next-horizon.md` § Step 3](../../infra/plans/15-next-horizon.md#step-3-autoscaling-defaults)
 
-Refines [ADR 0047](0047-autoscaling-metrics-server-then-keda.md), which promised at least two replicas and a PodDisruptionBudget but whose chart renders neither by default. Builds on [ADR 0142](0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md).
+Refines [ADR 0047](../domains/golden-path/decisions/0047-autoscaling-metrics-server-then-keda.md), which promised at least two replicas and a PodDisruptionBudget but whose chart renders neither by default. Builds on [ADR 0142](../domains/host-node/decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md).
 
 Status is `proposed`: it was settled in shape in the grilling of issue #1480 against the owner interview record of #1478 (decisions 3, 8, 11, 14), and the owner then decided the parked questions on #1480 (2026-11-20), recorded below. It stays `proposed` until the owner accepts it.
 

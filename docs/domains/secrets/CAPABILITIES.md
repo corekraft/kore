@@ -95,7 +95,7 @@ backend does. No value passes through a Helm value, a rendered manifest, an
 error or the output.
 
 - **Decided by**
-  [ADR 0009](../../decisions/0009-encrypted-secrets-through-external-secrets.md#decision)
+  [ADR 0009](decisions/0009-encrypted-secrets-through-external-secrets.md#decision)
   (accepted).
 - **Flag:** none. It is older than flags, and every environment renders the
   same store name.
@@ -116,7 +116,7 @@ no plaintext is written to disk. It refuses an environment that is not a local
 k3d environment, and runs against the environment's configured context.
 
 - **Decided by**
-  [ADR 0009](../../decisions/0009-encrypted-secrets-through-external-secrets.md#decision)
+  [ADR 0009](decisions/0009-encrypted-secrets-through-external-secrets.md#decision)
   (accepted).
 - **Flag:** none. It is older than flags, and it runs only in local.
 - **Products:** Secrets itself; Local environment, whose `kore local up` runs
@@ -136,7 +136,7 @@ violations and admits everything. Its suite runs offline with `gator verify`.
 - **Decided by**
   [ADR 0017](../../decisions/0017-gatekeeper-policy-families-audit-first.md#decision)
   (accepted, Admission policy's), which adds `KoreSecrets`, and
-  [ADR 0009](../../decisions/0009-encrypted-secrets-through-external-secrets.md#decision),
+  [ADR 0009](decisions/0009-encrypted-secrets-through-external-secrets.md#decision),
   the rule it audits.
 - **Flag:** none. It is older than flags, and it only reports.
 - **Products:** Secrets itself; Admission policy, whose engine and promotion
@@ -154,7 +154,7 @@ state holds, and a checkout with no local token does not generate one.
 without `--yes` fails before running anything.
 
 - **Decided by**
-  [ADR 0075](../../decisions/0075-token-source-has-one-owner-and-rotation-rolls-consumers.md#decision)
+  [ADR 0075](decisions/0075-token-source-has-one-owner-and-rotation-rolls-consumers.md#decision)
   (accepted).
 - **Flag:** none. It is older than flags, and it only stops an overwrite.
 - **Products:** Secrets itself; Local environment, where two checkouts share
@@ -174,7 +174,7 @@ On timeout it fails, naming the condition. The wait reads annotations and
 status, never Secret data.
 
 - **Decided by**
-  [ADR 0075](../../decisions/0075-token-source-has-one-owner-and-rotation-rolls-consumers.md#decision)
+  [ADR 0075](decisions/0075-token-source-has-one-owner-and-rotation-rolls-consumers.md#decision)
   (accepted).
 - **Flag:** none. It is older than flags, and a source with no marker adds
   nothing to a release.
@@ -196,7 +196,7 @@ Secret adds no marker. cert-manager's acme-dns01 reads its Secret at challenge
 time, so it needs no roll.
 
 - **Decided by**
-  [ADR 0075](../../decisions/0075-token-source-has-one-owner-and-rotation-rolls-consumers.md#decision)
+  [ADR 0075](decisions/0075-token-source-has-one-owner-and-rotation-rolls-consumers.md#decision)
   (accepted), applied to external-dns by the owner's decision on #1998
   (2026-11-28).
 - **Flag:** `external-dns`. With it off nothing is applied or read.
@@ -209,10 +209,10 @@ time, so it needs no roll.
 ## Not yet a capability
 
 These capabilities rest on
-[ADR 0167](../../decisions/0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md),
-[ADR 0168](../../decisions/0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md)
+[ADR 0167](decisions/0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md),
+[ADR 0168](decisions/0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md)
 and
-[ADR 0183](../../decisions/0183-a-suborg-s-secret-store-reads-its-own-kore-suborg-source-namespace-and-suborg-names-are-capped-at-51-characters-while-it-is-on.md),
+[ADR 0183](decisions/0183-a-suborg-s-secret-store-reads-its-own-kore-suborg-source-namespace-and-suborg-names-are-capped-at-51-characters-while-it-is-on.md),
 which are `proposed`. A capability enters the list above only once an accepted
 ADR or a closed `shape:decision` item decides it. #2588 asks for that
 decision. Once it closes, each entry below is added with its `decided-by`, and

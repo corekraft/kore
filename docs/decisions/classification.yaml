@@ -954,6 +954,11 @@
     },
   "0199":
     {
+      "home": "factory",
+      "why": "The judge precheck treats the .codex/skills links as developer tooling.",
+    },
+  "0200":
+    {
       "home": "platform",
       "why": "Refines 0098 and 0106 for every package: a unit spec file's budget scales with the vitest worker count, the package run budget stays.",
     },

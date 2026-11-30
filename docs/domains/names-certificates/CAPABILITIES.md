@@ -155,7 +155,7 @@ refuses the flag on a k3d environment, where `kore trust install` already owns
 the issuer.
 
 - **Decided by**
-  [ADR 0142](../../decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md#decision)
+  [ADR 0142](../host-node/decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md#decision)
   (accepted): "The CA is made by cert-manager in the cluster, so its key never
   leaves it." ADR 0142 is Host and node's ADR (`classification.yaml`); the chart
   it renders is this domain's.

@@ -5,7 +5,7 @@ date: 2026-11-30
 last-verified: 2026-11-30
 ---
 
-# ADR 0199: The spec file budget scales with the vitest worker count
+# ADR 0200: The spec file budget scales with the vitest worker count
 
 Source: [`infra/plans/14-test-tiers.md` § Step 1](../../infra/plans/14-test-tiers.md#step-1-foundations)
 

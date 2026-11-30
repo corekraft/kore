@@ -14,7 +14,7 @@ Source: [`docs/vision.md` § Data Services, Scoped to the Organization](../visio
 Every data dependency is a claim scoped to its service's organization. Small
 stores are cheap to run per claim, while a Kafka cluster or an object store is
 expensive to run once per organization. The tenant root is the isolation
-boundary ([ADR 0037](0037-tenant-isolation-by-namespace.md)), and dedicated
+boundary ([ADR 0037](../domains/suborgs/decisions/0037-tenant-isolation-by-namespace.md)), and dedicated
 capacity is a cost and capacity decision.
 
 ## Decision
@@ -32,7 +32,7 @@ capacity is a cost and capacity decision.
 - **Quotas count everything.** Per-claim instances, shared partitions, and
   dedicated stores all count toward the owning organization's quotas.
 - **Credentials stay per service** in every tier, and sharing is a grant
-  ([ADR 0039](0039-service-sharing-by-owner-grant.md)).
+  ([ADR 0039](../domains/suborgs/decisions/0039-service-sharing-by-owner-grant.md)).
 
 ## Consequences
 

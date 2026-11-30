@@ -90,7 +90,7 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   cert-manager creates inside the cluster, under local's issuer names, so its
   key never leaves the cluster. Off in every overlay. Decided by Host and
   node's
-  [ADR 0142](../../decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md#decision),
+  [ADR 0142](../host-node/decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md#decision),
   which places the chart with this domain.
 - **Each organization's zones** (capability `organization-zones`). Every
   organization gets a default zone, `<organizationId>.<platform domain>`, and
@@ -167,13 +167,13 @@ unless it restates a rule cited beside it.
 - **Copying the local CA's root key to a host that is not k3d.** Not offered:
   `kore trust install` refuses a non-k3d provider, and vps makes its own CA
   inside the cluster instead
-  ([ADR 0142](../../decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md#decision);
+  ([ADR 0142](../host-node/decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md#decision);
   [AGENTS.md](../../../AGENTS.md#platform), Secrets never touch disk or git in
   plaintext).
 - **Two owners of one ClusterIssuer.** Not offered: `kore validate` refuses
   `in-cluster-ca` on a k3d environment, where `kore trust install` already owns
   the issuer
-  ([ADR 0142](../../decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md#decision);
+  ([ADR 0142](../host-node/decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md#decision);
   [AGENTS.md](../../../AGENTS.md#platform), One owner per resource).
 - **A host outside an organization's zones, or a domain proved by a TXT
   record.** Not offered: ADR 0042 makes a working delegation the only proof of
@@ -295,14 +295,14 @@ unless it restates a rule cited beside it.
 - **One owner per CA.** Locally `kore trust install` owns `kore-local-ca`; on
   vps the `platform-certificate` chart does, and validation refuses both at
   once
-  ([ADR 0142](../../decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md#decision);
+  ([ADR 0142](../host-node/decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md#decision);
   [AGENTS.md](../../../AGENTS.md#platform), One owner per resource).
 - **Keys are never printed, and a CA key goes no further than its owner
   needs.** Readiness checks a certificate Secret holds `tls.crt` and `tls.key`
   without printing them. The local mkcert root's key goes only into the local
   k3d cluster, and vps's CA key never leaves the cluster that made it
   ([ADR 0013](../../decisions/0013-local-tls-before-gateway.md#decision);
-  [ADR 0142](../../decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md#decision);
+  [ADR 0142](../host-node/decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md#decision);
   [AGENTS.md](../../../AGENTS.md#platform), Secrets never touch disk or git in
   plaintext).
 - **One default zone per organization, under its environment's platform

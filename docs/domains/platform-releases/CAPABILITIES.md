@@ -129,7 +129,7 @@ These are built or planned, but rest on
 and
 [ADR 0153](decisions/0153-rollback-goes-through-the-release-owner-and-host-maintenance-never-drains.md),
 and on the platform pod line of
-[ADR 0152](../../decisions/0152-one-node-capacity-is-a-declared-budget-that-quotas-enforce-and-memory-favours-the-cluster.md).
+[ADR 0152](../host-node/decisions/0152-one-node-capacity-is-a-declared-budget-that-quotas-enforce-and-memory-favours-the-cluster.md).
 All three are `proposed`. A capability enters this list only once an accepted
 ADR or a closed decision item decides it; #2526 asks for that decision.
 
