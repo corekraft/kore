@@ -17,6 +17,7 @@ import {
 } from "./answer.js";
 import { isRejectAnswer } from "./answer-reject.js";
 import type { DecisionBrief } from "./brief.js";
+import { READING_COMMAND } from "./post.js";
 
 // decideAnswer dispatches a hold, a question and a pause lift to answer-hold.ts, so those are mocked here
 // with the rest of the answer's collaborators: this spec tests only what decideAnswer hands over and returns.
@@ -42,6 +43,9 @@ vi.mock("./answer-hold.js", () => ({
   liftOf: vi.fn(),
   questionOf: vi.fn(),
   resumeOf: vi.fn(),
+}));
+vi.mock("./post.js", () => ({
+  READING_COMMAND: "decision post reading",
 }));
 
 const DECISION = 2300;
@@ -226,6 +230,50 @@ describe("decideAnswer resumes a paused decision's close, so the pause is lifted
     expect(
       decideAnswer(input({ comments: [owner("approve", T1), posted] })),
     ).toMatchObject({ outcome: "close", comment: undefined, resume: true });
+  });
+});
+
+describe("decideAnswer leaves a paused one-way decision's pause for its approve, and lifts it on a two-way close (#2259)", () => {
+  const READING = owner(
+    `sender: the main session (${READING_COMMAND})\nread as option B with X capped; acting on it`,
+    T2,
+  );
+  const FREE = owner("maybe, check the flag", T1);
+
+  it("a two-way reading on a paused decision closes with resume, and liftOf is not used", () => {
+    vi.mocked(resumeOf).mockReturnValue({ resume: true });
+
+    expect(
+      decideAnswer(input({ twoWay: true, comments: [FREE, READING] })),
+    ).toMatchObject({ outcome: "close", resume: true });
+    expect(liftOf).not.toHaveBeenCalled();
+  });
+
+  it("a one-way reading on a paused decision does nothing: no pause is lifted and no resume is set", () => {
+    vi.mocked(resumeOf).mockReturnValue({ resume: true });
+
+    expect(
+      decideAnswer(input({ twoWay: false, comments: [FREE, READING] })),
+    ).toEqual({
+      outcome: "none",
+      reason:
+        "#2300 is one-way, so its reading waits for an untagged approve that follows it",
+    });
+    expect(liftOf).not.toHaveBeenCalled();
+    expect(resumeOf).not.toHaveBeenCalled();
+  });
+
+  it("an untagged approve after a one-way reading on a paused decision closes with resume", () => {
+    vi.mocked(resumeOf).mockReturnValue({ resume: true });
+
+    expect(
+      decideAnswer(
+        input({
+          twoWay: false,
+          comments: [FREE, READING, owner("approve", T3)],
+        }),
+      ),
+    ).toMatchObject({ outcome: "close", resume: true });
   });
 });
 
