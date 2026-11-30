@@ -49,7 +49,7 @@ In Next, only the platform organization exists.
 working HTTPS address.
 
 KEDA request-rate scaling follows the autoscaling defaults
-([ADR 0047](../../docs/decisions/0047-autoscaling-metrics-server-then-keda.md))
+([ADR 0047](../../docs/domains/golden-path/decisions/0047-autoscaling-metrics-server-then-keda.md))
 and is not part of Next.
 
 ## Parked Owner Questions
@@ -191,8 +191,8 @@ dark launched. With the flag off the render adds nothing to a cluster.
       ([ADR 0008](../../docs/decisions/0008-crossplane-postgresql-platform-api.md)).
 - [x] Compose a namespace per service environment with tenant and organization
       labels
-      ([ADR 0037](../../docs/decisions/0037-tenant-isolation-by-namespace.md),
-      [ADR 0038](../../docs/decisions/0038-organization-hierarchy-depth-and-labels.md)).
+      ([ADR 0037](../../docs/domains/suborgs/decisions/0037-tenant-isolation-by-namespace.md),
+      [ADR 0038](../../docs/domains/suborgs/decisions/0038-organization-hierarchy-depth-and-labels.md)).
 - [x] Give each `Service` a default host in the organization's default zone
       ([ADR 0042](../../docs/decisions/0042-organization-domains-by-delegation.md)).
 - [x] Validate both kinds in `kore validate` before any mutation, and report
@@ -211,7 +211,7 @@ Safety pattern: `feature-flagged` (`autoscaling-defaults`, off in `local`).
 ### Work
 
 - [x] Install metrics-server as a catalog Helm release, pinned and mirrored
-      ([ADR 0047](../../docs/decisions/0047-autoscaling-metrics-server-then-keda.md)).
+      ([ADR 0047](../../docs/domains/golden-path/decisions/0047-autoscaling-metrics-server-then-keda.md)).
 - [x] Add a CPU HorizontalPodAutoscaler to the workload chart from chart values,
       with no replica count, at least two replicas, and a PodDisruptionBudget.
 - [x] Prove a BFF scales 1→N under load and back, with no request failing
@@ -233,11 +233,11 @@ existing reference app keeps working until a service moves to them.
 
 - [x] Build a static frontend template into a signed image served from a pinned
       static-server image
-      ([ADR 0045](../../docs/decisions/0045-static-frontends-as-signed-images.md)).
+      ([ADR 0045](../../docs/domains/golden-path/decisions/0045-static-frontends-as-signed-images.md)).
 - [x] Build a Kotlin BFF template with Jib on the GraalVM JDK, with the
       OpenTelemetry Java agent and a JDK AOT cache from a build-time training
       run
-      ([ADR 0046](../../docs/decisions/0046-bff-jvm-with-agent-and-aot-cache.md)).
+      ([ADR 0046](../../docs/domains/golden-path/decisions/0046-bff-jvm-with-agent-and-aot-cache.md)).
 - [x] Add the unit-level assertion on the template's cookie and response
       settings that the vision's token test names: every session cookie
       host-only, `HttpOnly`, `Secure` and `SameSite`.

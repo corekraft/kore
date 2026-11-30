@@ -7,7 +7,7 @@ last-verified: 2026-11-19
 
 # ADR 0141: The VPS host is converged by an Ansible playbook in the repository
 
-Source: [`infra/plans/15-next-horizon.md` § Step 5](../../infra/plans/15-next-horizon.md#step-5-platform-argo-cd-delivery-from-git)
+Source: [`infra/plans/15-next-horizon.md` § Step 5](../../../../infra/plans/15-next-horizon.md#step-5-platform-argo-cd-delivery-from-git)
 
 ## Context
 

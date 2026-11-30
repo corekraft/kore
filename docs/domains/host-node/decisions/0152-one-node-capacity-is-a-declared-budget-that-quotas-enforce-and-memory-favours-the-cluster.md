@@ -7,7 +7,7 @@ last-verified: 2026-11-20
 
 # ADR 0152: One-node capacity is a declared budget that quotas enforce, and memory favours the cluster
 
-Source: [`infra/plans/15-next-horizon.md` § Step 3](../../infra/plans/15-next-horizon.md#step-3-autoscaling-defaults)
+Source: [`infra/plans/15-next-horizon.md` § Step 3](../../../../infra/plans/15-next-horizon.md#step-3-autoscaling-defaults)
 
 Refines [ADR 0141](0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md), whose priorities give k3s CPU and IO weight but no memory protection, and [ADR 0142](0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md), whose overlay declares what kore may plan for.
 

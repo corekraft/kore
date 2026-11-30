@@ -9,13 +9,13 @@ last-verified: 2026-11-21
 
 Source: [issue #1481](https://github.com/corekraft/kore/issues/1481), grilled against the owner interview record [#1478](https://github.com/corekraft/kore/issues/1478) (decisions 3 and 4 and the gap "images live only in the in-cluster registry on the same disk").
 
-Refines [ADR 0141](0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md) (its README is the rebuild's first steps), [ADR 0142](0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md) (the CA key never leaves the cluster) and `docs/operations/registry.md` (the registry holds nothing unique). Builds on the ADR "Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller".
+Refines [ADR 0141](../domains/host-node/decisions/0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md) (its README is the rebuild's first steps), [ADR 0142](../domains/host-node/decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md) (the CA key never leaves the cluster) and `docs/operations/registry.md` (the registry holds nothing unique). Builds on the ADR "Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller".
 
 Status is `proposed`. The owner accepted every recommendation the grilling parked, on #1481 on 2026-11-20 (the objectives, the drill cadence and rehearsal sizing, the ledger copy, the recovery kit); they are recorded below as decided.
 
 ## Context
 
-The promise of the record (decision 3) is that a change never takes an app down and infrastructure events recover without a hand. Loss of the whole box is not such an event: the provider OS install and the Tailscale sign-in are by hand ([ADR 0141](0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md)). The record asks what comes back, from where, and in what order.
+The promise of the record (decision 3) is that a change never takes an app down and infrastructure events recover without a hand. Loss of the whole box is not such an event: the provider OS install and the Tailscale sign-in are by hand ([ADR 0141](../domains/host-node/decisions/0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md)). The record asks what comes back, from where, and in what order.
 
 Facts the decision rests on: the in-cluster registry, containerd, local volumes, the Incus thin pool and the agents VM all sit on the same RAID1 disks; the wave 1 decisions copy every app image by digest, signatures included, from a private GHCR package into the vps registry (#1485); the record's gap says signed digests are lost with the box, which that decision contradicts; the stage ledger is an untracked file inside the agents VM; and Argo CD syncs every app from git as soon as the platform is up, whose PreSync expand migration succeeds on an empty database.
 

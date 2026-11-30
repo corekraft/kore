@@ -39,7 +39,7 @@ GitOps.
   resource kinds.
 - **Argo CD is namespace-scoped.** Each instance can deploy only into its
   tenant's service namespaces and cannot touch another tenant or cluster-scoped
-  resources ([ADR 0037](0037-tenant-isolation-by-namespace.md)).
+  resources ([ADR 0037](../domains/suborgs/decisions/0037-tenant-isolation-by-namespace.md)).
 - **Argo CD owns tenant service workloads.** It syncs each service
   environment's workload from git, by digest; image admission still decides
   what runs. Platform components stay with bootstrap, Helm, and the catalog.
