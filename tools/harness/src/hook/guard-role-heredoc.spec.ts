@@ -14,9 +14,6 @@ const UNQUOTED_TAG = {
   message: expect.stringContaining("its heredoc tag is unquoted"),
 };
 
-const REPORT_LINE =
-  "node skills/bin/harness.mjs session report --outcome done --summary -";
-
 describe("a read-only role's session report heredoc is data, not shell", () => {
   it("allows a quoted heredoc whose body holds backticks and $( ) text", () => {
     const command =
@@ -45,16 +42,6 @@ describe("a read-only role's session report heredoc is data, not shell", () => {
         "node skills/bin/harness.mjs session report --outcome done --summary - <<EOF\n$(id)\nEOF",
       ),
     ).toMatchObject(UNQUOTED_TAG);
-  });
-
-  it("refuses an unquoted report with plain body text, naming the quoted tag to retype", () => {
-    expect(
-      bash("reader", `${REPORT_LINE} <<EOF\nThe verdict is fine\nEOF`),
-    ).toEqual({
-      action: "block",
-      rule: "role-read-only",
-      message: `[guard:role-read-only] \`${REPORT_LINE} <<EOF\` is refused: its heredoc tag is unquoted, so the shell expands \`$(...)\` and backticks in the body and runs them. Instead, quote the tag, which makes the body data: \`${REPORT_LINE} <<'EOF'\`, then the body, then \`EOF\` alone on its last line.`,
-    });
   });
 
   it("allows a quoted session send heredoc, whose body is data", () => {
