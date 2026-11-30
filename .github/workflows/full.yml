@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       test_workers:
-        description: "vitest workers for the two unit jobs (#2584): 2, 3 or 4; a pull request runs 4"
+        description: "vitest workers for the two unit jobs (#2584): 2, 3 or 4; this workflow defaults to 4"
         type: choice
         options: ["2", "3", "4"]
         default: "4"
