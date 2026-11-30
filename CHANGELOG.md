@@ -1,5 +1,44 @@
 # Changelog
 
+## [0.37.0](https://github.com/corekraft/kore/compare/v0.36.0...v0.37.0) (2026-11-30)
+
+
+### Features
+
+* **agents:** add the product lead and start roles as hc terminals ([#2659](https://github.com/corekraft/kore/issues/2659)) ([86e4077](https://github.com/corekraft/kore/commit/86e4077bc5540ebe5116856091376ca93ffcdc3c))
+* **agents:** put the factory-only roles in .claude/agents and read every role there ([#2666](https://github.com/corekraft/kore/issues/2666)) ([8792a3d](https://github.com/corekraft/kore/commit/8792a3d53cedaf7be2f5a75f9ed918ce3974c46d))
+* **decision:** list the two-way digest since a date ([#2596](https://github.com/corekraft/kore/issues/2596)) ([f9cbd4c](https://github.com/corekraft/kore/commit/f9cbd4c6cff69d9ca13791843db16e08edc74804))
+* **decision:** turn decision-two-way-check on in local under the owner's waiver ([#2667](https://github.com/corekraft/kore/issues/2667)) ([16edc49](https://github.com/corekraft/kore/commit/16edc4922c5502425daef2efe75c8c94a3def118))
+* **harness:** class .codex/skills links as developer tooling ([#2645](https://github.com/corekraft/kore/issues/2645)) ([01a751a](https://github.com/corekraft/kore/commit/01a751a9c516e91bd74183465c730b542b8de22b))
+* **harness:** plan resume writes and reads one Resume comment per issue ([#2616](https://github.com/corekraft/kore/issues/2616)) ([166e821](https://github.com/corekraft/kore/commit/166e8216b8de7557d7aeb3628a3820f1fb556d29))
+* **harness:** start the factory roles through session spawn behind factory-roles ([#2148](https://github.com/corekraft/kore/issues/2148)) ([7453de7](https://github.com/corekraft/kore/commit/7453de79cc4d7017bd5895248849ad0d92501852))
+* **harness:** turn factory-roles on in local under the owner's waiver ([#2662](https://github.com/corekraft/kore/issues/2662)) ([ad5048a](https://github.com/corekraft/kore/commit/ad5048a3ecb349621a0361f7f4a8a8a2077c9608))
+* **kore:** accept the release locks on an offline platform render ([#2631](https://github.com/corekraft/kore/issues/2631)) ([1f24122](https://github.com/corekraft/kore/commit/1f2412287d5327008b49494449133a5e40705fda))
+
+
+### Bug fixes
+
+* **ci:** find moved ADRs in the exemption check and read kb-check history in one git log ([#2677](https://github.com/corekraft/kore/issues/2677)) ([87e97d8](https://github.com/corekraft/kore/commit/87e97d8d0564f641a7abb4bcb1d75f0c04f2dadf))
+* **ci:** speed up the ownership check and fix paths the adr moves broke ([#2683](https://github.com/corekraft/kore/issues/2683)) ([24cb0e0](https://github.com/corekraft/kore/commit/24cb0e05dd58f18cc2ea15280bd66d0555bfe133))
+* **docs:** classify ADR 0198 and point the local charter at its moved ADR 0188 ([#2665](https://github.com/corekraft/kore/issues/2665)) ([929a7c7](https://github.com/corekraft/kore/commit/929a7c76b647693e93fbdc98ad1eb3da7e109155))
+* **ideas:** write idea 0102 parent as issue [#2222](https://github.com/corekraft/kore/issues/2222) ([#2670](https://github.com/corekraft/kore/issues/2670)) ([a52c9d7](https://github.com/corekraft/kore/commit/a52c9d747241bace1e76d15cb23fa0520e266488))
+
+
+### Refactoring
+
+* **harness:** decommission the factory-roles flag; every role reads .claude/agents ([#2671](https://github.com/corekraft/kore/issues/2671)) ([3051166](https://github.com/corekraft/kore/commit/3051166b9f50900a34d2fd3f0cb9e94cda43c96d))
+
+
+### Documentation
+
+* **adr:** move the portal, local-environment, policy and data-services ADRs ([#2681](https://github.com/corekraft/kore/issues/2681)) ([54d6cff](https://github.com/corekraft/kore/commit/54d6cfff361d8a57b39b5c103d463655d3468780))
+* **adr:** move the secrets, host-node, suborg and golden-path ADRs ([#2664](https://github.com/corekraft/kore/issues/2664)) ([3ac6cbe](https://github.com/corekraft/kore/commit/3ac6cbe04e730948564b443ae1c591dbb05d4424))
+* **adr:** move the signals-alerts, name-serving, evidence-activation and data-protection ADRs ([#2657](https://github.com/corekraft/kore/issues/2657)) ([707e1c1](https://github.com/corekraft/kore/commit/707e1c1236119afc01bd46a1ab213203eb24df9a)), closes [#2428](https://github.com/corekraft/kore/issues/2428) [#2429](https://github.com/corekraft/kore/issues/2429) [#2430](https://github.com/corekraft/kore/issues/2430) [#2431](https://github.com/corekraft/kore/issues/2431)
+* **agents:** name the decision post commands in the researcher and challenger prompts ([#2632](https://github.com/corekraft/kore/issues/2632)) ([33f1358](https://github.com/corekraft/kore/commit/33f135869a52ecda7be9a0a052695e78a9f96d7e))
+* **domains:** add the data services charter, capabilities and glossary ([#2660](https://github.com/corekraft/kore/issues/2660)) ([60887ed](https://github.com/corekraft/kore/commit/60887ed7c4df45df824486e98e2542d1f7555b8a))
+* **domains:** add the local environment charter, capabilities and glossary ([#2652](https://github.com/corekraft/kore/issues/2652)) ([753dc77](https://github.com/corekraft/kore/commit/753dc776a5315552fafdef4066d8305b8262dae6))
+* **policy:** charter, capabilities and glossary for Admission policy (dormant) ([#2654](https://github.com/corekraft/kore/issues/2654)) ([368d175](https://github.com/corekraft/kore/commit/368d1756134c74705e86599ea3ea0c1e89ca309c))
+
 ## [0.36.0](https://github.com/corekraft/kore/compare/v0.35.0...v0.36.0) (2026-11-30)
 
 
