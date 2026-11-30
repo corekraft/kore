@@ -183,7 +183,7 @@ the decision that records them. Each is listed in
   that names `cli` in Who asks whom.
 - **Host and node** owns each overlay's declared `nodeCount`, the one node's
   capacity budget
-  ([ADR 0152](../../decisions/0152-one-node-capacity-is-a-declared-budget-that-quotas-enforce-and-memory-favours-the-cluster.md#decision));
+  ([ADR 0152](../host-node/decisions/0152-one-node-capacity-is-a-declared-budget-that-quotas-enforce-and-memory-favours-the-cluster.md#decision));
   the rollout-feasibility check reads that count and never sets it.
 - **The golden-path workload's** flag-on feasibility check
   (`goldenPathFeasibility`, platform-wide

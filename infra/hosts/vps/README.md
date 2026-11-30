@@ -1,7 +1,7 @@
 # VPS host
 
 Desired state for the rented VPS host `kore-vps`, converged by Ansible
-([ADR 0141](../../../docs/decisions/0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md)).
+([ADR 0141](../../../docs/domains/host-node/decisions/0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md)).
 
 ## Rebuilding from nothing
 
@@ -142,7 +142,7 @@ certificate, before anything is written to the node.
 ## The OpenBao static seal key
 
 The `openbao` role places the static seal key that OpenBao unseals itself with
-after a reboot ([ADR 0168](../../../docs/decisions/0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md),
+after a reboot ([ADR 0168](../../../docs/domains/secrets/decisions/0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md),
 the one recorded exception to no plaintext on disk). It runs last in the play and
 does nothing while the `openbao` flag in `infra/environments/vps/environment.yaml`
 is off (off until a live run and `harness flag activate`).
@@ -170,7 +170,7 @@ without a repair.
 
 The platform deploys one OpenBao in the `openbao` namespace behind the same
 `openbao` flag, off in every overlay
-([ADR 0167](../../../docs/decisions/0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md)).
+([ADR 0167](../../../docs/domains/secrets/decisions/0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md)).
 It is one replica with Raft storage on the `kore-retained` class, the injector
 and CSI sub-charts off, the chart and the image pinned in
 `infra/catalog/versions.yaml` with their evidence in `infra/catalog/compatibility.md`.
@@ -195,6 +195,6 @@ authenticated identity exists, with `bao operator rotate-keys -init -target=reco
 run by the owner in their own terminal, so the shares print once to that terminal.
 No script, agent session, CI job or `tee` touches them, and nobody copies them
 into a file or a log: the owner moves each share by hand into the recovery kit
-([ADR 0168](../../../docs/decisions/0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md)).
+([ADR 0168](../../../docs/domains/secrets/decisions/0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md)).
 The single-voter Raft setup through this chart is proven only by the live proof
 ticket [#1603](https://github.com/corekraft/kore/issues/1603).

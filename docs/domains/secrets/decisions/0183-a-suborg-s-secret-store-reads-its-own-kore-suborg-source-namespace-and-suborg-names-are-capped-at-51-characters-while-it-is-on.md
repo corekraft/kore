@@ -7,9 +7,9 @@ last-verified: 2026-11-25
 
 # ADR 0183: a suborg's secret store reads its own kore-suborg source namespace, and suborg names are capped at 51 characters while it is on
 
-Source: [`infra/plans/2-implementation.md` § Step 8](../../infra/plans/2-implementation.md#step-8-networking-certificates-and-secrets)
+Source: [`infra/plans/2-implementation.md` § Step 8](../../../../infra/plans/2-implementation.md#step-8-networking-certificates-and-secrets)
 
-Refines: [ADR 0167](0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md) (per-suborg isolation by OpenBao path). Builds on [ADR 0165](0165-a-suborg-is-the-namespace-quota-and-trust-boundary-of-its-services.md) (the suborg namespace and its reserved names).
+Refines: [ADR 0167](0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md) (per-suborg isolation by OpenBao path). Builds on [ADR 0165](../../suborgs/decisions/0165-a-suborg-is-the-namespace-quota-and-trust-boundary-of-its-services.md) (the suborg namespace and its reserved names).
 
 ## Context
 

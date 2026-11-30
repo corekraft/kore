@@ -34,7 +34,7 @@ owns:
 
 Kore needs a machine bigger than a laptop: one rented server that runs the
 agents' VM and a persistent, single-node k3s that converges from git
-([ADR 0141](../../decisions/0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md#context)).
+([ADR 0141](decisions/0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md#context)).
 Host and node is the domain that keeps that host and its node as desired state.
 Ansible converges the host's packages, firewall, sshd, Tailscale, Incus and
 k3s. The vps overlay points kore at the node it installs. Every outage the host
@@ -56,7 +56,7 @@ Decided by accepted ADRs, each with its capability id:
   changes nothing; `mise run vps-apply` converges. `ansible-core` and
   `ansible-lint` are pinned in `.mise.toml`, and only `ansible.builtin` modules
   are used
-  ([ADR 0141](../../decisions/0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md#decision)).
+  ([ADR 0141](decisions/0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md#decision)).
 - **The tailnet as the only way in** (`tailnet-only-host-access`). The
   firewall owns one nftables table, `kore_host`, which drops inbound traffic
   except loopback, replies, the tailnet, Tailscale's WireGuard port, ICMP and
@@ -72,7 +72,7 @@ Decided by accepted ADRs, each with its capability id:
   volume, its API on the tailnet only, and CPU and IO weight over the agents
   VM. It writes the controller's kubeconfig with the context `kore-vps`
   (ADR 0141;
-  [ADR 0142](../../decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md#context)).
+  [ADR 0142](decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md#context)).
 - **The agents VM** (`agents-vm`). The `incus` role runs `kore-agents`, an
   Incus VM on the private bridge `incusbr0`, capped at 40 GiB. The playbook's
   second play converges it with the tools agent panes run (ADR 0141, "later
@@ -89,14 +89,14 @@ Decided by accepted ADRs, each with its capability id:
   `registries.yaml`, and restarts k3s only when one of them changed. It
   refuses a value holding a private key, and skips with a message while the
   registry is not deployed
-  ([ADR 0142](../../decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md#consequences)).
+  ([ADR 0142](decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md#consequences)).
 
 Decided in ADRs that are still `proposed`, so none of these is a capability
 yet: a capability enters `CAPABILITIES.md` only once it is decided (ADR 0193,
 Refinements of 2026-11-29). #2594 asks for the decision on
-[ADR 0151](../../decisions/0151-host-and-k3s-changes-follow-the-same-safety-patterns-and-run-in-a-maintenance-window.md)
+[ADR 0151](decisions/0151-host-and-k3s-changes-follow-the-same-safety-patterns-and-run-in-a-maintenance-window.md)
 and
-[ADR 0152](../../decisions/0152-one-node-capacity-is-a-declared-budget-that-quotas-enforce-and-memory-favours-the-cluster.md),
+[ADR 0152](decisions/0152-one-node-capacity-is-a-declared-budget-that-quotas-enforce-and-memory-favours-the-cluster.md),
 and on the one maintenance window's day and hour. Much of it is built behind
 flags that are off everywhere, and
 [CAPABILITIES.md](CAPABILITIES.md#not-yet-a-capability) lists each with its
@@ -145,12 +145,12 @@ items.
 - **Installing the operating system or signing in to the tailnet.** Not
   offered: the provider's OS install and partitioning, and the approval of
   `tailscale up`, stay manual
-  ([ADR 0141](../../decisions/0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md#decision),
+  ([ADR 0141](decisions/0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md#decision),
   Two steps stay manual).
 - **Creating the cluster from kore.** Not offered: Ansible installs and owns
   the vps k3s, and kore only deploys to it, so the overlay's cluster driver is
   `external`
-  ([ADR 0142](../../decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md#decision)).
+  ([ADR 0142](decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md#decision)).
 - **A second node or a highly available control plane.** Not offered today;
   it would come as a filed capability request. The vps cluster is one node
   with a SQLite datastore (ADR 0142).
@@ -171,7 +171,7 @@ items.
   recovery's target declares.
 - **Any address of the host in the repository.** Not offered: the inventory
   carries the tailnet name only, because the repository is public
-  ([ADR 0141](../../decisions/0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md#consequences)).
+  ([ADR 0141](decisions/0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md#consequences)).
 
 ## Next to other domains
 
@@ -247,7 +247,7 @@ items.
   state such as the tailnet policy, and kore and Argo CD own what runs in the
   cluster
   ([AGENTS.md](../../../AGENTS.md#platform), One owner per resource;
-  [ADR 0141](../../decisions/0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md#decision),
+  [ADR 0141](decisions/0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md#decision),
   Ownership boundaries).
 - **The host's desired state lives in the repository.** The playbook is the
   source of truth, and kore coordinates Ansible rather than reimplementing its
@@ -264,23 +264,23 @@ items.
 - **The tailnet is the only way in.** The firewall drops other inbound
   traffic, never flushes the tables Tailscale, Incus and k3s own, and removes
   itself unless the playbook reconnects
-  ([ADR 0141](../../decisions/0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md#decision)).
+  ([ADR 0141](decisions/0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md#decision)).
 - **No address or key in the repository.** The inventory names the host by
   its tailnet name only, and the kubeconfig never enters the repository
-  ([ADR 0141](../../decisions/0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md#consequences);
-  [ADR 0142](../../decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md#context)).
+  ([ADR 0141](decisions/0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md#consequences);
+  [ADR 0142](decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md#context)).
 - **The registry CA's key never leaves the cluster.** The node reads only the
   public `ca.crt` and refuses a value holding a private key
   ([AGENTS.md](../../../AGENTS.md#platform), Secrets never touch disk or git in
   plaintext;
-  [ADR 0142](../../decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md#consequences)).
+  [ADR 0142](decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md#consequences)).
 - **Provider specifics stay in the vps overlay, and it validates before any
   mutation.** The overlay is checked in CI beside `local` and
   `managed-example`
   ([AGENTS.md](../../../AGENTS.md#platform), Applications stay
   provider-neutral; [AGENTS.md](../../../AGENTS.md#safety), Validate before
   touching a cluster;
-  [ADR 0142](../../decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md#consequences)).
+  [ADR 0142](decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md#consequences)).
 - **Every mutation names its context.** Kore reaches the node only through
   the context `kore-vps`, never the current one
   ([AGENTS.md](../../../AGENTS.md#safety), Read-only by default, explicit to
@@ -379,11 +379,11 @@ Filed while drafting this charter:
 
 This domain's ADRs, from
 [`docs/decisions/classification.yaml`](../../decisions/classification.yaml):
-[ADR 0141](../../decisions/0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md)
+[ADR 0141](decisions/0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md)
 and
-[ADR 0142](../../decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md)
+[ADR 0142](decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md)
 (`accepted`), and
-[ADR 0151](../../decisions/0151-host-and-k3s-changes-follow-the-same-safety-patterns-and-run-in-a-maintenance-window.md)
+[ADR 0151](decisions/0151-host-and-k3s-changes-follow-the-same-safety-patterns-and-run-in-a-maintenance-window.md)
 and
-[ADR 0152](../../decisions/0152-one-node-capacity-is-a-declared-budget-that-quotas-enforce-and-memory-favours-the-cluster.md)
+[ADR 0152](decisions/0152-one-node-capacity-is-a-declared-budget-that-quotas-enforce-and-memory-favours-the-cluster.md)
 (`proposed`). They move into `decisions/` here with #2433.

@@ -9,7 +9,7 @@ last-verified: 2026-11-20
 
 Source: [#1483](https://github.com/corekraft/kore/issues/1483), decisions 9 and 10 of the owner interview record [#1478](https://github.com/corekraft/kore/issues/1478), and the answerer's reasoning on #1483 (2026-11-20)
 
-Refines: [ADR 0042](0042-organization-domains-by-delegation.md) (delegated zones are retired for vps), [ADR 0141](0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md) (OpenTofu owns account-level state: this adds DNS beside the tailnet stack)
+Refines: [ADR 0042](0042-organization-domains-by-delegation.md) (delegated zones are retired for vps), [ADR 0141](../domains/host-node/decisions/0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md) (OpenTofu owns account-level state: this adds DNS beside the tailnet stack)
 
 ## Context
 

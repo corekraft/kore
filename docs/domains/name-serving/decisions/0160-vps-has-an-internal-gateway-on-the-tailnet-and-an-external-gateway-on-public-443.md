@@ -9,7 +9,7 @@ last-verified: 2026-11-20
 
 Source: [issue #1482](https://github.com/corekraft/kore/issues/1482), under the platform v1 interview record [#1478](https://github.com/corekraft/kore/issues/1478) (decision 5 and the naming section).
 
-Refines: [ADR 0142](../../../decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md) (the vps overlay has one Gateway, the placeholder domain `kore.internal` and no public ingress), [ADR 0085](../../../decisions/0085-k3d-gateway-answers-through-a-node-port.md) (the overlay declares the Gateway's node port) and [ADR 0133](0133-the-platform-owns-the-gateway-its-listeners-and-its-certificate-charts-own-routes-only.md) (one shared Gateway).
+Refines: [ADR 0142](../../host-node/decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md) (the vps overlay has one Gateway, the placeholder domain `kore.internal` and no public ingress), [ADR 0085](../../../decisions/0085-k3d-gateway-answers-through-a-node-port.md) (the overlay declares the Gateway's node port) and [ADR 0133](0133-the-platform-owns-the-gateway-its-listeners-and-its-certificate-charts-own-routes-only.md) (one shared Gateway).
 
 ## Context
 

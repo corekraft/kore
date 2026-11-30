@@ -7,7 +7,7 @@ last-verified: 2026-11-18
 
 # ADR 0047: Autoscale on metrics-server first, then KEDA
 
-Source: [`docs/vision.md` § Backend for Frontend](../vision.md#backend-for-frontend)
+Source: [`docs/vision.md` § Backend for Frontend](../../../vision.md#backend-for-frontend)
 
 ## Context
 
@@ -39,4 +39,4 @@ autoscaler, not Helm or Argo CD.
 - Local Minikube uses the catalog release, not the Minikube addon.
 - Adding KEDA is a new catalog release with its own ADR and readiness checks.
 
-> Refined 2026-11-18 by [ADR 0076](0076-k3d-replaces-minikube.md): the local environment runs on k3d, not Minikube. Read the Minikube line above as k3d.
+> Refined 2026-11-18 by [ADR 0076](../../../decisions/0076-k3d-replaces-minikube.md): the local environment runs on k3d, not Minikube. Read the Minikube line above as k3d.

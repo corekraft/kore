@@ -7,7 +7,7 @@ last-verified: 2026-11-14
 
 # ADR 0045: Serve static frontends in the cluster as signed images
 
-Source: [`docs/vision.md` § The Golden Path: Frontend, BFF, Data](../vision.md#the-golden-path-frontend-bff-data)
+Source: [`docs/vision.md` § The Golden Path: Frontend, BFF, Data](../../../vision.md#the-golden-path-frontend-bff-data)
 
 ## Context
 
@@ -16,7 +16,7 @@ they are hosted. The candidates were GitHub Pages, object storage behind the
 Gateway, and an in-cluster static server. A frontend on the same site as its
 BFF lets the BFF keep sessions in host-only, `SameSite` cookies. Only images
 are covered by signature admission
-([ADR 0005](0005-release-automation-signed-image-trust.md)); files in a bucket
+([ADR 0005](../../../decisions/0005-release-automation-signed-image-trust.md)); files in a bucket
 or on a static host are not.
 
 ## Decision
@@ -42,7 +42,7 @@ or on a static host are not.
 - Release automation records both template images (this one and the Kotlin BFF
   of [ADR 0046](0046-bff-jvm-with-agent-and-aot-cache.md)) by digest in
   `template-images.lock.json`, attached to the GitHub release the way
-  [ADR 0044](0044-managed-platform-images-from-the-mirror.md) attaches the
+  [ADR 0044](../../../decisions/0044-managed-platform-images-from-the-mirror.md) attaches the
   platform lock. It is separate from the reference image lock, which stays the
   reference's own. The release job re-verifies every lock entry with `cosign
 verify` against the pinned identity before upload, so a deploy that reads the

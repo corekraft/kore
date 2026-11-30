@@ -74,10 +74,12 @@ _Avoid_: Ansible variable, role toggle
 (ADR 0141; the agreement check is ADR 0151, _proposed_).
 _Avoid_: k3s channel, k3s tag
 
-**Maintenance window** _(proposed)_:
-The one announced time, held as repository data in the vps inventory, in
-which the **Host** may take its outage: a k3s upgrade and a kernel reboot run
-only inside it (ADR 0151; one window owned by this domain, plan 18).
+**Maintenance window** _(proposed, ADR 0151)_:
+The shared [Maintenance window](../context-map.md#change-safety), defined in
+the context map. This domain's copy differs: it places the window in the vps
+inventory as repository data, and it runs a k3s upgrade inside it as well as
+the kernel reboot the shared term names. The status is proposed; the shared
+definition is the accepted one.
 _Avoid_: Downtime, outage window, activation window (Evidence and activation's)
 
 **Datastore snapshot** _(proposed)_:
@@ -104,10 +106,12 @@ What the **Node** offers pods: the overlay's CPU and memory less the
 k3s volume (ADR 0152).
 _Avoid_: Capacity, node size
 
-**Capacity budget** _(proposed)_:
-**Allocatable** less the platform's own pod requests, read from the rendered
-platform releases, never declared as a number. It is unjudged while a
-platform pod has no request (ADR 0152).
+**Capacity budget** _(proposed, ADR 0152)_:
+The shared [Capacity budget](../context-map.md#change-safety), defined in the
+context map. This domain's copy differs: it reads the budget as **Allocatable**
+less the platform's own pod requests, taken from the rendered platform
+releases, never declared as a number, and unjudged while a platform pod has no
+request. The status is proposed; the shared definition is the accepted one.
 _Avoid_: Quota (a quota is one suborg's share), limit
 
 **Committed share** _(proposed)_:
