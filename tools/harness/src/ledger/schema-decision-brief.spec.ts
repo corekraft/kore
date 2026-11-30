@@ -183,7 +183,7 @@ describe("the decision.verdict event's content", () => {
 });
 
 describe("the decision.route-checked event", () => {
-  it("records the check's door beside the challenger's", () => {
+  it("records the check's door beside the challenger's, with the challenger's session and the brief digest", () => {
     expect(
       parseEvent(
         {
@@ -192,6 +192,8 @@ describe("the decision.route-checked event", () => {
           number: 2241,
           checkDoor: "two-way",
           challengerDoor: "one-way",
+          session: "challenge-2241",
+          digest: "a".repeat(64),
         },
         "input",
       ).ok,
