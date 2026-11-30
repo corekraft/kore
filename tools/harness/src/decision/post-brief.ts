@@ -40,6 +40,9 @@ export const BRIEF_LABEL = "shape:decision";
 /** The command a brief's sender line names. */
 export const POST_COMMAND = "decision post brief";
 
+/** The only role that writes a decision brief once decision-research-first is on (#2471). */
+const RESEARCHER = "researcher";
+
 /** A model name the writer marker and the ledger can carry: the same rule the ledger checks. */
 const MODEL = /^[a-z0-9][a-z0-9._-]{0,99}$/;
 
@@ -156,7 +159,8 @@ function titleOf(brief: DecisionBrief): string {
 /**
  * Files one brief. Refused with nothing filed or recorded when the body is an incomplete brief, the
  * session cannot be named, its model is missing or not a model name, the body carries guardrail
- * approval syntax, or the decision it supersedes is not a shape:decision issue. When the issue is filed
+ * approval syntax, or the decision it supersedes is not a shape:decision issue. With decision-research-first on,
+ * a session whose role is not researcher is refused too. When the issue is filed
  * but its event is not recorded, the refusal gives its URL and says not to file it again. With a
  * supersedes, decision.superseded is recorded after decision.brief-posted, and a rerun of the same brief
  * finds it already filed and records only the events that are missing (#2777).
@@ -177,6 +181,11 @@ export async function postBrief(
     throw new DecisionError(APPROVAL_REFUSAL);
   }
   const { sender, writer } = writerOf(ports.env);
+  if (options.researchFirst === true && writer.role !== RESEARCHER) {
+    throw new DecisionError(
+      `Only a researcher session posts a brief, and this session's role is ${writer.role}. Post the brief from a researcher spawned with \`harness session spawn\`, then rerun.`,
+    );
+  }
   const { supersedes } = options;
   if (supersedes !== undefined) {
     await checkSuperseded(ports, supersedes, BRIEF_LABEL);

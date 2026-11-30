@@ -16,7 +16,7 @@ import { openLedger } from "./ledger-commands.js";
 
 const post: Command = {
   summary:
-    "file a decision brief from stdin as a shape:decision issue, post a challenger's verdict on one or a reading on a decision's issue from stdin, under the sender line and the recorded model, and record the event for a brief or verdict",
+    "file a decision brief from stdin as a shape:decision issue (with decision-research-first on, only a researcher session files one), post a challenger's verdict on one or a reading on a decision's issue from stdin, under the sender line and the recorded model, and record the event for a brief or verdict",
   operand: "kind",
   options: {
     issue: "string",
