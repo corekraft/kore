@@ -16,9 +16,7 @@ import {
   platformRender,
   platformStatusReport,
   platformStop,
-  composeChartDelivery,
-  composeGoldenPathDelivery,
-  composeSuborgDelivery,
+  composePlatformDelivery,
   platformPreflight,
   platformUp,
   readinessFailureSummary,
@@ -66,6 +64,8 @@ async function platformRenderCommand(context: CommandContext): Promise<number> {
   const output = stringFlag(context.parsed, "output");
   await platformRender(context.repository, context.runner, output, {
     offline: boolFlag(context.parsed, "offline"),
+    chartLock: stringFlag(context.parsed, "platform-chart-lock"),
+    templateLock: stringFlag(context.parsed, "platform-template-lock"),
   });
   print(
     { status: "valid", output: output ?? "stdout discarded" },
@@ -89,16 +89,10 @@ export async function statusCommand(context: CommandContext): Promise<number> {
  * URL the suborg projects admit, all composed before any cluster call (issue 1553).
  */
 async function platformUpRepository(context: CommandContext, runner: Runner) {
-  const charts = await composeChartDelivery(
-    context.repository,
-    stringFlag(context.parsed, "platform-chart-lock"),
-  );
-  const golden = await composeGoldenPathDelivery(
-    charts,
-    runner,
-    stringFlag(context.parsed, "platform-template-lock"),
-  );
-  return await composeSuborgDelivery(golden, runner);
+  return await composePlatformDelivery(context.repository, runner, {
+    chartLock: stringFlag(context.parsed, "platform-chart-lock"),
+    templateLock: stringFlag(context.parsed, "platform-template-lock"),
+  });
 }
 
 /**
