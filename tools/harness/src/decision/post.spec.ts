@@ -17,6 +17,7 @@ import { BRIEF_LABEL, postBrief, type BriefPorts } from "./post.js";
 vi.mock("../sender/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../sender/index.js")>()),
   carriesApproval: vi.fn(),
+  formatSender: vi.fn(),
   senderFrom: vi.fn(),
   withoutSender: vi.fn(),
 }));
@@ -26,6 +27,8 @@ vi.mock("./brief.js", async (importOriginal) => ({
 }));
 vi.mock("./markers.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./markers.js")>()),
+  briefDigest: vi.fn(),
+  parseWriterMarker: vi.fn(),
   renderBrief: vi.fn(),
 }));
 vi.mock("./verdict-input.js");
@@ -323,7 +326,7 @@ describe("postBrief with decision-research-first on: only a researcher session p
         command: "decision post brief",
         session: { role, name: "decide-2251" },
       });
-      const { ports, file, record } = portsFor({ ...ENV, KORE_ROLE: role });
+      const { ports, file, record } = portsFor();
 
       await expect(
         postBrief(ports, BODY, { researchFirst: true }),
@@ -353,10 +356,7 @@ describe("postBrief with decision-research-first off: any role posts a brief, as
       command: "decision post brief",
       session: { role: "challenger", name: "decide-2251" },
     });
-    const { ports, file, record } = portsFor({
-      ...ENV,
-      KORE_ROLE: "challenger",
-    });
+    const { ports, file, record } = portsFor();
 
     await postBrief(ports, BODY, { researchFirst: false });
 
