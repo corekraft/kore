@@ -1,0 +1,474 @@
+---
+status: active
+summary: Names and certificates trusts the local CA on the host and in the cluster, issues the platform Gateway's certificate before the Gateway waits, renders the in-cluster CA on vps, derives each organization's zones from the environment's platform domain, issues each delivered service's default-host certificate, and keeps the local domain kore.internal. Once ADRs 0132, 0135, 0157, 0158 and 0161 to 0164 are decided, it also answers names from the platform DNS, issues ACME certificates, publishes route records and reads the domain at run time. It never runs a Gateway, a route or a host port.
+last-verified: 2026-11-30
+owns:
+  [
+    "docs/domains/names-certificates/**",
+    "infra/charts/platform-certificate/**",
+    "infra/charts/platform-dns/**",
+    "infra/charts/platform-config/templates/wildcard-certificate.yaml",
+    "infra/environments/*/values/cert-manager.yaml",
+    "infra/environments/*/values/mirror/cert-manager.yaml",
+    "infra/environments/*/values/external-dns.yaml",
+    "infra/environments/*/values/mirror/external-dns.yaml",
+    "infra/environments/*/values/platform-dns.yaml",
+    "infra/environments/*/values/mirror/platform-dns.yaml",
+    "infra/tofu/stacks/cloudflare/**",
+    "tools/harness/wizards/cloudflare.sh",
+    "tools/harness/integration/cloudflare-wizard.spec.ts",
+    "tools/kore/scripts/external-dns-proof-root.mjs",
+    "tools/kore/src/cli/commands-dns*",
+    "tools/kore/src/resolver/**",
+    "tools/kore/src/security/trust*",
+    "tools/kore/src/security/local-ca-trust*",
+    "tools/kore/src/security/cloudflare-token*",
+    "tools/kore/src/config/acme-*",
+    "tools/kore/src/config/dns-helm-args*",
+    "tools/kore/src/config/external-dns*",
+    "tools/kore/src/config/foreign-certificates*",
+    "tools/kore/src/config/internal-zone*",
+    "tools/kore/src/config/platform-cluster-resolution*",
+    "tools/kore/src/config/platform-domain.ts",
+    "tools/kore/src/config/platform-domain.spec.ts",
+    "tools/kore/src/config/platform-domain-alias.spec.ts",
+    "tools/kore/src/config/platform-domain-internal-zone.spec.ts",
+    "tools/kore/src/config/platform-domain-run-time.spec.ts",
+    "tools/kore/src/config/run-time*",
+    "tools/kore/src/platform-domain.fixtures.ts",
+    "tools/kore/src/platform/acme-dns01-token*",
+    "tools/kore/src/platform/domain-expiry*",
+    "tools/kore/src/platform/external-dns.live.spec.ts",
+    "tools/kore/src/platform/external-dns-proof*",
+    "tools/kore/src/platform/foreign-certificate*",
+    "tools/kore/src/platform/gateway-proof*",
+    "tools/kore/src/platform/gateway-cluster*",
+    "tools/kore/src/platform/gateway.live.spec.ts",
+    "tools/kore/src/platform/readiness-certificate*",
+    "tools/kore/src/platform/readiness-issuer*",
+    "tools/kore/src/platform/fixtures/platform-certificate.local.yaml",
+    "tools/kore/integration/local-platform-names.spec.ts",
+    "tools/kore/integration/config/acme-*",
+    "tools/kore/integration/config/external-dns-flag.spec.ts",
+    "tools/kore/integration/config/platform-dns-*",
+    "tools/kore/integration/diagnostics/cloudflare-stack.spec.ts",
+    "tools/kore/integration/platform/cluster-name-resolution*",
+    "tools/kore/integration/platform/external-dns-scrape-upstream.spec.ts",
+    "tools/kore/integration/platform/internal-zone-render.spec.ts",
+    "tools/kore/integration/platform/platform-domain-rendering.spec.ts",
+    "tools/*/integration/contracts/names-certificates/**",
+  ]
+---
+
+# Names and certificates
+
+A name works when it resolves to the platform and the certificate it presents
+is trusted. Names and certificates is the domain that decides which names the
+platform holds (the platform domain and each organization's zones), makes them
+resolve (the platform DNS and the host resolver, and later public records), and
+issues and trusts their certificates (the local CA, the in-cluster CA, and later
+ACME). It hands the certificate to the listener Name serving runs, and the
+address to the host port Host and node publishes.
+
+Read [`AGENTS.md`](../../../AGENTS.md), then the
+[context map](../context-map.md), then this charter, then this domain's
+[glossary](GLOSSARY.md) and [capabilities](CAPABILITIES.md)
+([ADR 0193](../../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md)).
+
+## What it offers
+
+- **The local CA trusted on the host and in the cluster** (capability
+  `local-ca-trust`). `kore trust install --environment local` is an explicit,
+  trust-changing step: it trusts the mkcert root on the developer's machine and
+  gives the cluster the `kore-local-ca` ClusterIssuer that signs with it. A run
+  that needs the issuer and finds none names the command to run. Decided by
+  [ADR 0013](../../decisions/0013-local-tls-before-gateway.md#decision) and
+  [ADR 0006](../../decisions/0006-istio-ambient-gateway-api.md#decision).
+- **The platform Gateway's certificate before the Gateway** (capability
+  `local-gateway-certificate`). The `kore-local-tls` release (the
+  `platform-certificate` chart) issues the Gateway's certificate and waits for
+  it to be Ready and for its Secret to hold `tls.crt` and `tls.key`, never
+  printing them. `kore-platform-config` depends on it, so the Gateway is
+  created only after its certificate exists. Decided by
+  [ADR 0013](../../decisions/0013-local-tls-before-gateway.md#decision).
+- **An in-cluster CA on vps** (capability `in-cluster-ca`). With
+  `in-cluster-ca` on, the same chart renders a self-signed root that
+  cert-manager creates inside the cluster, under local's issuer names, so its
+  key never leaves the cluster. Off in every overlay. Decided by Host and
+  node's
+  [ADR 0142](../../decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md#decision),
+  which places the chart with this domain.
+- **Each organization's zones** (capability `organization-zones`). Every
+  organization gets a default zone, `<organizationId>.<platform domain>`, and
+  an internal zone, `<organizationId>.<internal domain>`. The platform domain is
+  one per-environment field. Name serving's default host and hostname-ownership
+  audit read these zones (`service-default-hostname`,
+  `hostname-ownership-audit`; #2554). Delegated zones are decided too, but not
+  built. Decided by
+  [ADR 0042](../../decisions/0042-organization-domains-by-delegation.md#decision)
+  and its refinement for the internal zone (spec #1612, #1629).
+- **A certificate for each delivered service's default host** (capability
+  `default-host-certificate`). A cert-manager `Certificate` for
+  `<service>.<organization>.<platform domain>`, signed by the environment's
+  issuer, so every new service gets a certificate with no manual step. The
+  workload chart's `ingress.yaml` renders it today, beside Name serving's
+  Gateway and route; #2553 splits it into a template this domain owns. Decided
+  by [ADR 0042](../../decisions/0042-organization-domains-by-delegation.md#consequences)
+  and [ADR 0006](../../decisions/0006-istio-ambient-gateway-api.md#decision).
+- **The local domain is `kore.internal`** (capability `local-platform-domain`).
+  The local overlay names one platform domain, `kore.internal`, and no alias.
+  `kore dns install` writes the host resolver file for that one zone, and the
+  host reaches the Gateway on 443. The release lock keeps its registry
+  reference. Decided by
+  [ADR 0175](../../decisions/0175-the-local-domain-is-kore-internal-and-kore-local-stays-a-deprecated-alias.md#decision)
+  and
+  [ADR 0176](../../decisions/0176-the-kore-local-listener-and-the-8443-mapping-are-removed.md#decision).
+
+### Waiting on ADRs 0132, 0135, 0157, 0158 and 0161 to 0164
+
+The rest of this domain's offer rests on eight ADRs that are all `proposed`.
+They are not yet capabilities: a capability enters `CAPABILITIES.md` only once
+an accepted ADR or a closed decision item decides it (ADR 0193, Refinements of
+2026-11-29). #2633 asks for that decision.
+
+- **Platform DNS and the host resolver**
+  ([ADR 0132](../../decisions/0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md)):
+  a pinned DNS in the cluster answers the platform zone on loopback. Built
+  behind `platform-dns`, on in local after idea 0051's live run (#1210).
+- **Pods resolve platform names and trust the local CA**
+  ([ADR 0135](../../decisions/0135-pods-resolve-platform-names-through-the-bundled-dns-and-trust-the-local-ca-from-a-configmap.md)):
+  the `platform-dns` chart owns `coredns-custom`, and kore applies the
+  `kore-local-ca` ConfigMap the portal mounts. Built behind `platform-dns`.
+- **Internal names on the tailnet by split DNS**
+  ([ADR 0158](../../decisions/0158-internal-names-resolve-through-the-platform-dns-on-the-tailnet-by-split-dns.md)):
+  the platform DNS answers the internal zone on the vps tailnet address (#1645).
+- **ACME certificates**
+  ([ADR 0157](../../decisions/0157-a-name-under-another-domain-is-served-after-an-http-01-proof-and-certificates-come-from-acme.md),
+  [ADR 0161](../../decisions/0161-cert-manager-solves-dns-01-through-cloudflare-and-issues-per-suborg-wildcards-behind-acme-dns01.md)):
+  DNS-01 through Cloudflare for per-suborg wildcards and HTTP-01 for each
+  foreign name, staging before production. Built behind `acme-dns01` and
+  `acme-issuers`, off everywhere. Items: #1624 (the vps proof), #1640 (the
+  production issuers) and #1678 (foreign names).
+- **Route records by external-dns**
+  ([ADR 0162](../../decisions/0162-external-dns-publishes-route-records-for-the-external-gateway-behind-external-dns.md)):
+  built behind `external-dns`, off everywhere, proven in local with the
+  in-memory provider. Item: #1625 (the vps proof).
+- **One Cloudflare zone, with fixed records in OpenTofu**
+  ([ADR 0163](../../decisions/0163-one-cloudflare-zone-holds-the-platform-domain-opentofu-owns-fixed-records-and-external-dns-owns-route-records.md)):
+  the `cloudflare` stack and the owner's token wizard are built. ADR 0163 also
+  retires delegated zones for vps. Items: #1622 and #2067 (the registration
+  expiry check and its route to the contact point, behind
+  `domain-expiry-alert`), and #1623 (the refinement pointers on ADRs 0042 and
+  0142).
+- **The platform domain as a run-time value**
+  ([ADR 0164](../../decisions/0164-the-platform-domain-is-a-run-time-value-and-the-repository-holds-a-placeholder.md)):
+  the vps overlay holds a placeholder and one variable supplies the real
+  domain. Built (`run-time-domain.ts`, `run-time.ts`).
+
+## What it does not offer
+
+Each line below is "not today". Each would come as a filed capability request,
+unless it restates a rule cited beside it.
+
+- **Copying the local CA's root key to a host that is not k3d.** Not offered:
+  `kore trust install` refuses a non-k3d provider, and vps makes its own CA
+  inside the cluster instead
+  ([ADR 0142](../../decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md#decision);
+  [AGENTS.md](../../../AGENTS.md#platform), Secrets never touch disk or git in
+  plaintext).
+- **Two owners of one ClusterIssuer.** Not offered: `kore validate` refuses
+  `in-cluster-ca` on a k3d environment, where `kore trust install` already owns
+  the issuer
+  ([ADR 0142](../../decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md#decision);
+  [AGENTS.md](../../../AGENTS.md#platform), One owner per resource).
+- **A host outside an organization's zones, or a domain proved by a TXT
+  record.** Not offered: ADR 0042 makes a working delegation the only proof of
+  control, and adding another needs a new ADR
+  ([ADR 0042](../../decisions/0042-organization-domains-by-delegation.md#consequences)).
+  ADR 0157 (`proposed`) would serve a foreign name after an HTTP-01 proof
+  instead.
+- **Serving a domain's apex from a delegated subdomain.** Not offered: the
+  apex needs the whole domain delegated
+  ([ADR 0042](../../decisions/0042-organization-domains-by-delegation.md#consequences)).
+- **A certificate from a public CA, or a public DNS record.** Names and
+  certificates does not offer them today. Both are built dark and wait on ADRs
+  0157, 0161, 0162 and 0163 (#2633); until then the platform issues only from
+  the local or in-cluster CA.
+- **Writing a foreign domain's DNS, or holding its credential.** Names and
+  certificates does not offer it today; it would come as a filed capability
+  request. ADRs 0157 and 0163 (`proposed`) would leave the foreign owner to
+  create the record.
+- **Buying or registering the platform domain.** Names and certificates does
+  not offer it today. The purchase is the owner's (#2115, #2609); this domain
+  takes the domain as a run-time value once ADR 0164 is decided.
+- **Running a Gateway, a listener or a route, or checking who owns a
+  hostname.** Names and certificates does not offer it today; it would come as
+  a filed capability request against Name serving, which owns them
+  ([AGENTS.md](../../../AGENTS.md#platform), One owner per resource). A
+  listener names the Secret this domain's certificate fills.
+- **Publishing the DNS or Gateway port on the vps host, or the host's tailnet
+  DNS link.** Names and certificates does not offer it today; it would come as
+  a filed capability request against Host and node, which owns the host, its
+  port table and the agents VM's `kore-platform-dns` link
+  ([AGENTS.md](../../../AGENTS.md#platform), One owner per resource).
+- **The registry's serving CA, or reaching the registry by name.** Names and
+  certificates does not offer them today; both are Images' (ADRs 0058 and
+  0145). The registry's name derives from this domain's platform domain.
+- **Storing or rotating the Cloudflare tokens.** Names and certificates does
+  not offer it today; Secrets owns the token source and the rotation marker
+  that rolls external-dns (#1998). This domain owns the consumers and the
+  owner's token step.
+- **Alerting on a certificate, external-dns or the registration expiry.**
+  Names and certificates does not offer it today; the alert rules and the one
+  notify-only path are Signals and alerts' (ADR 0182, `proposed`; #2067).
+
+## Next to other domains
+
+- **Name serving** runs the platform Gateway, its listeners, the shared
+  Gateway and the routes, and audits one owner per hostname. Its listeners
+  present this domain's certificates. Its default host
+  (`service-default-hostname`) and its ownership audit
+  (`hostname-ownership-audit`) read this domain's organization zones, decided
+  by this domain's ADR 0042, so both list `names-certificates` among their
+  products (#2554). The default-host certificate sits in Name serving's
+  `ingress.yaml` until #2553 splits it out. Its `readiness-gateway*` imports
+  the route check of this domain's opt-in Gateway proof (`gateway-proof*`).
+- **Host and node** owns the vps host, its port table, the node ports it
+  publishes on the tailnet, and the agents VM's platform DNS link. It writes
+  the host-address ConfigMap the platform DNS reads on vps (#1645). Its ADR
+  0142 decides the in-cluster CA this domain's chart renders.
+- **Local environment** owns `kore local up`, the k3d cluster and its port
+  mappings, `infra/environments/local/**` and the `trust` command's module
+  (`cli/commands-local.ts`); this domain owns what `kore trust install` and
+  `kore dns install` do. Its `local/host-resolver.ts` calls this domain's
+  resolver code.
+- **Images** owns the registry, its serving CA (ADR 0058) and the registry
+  name derivation (`registry-name*`, ADR 0145), which derives from this
+  domain's platform domain. The release lock's registry reference stays as ADR
+  0175 records.
+- **Secrets** owns the Cloudflare token source and the external-dns rotation
+  marker (`platform/external-dns-token*`, #1998). This domain owns the token
+  consumers, external-dns and `acme-dns01`, and the owner's token step
+  (`security/cloudflare-token*`, `platform/acme-dns01-token*`).
+- **Signals and alerts** owns the alert rules for certificates and
+  external-dns (ADR 0182) and the one notify-only path the registration expiry
+  check routes through (#1622, #2067).
+- **Suborg tenancy** owns the Organization API and its `spec.zone` and
+  internal zone fields (`config/platform-claims*`); this domain decides the
+  zones' derivation and their check (`internal-zone*`). It asks this domain for
+  each suborg's internal wildcard certificate (#1634).
+- **Golden-path app kit** and **App release pipeline** own the workload chart
+  and the delivery ApplicationSet that hands it the host and issuer.
+- **Operator portal and GitOps** owns `kore-platform-config`, where this
+  domain's `wildcard-certificate.yaml` sits, and mounts the `kore-local-ca`
+  ConfigMap (ADR 0135). **Identity and access** serves Keycloak by a platform
+  name.
+- **Catalog engine** owns the `readiness*` family in `tools/kore/src/platform/`,
+  and runs `kore-local-tls` before `kore-platform-config`. This domain owns
+  `readiness-certificate*` and `readiness-issuer*` inside it.
+- **Kore CLI** owns `kore doctor`; this domain owns the rules behind its
+  run-time value and token Secret checks (ADRs 0163 and 0164).
+- **Admission policy** owns the Gatekeeper suites, including the cert-manager
+  exemptions and RBAC objects.
+- **Names serve on vps** proves the internal and external paths end to end
+  (#1648, #1651), and needs this domain's issuers, platform DNS and route
+  records. **A suborg is a safe sandbox** needs a sandbox suborg's internal
+  certificate from the in-cluster CA (#1673).
+
+## Invariants
+
+- **cert-manager provides the `Certificate` contract everywhere.** The
+  environment selects the issuer: the mkcert CA locally, an in-cluster or ACME
+  issuer elsewhere
+  ([ADR 0006](../../decisions/0006-istio-ambient-gateway-api.md#decision)).
+- **A Gateway's certificate exists before the Gateway waits.** The certificate
+  has its own release, which `kore-platform-config` depends on; a release whose
+  wait would block its own prerequisite is split
+  ([ADR 0013](../../decisions/0013-local-tls-before-gateway.md#decision)).
+- **Trust changes are explicit.** `kore trust install` and `kore dns install`
+  are named, confirmed host changes, each with its environment; nothing else
+  edits the host's trust store or resolver
+  ([ADR 0013](../../decisions/0013-local-tls-before-gateway.md#decision);
+  [AGENTS.md](../../../AGENTS.md#safety), Read-only by default, explicit to
+  mutate).
+- **One owner per CA.** Locally `kore trust install` owns `kore-local-ca`; on
+  vps the `platform-certificate` chart does, and validation refuses both at
+  once
+  ([ADR 0142](../../decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md#decision);
+  [AGENTS.md](../../../AGENTS.md#platform), One owner per resource).
+- **Keys are never printed, and a CA key goes no further than its owner
+  needs.** Readiness checks a certificate Secret holds `tls.crt` and `tls.key`
+  without printing them. The local mkcert root's key goes only into the local
+  k3d cluster, and vps's CA key never leaves the cluster that made it
+  ([ADR 0013](../../decisions/0013-local-tls-before-gateway.md#decision);
+  [ADR 0142](../../decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md#decision);
+  [AGENTS.md](../../../AGENTS.md#platform), Secrets never touch disk or git in
+  plaintext).
+- **One default zone per organization, under its environment's platform
+  domain.** Organization identifiers are unique, and the platform domain is a
+  registrable domain separate from any organization's
+  ([ADR 0042](../../decisions/0042-organization-domains-by-delegation.md#decision)).
+- **The overlay names the platform domain; apps name none.** An app's chart
+  and record name a host, never an issuer, a CA or a DNS provider
+  ([ADR 0042](../../decisions/0042-organization-domains-by-delegation.md#consequences);
+  [AGENTS.md](../../../AGENTS.md#platform), Applications stay
+  provider-neutral).
+- **A stale alias is refused, not ignored.** An overlay that still declares
+  `platform.deprecatedAlias` fails validation, naming the field and the fix
+  ([ADR 0176](../../decisions/0176-the-kore-local-listener-and-the-8443-mapping-are-removed.md#decision)).
+- **A domain change leaves the release lock alone.** The lock's registry
+  reference moves only through a release
+  ([ADR 0175](../../decisions/0175-the-local-domain-is-kore-internal-and-kore-local-stays-a-deprecated-alias.md#decision);
+  [AGENTS.md](../../../AGENTS.md#platform), Deploy what was verified).
+- **Validate before touching a cluster.** The platform domain, the zones and
+  each DNS and certificate flag's prerequisites are checked by `kore validate`
+  before any mutation
+  ([AGENTS.md](../../../AGENTS.md#safety), Validate before touching a cluster).
+- **Live proof before it counts.** A change to what this domain issues or
+  answers declares a safety pattern; a flagged change ships with its flag off,
+  and only `harness flag activate` turns it on, after a recorded live-run
+  outcome for that flag and environment
+  ([AGENTS.md](../../../AGENTS.md#platform), It just works;
+  [ADR 0077](../../decisions/0077-live-proof-gates-activation-not-merge.md#decision)).
+- **Pinned versions.** cert-manager, external-dns and the platform DNS image
+  run at exact versions from `infra/catalog/versions.yaml`
+  ([AGENTS.md](../../../AGENTS.md#platform), Pin everything).
+- **Side effects through the runner.** The resolver install, its elevated
+  rights and every `kubectl` call reach the host only through the injectable
+  runner
+  ([AGENTS.md](../../../AGENTS.md#code), Side effects behind an interface).
+
+## Owned code
+
+The `owns:` globs above are the claim; the ownership check reads them.
+
+- `infra/charts/platform-certificate/**`: the `kore-local-tls` release, with
+  the Gateway's certificate, the in-cluster CA, and the dark ACME issuers,
+  suborg wildcards and foreign certificates.
+- `infra/charts/platform-dns/**`: the platform DNS and its `coredns-custom`
+  rewrite.
+- `infra/charts/platform-config/templates/wildcard-certificate.yaml`: the
+  platform wildcard certificate the shared listener serves, and Keycloak's
+  certificate for its platform name, which Identity and access's route uses.
+- The cert-manager, external-dns and platform-dns values in every overlay and
+  mirror.
+- `infra/tofu/stacks/cloudflare/**` and the owner's Cloudflare wizard
+  (`tools/harness/wizards/cloudflare.sh`) with its spec.
+- `tools/kore/src/resolver/**` and `cli/commands-dns*`: `kore dns install`.
+- `tools/kore/src/security/`: `trust*` and `local-ca-trust*`
+  (`kore trust install`), and `cloudflare-token*` (the owner's token step).
+- `tools/kore/src/config/`: `platform-domain.ts` and its domain, alias,
+  internal-zone and run-time specs, `internal-zone*`, `run-time*`,
+  `platform-cluster-resolution*`, `acme-*`, `dns-helm-args*`, `external-dns*`
+  and `foreign-certificates*`. `platform-domain.fixtures.ts` holds the domain
+  the fixtures default to.
+- `tools/kore/src/platform/`: `readiness-certificate*`, `readiness-issuer*`,
+  `acme-dns01-token*`, `foreign-certificate*`, `domain-expiry*`, the
+  external-dns proof and its live spec, and the opt-in Gateway, TLS and Secret
+  proof of ADR 0013 (`gateway-proof*`, `gateway-cluster*`,
+  `gateway.live.spec.ts`) with its certificate fixture.
+- The integration specs named in `owns:`, and
+  `tools/*/integration/contracts/names-certificates/**`, the contract tests
+  this domain writes as a requester
+  ([ADR 0192](../../decisions/0192-work-is-shaped-as-decision-contract-flagged-implementation-live-proof-and-activation.md)).
+- Not claimed:
+  - `infra/charts/golden-path-workload/templates/ingress.yaml`: Name serving's
+    until #2553 splits the certificate out.
+  - `tools/kore/src/local/host-resolver*`: inside Local environment's
+    `tools/kore/src/local/**`; it calls this domain's resolver.
+  - `registry-name*` in `config/` and `images/`: Images' (ADR 0145).
+  - `config/platform-claims*` and its XRD spec: Suborg tenancy's Organization
+    API.
+  - The `platform-domain-*` specs that test another domain's rule: listener
+    sets (Name serving), suborg network (Suborg tenancy), database routes
+    (Data services), the OTLP route (Telemetry) and the service class (ADR
+    0154).
+  - `diagnostics/run-time-check*`, `token-secret-check*` and
+    `registry-name-check*`: the Kore CLI's doctor.
+  - `platform/external-dns-token*`: Secrets' rotation marker.
+  - The agents VM's `kore-platform-dns` templates and the `tailnet` stack:
+    Host and node's. `infra/tofu/validate-stacks.sh`,
+    `infra/tofu/modules/README.md` and `integration/diagnostics/tofu-stack.spec.ts`,
+    which serve every stack.
+  - The cert-manager objects in the Gatekeeper suites: Admission policy's.
+  - `docs/operations/trust-and-rotation.md`, which several domains share.
+- Straddling: each glob below sits in a wider path that the context map starts
+  another domain from. Each is a carve-out for that path's owner, listed as a
+  follow-up on this charter's pull request:
+  - `platform-config/templates/wildcard-certificate.yaml` in Operator portal
+    and GitOps' `infra/charts/platform-config/**`, as Name serving's
+    `gateway*.yaml` is.
+  - `infra/environments/local/values/{external-dns,platform-dns}.yaml` in
+    Local environment's `infra/environments/local/**`.
+  - `readiness-certificate*` and `readiness-issuer*` in the catalog engine's
+    `readiness*` family.
+  - `security/trust*`, `local-ca-trust*` and `cloudflare-token*`: the
+    `security` code domain already straddles Secrets, Data protection and
+    recovery, and Signals and alerts.
+
+## Capability requests
+
+Names and certificates files requests against:
+
+- **Secrets:** the external-dns consumer rolled on token rotation (#1998).
+- **Signals and alerts:** the registration expiry alert on the one
+  notify-only path (#1622, #2067).
+- **Host and node:** the DNS node port published on the vps tailnet address,
+  and the host-address ConfigMap the platform DNS reads (#1645; Host and
+  node's charter already offers to write it).
+
+Not filed yet: port 80 on the External Gateway for HTTP-01, which #1678 waits
+on (concept #1482). It rests on ADRs 0157 and 0160, both `proposed`, so it is
+filed against Name serving and Host and node once #2633 and #2551 decide them.
+
+Requests filed against Names and certificates: Name serving (#1634, #1636,
+#1673, #2553, #2554), Local environment (ADR 0132) and Names serve on vps, per
+the context map. This charter answers #2554 by its first path: the
+organizations' zones are the capability `organization-zones`, with Name
+serving's two readers among its products. It answers #2553 in part:
+`default-host-certificate` is offered, with `name-serving` among its products,
+and the split itself stays #2553's.
+
+Capabilities found while drafting this charter are filed as requests against
+this domain:
+
+- #2633: decide ADRs 0132, 0135, 0157, 0158, 0161, 0162, 0163 and 0164, so
+  the platform DNS, ACME, route records, the Cloudflare zone and the run-time
+  domain can enter the capability list.
+
+## Open questions
+
+- **Do delegated zones stay?** ADR 0042 (accepted) decides that organizations
+  bring domains by delegation, with a delegation check and a seven-day grace.
+  None of it is built, and ADR 0163 (`proposed`) retires it for vps. #2633
+  asks.
+- **When does the platform domain go on the Public Suffix List?** ADR 0042
+  submits it before outside tenants are admitted. It waits on the purchase
+  (#2115, #2609).
+- **Are ADRs 0132, 0135, 0157, 0158 and 0161 to 0164 accepted?** The platform
+  DNS is on in local after a confirmed live run (idea 0051), yet its ADRs are
+  `proposed`. #2633 asks.
+
+## Decisions
+
+This domain's ADRs, from
+[`docs/decisions/classification.yaml`](../../decisions/classification.yaml):
+[ADR 0013](../../decisions/0013-local-tls-before-gateway.md),
+[ADR 0042](../../decisions/0042-organization-domains-by-delegation.md),
+[ADR 0175](../../decisions/0175-the-local-domain-is-kore-internal-and-kore-local-stays-a-deprecated-alias.md)
+and
+[ADR 0176](../../decisions/0176-the-kore-local-listener-and-the-8443-mapping-are-removed.md)
+(`accepted`);
+[ADR 0132](../../decisions/0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md),
+[ADR 0135](../../decisions/0135-pods-resolve-platform-names-through-the-bundled-dns-and-trust-the-local-ca-from-a-configmap.md),
+[ADR 0157](../../decisions/0157-a-name-under-another-domain-is-served-after-an-http-01-proof-and-certificates-come-from-acme.md),
+[ADR 0158](../../decisions/0158-internal-names-resolve-through-the-platform-dns-on-the-tailnet-by-split-dns.md),
+[ADR 0161](../../decisions/0161-cert-manager-solves-dns-01-through-cloudflare-and-issues-per-suborg-wildcards-behind-acme-dns01.md),
+[ADR 0162](../../decisions/0162-external-dns-publishes-route-records-for-the-external-gateway-behind-external-dns.md),
+[ADR 0163](../../decisions/0163-one-cloudflare-zone-holds-the-platform-domain-opentofu-owns-fixed-records-and-external-dns-owns-route-records.md)
+and
+[ADR 0164](../../decisions/0164-the-platform-domain-is-a-run-time-value-and-the-repository-holds-a-placeholder.md)
+(all `proposed`). They move into `decisions/` here with #2443. ADR 0006, which
+binds cert-manager with the Gateway API, the mesh and identity, stays
+platform-wide, and ADR 0142, which decides the in-cluster CA, is Host and
+node's.
