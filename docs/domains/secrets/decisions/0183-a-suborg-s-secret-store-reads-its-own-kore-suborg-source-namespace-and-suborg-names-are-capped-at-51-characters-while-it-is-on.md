@@ -1,8 +1,8 @@
 ---
-status: proposed
+status: accepted
 summary: While suborg-secret-store is on, each suborg's ClusterSecretStore reads a per-suborg source namespace kore-suborg-<name> through the kubernetes provider, suborg names are capped at 51 characters, and OpenBao later swaps the provider behind the same store name.
-date: 2026-11-25
-last-verified: 2026-11-25
+date: 2026-11-30
+last-verified: 2026-11-30
 ---
 
 # ADR 0183: a suborg's secret store reads its own kore-suborg source namespace, and suborg names are capped at 51 characters while it is on
@@ -10,6 +10,10 @@ last-verified: 2026-11-25
 Source: [`infra/plans/2-implementation.md` § Step 8](../../../../infra/plans/2-implementation.md#step-8-networking-certificates-and-secrets)
 
 Refines: [ADR 0167](0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md) (per-suborg isolation by OpenBao path). Builds on [ADR 0165](../../suborgs/decisions/0165-a-suborg-is-the-namespace-quota-and-trust-boundary-of-its-services.md) (the suborg namespace and its reserved names).
+
+## Status
+
+Accepted on 2026-11-30 by the owner on [issue #2588](https://github.com/corekraft/kore/issues/2588), as written. Proposed 2026-11-25.
 
 ## Context
 

@@ -1,8 +1,8 @@
 ---
-status: proposed
+status: accepted
 summary: On vps, application secrets are held by OpenBao behind the existing External Secrets contract, with one store and one secret path per suborg and the provider switch dark-launched; the unseal key is a recorded exception in its own ADR; databases get separate DDL and DML roles from CloudNativePG now, with OpenBao dynamic DDL credentials later behind their own flag.
-date: 2026-11-20
-last-verified: 2026-11-23
+date: 2026-11-30
+last-verified: 2026-11-30
 ---
 
 # ADR 0167: Application secrets come from OpenBao behind the platform-secrets contract, one path per suborg
@@ -11,7 +11,11 @@ Source: [issue #1484](https://github.com/corekraft/kore/issues/1484), the owner'
 
 Refines: [ADR 0009](0009-encrypted-secrets-through-external-secrets.md), [ADR 0024](../../data-services/decisions/0024-reference-app-database-access.md) (one role for DDL and DML becomes two). Builds on [ADR 0165](../../suborgs/decisions/0165-a-suborg-is-the-namespace-quota-and-trust-boundary-of-its-services.md) (a suborg is the namespace, quota and trust boundary of its services) and on [ADR 0168](0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md) (the OpenBao static seal key is a recorded exception to no plaintext on disk).
 
-> Refined by [ADR 0183](0183-a-suborg-s-secret-store-reads-its-own-kore-suborg-source-namespace-and-suborg-names-are-capped-at-51-characters-while-it-is-on.md) (proposed): while `suborg-secret-store` is on, the interim `kubernetes` provider reads a per-suborg source namespace `kore-suborg-<name>`, suborg names are capped at 51 characters, and #1595 swaps the provider to OpenBao behind the same store name.
+> Refined by [ADR 0183](0183-a-suborg-s-secret-store-reads-its-own-kore-suborg-source-namespace-and-suborg-names-are-capped-at-51-characters-while-it-is-on.md) (accepted): while `suborg-secret-store` is on, the interim `kubernetes` provider reads a per-suborg source namespace `kore-suborg-<name>`, suborg names are capped at 51 characters, and #1595 swaps the provider to OpenBao behind the same store name.
+
+## Status
+
+Accepted on 2026-11-30 by the owner on [issue #2588](https://github.com/corekraft/kore/issues/2588), as written, except the section "Open for the owner", which #2588 does not decide: the owner settles it through [#1594](https://github.com/corekraft/kore/issues/1594). Proposed 2026-11-20.
 
 ## Context
 
@@ -33,6 +37,8 @@ The `platform-secrets` ClusterSecretStore reads one namespace, `kore-secret-sour
 - **Database roles later: dynamic DDL credentials.** OpenBao's database engine issues the DDL credential on demand, for minutes, behind its own dark flag after the role split has soaked. The DML role stays static until the workload mounts credentials as files or restarts on rotation, because a sealed OpenBao outliving a runtime TTL would make logins fail.
 
 ## Open for the owner
+
+Still open: this section is not accepted by [issue #2588](https://github.com/corekraft/kore/issues/2588); #1594 settles it.
 
 - **How a new suborg gets its OpenBao role and policy** with no human approval. OpenBao's self-initialization runs once, so something else must apply later desired state. The recommendation is to avoid per-suborg OpenBao configuration: each suborg's store authenticates with a reader ServiceAccount in the suborg's namespace to one Kubernetes-auth role, and one templated policy limits the caller to the path named after its own namespace, so self-initialization stays the only owner of OpenBao configuration. That reads the owner's "per-suborg roles and policies" as per-suborg effect, not per-suborg objects, which the owner has not confirmed. It is unverified at the pinned versions; the fallback is OpenTofu's `vault` provider applying a role and policy per suborg. A proof ticket decides it in a live run.
 
