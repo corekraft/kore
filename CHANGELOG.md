@@ -1,5 +1,39 @@
 # Changelog
 
+## [0.39.0](https://github.com/corekraft/kore/compare/v0.38.0...v0.39.0) (2026-11-30)
+
+
+### Features
+
+* **decision:** approve the decisions an untagged approve all listed ([#2776](https://github.com/corekraft/kore/issues/2776)) ([c9da83d](https://github.com/corekraft/kore/commit/c9da83d3b536604178c464c86886544f5e49e8ec))
+* **decision:** post a reading on a decision's issue under the model marker ([#2820](https://github.com/corekraft/kore/issues/2820)) ([a49ec0d](https://github.com/corekraft/kore/commit/a49ec0d0a9195ece8e9119e5c9c0e0abc8ad42eb))
+* **decision:** quote the outside-product counter-argument on the ask comment ([#2823](https://github.com/corekraft/kore/issues/2823)) ([66db2f4](https://github.com/corekraft/kore/commit/66db2f4051161c468123428c23b0c983f515538b))
+* **decision:** read a decision's two-way route into its answer ([#2259](https://github.com/corekraft/kore/issues/2259)) ([#2822](https://github.com/corekraft/kore/issues/2822)) ([97c97d6](https://github.com/corekraft/kore/commit/97c97d666399e5ad3fd8ebc8b0b394f396ac3177))
+* **decision:** read five reversibility lines behind decision-research-first ([#2828](https://github.com/corekraft/kore/issues/2828)) ([#2831](https://github.com/corekraft/kore/issues/2831)) ([ce2f497](https://github.com/corekraft/kore/commit/ce2f49783de041ee1072fc42736e38c28637f7f0))
+* **decision:** refuse a brief without a counted outside-product verdict behind an off flag ([#2821](https://github.com/corekraft/kore/issues/2821)) ([e0c491f](https://github.com/corekraft/kore/commit/e0c491f89de2a435ba3b513d73e9360fe3ae87b6))
+* **harness:** classify the full workflow as developer tooling ([#2774](https://github.com/corekraft/kore/issues/2774)) ([fc4299a](https://github.com/corekraft/kore/commit/fc4299a5190d7d93f76f07862873d51d6109f2e9))
+* **harness:** record decision.overturned on an owner's reopen or edit of a defaulted decision ([#2767](https://github.com/corekraft/kore/issues/2767)) ([b199d8c](https://github.com/corekraft/kore/commit/b199d8cb8c1869961b06589cd00698b8ca5e4e60))
+* **harness:** show the default share and reverted defaults by week in flow ladder ([#2819](https://github.com/corekraft/kore/issues/2819)) ([c43b198](https://github.com/corekraft/kore/commit/c43b1986493be14ba2af9ec51bea3030aa961a1a))
+* **harness:** stream ledger.jsonl line by line instead of one string ([#2778](https://github.com/corekraft/kore/issues/2778)) ([089b53e](https://github.com/corekraft/kore/commit/089b53e8361298378067fb62d12f6bdb1986873c))
+* **harness:** write adr new into a domain's folder once its charter is on main ([#2764](https://github.com/corekraft/kore/issues/2764)) ([837bbb3](https://github.com/corekraft/kore/commit/837bbb3e0d270892299961fcb27c5c0538c84dde))
+
+
+### Bug fixes
+
+* **config:** resolve an exemption adr only at its classified home ([#2734](https://github.com/corekraft/kore/issues/2734)) ([b278871](https://github.com/corekraft/kore/commit/b278871044a863b31f21fda856cd000e46518ccc))
+* **harness:** group stalled-pane checks by session and pane once ([#2775](https://github.com/corekraft/kore/issues/2775)) ([f3c114e](https://github.com/corekraft/kore/commit/f3c114eed6c8794c1dcfb4a391b331d0d6af22d2)), closes [#2773](https://github.com/corekraft/kore/issues/2773) [#2673](https://github.com/corekraft/kore/issues/2673)
+* **harness:** index merge, open and launch times once per merged-change read ([#2772](https://github.com/corekraft/kore/issues/2772)) ([9f84582](https://github.com/corekraft/kore/commit/9f8458201cb9feb40a575088b511bebc02776771)), closes [#2766](https://github.com/corekraft/kore/issues/2766) [#2673](https://github.com/corekraft/kore/issues/2673)
+* **harness:** name the quoted heredoc tag when a read-only report is unquoted ([#2825](https://github.com/corekraft/kore/issues/2825)) ([ec9498e](https://github.com/corekraft/kore/commit/ec9498e0694755702e5cf7a4f16373bc4c41b154))
+* **harness:** read a reporting role's quoted session report as data ([#2835](https://github.com/corekraft/kore/issues/2835)) ([#2839](https://github.com/corekraft/kore/issues/2839)) ([6ac423e](https://github.com/corekraft/kore/commit/6ac423e0ee4d211e80b1dbc6dc1b051c571c3b2a))
+* **harness:** read the flow report's token readings once per writer dollars call ([#2768](https://github.com/corekraft/kore/issues/2768)) ([4c1c1d8](https://github.com/corekraft/kore/commit/4c1c1d8b93a19d3762a2e9d09b8669913e52d553))
+
+
+### Documentation
+
+* **agents:** run the decision commands in the coordinator's loop ([#2759](https://github.com/corekraft/kore/issues/2759)) ([a9fe640](https://github.com/corekraft/kore/commit/a9fe6404e9b96a604733fadc5951acb34c461bba)), closes [#2266](https://github.com/corekraft/kore/issues/2266)
+* **decisions:** say outside the product in adr 0191's challenger clause ([#2824](https://github.com/corekraft/kore/issues/2824)) ([9134f8f](https://github.com/corekraft/kore/commit/9134f8f4bcc18a60b3ecf762979074b432ce0e29)), closes [#2637](https://github.com/corekraft/kore/issues/2637)
+* **glossary:** make the root glossary the term index ([#2761](https://github.com/corekraft/kore/issues/2761)) ([9a9e709](https://github.com/corekraft/kore/commit/9a9e709f88b69b8c78a877d75b7631ae1a2de939))
+
 ## [0.38.0](https://github.com/corekraft/kore/compare/v0.37.0...v0.38.0) (2026-11-30)
 
 
