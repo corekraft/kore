@@ -154,7 +154,7 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
 - **Enrollment is audited before it is enforced.** `KoreMeshEnrollment` stays
   in `dryrun` until promotion follows recorded zero-violation evidence
   ([ADR 0025](decisions/0025-application-namespace-ambient-enrollment.md#decision),
-  [ADR 0017](../../decisions/0017-gatekeeper-policy-families-audit-first.md);
+  [ADR 0017](../policy/decisions/0017-gatekeeper-policy-families-audit-first.md);
   [AGENTS.md](../../../AGENTS.md#platform), Audit before enforce).
 - **A change to the mesh ships dark and turns on from proof.** A change to
   what the mesh captures or enrols declares a safety pattern, and its flag

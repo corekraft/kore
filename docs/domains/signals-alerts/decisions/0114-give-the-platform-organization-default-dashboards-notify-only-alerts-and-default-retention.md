@@ -20,7 +20,7 @@ and platform alerts need none, and services in the platform organization need
 them in Next ([plan 15](../../../../infra/plans/15-next-horizon.md)). The split lets
 Next accept its part without accepting tenant tooling that has no tenant to
 serve, as was done for
-[ADR 0111](../../../decisions/0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md)
+[ADR 0111](../../portal/decisions/0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md)
 and [ADR 0113](../../../decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md).
 
 ## Decision
@@ -28,7 +28,7 @@ and [ADR 0113](../../../decisions/0113-run-a-keycloak-for-the-platform-organizat
 - **Per-service dashboards and default alerts** are provisioned in the
   platform Grafana. Default alerts start notify-only until their thresholds are
   measured (audit before enforce,
-  [ADR 0017](../../../decisions/0017-gatekeeper-policy-families-audit-first.md)).
+  [ADR 0017](../../policy/decisions/0017-gatekeeper-policy-families-audit-first.md)).
 - **Default retention:** logs 14 days and traces 7 days.
 - **Metrics keep one platform retention** until Mimir arrives.
 - **Alertmanager serves the platform organization only,** for operator alerts

@@ -7,7 +7,7 @@ last-verified: 2026-11-16
 
 # ADR 0072: A repeatable constraint promotion and rollback procedure
 
-Source: [`infra/plans/2-implementation.md` § Step 9 and Step 15](../../infra/plans/2-implementation.md#step-9-workload-identity-application-image-trust-and-policy)
+Source: [`infra/plans/2-implementation.md` § Step 9 and Step 15](../../../../infra/plans/2-implementation.md#step-9-workload-identity-application-image-trust-and-policy)
 Refines: [ADR 0059](0059-identity-policy-evidence.md),
 [ADR 0017](0017-gatekeeper-policy-families-audit-first.md)
 

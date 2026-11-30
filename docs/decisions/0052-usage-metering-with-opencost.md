@@ -14,7 +14,7 @@ Source: [`docs/vision.md` § The Portal: Backstage and Argo CD Out of the Box](.
 Organization administrators want to see what their services use and cost.
 Quotas already bound what an organization can consume
 ([ADR 0037](../domains/suborgs/decisions/0037-tenant-isolation-by-namespace.md),
-[ADR 0048](0048-data-service-tenancy-tiers.md)). Kore must not reimplement
+[ADR 0048](../domains/data-services/decisions/0048-data-service-tenancy-tiers.md)). Kore must not reimplement
 cost allocation that an upstream tool already does.
 
 ## Decision

@@ -21,7 +21,7 @@ organizations a person belongs to. The candidates were Keycloak and Zitadel.
 Neither nests organizations, so Kore's `Organization` model holds the tree
 either way ([ADR 0038](../domains/suborgs/decisions/0038-organization-hierarchy-depth-and-labels.md)), and
 the identity provider only has to carry membership. Backstage and Argo CD run
-per tenant ([ADR 0041](0041-backstage-and-argo-cd-per-tenant.md)), and identity
+per tenant ([ADR 0041](../domains/portal/decisions/0041-backstage-and-argo-cd-per-tenant.md)), and identity
 follows the same boundary.
 
 ## Decision

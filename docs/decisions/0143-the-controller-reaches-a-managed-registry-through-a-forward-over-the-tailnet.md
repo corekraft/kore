@@ -7,7 +7,7 @@ last-verified: 2026-11-20
 
 # ADR 0143: The controller reaches a managed registry through a forward over the tailnet
 
-Refines [ADR 0094](0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md), which gives the local registry forward an owner, and builds on [ADR 0142](../domains/host-node/decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md), which makes the vps registry an in-cluster ClusterIP.
+Refines [ADR 0094](../domains/local-environment/decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md), which gives the local registry forward an owner, and builds on [ADR 0142](../domains/host-node/decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md), which makes the vps registry an in-cluster ClusterIP.
 
 ## Context
 

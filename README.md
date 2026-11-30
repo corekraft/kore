@@ -86,7 +86,7 @@ class, the render is unchanged.
 The `registry-tag-pruning` flag, off in every overlay, lets `kore local up`
 delete per-run image tags older than seven days from the local registry and
 collect garbage; it turns on registry delete support in the `oci-registry` chart
-([ADR 0094](docs/decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md)).
+([ADR 0094](docs/domains/local-environment/decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md)).
 
 A Helm or local-chart catalog component may set `featureFlag: <name>` to be
 gated by one of these flags; validation rejects it on a manifest component. Validation fails, naming the component, when the environment does not
@@ -115,7 +115,7 @@ refuses while retained data exists. Add `--purge-data` as well to purge that
 retained data. `platform up` remains available when you want only platform
 reconciliation. The local Gateway needs no tunnel: the k3d load balancer
 maps host port 443 to it, bound to the loopback address `127.0.0.1` only, so
-nothing on the network reaches it ([ADR 0131](docs/decisions/0131-k3d-publishes-host-ports-on-the-loopback-address.md)).
+nothing on the network reaches it ([ADR 0131](docs/domains/local-environment/decisions/0131-k3d-publishes-host-ports-on-the-loopback-address.md)).
 Status, validate, and render are read-only. Mutations require an explicit
 environment and use the configured kube context, never the current kubectl
 context. Direct destruction requires `--yes`; retained claims additionally
@@ -126,7 +126,7 @@ a source build runs through `kore local up` ([ADR 0063](docs/decisions/0063-life
 
 `kore app up <name> --environment <name>` is refused, before anything is verified
 or applied, until the application admission gate is open for the repository's
-platform generation ([ADR 0054](docs/decisions/0054-application-admission-gate-closed-at-foundation.md)).
+platform generation ([ADR 0054](docs/domains/policy/decisions/0054-application-admission-gate-closed-at-foundation.md)).
 `kore platform up` closes the gate first and opens it only after every component is
 ready in that run, and the running platform images pass the image inventory
 ([ADR 0056](docs/decisions/0056-platform-image-inventory.md): `audit` locally, `enforce`
@@ -159,7 +159,7 @@ before that binding is refused until it is recreated (ADR 0131).
 While `platform-dns` is off, `kore.internal` resolves through the hosts entry you
 already have; kore writes none.
 The k3d load balancer maps host port `443` to the Gateway Service's node port
-(30443), so no tunnel process is needed ([ADR 0085](docs/decisions/0085-k3d-gateway-answers-through-a-node-port.md)).
+(30443), so no tunnel process is needed ([ADR 0085](docs/domains/local-environment/decisions/0085-k3d-gateway-answers-through-a-node-port.md)).
 `platform up` waits for the Gateway Service to publish the configured node
 port before it reports the Gateway ready.
 
@@ -192,7 +192,7 @@ rebuildable cache on `kore-standard`, so it never blocks a destroy.
 ### Leaving Minikube
 
 Earlier versions ran the local environment on Minikube
-([ADR 0076](docs/decisions/0076-k3d-replaces-minikube.md)). Kore no longer
+([ADR 0076](docs/domains/local-environment/decisions/0076-k3d-replaces-minikube.md)). Kore no longer
 supports it, and there is no migration: existing Minikube data is abandoned.
 An overlay with `provider: minikube` is rejected at validation. Delete the old
 profile once, by hand, when you no longer need it (Kore never does this for

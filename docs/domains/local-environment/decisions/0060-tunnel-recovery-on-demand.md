@@ -1,6 +1,6 @@
 ---
 status: superseded
-superseded-by: docs/decisions/0076-k3d-replaces-minikube.md
+superseded-by: docs/domains/local-environment/decisions/0076-k3d-replaces-minikube.md
 summary: The local Minikube tunnel is recovered on demand by the commands that need the Gateway endpoint, and reported as degraded with a remedy by status; no supervisor process is added.
 date: 2026-11-08
 last-verified: 2026-11-16
@@ -9,9 +9,9 @@ last-verified: 2026-11-16
 
 # ADR 0060: Recover the local tunnel on demand, not with a supervisor
 
-Source: [`infra/plans/2-implementation.md` § Step 8](../../infra/plans/2-implementation.md)
+Source: [`infra/plans/2-implementation.md` § Step 8](../../../../infra/plans/2-implementation.md)
 
-Refines: [ADR 0013](0013-local-tls-before-gateway.md) (the tunnel exposes the
+Refines: [ADR 0013](../../../decisions/0013-local-tls-before-gateway.md) (the tunnel exposes the
 Gateway it created); the plan's tunnel item already covered start, stale
 replacement, and stop/destroy cleanup, and left restart after exit open.
 

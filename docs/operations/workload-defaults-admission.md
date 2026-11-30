@@ -8,7 +8,7 @@ so the guarantee holds whatever rendered the workload. Decided on issue
 It is behind the feature flag `workload-defaults-admission`, which is `false` in
 every overlay. With the flag off nothing is installed. It ships in **dryrun**:
 it reports violations and refuses nothing. Promotion to enforce follows
-[ADR 0072](../decisions/0072-constraint-promotion-procedure.md) and
+[ADR 0072](../domains/policy/decisions/0072-constraint-promotion-procedure.md) and
 [policy-changes.md](policy-changes.md).
 
 ## Where it applies

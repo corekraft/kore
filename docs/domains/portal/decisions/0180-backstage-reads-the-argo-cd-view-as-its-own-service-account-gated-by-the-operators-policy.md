@@ -7,7 +7,7 @@ last-verified: 2026-11-23
 
 # ADR 0180: Backstage reads the Argo CD view as its own service account, gated by the operators policy
 
-Source: [`infra/plans/15-next-horizon.md` § Step 6](../../infra/plans/15-next-horizon.md#step-6-platform-keycloak-and-backstage)
+Source: [`infra/plans/15-next-horizon.md` § Step 6](../../../../infra/plans/15-next-horizon.md#step-6-platform-keycloak-and-backstage)
 
 Refines: ADR 0111
 

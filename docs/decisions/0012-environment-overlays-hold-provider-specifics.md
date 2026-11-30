@@ -10,7 +10,7 @@ last-verified: 2026-11-16
 Source: [`infra/plans/1-initialize.md` § Environment Overlay Rules](../../infra/plans/1-initialize.md#environment-overlay-rules)
 and [`infra/plans/2-implementation.md` § Step 14](../../infra/plans/2-implementation.md#step-14-portability-and-resilience-validation)
 
-> Refined by [ADR 0076](0076-k3d-replaces-minikube.md): the local environment runs on k3d, not Minikube.
+> Refined by [ADR 0076](../domains/local-environment/decisions/0076-k3d-replaces-minikube.md): the local environment runs on k3d, not Minikube.
 
 ## Context
 
