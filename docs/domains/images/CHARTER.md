@@ -163,7 +163,7 @@ none goes to the batched refusal brief #2306.
 - **Evidence and activation** owns the clearances and outcomes that prove a
   candidate fit to turn a flag on. Images does not decide either.
 - **Names and certificates** owns the platform DNS and the local CA, which
-  Local environment's charter cites from [ADR 0132](../../decisions/0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md#decision).
+  Local environment's charter cites from [ADR 0132](../names-certificates/decisions/0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md#decision).
   The registry uses both; it owns neither.
 - **Secrets** owns the OpenBao paths and the token rotation that reaches its
   users. The registry's credentials are Images', as ADR 0034 and ADR 0055 decide.
@@ -274,7 +274,7 @@ Not claimed, and listed as open questions:
 
 This domain files no capability request today. The registry's trust of the local
 CA and the platform DNS name it serves under come from Names and certificates'
-decided ADRs ([ADR 0132](../../decisions/0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md#decision)),
+decided ADRs ([ADR 0132](../names-certificates/decisions/0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md#decision)),
 a use listed under Next to other domains, not a request.
 
 ## Decisions
