@@ -30,7 +30,8 @@ const run = (
   specs: Spec[],
   options: Record<string, string | boolean> = {},
   runMs?: number,
-) => runHook(handler, world, specs, options, runMs);
+) =>
+  runHook(handler, world, specs, options, runMs === undefined ? {} : { runMs });
 
 describe("harness hook test-budget: package run", () => {
   const slowRun: Spec[] = [
