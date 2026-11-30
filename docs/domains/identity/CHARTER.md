@@ -171,7 +171,10 @@ it, or it would come as a filed capability request.
   by.
 - **Admission policy** owns the Gatekeeper constraints and their suites. The OPA
   bundle and its authorizer are this domain's; the workload-identity constraint
-  family is an open question below.
+  family is an open question below. ADR 0059, which the map gives to Admission
+  policy, records that a missing decision denies and how the bundle's staleness
+  is handled; its OPA bundle part is this domain's, by the
+  [policy charter](../policy/CHARTER.md#next-to-other-domains).
 - **Catalog engine** owns the release order and the readiness engine. The
   `keycloak-operator`, `keycloak-provider` and `kore-platform-keycloak` releases
   are catalogued behind `platform-portal`, and the `opa-authorizer` release has no
@@ -195,11 +198,11 @@ it, or it would come as a filed capability request.
 - **A request with no authenticated principal is denied.** A missing annotation
   fails closed ([ADR 0066](../../decisions/0066-opa-receives-peer-identity-via-xfcc.md#decision);
   [AGENTS.md](../../../AGENTS.md#platform), Fail closed).
-- **A missing decision denies, and an invalid bundle never serves.** An invalid
-  bundle, or one outside its manifest roots, fails to load, so the authorizer
-  never becomes ready and the provider stays `failOpen: false`
-  ([ADR 0059](../../decisions/0059-identity-policy-evidence.md#decision), the OPA
-  bundle part, which is this domain's by the [policy charter](../policy/CHARTER.md#next-to-other-domains)).
+- **An invalid bundle never serves.** An invalid bundle, or one outside its
+  manifest roots, fails to load, so the authorizer never becomes ready and the
+  provider stays `failOpen: false`
+  ([ADR 0018](../../decisions/0018-opa-bundle-chart-single-source.md#decision);
+  [AGENTS.md](../../../AGENTS.md#platform), Fail closed).
 - **The chart's bundle is the tested bundle.** A spec compares the chart's copy
   with `infra/policies/opa/bundles/v1` byte for byte and fails on drift; a changed
   bundle rolls the pods ([ADR 0018](../../decisions/0018-opa-bundle-chart-single-source.md#decision)).
@@ -228,9 +231,12 @@ it, or it would come as a filed capability request.
 
 ## Owned code
 
-The `owns:` globs above are the claim; the ownership check reads them. They
-start from the context map's Code line for this domain, and each one is named
-there or is this domain's own folder.
+The `owns:` globs above are the claim; the ownership check reads them. Most
+start from the context map's Code line for this domain. Some go beyond that
+line: the `config/identity*` glob is wider than the map's `identity.ts`, and the
+`config/opa-authorizer*` glob, the four `tools/kore/integration/config/` specs and
+the `tools/*/integration/contracts/identity/**` folder are not in the map's Code
+line at all. Each is listed below with its reason.
 
 - `docs/domains/identity/**`: this charter, its capabilities, its glossary and,
   once they move, its decisions (#2440).
@@ -321,6 +327,14 @@ unowned until #2573 places it.
   "Group" is the root glossary's session group, and this domain's realm group and
   Admission policy's bootstrap group are other senses. None is claimed as listed.
   #2573 decides whether to list them as pairs.
+- **The Keycloak database claim.** Data services owns the PostgreSQL platform API
+  that claims the Keycloak database
+  ([ADR 0113](../../decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md#decision)),
+  and this domain's `database.yaml` is a claim against it. The map's row for this
+  domain files only mesh-security (ADR 0066), while golden-path's row lists
+  data-services (ADR 0024) for a like use. Data services' section does not name
+  the Keycloak claim. #2573 decides whether this domain's row gains a
+  data-services request.
 - **A label the map does not list.** `product-identity` is on #2440, the ADR
   move, as the other domains' move tickets are on theirs. The map's row lists only
   #1138 to #1143, so #2573 decides whether the row lists the move.
