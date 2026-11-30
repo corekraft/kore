@@ -1,8 +1,8 @@
 # Registry: Backup, Restore, Garbage Collection, and Signatures
 
 Operational facts about the internal registry (`oci-registry`, namespace
-`kore-registry`; [ADR 0034](../decisions/0034-registry-authentication-and-authorization.md),
-[ADR 0058](../decisions/0058-registry-transport-tls.md)). Commands are written
+`kore-registry`; [ADR 0034](../domains/images/decisions/0034-registry-authentication-and-authorization.md),
+[ADR 0058](../domains/images/decisions/0058-registry-transport-tls.md)). Commands are written
 as `kore ...`; see the [operator guide](../guides/operator.md) for how to run
 them.
 
@@ -12,7 +12,7 @@ The image store is a 10Gi claim on `kore-standard` labelled
 `platform.kore.dev/retention=Delete`. It is **rebuildable cache**, not a source
 of truth: the source is the repository (application Dockerfiles, the release
 image lock, and the platform image lock) and the signing key's lifetime equals
-the cluster's ([ADR 0015](../decisions/0015-local-signed-image-delivery.md)).
+the cluster's ([ADR 0015](../domains/images/decisions/0015-local-signed-image-delivery.md)).
 `cluster destroy` never treats it as retained data.
 
 ## Backup
@@ -29,7 +29,7 @@ replication, and retention belong to its provider (plan: Managed cluster).
 | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
 | Registry pod or its claim      | `kore platform up --environment local` recreates the release; `kore local up` rebuilds, republishes, re-signs, and redeploys.    |
 | The whole profile              | `kore local up --environment local` on a fresh profile; restore retained data afterwards with `kore data restore`.               |
-| Registry credentials leaked    | `kore registry rotate-credentials --environment local --yes` ([ADR 0055](../decisions/0055-registry-credential-rotation.md)).    |
+| Registry credentials leaked    | `kore registry rotate-credentials --environment local --yes` ([ADR 0055](../domains/images/decisions/0055-registry-credential-rotation.md)).    |
 | Registry certificate or CA     | See [trust roots and rotation](trust-and-rotation.md#registry-certificate-and-ca).                                               |
 | Signing key lost with the node | The key is a cluster Secret; a fresh `kore local up` generates a new one and re-signs every image. No old signature is reusable. |
 
@@ -98,7 +98,7 @@ checkout refuses the prune, because its history is incomplete.
 - A signature is a `sha256-<digest>.sig` tag in the same repository as the image.
   It lives and dies with the store: there is no separate signature store.
 - Local signatures carry no Rekor entry, so there is no transparency log to
-  retain or search ([ADR 0015](../decisions/0015-local-signed-image-delivery.md)).
+  retain or search ([ADR 0015](../domains/images/decisions/0015-local-signed-image-delivery.md)).
 - Release signatures (keyless) are recorded by Sigstore's public log; the
   accepted identity is pinned in the environment overlay
   ([signing and keys](signing-and-keys.md)).
@@ -110,7 +110,7 @@ checkout refuses the prune, because its history is incomplete.
   an unpinned platform image. The `image-inventory` row in `kore platform
 status` classifies every running image (internal digest, approved upstream
   digest, seed, tag-only, unknown) and `imageInventory` in the overlay chooses
-  `audit` or `enforce` ([ADR 0056](../decisions/0056-platform-image-inventory.md)).
+  `audit` or `enforce` ([ADR 0056](../domains/images/decisions/0056-platform-image-inventory.md)).
 - Retagging an image cannot change what runs, because the policy matches the
   signed digest. **Gap:** the registry proxy does not forbid overwriting a tag
   (only `kore-push` may write, and Kore is its only writer); registry-level tag

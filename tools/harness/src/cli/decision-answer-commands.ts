@@ -20,6 +20,11 @@ import {
 } from "../plan/index.js";
 import type { Command, CommandContext } from "../runtime/index.js";
 import { decisionAnswerHelp } from "./decision-answer-help.js";
+import {
+  lineOf,
+  type ClosedAs,
+  type Reported,
+} from "./decision-answer-lines.js";
 
 const FAILED = 1;
 
@@ -34,34 +39,6 @@ const text = (value: unknown): string =>
   typeof value === "string" ? value : "";
 const entries = (value: unknown): Obj[] =>
   Array.isArray(value) ? value.map(obj) : [];
-
-/** What the command reports for one decision it acted on. A refusal names what is wrong and closes nothing. */
-type Reported =
-  | {
-      readonly issue: number;
-      readonly outcome: "closed";
-      readonly comment: string | null;
-      readonly commentUrl: string | null;
-      readonly dependents: readonly number[];
-      readonly ready: readonly number[];
-    }
-  | {
-      readonly issue: number;
-      readonly outcome: "would-close";
-      readonly comment: string | null;
-      readonly dependents: readonly number[];
-      readonly ready: readonly number[];
-    }
-  | {
-      readonly issue: number;
-      readonly outcome: "not-handled";
-      readonly message: string;
-    }
-  | {
-      readonly issue: number;
-      readonly outcome: "refused";
-      readonly reason: string;
-    };
 
 /** Prints an expected failure as the command's message, plus a JSON object first under --json. */
 function fail({ json, deps }: CommandContext, message: string, code: number) {
@@ -179,14 +156,21 @@ async function act(
   if (action.outcome === "refused") {
     return { value: { issue, outcome: "refused", reason: action.reason } };
   }
+  // A reject closes as not planned and reports the direct dependents it sent to triage; an approve or option closes as completed.
+  const closedAs: ClosedAs =
+    action.outcome === "reject" ? "not planned" : "completed";
+  const triaged = action.outcome === "reject" ? action.direct : [];
+  const ready = action.outcome === "close" ? action.ready : [];
   if (dryRun) {
     return {
       value: {
         issue,
         outcome: "would-close",
+        closedAs,
         comment: action.comment ?? null,
         dependents: action.dependents,
-        ready: action.ready,
+        ready,
+        triaged,
       },
     };
   }
@@ -202,10 +186,12 @@ async function act(
     value: {
       issue,
       outcome: "closed",
+      closedAs,
       comment: action.comment ?? null,
       commentUrl: done.commentUrl ?? null,
       dependents: action.dependents,
-      ready: action.ready,
+      ready,
+      triaged,
     },
   };
 }
@@ -243,24 +229,6 @@ async function answerAll(
   return { value: { reports, skipped } };
 }
 
-/** The one line a reported decision prints in text: the close it made, or the reason it did not act. */
-function lineOf(report: Reported): string {
-  if (report.outcome === "closed") {
-    return report.commentUrl === null
-      ? `Closed #${report.issue}: already answered, so nothing new was posted.`
-      : `Closed #${report.issue}: ${report.commentUrl}`;
-  }
-  if (report.outcome === "would-close") {
-    return report.comment === null
-      ? `Would close #${report.issue}: already answered, so nothing would be posted.`
-      : `Would close #${report.issue}, posting:\n${report.comment}`;
-  }
-  if (report.outcome === "not-handled") {
-    return `#${report.issue}: ${report.message}`;
-  }
-  return `#${report.issue}: ${report.reason}`;
-}
-
 /** Prints the answers: one JSON object under --json, else one line each, with a refusal on stderr. */
 function printAnswers(
   context: CommandContext,
@@ -288,7 +256,7 @@ function printAnswers(
 
 const answer: Command = {
   summary:
-    "act on the owner's latest reply on each open shape:decision issue: approve or option <X> closes it with a sender-lined comment naming what it unblocks; --dry-run decides and prints, writing nothing",
+    "act on the owner's latest reply on each open shape:decision issue: approve or option <X> closes it with a sender-lined comment naming what it unblocks; reject closes it as not planned and sends its direct dependents to triage; --dry-run decides and prints, writing nothing",
   options: { "dry-run": "boolean" },
   help: decisionAnswerHelp,
   async run(context) {

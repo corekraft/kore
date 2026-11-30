@@ -132,7 +132,7 @@ unless it restates a rule cited beside it.
   `kore-image-policy` stays with `kore`, so the tool that deploys cannot change
   which signatures are trusted
   ([ADR 0043](decisions/0043-platform-configuration-through-argo-cd.md#decision);
-  [ADR 0028](../../decisions/0028-image-trust-authority.md#decision)).
+  [ADR 0028](../images/decisions/0028-image-trust-authority.md#decision)).
 - **Argo CD syncing a configuration chart by tag or version.** Restates a
   decided rule: a published chart is immutable, and Argo CD deploys only the
   digest `kore` recorded and signed
@@ -216,7 +216,7 @@ unless it restates a rule cited beside it.
 - **The image policy stays with `kore`.** The tool that deploys does not change
   which signatures are trusted
   ([ADR 0043](decisions/0043-platform-configuration-through-argo-cd.md#decision);
-  [ADR 0028](../../decisions/0028-image-trust-authority.md#decision)).
+  [ADR 0028](../images/decisions/0028-image-trust-authority.md#decision)).
 - **A configuration chart is synced by its recorded digest.** Published charts
   are immutable, `kore` records and signs each chart's digest, and Argo CD
   deploys only what was built from the repository

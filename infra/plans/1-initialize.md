@@ -324,7 +324,7 @@ Decided in [ADR 0007: Derive identity from ServiceAccounts and layer authorizati
 
 ### Image Provenance and Registry Trust
 
-Decided in [ADR 0005: Trust images by release-automation signature, not by registry](../../docs/decisions/0005-release-automation-signed-image-trust.md).
+Decided in [ADR 0005: Trust images by release-automation signature, not by registry](../../docs/domains/images/decisions/0005-release-automation-signed-image-trust.md).
 
 ### Networking and Certificates
 

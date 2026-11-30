@@ -17,6 +17,14 @@ describe("the decision answer help record", () => {
     expect(decisionAnswerHelp.purpose).toMatch(/posts nothing twice/);
   });
 
+  it("says a reject closes the decision as not planned, affected not unblocked, and sends the direct dependents to triage", () => {
+    expect(decisionAnswerHelp.purpose).toMatch(
+      /reject closes the decision as not planned/,
+    );
+    expect(decisionAnswerHelp.purpose).toMatch(/affected, not unblocked/);
+    expect(decisionAnswerHelp.purpose).toMatch(/needs-triage/);
+  });
+
   it("does not say a tick runs it, since no tick calls the command yet", () => {
     expect(decisionAnswerHelp.when).not.toMatch(/tick/);
   });

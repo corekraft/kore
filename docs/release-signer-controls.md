@@ -1,8 +1,8 @@
 # Release Signer Controls
 
 What binds the accepted Cosign authority to one protected automation identity
-([ADR 0028](decisions/0028-image-trust-authority.md),
-[ADR 0044](decisions/0044-managed-platform-images-from-the-mirror.md)), what the repository checks
+([ADR 0028](domains/images/decisions/0028-image-trust-authority.md),
+[ADR 0044](domains/images/decisions/0044-managed-platform-images-from-the-mirror.md)), what the repository checks
 itself, and what only GitHub settings can enforce. No decision changes here; this
 is the checklist for the part the repository cannot configure.
 

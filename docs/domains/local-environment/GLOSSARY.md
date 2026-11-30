@@ -50,4 +50,4 @@ One entry of the overlay's `k3d.ports`: a host port, the load balancer port it
 maps to, and the feature flag that gates it
 ([ADR 0085](decisions/0085-k3d-gateway-answers-through-a-node-port.md#decision)).
 _Avoid_: Port forward (the registry's port-forward is retired by
-[ADR 0145](../../decisions/0145-the-local-registry-is-reached-by-name-and-its-port-forward-is-retired.md#decision))
+[ADR 0145](../images/decisions/0145-the-local-registry-is-reached-by-name-and-its-port-forward-is-retired.md#decision))

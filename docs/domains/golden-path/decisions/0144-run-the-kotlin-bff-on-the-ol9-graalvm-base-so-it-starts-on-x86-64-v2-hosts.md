@@ -9,7 +9,7 @@ last-verified: 2026-11-20
 
 Source: [`infra/plans/15-next-horizon.md` § Step 4](../../../../infra/plans/15-next-horizon.md#step-4-golden-path-templates), delivered by issue #1441.
 
-Refines: [ADR 0046](0046-bff-jvm-with-agent-and-aot-cache.md) and [ADR 0116](../../../decisions/0116-application-runtime-images-are-distroless-builder-stages-can-be-anything.md).
+Refines: [ADR 0046](0046-bff-jvm-with-agent-and-aot-cache.md) and [ADR 0116](../../images/decisions/0116-application-runtime-images-are-distroless-builder-stages-can-be-anything.md).
 
 ## Context
 

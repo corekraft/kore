@@ -7,9 +7,9 @@ last-verified: 2026-11-25
 
 # ADR 0185: an application image is bound to its record by one enforce policy per record over its release digests
 
-Source: [`infra/plans/2-implementation.md` § Step 9](../../infra/plans/2-implementation.md#step-9-workload-identity-application-image-trust-and-policy)
+Source: [`infra/plans/2-implementation.md` § Step 9](../../../../infra/plans/2-implementation.md#step-9-workload-identity-application-image-trust-and-policy)
 
-Refines: [ADR 0165](../domains/suborgs/decisions/0165-a-suborg-is-the-namespace-quota-and-trust-boundary-of-its-services.md) (one separate ClusterImagePolicy for application images) and [ADR 0166](0166-an-app-is-a-service-with-a-two-file-record-in-kore-and-its-source-in-its-own-repository.md) (admission binds an image to its record through the signature's source repository).
+Refines: [ADR 0165](../../suborgs/decisions/0165-a-suborg-is-the-namespace-quota-and-trust-boundary-of-its-services.md) (one separate ClusterImagePolicy for application images) and [ADR 0166](../../../decisions/0166-an-app-is-a-service-with-a-two-file-record-in-kore-and-its-source-in-its-own-repository.md) (admission binds an image to its record through the signature's source repository).
 
 ## Context
 
@@ -36,4 +36,4 @@ While `suborg-image-policy` is on (it needs `suborg-tenancy`):
 - **The trusted subjects are still the release tags.** The authority trusts the platform's `release.yaml@refs/tags/vX.Y.Z` subjects. ADR 0170's reusable workflow, pinned by commit SHA, needs the subject widening that ADR describes before a real application image can pass.
 - **local can't turn the flag on.** local uses key trust, and the policy has no keyless identity to reuse there.
 - **To verify live** (#1559): that Fulcio still issues the deprecated OID .5 for GitHub Actions, and that it holds the caller's repository when the workflow is a reusable one.
-- Record names must be unique across the cluster ([ADR 0166](0166-an-app-is-a-service-with-a-two-file-record-in-kore-and-its-source-in-its-own-repository.md)), so each policy name is too. Two records that share a digest would both have to admit it.
+- Record names must be unique across the cluster ([ADR 0166](../../../decisions/0166-an-app-is-a-service-with-a-two-file-record-in-kore-and-its-source-in-its-own-repository.md)), so each policy name is too. Two records that share a digest would both have to admit it.

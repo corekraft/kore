@@ -7,7 +7,7 @@ last-verified: 2026-11-16
 
 # ADR 0033: Platform image mirror
 
-Source: [`infra/plans/2-implementation.md` § Step 7](../../infra/plans/2-implementation.md)
+Source: [`infra/plans/2-implementation.md` § Step 7](../../../../infra/plans/2-implementation.md)
 
 Refines: [ADR 0028](0028-image-trust-authority.md) (the same tag identity now also signs platform images), [ADR 0026](0026-seed-manifest.md) (seeds gain machine-readable provenance and double as the approved list).
 

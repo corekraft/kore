@@ -2,7 +2,7 @@
 
 Who may sign, how that authority changes, and what to do when it is
 compromised. The design is in
-[ADR 0028](../decisions/0028-image-trust-authority.md); the controls that bind
+[ADR 0028](../domains/images/decisions/0028-image-trust-authority.md); the controls that bind
 the release signer to one protected workflow are in
 [`docs/release-signer-controls.md`](../release-signer-controls.md). Commands are
 written as `kore ...` (see the [operator guide](../guides/operator.md)).
@@ -42,7 +42,7 @@ Trust moves by a reviewed change, never by a wildcard:
 2. Copy the digest into `infra/catalog/images.lock.json` and add the tag's
    subject to the managed environment's `trust.subjects` in a pull request. A
    golden-path template image is admitted by its own authority instead,
-   `templates.trust.subjects` in the same overlay ([ADR 0181](../decisions/0181-namespaces-delivered-from-git-are-enrolled-in-image-admission-by-their-creator.md)).
+   `templates.trust.subjects` in the same overlay ([ADR 0181](../domains/images/decisions/0181-namespaces-delivered-from-git-are-enrolled-in-image-admission-by-their-creator.md)).
 3. `kore validate --environment managed-example --platform-image-lock <file>`
    checks the lock against the overlay and the image policy.
 4. Merge, then reconcile the managed cluster (`kore platform up`). Keep the old

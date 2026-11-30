@@ -538,8 +538,9 @@ request brings its shared terms here (#2314). The shared terms today:
   Operator portal, Backstage, Platform organization, Constraint, Dryrun, Deny,
   Admission gate, Namespace activation, Platform namespace, Composition, Database
   claim, Reference app, Retention label, Local environment, Local overlay,
-  Profile and Host lease, Platform domain, Run-time value and Foreign name,
-  defined once below under [Shared domain terms](#shared-domain-terms).
+  Profile and Host lease, Platform domain, Run-time value, Foreign name and
+  Distroless runtime image, defined once below under
+  [Shared domain terms](#shared-domain-terms).
 
 ### Change safety
 
@@ -700,6 +701,12 @@ A claimed hostname under a domain the platform does not own. It is served only
 on the External Gateway, and only after a certificate authority has proved that
 its public DNS points at the platform.
 _Avoid_: External domain, custom domain
+
+#### From Images
+
+**Distroless runtime image**:
+The image an application runs in, holding no shell and no package manager. Images may be built in any stage, but only a distroless one runs.
+_Avoid_: Slim image, minimal image
 
 ## Terms with two meanings
 

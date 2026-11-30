@@ -94,13 +94,13 @@ Only protected release automation signs a platform image, and the cluster admits
 only a digest-qualified image that the signature covers.
 
 - **Decided by**
-  [ADR 0005](../../decisions/0005-release-automation-signed-image-trust.md#decision)
+  [ADR 0005](decisions/0005-release-automation-signed-image-trust.md#decision)
   (accepted) and
-  [ADR 0073](../../decisions/0073-digest-required-admission.md#decision)
+  [ADR 0073](decisions/0073-digest-required-admission.md#decision)
   (accepted).
 - **Flag:** none. No feature flag guards it today; the environment's trust mode
   sets how strictly admission enforces it
-  ([ADR 0032](../../decisions/0032-application-namespace-image-admission.md#decision)).
+  ([ADR 0032](decisions/0032-application-namespace-image-admission.md#decision)).
   Whether warn to enforce should be a flag is the open question at the end of this file.
 - **Products:** Images itself.
 - **Items:** none filed against it.
@@ -114,17 +114,17 @@ it by digest. The k3d node publishes through its containerd client and trusts th
 registry CA from a mounted directory, and the local registry is reached by name.
 
 - **Decided by**
-  [ADR 0015](../../decisions/0015-local-signed-image-delivery.md#decision),
-  [ADR 0083](../../decisions/0083-k3d-publishes-through-the-node-containerd-client.md#decision),
-  [ADR 0084](../../decisions/0084-k3d-registry-trust-through-a-mounted-ca-directory.md#decision),
-  [ADR 0087](../../decisions/0087-cosign-reads-the-pinned-kubeconfig-from-a-file-descriptor.md#decision)
+  [ADR 0015](decisions/0015-local-signed-image-delivery.md#decision),
+  [ADR 0083](decisions/0083-k3d-publishes-through-the-node-containerd-client.md#decision),
+  [ADR 0084](decisions/0084-k3d-registry-trust-through-a-mounted-ca-directory.md#decision),
+  [ADR 0087](decisions/0087-cosign-reads-the-pinned-kubeconfig-from-a-file-descriptor.md#decision)
   and
-  [ADR 0145](../../decisions/0145-the-local-registry-is-reached-by-name-and-its-port-forward-is-retired.md#decision),
+  [ADR 0145](decisions/0145-the-local-registry-is-reached-by-name-and-its-port-forward-is-retired.md#decision),
   all accepted.
 - **Flag:** none. It acts only on the developer's own local cluster, which
   `kore local up` converges. No shared environment is touched.
 - **Products:** Images itself, and Local environment, which files against it
-  ([ADR 0015](../../decisions/0015-local-signed-image-delivery.md#decision); the
+  ([ADR 0015](decisions/0015-local-signed-image-delivery.md#decision); the
   [context map](../context-map.md#who-asks-whom)).
 - **Items:** none filed against it.
 - **Environments:** none.
@@ -138,12 +138,12 @@ Secrets, rotated by an ordered, resumable command. A managed registry is reached
 through a forward over the tailnet.
 
 - **Decided by**
-  [ADR 0031](../../decisions/0031-registry-address-platform-variable.md#decision),
-  [ADR 0034](../../decisions/0034-registry-authentication-and-authorization.md#decision),
-  [ADR 0055](../../decisions/0055-registry-credential-rotation.md#decision),
-  [ADR 0058](../../decisions/0058-registry-transport-tls.md#decision)
+  [ADR 0031](decisions/0031-registry-address-platform-variable.md#decision),
+  [ADR 0034](decisions/0034-registry-authentication-and-authorization.md#decision),
+  [ADR 0055](decisions/0055-registry-credential-rotation.md#decision),
+  [ADR 0058](decisions/0058-registry-transport-tls.md#decision)
   and
-  [ADR 0143](../../decisions/0143-the-controller-reaches-a-managed-registry-through-a-forward-over-the-tailnet.md#decision),
+  [ADR 0143](decisions/0143-the-controller-reaches-a-managed-registry-through-a-forward-over-the-tailnet.md#decision),
   all accepted.
 - **Flag:** none. The address, TLS and identities are configuration each
   environment's overlay declares.
@@ -158,9 +158,9 @@ mirror, verifies its recorded upstream provenance and signs the mirrored digest.
 The release attaches the image lock `infra/catalog/images.lock.json`.
 
 - **Decided by**
-  [ADR 0033](../../decisions/0033-platform-image-mirror.md#decision)
+  [ADR 0033](decisions/0033-platform-image-mirror.md#decision)
   and
-  [ADR 0044](../../decisions/0044-managed-platform-images-from-the-mirror.md#decision),
+  [ADR 0044](decisions/0044-managed-platform-images-from-the-mirror.md#decision),
   both accepted.
 - **Flag:** none. It runs in the release job, which decides what ships; no
   feature flag guards the release lock.
@@ -175,9 +175,9 @@ platform image inventory records every running platform image before the
 admission gate opens.
 
 - **Decided by**
-  [ADR 0026](../../decisions/0026-seed-manifest.md#decision)
+  [ADR 0026](decisions/0026-seed-manifest.md#decision)
   and
-  [ADR 0056](../../decisions/0056-platform-image-inventory.md#decision),
+  [ADR 0056](decisions/0056-platform-image-inventory.md#decision),
   both accepted.
 - **Flag:** none. These are ordering rules that run before admission opens.
 - **Products:** Images itself.
@@ -192,16 +192,16 @@ then enforce, and a namespace that git delivers is enrolled by the component tha
 creates it. Mandatory enrollment has no flag to skip it.
 
 - **Decided by**
-  [ADR 0028](../../decisions/0028-image-trust-authority.md#decision),
-  [ADR 0032](../../decisions/0032-application-namespace-image-admission.md#decision)
+  [ADR 0028](decisions/0028-image-trust-authority.md#decision),
+  [ADR 0032](decisions/0032-application-namespace-image-admission.md#decision)
   and
-  [ADR 0181](../../decisions/0181-namespaces-delivered-from-git-are-enrolled-in-image-admission-by-their-creator.md#decision),
+  [ADR 0181](decisions/0181-namespaces-delivered-from-git-are-enrolled-in-image-admission-by-their-creator.md#decision),
   all accepted.
 - **Flag:** none. The trust authority and trust mode are declared in the
   overlay and rendered into the policy, and no feature flag guards them today.
   Whether warn to enforce should be a flag is the open question at the end of this file.
 - **Products:** Images itself, and Suborg tenancy, which files against it for
-  enrollment ([ADR 0181](../../decisions/0181-namespaces-delivered-from-git-are-enrolled-in-image-admission-by-their-creator.md#decision);
+  enrollment ([ADR 0181](decisions/0181-namespaces-delivered-from-git-are-enrolled-in-image-admission-by-their-creator.md#decision);
   the [context map](../context-map.md#who-asks-whom)). Admission policy owns the
   engine and the gate that run this policy
   ([charter, next to other domains](CHARTER.md#next-to-other-domains)).
@@ -215,7 +215,7 @@ accepted ADR decides it. The status command would refuse each one.
 
 - **#1565, #1567 and #1568**, the platform workflow's build, attestation and
   trust list. Their basis is
-  [ADR 0170](../../decisions/0170-app-images-are-trusted-by-the-platform-workflow-identity-and-three-attestations.md),
+  [ADR 0170](decisions/0170-app-images-are-trusted-by-the-platform-workflow-identity-and-three-attestations.md),
   which is `proposed`. Once it is accepted, each is added with its flag named
   there and `decided-by` naming ADR 0170.
 - **#1661**, the copy of each image a record names into the vps registry. The
@@ -231,7 +231,7 @@ accepted ADR decides it. The status command would refuse each one.
 1. **How warn to enforce is turned on and proven.** Today an environment moves
    from warn to enforce by a trust-mode value in its overlay. The schema validates
    it, and it is rendered into the image policy
-   ([ADR 0032](../../decisions/0032-application-namespace-image-admission.md#decision)).
+   ([ADR 0032](decisions/0032-application-namespace-image-admission.md#decision)).
    No flag gates it, and no recorded live-run outcome is needed before it takes
    effect. The counter-argument: enforce starts refusing workloads, the same kind of
    change AGENTS.md lets only `harness flag activate` turn on, after a recorded

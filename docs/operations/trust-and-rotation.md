@@ -22,13 +22,13 @@ Commands are written as `kore ...` (see the [operator guide](../guides/operator.
 `kore registry rotate-credentials --environment local --yes` replaces both
 passwords and every enrolled pull Secret without a window where admission cannot
 read signatures; it is resumable
-([ADR 0055](../decisions/0055-registry-credential-rotation.md)). It refuses an
+([ADR 0055](../domains/images/decisions/0055-registry-credential-rotation.md)). It refuses an
 external registry, whose credentials belong to its provider.
 
 ## Registry certificate and CA
 
 The certificate is valid for ten years and the proxy reads it at start, so
-rotation is a deliberate act ([ADR 0058](../decisions/0058-registry-transport-tls.md)).
+rotation is a deliberate act ([ADR 0058](../domains/images/decisions/0058-registry-transport-tls.md)).
 **Gap:** no `kore` command rotates it (plan Step 15, "Document trust roots,
 certificate rotation, secret rotation, and workload identity incident
 response"). The documented sequence is manual: delete the

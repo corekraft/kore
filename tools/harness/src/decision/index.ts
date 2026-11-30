@@ -122,3 +122,4 @@ export {
   type AnswerTarget,
   type ApplyResult,
 } from "./answer.js";
+export type { AnswerReject } from "./answer-reject.js";

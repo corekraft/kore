@@ -7,14 +7,14 @@ last-verified: 2026-11-16
 
 # ADR 0015: Deliver locally signed images by digest into the local cluster
 
-Source: [`infra/plans/2-implementation.md` § Progress Record](../../infra/plans/2-implementation.md#progress-record)
+Source: [`infra/plans/2-implementation.md` § Progress Record](../../../../infra/plans/2-implementation.md#progress-record)
 (Steps 7 and 12)
 
 Refines: [ADR 0005](0005-release-automation-signed-image-trust.md)
 
 > Refined by [ADR 0034](0034-registry-authentication-and-authorization.md): pushing, signing, and verifying now authenticate to the registry.
 
-> Refined by [ADR 0076](../domains/local-environment/decisions/0076-k3d-replaces-minikube.md): the local environment runs on k3d, not Minikube.
+> Refined by [ADR 0076](../../local-environment/decisions/0076-k3d-replaces-minikube.md): the local environment runs on k3d, not Minikube.
 
 ## Context
 

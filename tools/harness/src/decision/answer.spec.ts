@@ -2,14 +2,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { classifyDecisionReply, type DecisionReply } from "../ledger/index.js";
 import { unblockInputOf, unblockOf } from "../queue/index.js";
 import { readSender, signedBody } from "../sender/index.js";
-import type { DecisionBrief } from "./brief.js";
 import {
   ANSWER_COMMAND,
   decideAnswer,
   type AnswerComment,
   type AnswerInput,
 } from "./answer.js";
-
+import { isRejectAnswer, rejectOf } from "./answer-reject.js";
+import type { DecisionBrief } from "./brief.js";
 vi.mock("../ledger/index.js", () => ({
   classifyDecisionReply: vi.fn(),
 }));
@@ -20,6 +20,11 @@ vi.mock("../queue/index.js", () => ({
 vi.mock("../sender/index.js", () => ({
   readSender: vi.fn(),
   signedBody: vi.fn(),
+}));
+vi.mock("./answer-reject.js", () => ({
+  applyReject: vi.fn(),
+  isRejectAnswer: vi.fn(),
+  rejectOf: vi.fn(),
 }));
 
 const DECISION = 2300;
@@ -89,6 +94,9 @@ beforeEach(() => {
   vi.mocked(signedBody).mockImplementation((_env, command, body) => ({
     body: `sender: the main session (${command})\n${body}`,
   }));
+  vi.mocked(isRejectAnswer).mockImplementation((body) =>
+    body.includes("Rejected: the decision closes as not planned."),
+  );
   vi.mocked(unblockInputOf).mockReturnValue(UNBLOCK_INPUT);
   vi.mocked(unblockOf).mockReturnValue({
     dependents: new Set<number>(),
@@ -144,26 +152,10 @@ describe("decideAnswer closes the decision on approve or option X", () => {
       ready: [5],
     });
   });
-
-  it("the latest owner reply decides, so an earlier approve does not close over a later reject", () => {
-    const action = decideAnswer(
-      input({
-        comments: [owner("approve", T1), owner("reject", T2)],
-      }),
-    );
-
-    expect(action).toEqual({
-      outcome: "not-handled",
-      issue: DECISION,
-      message:
-        "Not handled yet: the owner's reject reply on #2300 closes nothing; only approve and option <X> close a decision.",
-    });
-  });
 });
 
 describe("decideAnswer reports the other reply classes as not handled yet", () => {
   it.each([
-    ["reject", "reject"],
     ["hold", "hold"],
     ["is it safe?", "question"],
     ["maybe, check the flag", "free-text"],
@@ -270,11 +262,26 @@ describe("decideAnswer is idempotent and refuses what it cannot sign", () => {
   });
 });
 
+describe("decideAnswer does not read a reject's notice on a dependent as an answer", () => {
+  it("a dependent decision carrying only the notice of a rejected decision is not closed: with no owner reply it is left open", () => {
+    const notice = owner(
+      `${SENDER}\nRejected: #2300 (Which store holds the backups?) closed as not planned, so this issue is affected, not unblocked. It is sent to triage so the researcher re-plans it.`,
+      T2,
+    );
+
+    const action = decideAnswer(input({ issue: 2301, comments: [notice] }));
+
+    expect(action).toEqual({
+      outcome: "none",
+      reason: "no owner reply on #2301 yet, so nothing is answered",
+    });
+    expect(rejectOf).not.toHaveBeenCalled();
+    expect(signedBody).not.toHaveBeenCalled();
+  });
+});
+
 describe("decideAnswer reads a posted answer against the owner's latest reply", () => {
-  it.each([
-    ["reject", "reject"],
-    ["hold", "hold"],
-  ])(
+  it.each([["hold", "hold"]])(
     "a reopened decision with a later %s reply is not closed, though an answer is already on it",
     (body, label) => {
       const posted = owner(

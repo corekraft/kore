@@ -7,10 +7,10 @@ last-verified: 2026-11-11
 
 # ADR 0084: Trust the registry CA on k3d through a mounted CA directory
 
-Source: [`infra/plans/9-k3d-local-cluster.md` § Step 3](../../infra/plans/9-k3d-local-cluster.md#step-3-images-and-registry-trust)
+Source: [`infra/plans/9-k3d-local-cluster.md` § Step 3](../../../../infra/plans/9-k3d-local-cluster.md#step-3-images-and-registry-trust)
 
 Refines: [ADR 0058](0058-registry-transport-tls.md),
-[ADR 0076](../domains/local-environment/decisions/0076-k3d-replaces-minikube.md).
+[ADR 0076](../../local-environment/decisions/0076-k3d-replaces-minikube.md).
 
 ## Context
 

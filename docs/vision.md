@@ -32,7 +32,7 @@ Markdown file is the source; update both together.
 | **A developer portal out of the box**            | Every tenant gets its own Backstage, Argo CD, and Keycloak (the platform Keycloak first, tenant Keycloaks later), wired to the tenancy model: each organization sees its own catalog and delivers its services from git. | New: portal, GitOps delivery                                                                                                                                                                                         |
 | **Business and developer platform**              | Business users manage companies, members, domains, and usage. Developers ship, observe, and operate services. Both views read the same model.                                                                            | New: human identity, usage                                                                                                                                                                                           |
 | **Observed from the first request**              | Logs, metrics, and traces from every service, data store, and platform component reach org-scoped backends with no setup. Dashboards and alerts come with each service.                                                  | [ADR 0010](domains/telemetry/decisions/0010-opentelemetry-collector-ingestion.md), [ADR 0019](domains/telemetry/decisions/0019-telemetry-pipeline-wiring.md)                                                                                             |
-| **Secure and verified by default**               | Signed digests only, mesh identity, mutual TLS, policy, and encrypted secrets come with every service. A tenant cannot opt out.                                                                                          | [ADR 0005](decisions/0005-release-automation-signed-image-trust.md), [ADR 0007](domains/identity/decisions/0007-workload-identity-and-layered-authorization.md), [ADR 0017](domains/policy/decisions/0017-gatekeeper-policy-families-audit-first.md) |
+| **Secure and verified by default**               | Signed digests only, mesh identity, mutual TLS, policy, and encrypted secrets come with every service. A tenant cannot opt out.                                                                                          | [ADR 0005](domains/images/decisions/0005-release-automation-signed-image-trust.md), [ADR 0007](domains/identity/decisions/0007-workload-identity-and-layered-authorization.md), [ADR 0017](domains/policy/decisions/0017-gatekeeper-policy-families-audit-first.md) |
 | **Provider-neutral, local first**                | A service moves from the local k3d cluster to a managed cloud by changing environment configuration, never service code.                                                                                                 | [ADR 0012](decisions/0012-environment-overlays-hold-provider-specifics.md)                                                                                                                                           |
 
 ## Who It Serves
@@ -94,7 +94,7 @@ How it maps onto what Kore already does:
 | Concept      | Platform API (proposed)                                                                                            | Composes into                                                                                                                                                                                                                                                              |
 | ------------ | ------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Organization | `Organization.platform.kore.dev`, with a `parent` field and its domains                                            | RBAC groups, ResourceQuota and LimitRange defaults, delegated zones, a default zone, and a service base, Gatekeeper parameters                                                                                                                                             |
-| Service      | `Service.platform.kore.dev`, owned by one organization, with its hostnames                                         | A namespace per environment with ambient enrollment and image admission ([ADR 0025](domains/mesh-security/decisions/0025-application-namespace-ambient-enrollment.md), [ADR 0032](decisions/0032-application-namespace-image-admission.md)); routes, certificates, and DNS records for its hosts |
+| Service      | `Service.platform.kore.dev`, owned by one organization, with its hostnames                                         | A namespace per environment with ambient enrollment and image admission ([ADR 0025](domains/mesh-security/decisions/0025-application-namespace-ambient-enrollment.md), [ADR 0032](domains/images/decisions/0032-application-namespace-image-admission.md)); routes, certificates, and DNS records for its hosts |
 | Capability   | Data claims such as `PostgreSQLInstance`, and the other [data services](#data-services-scoped-to-the-organization) | Unchanged: services claim capabilities, and environments choose the implementation                                                                                                                                                                                         |
 
 These follow the pattern of the PostgreSQL API ([ADR
@@ -224,7 +224,7 @@ graph LR
   digest written to a file that the sign and deploy-by-digest steps use
   directly. `kore` runs the template's Jib task instead of a Docker build for
   these services, which refines
-  [ADR 0015](decisions/0015-local-signed-image-delivery.md). The base image is
+  [ADR 0015](domains/images/decisions/0015-local-signed-image-delivery.md). The base image is
   pinned by digest.
 - **The OpenTelemetry Java agent is baked in.** Jib adds the agent jar to the
   image and starts the JVM with `-javaagent`, so instrumentation is part of the
@@ -427,7 +427,7 @@ organizations.
   of resources it may create, with RBAC keyed to the organization's group.
 - **Still deploys only what was verified.** Argo CD syncs digest references,
   and image admission still rejects anything not signed by release automation
-  ([ADR 0005](decisions/0005-release-automation-signed-image-trust.md)).
+  ([ADR 0005](domains/images/decisions/0005-release-automation-signed-image-trust.md)).
 - **Owns tenant workloads.** Each tenant's Argo CD owns its tenant services'
   workload releases, refining ADR 0002 and ADR 0011 for tenant workloads.
 - **The platform Argo CD owns platform configuration.** `kore` keeps installing

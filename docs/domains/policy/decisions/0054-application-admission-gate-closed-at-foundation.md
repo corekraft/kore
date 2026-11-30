@@ -9,7 +9,7 @@ last-verified: 2026-11-16
 
 Source: [`infra/plans/2-implementation.md` § Step 7](../../../../infra/plans/2-implementation.md) (admission gate and Cosign authority items, exit criterion) and [§ Platform Bootstrap Completion Gate](../../../../infra/plans/2-implementation.md#platform-bootstrap-completion-gate)
 
-Refines: [ADR 0004](0004-fail-closed-application-admission-gate.md) (what the gate is), [ADR 0027](../../catalog-engine/decisions/0027-bootstrap-installs-controllers-and-image-trust-only.md) (bootstrap ends before shared configuration), [ADR 0032](../../../decisions/0032-application-namespace-image-admission.md) (a second namespace label), [ADR 0015](../../../decisions/0015-local-signed-image-delivery.md) (who may read the local key).
+Refines: [ADR 0004](0004-fail-closed-application-admission-gate.md) (what the gate is), [ADR 0027](../../catalog-engine/decisions/0027-bootstrap-installs-controllers-and-image-trust-only.md) (bootstrap ends before shared configuration), [ADR 0032](../../images/decisions/0032-application-namespace-image-admission.md) (a second namespace label), [ADR 0015](../../images/decisions/0015-local-signed-image-delivery.md) (who may read the local key).
 
 ## Context
 

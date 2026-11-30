@@ -1,18 +1,26 @@
-// The decision answer (plan 18 Step 2, #2256): acts on the owner's latest classified reply on an
-// open shape:decision issue. Only approve and option <X> close a decision; every other reply is
-// reported as not handled yet. decideAnswer is pure: it returns the close action and its comment.
+// The decision answer (plan 18 Step 2, #2256; reject, #2257): acts on the owner's latest classified
+// reply on an open shape:decision issue. approve and option <X> close a decision on its outcome; reject
+// closes it as not planned and sends its direct dependents to triage (answer-reject.ts). Every other
+// reply is reported as not handled yet. decideAnswer is pure: it returns the action and its comment.
 // applyAnswer performs that action through the injected runner. An answer already on the issue is
 // never posted twice: a rerun only closes the issue, when it is still open and no owner reply is
-// newer than the answer.
+// newer than the answer, and a reject's notices are added only where they are missing.
 import type { IssueInput } from "../plan/index.js";
 import { classifyDecisionReply, type DecisionReply } from "../ledger/index.js";
 import { unblockInputOf, unblockOf } from "../queue/index.js";
 import type { Runner } from "../runtime/index.js";
 import { readSender, signedBody } from "../sender/index.js";
+import { ANSWER_COMMAND } from "./answer-command.js";
+import {
+  applyReject,
+  isRejectAnswer,
+  rejectOf,
+  type AnswerReject,
+  type RejectRefusal,
+} from "./answer-reject.js";
 import type { DecisionBrief } from "./brief.js";
 
-/** The command a sender line names for an answer, and the one an answer already on the issue is found by. */
-export const ANSWER_COMMAND = "decision answer";
+export { ANSWER_COMMAND } from "./answer-command.js";
 
 /** One comment on the decision's issue: its body as GitHub holds it, and its time. */
 export interface AnswerComment {
@@ -48,12 +56,14 @@ export interface AnswerClose {
 
 export type AnswerAction =
   | AnswerClose
+  | AnswerReject
   | {
       readonly outcome: "not-handled";
       readonly issue: number;
       readonly message: string;
     }
   | { readonly outcome: "none"; readonly reason: string }
+  | RejectRefusal
   | { readonly outcome: "refused"; readonly reason: string };
 
 /** The repository and directory every gh call runs against, on the decision's issue. */
@@ -129,19 +139,66 @@ function latestReply(
   return latest;
 }
 
-/** The time of the latest answer this command posted on the issue, or undefined when none is posted. */
-function answeredAt(comments: readonly AnswerComment[]): number | undefined {
-  let latest: number | undefined;
+/** The line that opens an approve or option answer's comment, after its sender line. */
+const ANSWERED_OPENER = "Answered: ";
+
+/**
+ * Whether a comment records this issue's own outcome: an approve or option answer, or a reject answer.
+ * The same command also posts a reject's notice on each direct dependent, which names the rejected
+ * decision instead; that notice is no answer, so a dependent is never closed by it.
+ */
+function isOutcomeOf(body: string): boolean {
+  if (readSender(body)?.command !== ANSWER_COMMAND) {
+    return false;
+  }
+  const newline = body.indexOf("\n");
+  const text = newline === -1 ? "" : body.slice(newline + 1);
+  return text.startsWith(ANSWERED_OPENER) || isRejectAnswer(body);
+}
+
+/**
+ * The latest answer this command posted on the issue: its time, and whether it closed the decision as
+ * not planned. Undefined when no answer is posted.
+ */
+function answeredOf(
+  comments: readonly AnswerComment[],
+): { readonly at: number; readonly rejected: boolean } | undefined {
+  let latest: { readonly at: number; readonly rejected: boolean } | undefined;
   for (const comment of comments) {
-    if (readSender(comment.body)?.command !== ANSWER_COMMAND) {
+    if (!isOutcomeOf(comment.body)) {
       continue;
     }
     const at = Date.parse(comment.at);
-    if (latest === undefined || at > latest) {
-      latest = at;
+    if (latest === undefined || at > latest.at) {
+      latest = { at, rejected: isRejectAnswer(comment.body) };
     }
   }
   return latest;
+}
+
+/**
+ * The action for an answer already on the issue, when no owner reply is newer than it: a reject
+ * answer is re-read for its notices, and any other closes the issue with no new comment. Undefined
+ * when the owner has replied since that answer, so the reply is read afresh.
+ */
+function postedActionOf(
+  input: AnswerInput,
+  brief: DecisionBrief,
+  latest: { readonly at: number } | undefined,
+): AnswerAction | undefined {
+  const posted = answeredOf(input.comments);
+  if (posted === undefined || (latest !== undefined && posted.at < latest.at)) {
+    return undefined;
+  }
+  if (posted.rejected) {
+    return rejectOf(input, brief, true);
+  }
+  return {
+    outcome: "close",
+    issue: input.issue,
+    comment: undefined,
+    ...countedOf(input),
+  };
 }
 
 /** The open issues that transitively wait on this one, and the direct ones that closing it makes ready, each in ascending order. */
@@ -183,7 +240,8 @@ function closeWith(input: AnswerInput, outcome: string): AnswerAction {
  * no new comment, but only while no owner reply is newer than that answer: a reopened decision the
  * owner has replied to since is read afresh. Otherwise the owner's latest reply decides: approve
  * closes on the recommendation, option X on that option (refused when the brief does not name it),
- * and any other reply is not handled yet.
+ * reject closes it as not planned, sending its direct dependents to triage, and any other reply is
+ * not handled yet.
  */
 export function decideAnswer(input: AnswerInput): AnswerAction {
   const { issue, brief } = input;
@@ -194,22 +252,17 @@ export function decideAnswer(input: AnswerInput): AnswerAction {
     return none(`#${issue} carries no decision brief, so no reply closes it`);
   }
   const latest = latestReply(input);
-  const postedAt = answeredAt(input.comments);
-  if (
-    postedAt !== undefined &&
-    (latest === undefined || postedAt >= latest.at)
-  ) {
-    return {
-      outcome: "close",
-      issue,
-      comment: undefined,
-      ...countedOf(input),
-    };
+  const posted = postedActionOf(input, brief, latest);
+  if (posted !== undefined) {
+    return posted;
   }
   if (latest === undefined) {
     return none(`no owner reply on #${issue} yet, so nothing is answered`);
   }
   const reply = latest.reply;
+  if (reply.kind === "reject") {
+    return rejectOf(input, brief, false);
+  }
   if (reply.kind === "approve") {
     return closeWith(
       input,
@@ -247,8 +300,11 @@ export function decideAnswer(input: AnswerInput): AnswerAction {
 export async function applyAnswer(
   runner: Runner,
   target: AnswerTarget,
-  action: AnswerClose,
+  action: AnswerClose | AnswerReject,
 ): Promise<ApplyResult> {
+  if (action.outcome === "reject") {
+    return applyReject(runner, target, action);
+  }
   const number = String(action.issue);
   let commentUrl: string | undefined;
   if (action.comment !== undefined) {

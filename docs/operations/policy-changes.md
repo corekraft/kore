@@ -6,7 +6,7 @@ OPA authorizer bundle behind Istio
 ([ADR 0014](../domains/identity/decisions/0014-native-identity-before-opa.md),
 [ADR 0018](../domains/identity/decisions/0018-opa-bundle-chart-single-source.md)); image
 admission is a third, owned by Sigstore Policy Controller
-([ADR 0032](../decisions/0032-application-namespace-image-admission.md)).
+([ADR 0032](../domains/images/decisions/0032-application-namespace-image-admission.md)).
 Commands are written as `kore ...` (see the [operator guide](../guides/operator.md)).
 
 ## Review
@@ -63,7 +63,7 @@ repository only; they never touch a cluster
 
 Image admission follows the same order with a different lever: `trust.mode:
 warn` admits with a warning, `enforce` denies
-([ADR 0032](../decisions/0032-application-namespace-image-admission.md)).
+([ADR 0032](../domains/images/decisions/0032-application-namespace-image-admission.md)).
 Local is on `enforce`; a new policy starts on `warn`.
 
 The offline tests prove refusal with violations, with stale or missing
