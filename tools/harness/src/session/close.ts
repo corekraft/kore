@@ -76,10 +76,10 @@ export async function close(context: CommandContext): Promise<number> {
 
 export const closeHelp: CommandHelp = {
   purpose:
-    "Closes a spawned session once its result is recorded: kills its hc terminal and removes it, from the terminal that spawned the session, after writing a pane.closed ledger event; it refuses a terminal the caller did not spawn. --force-record removes a session's record file only, and is refused while the record's terminal is live in hc. With --remove-worktree it also removes the session's worktree and branch once their pull request is merged.",
-  when: "Last, once session wait has recorded the session's outcome and the terminal is no longer needed, from the terminal that spawned the session.",
+    "Closes a spawned session once its result is recorded, or, for a read-only session (judge, reviewer, advisor, reader, researcher, challenger), once its terminal reports status done: kills its hc terminal and removes it, from the terminal that spawned the session, after writing a pane.closed ledger event; it refuses a terminal the caller did not spawn. --force-record removes a session's record file only, and is refused while the record's terminal is live in hc. With --remove-worktree it also removes the session's worktree and branch once their pull request is merged.",
+  when: "Last, once session wait has recorded the session's outcome, or once a read-only session's terminal reports status done, and the terminal is no longer needed, from the terminal that spawned the session.",
   whenNot:
-    "When no result is recorded yet, which this refuses: run session wait first. When the terminal was started by hand, or from a terminal other than the spawning one, which this also refuses. To list unmanaged agent terminals, use session check.",
+    "For a writer with no recorded result, which this refuses: run session wait first. For a read-only session whose terminal does not report done yet, which this also refuses: wait until hc get <terminal> reports status done. When the terminal was started by hand, or from a terminal other than the spawning one, which this also refuses. To list unmanaged agent terminals, use session check.",
   flags: {
     "remove-worktree":
       "Also removes the session's worktree and deletes its branch, only when a merged pull request has that branch at the worktree's HEAD and the worktree is clean. Otherwise both are kept, the reason is printed, and the command exits 1 with the terminal closed. On a session already closed it retries only the removal.",
@@ -114,7 +114,7 @@ export const closeHelp: CommandHelp = {
     {
       code: 1,
       meaning:
-        "refused: already closed, not spawned by this tool, no recorded result, not the caller's child, a record whose terminal is live in hc, hc could not be asked, or --remove-worktree kept the worktree and branch",
+        "refused: already closed, not spawned by this tool, no recorded result (or, for a read-only session, its terminal not yet done), not the caller's child, a record whose terminal is live in hc, hc could not be asked, or --remove-worktree kept the worktree and branch",
     },
     {
       code: 2,

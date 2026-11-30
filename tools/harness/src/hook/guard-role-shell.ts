@@ -9,7 +9,7 @@ import {
   CONSULTING_ROLES,
   ROLE_HARNESS,
   SPAWNED_ROLES,
-} from "./guard-roles.js";
+} from "../roles/index.js";
 import {
   notifiesFinish,
   notRead,

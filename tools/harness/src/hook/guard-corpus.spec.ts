@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from "vitest";
 import { CORPUS, ORDINARY } from "./guard-corpus.js";
-import { GUARD_ROLES } from "./guard-roles.js";
+import { GUARD_ROLES } from "../roles/index.js";
 import { roleCoverage } from "./guard-role-coverage.js";
 
 describe("bypass corpus data", () => {

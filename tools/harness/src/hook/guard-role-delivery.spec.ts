@@ -21,7 +21,7 @@ import { commandOf, splitSegments } from "./guard-shell.js";
 import { checkDeliveryBash, runsInline } from "./guard-role-delivery.js";
 import { isAbsolute, relative, resolve } from "node:path";
 import { block } from "./guard-verdict.js";
-import { REPORTING_ROLES } from "./guard-roles.js";
+import { REPORTING_ROLES } from "../roles/index.js";
 
 vi.mock("node:path");
 vi.mock("./guard-role-allow.js");

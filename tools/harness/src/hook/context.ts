@@ -16,7 +16,7 @@ import {
   openItems,
   upcomingSteps,
 } from "../plan/index.js";
-import { GUARD_ROLES } from "./guard-roles.js";
+import { GUARD_ROLES } from "../roles/index.js";
 import { lastRetrospective, MarkerError, PLANS_DIR } from "./retro-scan.js";
 
 const RETRO_AFTER_SESSIONS = 5;

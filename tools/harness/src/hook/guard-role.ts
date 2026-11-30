@@ -12,7 +12,7 @@ import {
   DELIVERY_ROLES,
   READ_ONLY_ROLES,
   REPORTING_ROLES,
-} from "./guard-roles.js";
+} from "../roles/index.js";
 import { checkProtected } from "./guard-role-protected.js";
 import { checkReadOnlyBash } from "./guard-role-shell.js";
 import { readOnly, replNotRead, WRITE_TOOLS } from "./guard-role-writes.js";

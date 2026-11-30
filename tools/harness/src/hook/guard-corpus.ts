@@ -1,5 +1,5 @@
 // The role lists below (READ_ONLY, ROLES) are deliberately independent of
-// guard-roles.ts: importing the registry would make the role check unable to fail. The spec checks
+// roles/guard-roles.ts: importing the registry would make the role check unable to fail. The spec checks
 // them against the registry with roleCoverage (guard-corpus.spec.ts), so drift fails in CI.
 //
 // A deterministic corpus of bypass attempts against `hook guard` (retro finding 9, #335).

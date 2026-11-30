@@ -1,5 +1,5 @@
 // Bypass-corpus cases for the factory roles (idea 0090). The role lists are written out here, not
-// imported from guard-roles.ts, so the coverage check in guard-corpus.spec.ts can still fail.
+// imported from roles/guard-roles.ts, so the coverage check in guard-corpus.spec.ts can still fail.
 //
 // The advisor is bound as a read-only role that keeps its decision tool and a reader consult.
 import type { CorpusCase, OrdinaryCase } from "./guard-corpus.js";

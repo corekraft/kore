@@ -1,6 +1,7 @@
 import type { CliDeps } from "../runtime/index.js";
 import type { Terminal, Terminals } from "../terminal/index.js";
 import { hcMessage } from "./backend.js";
+import { endedItsTurn, writesNoFile } from "./close-read-only.js";
 import { recordTerminalEvent } from "./hc-ledger.js";
 import type { SessionRecord, SessionRegistry } from "./registry.js";
 
@@ -20,14 +21,34 @@ async function markClosed(
   return { closedAt };
 }
 
-/** Why the session may not be closed for want of a recorded result or consumed report, or undefined when it has one. */
+/** The refusal for a session with no recorded result, the one a writer always owes before close. */
+function noResultOf(record: SessionRecord, terminal: string): string {
+  return `Session ${record.name} has no recorded result, so terminal ${terminal} stays open. Run \`session wait ${record.name}\` first.`;
+}
+
+/** The refusal for a read-only pane whose terminal has not reported done, and the command to run once it has. */
+function notDoneOf(record: SessionRecord, target: Terminal): string {
+  const status =
+    target.status === undefined ? "no status" : `status ${target.status}`;
+  return `Session ${record.name} (${record.role}) has ${status}, not done, so terminal ${target.id} stays open. Run session close ${record.name} again once hc get ${target.id} reports status done.`;
+}
+
+/**
+ * Why the session may not be closed, or undefined when it may: a recorded result or consumed report, or a read-only
+ * pane whose terminal has ended its turn. A writer always owes its result, so only a known terminal can settle without one.
+ */
 function unrecordedOf(
   record: SessionRecord,
   terminal: string,
+  target?: Terminal,
 ): string | undefined {
-  return record.result === undefined && record.reportSeq === undefined
-    ? `Session ${record.name} has no recorded result, so terminal ${terminal} stays open. Run \`session wait ${record.name}\` first.`
-    : undefined;
+  if (record.result !== undefined || record.reportSeq !== undefined) {
+    return undefined;
+  }
+  if (target === undefined || !writesNoFile(record.role)) {
+    return noResultOf(record, terminal);
+  }
+  return endedItsTurn(record, target) ? undefined : notDoneOf(record, target);
 }
 
 /** Why the caller may not close this terminal, or undefined when it may: its parent, then its recorded result or report. */
@@ -39,7 +60,7 @@ function refusalOf(
   if (target.parent !== self) {
     return `Session ${record.name} runs on terminal ${target.id}, whose parent is ${target.parent ?? "none"}, not ${self}; only the terminal that spawned it may close it, so nothing was closed.`;
   }
-  return unrecordedOf(record, target.id);
+  return unrecordedOf(record, target.id, target);
 }
 
 /** Kills the terminal when it is live; the reason it could not be killed, or undefined once it is not live. */

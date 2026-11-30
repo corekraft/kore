@@ -24,7 +24,7 @@ here, outside `.claude/agents/`, because Claude Code loads that directory as
 project subagents: a factory writer there would be live in every session, and
 would clash with the live writer of the same name.
 
-- Each role has a guard group in `tools/harness/src/hook/guard-roles.ts` and
+- Each role has a guard group in `tools/harness/src/roles/guard-roles.ts` and
   bypass-corpus cases in `guard-corpus-factory.ts`. Every role but the writer is
   read-only. The advisor, answerer and evidence freshness may consult a reader
   (`session spawn --role reader`, then `session wait`) and start nothing else.
