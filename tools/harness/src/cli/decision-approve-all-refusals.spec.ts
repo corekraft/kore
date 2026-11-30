@@ -137,7 +137,7 @@ describe("decision approve-all's refusal does not fail a rerun", () => {
 describe("decision approve-all skips an approve all it cannot read, and approves the rest", () => {
   it("skips an older approve all it cannot read, reports it with the next step, and still approves what the newer one listed", async () => {
     vi.mocked(approveAllsOf).mockReturnValue([{ at: OLDER }, { at: AT }]);
-    vi.mocked(bodyAt).mockImplementation((_body, _edits, at) =>
+    vi.mocked(bodyAt).mockImplementation((_edits, at) =>
       at === OLDER ? undefined : BODY_AT,
     );
     const { ctx, out } = harness({}, true);
@@ -163,7 +163,7 @@ describe("decision approve-all skips an approve all it cannot read, and approves
 
   it("exits 1 for the newest approve all when its body cannot be read, after approving the older one it could read", async () => {
     vi.mocked(approveAllsOf).mockReturnValue([{ at: OLDER }, { at: AT }]);
-    vi.mocked(bodyAt).mockImplementation((_body, _edits, at) =>
+    vi.mocked(bodyAt).mockImplementation((_edits, at) =>
       at === AT ? undefined : BODY_AT,
     );
     const { ctx, err } = harness();

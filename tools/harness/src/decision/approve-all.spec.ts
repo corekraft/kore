@@ -22,7 +22,6 @@ vi.mock("../ledger/index.js", () => ({
 }));
 vi.mock("./inbox.js", () => ({ INBOX_BLOCK: "decision-inbox" }));
 
-const CURRENT = "the body as it is now";
 const START = "<!-- decision-inbox:start -->";
 const END = "<!-- decision-inbox:end -->";
 
@@ -31,45 +30,65 @@ function bodyWith(lines: string[]): string {
   return `intro\n${START}\n${lines.join("\n")}\n${END}\ntrailer`;
 }
 
-describe("bodyAt reads the owner-items body as it stood at a time", () => {
-  it("returns the current body when no edit came after the time, so nothing has changed since", () => {
+// A diff is the whole body as it stood just after its edit (#1923's newest edit's diff equals the issue body).
+describe("bodyAt reads the owner-items body as it stood at a time, from the diff of the latest edit at or before it", () => {
+  it("returns the diff of the latest edit made at or before the time, which is the body after that edit", () => {
     const edits: BodyEdit[] = [
-      { createdAt: "2026-11-29T01:00:00Z", diff: "older body" },
+      { editedAt: "2026-11-29T01:00:00Z", diff: "body after the first edit" },
+      { editedAt: "2026-11-29T03:00:00Z", diff: "body after the second edit" },
+      { editedAt: "2026-11-29T05:00:00Z", diff: "body after the third edit" },
     ];
 
-    expect(bodyAt(CURRENT, edits, "2026-11-29T02:00:00Z")).toBe(CURRENT);
+    expect(bodyAt(edits, "2026-11-29T04:00:00Z")).toBe(
+      "body after the second edit",
+    );
   });
 
-  it("returns the body before the first edit made after the time, which hides a decision added later", () => {
+  it("counts an edit made exactly at the time, since the body at that time is the body after it", () => {
     const edits: BodyEdit[] = [
-      { createdAt: "2026-11-29T05:00:00Z", diff: "body with #2 added" },
-      { createdAt: "2026-11-29T03:00:00Z", diff: "body before #2 was added" },
+      { editedAt: "2026-11-29T03:00:00Z", diff: "body after the edit at 03" },
     ];
 
-    expect(bodyAt(CURRENT, edits, "2026-11-29T02:00:00Z")).toBe(
+    expect(bodyAt(edits, "2026-11-29T03:00:00Z")).toBe(
+      "body after the edit at 03",
+    );
+  });
+
+  it("ignores edits made after the time, so a decision the inbox gained later is not in the body", () => {
+    const edits: BodyEdit[] = [
+      { editedAt: "2026-11-29T05:00:00Z", diff: "body with #2 added" },
+      { editedAt: "2026-11-29T01:00:00Z", diff: "body before #2 was added" },
+    ];
+
+    expect(bodyAt(edits, "2026-11-29T02:00:00Z")).toBe(
       "body before #2 was added",
     );
   });
 
-  it("ignores edits made at or before the time, since the body already held them", () => {
+  it("returns undefined when no edit was made at or before the time, since no history holds that body", () => {
     const edits: BodyEdit[] = [
-      { createdAt: "2026-11-29T01:00:00Z", diff: "before the first edit" },
-      { createdAt: "2026-11-29T02:00:00Z", diff: "before the second edit" },
+      { editedAt: "2026-11-29T05:00:00Z", diff: "body after a later edit" },
     ];
 
-    expect(bodyAt(CURRENT, edits, "2026-11-29T02:00:00Z")).toBe(CURRENT);
+    expect(bodyAt(edits, "2026-11-29T02:00:00Z")).toBeUndefined();
+    expect(bodyAt([], "2026-11-29T02:00:00Z")).toBeUndefined();
   });
 
-  it("returns undefined when the edit that replaced the body has no diff, so the body at the time is unknown", () => {
+  it("returns undefined when the latest edit at or before the time has no diff, rather than an older body", () => {
     const edits: BodyEdit[] = [
-      { createdAt: "2026-11-29T03:00:00Z", diff: null },
+      { editedAt: "2026-11-29T01:00:00Z", diff: "an older body" },
+      { editedAt: "2026-11-29T03:00:00Z", diff: null },
     ];
 
-    expect(bodyAt(CURRENT, edits, "2026-11-29T02:00:00Z")).toBeUndefined();
+    expect(bodyAt(edits, "2026-11-29T04:00:00Z")).toBeUndefined();
   });
 
   it("returns undefined for a time that is not a time, rather than reading any body", () => {
-    expect(bodyAt(CURRENT, [], "not a time")).toBeUndefined();
+    const edits: BodyEdit[] = [
+      { editedAt: "2026-11-29T01:00:00Z", diff: "a body" },
+    ];
+
+    expect(bodyAt(edits, "not a time")).toBeUndefined();
   });
 });
 
@@ -251,8 +270,8 @@ describe("editPageOf reads one page of the owner-items body's edit history", () 
             userContentEdits: {
               pageInfo: { hasNextPage: true, endCursor: "cursor-2" },
               nodes: [
-                { createdAt: "2026-11-29T05:00:00Z", diff: "newer body" },
-                { createdAt: "2026-11-29T03:00:00Z", diff: null },
+                { editedAt: "2026-11-29T05:00:00Z", diff: "newer body" },
+                { editedAt: "2026-11-29T03:00:00Z", diff: null },
               ],
             },
           },
@@ -262,8 +281,8 @@ describe("editPageOf reads one page of the owner-items body's edit history", () 
 
     expect(editPageOf(page)).toEqual({
       edits: [
-        { createdAt: "2026-11-29T05:00:00Z", diff: "newer body" },
-        { createdAt: "2026-11-29T03:00:00Z", diff: null },
+        { editedAt: "2026-11-29T05:00:00Z", diff: "newer body" },
+        { editedAt: "2026-11-29T03:00:00Z", diff: null },
       ],
       next: "cursor-2",
     });

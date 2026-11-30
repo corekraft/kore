@@ -23,7 +23,6 @@ import {
   BRIEF,
   CLOSE,
   EDITS,
-  OWNER_BODY,
   REPO,
   ROOT,
   harness,
@@ -92,7 +91,7 @@ describe("decision approve-all resolves each approve all to the inbox as it stoo
 
     await run()?.run(ctx);
 
-    expect(bodyAt).toHaveBeenCalledWith(OWNER_BODY, EDITS, AT);
+    expect(bodyAt).toHaveBeenCalledWith(EDITS, AT);
     expect(listedDecisionsOf).toHaveBeenCalledWith(BODY_AT);
   });
 

@@ -7,10 +7,13 @@ import { classifyDecisionReply, OWNER_ITEMS_ISSUE } from "../ledger/index.js";
 import type { AnswerComment, AnswerInput } from "./answer.js";
 import { INBOX_BLOCK } from "./inbox.js";
 
-/** One edit of the owner-items body as GitHub keeps it: when it was made, and the body as it stood before it. */
+/**
+ * One edit of the owner-items body as GitHub keeps it: when it was edited, and the diff GitHub holds for it. The diff
+ * is the whole body as it stood just after that edit (#1923's newest edit: its diff equals the issue body).
+ */
 export interface BodyEdit {
-  readonly createdAt: string;
-  /** The body before the edit; null when GitHub no longer holds it. */
+  readonly editedAt: string;
+  /** The body after the edit; null when GitHub no longer holds it. */
   readonly diff: string | null;
 }
 
@@ -29,12 +32,12 @@ export interface EditPage {
 const APPROVE_REPLY = "approve";
 
 /**
- * The owner-items body as it stood at `at`. It is `current` when no edit came after `at`; otherwise it is the
- * body before the first edit after `at`, since that edit's diff is the body just before it. Undefined when that
- * body is not in the history (its diff is null), or when `at` is not a time.
+ * The owner-items body as it stood at `at`: the diff of the latest edit made at or before `at`, since a diff is the
+ * body just after its edit. Undefined when no edit was made at or before `at` (no history holds that body), when
+ * that latest edit has no diff (its body is not held, so an older body is not read in its place), or when `at` is
+ * not a time.
  */
 export function bodyAt(
-  current: string,
   edits: readonly BodyEdit[],
   at: string,
 ): string | undefined {
@@ -42,20 +45,17 @@ export function bodyAt(
   if (Number.isNaN(when)) {
     return undefined;
   }
-  let next: BodyEdit | undefined;
+  let latest: BodyEdit | undefined;
   for (const edit of edits) {
-    const made = Date.parse(edit.createdAt);
+    const edited = Date.parse(edit.editedAt);
     if (
-      made > when &&
-      (next === undefined || made < Date.parse(next.createdAt))
+      edited <= when &&
+      (latest === undefined || edited > Date.parse(latest.editedAt))
     ) {
-      next = edit;
+      latest = edit;
     }
   }
-  if (next === undefined) {
-    return current;
-  }
-  return next.diff ?? undefined;
+  return latest?.diff ?? undefined;
 }
 
 /**
@@ -155,12 +155,12 @@ const UNREADABLE_PAGE =
 
 /** One edit node as GitHub prints it, or undefined when it has no time, since an edit with no time cannot be placed. */
 function editOf(node: unknown): BodyEdit | undefined {
-  if (!isObj(node) || typeof node["createdAt"] !== "string") {
+  if (!isObj(node) || typeof node["editedAt"] !== "string") {
     return undefined;
   }
   const diff = node["diff"];
   return {
-    createdAt: node["createdAt"],
+    editedAt: node["editedAt"],
     diff: typeof diff === "string" ? diff : null,
   };
 }

@@ -37,7 +37,7 @@ export const OWNER_BODY = "the owner-items body now";
 export const BODY_AT = "the owner-items body at the approve all";
 export const LINE = "the line lineOf prints for the report";
 export const EDITS: BodyEdit[] = [
-  { createdAt: "2026-11-29T05:00:00Z", diff: "a later body" },
+  { editedAt: "2026-11-29T05:00:00Z", diff: "a later body" },
 ];
 const ENV = { KORE_ROLE: "lead" };
 

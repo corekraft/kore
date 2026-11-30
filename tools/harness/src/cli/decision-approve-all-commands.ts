@@ -34,9 +34,8 @@ import {
 
 const FAILED = 1;
 
-/** What every approve all is resolved against: the owner-items body and its history, and the open issues. */
+/** What every approve all is resolved against: the owner-items body's edit history, and the open issues. */
 interface Board {
-  readonly body: string;
   readonly edits: readonly BodyEdit[];
   readonly graph: readonly IssueInput[];
   /** The open issues carrying the decision brief label, in ascending order. */
@@ -203,12 +202,12 @@ async function approvalAt(
   session: Session,
   at: string,
 ): Promise<Result<Approval>> {
-  const body = bodyAt(session.board.body, session.board.edits, at);
+  const body = bodyAt(session.board.edits, at);
   if (body === undefined) {
     return {
       value: unresolvedAt(
         at,
-        `The edit history of #1923 does not hold its body as it stood at ${at}, so the decisions that approve all listed cannot be read. Nothing was approved for it: post a fresh approve all on #1923 to act on the inbox as it stands now.`,
+        `The edit history of #1923 holds no body as it stood at ${at}: no edit was made at or before it, or the edit that held that body has no diff. So the decisions that approve all listed cannot be read. Nothing was approved for it: post a fresh approve all on #1923 to act on the inbox as it stands now.`,
       ),
     };
   }
@@ -253,7 +252,6 @@ async function approvalAt(
 async function boardOf(
   context: CommandContext,
   repo: string,
-  body: string,
 ): Promise<Result<Board>> {
   const edits = await readEdits(context, repo);
   if ("error" in edits) {
@@ -265,7 +263,6 @@ async function boardOf(
   }
   return {
     value: {
-      body,
       edits: edits.value,
       graph: graph.value,
       decisions: graph.value.filter((issue) =>
@@ -295,7 +292,7 @@ const approveAll: Command = {
       printApprovals(context, dryRun, []);
       return 0;
     }
-    const board = await boardOf(context, repo.value, owner.value.body);
+    const board = await boardOf(context, repo.value);
     if ("error" in board) {
       return fail(context, board.error, FAILED);
     }

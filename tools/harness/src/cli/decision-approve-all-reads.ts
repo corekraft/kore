@@ -24,7 +24,7 @@ const entries = (value: unknown): Obj[] =>
   Array.isArray(value) ? value.map((item) => (isObj(item) ? item : {})) : [];
 
 /** The edit history query: one page of the owner-items body's edits, newest first as GitHub keeps them. */
-const EDIT_QUERY = `query($owner: String!, $name: String!, $after: String) { repository(owner: $owner, name: $name) { issue(number: ${OWNER_ITEMS_ISSUE}) { userContentEdits(first: 100, after: $after) { pageInfo { hasNextPage endCursor } nodes { createdAt diff } } } } }`;
+const EDIT_QUERY = `query($owner: String!, $name: String!, $after: String) { repository(owner: $owner, name: $name) { issue(number: ${OWNER_ITEMS_ISSUE}) { userContentEdits(first: 100, after: $after) { pageInfo { hasNextPage endCursor } nodes { editedAt diff } } } } }`;
 
 /** The repository's owner/name, read from gh. */
 export async function readRepo(

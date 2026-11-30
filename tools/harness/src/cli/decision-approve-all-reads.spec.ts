@@ -143,11 +143,11 @@ describe("readEdits reads every page of the owner-items body's edit history thro
       .mockResolvedValueOnce({ page: 2 });
     vi.mocked(editPageOf)
       .mockReturnValueOnce({
-        edits: [{ createdAt: "2026-11-29T05:00:00Z", diff: "newer" }],
+        edits: [{ editedAt: "2026-11-29T05:00:00Z", diff: "newer" }],
         next: "cursor-1",
       })
       .mockReturnValueOnce({
-        edits: [{ createdAt: "2026-11-29T03:00:00Z", diff: "older" }],
+        edits: [{ editedAt: "2026-11-29T03:00:00Z", diff: "older" }],
         next: undefined,
       });
     const { ctx, runner } = harness();
@@ -169,8 +169,8 @@ describe("readEdits reads every page of the owner-items body's edit history thro
     expect(calls[1]?.[2]).toContain("after=cursor-1");
     expect(result).toEqual({
       value: [
-        { createdAt: "2026-11-29T05:00:00Z", diff: "newer" },
-        { createdAt: "2026-11-29T03:00:00Z", diff: "older" },
+        { editedAt: "2026-11-29T05:00:00Z", diff: "newer" },
+        { editedAt: "2026-11-29T03:00:00Z", diff: "older" },
       ],
     });
   });
@@ -213,6 +213,20 @@ describe("readEdits reads every page of the owner-items body's edit history thro
     expect(result).toMatchObject({
       error: expect.stringMatching(/same edit history page twice/),
     });
+  });
+});
+
+describe("readEdits asks GitHub for the fields the body-at-a-time rule reads", () => {
+  it("asks for each edit's editedAt and diff, and no createdAt, since the rule places an edit by when it was edited", async () => {
+    vi.mocked(ghJson).mockResolvedValueOnce({});
+    vi.mocked(editPageOf).mockReturnValueOnce({ edits: [], next: undefined });
+    const { ctx } = harness();
+
+    await readEdits(ctx, REPO);
+
+    const query = vi.mocked(ghJson).mock.calls[0]?.[2]?.[3];
+    expect(query).toMatch(/nodes \{ editedAt diff \}/);
+    expect(query).not.toMatch(/createdAt/);
   });
 });
 
