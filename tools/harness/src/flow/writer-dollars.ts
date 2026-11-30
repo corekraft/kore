@@ -125,14 +125,51 @@ export interface SessionSpend {
 }
 
 /**
- * Each session's spend in the readings before `before`. A reading's session is its agent, else
- * its session or pane, so a writer is keyed by its name. A model's counts are cumulative, so
- * its latest reading replaces the earlier ones; the session's stage is its latest reading's.
+ * One token.split reading that names a model, read once from the events (#2765): its time, the
+ * session it belongs to, its stage, its model and its counts.
  */
-export function spendBefore(
+export interface Reading {
+  at: number;
+  key: string;
+  stage: Stage;
+  model: string;
+  counts: Counts;
+}
+
+/**
+ * Every token.split reading that names a model, in ledger order: the one scan of the events that
+ * spend is answered from. A reading's session is its agent, else its session or pane, so a
+ * writer is keyed by its name.
+ */
+export function readingsOf(
   events: LedgerEvent[],
-  before: number,
   stageOf: (event: LedgerEvent) => Stage,
+): Reading[] {
+  const readings: Reading[] = [];
+  for (const event of events) {
+    const model = event.model;
+    if (event.kind !== "token.split" || model === undefined) {
+      continue;
+    }
+    readings.push({
+      at: time(event),
+      key: event.agent ?? tokenSession(event),
+      stage: stageOf(event),
+      model,
+      counts: countsOf(event),
+    });
+  }
+  return readings;
+}
+
+/**
+ * Each session's spend in the readings before `before`. A model's counts are cumulative, so its
+ * latest reading replaces the earlier ones; the session's stage is its latest reading's. A
+ * session's answer depends only on its own readings, so a caller may pass just those.
+ */
+export function spendFromReadings(
+  readings: readonly Reading[],
+  before: number,
 ): Map<string, SessionSpend> {
   const latest = new Map<
     string,
@@ -142,26 +179,26 @@ export function spendBefore(
       byModel: Map<string, { at: number; counts: Counts }>;
     }
   >();
-  for (const event of events) {
-    if (event.kind !== "token.split" || event.model === undefined) {
-      continue;
-    }
-    const at = time(event);
+  for (const reading of readings) {
+    const { at } = reading;
     if (at >= before) {
       continue;
     }
-    const key = event.agent ?? tokenSession(event);
-    const seen = latest.get(key);
-    const session = seen ?? { at, stage: stageOf(event), byModel: new Map() };
+    const seen = latest.get(reading.key);
+    const session = seen ?? {
+      at,
+      stage: reading.stage,
+      byModel: new Map(),
+    };
     if (seen === undefined || at >= seen.at) {
       session.at = at;
-      session.stage = stageOf(event);
+      session.stage = reading.stage;
     }
-    const model = session.byModel.get(event.model);
+    const model = session.byModel.get(reading.model);
     if (model === undefined || at >= model.at) {
-      session.byModel.set(event.model, { at, counts: countsOf(event) });
+      session.byModel.set(reading.model, { at, counts: reading.counts });
     }
-    latest.set(key, session);
+    latest.set(reading.key, session);
   }
   return new Map(
     [...latest].map(([key, v]) => [
@@ -172,4 +209,16 @@ export function spendBefore(
       },
     ]),
   );
+}
+
+/**
+ * Each session's spend in the readings before `before`. A reading's session is its agent, else
+ * its session or pane, so a writer is keyed by its name.
+ */
+export function spendBefore(
+  events: LedgerEvent[],
+  before: number,
+  stageOf: (event: LedgerEvent) => Stage,
+): Map<string, SessionSpend> {
+  return spendFromReadings(readingsOf(events, stageOf), before);
 }
