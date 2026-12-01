@@ -43,7 +43,7 @@ beforeEach(() => {
 
 describe("HarnessCli.close ends a pane through endOnHc", () => {
   it("calls endOnHc with its terminals, its registry and the pane's name, not session close", async () => {
-    vi.mocked(endOnHc).mockResolvedValue(undefined);
+    vi.mocked(endOnHc).mockResolvedValue("ended");
 
     await new HarnessCli(runner, "/repo", ends).close(PANE);
 
@@ -57,7 +57,7 @@ describe("HarnessCli.close ends a pane through endOnHc", () => {
   });
 
   it("writes no ledger event: close runs no harness, gh or session command", async () => {
-    vi.mocked(endOnHc).mockResolvedValue(undefined);
+    vi.mocked(endOnHc).mockResolvedValue("ended");
 
     await new HarnessCli(runner, "/repo", ends).close(PANE);
 
@@ -67,7 +67,7 @@ describe("HarnessCli.close ends a pane through endOnHc", () => {
   it("writes the line endOnHc reports for a pane it leaves alone to the caller's stderr", async () => {
     vi.mocked(endOnHc).mockImplementation(async (_t, _r, _n, write) => {
       write("left alone\n");
-      return undefined;
+      return "left";
     });
 
     await new HarnessCli(runner, "/repo", ends).close(PANE);
@@ -76,7 +76,7 @@ describe("HarnessCli.close ends a pane through endOnHc", () => {
   });
 
   it("settles the pane closed once endOnHc has ended it, through the registry and the clock", async () => {
-    vi.mocked(endOnHc).mockResolvedValue(undefined);
+    vi.mocked(endOnHc).mockResolvedValue("ended");
 
     await new HarnessCli(runner, "/repo", ends).close(PANE);
 
@@ -85,6 +85,14 @@ describe("HarnessCli.close ends a pane through endOnHc", () => {
       ends.clock,
       PANE,
     );
+  });
+
+  it("does not settle a pane closed when endOnHc left it alone, since another session's pane is still live", async () => {
+    vi.mocked(endOnHc).mockResolvedValue("left");
+
+    await new HarnessCli(runner, "/repo", ends).close(PANE);
+
+    expect(settleEnded).not.toHaveBeenCalled();
   });
 
   it("does not settle the pane closed when endOnHc refuses to end it", async () => {

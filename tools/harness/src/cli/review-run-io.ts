@@ -83,7 +83,7 @@ export async function sessionReviewPorts(
       const ended = await endOnHc(terminals, registry, name, (text) =>
         deps.stderr(text),
       );
-      if (ended !== undefined) {
+      if (typeof ended === "object") {
         throw new JudgeError(
           `${ended.error}. Fix that, then rerun \`harness review run\`.`,
         );

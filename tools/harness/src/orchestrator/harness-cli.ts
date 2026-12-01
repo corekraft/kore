@@ -83,8 +83,11 @@ export class HarnessCli implements Harness {
       name,
       this.ends.stderr,
     );
-    if (ended !== undefined) {
+    if (typeof ended === "object") {
       throw new HarnessCliError(`${ended.error}. Fix that, then rerun.`);
+    }
+    if (ended === "left") {
+      return;
     }
     await settleEnded(this.ends.registry, this.ends.clock, name);
   }

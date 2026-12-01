@@ -57,7 +57,7 @@ describe("endOnHc ends a session's terminal, started as a child of this terminal
     const kill = vi.spyOn(terminals, "kill");
     const remove = vi.spyOn(terminals, "remove");
 
-    expect(await end()).toBeUndefined();
+    expect(await end()).toBe("ended");
 
     expect(registry.read).toHaveBeenCalledWith(NAME);
     expect(kill).toHaveBeenCalledExactlyOnceWith(id);
@@ -75,7 +75,7 @@ describe("endOnHc ends a session's terminal, started as a child of this terminal
     registry.read.mockResolvedValue({ name: NAME, terminal: id });
     const kill = vi.spyOn(terminals, "kill");
 
-    expect(await end()).toBeUndefined();
+    expect(await end()).toBe("ended");
 
     expect(kill).not.toHaveBeenCalled();
     expect(await terminals.get(id)).toHaveProperty("error.kind", "not-found");
@@ -86,7 +86,7 @@ describe("endOnHc ends a session's terminal, started as a child of this terminal
     const kill = vi.spyOn(terminals, "kill");
     const remove = vi.spyOn(terminals, "remove");
 
-    expect(await end()).toBeUndefined();
+    expect(await end()).toBe("ended");
 
     expect(kill).not.toHaveBeenCalled();
     expect(remove).not.toHaveBeenCalled();
@@ -96,7 +96,7 @@ describe("endOnHc ends a session's terminal, started as a child of this terminal
     registry.read.mockResolvedValue({ name: NAME });
     const remove = vi.spyOn(terminals, "remove");
 
-    expect(await end()).toBeUndefined();
+    expect(await end()).toBe("ended");
 
     expect(remove).not.toHaveBeenCalled();
   });
@@ -105,7 +105,7 @@ describe("endOnHc ends a session's terminal, started as a child of this terminal
     registry.read.mockResolvedValue({ name: NAME, terminal: "t9" });
     const kill = vi.spyOn(terminals, "kill");
 
-    expect(await end()).toBeUndefined();
+    expect(await end()).toBe("ended");
 
     expect(kill).not.toHaveBeenCalled();
   });
@@ -120,7 +120,7 @@ describe("endOnHc ends a session's terminal, started as a child of this terminal
       terminalError("not-found", `no terminal ${id}`),
     );
 
-    expect(await end()).toBeUndefined();
+    expect(await end()).toBe("ended");
   });
 });
 
@@ -161,7 +161,7 @@ describe("endOnHc leaves a terminal alone unless this terminal spawned it", () =
     const kill = vi.spyOn(terminals, "kill");
     const remove = vi.spyOn(terminals, "remove");
 
-    expect(await end()).toBeUndefined();
+    expect(await end()).toBe("left");
 
     expect(kill).not.toHaveBeenCalled();
     expect(remove).not.toHaveBeenCalled();
@@ -176,7 +176,7 @@ describe("endOnHc leaves a terminal alone unless this terminal spawned it", () =
     registry.read.mockResolvedValue({ name: NAME, terminal: top });
     const remove = vi.spyOn(terminals, "remove");
 
-    expect(await end()).toBeUndefined();
+    expect(await end()).toBe("left");
 
     expect(remove).not.toHaveBeenCalled();
     expect(await terminals.get(top)).toHaveProperty("state", "live");
@@ -193,7 +193,7 @@ describe("endOnHc leaves a terminal alone unless this terminal spawned it", () =
     const kill = vi.spyOn(outside, "kill");
     const remove = vi.spyOn(outside, "remove");
 
-    expect(await end()).toBeUndefined();
+    expect(await end()).toBe("left");
 
     expect(kill).not.toHaveBeenCalled();
     expect(remove).not.toHaveBeenCalled();
@@ -206,7 +206,7 @@ describe("endOnHc leaves a terminal alone unless this terminal spawned it", () =
   it("a terminal hc no longer has stays done, with no stderr line", async () => {
     registry.read.mockResolvedValue({ name: NAME, terminal: "t9" });
 
-    expect(await end()).toBeUndefined();
+    expect(await end()).toBe("ended");
 
     expect(stderr).not.toHaveBeenCalled();
   });
