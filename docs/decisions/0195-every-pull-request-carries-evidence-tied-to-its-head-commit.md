@@ -33,7 +33,7 @@ readiness, and a self-report is not proof.
   run with the flag on, as rendered output or an integration test, never a
   cluster; a live proof its recorded outcome on kore-vps; a decision its
   brief. A docs-only change states its diagram skip unless it changes a
-  structure or a flow; CI `check` runs its `kb-check --strict` (refined
+  structure or a flow; full.yml static-checks runs its `kb-check --strict`, dispatched once per landing by harness queue merge (refined
   2026-11-30, below). This does not lift AGENTS.md's
   rule that a cluster-facing no-behaviour-change needs a live run before
   merge; that run goes to kore-vps.
@@ -81,8 +81,8 @@ A docs-only change no longer needs a local `kb-check` run in its Run part.
 Each writer ran `kb-check --strict` by hand before `pr open`, taking about
 one CPU for three minutes each, and that was the heaviest load on
 kore-agents with two lanes running; writers queued behind one another's
-runs. CI `check` already runs `mise run kb-check -- --strict` on every head,
-and `check` is required before merge, so the local run checked nothing the
-merge gate does not. `pr evidence` still needs a `--run`, and the judge reads
+runs. full.yml static-checks runs `mise run kb-check -- --strict`, dispatched
+once per landing by harness queue merge, which lands only on a green full run,
+so the local run checked nothing the merge gate does not. `pr evidence` still needs a `--run`, and the judge reads
 `check` for the kb-check result. The cost is later feedback: a writer learns
 of a kb-check finding after the push.

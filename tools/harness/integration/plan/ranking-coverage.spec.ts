@@ -1,4 +1,4 @@
-// The per-PR ranking check (#2613) over a charter tree read through the real loader: a charter PR that adds a capability serving one ranked product fails until the ranking file carries its entry, and the failure names the charter line and the entry to add. kb-check runs this check, so CI check fails the PR before merge (integration tests run real domains together, ADR 0098).
+// The per-PR ranking check (#2613) over a charter tree read through the real loader: a charter PR that adds a capability serving one ranked product fails until the ranking file carries its entry, and the failure names the charter line and the entry to add. kb-check runs this check in full.yml static-checks, dispatched once per landing by harness queue merge, so the PR fails before it lands (integration tests run real domains together, ADR 0098).
 // Docs: infra/plans/18-product-lanes.md (Step 6), ADR 0190
 
 import { describe, expect, it } from "vitest";
