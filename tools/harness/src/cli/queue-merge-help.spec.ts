@@ -15,6 +15,14 @@ describe("the queue merge help record", () => {
     expect(queueMergeHelp.effects.detail).not.toContain("gh pr merge");
   });
 
+  it("says the full suites run on the head before the land, by a dispatch of full.yml's full job, and that a land waits for it", () => {
+    expect(queueMergeHelp.purpose).toContain("full.yml");
+    expect(queueMergeHelp.purpose).not.toContain("check.yml");
+    expect(queueMergeHelp.purpose).toContain("full job");
+    expect(queueMergeHelp.effects.detail).toContain("gh workflow run");
+    expect(queueMergeHelp.effects.detail).toContain("waits for it");
+  });
+
   it("names the coordinator as the one who runs it, from the main checkout, and no judge pane", () => {
     expect(queueMergeHelp.when).toContain("The coordinator runs it");
     expect(queueMergeHelp.when).toContain("from the main checkout");

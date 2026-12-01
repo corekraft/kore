@@ -48,7 +48,7 @@ feature work until it is gone.
 - **The cluster suites are renamed live tests,** which frees the word
   "integration" for the tier above.
 - **Gates.** The commit hook runs the unit tests related to the staged files.
-  CI `check` runs the full unit suite. Integration tests never gate a commit.
+  CI `full` (full.yml) runs the full unit suite, once per landing. Integration tests never gate a commit.
   They gate a merge only for a change to `.claude/hooks` or
   `tools/kore/.husky`, because every checkout runs those from the working
   tree. They run nightly while domains convert and after every merge once all

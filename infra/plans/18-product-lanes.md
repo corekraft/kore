@@ -759,7 +759,7 @@ from main by its script, never rebased by hand, and lands through
 - [ ] The flow limits are enforced, and landing goes through a merge queue. Flow
       limits reported by `lanes-ready` in audit merged (#2492, #2228); the merge queue
       planner merged (#2540, #2229); `queue merge` lands approved pull requests one at a time through `judge merge` (#2550, #2230). The limits are still reported in audit; enforcing them is a guardrail mode change that needs the owner (see Graph and running decisions), so the box stays open.
-- [ ] The CI `check` runs fast on each pull request (typecheck, lint, related tests) and the full suites and coverage once per landing, dispatched by `queue merge` for the head commit (owner, 2026-11-28, PR #2237; #2238).
+- [ ] The CI `check` runs fast on each pull request (typecheck, lint, related tests), and `full.yml` runs the full suites and coverage once per landing, dispatched by `queue merge` for the head commit (owner, 2026-11-28, PR #2237; #2238).
 - [ ] Live proofs move to kore-vps, rehearsed locally first, top cross-domain products first,
       two or three flags per bring-up. The off-render comparison and rehearsal
       record merged (#2350, #2209); the `proof rehearse` command merged (#2480, #2210). `proof rehearse` renders without a
@@ -864,12 +864,11 @@ that needs no kore-vps run. The owner's only touch is the last item.
 - "Outcome" keeps its glossary meaning, the observed result that closes an
   idea. A ranked end-to-end result is a cross-domain product, never an
   outcome (owner, 2026-11-28, from the graph grilling).
-- The CI `check` stays a required check: it is the one gate that runs the
-  full suites and coverage on the head commit independently of the author,
-  which the two-way-door test needs. It runs less often instead: a fast
-  required check (typecheck and related tests) on each pull request, and the
-  full suites and coverage once per landing in the merge queue (owner,
-  2026-11-28, from the graph grilling).
+- The CI `check` stays a required check and runs less instead: a fast set
+  (typecheck and related tests) on each pull request. The full suites and
+  coverage run in `full.yml`, once per landing in the merge queue, which keeps
+  the gate on the head commit independent of the author, as the two-way-door
+  test needs (owner, 2026-11-28, from the graph grilling).
 - The end of the chain is focused: proof slots and activation go to the top
   one or two cross-domain products first.
 - Live proofs run on kore-vps.
@@ -952,7 +951,7 @@ grounding, is the graph grilling record.
   item in the owner-items inbox, the owner ranks the five cross-domain products
   and capabilities, capabilities inherit their product's value unless
   overridden, and a harness command writes the file only from the owner's
-  untagged reply. It never defaults on silence. The first ranking file was written from the owner's decision relayed on #2226 rather than an untagged reply on #1923 (#2601); see Step 6. A capability that serves exactly one ranked product is pre-filled with that product's rank, so a new charter capability of that kind needs its entry in `docs/domains/ranking.yaml` in the same PR: `kb-check --strict`, which CI `check` runs, fails the charter PR without it (#2613). An owner's override sets a different value on that entry, and the check never fails an override; the release gate's spec still reads each such entry as its product's rank.
+  untagged reply. It never defaults on silence. The first ranking file was written from the owner's decision relayed on #2226 rather than an untagged reply on #1923 (#2601); see Step 6. A capability that serves exactly one ranked product is pre-filled with that product's rank, so a new charter capability of that kind needs its entry in `docs/domains/ranking.yaml` in the same PR: `kb-check --strict`, which full.yml static-checks runs, dispatched once per landing by harness queue merge, fails the charter PR without it (#2613). An owner's override sets a different value on that entry, and the check never fails an override; the release gate's spec still reads each such entry as its product's rank.
 - **Computed priority** is the sum of value × time-criticality over every
   ranked cross-domain product or capability an item transitively unblocks,
   divided by its own size, which is 1 for every ticket. `lanes-ready` sorts by

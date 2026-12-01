@@ -267,7 +267,7 @@ describe("missingPartsOf requires no local kb-check Run of a docs profile, and a
     proof: "none",
   } as const;
 
-  it("requires nothing of a docs profile whose --run names no kb-check, as CI check runs kb-check --strict on the head", () => {
+  it("requires nothing of a docs profile whose --run names no kb-check, as full.yml runs kb-check --strict, dispatched once per landing by harness queue merge", () => {
     expect(
       missingPartsOf(docs, {
         diagram: false,

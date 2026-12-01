@@ -191,7 +191,7 @@ export async function precheck(
   const gathered = await gatherChecks(
     context.deps.runner,
     root,
-    repo,
+    { repo, pr },
     view,
     reviewers,
   );

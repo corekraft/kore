@@ -27,7 +27,7 @@ export const PROOF_SKIP =
   "Skipped: no `--test` was given, so harness pr evidence ran no test at the merge base (ADR 0195).";
 /** The stated Proof line of a docs-only change, which asserts no behaviour that a test could prove (ADR 0195, #2405). */
 export const NO_PROOF_SKIP =
-  "Skipped: a docs-only change asserts no behaviour, so no test proves it, and CI check runs kb-check --strict on its head (ADR 0195).";
+  "Skipped: a docs-only change asserts no behaviour, so no test proves it, and full.yml runs kb-check --strict, dispatched once per landing by harness queue merge (ADR 0195).";
 
 const VERDICT_PHRASE: Record<ProofVerdict, string> = {
   "no-match": " and matched no test, so it does not prove the change.",

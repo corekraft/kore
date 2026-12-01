@@ -40,6 +40,8 @@ vi.mock("./send-back.js");
 
 it("the judge barrel exposes exactly the names its callers import", () => {
   expect(Object.keys(judge).sort()).toEqual([
+    "FULL_JOB",
+    "FULL_WORKFLOW",
     "JudgeError",
     "KORE_CLI",
     "MAX_REVIEW_RUNS",
@@ -72,6 +74,8 @@ it("the judge barrel exposes exactly the names its callers import", () => {
 });
 
 it("each export is the unit's own export, not a copy or a wrapper", () => {
+  expect(judge.FULL_JOB).toBe(checks.FULL_JOB);
+  expect(judge.FULL_WORKFLOW).toBe(checks.FULL_WORKFLOW);
   expect(judge.authorCheck).toBe(authorCheckUnit.authorCheck);
   expect(judge.applyChecklist).toBe(checklist.applyChecklist);
   expect(judge.modesFrom).toBe(checklist.modesFrom);
