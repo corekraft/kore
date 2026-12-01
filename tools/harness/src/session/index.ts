@@ -109,7 +109,8 @@ const closeCommand: Command = {
 
 const pruneCommand: Command = {
   summary:
-    "list each git worktree with the verdict a prune would give it, would remove or kept with its reason; removes nothing (read-only)",
+    "list each git worktree with the verdict a prune would give it, would remove or kept with its reason; --apply removes each merged clean agent worktree and deletes its branch, recording each first",
+  options: { apply: "boolean" },
   help: pruneHelp,
   run: prune,
 };
