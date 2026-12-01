@@ -48,8 +48,17 @@ describe("routeSession sends a record to its hc terminals, and refuses one with 
 
     expect(routeSession(HERDR_RECORD, hc)).toStrictEqual({
       error:
-        "Session image-trust-writer has no terminal id, so it is not on hc and nothing can be sent to or read from it.",
+        "Session image-trust-writer has no terminal id, so it is not on hc and nothing can be sent to or read from it. Run `harness session close --force-record image-trust-writer` to remove its record.",
     });
+  });
+
+  it("names the force-record close as the remedy for a non-hc record, and never says it is free to spawn again", () => {
+    const routed = routeSession(HERDR_RECORD, new FakeTerminals());
+
+    expect(JSON.stringify(routed)).toContain(
+      "harness session close --force-record image-trust-writer",
+    );
+    expect(JSON.stringify(routed)).not.toContain("free to spawn again");
   });
 
   it("says an hc record with no terminal id is free to spawn again, and names no close command", () => {

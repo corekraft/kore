@@ -1,5 +1,5 @@
 // Routes a session tool to its record's hc terminal. A record with no terminal id never reached hc (or was written
-// before the flip), so it is refused with what it means for its name, never sent anywhere else.
+// before the flip), so it is refused with what is wrong and how to clear it, never sent anywhere else.
 import {
   ProcessLineStream,
   type CliDeps,
@@ -26,7 +26,7 @@ export function routeSession(record: SessionRecord, hc: Terminals): Routed {
           error: `Session ${record.name} never started a terminal, so it is blocked, not live: it was lost before its start was recorded. Its name frees itself once its record is ${STUCK_START_AGE_MS / 60_000} minutes old and no live hc terminal is labelled kore-session=${record.name}.`,
         }
       : {
-          error: `Session ${record.name} has no terminal id, so it is not on hc and nothing can be sent to or read from it.${record.backend === "hc" ? " On hc its name is free to spawn again." : ""}`,
+          error: `Session ${record.name} has no terminal id, so it is not on hc and nothing can be sent to or read from it.${record.backend === "hc" ? " On hc its name is free to spawn again." : ` Run \`harness session close --force-record ${record.name}\` to remove its record.`}`,
         };
   }
   return { terminals: hc };
