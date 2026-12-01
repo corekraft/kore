@@ -94,6 +94,10 @@ repository root; `mise run kb-check` keeps this list complete.
   proposed: one factory lane per product built from capabilities, two-way doors merging without the owner, evidence on every pull request, live proofs on kore-vps, a decision
   pipeline to the owner, dependency-shaped tickets, per-domain documents, and
   the draft product map. Read before changing how lanes plan or split work.
+- [`infra/plans/19-capability-tiers.md`](../infra/plans/19-capability-tiers.md) —
+  active: work the open backlog in five tiers ranked from
+  `docs/domains/ranking.yaml`, labelled `tier:0` to `tier:4`, with every other
+  ticket paused and plan 18's lanes on hold. Read before picking the next ticket.
 
 ## Decisions
 

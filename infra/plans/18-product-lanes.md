@@ -991,6 +991,10 @@ grounding, is the graph grilling record.
 
 ## Next
 
+**On hold (2026-12-01).** The owner put the lanes on hold for
+[plan 19](19-capability-tiers.md), which works the backlog by capability tier;
+every ticket outside a tier is paused. Resume once plan 19 is done.
+
 **Accepted (2026-11-28).** The owner merged #2130 and accepted ADRs 0190 to 0195. Each topic was grilled into a spec with tickets for the plan 18 lanes on
 kore-agents: measure (Steps 1 and 7, #2156), graph (Steps 3 and 6, #2154),
 domains (Steps 4 and 5, #2157) and decide (Step 2).
