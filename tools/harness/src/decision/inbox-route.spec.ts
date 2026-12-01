@@ -34,6 +34,7 @@ const BODY = "the brief body";
 const CURRENT = "c".repeat(64);
 const STALE = "d".repeat(64);
 const SESSION = "decide-2300";
+const NONE = { kind: "none" };
 
 function brief(overrides: Partial<DecisionBrief> = {}): BriefResult {
   return {
@@ -139,6 +140,7 @@ describe("inboxItemOf lists a routed decision with what the owner needs", () => 
       title: TITLE,
       opened: OPENED,
       unblocks: 3,
+      counter: NONE,
     });
   });
 
@@ -151,6 +153,7 @@ describe("inboxItemOf lists a routed decision with what the owner needs", () => 
       title: TITLE,
       opened: OPENED,
       defaultDate: "2026-12-14",
+      counter: NONE,
     });
   });
 
@@ -164,6 +167,7 @@ describe("inboxItemOf lists a routed decision with what the owner needs", () => 
       title: TITLE,
       opened: OPENED,
       unblocks: 2,
+      counter: NONE,
     });
   });
 
@@ -195,6 +199,7 @@ describe("inboxItemOf shows a held or paused decision as waiting on the owner", 
       title: TITLE,
       opened: OPENED,
       unblocks: 4,
+      counter: NONE,
     });
   });
 
@@ -215,6 +220,7 @@ describe("inboxItemOf shows a held or paused decision as waiting on the owner", 
       title: TITLE,
       opened: OPENED,
       unblocks: 1,
+      counter: NONE,
     });
   });
 });
@@ -233,7 +239,11 @@ describe("inboxItemOf routes on what the default rule would count", () => {
 
     inboxItemOf(
       decision({
-        comments: ["verdict-current", "verdict-stale", "a plain comment"],
+        comments: [
+          { body: "verdict-current", at: "", url: "" },
+          { body: "verdict-stale", at: "", url: "" },
+          { body: "a plain comment", at: "", url: "" },
+        ],
       }),
       true,
     );

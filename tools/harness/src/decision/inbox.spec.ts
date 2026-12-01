@@ -85,6 +85,7 @@ function arrangeRouting(): void {
     title: decision.title,
     opened: decision.opened,
     unblocks: decision.unblocks,
+    counter: { kind: "none" },
   }));
   vi.mocked(digestWindowStart).mockReset();
   vi.mocked(digestWindowStart).mockReturnValue(SINCE);
@@ -166,6 +167,14 @@ describe("runDecisionInbox routes the open decisions it reads", () => {
     expect(inboxItemOf).toHaveBeenCalledWith(expect.anything(), false);
   });
 
+  it("passes the counter flag to the renderer as the caller set it, so the counter line shows only when it is on", async () => {
+    await runDecisionInbox(runner, input({ counterOn: true }));
+
+    expect(renderInbox).toHaveBeenCalledWith(
+      expect.objectContaining({ counterOn: true }),
+    );
+  });
+
   it("renders the items that routing gives, and leaves out a question the advisor decides", async () => {
     vi.mocked(inboxItemOf).mockImplementation((decision) =>
       decision.issue === 2300
@@ -176,6 +185,7 @@ describe("runDecisionInbox routes the open decisions it reads", () => {
             title: decision.title,
             opened: decision.opened,
             unblocks: decision.unblocks,
+            counter: { kind: "none" },
           },
     );
 
@@ -190,8 +200,10 @@ describe("runDecisionInbox routes the open decisions it reads", () => {
           title: "Title of #2301",
           opened: "2026-11-21",
           unblocks: 1,
+          counter: { kind: "none" },
         },
       ],
+      counterOn: false,
     });
   });
 });

@@ -210,10 +210,20 @@ function inboxOf(fixtures: readonly Fixture[]): {
           `#${fixture.issue} routes two-way with no dated default`,
         );
       }
-      items.push({ route: "two-way", ...base, defaultDate: onSilence.date });
+      items.push({
+        route: "two-way",
+        ...base,
+        defaultDate: onSilence.date,
+        counter: { kind: "none" },
+      });
     } else if (routed.route === "one-way") {
       const unblocks = unblockOf(fixture.issue, edges).dependents.size;
-      items.push({ route: "one-way", ...base, unblocks });
+      items.push({
+        route: "one-way",
+        ...base,
+        unblocks,
+        counter: { kind: "none" },
+      });
     }
   }
   return { items, outcomes };
@@ -237,7 +247,9 @@ describe("decision inbox across the parser, the two-way check, the unblock count
   it("renders the fixture decisions in inbox order with the expected counts, leaving out the advisor's question and the closed decision", () => {
     const { items } = inboxOf(FIXTURES);
 
-    expect(renderInbox({ today: TODAY, items })).toBe(EXPECTED_INBOX);
+    expect(renderInbox({ today: TODAY, items, counterOn: false })).toBe(
+      EXPECTED_INBOX,
+    );
   });
 
   it("routes each fixture by the parser and the check, and counts only open, non-shared-file dependents", () => {

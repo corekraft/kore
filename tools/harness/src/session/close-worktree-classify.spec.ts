@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Links, RunResult } from "../runtime/index.js";
 import { FakeTerminals, type Terminals } from "../terminal/index.js";
-import { fakeRunner, ok } from "./close-support.js";
+import { fakeRunner, ok } from "./fake-runner-support.js";
 import { classifyWorktrees } from "./close-worktree.js";
 import type { WorktreeEntry } from "./worktree-list.js";
 
