@@ -1,6 +1,8 @@
 import type { CliDeps } from "../runtime/index.js";
 import { mainRoot } from "../runtime/index.js";
+import { terminalsFor } from "./backend.js";
 import { SessionRegistry } from "./registry.js";
+import { isSessionClosed } from "./session-closed.js";
 import { place, type Worktree } from "./worktree.js";
 
 /** What a session reserves before it starts: the registry that holds its record, the directory it runs in, and the main checkout. */
@@ -9,6 +11,27 @@ export interface Reserved {
   cwd: string;
   main: string;
   worktree?: Worktree;
+}
+
+/**
+ * A record whose hc terminal has finished or is gone is closed, so its name is free: it is written back with closedAt
+ * now, which the registry's own check reads. A live terminal, or any other lookup error, leaves the record as it is.
+ */
+async function settleClosedTerminal(
+  deps: CliDeps,
+  registry: SessionRegistry,
+  name: string,
+): Promise<void> {
+  const record = await registry.read(name);
+  if (record === undefined || record.closedAt !== undefined) {
+    return;
+  }
+  if (await isSessionClosed(record, terminalsFor(deps))) {
+    await registry.write({
+      ...record,
+      closedAt: deps.clock.now().toISOString(),
+    });
+  }
 }
 
 /**
@@ -21,6 +44,7 @@ export async function reserve(
   name: string,
 ): Promise<Reserved | { error: string }> {
   const registry = await SessionRegistry.open(deps);
+  await settleClosedTerminal(deps, registry, name);
   const taken = await registry.unavailable(name);
   if (taken !== undefined) {
     return { error: taken };
