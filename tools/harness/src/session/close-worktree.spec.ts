@@ -7,7 +7,7 @@ import {
   type Stop,
 } from "./close-worktree-check.js";
 import { describeFailure } from "./describe-failure.js";
-import { failed, fakeRunner, ok } from "./close-support.js";
+import { failed, fakeRunner, ok } from "./fake-runner-support.js";
 
 vi.mock("./describe-failure.js", () => ({
   describeFailure: vi.fn(() => "git said no"),

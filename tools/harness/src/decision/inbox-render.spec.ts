@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { renderInbox, type InboxItem } from "./inbox-render.js";
+import { renderInbox, type Counter, type InboxItem } from "./inbox-render.js";
 
 const TODAY = "2026-11-29";
+const NONE: Counter = { kind: "none" };
 
 const ONE_WAY_THREE_OLD: InboxItem = {
   route: "one-way",
@@ -9,6 +10,7 @@ const ONE_WAY_THREE_OLD: InboxItem = {
   title: "Pick the store",
   opened: "2026-11-20",
   unblocks: 3,
+  counter: NONE,
 };
 
 const ONE_WAY_THREE_NEW: InboxItem = {
@@ -17,6 +19,7 @@ const ONE_WAY_THREE_NEW: InboxItem = {
   title: "Name the lane",
   opened: "2026-11-22",
   unblocks: 3,
+  counter: NONE,
 };
 
 const ONE_WAY_ONE: InboxItem = {
@@ -25,6 +28,7 @@ const ONE_WAY_ONE: InboxItem = {
   title: "Retire the flag",
   opened: "2026-11-10",
   unblocks: 1,
+  counter: NONE,
 };
 
 const TWO_WAY_LATER: InboxItem = {
@@ -33,6 +37,7 @@ const TWO_WAY_LATER: InboxItem = {
   title: "Choose the default",
   opened: "2026-11-25",
   defaultDate: "2026-12-05",
+  counter: NONE,
 };
 
 const TWO_WAY_SOONER: InboxItem = {
@@ -41,6 +46,7 @@ const TWO_WAY_SOONER: InboxItem = {
   title: "Tune the window",
   opened: "2026-11-24",
   defaultDate: "2026-12-02",
+  counter: NONE,
 };
 
 const INCOMPLETE: InboxItem = {
@@ -59,7 +65,7 @@ const INCOMPLETE: InboxItem = {
 
 describe("renderInbox: the empty state", () => {
   it("says in one line that no decision waits on the owner", () => {
-    expect(renderInbox({ today: TODAY, items: [] })).toBe(
+    expect(renderInbox({ today: TODAY, items: [], counterOn: false })).toBe(
       "Decision inbox: no decision waits on the owner.",
     );
   });
@@ -71,6 +77,7 @@ describe("renderInbox: one-way ordering", () => {
       renderInbox({
         today: TODAY,
         items: [ONE_WAY_ONE, ONE_WAY_THREE_NEW],
+        counterOn: false,
       }),
     ).toBe(
       [
@@ -87,6 +94,7 @@ describe("renderInbox: one-way ordering", () => {
       renderInbox({
         today: TODAY,
         items: [ONE_WAY_THREE_NEW, ONE_WAY_THREE_OLD],
+        counterOn: false,
       }),
     ).toBe(
       [
@@ -105,6 +113,7 @@ describe("renderInbox: two-way ordering and default dates", () => {
       renderInbox({
         today: TODAY,
         items: [TWO_WAY_LATER, TWO_WAY_SOONER],
+        counterOn: false,
       }),
     ).toBe(
       [
@@ -120,6 +129,7 @@ describe("renderInbox: two-way ordering and default dates", () => {
     const text = renderInbox({
       today: TODAY,
       items: [TWO_WAY_SOONER, ONE_WAY_ONE],
+      counterOn: false,
     });
     expect(text.indexOf("#2252")).toBeLessThan(text.indexOf("#2261"));
     expect(text.indexOf("One-way, by unblock count:")).toBeLessThan(
@@ -130,7 +140,9 @@ describe("renderInbox: two-way ordering and default dates", () => {
 
 describe("renderInbox: an incomplete brief is listed, never dropped", () => {
   it("lists an incomplete brief under its own heading with each missing field and its reason", () => {
-    expect(renderInbox({ today: TODAY, items: [INCOMPLETE] })).toBe(
+    expect(
+      renderInbox({ today: TODAY, items: [INCOMPLETE], counterOn: false }),
+    ).toBe(
       [
         "Decision inbox as of 2026-11-29: one-way 0, two-way 0, incomplete 1",
         "Incomplete briefs, listed so they can be fixed:",
@@ -144,6 +156,7 @@ describe("renderInbox: an incomplete brief is listed, never dropped", () => {
     const text = renderInbox({
       today: TODAY,
       items: [INCOMPLETE, ONE_WAY_ONE, TWO_WAY_SOONER],
+      counterOn: false,
     });
     expect(text.indexOf("#2252")).toBeLessThan(text.indexOf("#2270"));
     expect(text.indexOf("#2261")).toBeLessThan(text.indexOf("#2270"));
@@ -156,6 +169,7 @@ describe("renderInbox: age counts from the day given, not the clock", () => {
       renderInbox({
         today: "2026-12-01",
         items: [ONE_WAY_THREE_OLD],
+        counterOn: false,
       }),
     ).toBe(
       [
@@ -171,6 +185,7 @@ describe("renderInbox: age counts from the day given, not the clock", () => {
       renderInbox({
         today: "2026-11-21",
         items: [ONE_WAY_THREE_OLD],
+        counterOn: false,
       }),
     ).toBe(
       [

@@ -13,6 +13,7 @@ import { ownerLogin } from "./poll-helpers.js";
 // The flag module stays real for its error class.
 
 vi.mock("../decision/index.js", () => ({
+  decisionInboxCounterOn: vi.fn(),
   decisionInboxRecheckOn: vi.fn(),
   decisionTwoWayCheckOn: vi.fn(),
   heldLines: vi.fn(),
