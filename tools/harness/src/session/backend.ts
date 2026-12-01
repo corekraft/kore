@@ -19,7 +19,7 @@ export type Routed = { terminals: Terminals } | { error: string };
  * Where a session tool sends work for a record: its hc terminals. A record with no terminal id is refused, and a
  * record whose start was lost before its terminal was recorded is refused. With stuckStartFrees (the
  * session-stuck-start-frees flag) on, the refusal names when its name frees itself (#2848); with it off, the refusal
- * gives the record's state and names no command.
+ * is main's, naming the session close that clears the record.
  */
 export function routeSession(
   record: SessionRecord,
@@ -31,11 +31,11 @@ export function routeSession(
       return {
         error: stuckStartFrees
           ? `Session ${record.name} never started a terminal, so it is blocked, not live: it was lost before its start was recorded. Check hc ls --label kore-session=${record.name}, and kill or remove any leftover terminal it lists (hc kill <t>, hc rm <t>). Its name frees once its record is ${STUCK_START_AGE_MS / 60_000} minutes old and no live hc terminal is labelled kore-session=${record.name}.`
-          : `Session ${record.name} never started a terminal, so it is blocked, not live: it was lost before its start was recorded. Its name frees itself once the session-stuck-start-frees flag is on.`,
+          : `Session ${record.name} never started a terminal, so it is blocked, not live: it was lost before its start was recorded. Run session close ${record.name} to clear it.`,
       };
     }
     return {
-      error: `Session ${record.name} has no terminal id, so it is not on hc and nothing can be sent to or read from it.${stuckStartFrees && record.backend === "hc" ? " On hc its name is free to spawn again." : ""}`,
+      error: `Session ${record.name} has no terminal id, so it is not on hc and nothing can be sent to or read from it.${stuckStartFrees && record.backend === "hc" ? " On hc its name is free to spawn again." : ` Run \`harness session close --force-record ${record.name}\` to remove its record.`}`,
     };
   }
   return { terminals: hc };

@@ -73,6 +73,16 @@ export interface SessionRecords {
 
 const STATE_DIR = ".kore/state/sessions";
 
+/**
+ * The remedy for an open record. A record with a real hc terminal names that terminal's kill and remove, and the next
+ * spawn frees the name once hc no longer finds it; a record with no terminal keeps main's session close (#2676).
+ */
+function remedy(name: string, terminal: string | undefined): string {
+  return terminal === undefined
+    ? `run \`session wait ${name}\` then \`session close ${name}\`, or pick another name.`
+    : `run \`session wait ${name}\`, then \`hc kill ${terminal}\` then \`hc rm ${terminal}\`; the next spawn frees the name, or pick another name.`;
+}
+
 /** The optional fields a record may carry, when present, have the type the harness writes. */
 function optionalFieldsTyped(record: Record<string, unknown>): boolean {
   return (
@@ -247,7 +257,7 @@ export class SessionRegistry {
     const existing = await this.read(name);
     return existing === undefined || existing.closedAt !== undefined
       ? undefined
-      : `A session record for ${name} (terminal ${existing.terminal ?? "none"}) already exists and is not closed; run \`session wait ${name}\`, end its hc terminal with \`hc kill <t>\` then \`hc rm <t>\`, or pick another name.`;
+      : `A session record for ${name} (terminal ${existing.terminal ?? "none"}) already exists and is not closed; ${remedy(name, existing.terminal)}`;
   }
 
   /** Records a new session; refuses to replace one that is not closed, even under a race. */

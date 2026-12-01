@@ -163,6 +163,32 @@ describe("reserve passes session-stuck-start-frees to the closed check (#2848)",
   });
 });
 
+describe("reserve frees a name whose hc terminal is not found, through the real closed check", () => {
+  it("writes the record back with closedAt when hc cannot find its terminal, then places the session", async () => {
+    const actual = await vi.importActual<typeof import("./session-closed.js")>(
+      "./session-closed.js",
+    );
+    vi.mocked(isSessionClosed).mockImplementationOnce(actual.isSessionClosed);
+    const gone = hcRecord("image-trust-reader", "t9");
+    registry.read.mockResolvedValue(gone);
+
+    await expect(reserve(deps, {}, "image-trust-reader")).resolves.toEqual({
+      registry: asRegistry(registry),
+      cwd: "/repo",
+      main: "/main",
+    });
+    expect(registry.write).toHaveBeenCalledExactlyOnceWith({
+      ...gone,
+      closedAt: "2026-01-02T03:04:05.000Z",
+    });
+    expect(place).toHaveBeenCalledExactlyOnceWith(
+      deps,
+      {},
+      "image-trust-reader",
+    );
+  });
+});
+
 describe("reserve frees a name whose hc terminal finished or is gone, and keeps a live one blocked", () => {
   it("writes the old record back with closedAt when its terminal finished, then places the session", async () => {
     const old = hcRecord("image-trust-reader", "t1");
