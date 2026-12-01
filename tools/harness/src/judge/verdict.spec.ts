@@ -65,6 +65,32 @@ describe("assess: a hint that contradicts the pattern fails it", () => {
   });
 });
 
+describe("assess: a dark launch that turns a flag on outside local goes to the owner", () => {
+  it("names each non-local flag and environment, and says the owner activates it", () => {
+    expect(
+      assess(
+        "dark-launched",
+        {
+          flagOnlyInLocal: false,
+          flags: [
+            { flag: "decision-supersedes", environment: "local", value: true },
+            {
+              flag: "decision-research-first",
+              environment: "staging",
+              value: true,
+            },
+          ],
+        },
+        [],
+      ),
+    ).toMatchObject({
+      patternMatches: false,
+      patternMismatch:
+        "dark-launched, but the diff turns on decision-research-first in staging: a flag turned on outside local is an activation: the owner activates it",
+    });
+  });
+});
+
 describe("assess: a contract passes only with its expand step proven", () => {
   it("expand-contract passes a removing diff once its expand step is proven", () => {
     expect(
