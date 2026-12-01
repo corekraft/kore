@@ -56,7 +56,7 @@ async function stopHeld(
 ): Promise<string> {
   const stopped = await admitted.terminals.kill(terminal);
   if ("error" in stopped) {
-    return `${refusal} hc could not stop the pane (${hcMessage(stopped)}); close it with hc kill ${terminal}, then hc rm ${terminal}; the next spawn frees the name, or pick another name.`;
+    return `${refusal} hc could not stop the pane (${hcMessage(stopped)}); if your terminal spawned it, close it with hc kill ${terminal}, then hc rm ${terminal}, and the next spawn frees the name; otherwise pick another name.`;
   }
   const at = deps.clock.now().toISOString();
   await admitted.reserved.registry.write({

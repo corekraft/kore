@@ -30,7 +30,7 @@ async function openWith(deps: FakeDeps): Promise<SessionRegistry> {
 }
 
 describe("SessionRegistry.unavailable names the remedy for an open hc record", () => {
-  it("names the record's real hc terminal to kill then remove, and says the next spawn frees the name", async () => {
+  it("names the record's real hc terminal to kill then remove only when your terminal spawned it, else another name", async () => {
     const deps = fakeDeps();
     deps.fs.exists.mockResolvedValue(true);
     deps.fs.readFile.mockResolvedValue(JSON.stringify(HC_OPEN));
@@ -38,7 +38,7 @@ describe("SessionRegistry.unavailable names the remedy for an open hc record", (
     const registry = await openWith(deps);
 
     await expect(registry.unavailable("image-trust-writer")).resolves.toBe(
-      "A session record for image-trust-writer (terminal t7) already exists and is not closed; run `session wait image-trust-writer`, then `hc kill t7` then `hc rm t7`; the next spawn frees the name, or pick another name.",
+      "A session record for image-trust-writer (terminal t7) already exists and is not closed; if your terminal spawned it, run `session wait image-trust-writer`, then `hc kill t7` then `hc rm t7`, and the next spawn frees the name; otherwise pick another name.",
     );
   });
 });

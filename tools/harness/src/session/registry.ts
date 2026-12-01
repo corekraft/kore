@@ -74,13 +74,15 @@ export interface SessionRecords {
 const STATE_DIR = ".kore/state/sessions";
 
 /**
- * The remedy for an open record. A record with a real hc terminal names that terminal's kill and remove, and the next
- * spawn frees the name once hc no longer finds it; a record with no terminal keeps main's session close (#2676).
+ * The remedy for an open record. A record with a real hc terminal names that terminal's kill and remove only for the
+ * session whose terminal spawned it, since the next spawn frees the name once hc no longer finds it; any other caller
+ * picks another name, because closing a terminal it did not spawn is not its to do. A record with no terminal keeps
+ * main's session close (#2676).
  */
 function remedy(name: string, terminal: string | undefined): string {
   return terminal === undefined
     ? `run \`session wait ${name}\` then \`session close ${name}\`, or pick another name.`
-    : `run \`session wait ${name}\`, then \`hc kill ${terminal}\` then \`hc rm ${terminal}\`; the next spawn frees the name, or pick another name.`;
+    : `if your terminal spawned it, run \`session wait ${name}\`, then \`hc kill ${terminal}\` then \`hc rm ${terminal}\`, and the next spawn frees the name; otherwise pick another name.`;
 }
 
 /** The optional fields a record may carry, when present, have the type the harness writes. */
