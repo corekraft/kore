@@ -9,7 +9,7 @@ last-verified: 2026-12-01
 
 Source: [`infra/plans/16-hc-native-sessions.md` § Step 6](../../../../infra/plans/16-hc-native-sessions.md#step-6-flip-contract-and-prune)
 
-Refines: [ADR 0078](0078-agent-roles-run-as-herdr-panes.md), for the boundary sentence that guard hooks and deny rules are the boundary for every pane. It also names [ADR 0080](0080-guardrails-change-freely-activate-with-approval.md), [ADR 0091](0091-containment-comes-from-identities-and-a-sandbox-not-role-guards.md) and [ADR 0100](0100-writers-may-edit-hook-test-files-while-the-hooks-stay-protected.md), which it does not edit.
+Refines: [ADR 0078](0078-agent-roles-run-as-herdr-panes.md), for the boundary sentence that guard hooks and deny rules are the boundary for every pane. It also names [ADR 0080](0080-guardrails-change-freely-activate-with-approval.md), [ADR 0198](0198-factory-roles-start-from-their-own-definitions-behind-a-flag.md), [ADR 0091](0091-containment-comes-from-identities-and-a-sandbox-not-role-guards.md) and [ADR 0100](0100-writers-may-edit-hook-test-files-while-the-hooks-stay-protected.md), which it does not edit.
 
 ## Context
 
@@ -73,9 +73,18 @@ ID the writer's guard-file refusal would keep enforcing, and the owner answered
 
 ## Consequences
 
-- A read-only role keeps its `Bash` tool. Nothing in the repository refuses a
-  file write, a redirect, `sed -i` or a `git commit` made through Bash by a
-  read-only pane. The owner accepted that gap with option (b).
+- A read-only role keeps its `Bash` tool and the REPL. Nothing in the repository
+  refuses a file write, a redirect (`>`), `tee`, `cp`, `rm`, `sed -i` or a
+  `git commit` made through Bash by a read-only pane. Only `checkProtected`
+  still applies to those roles, and it refuses host-secret paths and searches.
+  The owner accepted this Bash-write risk with option (b) on #2763. The bound
+  left for a read-only role is its own discipline in its definition.
+- The advisor is a read-only role, and [ADR 0198](0198-factory-roles-start-from-their-own-definitions-behind-a-flag.md)
+  says the guard binds it as one "at all times". That sentence no longer holds
+  once the `role-read-only` arms go (#2806, G2). The advisor is bounded by its
+  definition's `disallowedTools: Edit, Write, NotebookEdit` and by
+  `checkProtected`, and it loses its `decision make` allowance with the guard.
+  ADR 0198 is not edited; this record refines that sentence for the guard.
 - A read-only role's `gh` calls run under the owner's stored login when the role
   has no role token. `IDENTITY_OF_ROLE` maps only the writer, the judge, the
   principles reviewer, the orchestrator and the advisor. The judge's merge runs
