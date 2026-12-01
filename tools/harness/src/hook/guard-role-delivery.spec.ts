@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { harnessHelp, readMayRun, reportShell } from "./guard-role-allow.js";
+import { reportShell, unquotedReport } from "./guard-role-allow.js";
 import {
   mergesPr,
   runsJudgeTool,
@@ -7,16 +7,7 @@ import {
 } from "./guard-role-merge.js";
 import { pushesByTracking, pushesToMain } from "./guard-role-push.js";
 import { takesRoute, takesWriterRoute } from "./guard-role-routes.js";
-import {
-  harnessAllowed,
-  notifiesFinish,
-  readOnly,
-  sendsToPane,
-  setsEnvironment,
-  useNotify,
-  writes,
-  wrapsCommands,
-} from "./guard-role-writes.js";
+import { harnessAllowed, writes } from "./guard-role-writes.js";
 import { commandOf, splitSegments } from "./guard-shell.js";
 import { checkDeliveryBash, runsInline } from "./guard-role-delivery.js";
 import { isAbsolute, relative, resolve } from "node:path";
@@ -31,13 +22,7 @@ vi.mock("./guard-role-routes.js");
 vi.mock("./guard-role-writes.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./guard-role-writes.js")>()),
   harnessAllowed: vi.fn(),
-  notifiesFinish: vi.fn(),
-  readOnly: vi.fn(),
-  sendsToPane: vi.fn(),
-  setsEnvironment: vi.fn(),
-  useNotify: vi.fn(),
   writes: vi.fn(),
-  wrapsCommands: vi.fn(),
 }));
 vi.mock("./guard-shell.js");
 vi.mock("./guard-verdict.js");
@@ -72,6 +57,16 @@ function relativeTo(from: string, to: string): string {
 const bash = (role: string, command: string) =>
   checkDeliveryBash(role, REPORTING_ROLES.includes(role), command, ROOT);
 
+/**
+ * The harness commands the role's list names. Only a reporting role's shell reads that list, through the report hint,
+ * so a writer's list is empty.
+ */
+const listed = (role: string, command: string): readonly string[] => {
+  vi.mocked(unquotedReport).mockClear();
+  bash(role, command);
+  return vi.mocked(unquotedReport).mock.calls[0]?.[1] ?? [];
+};
+
 beforeEach(() => {
   vi.mocked(splitSegments).mockImplementation(splitWords);
   vi.mocked(commandOf).mockImplementation(words);
@@ -84,20 +79,9 @@ beforeEach(() => {
   }
   vi.mocked(pushesByTracking).mockReturnValue(false);
   vi.mocked(runsJudgeTool).mockReturnValue(false);
-  vi.mocked(readMayRun).mockReturnValue(true);
   vi.mocked(harnessAllowed).mockReturnValue(true);
-  vi.mocked(harnessHelp).mockReturnValue(false);
-  vi.mocked(notifiesFinish).mockReturnValue(true);
-  vi.mocked(sendsToPane).mockReturnValue(false);
-  vi.mocked(setsEnvironment).mockReturnValue(false);
   vi.mocked(writes).mockReturnValue(false);
-  vi.mocked(wrapsCommands).mockReturnValue(false);
-  vi.mocked(readOnly).mockImplementation((what) =>
-    hit("role-read-only", `${what} changes files`),
-  );
-  vi.mocked(useNotify).mockImplementation((what) =>
-    hit("role-read-only", `${what} types into a pane; session notify`),
-  );
+  vi.mocked(unquotedReport).mockReturnValue(undefined);
   vi.mocked(block).mockImplementation(hit);
   vi.mocked(reportShell).mockImplementation((command) => command);
 });
@@ -145,136 +129,78 @@ describe("checkDeliveryBash: the merge and push routes every role refuses", () =
     ).toBeNull();
   });
 
-  it("blocks a writer's route only the writer's shell reaches, but leaves a reporting role to its allowlist", () => {
+  it("blocks a writer's route the writer's shell reaches, for the judge's shell too", () => {
     vi.mocked(takesWriterRoute).mockReturnValue(true);
 
-    expect(bash("writer", "gh auth token")).toMatchObject({
-      rule: "role-no-merge",
-    });
-    expect(bash("judge", "gh auth token")).toBeNull();
+    for (const role of ["writer", "judge"]) {
+      expect(bash(role, "gh auth token")).toMatchObject({
+        rule: "role-no-merge",
+      });
+    }
   });
 
-  it("blocks a push that tracks main for the writer, which the reporting roles never make", () => {
+  it("blocks a push that tracks main for the writer and the judge alike", () => {
     vi.mocked(pushesByTracking).mockReturnValue(true);
 
-    expect(bash("writer", "git push")).toMatchObject({ rule: "role-no-merge" });
-    expect(bash("judge", "git push")).toBeNull();
+    for (const role of ["writer", "judge"]) {
+      expect(bash(role, "git push")).toMatchObject({ rule: "role-no-merge" });
+    }
   });
 });
 
-describe("checkDeliveryBash: a reporting role's shell", () => {
-  it("refuses a command or process substitution", () => {
-    expect(bash("judge", "echo $(ls)")).toMatchObject({
-      rule: "role-read-only",
-    });
+describe("checkDeliveryBash: the judge's shell takes the writer's checks (#2859)", () => {
+  it("does not refuse a harness command the judge's list does not name", () => {
+    vi.mocked(harnessAllowed).mockReturnValue(false);
+
+    expect(bash("judge", `node ${HARNESS_PATH} idea new x`)).toBeNull();
   });
 
-  it("refuses a command that wraps or launches others", () => {
-    vi.mocked(wrapsCommands).mockReturnValue(true);
-
-    expect(bash("judge", "xargs cat")).toMatchObject({
-      rule: "role-read-only",
-    });
-  });
-
-  it("refuses a segment that sets an environment variable or changes shell state", () => {
-    vi.mocked(setsEnvironment).mockReturnValue(true);
-
-    expect(bash("judge", "KORE_ROOT=/x cat f")).toMatchObject({
-      rule: "role-read-only",
-    });
-  });
-
-  it("refuses a write, and a harness command the role does not list", () => {
+  it("allows a judge's write to scratch space in tmp, and refuses one that leaves the worktree", () => {
     vi.mocked(writes).mockReturnValue(true);
-    expect(bash("judge", "tee out")).toMatchObject({ rule: "role-read-only" });
 
-    vi.mocked(writes).mockReturnValue(false);
-    vi.mocked(harnessAllowed).mockReturnValue(false);
-    expect(bash("judge", `node ${HARNESS_PATH} idea new`)).toMatchObject({
-      rule: "role-read-only",
+    expect(bash("judge", "echo x > /tmp/f")).toBeNull();
+    expect(bash("judge", "echo x > ../f")).toMatchObject({
+      rule: "role-worktree",
     });
   });
 
-  it("passes the harness usage even though no <domain> <command> names it", () => {
-    vi.mocked(harnessAllowed).mockReturnValue(false);
-    vi.mocked(harnessHelp).mockReturnValue(true);
-    expect(bash("judge", `node ${HARNESS_PATH} --help`)).toBeNull();
-
-    vi.mocked(harnessHelp).mockReturnValue(false);
-    expect(bash("judge", `node ${HARNESS_PATH} --version`)).toMatchObject({
-      rule: "role-read-only",
+  it("refuses a judge's cd or git -C that leaves the worktree, as it refuses a writer's", () => {
+    expect(bash("judge", "cd /etc")).toMatchObject({ rule: "role-worktree" });
+    expect(bash("judge", "git -C /other status")).toMatchObject({
+      rule: "role-worktree",
     });
+  });
+
+  it("allows a judge's write inside its worktree", () => {
+    vi.mocked(writes).mockReturnValue(true);
+
+    expect(bash("judge", "tee docs/a.md")).toBeNull();
+  });
+
+  it("lets the judge's shell run a command substitution, which the merge checks still read", () => {
+    expect(bash("judge", "echo $(ls)")).toBeNull();
+  });
+
+  it("lets the judge's shell set an environment variable and run a wrapping command", () => {
+    expect(bash("judge", "KORE_ROOT=/x cat f")).toBeNull();
+    expect(bash("judge", "xargs cat")).toBeNull();
+  });
+
+  it("allows a read the judge runs, and returns no finding", () => {
+    expect(bash("judge", "git log -n 3")).toBeNull();
   });
 
   it("lists `judge diff` for the judge and for no other delivery role", () => {
-    const listed = (role: string): readonly string[] => {
-      vi.mocked(harnessAllowed).mockClear();
-      bash(role, `node ${HARNESS_PATH} judge diff 1`);
-      return vi.mocked(harnessAllowed).mock.calls[0]?.[2] ?? [];
-    };
-
-    expect(listed("judge")).toContain("judge diff");
-    expect(listed("writer")).not.toContain("judge diff");
-  });
-
-  it("points raw pane input at the finish notice", () => {
-    vi.mocked(sendsToPane).mockReturnValue(true);
-    vi.mocked(readMayRun).mockReturnValue(false);
-
-    expect(bash("judge", "herdr pane send-text w3:p1 x")).toMatchObject({
-      message: expect.stringContaining("session notify"),
-    });
-  });
-
-  it("refuses a session notify that is not the one finish notice", () => {
-    vi.mocked(notifiesFinish).mockReturnValue(false);
-
-    expect(
-      bash(
-        "judge",
-        `node ${HARNESS_PATH} session notify w3:p1 --outcome maybe`,
-      ),
-    ).toMatchObject({
-      rule: "role-read-only",
-    });
-  });
-
-  it("allows a read the allowlist lists, and returns no finding", () => {
-    expect(bash("judge", "git log -n 3")).toBeNull();
-  });
-});
-
-describe("checkDeliveryBash: a refused read is not told it changes files", () => {
-  it("refuses a read the allowlist does not list, naming it without saying it changes files", () => {
-    vi.mocked(readMayRun).mockReturnValue(false);
-
-    expect(bash("judge", "git merge-base a b")).toMatchObject({
-      rule: "role-read-only",
-      message: expect.stringContaining("`git merge-base a b` is refused"),
-    });
-    expect(bash("judge", "git merge-base a b")).toMatchObject({
-      message: expect.not.stringContaining("changes files"),
-    });
-  });
-
-  it("still says a write changes files, for a segment the allowlist does not list either", () => {
-    vi.mocked(readMayRun).mockReturnValue(false);
-    vi.mocked(writes).mockReturnValue(true);
-
-    expect(bash("judge", "rm f")).toEqual(
-      hit("role-read-only", "`rm f` changes files"),
+    expect(listed("judge", `node ${HARNESS_PATH} judge diff 1`)).toContain(
+      "judge diff",
+    );
+    expect(listed("writer", `node ${HARNESS_PATH} judge diff 1`)).not.toContain(
+      "judge diff",
     );
   });
 });
 
 describe("checkDeliveryBash: the commands no delivery role lists", () => {
-  const listed = (role: string, command: string): readonly string[] => {
-    vi.mocked(harnessAllowed).mockClear();
-    bash(role, `node ${HARNESS_PATH} ${command}`);
-    return vi.mocked(harnessAllowed).mock.calls[0]?.[2] ?? [];
-  };
-
   it.each(["judge", "writer"])(
     "does not list `orchestrate tick`, `retro record` or `retro due` for the %s, since the tool runs from the person's session",
     (role) => {
@@ -284,7 +210,9 @@ describe("checkDeliveryBash: the commands no delivery role lists", () => {
         "retro due --json",
       ]) {
         const name = command.split(" --")[0] ?? command;
-        expect(listed(role, command)).not.toContain(name);
+        expect(listed(role, `node ${HARNESS_PATH} ${command}`)).not.toContain(
+          name,
+        );
       }
     },
   );

@@ -1,5 +1,5 @@
 import { describe, it } from "vitest";
-import { allowed, decide } from "../../src/testing/index.js";
+import { allowed, blocked, decide } from "../../src/testing/index.js";
 
 const bash = (agent_type: string, command: string) =>
   decide({ agent_type, tool_name: "Bash", tool_input: { command } });
@@ -62,7 +62,6 @@ describe("judge: the finish notification and benign reads", () => {
 const READ_COMMANDS = [
   "sed -n 1,40p AGENTS.md",
   "sed -n s/a/b/gp AGENTS.md",
-  "cd /Users/jun/.claude/projects/x",
   "paste - -",
   "cut -c1-200 AGENTS.md",
   "uniq -c",
@@ -81,4 +80,13 @@ describe("the retro's read commands pass for every role the allowlist names", ()
       }
     });
   }
+});
+
+describe("the judge's cd, which leaves the worktree, is refused as the writer's is (#2859)", () => {
+  it("refuses a judge's cd to the transcripts directory under role-worktree", async () => {
+    blocked(
+      await bash("judge", "cd /Users/jun/.claude/projects/x"),
+      "role-worktree",
+    );
+  });
 });
