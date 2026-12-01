@@ -33,11 +33,19 @@ The owner agreed the tiering on 2026-12-01.
   much a ticket unblocks.
 - **A new ticket filed for a tier capability** gets that tier's label; any
   other new ticket gets `paused` until the owner tiers it.
-- **Decisions go to the decider first.** A `shape:decision` ticket in a tier
-  gets a researcher brief and the advisor before it reaches the owner, as in
-  plan 18 Step 2.
+- **Owner items reach the owner only as one-way doors.** Every owner item (a
+  decision, a purchase, an approval) goes first to a researcher, who writes the
+  brief. A challenger then asks whether it is a two-way door. If it is, it is
+  decided without the owner and recorded. If it is not, the researcher works
+  out how to make it a two-way door, and the challenger tests that again. Only
+  an item that still cannot be made a two-way door reaches the owner, as the
+  researched and challenged brief.
+- **Live runs go through one runner.** Every live run (a proof, a drill, a
+  measurement) joins one queue, and a single runner on kore-agents takes them
+  one at a time, so the machine never runs two at once. The building agent
+  never starts a live run itself; it queues it and moves on.
 - **The rest of AGENTS.md holds unchanged:** safety patterns, live proof before
-  a flag turns on, one live run at a time, workloads on kore-agents.
+  a flag turns on, workloads on kore-agents.
 
 ## Frontier for One Agent
 
@@ -46,8 +54,9 @@ unclosed item of the highest tier, finish it (merged, or a decision recorded),
 then take the next. A wave is a dependency level: every item in wave n has its
 blockers in waves before it, so the queue never hands the agent a blocked
 ticket. Items under the queue are not the agent's: owner items go to the
-decider and then the owner, live runs wait for a requested run, and blocked
-builds join the queue once their blocker closes.
+researcher and challenger, and reach the owner only if they stay one-way
+doors; live runs go to the live runner's queue; and blocked builds join the
+queue once their blocker closes.
 
 Computed on 2026-12-01 from each ticket's open native blockers and the blockers
 its body names, read by three Haiku readers. A blocker in a lower tier was moved
@@ -74,7 +83,7 @@ Edges for the owner, not followed:
 6. #2595 (wave 0): decision: accept ADR 0165, so the suborg capabilities are decided
 7. #2633 (wave 0): decision: accept ADRs 0132, 0135, 0157, 0158, 0161, 0162, 0163 and 0164, so Names and certificates' DNS, ACME and domain capabilities are decided
 
-- Owner: #2610, #2611, #2756
+- Owner items, to the researcher and challenger: #2610, #2611, #2756
 - Spec of record, closes with its children: #1479, #1480, #1484, #1485, #1486
 
 ### Tier 1 queue
@@ -132,8 +141,8 @@ Edges for the owner, not followed:
 51. #1579 (wave 5): Contract release gate: last-used release, soak and backup precondition
 52. #1580 (wave 6): Local dark launch: app-delivery proven end to end on a fixture app repository
 
-- Owner: #1594, #2618, #2619
-- Live run: #1504, #1534, #1562, #1581, #2233
+- Owner items, to the researcher and challenger: #1594, #2618, #2619
+- Live runs, to the live runner: #1504, #1534, #1562, #1581, #2233
 - Blocked build: #1595, #1599, #1601, #2499
 - Spec of record, closes with its children: #1105, #1489, #1510, #1527, #1561
 
@@ -167,8 +176,8 @@ Edges for the owner, not followed:
 26. #1655 (wave 3): Refuse a platform rollout that changes databases or OpenBao unless they are restorable
 27. #1658 (wave 3): Take a backup as the first PreSync hook of any release that carries a migration
 
-- Owner: #1500, #2115, #2533, #2609, #2624, #2625, #2715
-- Live run: #1542, #1603, #1671, #1672, #2536
+- Owner items, to the researcher and challenger: #1500, #2115, #2533, #2609, #2624, #2625, #2715
+- Live runs, to the live runner: #1542, #1603, #1671, #1672, #2536
 - Blocked build: #1506, #1537, #1538, #1605, #1644, #1668, #1670, #2716
 - Spec of record, closes with its children: #1610
 
@@ -194,8 +203,8 @@ Edges for the owner, not followed:
 18. #2067 (wave 1): Route the domain expiry alert through the contact point with an in-cluster RDAP exporter
 19. #1645 (wave 2): Answer the internal zone from the platform DNS on the vps tailnet address
 
-- Owner: #1640
-- Live run: #1624, #1625, #1648, #1651
+- Owner items, to the researcher and challenger: #1640
+- Live runs, to the live runner: #1624, #1625, #1648, #1651
 - Blocked build: #1626, #1653, #1675, #1678
 - Spec of record, closes with its children: #1194, #1195, #1482, #1483, #1611, #1612
 
@@ -206,7 +215,7 @@ Edges for the owner, not followed:
 3. #2700 (wave 0): Host and node: kernel reboot playbook with its window (for #1539)
 4. #2701 (wave 0): Factory delivery loop: stop and restart the delivery tick and agent panes around a host reboot (for #1539)
 
-- Live run: #1544, #1545, #1559
+- Live runs, to the live runner: #1544, #1545, #1559
 - Blocked build: #1539, #1582
 - Spec of record, closes with its children: #1511
 
