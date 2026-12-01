@@ -1,5 +1,5 @@
-// Role bounds for the delivery roles (ADR 0078): the judge changes no
-// file, only the writer does and only inside its own worktree, and the only merge is the
+// Role bounds for the delivery roles (ADR 0078): a file tool changes a file
+// only inside the role's own worktree (the judge's included, #2810), and the only merge is the
 // judge's `harness judge merge`, which re-runs the precheck first (plan 11 Step 5). A
 // session with no role, such as the person's, is not bound here and keeps `gh pr merge`.
 // The judge runs under the shared read allowlist in guard-role-allow.ts,
@@ -46,7 +46,7 @@ const noMerge = (role: string, what: string): Finding =>
 const outsideWorktree = (what: string, root: string): Finding =>
   block(
     "role-worktree",
-    `${what} reaches outside this worktree (${root}), and a writer works only in the worktree it was launched in. ` +
+    `${what} reaches outside this worktree (${root}), and a delivery role works only in the worktree it was launched in. ` +
       "Instead, make the change inside the worktree, or report that it needs another piece of work.",
   );
 
@@ -300,9 +300,7 @@ export function checkDelivery(
   if (!WRITE_TOOLS.has(tool)) {
     return null;
   }
-  if (reporting) {
-    return readOnly(tool);
-  }
+  // Every delivery role's file tools take the writer's path: inside the worktree is allowed, outside is refused (#2810).
   const path = input["file_path"] ?? input["notebook_path"];
   return typeof path === "string" && outside(root, path)
     ? outsideWorktree(tool, root)

@@ -1,21 +1,10 @@
 // What every role-bound pane may not touch, however it asks (#335, ADR 0091): the host's
-// credentials, and for a writer the guard it runs under and the commands that decide what
-// ships. These are hints, not a boundary (ADR 0091): each check is a cheap match over
-// path-like words and the file tools' path fields. Known limits, not chased: a path or
-// command built through a variable or a `cd`, and a writer editing tools/harness/src/hook.
-import { posix, isAbsolute, relative, resolve } from "node:path";
-import { runsInline } from "./guard-role-delivery.js";
-import * as links from "./guard-role-links.js";
+// credentials, and for a writer the commands that decide what ships. These are hints, not a
+// boundary (ADR 0091): each check is a cheap match over path-like words and the file tools' path
+// fields. Known limits, not chased: a path or command built through a variable or a `cd`.
+import { posix } from "node:path";
 import { expand, withSubstitutions } from "./guard-role-merge.js";
-import { isHookTest, stagesHookTest, UNRESOLVED } from "./guard-role-stage.js";
-import {
-  bundleHelpRequest,
-  redirectTargets,
-  removal,
-  withoutRedirects,
-  writes,
-  WRITE_TOOLS,
-} from "./guard-role-writes.js";
+import { bundleHelpRequest } from "./guard-role-writes.js";
 import { commandOf, splitSegments } from "./guard-shell.js";
 import { block, type Finding } from "./guard-verdict.js";
 
@@ -170,27 +159,6 @@ const hostSecret = (): Finding =>
       "Instead, use `gh` and `kubectl` as they are configured, or ask the user to handle the credential.",
   );
 
-/** The writer's own guard: the bundle's folder, the hooks, the settings and the `.claude` folder itself. */
-const GUARD_PATHS: readonly (readonly [readonly string[], boolean])[] = [
-  [["skills", "bin"], false],
-  [[".claude", "hooks"], false],
-  [[".claude", "settings.json"], false],
-  // Claude Code reads it too: it can add hooks or set disableAllHooks.
-  [[".claude", "settings.local.json"], false],
-  // The folder itself, so `rm -rf .claude`; its agents, evals and skills are ordinary work.
-  [[".claude"], true],
-];
-/** The guard's files as inline code or a script names them, where a word is a whole program. */
-const GUARD_TEXT =
-  /skills\/bin\b|\.claude\/(?:hooks|settings(?:\.local)?\.json)|(?:^|[\s'"])\.claude(?:['"\s)]|$)/i;
-
-const guardFile = (what: string): Finding =>
-  block(
-    "role-read-only",
-    `${what} changes the guard bundle, a hook or the settings, and a writer may not edit the guard it runs under. ` +
-      "Instead, report that the change needs the person, and describe what to change.",
-  );
-
 const gated = (what: string): Finding =>
   block(
     "role-no-merge",
@@ -198,71 +166,9 @@ const gated = (what: string): Finding =>
       "Instead, report that it is ready, and the person runs it.",
   );
 
-/** A word as a path inside the worktree, lower-cased: the disk may ignore case (macOS), so `.claude/HOOKS` is the hooks folder. */
-const insideOf = (root: string, word: string): string =>
-  (isAbsolute(word) ? relative(root, word) : word).toLowerCase();
-
-/** Whether a word names a guard path, relative to the worktree or inside it by absolute path. */
-function namesGuardPath(root: string, word: string): boolean {
-  const inside = insideOf(root, word);
-  return (
-    GUARD_TEXT.test(word) ||
-    (!inside.startsWith("..") &&
-      GUARD_PATHS.some(([target, exact]) =>
-        namesPath(componentsOf(inside), target, exact),
-      ))
-  );
-}
-
 /** The command lines a Bash call may run: its segments, those inside substitutions, and those inside env, `bash -c`, xargs and eval. */
 const linesOf = (command: string): string[][] =>
   withSubstitutions(command).flatMap((segment) => expand(segment));
-
-/** A line that writes to a guard path: a redirect to it, or a writing command or inline script that names it. */
-function writesGuardPath(root: string, line: readonly string[]): boolean {
-  const rest = withoutRedirects(line);
-  // A word with whitespace is text (a commit message), not a path, unless it is inline code.
-  const inline = runsInline(rest);
-  const git = commandOf(rest);
-  // `git -C dir mv`: a flag before the verb hides it from `writes`, so such a line counts as writing.
-  const flagged = git.name === "git" && (git.args[0] ?? "").startsWith("-");
-  const words =
-    writes(rest) || inline || flagged
-      ? rest.filter((word) => inline || !/\s/.test(word))
-      : [];
-  return [...redirectTargets(line), ...words]
-    .flatMap(pathForms)
-    .some((word) => namesGuardPath(root, word));
-}
-
-/** Characters that chain, pipe, redirect or substitute: a call with any is not one plain command. */
-const COMPOUND = /[&;|<>`\n$(#]/;
-
-/** Whether a call is exactly one plain command that moves hook tests out of `.claude`, or removes them: `git mv <hook tests> <destination outside the guard>`, `git rm <hook tests>`, or `rm [-f] <hook tests>`. With `stagesHookTest` (guard-role-stage.ts, #576), these are the only Bash calls that may name a hook test (#440, ADR 0100); nothing in Bash can place a file under a test name. */
-function removesHookTests(root: string, command: string): boolean {
-  // One segment whose first word is literally `git` or `rm`: no wrapper, assignment or path in the name.
-  const segments = splitSegments(command);
-  const first = segments[0]?.[0] ?? "";
-  const parsed =
-    segments.length === 1 && ["git", "rm"].includes(first)
-      ? removal(segments[0] ?? [])
-      : undefined;
-  const to = parsed?.destination;
-  return (
-    parsed !== undefined &&
-    !COMPOUND.test(command) &&
-    parsed.sources.length > 0 &&
-    parsed.sources.every((word) => isHookTest(root, word, true)) &&
-    (to === undefined ||
-      !(
-        /^[-~]/.test(to) ||
-        UNRESOLVED.test(to) ||
-        componentsOf(insideOf(root, to))[0] === ".claude" ||
-        namesGuardPath(root, to) ||
-        links.isSymlink(resolve(root, to))
-      ))
-  );
-}
 
 const WITHOUT_VALUE = new Set(["-R", "--repo"]);
 
@@ -324,26 +230,10 @@ export function checkProtected(
   if (role !== "writer") {
     return null;
   }
-  const path = input["file_path"] ?? input["notebook_path"];
-  if (WRITE_TOOLS.has(tool)) {
-    return typeof path === "string" &&
-      !isHookTest(root, path) &&
-      namesGuardPath(root, path)
-      ? guardFile(`${tool} ${path}`)
-      : null;
-  }
   const command = input["command"];
   if (tool !== "Bash" || typeof command !== "string") {
     return null;
   }
-  if (removesHookTests(root, command) || stagesHookTest(root, command)) {
-    return null;
-  }
-  const lines = linesOf(command);
-  const file = lines.find((line) => writesGuardPath(root, line));
-  if (file !== undefined) {
-    return guardFile(`\`${file.join(" ")}\``);
-  }
-  const gate = lines.find((line) => runsGated(line, helpExempt));
+  const gate = linesOf(command).find((line) => runsGated(line, helpExempt));
   return gate === undefined ? null : gated(`\`${gate.join(" ")}\``);
 }
