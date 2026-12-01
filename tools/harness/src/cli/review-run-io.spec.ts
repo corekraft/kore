@@ -2,6 +2,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { JudgeError, type PrView } from "../judge/index.js";
 import type { Ledger } from "../ledger/index.js";
 import type { CommandContext, Runner } from "../runtime/index.js";
+import type { Terminals } from "../terminal/index.js";
+import {
+  endOnHc,
+  terminalsFor,
+  type SessionRegistry,
+} from "../session/index.js";
 import { openJudgeLedger } from "./judge-shared.js";
 import { ghReviewIo, type ReviewIo } from "./review-gh.js";
 import { sessionReviewPorts } from "./review-run-io.js";
@@ -16,6 +22,23 @@ vi.mock("./review-gh.js", () => ({
 vi.mock("./judge-shared.js", () => ({
   openJudgeLedger: vi.fn<(context: CommandContext) => Promise<Ledger>>(),
 }));
+vi.mock("../session/index.js", () => ({
+  terminalsFor: vi.fn<(deps: unknown) => Terminals>(),
+  endOnHc:
+    vi.fn<
+      (
+        terminals: Terminals,
+        registry: unknown,
+        name: string,
+        stderr: (text: string) => void,
+      ) => Promise<{ error: string } | undefined>
+    >(),
+  SessionRegistry: { open: openRegistry },
+}));
+
+const openRegistry = vi.hoisted(() =>
+  vi.fn<(deps: unknown) => Promise<SessionRegistry>>(),
+);
 
 const ROOT = "/repo";
 const NOW = "2026-11-15T10:00:00.000Z";
@@ -26,19 +49,29 @@ let run: ReturnType<typeof vi.fn<Runner["run"]>>;
 let record: ReturnType<typeof vi.fn<Ledger["record"]>>;
 let io: { view: ReturnType<typeof vi.fn>; comment: ReturnType<typeof vi.fn> };
 let context: CommandContext;
+let stderr: ReturnType<typeof vi.fn<(text: string) => void>>;
+let terminals: Terminals;
+let registry: SessionRegistry;
 
 beforeEach(() => {
   vi.resetAllMocks();
   run = vi.fn<Runner["run"]>();
+  run.mockReturnValue(result(""));
   record = vi.fn<Ledger["record"]>();
   io = { view: vi.fn(), comment: vi.fn() };
+  stderr = vi.fn<(text: string) => void>();
+  terminals = {} as Terminals;
+  registry = {} as SessionRegistry;
   vi.mocked(ghReviewIo).mockResolvedValue(io as unknown as ReviewIo);
   vi.mocked(openJudgeLedger).mockResolvedValue({ record } as unknown as Ledger);
+  vi.mocked(terminalsFor).mockReturnValue(terminals);
+  openRegistry.mockResolvedValue(registry);
   context = {
     deps: {
       root: () => Promise.resolve(ROOT),
       runner: { run },
       clock: { now: () => new Date(NOW) },
+      stderr,
     },
   } as unknown as CommandContext;
 });
@@ -106,7 +139,7 @@ describe("the review run ports start and read the Reviewer through the session t
   });
 });
 
-describe("the review run ports read a Reviewer's text only after its wait, and close it", () => {
+describe("the review run ports read a Reviewer's text only after its wait", () => {
   it("refuses to read a Reviewer's session it has not waited for", async () => {
     const ports = await sessionReviewPorts(context);
 
@@ -115,16 +148,40 @@ describe("the review run ports read a Reviewer's text only after its wait, and c
     );
     expect(run).not.toHaveBeenCalled();
   });
+});
 
-  it("closes the session through session close", async () => {
-    run.mockReturnValue(result(""));
+describe("the review run port ends the Reviewer's terminal through endOnHc", () => {
+  it("ends the named session through endOnHc, with the command's stderr, and returns when it is ended", async () => {
+    vi.mocked(endOnHc).mockResolvedValue(undefined);
+
     await (await sessionReviewPorts(context)).close("pr42-reviewer");
-    expect(run.mock.calls[0]?.[1]).toEqual([
-      "skills/bin/harness.mjs",
-      "session",
-      "close",
+
+    expect(endOnHc).toHaveBeenCalledExactlyOnceWith(
+      terminals,
+      registry,
       "pr42-reviewer",
-    ]);
+      expect.any(Function),
+    );
+    const [, , , write] = vi.mocked(endOnHc).mock.calls[0] ?? [];
+    write?.("left alone\n");
+    expect(stderr).toHaveBeenCalledExactlyOnceWith("left alone\n");
+    expect(run).not.toHaveBeenCalled();
+    expect(record).not.toHaveBeenCalled();
+  });
+
+  it("refuses an endOnHc refusal with the Reviewer's name, hc's message and the fix", async () => {
+    vi.mocked(endOnHc).mockResolvedValue({
+      error: "The terminal for pr42-reviewer was not ended: hc is down",
+    });
+
+    await expect(
+      (await sessionReviewPorts(context)).close("pr42-reviewer"),
+    ).rejects.toThrow(
+      /pr42-reviewer.*was not ended: hc is down\. Fix that, then rerun `harness review run`\./s,
+    );
+    await expect(
+      (await sessionReviewPorts(context)).close("pr42-reviewer"),
+    ).rejects.toThrow(JudgeError);
   });
 });
 
