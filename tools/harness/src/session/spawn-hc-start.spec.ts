@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeTerminals } from "../terminal/index.js";
 import {
   asRegistry,
-  fakeDeps,
   fakeRegistry,
+  hungClockDeps,
   type FakeDeps,
 } from "./deps-support.js";
 import { hcMessage } from "./backend.js";
@@ -51,7 +51,7 @@ let admitted: Admitted;
 
 beforeEach(async () => {
   vi.clearAllMocks();
-  deps = fakeDeps();
+  deps = hungClockDeps();
   terminals = new FakeTerminals();
   await terminals.run({ argv: ["bash"], cwd: "/w" });
   registry = fakeRegistry();
