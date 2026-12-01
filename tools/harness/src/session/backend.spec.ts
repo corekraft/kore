@@ -146,8 +146,19 @@ describe("routeSession refuses a starting record that never got a terminal", () 
 
     expect(routeSession(STARTING, hc)).toStrictEqual({
       error:
-        "Session image-trust-writer never started a terminal, so it is blocked, not live: it was lost before its start was recorded. Its name frees itself once its record is 10 minutes old and no live hc terminal is labelled kore-session=image-trust-writer.",
+        "Session image-trust-writer never started a terminal, so it is blocked, not live: it was lost before its start was recorded. Check hc ls --label kore-session=image-trust-writer, and kill or remove any leftover terminal it lists (hc kill <t>, hc rm <t>). Its name frees once its record is 10 minutes old and no live hc terminal is labelled kore-session=image-trust-writer.",
     });
+  });
+
+  it("gives the hc steps to check and clear a leftover terminal, then says when the name frees", () => {
+    const routed = routeSession(STARTING, new FakeTerminals());
+
+    expect(JSON.stringify(routed)).toContain(
+      "hc ls --label kore-session=image-trust-writer",
+    );
+    expect(JSON.stringify(routed)).toContain("hc kill <t>");
+    expect(JSON.stringify(routed)).toContain("hc rm <t>");
+    expect(JSON.stringify(routed)).toContain("10 minutes old");
   });
 
   it("names no session close command, since the name frees itself", () => {

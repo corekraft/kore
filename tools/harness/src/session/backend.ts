@@ -23,7 +23,7 @@ export function routeSession(record: SessionRecord, hc: Terminals): Routed {
   if (record.terminal === undefined) {
     return record.starting === true
       ? {
-          error: `Session ${record.name} never started a terminal, so it is blocked, not live: it was lost before its start was recorded. Its name frees itself once its record is ${STUCK_START_AGE_MS / 60_000} minutes old and no live hc terminal is labelled kore-session=${record.name}.`,
+          error: `Session ${record.name} never started a terminal, so it is blocked, not live: it was lost before its start was recorded. Check hc ls --label kore-session=${record.name}, and kill or remove any leftover terminal it lists (hc kill <t>, hc rm <t>). Its name frees once its record is ${STUCK_START_AGE_MS / 60_000} minutes old and no live hc terminal is labelled kore-session=${record.name}.`,
         }
       : {
           error: `Session ${record.name} has no terminal id, so it is not on hc and nothing can be sent to or read from it.${record.backend === "hc" ? " On hc its name is free to spawn again." : ` Run \`harness session close --force-record ${record.name}\` to remove its record.`}`,
