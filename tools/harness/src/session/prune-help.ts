@@ -2,33 +2,42 @@ import type { CommandHelp } from "../runtime/index.js";
 
 export const pruneHelp: CommandHelp = {
   purpose:
-    "Lists each git worktree with what a prune would do to it, and removes nothing. An agent worktree under .claude/worktrees is listed as would remove when its branch has a merged pull request with the worktree's HEAD, the worktree is clean, and no live hc terminal is at it. Every other entry is kept, with its reason printed after kept:. It prints one line per entry in git's order, then the count of would-remove and kept entries. With --json, it prints one object with apply false, the worktrees with their verdicts, and an empty removals list. It reads git worktree list, the merge state through gh and git, and the hc terminal list; it removes no worktree and deletes no branch.",
-  when: "To see which merged session worktrees a prune would remove, or why a worktree is kept, before any worktree is removed.",
+    "Lists each git worktree with what a prune would do to it. An agent worktree under .claude/worktrees is listed as would remove when its branch has a merged pull request with the worktree's HEAD, the worktree is clean, and no live hc terminal is at it. Every other entry is kept, with its reason printed after kept:. Without --apply it prints one line per entry in git's order, then the count of would-remove and kept entries, and removes nothing. With --apply it removes each would-remove worktree and deletes its branch, printing each removal, or each refusal with its reason after kept:, then the count removed and kept. With --json, it prints one object with apply false, the worktrees with their verdicts, and an empty removals list. With --apply, --json is refused.",
+  when: "To see which merged session worktrees a prune would remove, or why a worktree is kept, before any worktree is removed; then, once that listing is right, with --apply to remove them.",
   whenNot:
-    "To remove one session's worktree once its pull request is merged, use session close <name> --remove-worktree. This command only lists.",
-  flags: {},
+    "To remove one session's worktree once its pull request is merged, use session close <name> --remove-worktree. To see the verdicts without removing anything, run it without --apply.",
+  flags: {
+    apply:
+      "Removes each would-remove worktree: records worktree.pruned in the ledger with its path, branch and HEAD sha, removes the worktree without force, and force-deletes its branch, after rechecking that its pull request is merged and the worktree is clean. A candidate that fails the recheck is kept and its reason printed, and every other entry is kept with its reason. Refused with --json.",
+  },
   examples: [
     {
       command: "harness session prune",
       shows:
         "each entry as would remove or kept with its reason, then the count of each and that nothing was changed; exit 0",
     },
+    {
+      command: "harness session prune --apply",
+      shows:
+        "each would-remove worktree removed and its branch deleted, or kept with its reason, then the count removed and kept; exit 0",
+    },
   ],
   exits: [
     {
       code: 0,
-      meaning: "the listing printed, whatever the verdicts are",
+      meaning:
+        "the listing printed, or with --apply the pass ran, whatever the verdicts or refusals are",
     },
     {
       code: 1,
       meaning:
-        "the main checkout could not be found, or git worktree list failed",
+        "the main checkout could not be found, git worktree list failed, or --apply was given with --json",
     },
   ],
   effects: {
-    kind: "read-only",
+    kind: "mutates",
     detail:
-      "reads git worktree list, the merge state of each agent branch through gh and git, and the hc terminal list; writes nothing and removes no worktree or branch",
+      "reads git worktree list, the merge state of each agent branch through gh and git, and the hc terminal list; without --apply it writes nothing and removes no worktree or branch; with --apply it records each removal as worktree.pruned in the ledger, then removes each merged clean agent worktree and force-deletes its branch",
   },
   seeAlso: ["session close", "session check"],
 };
