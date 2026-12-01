@@ -96,6 +96,16 @@ export function fakeDeps(): FakeDeps {
   };
 }
 
+/**
+ * The fake deps for a start, whose clock never fires on its own: a start waits on its run, and only a spec that
+ * fires the timer it is given (#2874) moves past the start timeout. The default fake sleep resolves at once.
+ */
+export function hungClockDeps(): FakeDeps {
+  const deps = fakeDeps();
+  deps.clock.sleep.mockReturnValue(new Promise<void>(() => undefined));
+  return deps;
+}
+
 /** A command context over the fake deps; a spec overrides only what it reads. */
 export function contextOf(
   deps: FakeDeps,

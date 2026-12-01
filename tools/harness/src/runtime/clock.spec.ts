@@ -3,6 +3,7 @@ import { localDate, systemClock } from "./clock.js";
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 describe("systemClock.now", () => {
@@ -26,6 +27,36 @@ describe("systemClock.sleep", () => {
     await vi.advanceTimersByTimeAsync(1);
     await sleeping;
     expect(resolved).toBe(true);
+  });
+});
+
+/** Replaces setTimeout with one that fires at once and hands back a timer whose unref the spec counts. */
+function timerThatCountsUnref(): ReturnType<typeof vi.fn> {
+  const unref = vi.fn();
+  vi.spyOn(globalThis, "setTimeout").mockImplementation(((
+    callback: () => void,
+  ) => {
+    callback();
+    return { unref };
+  }) as unknown as typeof setTimeout);
+  return unref;
+}
+
+describe("systemClock.sleep with unref", () => {
+  it("unrefs its timer, so a pending sleep does not hold the process open", async () => {
+    const unref = timerThatCountsUnref();
+
+    await systemClock.sleep(100, { unref: true });
+
+    expect(unref).toHaveBeenCalledExactlyOnceWith();
+  });
+
+  it("keeps its timer referenced when no unref is asked for", async () => {
+    const unref = timerThatCountsUnref();
+
+    await systemClock.sleep(100);
+
+    expect(unref).not.toHaveBeenCalled();
   });
 });
 
