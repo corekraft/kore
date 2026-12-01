@@ -1,4 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+vi.mock("./stuck-start-flag.js", () => ({
+  sessionStuckStartFreesFor: vi.fn(async () => false),
+}));
 import type { CliDeps } from "../runtime/index.js";
 import type { Terminals } from "../terminal/index.js";
 import { routeSession, terminalsFor } from "./backend.js";
@@ -120,7 +123,11 @@ describe("session close routes a record to hc, never to a pane", () => {
 
     expect(await close(s.context)).toBe(0);
 
-    expect(routeSession).toHaveBeenCalledExactlyOnceWith(hcRecord, SPAWNING);
+    expect(routeSession).toHaveBeenCalledExactlyOnceWith(
+      hcRecord,
+      SPAWNING,
+      false,
+    );
     expect(closeHcSession).toHaveBeenCalledExactlyOnceWith(
       s.context,
       ROUTED,

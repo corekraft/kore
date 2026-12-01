@@ -1,4 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+vi.mock("./stuck-start-flag.js", () => ({
+  sessionStuckStartFreesFor: vi.fn(async () => false),
+}));
 import type { CliDeps } from "../runtime/index.js";
 import { FakeTerminals } from "../terminal/index.js";
 import { routeSession } from "./backend.js";

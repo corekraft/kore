@@ -9,11 +9,15 @@ import { STUCK_START_AGE_MS } from "./stuck-start.js";
  * when its hc terminal has finished or is not found. A live terminal or any other lookup error leaves it open, so its
  * name keeps blocking. A record with no hc backend stays open until it is closed. Read-only: the registry is not written
  * here.
+ *
+ * A starting record with no terminal stays open unless stuckStartFrees (the session-stuck-start-frees flag) is on; with it
+ * off, the stuck rule is not read and the record stays open as on main.
  */
 export async function isSessionClosed(
   record: SessionRecord,
   terminals: Terminals,
   clock: Clock,
+  stuckStartFrees = false,
 ): Promise<boolean> {
   if (record.closedAt !== undefined) {
     return true;
@@ -22,9 +26,10 @@ export async function isSessionClosed(
     return false;
   }
   if (record.terminal === undefined) {
-    return record.starting === true
-      ? isStuckStart(record, terminals, clock)
-      : true;
+    if (record.starting !== true) {
+      return true;
+    }
+    return stuckStartFrees ? isStuckStart(record, terminals, clock) : false;
   }
   const found = await terminals.get(record.terminal);
   if ("error" in found) {

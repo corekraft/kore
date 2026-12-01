@@ -1,4 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+vi.mock("./stuck-start-flag.js", () => ({
+  sessionStuckStartFreesFor: vi.fn(async () => false),
+}));
 import type { CliDeps } from "../runtime/index.js";
 import {
   FakeTerminals,
@@ -212,6 +215,7 @@ describe("checkOnHc counts a record whose hc terminal finished as closed", () =>
       finished,
       terminals,
       deps.clock,
+      false,
     );
     expect(result).toMatchObject({
       orphanReports: [

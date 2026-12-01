@@ -391,6 +391,11 @@
         "applies": ["local"]
       },
       {
+        "name": "session-stuck-start-frees",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      {
         "name": "decision-inbox-recheck",
         "kind": "harness",
         "applies": ["local"]

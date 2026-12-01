@@ -66,7 +66,7 @@ describe("routeSession sends a record to its hc terminals, and refuses one with 
     const noTerminal: SessionRecord = { ...HC_RECORD };
     delete noTerminal.terminal;
 
-    const routed = routeSession(noTerminal, hc);
+    const routed = routeSession(noTerminal, hc, true);
 
     expect(routed).toStrictEqual({
       error:
@@ -140,18 +140,58 @@ const STARTING: SessionRecord = {
   starting: true,
 };
 
+describe("routeSession with session-stuck-start-frees off gives main's messages, unchanged (#2848)", () => {
+  it("refuses a starting record with main's close command, and names no stuck-age freeing", () => {
+    const routed = routeSession(STARTING, new FakeTerminals(), false);
+
+    expect(routed).toStrictEqual({
+      error:
+        "Session image-trust-writer never started a terminal, so it is blocked, not live: it was lost before its start was recorded. Run session close image-trust-writer to clear it.",
+    });
+    expect(JSON.stringify(routed)).not.toContain("hc ls");
+    expect(JSON.stringify(routed)).not.toContain("10 minutes");
+  });
+
+  it("refuses an hc record with no terminal id with main's force-record close, and never says it is free", () => {
+    const noTerminal: SessionRecord = { ...HC_RECORD };
+    delete noTerminal.terminal;
+
+    const routed = routeSession(noTerminal, new FakeTerminals(), false);
+
+    expect(routed).toStrictEqual({
+      error:
+        "Session image-trust-writer has no terminal id, so it is not on hc and nothing can be sent to or read from it. Run `harness session close --force-record image-trust-writer` to remove its record.",
+    });
+    expect(JSON.stringify(routed)).not.toContain("free to spawn again");
+  });
+
+  it("still routes a record with a terminal id to the hc terminals", () => {
+    const hc = new FakeTerminals();
+
+    expect(routeSession(HC_RECORD, hc, false)).toStrictEqual({ terminals: hc });
+  });
+
+  it("gives main's messages when the flag is left to its default", () => {
+    const routed = routeSession(STARTING, new FakeTerminals());
+
+    expect(JSON.stringify(routed)).toContain(
+      "Run session close image-trust-writer to clear it.",
+    );
+  });
+});
+
 describe("routeSession refuses a starting record that never got a terminal", () => {
   it("refuses it as blocked, not live, and never sends it to a terminal", () => {
     const hc = new FakeTerminals();
 
-    expect(routeSession(STARTING, hc)).toStrictEqual({
+    expect(routeSession(STARTING, hc, true)).toStrictEqual({
       error:
         "Session image-trust-writer never started a terminal, so it is blocked, not live: it was lost before its start was recorded. Check hc ls --label kore-session=image-trust-writer, and kill or remove any leftover terminal it lists (hc kill <t>, hc rm <t>). Its name frees once its record is 10 minutes old and no live hc terminal is labelled kore-session=image-trust-writer.",
     });
   });
 
   it("gives the hc steps to check and clear a leftover terminal, then says when the name frees", () => {
-    const routed = routeSession(STARTING, new FakeTerminals());
+    const routed = routeSession(STARTING, new FakeTerminals(), true);
 
     expect(JSON.stringify(routed)).toContain(
       "hc ls --label kore-session=image-trust-writer",
@@ -162,7 +202,7 @@ describe("routeSession refuses a starting record that never got a terminal", () 
   });
 
   it("names no session close command, since the name frees itself", () => {
-    const routed = routeSession(STARTING, new FakeTerminals());
+    const routed = routeSession(STARTING, new FakeTerminals(), true);
 
     expect(JSON.stringify(routed)).not.toContain("session close");
   });

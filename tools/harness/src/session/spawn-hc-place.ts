@@ -3,6 +3,7 @@ import { mainRoot } from "../runtime/index.js";
 import { terminalsFor } from "./backend.js";
 import { SessionRegistry } from "./registry.js";
 import { isSessionClosed } from "./session-closed.js";
+import { sessionStuckStartFreesFor } from "./stuck-start-flag.js";
 import { place, type Worktree } from "./worktree.js";
 
 /** What a session reserves before it starts: the registry that holds its record, the directory it runs in, and the main checkout. */
@@ -23,12 +24,20 @@ async function settleClosedTerminal(
   deps: CliDeps,
   registry: SessionRegistry,
   name: string,
+  stuckStartFrees: boolean,
 ): Promise<void> {
   const record = await registry.read(name);
   if (record === undefined || record.closedAt !== undefined) {
     return;
   }
-  if (await isSessionClosed(record, terminalsFor(deps), deps.clock)) {
+  if (
+    await isSessionClosed(
+      record,
+      terminalsFor(deps),
+      deps.clock,
+      stuckStartFrees,
+    )
+  ) {
     await registry.write({
       ...record,
       closedAt: deps.clock.now().toISOString(),
@@ -46,7 +55,12 @@ export async function reserve(
   name: string,
 ): Promise<Reserved | { error: string }> {
   const registry = await SessionRegistry.open(deps);
-  await settleClosedTerminal(deps, registry, name);
+  await settleClosedTerminal(
+    deps,
+    registry,
+    name,
+    await sessionStuckStartFreesFor(deps),
+  );
   const taken = await registry.unavailable(name);
   if (taken !== undefined) {
     return { error: taken };

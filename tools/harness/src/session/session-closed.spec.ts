@@ -150,6 +150,7 @@ describe("isSessionClosed frees a starting record with no terminal only once it 
         startingRecord(createdAt.toISOString()),
         terminals,
         clockAt(NOW),
+        true,
       ),
     ).resolves.toBe(true);
   });
@@ -164,6 +165,7 @@ describe("isSessionClosed frees a starting record with no terminal only once it 
         startingRecord(createdAt.toISOString()),
         terminals,
         clockAt(NOW),
+        true,
       ),
     ).resolves.toBe(false);
     expect(list).not.toHaveBeenCalled();
@@ -183,6 +185,7 @@ describe("isSessionClosed frees a starting record with no terminal only once it 
         startingRecord(createdAt.toISOString()),
         terminals,
         clockAt(NOW),
+        true,
       ),
     ).resolves.toBe(false);
   });
@@ -204,6 +207,7 @@ describe("isSessionClosed settles a stuck start by its labelled terminal and its
         startingRecord(createdAt.toISOString()),
         terminals,
         clockAt(NOW),
+        true,
       ),
     ).resolves.toBe(true);
   });
@@ -220,6 +224,7 @@ describe("isSessionClosed settles a stuck start by its labelled terminal and its
         startingRecord(createdAt.toISOString()),
         terminals,
         clockAt(NOW),
+        true,
       ),
     ).resolves.toBe(false);
   });
@@ -229,8 +234,54 @@ describe("isSessionClosed settles a stuck start by its labelled terminal and its
     const list = vi.spyOn(terminals, "list");
 
     await expect(
-      isSessionClosed(startingRecord("not a time"), terminals, clockAt(NOW)),
+      isSessionClosed(
+        startingRecord("not a time"),
+        terminals,
+        clockAt(NOW),
+        true,
+      ),
     ).resolves.toBe(false);
     expect(list).not.toHaveBeenCalled();
+  });
+});
+
+describe("isSessionClosed with session-stuck-start-frees off keeps a starting record open, as on main (#2848)", () => {
+  it("stays open with no terminal once its createdAt is past STUCK_START_AGE_MS, and asks hc for nothing", async () => {
+    const terminals = new FakeTerminals();
+    const list = vi.spyOn(terminals, "list");
+    const createdAt = new Date(NOW.getTime() - STUCK_START_AGE_MS * 3);
+
+    await expect(
+      isSessionClosed(
+        startingRecord(createdAt.toISOString()),
+        terminals,
+        clockAt(NOW),
+        false,
+      ),
+    ).resolves.toBe(false);
+    expect(list).not.toHaveBeenCalled();
+  });
+
+  it("stays open with no terminal when the flag is left to its default", async () => {
+    const createdAt = new Date(NOW.getTime() - STUCK_START_AGE_MS * 3);
+
+    await expect(
+      isSessionClosed(
+        startingRecord(createdAt.toISOString()),
+        new FakeTerminals(),
+        clockAt(NOW),
+      ),
+    ).resolves.toBe(false);
+  });
+
+  it("is closed for an hc record with no terminal that is not starting, as on main", async () => {
+    await expect(
+      isSessionClosed(
+        hcRecordWithoutTerminal(),
+        new FakeTerminals(),
+        clockAt(NOW),
+        false,
+      ),
+    ).resolves.toBe(true);
   });
 });

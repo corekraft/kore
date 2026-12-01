@@ -118,6 +118,7 @@
       "decision-default-on-silence": false,
       "decision-research-first": false,
       "decision-supersedes": false,
+      "session-stuck-start-frees": false,
       "decision-inbox-recheck": false,
       "decision-free-text-readback": false,
       "decision-advisor": true
