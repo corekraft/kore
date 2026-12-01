@@ -3,6 +3,8 @@ import type { Terminals } from "../terminal/index.js";
 import { describeFailure } from "./describe-failure.js";
 import type { Worktree } from "./worktree.js";
 import type { WorktreeEntry } from "./worktree-list.js";
+import { ignoredStop } from "./close-worktree-ignored.js";
+export { DELETABLE_IGNORED } from "./close-worktree-ignored.js";
 
 /** Whether the worktree and its branch were removed, and what was kept and why when they were not. */
 export type Removal =
@@ -80,26 +82,34 @@ async function worktreeHead(
       };
 }
 
-/** Why the worktree holds changes git would lose, or that its status cannot be read; undefined when clean. */
+/**
+ * Why the worktree holds changes git would lose, or that its status cannot be
+ * read; undefined when clean. An ignored path is only a stop when it is not on
+ * `DELETABLE_IGNORED`, and then the refusal names the first such file.
+ */
 async function dirtyStop(
   runner: Runner,
   path: string,
 ): Promise<Stop | undefined> {
-  const status = await runner.run("git", ["status", "--porcelain"], {
-    cwd: path,
-  });
+  const status = await runner.run(
+    "git",
+    ["status", "--porcelain", "--ignored"],
+    { cwd: path },
+  );
   if (status.code !== 0) {
     return {
       cause: `could not read worktree ${path}: ${describeFailure(status)}.`,
       fix: `Fix the worktree at ${path}.`,
     };
   }
-  return status.stdout.trim() === ""
-    ? undefined
-    : {
-        cause: `worktree ${path} has uncommitted or untracked changes.`,
-        fix: "Commit, stash or delete them.",
-      };
+  const lines = status.stdout.split("\n").filter((line) => line !== "");
+  if (lines.some((line) => !line.startsWith("!! "))) {
+    return {
+      cause: `worktree ${path} has uncommitted or untracked changes.`,
+      fix: "Commit, stash or delete them.",
+    };
+  }
+  return ignoredStop(runner, path, lines);
 }
 
 /**
