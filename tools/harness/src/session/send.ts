@@ -37,7 +37,10 @@ export async function send(context: CommandContext): Promise<number> {
     );
   }
   const terminals = terminalsFor(deps);
-  if (await isSessionClosed(record, terminals)) {
+  // An hc record with no terminal id is read as closed, which would hide the close that removes it; routeSession
+  // names that close, so such a record is refused there instead.
+  const noTerminal = record.backend === "hc" && record.terminal === undefined;
+  if (!noTerminal && (await isSessionClosed(record, terminals))) {
     return fail(
       deps,
       json,
