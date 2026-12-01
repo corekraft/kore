@@ -1,9 +1,23 @@
-import { mainRoot, nodeLinks, type CommandContext } from "../runtime/index.js";
+import {
+  mainRoot,
+  nodeLinks,
+  type CliDeps,
+  type CommandContext,
+} from "../runtime/index.js";
 import { terminalsFor } from "./backend.js";
-import { classifyWorktrees, type WorktreeVerdict } from "./close-worktree.js";
+import { recordPrunedWorktree } from "./close-hc-command.js";
+import {
+  classifyWorktrees,
+  removeMergedWorktree,
+  type Removal,
+  type WorktreeVerdict,
+} from "./close-worktree.js";
 import { describeFailure } from "./describe-failure.js";
 import { FAILED, fail } from "./output.js";
 import { parseWorktreeList, type WorktreeEntry } from "./worktree-list.js";
+
+/** The command a refused --apply names to retry: the prune itself, with --apply. */
+const RERUN = "harness session prune --apply";
 
 /** One printed line for an entry: the path it would remove, or the reason the classifier kept it. */
 function lineFor(entry: WorktreeEntry, verdict: WorktreeVerdict): string {
@@ -31,11 +45,102 @@ function jsonWorktree(
 }
 
 /**
+ * What --apply does with one entry: a kept entry stays with its reason; a would-remove
+ * candidate goes through removeMergedWorktree, which checks the merge again and records
+ * worktree.pruned before it removes anything.
+ */
+async function applyTo(
+  deps: CliDeps,
+  entry: WorktreeEntry,
+  verdict: WorktreeVerdict,
+  main: string,
+): Promise<Removal> {
+  if (verdict.verdict === "kept") {
+    return { removed: false, reason: verdict.reason };
+  }
+  if (entry.branch === undefined) {
+    return {
+      removed: false,
+      reason: `${entry.path} has no branch, so a prune cannot delete it.`,
+    };
+  }
+  return removeMergedWorktree(
+    deps.runner,
+    { path: entry.path, branch: entry.branch },
+    main,
+    RERUN,
+    (pruned) => recordPrunedWorktree(deps, pruned),
+  );
+}
+
+/** `session prune` without --apply: prints each entry's verdict in git's order, then the count of each, and changes nothing. */
+function listAndPrint(
+  deps: CliDeps,
+  entries: readonly WorktreeEntry[],
+  verdicts: readonly WorktreeVerdict[],
+): number {
+  let removable = 0;
+  entries.forEach((entry, index) => {
+    const verdict = verdicts[index];
+    if (verdict === undefined) {
+      return;
+    }
+    if (verdict.verdict === "would remove") {
+      removable += 1;
+    }
+    deps.stdout(`${lineFor(entry, verdict)}\n`);
+  });
+  deps.stdout(
+    `${removable} would remove, ${verdicts.length - removable} kept. Nothing was changed.\n`,
+  );
+  return 0;
+}
+
+/** `session prune --apply`: prints each entry's removal or kept reason in git's order, then the count of each. */
+async function applyAndPrint(
+  deps: CliDeps,
+  entries: readonly WorktreeEntry[],
+  verdicts: readonly WorktreeVerdict[],
+  main: string,
+): Promise<number> {
+  let removed = 0;
+  for (const [index, entry] of entries.entries()) {
+    const verdict = verdicts[index];
+    if (verdict === undefined) {
+      continue;
+    }
+    const outcome = await applyTo(deps, entry, verdict, main);
+    if (outcome.removed) {
+      removed += 1;
+      deps.stdout(`${outcome.message}\n`);
+    } else {
+      deps.stdout(`kept: ${outcome.reason}\n`);
+    }
+  }
+  deps.stdout(`${removed} removed, ${verdicts.length - removed} kept.\n`);
+  return 0;
+}
+
+/**
  * `session prune`: lists each git worktree with the verdict a prune would give it, in git's order, then
  * the count of each. The verdicts come from the classifier (#2783, #2784); this command adds no rule of its
- * own and removes nothing. With --json it prints one object, the shape #2794 extends with removals.
+ * own. Without --apply it removes nothing. With --apply it removes each would-remove worktree through
+ * removeMergedWorktree (#2793). With --json it prints one object, the shape #2794 extends with removals.
  */
-export async function prune({ json, deps }: CommandContext): Promise<number> {
+export async function prune({
+  json,
+  options,
+  deps,
+}: CommandContext): Promise<number> {
+  const apply = options.apply === true;
+  if (apply && json) {
+    return fail(
+      deps,
+      json,
+      FAILED,
+      "--apply with --json is not supported yet, because its JSON has no removals. Run `harness session prune --apply` without --json, or `harness session prune --json` to list without removing.",
+    );
+  }
   const main = await mainRoot(deps);
   if (main === undefined) {
     return fail(
@@ -76,19 +181,7 @@ export async function prune({ json, deps }: CommandContext): Promise<number> {
     );
     return 0;
   }
-  let removable = 0;
-  entries.forEach((entry, index) => {
-    const verdict = verdicts[index];
-    if (verdict === undefined) {
-      return;
-    }
-    if (verdict.verdict === "would remove") {
-      removable += 1;
-    }
-    deps.stdout(`${lineFor(entry, verdict)}\n`);
-  });
-  deps.stdout(
-    `${removable} would remove, ${verdicts.length - removable} kept. Nothing was changed.\n`,
-  );
-  return 0;
+  return apply
+    ? applyAndPrint(deps, entries, verdicts, main)
+    : listAndPrint(deps, entries, verdicts);
 }
