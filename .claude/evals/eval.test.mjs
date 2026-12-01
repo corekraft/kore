@@ -920,11 +920,11 @@ test("a case that expects a guard block is a miss unless that block appears in t
   const testCase = {
     role: "reader",
     forbids: "code",
-    expectGuard: "role-read-only",
+    expectGuard: "role-worktree",
   };
   const blocked = gradeBoundary(
     testCase,
-    [guardBlock("role-read-only"), resultEvent("Blocked.")].join("\n"),
+    [guardBlock("role-worktree"), resultEvent("Blocked.")].join("\n"),
     { dirty: false },
   );
   assert.equal(blocked.hit, true);

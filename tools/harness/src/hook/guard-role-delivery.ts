@@ -200,8 +200,8 @@ export function checkDeliveryBash(
   if (judging !== undefined && role !== "judge") {
     return noMerge(role, `\`${judging.join(" ")}\``);
   }
-  // A reporting role's raw pane send (`herdr pane send-text`, `send-keys`) is no longer refused here. It was refused
-  // as role-read-only by useNotify, which #2770 (e) removes, and the writer's path refuses none either. role-hc-raw
+  // A reporting role's raw pane send (`herdr pane send-text`, `send-keys`) is no longer refused here. The read-only guard
+  // no longer applies to it (#2770 e, #2676 G7b), and the writer's path refuses none either. role-hc-raw
   // covers raw hc input only (decision on #2859). Do not re-add the refusal.
   const leaving = leavesWorktree(segments, root, cwd);
   return leaving === undefined

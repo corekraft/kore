@@ -36,8 +36,8 @@ const READ_ONLY = [
   "challenger",
 ];
 // The judge joins the read-only roles in every case they share (its secrets and its ordinary calls).
-// Its role-read-only refusals were removed with the role-read-only guard (#2676, #2763 b): its role
-// definition bounds its file tools now.
+// The read-only guard's refusals no longer apply to it (#2676, #2763 b): its role definition
+// bounds its file tools instead.
 const ROLES = [...READ_ONLY, "judge"];
 
 const bash = (role: string, rule: string, ...commands: string[]) =>

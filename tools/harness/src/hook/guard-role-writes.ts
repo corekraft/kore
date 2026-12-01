@@ -4,7 +4,6 @@
 import { basename } from "node:path";
 import { commandLookup } from "./guard-role-reads.js";
 import { commandOf } from "./guard-shell.js";
-import { block, type Finding } from "./guard-verdict.js";
 
 export const WRITE_TOOLS = new Set(["Write", "Edit", "NotebookEdit"]);
 
@@ -300,14 +299,6 @@ export function sendsToPane(segment: readonly string[]): boolean {
     (args[1] === "send-text" || args[1] === "send-keys")
   );
 }
-
-/** The finding for raw pane input, which names the command a brief's finish notice uses now. */
-export const useNotify = (what: string): Finding =>
-  block(
-    "role-read-only",
-    `${what} types into another pane, and a bounded role sends a pane nothing but its finish notice. ` +
-      "Instead, run `node skills/bin/harness.mjs session notify <pane> --outcome done|blocked`, which builds the finish line, submits it and confirms it arrived.",
-  );
 
 /** The sources (and destination) of `git mv`, `git rm` or `rm [-f]`; any other flag stays a source and is no hook test. */
 export function removal(
