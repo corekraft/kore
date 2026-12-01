@@ -78,7 +78,7 @@ test("full.yml runs every full-suite check the commit and stop hooks run, in ord
   ]);
 });
 
-test("check.yml runs the scans, and its fast job the unit tests related to the changed files", () => {
+test("check.yml runs the scans, the fast related tests, the full suites and the static checks", () => {
   const text = check();
   assert.match(
     text,

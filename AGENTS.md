@@ -104,11 +104,13 @@ the plans and ADRs record why. Find them through
 - **Conventional Commits,** lowercase imperative subjects. Enforced on commit.
 - **Typecheck, lint, format, and the unit tests related to the change pass**
   before anything is committed. CI `check` runs that fast set on each pull
-  request; the full unit suites and coverage run in CI `full`, once per landing,
+  request and, until a follow-up removes them, the full suites and kb-check too;
+  the full unit suites and coverage run in CI `full`, once per landing,
   and must be green for the head before it lands: `harness queue merge` dispatches
   it, and `judge merge` refuses a head with no green full run. _Enforced: commit
-  hooks (related tests), stop hook (typecheck), CI `check` (fast set), CI `full`
-  (full suites), judge precheck (full run for the head)._
+  hooks (related tests), stop hook (typecheck), CI `check` (fast set, and until
+  the follow-up the full suites and kb-check), CI `full` (full suites), judge
+  precheck (full run for the head)._
 - **Refs until green.** An issue whose outcome needs a live or nightly run gets
   `Refs #n` in its pull request, never `Closes`; it closes once a green run is
   recorded on it ([ADR 0097](docs/decisions/0097-an-outcome-issue-closes-on-recorded-proof-not-on-merge.md)).

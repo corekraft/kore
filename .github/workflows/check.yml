@@ -17,7 +17,8 @@ permissions:
 # them from this file. This file has no dispatch, so a dispatch never posts a check on a pull request head.
 jobs:
   # The fast set, required on every pull request through `check`: typecheck, lint and the unit tests
-  # related to the files the change touches. The full suites run once per landing (AGENTS.md, Changes).
+  # related to the files the change touches. The full suites also run in unit-kore, unit-harness and
+  # static-checks below until the follow-up removes them; full.yml runs them once per landing (AGENTS.md, Changes).
   fast:
     runs-on: ubuntu-latest
     timeout-minutes: 15
