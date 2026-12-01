@@ -1,8 +1,10 @@
-// Role bounds for the delivery loop's read-only agents (ADR 0078). Panes run in
-// bypass mode, so these guard rules, not permission prompts, keep the
-// reader from writing files. The delivery roles are bounded in guard-role-delivery.ts, and a
-// read-only role's shell in guard-role-shell.ts. The host names the role as `agent_type` when a
-// session starts with `claude --agent <role>`; a session without one is not bounded here.
+// Role bounds for the delivery loop's and the factory's roles (ADR 0078). Panes run in
+// bypass mode, so these guard rules, not permission prompts, bound what a role may do.
+// A read-only role's file tools, shell and REPL are no longer bounded here (#2806, G2):
+// its definition disallows the file tools (#2847), and only checkProtected still applies
+// to it. The delivery roles are bounded in guard-role-delivery.ts. The host names the role
+// as `agent_type` when a session starts with `claude --agent <role>`; a session without
+// one is not bounded here.
 //
 // These rules enforce from the start, not in audit mode: the owner approved
 // enforcing the plan 11 role guards on 2026-11-12, which ADR 0080 requires a
@@ -14,8 +16,6 @@ import {
   REPORTING_ROLES,
 } from "./guard-roles.js";
 import { checkProtected } from "./guard-role-protected.js";
-import { checkReadOnlyBash } from "./guard-role-shell.js";
-import { readOnly, replNotRead, WRITE_TOOLS } from "./guard-role-writes.js";
 import { type Finding } from "./guard-verdict.js";
 
 const READ_ONLY_ROLE_SET = new Set<string>(READ_ONLY_ROLES);
@@ -57,15 +57,6 @@ export function checkRole(
       root,
       cwd,
     });
-  }
-  if (WRITE_TOOLS.has(tool)) {
-    return readOnly(`${tool}`);
-  }
-  if (tool === "REPL") {
-    return replNotRead();
-  }
-  if (tool === "Bash" && typeof input["command"] === "string") {
-    return checkReadOnlyBash(role, input["command"]);
   }
   return null;
 }
