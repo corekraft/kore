@@ -1,58 +1,13 @@
 import { JudgeError, type PrView, type ReviewPorts } from "../judge/index.js";
 import type { Ledger } from "../ledger/index.js";
 import type { CommandContext, RunResult } from "../runtime/index.js";
-import { hcMessage, SessionRegistry, terminalsFor } from "../session/index.js";
-import type { Terminals, TerminalError } from "../terminal/index.js";
+import { endOnHc, SessionRegistry, terminalsFor } from "../session/index.js";
 import { openJudgeLedger } from "./judge-shared.js";
 import { ghReviewIo } from "./review-gh.js";
 import { settledReads } from "./review-settled.js";
 
 const HARNESS = "skills/bin/harness.mjs";
 const ROLE = "principles-review";
-
-/** Refuses a terminal call hc failed with anything but not-found, with hc's message and the fix. */
-function refuse(name: string, error: TerminalError): never {
-  throw new JudgeError(
-    `The Reviewer's terminal for ${name} was not ended: ${hcMessage(error)}. Fix that, then rerun \`harness review run\`.`,
-  );
-}
-
-/**
- * Ends the Reviewer's hc terminal: kills it when it is live, then removes it. A session with no record or no
- * terminal, and a terminal hc no longer has (not-found from any call), is already ended. It writes no pane.closed
- * event: the judge's review.run event records the review.
- */
-async function endReviewer(
-  terminals: Terminals,
-  registry: Pick<SessionRegistry, "read">,
-  name: string,
-): Promise<void> {
-  const record = await registry.read(name);
-  if (record?.terminal === undefined) {
-    return;
-  }
-  const id = record.terminal;
-  const target = await terminals.get(id);
-  if ("error" in target) {
-    if (target.error.kind === "not-found") {
-      return;
-    }
-    refuse(name, target);
-  }
-  if (target.state === "live") {
-    const killed = await terminals.kill(id);
-    if ("error" in killed) {
-      if (killed.error.kind === "not-found") {
-        return;
-      }
-      refuse(name, killed);
-    }
-  }
-  const removed = await terminals.remove(id);
-  if ("error" in removed && removed.error.kind !== "not-found") {
-    refuse(name, removed);
-  }
-}
 
 /** Appends a review.run event for the PR, or refuses with the ledger's reason. */
 async function recordReviewRun(
@@ -124,7 +79,16 @@ export async function sessionReviewPorts(
       );
     },
     ...settledReads(harness),
-    close: (name) => endReviewer(terminals, registry, name),
+    close: async (name) => {
+      const ended = await endOnHc(terminals, registry, name, (text) =>
+        deps.stderr(text),
+      );
+      if (ended !== undefined) {
+        throw new JudgeError(
+          `${ended.error}. Fix that, then rerun \`harness review run\`.`,
+        );
+      }
+    },
     record: (pr, label, findings) =>
       recordReviewRun(context, ledger, pr, label, findings),
   };

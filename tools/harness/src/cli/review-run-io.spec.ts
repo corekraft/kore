@@ -2,13 +2,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { JudgeError, type PrView } from "../judge/index.js";
 import type { Ledger } from "../ledger/index.js";
 import type { CommandContext, Runner } from "../runtime/index.js";
+import type { Terminals } from "../terminal/index.js";
 import {
-  FakeTerminals,
-  terminalError,
-  type TerminalError,
-  type Terminals,
-} from "../terminal/index.js";
-import { terminalsFor, type SessionRegistry } from "../session/index.js";
+  endOnHc,
+  terminalsFor,
+  type SessionRegistry,
+} from "../session/index.js";
 import { openJudgeLedger } from "./judge-shared.js";
 import { ghReviewIo, type ReviewIo } from "./review-gh.js";
 import { sessionReviewPorts } from "./review-run-io.js";
@@ -25,7 +24,15 @@ vi.mock("./judge-shared.js", () => ({
 }));
 vi.mock("../session/index.js", () => ({
   terminalsFor: vi.fn<(deps: unknown) => Terminals>(),
-  hcMessage: (error: TerminalError) => error.error.message,
+  endOnHc:
+    vi.fn<
+      (
+        terminals: Terminals,
+        registry: unknown,
+        name: string,
+        stderr: (text: string) => void,
+      ) => Promise<{ error: string } | undefined>
+    >(),
   SessionRegistry: { open: openRegistry },
 }));
 
@@ -42,17 +49,9 @@ let run: ReturnType<typeof vi.fn<Runner["run"]>>;
 let record: ReturnType<typeof vi.fn<Ledger["record"]>>;
 let io: { view: ReturnType<typeof vi.fn>; comment: ReturnType<typeof vi.fn> };
 let context: CommandContext;
-let terminals: FakeTerminals;
-let registry: { read: ReturnType<typeof vi.fn> };
-
-/** Starts a live terminal in the fake, as the Reviewer's pane would be, and returns its id. */
-async function startTerminal(): Promise<string> {
-  const started = await terminals.run({ argv: ["claude"], cwd: ROOT });
-  if ("error" in started) {
-    throw new Error(started.error.message);
-  }
-  return started.id;
-}
+let stderr: ReturnType<typeof vi.fn<(text: string) => void>>;
+let terminals: Terminals;
+let registry: SessionRegistry;
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -60,17 +59,19 @@ beforeEach(() => {
   run.mockReturnValue(result(""));
   record = vi.fn<Ledger["record"]>();
   io = { view: vi.fn(), comment: vi.fn() };
-  terminals = new FakeTerminals();
-  registry = { read: vi.fn() };
+  stderr = vi.fn<(text: string) => void>();
+  terminals = {} as Terminals;
+  registry = {} as SessionRegistry;
   vi.mocked(ghReviewIo).mockResolvedValue(io as unknown as ReviewIo);
   vi.mocked(openJudgeLedger).mockResolvedValue({ record } as unknown as Ledger);
   vi.mocked(terminalsFor).mockReturnValue(terminals);
-  openRegistry.mockResolvedValue(registry as unknown as SessionRegistry);
+  openRegistry.mockResolvedValue(registry);
   context = {
     deps: {
       root: () => Promise.resolve(ROOT),
       runner: { run },
       clock: { now: () => new Date(NOW) },
+      stderr,
     },
   } as unknown as CommandContext;
 });
@@ -138,7 +139,7 @@ describe("the review run ports start and read the Reviewer through the session t
   });
 });
 
-describe("the review run ports read a Reviewer's text only after its wait, and end its terminal", () => {
+describe("the review run ports read a Reviewer's text only after its wait", () => {
   it("refuses to read a Reviewer's session it has not waited for", async () => {
     const ports = await sessionReviewPorts(context);
 
@@ -147,93 +148,40 @@ describe("the review run ports read a Reviewer's text only after its wait, and e
     );
     expect(run).not.toHaveBeenCalled();
   });
+});
 
-  it("kills the Reviewer's terminal, then removes it, through hc and not session close", async () => {
-    const id = await startTerminal();
-    registry.read.mockResolvedValue({ name: "pr42-reviewer", terminal: id });
-    const kill = vi.spyOn(terminals, "kill");
-    const remove = vi.spyOn(terminals, "remove");
+describe("the review run port ends the Reviewer's terminal through endOnHc", () => {
+  it("ends the named session through endOnHc, with the command's stderr, and returns when it is ended", async () => {
+    vi.mocked(endOnHc).mockResolvedValue(undefined);
 
     await (await sessionReviewPorts(context)).close("pr42-reviewer");
 
-    expect(registry.read).toHaveBeenCalledWith("pr42-reviewer");
-    expect(kill).toHaveBeenCalledExactlyOnceWith(id);
-    expect(remove).toHaveBeenCalledExactlyOnceWith(id);
-    expect(Math.min(...kill.mock.invocationCallOrder)).toBeLessThan(
-      Math.min(...remove.mock.invocationCallOrder),
+    expect(endOnHc).toHaveBeenCalledExactlyOnceWith(
+      terminals,
+      registry,
+      "pr42-reviewer",
+      expect.any(Function),
     );
-    expect(await terminals.get(id)).toHaveProperty("error.kind", "not-found");
+    const [, , , write] = vi.mocked(endOnHc).mock.calls[0] ?? [];
+    write?.("left alone\n");
+    expect(stderr).toHaveBeenCalledExactlyOnceWith("left alone\n");
     expect(run).not.toHaveBeenCalled();
     expect(record).not.toHaveBeenCalled();
   });
 
-  it("removes a finished terminal without killing it, since hc has nothing to kill", async () => {
-    const id = await startTerminal();
-    terminals.finish(id, 0);
-    registry.read.mockResolvedValue({ name: "pr42-reviewer", terminal: id });
-    const kill = vi.spyOn(terminals, "kill");
-
-    await (await sessionReviewPorts(context)).close("pr42-reviewer");
-
-    expect(kill).not.toHaveBeenCalled();
-    expect(await terminals.get(id)).toHaveProperty("error.kind", "not-found");
-  });
-});
-
-describe("the review run port ends a Reviewer's terminal only as far as hc still has it", () => {
-  it("counts a missing session record as done, with no terminal touched", async () => {
-    registry.read.mockResolvedValue(undefined);
-    const kill = vi.spyOn(terminals, "kill");
-    const remove = vi.spyOn(terminals, "remove");
-
-    await (await sessionReviewPorts(context)).close("pr42-reviewer");
-
-    expect(kill).not.toHaveBeenCalled();
-    expect(remove).not.toHaveBeenCalled();
-  });
-
-  it("counts a record with no terminal as done, with nothing to end", async () => {
-    registry.read.mockResolvedValue({ name: "pr42-reviewer" });
-    const remove = vi.spyOn(terminals, "remove");
-
-    await (await sessionReviewPorts(context)).close("pr42-reviewer");
-
-    expect(remove).not.toHaveBeenCalled();
-  });
-
-  it("counts a terminal hc no longer has as done", async () => {
-    registry.read.mockResolvedValue({ name: "pr42-reviewer", terminal: "t9" });
-    const kill = vi.spyOn(terminals, "kill");
-
-    await (await sessionReviewPorts(context)).close("pr42-reviewer");
-
-    expect(kill).not.toHaveBeenCalled();
-  });
-
-  it("counts not-found from remove as done", async () => {
-    const id = await startTerminal();
-    terminals.finish(id, 0);
-    registry.read.mockResolvedValue({ name: "pr42-reviewer", terminal: id });
-    vi.spyOn(terminals, "remove").mockResolvedValue(
-      terminalError("not-found", `no terminal ${id}`),
-    );
+  it("refuses an endOnHc refusal with the Reviewer's name, hc's message and the fix", async () => {
+    vi.mocked(endOnHc).mockResolvedValue({
+      error: "The terminal for pr42-reviewer was not ended: hc is down",
+    });
 
     await expect(
       (await sessionReviewPorts(context)).close("pr42-reviewer"),
-    ).resolves.toBeUndefined();
-  });
-
-  it("refuses a remove that fails for any reason but not-found, with the Reviewer's name", async () => {
-    const id = await startTerminal();
-    terminals.finish(id, 0);
-    registry.read.mockResolvedValue({ name: "pr42-reviewer", terminal: id });
-    vi.spyOn(terminals, "remove").mockResolvedValue(
-      terminalError("unavailable", "hc is down"),
+    ).rejects.toThrow(
+      /pr42-reviewer.*was not ended: hc is down\. Fix that, then rerun `harness review run`\./s,
     );
-
     await expect(
       (await sessionReviewPorts(context)).close("pr42-reviewer"),
-    ).rejects.toThrow(/pr42-reviewer.*was not ended: hc is down/s);
+    ).rejects.toThrow(JudgeError);
   });
 });
 
