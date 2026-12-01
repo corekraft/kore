@@ -4,6 +4,7 @@ import type { Terminal, Terminals } from "../terminal/index.js";
 import { hcMessage } from "./backend.js";
 import type { SessionRegistry } from "./registry.js";
 import { reportDirOf } from "./report-file.js";
+import { isSessionClosed } from "./session-closed.js";
 
 /** An agent terminal session spawn did not start: its role from the role label, or null when it has none. */
 export interface UnmanagedTerminal {
@@ -75,10 +76,13 @@ export async function checkOnHc(
     return { error: hcMessage(listed) };
   }
   const { records } = await registry.all();
-  const open = new Set(
-    records
-      .filter((record) => record.closedAt === undefined)
-      .map((record) => record.name),
+  const open = new Set<string>();
+  await Promise.all(
+    records.map(async (record) => {
+      if (!(await isSessionClosed(record, terminals))) {
+        open.add(record.name);
+      }
+    }),
   );
   const dirs = [
     ...new Set([main, ...listed.map((terminal) => terminal.cwd)]),
