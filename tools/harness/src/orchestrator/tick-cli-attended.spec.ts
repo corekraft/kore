@@ -18,11 +18,17 @@ function cliWith(files: Record<string, string>): TickCli {
         : Promise.reject(Object.assign(new Error("gone"), { code: "ENOENT" })),
     readFile: (path: string) => Promise.resolve(files[path] ?? ""),
   } as unknown as FileSystem;
-  return new TickCli(runner, "/repo", fs, {
-    sessions: SESSIONS,
-    plans: PLANS,
-    checkout: "/repo",
-  });
+  return new TickCli(
+    runner,
+    "/repo",
+    fs,
+    {
+      sessions: SESSIONS,
+      plans: PLANS,
+      checkout: "/repo",
+    },
+    {} as never,
+  );
 }
 
 const file = (name: string) => `${SESSIONS}/${name}.json`;

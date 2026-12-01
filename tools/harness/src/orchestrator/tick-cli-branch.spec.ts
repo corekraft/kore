@@ -40,11 +40,17 @@ function setup(
     readFile: () => Promise.resolve(""),
     exists: () => Promise.resolve(false),
   } as unknown as FileSystem;
-  const cli = new TickCli(runner, "/repo", fs, {
-    sessions: SESSIONS,
-    plans: PLANS,
-    checkout: "/repo",
-  });
+  const cli = new TickCli(
+    runner,
+    "/repo",
+    fs,
+    {
+      sessions: SESSIONS,
+      plans: PLANS,
+      checkout: "/repo",
+    },
+    {} as never,
+  );
   return { cli, calls };
 }
 

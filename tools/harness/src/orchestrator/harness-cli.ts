@@ -1,6 +1,12 @@
 import type { SendBackCategory } from "../ledger/index.js";
 import type { QueueItem } from "../queue/index.js";
-import type { Runner } from "../runtime/index.js";
+import type { Clock, Runner } from "../runtime/index.js";
+import {
+  endOnHc,
+  settleEnded,
+  type SessionRegistry,
+} from "../session/index.js";
+import type { Terminals } from "../terminal/index.js";
 import type { RetroPane, RetroReport } from "./retro-launch.js";
 import type {
   Delivery,
@@ -16,11 +22,23 @@ export class HarnessCliError extends Error {}
 
 const HARNESS = "skills/bin/harness.mjs";
 
+/**
+ * What a HarnessCli ends its panes with: the session registry and hc's terminals that endOnHc reads and kills
+ * through, the stderr a pane it leaves alone is reported on, and the clock settleEnded stamps closedAt with.
+ */
+export interface PaneEnds {
+  registry: SessionRegistry;
+  terminals: Terminals;
+  stderr: (text: string) => void;
+  clock: Clock;
+}
+
 /** The Harness port over the real tools: every call is one `harness` or `gh` command through the runner. */
 export class HarnessCli implements Harness {
   constructor(
     protected readonly runner: Runner,
     private readonly root: string,
+    private readonly ends: PaneEnds,
   ) {}
 
   async queue(): Promise<QueueItem[]> {
@@ -53,8 +71,22 @@ export class HarnessCli implements Harness {
     return waited.outcome;
   }
 
+  /**
+   * Ends the pane through hc, once its wait has returned: kills its terminal when live, then removes it, and marks
+   * its record closed so a tick reads it as closed. A pane already gone counts as ended, and no ledger event is
+   * written (endOnHc and settleEnded, #2787).
+   */
   async close(name: string): Promise<void> {
-    await this.harness("session", "close", name);
+    const ended = await endOnHc(
+      this.ends.terminals,
+      this.ends.registry,
+      name,
+      this.ends.stderr,
+    );
+    if (ended !== undefined) {
+      throw new HarnessCliError(`${ended.error}. Fix that, then rerun.`);
+    }
+    await settleEnded(this.ends.registry, this.ends.clock, name);
   }
 
   async delivery(issue: number): Promise<Delivery> {
