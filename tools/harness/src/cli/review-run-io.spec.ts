@@ -152,7 +152,7 @@ describe("the review run ports read a Reviewer's text only after its wait", () =
 
 describe("the review run port ends the Reviewer's terminal through endOnHc", () => {
   it("ends the named session through endOnHc, with the command's stderr, and returns when it is ended", async () => {
-    vi.mocked(endOnHc).mockResolvedValue(undefined);
+    vi.mocked(endOnHc).mockResolvedValue("ended");
 
     await (await sessionReviewPorts(context)).close("pr42-reviewer");
 

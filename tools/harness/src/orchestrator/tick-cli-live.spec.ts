@@ -18,11 +18,17 @@ describe("TickCli livePanes", () => {
       readFile: (path: string) =>
         Promise.resolve(files[path.slice(SESSIONS.length + 1)] ?? ""),
     } as unknown as FileSystem;
-    const cli = new TickCli({} as Runner, "/repo", fs, {
-      sessions: SESSIONS,
-      plans: "/plans",
-      checkout: "/repo",
-    });
+    const cli = new TickCli(
+      {} as Runner,
+      "/repo",
+      fs,
+      {
+        sessions: SESSIONS,
+        plans: "/plans",
+        checkout: "/repo",
+      },
+      {} as never,
+    );
 
     expect(await cli.livePanes()).toEqual([
       { name: "live-proof-8", state: "closed" },
