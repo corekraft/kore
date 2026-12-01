@@ -446,8 +446,11 @@ It also leans on [ADR 0193](../../decisions/0193-each-domain-keeps-its-own-chart
 For #2573 unless a question says otherwise.
 
 1. **Guard items against the containment rule.** ADR 0091 says containment comes
-   from identities and a sandbox, not role guards. Items #2100, #2101 and #2105
-   ask for role guards, and #2019 (closed) was titled "with their own guards".
+   from identities and a sandbox, not role guards. #2100 is closed as not planned
+   under #2676, and the read-only role guard is removed
+   ([ADR 0202](decisions/0202-read-only-roles-are-bounded-by-their-role-definitions-not-the-role-read-only-guard.md)).
+   Items #2101 and #2105 stay open and ask for role guards, and #2019 (closed) was
+   titled "with their own guards".
    Whether those items fit the rule is undecided here. Any refusal of them goes
    to the batched owner brief #2306, not into this charter.
 2. **A writer budget.** Item #1988 asks for a 100K cumulative token budget for

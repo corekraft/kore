@@ -330,9 +330,11 @@ it, so the status command would refuse it.
 - **Writer token budget.** Item #1988 asks for a 100K cumulative token budget
   for writers. ADR 0095 covers the writer's token, not a limit
   ([charter](CHARTER.md), question 2).
-- **Role guards.** Items #2100, #2101 and #2105 ask for role guards. ADR 0091
-  says containment comes from identities and a sandbox, not role guards, so
-  whether they fit is open ([charter](CHARTER.md), question 1).
+- **Role guards.** #2100 is closed as not planned under #2676, and the read-only
+  role guard is removed ([ADR 0202](decisions/0202-read-only-roles-are-bounded-by-their-role-definitions-not-the-role-read-only-guard.md)).
+  Items #2101 and #2105 stay open and ask for role guards. ADR 0091 says
+  containment comes from identities and a sandbox, not role guards, so whether
+  they fit is open ([charter](CHARTER.md), question 1).
 - **Map items no capability decides.** Items #1978, #2020, #2021, #2102–#2104
   and #2106–#2108 ([charter](CHARTER.md), question 7).
 - **Developer tooling for golden-path load helpers.** ADR 0130, which would make
