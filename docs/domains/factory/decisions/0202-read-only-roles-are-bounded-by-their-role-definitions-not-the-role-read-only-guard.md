@@ -73,7 +73,8 @@ ID the writer's guard-file refusal would keep enforcing, and the owner answered
 
 ## Consequences
 
-- A read-only role keeps its `Bash` tool and the REPL. Nothing in the repository
+- A read-only role keeps its `Bash` tool; its `tools` list omits the REPL, which
+  the guard refused. Nothing in the repository
   refuses a file write, a redirect (`>`), `tee`, `cp`, `rm`, `sed -i` or a
   `git commit` made through Bash by a read-only pane. Only `checkProtected`
   still applies to those roles, and it refuses host-secret paths and searches.
@@ -83,7 +84,8 @@ ID the writer's guard-file refusal would keep enforcing, and the owner answered
   says the guard binds it as one "at all times". That sentence no longer holds
   once the `role-read-only` arms go (#2806, G2). The advisor is bounded by its
   definition's `disallowedTools: Edit, Write, NotebookEdit` and by
-  `checkProtected`, and it loses its `decision make` allowance with the guard.
+  `checkProtected`. The guard's `decision make` entry for it goes with the
+  guard, so its Bash is no longer limited to that command.
   ADR 0198 is not edited; this record refines that sentence for the guard.
 - A read-only role's `gh` calls run under the owner's stored login when the role
   has no role token. `IDENTITY_OF_ROLE` maps only the writer, the judge, the
