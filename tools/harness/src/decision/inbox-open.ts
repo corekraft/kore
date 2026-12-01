@@ -51,6 +51,15 @@ function commentOf(raw: unknown): Commented {
   };
 }
 
+/**
+ * The link to a comment on an issue, by the id its URL names; the issue's own link when the comment has no id
+ * (gh gave it no URL, so the id is 0).
+ */
+function linkOf(repo: string, issue: number, id: number): string {
+  const issueUrl = `https://github.com/${repo}/issues/${issue}`;
+  return id === 0 ? issueUrl : `${issueUrl}#issuecomment-${id}`;
+}
+
 /** An issue's title and comments as `gh issue view --json title,comments` prints them, or undefined when unreadable. */
 function issueOf(
   stdout: string,
@@ -142,7 +151,11 @@ export async function openDecisions(
       opened: issue.createdAt.slice(0, 10),
       labels: issue.labels,
       body: issue.body,
-      comments: read.comments.map((comment) => comment.body),
+      comments: read.comments.map((comment) => ({
+        body: comment.body,
+        at: comment.at,
+        url: linkOf(where.repo, issue.number, comment.id),
+      })),
       unblocks: unblockOf(issue.number, counted).dependents.size,
     });
   }

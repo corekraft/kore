@@ -210,3 +210,52 @@ describe("openDecisions refuses the whole read when a decision cannot be read", 
     );
   });
 });
+
+describe("openDecisions gives each comment its body, time and link", () => {
+  it("gives a comment its time and the link of its id on the decision's issue", async () => {
+    await expect(
+      openDecisions(runner, WHERE, [issueFixture(3)], undefined),
+    ).resolves.toMatchObject({
+      open: [
+        {
+          issue: 3,
+          comments: [
+            {
+              body: "a comment",
+              at: "2026-11-21T09:00:00Z",
+              url: "https://github.com/corekraft/kore/issues/3#issuecomment-42",
+            },
+          ],
+        },
+      ],
+    });
+  });
+
+  it("links a comment gh gives no URL to the issue itself", async () => {
+    run.mockResolvedValue({
+      stdout: JSON.stringify({
+        title: "t",
+        comments: [
+          { body: "no url", author: {}, createdAt: "2026-11-21T09:00:00Z" },
+        ],
+      }),
+      stderr: "",
+      code: 0,
+    });
+
+    await expect(
+      openDecisions(runner, WHERE, [issueFixture(3)], undefined),
+    ).resolves.toMatchObject({
+      open: [
+        {
+          comments: [
+            {
+              body: "no url",
+              url: "https://github.com/corekraft/kore/issues/3",
+            },
+          ],
+        },
+      ],
+    });
+  });
+});

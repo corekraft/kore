@@ -22,6 +22,7 @@ import {
 // The run's own writes are its spec's (decision/inbox.spec.ts). The flag module stays real for its error class.
 
 vi.mock("../decision/index.js", () => ({
+  decisionInboxCounterOn: vi.fn(),
   decisionInboxRecheckOn: vi.fn(),
   decisionTwoWayCheckOn: vi.fn(),
   heldLines: vi.fn(),
@@ -53,6 +54,7 @@ describe("decision inbox hands the run what it reads", () => {
       now: NOW.toISOString(),
       twoWayOn: true,
       recheckOn: false,
+      counterOn: false,
       dryRun: false,
       readDigest: expect.any(Function),
     });

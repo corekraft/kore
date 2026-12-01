@@ -4,6 +4,7 @@
 // renders both and writes nothing. The run itself is decision/inbox.ts; this file reads what the run needs
 // and prints what it returns.
 import {
+  decisionInboxCounterOn,
   decisionInboxRecheckOn,
   decisionTwoWayCheckOn,
   heldLines,
@@ -86,17 +87,23 @@ function printOutcome(
   return 0;
 }
 
-/** The two inbox flags from the local overlay, or the message of the flag error that says what to fix. */
+/** The three inbox flags from the local overlay, or the message of the flag error that says what to fix. */
 async function inboxFlags(
   deps: CommandContext["deps"],
   root: string,
 ): Promise<
-  { readonly twoWayOn: boolean; readonly recheckOn: boolean } | string
+  | {
+      readonly twoWayOn: boolean;
+      readonly recheckOn: boolean;
+      readonly counterOn: boolean;
+    }
+  | string
 > {
   try {
     return {
       twoWayOn: await decisionTwoWayCheckOn(deps.fs, root),
       recheckOn: await decisionInboxRecheckOn(deps.fs, root),
+      counterOn: await decisionInboxCounterOn(deps.fs, root),
     };
   } catch (error) {
     if (error instanceof FlagError) {
@@ -145,7 +152,7 @@ const decisionInbox: Command = {
     if (typeof flags === "string") {
       return fail(context, flags, FAILED);
     }
-    const { twoWayOn, recheckOn } = flags;
+    const { twoWayOn, recheckOn, counterOn } = flags;
     const outcome = await runDecisionInbox(deps.runner, {
       repo,
       cwd: root,
@@ -153,6 +160,7 @@ const decisionInbox: Command = {
       now: deps.clock.now().toISOString(),
       twoWayOn,
       recheckOn,
+      counterOn,
       dryRun,
       readDigest: (since) =>
         readDigestSource(context, ledger, repo, since, LIMIT_HINT),

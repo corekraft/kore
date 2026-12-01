@@ -119,6 +119,7 @@
       "decision-research-first": false,
       "decision-supersedes": false,
       "decision-inbox-recheck": false,
+      "decision-inbox-counter": false,
       "decision-free-text-readback": false,
       "decision-advisor": true
     },
