@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { mainRoot } from "../runtime/index.js";
+import { FakeTerminals } from "../terminal/index.js";
+import { terminalsFor } from "./backend.js";
 import {
   asRegistry,
   fakeDeps,
@@ -7,7 +9,7 @@ import {
   type FakeDeps,
 } from "./deps-support.js";
 import type { CliDeps } from "../runtime/index.js";
-import type { SessionRegistry } from "./registry.js";
+import type { SessionRecord, SessionRegistry } from "./registry.js";
 import { reserve } from "./spawn-hc-place.js";
 import { place } from "./worktree.js";
 
@@ -17,6 +19,7 @@ const opener = vi.hoisted(() => ({
 
 vi.mock("./registry.js", () => ({ SessionRegistry: opener }));
 vi.mock("./worktree.js");
+vi.mock("./backend.js", () => ({ terminalsFor: vi.fn() }));
 vi.mock("../runtime/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../runtime/index.js")>()),
   mainRoot: vi.fn(),
@@ -24,6 +27,7 @@ vi.mock("../runtime/index.js", async (importOriginal) => ({
 
 let deps: FakeDeps;
 let registry: ReturnType<typeof fakeRegistry>;
+let terminals: FakeTerminals;
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -33,7 +37,24 @@ beforeEach(() => {
   opener.open.mockImplementation(async () => asRegistry(registry));
   vi.mocked(mainRoot).mockResolvedValue("/main");
   vi.mocked(place).mockResolvedValue({ cwd: "/repo", left: "" });
+  terminals = new FakeTerminals();
+  vi.mocked(terminalsFor).mockReturnValue(terminals);
 });
+
+/** An hc record for `name` that names terminal `terminal` and was not closed. */
+function hcRecord(name: string, terminal: string): SessionRecord {
+  return {
+    version: 1,
+    backend: "hc",
+    name,
+    paneId: "",
+    terminal,
+    model: "claude-sonnet-5-5",
+    role: "reader",
+    effort: "high",
+    createdAt: "2026-11-15T11:00:00.000Z",
+  };
+}
 
 describe("reserve refuses a name whose record is still open, and places nothing", () => {
   it("refuses with the registry's reason, rewritten for an hc session, and never places a directory", async () => {
@@ -94,5 +115,59 @@ describe("reserve places the session and names the main checkout", () => {
       error:
         "Cannot find the main checkout to keep session state in. Run inside the repository or set KORE_ROOT to its root.",
     });
+  });
+});
+
+describe("reserve frees a name whose hc terminal finished or is gone, and keeps a live one blocked", () => {
+  it("writes the old record back with closedAt when its terminal finished, then places the session", async () => {
+    await terminals.run({ argv: ["claude"], cwd: "/repo" });
+    terminals.finish("t1", 0);
+    const old = hcRecord("image-trust-reader", "t1");
+    registry.read.mockResolvedValue(old);
+
+    await expect(reserve(deps, {}, "image-trust-reader")).resolves.toEqual({
+      registry: asRegistry(registry),
+      cwd: "/repo",
+      main: "/main",
+    });
+    expect(registry.write).toHaveBeenCalledExactlyOnceWith({
+      ...old,
+      closedAt: "2026-01-02T03:04:05.000Z",
+    });
+    expect(place).toHaveBeenCalledExactlyOnceWith(
+      deps,
+      {},
+      "image-trust-reader",
+    );
+  });
+
+  it("writes the old record back with closedAt when its terminal is gone", async () => {
+    const old = hcRecord("image-trust-reader", "t9");
+    registry.read.mockResolvedValue(old);
+
+    await expect(reserve(deps, {}, "image-trust-reader")).resolves.toEqual({
+      registry: asRegistry(registry),
+      cwd: "/repo",
+      main: "/main",
+    });
+    expect(registry.write).toHaveBeenCalledExactlyOnceWith({
+      ...old,
+      closedAt: "2026-01-02T03:04:05.000Z",
+    });
+  });
+
+  it("does not write when its terminal is live, and refuses the name with the registry's reason", async () => {
+    await terminals.run({ argv: ["claude"], cwd: "/repo" });
+    registry.read.mockResolvedValue(hcRecord("image-trust-reader", "t1"));
+    registry.unavailable.mockResolvedValue(
+      "A session record for image-trust-reader (terminal t1) already exists and is not closed.",
+    );
+
+    await expect(reserve(deps, {}, "image-trust-reader")).resolves.toEqual({
+      error:
+        "A session record for image-trust-reader (terminal t1) already exists and is not closed.",
+    });
+    expect(registry.write).not.toHaveBeenCalled();
+    expect(place).not.toHaveBeenCalled();
   });
 });

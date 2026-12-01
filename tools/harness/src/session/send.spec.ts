@@ -4,8 +4,10 @@ import { fail } from "./output.js";
 import { SessionRegistry, type SessionRecord } from "./registry.js";
 import { send } from "./send.js";
 import { sendHcCommand } from "./send-hc.js";
+import { isSessionClosed } from "./session-closed.js";
 
 vi.mock("./send-hc.js", () => ({ sendHcCommand: vi.fn() }));
+vi.mock("./session-closed.js", () => ({ isSessionClosed: vi.fn() }));
 const open = vi.hoisted(() => vi.fn());
 vi.mock("./registry.js", () => ({ SessionRegistry: { open } }));
 vi.mock("./output.js", async (original) => ({
@@ -45,6 +47,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(fail).mockImplementation((_d, _j, code) => code);
   vi.mocked(sendHcCommand).mockResolvedValue(0);
+  vi.mocked(isSessionClosed).mockResolvedValue(false);
   open.mockResolvedValue({
     read: vi.fn().mockResolvedValue(HC_RECORD),
   } as unknown as SessionRegistry);
@@ -77,10 +80,30 @@ describe("session send to an hc session", () => {
         .fn()
         .mockResolvedValue({ ...HC_RECORD, closedAt: "2026-11-15T11:30:00Z" }),
     } as unknown as SessionRegistry);
+    vi.mocked(isSessionClosed).mockResolvedValue(true);
 
     const code = await send(ctx("child-reader", "Check it"));
 
     expect(code).toBe(1);
+    expect(sendHcCommand).not.toHaveBeenCalled();
+  });
+
+  it("reports a session whose hc terminal finished as closed, and sends nothing", async () => {
+    vi.mocked(isSessionClosed).mockResolvedValue(true);
+
+    const code = await send(ctx("child-reader", "Check it"));
+
+    expect(isSessionClosed).toHaveBeenCalledExactlyOnceWith(
+      HC_RECORD,
+      expect.anything(),
+    );
+    expect(code).toBe(1);
+    expect(fail).toHaveBeenCalledWith(
+      deps,
+      false,
+      1,
+      expect.stringContaining("Session child-reader is closed"),
+    );
     expect(sendHcCommand).not.toHaveBeenCalled();
   });
 

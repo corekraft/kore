@@ -2,6 +2,7 @@ import type { CommandContext, CommandHelp } from "../runtime/index.js";
 import { routeSession, terminalsFor } from "./backend.js";
 import { FAILED, USAGE_ERROR, fail } from "./output.js";
 import { SessionRegistry } from "./registry.js";
+import { isSessionClosed } from "./session-closed.js";
 import { sendHcCommand } from "./send-hc.js";
 
 const USAGE = "session send <name> --message <text>";
@@ -35,7 +36,8 @@ export async function send(context: CommandContext): Promise<number> {
       `No session named ${name}. Spawn it with \`session spawn\`, or check the name.`,
     );
   }
-  if (record.closedAt !== undefined) {
+  const terminals = terminalsFor(deps);
+  if (await isSessionClosed(record, terminals)) {
     return fail(
       deps,
       json,
@@ -43,7 +45,7 @@ export async function send(context: CommandContext): Promise<number> {
       `Session ${name} is closed (terminal ${record.terminal ?? "none"}); nothing was sent.`,
     );
   }
-  const routed = routeSession(record, terminalsFor(deps));
+  const routed = routeSession(record, terminals);
   if ("error" in routed) {
     return fail(deps, json, FAILED, routed.error);
   }
