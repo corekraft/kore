@@ -401,6 +401,9 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0100-poll-schedule.md`](ideas/0100-poll-schedule.md) — Session starts skip their own GitHub poll while a scheduled ledger poll keeps the ledger fresh
 - [`docs/ideas/0101-hook-server.md`](ideas/0101-hook-server.md) — Guard and feedback hooks go through a resident server instead of a cold bundle start
 - [`docs/ideas/0102-decision-two-way-check.md`](ideas/0102-decision-two-way-check.md) — Behind decision-two-way-check, decision post records the check's two-way route beside each challenger verdict and resumes a half-posted verdict without posting twice.
+- [`docs/ideas/0103-decision-supersedes-works-in-local-owner-waiver.md`](ideas/0103-decision-supersedes-works-in-local-owner-waiver.md) — decision-supersedes works in local (owner waiver)
+- [`docs/ideas/0104-decision-research-first-works-in-local-owner-waiver.md`](ideas/0104-decision-research-first-works-in-local-owner-waiver.md) — decision-research-first works in local (owner waiver)
+- [`docs/ideas/0105-decision-ask-outside-product-works-in-local-owner-waiver.md`](ideas/0105-decision-ask-outside-product-works-in-local-owner-waiver.md) — decision-ask-outside-product works in local (owner waiver)
 
 ## Operations and Guides
 
