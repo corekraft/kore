@@ -4,22 +4,56 @@ on:
   pull_request:
   push:
     branches: [main]
-  workflow_dispatch:
-    inputs:
-      test_workers:
-        description: "vitest workers for the two unit jobs (#2584): 2, 3 or 4; a pull request runs 4"
-        type: choice
-        options: ["2", "3", "4"]
-        default: "4"
 
 permissions:
   contents: read
 
-# The required check `check` is the last job: it needs the three parallel jobs
-# (the kore and harness unit suites with their coverage thresholds, and the
-# static checks), always runs, and fails unless each of them passed (#2572).
-# A manual dispatch runs every job.
+# On each pull request and each push to main, `fast` typechecks, lints and runs the unit tests related
+# to the files the change touches; `unit-kore`, `unit-harness` and `static-checks` run the full suites,
+# their coverage thresholds and kb-check --strict; and `scan` runs the security and quality scans. The
+# required check `check` is the last job: it needs all four of them, always runs, and fails unless each
+# passed (#2572, #2238). full.yml runs the same three full-suite jobs on a dispatch, once per landing, and
+# the judge reads its coverage. Both workflows run the unit suites and kb-check until the follow-up removes
+# them from this file. This file has no dispatch, so a dispatch never posts a check on a pull request head.
 jobs:
+  # The fast set, required on every pull request through `check`: typecheck, lint and the unit tests
+  # related to the files the change touches. The full suites also run in unit-kore, unit-harness and
+  # static-checks below until the follow-up removes them; full.yml runs them once per landing (AGENTS.md, Changes).
+  fast:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      MISE_TASK_RUN_AUTO_INSTALL: "false"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b # v5.2.7
+        with:
+          install: true
+          install_args: node npm opa gator helm promtool opentofu
+          cache: true
+      - name: Install CLI dependencies
+        run: npm ci --prefix tools/kore
+      - name: Install harness dependencies
+        run: npm ci --prefix tools/harness
+      - name: Build harness bundle
+        run: mise run harness-build
+      - name: Typecheck, lint and related unit tests
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          files="$(git diff --name-only --diff-filter=ACMR "$BASE_SHA" "$HEAD_SHA")"
+          if [ -z "$files" ]; then
+            echo "No changed files: the fast set has nothing to check."
+            exit 0
+          fi
+          printf '%s\n' "$files" | xargs -d '\n' mise run test-related
+
   unit-kore:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -27,7 +61,7 @@ jobs:
       contents: read
     env:
       MISE_TASK_RUN_AUTO_INSTALL: "false"
-      KORE_TEST_WORKERS: ${{ inputs.test_workers || '4' }}
+      KORE_TEST_WORKERS: "4"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -53,7 +87,7 @@ jobs:
       contents: read
     env:
       MISE_TASK_RUN_AUTO_INSTALL: "false"
-      KORE_TEST_WORKERS: ${{ inputs.test_workers || '4' }}
+      KORE_TEST_WORKERS: "4"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -118,26 +152,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: mise run kb-check -- --strict
 
-  check:
-    needs: [unit-kore, unit-harness, static-checks]
-    if: always()
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read
-    steps:
-      - name: Fail unless every check job passed
-        env:
-          NEEDS: ${{ toJSON(needs) }}
-        run: |
-          failed="$(jq -r 'to_entries[] | select(.value.result != "success" and .value.result != "skipped") | "\(.key): \(.value.result)"' <<<"$NEEDS")"
-          if [ -n "$failed" ]; then
-            echo "These jobs did not pass; open each one for its failing step:"
-            echo "$failed"
-            exit 1
-          fi
-          echo "Every check job passed."
-
   scan:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -160,3 +174,24 @@ jobs:
           SCAN_PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           SCAN_PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: mise run scan
+
+  # The required check: an always-run aggregator. It fails unless every job above it passed.
+  check:
+    needs: [fast, unit-kore, unit-harness, static-checks]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Fail unless every check job passed
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          failed="$(jq -r 'to_entries[] | select(.value.result != "success" and .value.result != "skipped") | "\(.key): \(.value.result)"' <<<"$NEEDS")"
+          if [ -n "$failed" ]; then
+            echo "These jobs did not pass; open each one for its failing step:"
+            echo "$failed"
+            exit 1
+          fi
+          echo "Every check job passed."

@@ -1,42 +1,58 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Runner } from "../runtime/index.js";
 import { gatherChecks } from "./checks.js";
-import { REVIEWERS, ok, review, rollupCheck, view } from "./checks-support.js";
-
-/** A CI job as `gh run view --json jobs` lists it, with the steps it ran. */
-const ciJob = (
-  name: string,
-  steps: { name: string; conclusion: string }[],
-) => ({
-  name,
-  steps,
-});
-
-/** The `gh run view --json jobs` output for these CI jobs. */
-const jobs = (...list: ReturnType<typeof ciJob>[]) =>
-  JSON.stringify({ jobs: list });
+import {
+  HEAD,
+  OTHER_HEAD,
+  REVIEWERS,
+  review,
+  rollupCheck,
+  runList,
+  runView,
+  view,
+} from "./checks-support.js";
 
 const runner = { run: vi.fn<Runner["run"]>() };
 const clean = [review("principles-review: No violations.")];
+const TARGET = { repo: "corekraft/kore", pr: 7 };
 const gather = (pr: ReturnType<typeof view>) =>
-  gatherChecks(runner, "/repo", "corekraft/kore", pr, REVIEWERS);
+  gatherChecks(runner, "/repo", TARGET, pr, REVIEWERS);
+const LIST = [
+  "run",
+  "list",
+  "--repo",
+  "corekraft/kore",
+  "--workflow",
+  "full.yml",
+  "--event",
+  "workflow_dispatch",
+  "--limit",
+  "100",
+  "--json",
+  "databaseId,headSha,url",
+];
+const VIEW = [
+  "run",
+  "view",
+  "777",
+  "--repo",
+  "corekraft/kore",
+  "--json",
+  "status,jobs,url",
+];
 
-/** A CI run's jobs: the two suites that carry coverage, each with its step's conclusion, and the static checks. */
-const suiteRun = (kore: string, harness: string) =>
-  jobs(
-    ciJob("unit-kore", [
-      { name: "Kore and reference app unit tests", conclusion: kore },
-    ]),
-    ciJob("unit-harness", [
-      { name: "Harness unit tests", conclusion: harness },
-    ]),
-    ciJob("static-checks", [{ name: "Harness tests", conclusion: "success" }]),
-    ciJob("check", []),
-  );
+beforeEach(() => {
+  runner.run.mockReset();
+  runner.run.mockResolvedValue(runList([]));
+});
 
 describe("gatherChecks reads CI, scan and the review", () => {
-  it("passes every check when CI, scan and each coverage step succeeded", async () => {
-    runner.run.mockResolvedValue(ok(suiteRun("success", "success")));
+  it("passes every check when CI, scan and the full job of the head's run succeeded", async () => {
+    runner.run
+      .mockResolvedValueOnce(runList([{ id: 777, headSha: HEAD }]))
+      .mockResolvedValueOnce(
+        runView([{ name: "full", conclusion: "success" }]),
+      );
     const pr = view({
       rollup: [rollupCheck("check"), rollupCheck("scan")],
       comments: clean,
@@ -47,11 +63,6 @@ describe("gatherChecks reads CI, scan and the review", () => {
       coverage: { result: "pass" },
       principlesReview: { result: "pass" },
     });
-    expect(runner.run).toHaveBeenCalledExactlyOnceWith(
-      "gh",
-      ["run", "view", "777", "--repo", "corekraft/kore", "--json", "jobs"],
-      { cwd: "/repo" },
-    );
   });
 
   it("fails CI with its conclusion as the detail", async () => {
@@ -86,7 +97,6 @@ const runUrl = (id: number) =>
 
 describe("gatherChecks reads the newest check run on the head", () => {
   it("passes CI when the newest run passed, though an older run listed first failed", async () => {
-    runner.run.mockResolvedValue(ok(suiteRun("success", "success")));
     const pr = view({
       rollup: [
         rollupCheck("check", "COMPLETED", "FAILURE", runUrl(100)),
@@ -98,7 +108,6 @@ describe("gatherChecks reads the newest check run on the head", () => {
   });
 
   it("fails CI when the newest run failed, though an older run listed first passed", async () => {
-    runner.run.mockResolvedValue(ok(suiteRun("success", "success")));
     const pr = view({
       rollup: [
         rollupCheck("check", "COMPLETED", "SUCCESS", runUrl(100)),
@@ -112,7 +121,6 @@ describe("gatherChecks reads the newest check run on the head", () => {
   });
 
   it("is pending CI when the newest run is still running, though an older run passed", async () => {
-    runner.run.mockResolvedValue(ok(suiteRun("success", "success")));
     const pr = view({
       rollup: [
         rollupCheck("check", "COMPLETED", "SUCCESS", runUrl(100)),
@@ -128,7 +136,6 @@ describe("gatherChecks reads the newest check run on the head", () => {
 
 describe("gatherChecks picks the newest run by run id, then by start time", () => {
   it("takes the highest run id, not the last one listed", async () => {
-    runner.run.mockResolvedValue(ok(suiteRun("success", "success")));
     const pr = view({
       rollup: [
         rollupCheck("check", "COMPLETED", "FAILURE", runUrl(200)),
@@ -142,7 +149,6 @@ describe("gatherChecks picks the newest run by run id, then by start time", () =
   });
 
   it("takes the later start when two check runs of one workflow run share the head", async () => {
-    runner.run.mockResolvedValue(ok(suiteRun("success", "success")));
     const pr = view({
       rollup: [
         rollupCheck(
@@ -165,7 +171,7 @@ describe("gatherChecks picks the newest run by run id, then by start time", () =
   });
 });
 
-describe("gatherChecks reads scan and coverage from the newest run", () => {
+describe("gatherChecks reads scan from the newest run", () => {
   it("reads scan from its newest run too", async () => {
     const pr = view({
       rollup: [
@@ -175,152 +181,45 @@ describe("gatherChecks reads scan and coverage from the newest run", () => {
     });
     expect((await gather(pr)).scan).toEqual({ result: "pass" });
   });
-
-  it("reads coverage from the run of the newest CI check, not the first listed", async () => {
-    runner.run.mockResolvedValue(ok(suiteRun("success", "success")));
-    const pr = view({
-      rollup: [
-        rollupCheck("check", "COMPLETED", "FAILURE", runUrl(100)),
-        rollupCheck("check", "COMPLETED", "SUCCESS", runUrl(200)),
-      ],
-    });
-    expect((await gather(pr)).coverage).toEqual({ result: "pass" });
-    expect(runner.run).toHaveBeenCalledExactlyOnceWith(
-      "gh",
-      ["run", "view", "200", "--repo", "corekraft/kore", "--json", "jobs"],
-      { cwd: "/repo" },
-    );
-  });
 });
 
-describe("gatherChecks reads coverage from the CI run", () => {
-  it("is missing, and calls no gh, when CI has no run URL", async () => {
-    runner.run.mockClear();
-    const pr = view({
-      rollup: [rollupCheck("check", "COMPLETED", "SUCCESS", "")],
-    });
-    expect((await gather(pr)).coverage).toEqual({
-      result: "missing",
-      detail: "no CI run on the PR to read coverage out of",
-    });
-    expect(runner.run).not.toHaveBeenCalled();
-  });
-
-  it("is missing when gh run view fails", async () => {
-    runner.run.mockResolvedValue({ stdout: "", stderr: "boom", code: 1 });
-    const pr = view({ rollup: [rollupCheck("check")] });
-    expect((await gather(pr)).coverage).toEqual({
-      result: "missing",
-      detail: "gh run view 777 failed",
-    });
-  });
-
-  it("is missing when gh returns output that is not JSON", async () => {
-    runner.run.mockResolvedValue(ok("not json"));
-    const pr = view({ rollup: [rollupCheck("check")] });
-    expect((await gather(pr)).coverage).toEqual({
-      result: "missing",
-      detail: "gh run view 777 returned unreadable output",
-    });
-  });
-});
-
-describe("gatherChecks reads each suite from its own job", () => {
-  it("passes coverage when each suite's step succeeded in its own job", async () => {
-    runner.run.mockResolvedValue(ok(suiteRun("success", "success")));
-    const pr = view({ rollup: [rollupCheck("check")] });
-    expect((await gather(pr)).coverage).toEqual({ result: "pass" });
-  });
-
-  it("is missing when the job that runs a suite is absent from the run", async () => {
-    runner.run.mockResolvedValue(
-      ok(
-        jobs(
-          ciJob("unit-kore", [
-            {
-              name: "Kore and reference app unit tests",
-              conclusion: "success",
-            },
-          ]),
-          ciJob("check", []),
-        ),
-      ),
-    );
-    const pr = view({ rollup: [rollupCheck("check")] });
-    expect((await gather(pr)).coverage).toEqual({
-      result: "missing",
-      detail: 'no "unit-harness" job in run 777',
-    });
-  });
-
-  it("is missing when a suite's step is absent from its own job", async () => {
-    runner.run.mockResolvedValue(
-      ok(
-        jobs(
-          ciJob("unit-kore", [
-            {
-              name: "Kore and reference app unit tests",
-              conclusion: "success",
-            },
-          ]),
-          ciJob("unit-harness", []),
-        ),
-      ),
-    );
-    const pr = view({ rollup: [rollupCheck("check")] });
-    expect((await gather(pr)).coverage).toEqual({
+describe("gatherChecks reads coverage from the full job of a dispatched run for the head", () => {
+  it("is missing, and names the queue, when no full run was dispatched for the head", async () => {
+    runner.run.mockResolvedValueOnce(runList([]));
+    expect((await gather(view())).coverage).toEqual({
       result: "missing",
       detail:
-        'no "Harness unit tests" step in the "unit-harness" job of run 777',
+        "no full run for abc1234: land it through harness queue merge, which dispatches full.yml's full job for the head",
+    });
+    expect(runner.run).toHaveBeenCalledExactlyOnceWith("gh", LIST, {
+      cwd: "/repo",
     });
   });
 
-  it("does not count the static checks' Harness tests step as coverage", async () => {
-    runner.run.mockResolvedValue(
-      ok(
-        jobs(
-          ciJob("unit-kore", [
-            {
-              name: "Kore and reference app unit tests",
-              conclusion: "success",
-            },
-          ]),
-          ciJob("static-checks", [
-            { name: "Harness tests", conclusion: "success" },
-          ]),
-        ),
-      ),
+  it("ignores a full run for another head, even when it is the newest", async () => {
+    runner.run.mockResolvedValueOnce(
+      runList([{ id: 900, headSha: OTHER_HEAD }]),
     );
-    const pr = view({ rollup: [rollupCheck("check")] });
-    expect((await gather(pr)).coverage).toEqual({
+    expect((await gather(view())).coverage).toEqual({
       result: "missing",
-      detail: 'no "unit-harness" job in run 777',
+      detail:
+        "no full run for abc1234: land it through harness queue merge, which dispatches full.yml's full job for the head",
     });
+    expect(runner.run).toHaveBeenCalledTimes(1);
   });
-});
 
-describe("gatherChecks reads each suite step's conclusion", () => {
-  it.each([
-    ["Kore and reference app unit tests", "failure", "success"],
-    ["Harness unit tests", "success", "failure"],
-  ])(
-    "fails coverage naming the suite step when %s did not succeed",
-    async (step, kore, harness) => {
-      runner.run.mockResolvedValue(ok(suiteRun(kore, harness)));
-      const pr = view({ rollup: [rollupCheck("check")] });
-      expect((await gather(pr)).coverage).toEqual({
-        result: "fail",
-        detail: `${step}: failure`,
-      });
-    },
-  );
-
-  it("is pending coverage while a suite's step has no conclusion yet", async () => {
-    runner.run.mockResolvedValue(ok(suiteRun("success", "")));
-    const pr = view({ rollup: [rollupCheck("check")] });
-    expect((await gather(pr)).coverage).toEqual({
-      result: "pending",
-      detail: "Harness unit tests: not finished",
-    });
+  it("reads the newest run for the head, past runs of other heads", async () => {
+    runner.run
+      .mockResolvedValueOnce(
+        runList([
+          { id: 900, headSha: OTHER_HEAD },
+          { id: 777, headSha: HEAD },
+        ]),
+      )
+      .mockResolvedValueOnce(
+        runView([{ name: "full", conclusion: "success" }]),
+      );
+    expect((await gather(view())).coverage).toEqual({ result: "pass" });
+    expect(runner.run).toHaveBeenNthCalledWith(2, "gh", VIEW, { cwd: "/repo" });
   });
 });

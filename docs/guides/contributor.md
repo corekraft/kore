@@ -46,8 +46,9 @@ see [The harness bundle](#the-harness-bundle).
    specs that name its directory (`tools/kore/.husky/related-tests.mjs`). To run the same
    typecheck, lint and related tests by hand, without a commit, use
    `mise run test-related <files>`; it runs every step and reports each failure. The
-   full suites with coverage thresholds run in CI `check`, which the `main`
-   ruleset requires before merge (changes to that ruleset go through
+   full suites with coverage thresholds run in `full.yml`, which `harness queue
+   merge` dispatches once per landing for the head, and `check.yml` runs the same unit suites and kb-check --strict too until a follow-up removes them from it; the `main` ruleset requires
+   `check` before merge (changes to that ruleset go through
    `harness ruleset sync`, previewed first and confirmed once the operator
    agrees (`harness ruleset sync --help` names the steps); a changed rule starts in the `main-candidate` ruleset, ADR 0090); run them locally with `mise run test`. The
    Stop hook only typechecks.
@@ -67,7 +68,7 @@ see [The harness bundle](#the-harness-bundle).
    `KORE_TEST_WORKERS` (a positive whole number exported in the shell)
    overrides it on a local host, for example for a run that wants more
    workers than a live cluster on the same host leaves room for (#405). CI's
-   two unit jobs in `check.yml` set it to four (a dispatch of `check` takes a
+   two unit jobs in `full.yml` set it to four (a dispatch of `full.yml` takes a
    `test_workers` input of 2, 3 or 4 to measure another count). The
    test-budget hook scales the one-second spec file budget with the workers a
    run used: one second at two or fewer, two seconds at four, in proportion
@@ -95,7 +96,7 @@ see [The harness bundle](#the-harness-bundle).
    at tree <hash>" and runs nothing; a changed tree is a different
    hash, and a different related-test list is a different step, so those run. A
    tree git cannot read just runs the tests. The typecheck and scans still run,
-   and CI `check` still runs the full suites. A
+   and `full.yml`, dispatched once per landing, still runs the full suites. A
    live `kore local up` or live spec run holds the exclusive host lease (`~/.kore/locks/host-lease.lock`, ADR
    0094): `session spawn` refuses a new writer while it is held, and a hook test
    run beside it prints `audit: host lease held by pid N` and appends to

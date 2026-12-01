@@ -146,7 +146,7 @@ describe("profileFindings for the docs-only profile", () => {
     ).toEqual([]);
   });
 
-  it("accepts a docs-only section whose Run names no kb-check, as CI check runs kb-check --strict on the head", () => {
+  it("accepts a docs-only section whose Run names no kb-check, as full.yml runs kb-check --strict, dispatched once per landing by harness queue merge", () => {
     expect(
       profileFindings(42, DOCS, section(DIAGRAM_SKIP, NO_PROOF_SKIP)),
     ).toEqual([]);
