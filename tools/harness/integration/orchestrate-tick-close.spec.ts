@@ -59,14 +59,11 @@ describe("a pane closed through HarnessCli reads as closed to the tick", () => {
     if ("error" in started) {
       throw new Error(started.error.message);
     }
+    // No result yet: the session is still running, so a tick pass that does not read the pane as closed must call
+    // `session wait` on it. That call is what the test looks for after close().
     const record = {
       name: NAME,
       terminal: started.id,
-      result: {
-        outcome: "done",
-        at: "2026-12-01T00:00:00.000Z",
-        summary: "ok",
-      },
     };
     const { fs, files, registry } = store({
       [FILE]: JSON.stringify(record),
@@ -75,7 +72,15 @@ describe("a pane closed through HarnessCli reads as closed to the tick", () => {
     const runner: Runner = {
       run: (command, args): Promise<RunResult> => {
         calls.push({ command, args: [...args] });
-        return Promise.resolve({ stdout: "", stderr: "", code: 0 });
+        return Promise.resolve(
+          args.includes("wait")
+            ? {
+                stdout: "",
+                stderr: "session is still working",
+                code: 1,
+              }
+            : { stdout: "", stderr: "", code: 0 },
+        );
       },
     };
     const tick = new TickCli(
@@ -94,15 +99,18 @@ describe("a pane closed through HarnessCli reads as closed to the tick", () => {
       },
     );
 
-    expect((await tick.panes("0042"))[0]?.state).toBe("done");
+    // Before close the tick reads the pane through `session wait`, which reports it still working.
+    expect((await tick.panes("0042"))[0]?.state).toBe("running");
+    expect(calls.filter((c) => c.args.includes("wait")).length).toBe(1);
+    calls.length = 0;
 
     await tick.close(NAME);
 
+    // A real tick pass after close: it must read the pane as closed without calling session wait on it.
     expect((await tick.panes("0042"))[0]?.state).toBe("closed");
     expect(calls.filter((c) => c.args.includes("wait"))).toEqual([]);
     expect(JSON.parse(files.get(FILE) ?? "{}")).toMatchObject({
       name: NAME,
-      result: { outcome: "done" },
       closedAt: "2026-12-01T01:00:00.000Z",
     });
   });
