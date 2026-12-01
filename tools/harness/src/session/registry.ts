@@ -247,7 +247,7 @@ export class SessionRegistry {
     const existing = await this.read(name);
     return existing === undefined || existing.closedAt !== undefined
       ? undefined
-      : `A session record for ${name} (terminal ${existing.terminal ?? "none"}) already exists and is not closed; run \`session wait ${name}\` then \`session close ${name}\`, or pick another name.`;
+      : `A session record for ${name} (terminal ${existing.terminal ?? "none"}) already exists and is not closed; run \`session wait ${name}\`, end its hc terminal with \`hc kill <t>\` then \`hc rm <t>\`, or pick another name.`;
   }
 
   /** Records a new session; refuses to replace one that is not closed, even under a race. */

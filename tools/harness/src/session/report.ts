@@ -255,5 +255,5 @@ export const reportHelp: CommandHelp = {
     detail:
       "Writes .kore/report/<session>.json in the session's checkout, then sends one notice line to the parent when it is an agent terminal.",
   },
-  seeAlso: ["session wait", "session close"],
+  seeAlso: ["session wait", "session prune"],
 };

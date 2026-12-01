@@ -23,7 +23,7 @@ const RECORD: SessionRecord = {
 const FILE = `${STATE}/image-trust-writer.json`;
 const CLOSED = { ...RECORD, closedAt: "2026-01-02T03:06:00.000Z" };
 const OPEN_REASON =
-  "A session record for image-trust-writer (terminal none) already exists and is not closed; run `session wait image-trust-writer` then `session close image-trust-writer`, or pick another name.";
+  "A session record for image-trust-writer (terminal none) already exists and is not closed; run `session wait image-trust-writer`, end its hc terminal with `hc kill <t>` then `hc rm <t>`, or pick another name.";
 
 /** Opens the registry the way a command does, over the fake deps. */
 async function openWith(deps: FakeDeps): Promise<SessionRegistry> {

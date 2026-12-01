@@ -252,7 +252,7 @@ describe("verifyThenSend keeps a record open when hc cannot stop its pane", () =
     await expect(
       verifyThenSend(deps, admitted, settled, "t2", BRIEF),
     ).resolves.toStrictEqual({
-      error: `REFUSAL. hc could not stop the pane (hc: hc is down); close it with session close ${NAME}.`,
+      error: `REFUSAL. hc could not stop the pane (hc: hc is down); close it with hc kill t2, then hc rm t2.`,
     });
     expect(registry.write).not.toHaveBeenCalledWith(
       expect.objectContaining({ closedAt: expect.any(String) }),

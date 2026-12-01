@@ -52,7 +52,7 @@ async function killIfLive(
 }
 
 /**
- * Ends a session's hc terminal without the session close: reads the record by name, kills the terminal when it is
+ * Ends a session's hc terminal, as the orchestrator ends its own pane: reads the record by name, kills the terminal when it is
  * live, then removes it. A session with no record or no terminal, and a terminal hc no longer has (not-found from
  * any call), is already ended. A terminal this process did not spawn (its parent is not its own terminal, or it has
  * none) is left alone, with one stderr line, and reports "left": its terminal is still live, so the caller must not

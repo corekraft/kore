@@ -5,8 +5,8 @@ describe("the root guide", () => {
   it("has the three common flows as data, in order, each step a command the harness has", () => {
     expect(rootGuide.flows).toEqual([
       {
-        name: "spawn, wait, close",
-        steps: ["session spawn", "session wait", "session close"],
+        name: "spawn, wait, prune",
+        steps: ["session spawn", "session wait", "session prune"],
       },
       { name: "pr open, checks", steps: ["pr open", "pr checks"] },
       { name: "flag audit, activate", steps: ["flag audit", "flag activate"] },
