@@ -614,8 +614,16 @@ are not defined here. They stay open for [#2573](https://github.com/corekraft/ko
 - **Judge**: this file defines the Judge role under [Agent roles](#agent-roles).
   The homonym question is only about other domains' senses: an identity
   (`kore-judge`), an app (ADR 0122), and the precheck's package.
-- **Guard**: a hook that enforces an AGENTS.md rule, and a role guard that
-  ADR 0091 does not count as containment.
+- **Guard**: a hook that enforces an AGENTS.md rule. The read-only role guard
+  (role-read-only) was removed by [ADR 0202](decisions/0202-read-only-roles-are-bounded-by-their-role-definitions-not-the-role-read-only-guard.md),
+  and the writer's guard-file refusal went with it (#2770 (e)). Read-only roles
+  are bounded by their definitions' `disallowedTools` (#2763 (b), #2847 (R0)).
+  The role rules still in `.claude/guardrails.yaml` are role-worktree and
+  role-no-merge (enforce) and role-hc-raw (audit only). role-read-only keeps its
+  row only as the id of the unquoted-heredoc refusal, until #2916 retires it.
+  `checkProtected` in `guard-role-protected.ts` refuses host secrets for every
+  role, and gated harness commands and workflow dispatch for the writer. ADR 0091
+  does not count a role guard as containment.
 - **Session**: an hc session and `session spawn`.
 - **Ledger**: the stage ledger here, and the rollout schema ledger in Platform
   releases.
