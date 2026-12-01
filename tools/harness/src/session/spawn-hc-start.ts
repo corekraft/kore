@@ -193,7 +193,7 @@ async function settleTimedOut(
       registry,
     );
     return {
-      error: `hc did not start ${name} within ${minutes} minutes: listing its terminals failed: ${message}. Its record is closed as blocked.`,
+      error: `hc did not start ${name} within ${minutes} minutes: listing its terminals failed: ${message}. Its record is closed as blocked. Once hc answers, check hc ls --label kore-session=${name}, kill or remove any leftover terminal a late hc run left (hc kill <t>, hc rm <t>), then rerun session spawn ${name}.`,
     };
   }
   const live = listed.find((terminal) => terminal.state === "live");
@@ -207,7 +207,7 @@ async function settleTimedOut(
     registry,
   );
   return {
-    error: `hc did not start ${name} within ${minutes} minutes: ${unlabelled}. Its record is closed as blocked.`,
+    error: `hc did not start ${name} within ${minutes} minutes: ${unlabelled}. Its record is closed as blocked. A late hc run may have left a terminal behind: check hc ls --label kore-session=${name}, kill or remove any leftover terminal (hc kill <t>, hc rm <t>), then rerun session spawn ${name}.`,
   };
 }
 

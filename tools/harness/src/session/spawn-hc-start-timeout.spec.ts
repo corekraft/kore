@@ -84,7 +84,7 @@ function startAndTimeOut(): ReturnType<typeof startSession> {
   return started;
 }
 
-const NO_LIVE_ERROR = `hc did not start ${NAME} within 5 minutes: no live terminal is labelled kore-session=${NAME}. Its record is closed as blocked.`;
+const NO_LIVE_ERROR = `hc did not start ${NAME} within 5 minutes: no live terminal is labelled kore-session=${NAME}. Its record is closed as blocked. A late hc run may have left a terminal behind: check hc ls --label kore-session=${NAME}, kill or remove any leftover terminal (hc kill <t>, hc rm <t>), then rerun session spawn ${NAME}.`;
 
 describe("startSession bounds a run that never settles with the start timeout", () => {
   it("waits on the clock for the start timeout, as an unref'd timer", async () => {
@@ -170,7 +170,7 @@ describe("startSession closes a timed-out start as blocked when its terminals ca
     });
 
     await expect(startAndTimeOut()).resolves.toEqual({
-      error: `hc did not start ${NAME} within 5 minutes: listing its terminals failed: hc: hc is unreachable. Its record is closed as blocked.`,
+      error: `hc did not start ${NAME} within 5 minutes: listing its terminals failed: hc: hc is unreachable. Its record is closed as blocked. Once hc answers, check hc ls --label kore-session=${NAME}, kill or remove any leftover terminal a late hc run left (hc kill <t>, hc rm <t>), then rerun session spawn ${NAME}.`,
     });
     expect(registry.write).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
