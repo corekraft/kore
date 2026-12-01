@@ -404,6 +404,7 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0103-decision-supersedes-works-in-local-owner-waiver.md`](ideas/0103-decision-supersedes-works-in-local-owner-waiver.md) — decision-supersedes works in local (owner waiver)
 - [`docs/ideas/0104-decision-research-first-works-in-local-owner-waiver.md`](ideas/0104-decision-research-first-works-in-local-owner-waiver.md) — decision-research-first works in local (owner waiver)
 - [`docs/ideas/0105-decision-ask-outside-product-works-in-local-owner-waiver.md`](ideas/0105-decision-ask-outside-product-works-in-local-owner-waiver.md) — decision-ask-outside-product works in local (owner waiver)
+- [`docs/ideas/0106-the-unquoted-heredoc-tag-refusal-gets-its-own-guardrail-row.md`](ideas/0106-the-unquoted-heredoc-tag-refusal-gets-its-own-guardrail-row.md) — The unquoted heredoc tag refusal gets its own guardrail row, so role-read-only can retire with no gap
 
 ## Operations and Guides
 
