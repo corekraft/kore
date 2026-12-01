@@ -3,7 +3,7 @@ status: accepted
 scope: platform
 summary: The repository moves from a single context to one folder per domain under docs/domains, with its ADRs physically moved there, so agents read by progressive disclosure.
 date: 2026-11-28
-last-verified: 2026-11-30
+last-verified: 2026-12-01
 ---
 
 # ADR 0193: Each domain keeps its own charter, capabilities, glossary and ADRs
@@ -207,3 +207,25 @@ Recorded from the owner's decision of 2026-11-30:
   batch.
 - The first batch is database-change, mesh-security, cli and platform-releases,
   one pull request for #2423, #2424, #2426 and #2427.
+
+## Refinements (2026-12-01, the capability check, #2282)
+
+Recorded from the owner's decision on #2282, approved 2026-12-01. kb-check
+compares each `CAPABILITIES.md` status with what `harness capability status`
+computes, read-only, and the check is an error from the start. Two rules sit
+under it, and neither supersedes this ADR:
+
+- **D1, CI reads the evidence with the workflow's own token.** The
+  `static-checks` job gets `contents: read`, `issues: read` and
+  `pull-requests: read`, and keeps `persist-credentials: false`.
+  `GH_TOKEN: ${{ github.token }}` is set on the Knowledge base step only, never
+  on the job. That token is the default one, short-lived, scoped to this
+  repository and read-only; no secret, PAT or key is created or widened. A
+  failed `gh` call is one line that names the call and says to set `GH_TOKEN`
+  or run `gh auth login`; kb-check never skips the check silently.
+- **D2, with no ledger file the check reads no activations.** Where the ledger
+  file is missing (CI), statuses are computed with no activations. A row marked
+  `live` that names a flag is a warning, which never fails `--strict`. Every
+  other differing row is a finding, and a `flag: none` capability marked `live`
+  is a finding. On lane hosts, where the ledger file exists, the comparison is
+  full.
