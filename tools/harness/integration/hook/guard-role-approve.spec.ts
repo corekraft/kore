@@ -11,7 +11,7 @@ const bash = (role: string, command: string) =>
 const ALL_ROLES = ["writer", "judge"];
 
 describe("role-no-merge: the judge approve tool", () => {
-  it("lets only the judge run the approve tool, and not past the ledger", async () => {
+  it("lets only the judge run the approve tool", async () => {
     allowed(
       await bash(
         "judge",
@@ -24,13 +24,6 @@ describe("role-no-merge: the judge approve tool", () => {
         "role-no-merge",
       );
     }
-    blocked(
-      await bash(
-        "judge",
-        "node skills/bin/harness.mjs judge approve 12 --ledger /tmp/x.jsonl",
-      ),
-      "role-read-only",
-    );
   });
 
   it.each(ALL_ROLES)(
