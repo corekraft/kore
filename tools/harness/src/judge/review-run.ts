@@ -20,7 +20,7 @@ export interface ReviewPorts {
   wait(name: string): Promise<{ outcome: "done" | "blocked" }>;
   /** The text the Reviewer answered with, read by its session name. */
   read(name: string): Promise<string>;
-  /** `session close`. */
+  /** Ends the Reviewer's hc terminal: kill, then remove. Called only once wait has returned, done or blocked. */
   close(name: string): Promise<void>;
   /** Appends a review.run event for the PR, with the findings a verdict gave; a failed event is an error. */
   record(pr: number, label: string, findings?: number): Promise<void>;
@@ -96,13 +96,16 @@ export class ReviewRun {
     );
   }
 
-  /** One Reviewer pane on one head; its findings, or a recorded failure. The pane is always closed. */
+  /**
+   * One Reviewer pane on one head; its findings, or a recorded failure. The pane is ended once its wait has
+   * returned (done or blocked). A wait that throws never settled, so it leaves the pane alone.
+   */
   private async review(pr: number, head: string): Promise<string[]> {
     const name = `pr${pr}-reviewer`;
     await this.ports.spawn(name, reviewerBrief(pr, head));
+    const waited = await this.ports.wait(name);
     let text: string;
     try {
-      const waited = await this.ports.wait(name);
       if (waited.outcome === "blocked") {
         await this.ports.record(pr, "failed:blocked");
         throw new JudgeError(

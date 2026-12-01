@@ -23,6 +23,7 @@ export {
 } from "./registry.js";
 export { recordsOfTerminal, type TerminalRecords } from "./terminal-record.js";
 export { hcMessage, terminalsFor } from "./backend.js";
+export { endOnHc } from "./end-on-hc.js";
 export { startLedgerWatch } from "./spawn-hc-watch.js";
 export { readReport, reportPath } from "./report-file.js";
 import { check, checkHelp } from "./check.js";
