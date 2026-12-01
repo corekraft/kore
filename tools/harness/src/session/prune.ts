@@ -96,6 +96,49 @@ function listAndPrint(
   return 0;
 }
 
+/** One entry --apply went through: its path, its verdict, and what applyTo returned for it. */
+interface Applied {
+  entry: WorktreeEntry;
+  verdict: WorktreeVerdict;
+  outcome: Removal;
+}
+
+/** Runs applyTo on each entry in git's order, reporting each row as it finishes, and returns the rows. */
+async function applyEach(
+  deps: CliDeps,
+  entries: readonly WorktreeEntry[],
+  verdicts: readonly WorktreeVerdict[],
+  main: string,
+  report: (row: Applied) => void = () => undefined,
+): Promise<Applied[]> {
+  const rows: Applied[] = [];
+  for (const [index, entry] of entries.entries()) {
+    const verdict = verdicts[index];
+    if (verdict === undefined) {
+      continue;
+    }
+    const row: Applied = {
+      entry,
+      verdict,
+      outcome: await applyTo(deps, entry, verdict, main),
+    };
+    rows.push(row);
+    report(row);
+  }
+  return rows;
+}
+
+/** One removal in the --json output: the path a would-remove candidate was tried at, and what git did or why it was refused. */
+type JsonRemoval = { path: string } & (
+  { removed: true; message: string } | { removed: false; reason: string }
+);
+
+function jsonRemoval(row: Applied): JsonRemoval {
+  return row.outcome.removed
+    ? { path: row.entry.path, removed: true, message: row.outcome.message }
+    : { path: row.entry.path, removed: false, reason: row.outcome.reason };
+}
+
 /** `session prune --apply`: prints each entry's removal or kept reason in git's order, then the count of each. */
 async function applyAndPrint(
   deps: CliDeps,
@@ -104,19 +147,14 @@ async function applyAndPrint(
   main: string,
 ): Promise<number> {
   let removed = 0;
-  for (const [index, entry] of entries.entries()) {
-    const verdict = verdicts[index];
-    if (verdict === undefined) {
-      continue;
-    }
-    const outcome = await applyTo(deps, entry, verdict, main);
+  await applyEach(deps, entries, verdicts, main, ({ outcome }) => {
     if (outcome.removed) {
       removed += 1;
       deps.stdout(`${outcome.message}\n`);
     } else {
       deps.stdout(`kept: ${outcome.reason}\n`);
     }
-  }
+  });
   deps.stdout(`${removed} removed, ${verdicts.length - removed} kept.\n`);
   return 0;
 }
@@ -125,7 +163,8 @@ async function applyAndPrint(
  * `session prune`: lists each git worktree with the verdict a prune would give it, in git's order, then
  * the count of each. The verdicts come from the classifier (#2783, #2784); this command adds no rule of its
  * own. Without --apply it removes nothing. With --apply it removes each would-remove worktree through
- * removeMergedWorktree (#2793). With --json it prints one object, the shape #2794 extends with removals.
+ * removeMergedWorktree (#2793). With --json it prints one object with apply, the worktrees with their verdicts,
+ * and one removal per would-remove candidate it tried (#2794); with --apply that is the outcome of each removal.
  */
 export async function prune({
   json,
@@ -133,14 +172,6 @@ export async function prune({
   deps,
 }: CommandContext): Promise<number> {
   const apply = options.apply === true;
-  if (apply && json) {
-    return fail(
-      deps,
-      json,
-      FAILED,
-      "--apply with --json is not supported yet, because its JSON has no removals. Run `harness session prune --apply` without --json, or `harness session prune --json` to list without removing.",
-    );
-  }
   const main = await mainRoot(deps);
   if (main === undefined) {
     return fail(
@@ -172,13 +203,15 @@ export async function prune({
     nodeLinks,
   );
   if (json) {
+    const rows = apply ? await applyEach(deps, entries, verdicts, main) : [];
     const worktrees = entries.flatMap((entry, index) => {
       const verdict = verdicts[index];
       return verdict === undefined ? [] : [jsonWorktree(entry, verdict)];
     });
-    deps.stdout(
-      `${JSON.stringify({ apply: false, worktrees, removals: [] })}\n`,
-    );
+    const removals = rows
+      .filter((row) => row.verdict.verdict === "would remove")
+      .map(jsonRemoval);
+    deps.stdout(`${JSON.stringify({ apply, worktrees, removals })}\n`);
     return 0;
   }
   return apply

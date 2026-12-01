@@ -55,4 +55,17 @@ describe("the help of session prune", () => {
       "With --json, it prints one object with apply false, the worktrees with their verdicts, and an empty removals list.",
     );
   });
+
+  it("says --apply with --json prints apply true and one removal per candidate, with its path and message or reason", () => {
+    expect(pruneHelp.purpose).toContain(
+      "With --apply and --json, it prints one object with apply true, the worktrees with their verdicts, and a removals list with one entry per would-remove worktree, giving its path and either its message or its refusal reason.",
+    );
+    expect(pruneHelp.purpose).not.toContain("--json is refused");
+  });
+
+  it("no longer exits 1 for --apply with --json", () => {
+    expect(
+      pruneHelp.exits.find((exit) => exit.code === 1)?.meaning,
+    ).not.toContain("--apply was given with --json");
+  });
 });
