@@ -49,7 +49,7 @@ description = "Run tests that do not require a cluster"
 run = "npm --prefix tools/kore test && npm --prefix apps/reference test && npm --prefix tools/harness test"
 
 [tasks.test-kore]
-description = "Run the tools/kore unit tests with their coverage threshold, then the reference app tests: the half of `test` that CI check's unit-kore job runs (harness-test is the other half)"
+description = "Run the tools/kore unit tests with their coverage threshold, then the reference app tests: the half of `test` that full.yml's unit-kore job runs (harness-test is the other half)"
 run = "npm --prefix tools/kore test && npm --prefix apps/reference test"
 
 [tasks.test-related]
@@ -93,7 +93,7 @@ description = "Format files with the pinned prettier: mise run format <files>"
 run = "tools/kore/node_modules/.bin/prettier --write"
 
 [tasks.test-hooks]
-description = "Check skill links and workflow permissions with the harness hooks, and that the settings deny list is the one the inventory generates. full.yml static-checks runs kb-check --strict, dispatched once per landing by harness queue merge. The hook and eval tests are integration tests (#373), run by test-integration and the integration merge check. Runs the kore barrel-rule test first, so CI check covers it until integration tests have their own step (#418)"
+description = "Check skill links and workflow permissions with the harness hooks, and that the settings deny list is the one the inventory generates. full.yml static-checks runs kb-check --strict, dispatched once per landing by harness queue merge. The hook and eval tests are integration tests (#373), run by test-integration and the integration merge check. Runs the kore barrel-rule test first, so full.yml static-checks covers it until integration tests have their own step (#418)"
 depends = ["test-barrel-rule"]
 run = [".claude/hooks/harness.sh hook skill-links --strict", ".claude/hooks/harness.sh hook workflow-permissions --strict", ".claude/hooks/harness.sh guardrail deny --check"]
 

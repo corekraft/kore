@@ -83,6 +83,7 @@ one CPU for three minutes each, and that was the heaviest load on
 kore-agents with two lanes running; writers queued behind one another's
 runs. full.yml static-checks runs `mise run kb-check -- --strict`, dispatched
 once per landing by harness queue merge, which lands only on a green full run,
-so the local run checked nothing the merge gate does not. `pr evidence` still needs a `--run`, and the judge reads
-`check` for the kb-check result. The cost is later feedback: a writer learns
-of a kb-check finding after the push.
+so the local run checked nothing the merge gate does not. `pr evidence` still
+needs a `--run`, and the judge reads full.yml's full job, which needs
+static-checks, for the kb-check result. The cost is later feedback: a writer
+learns of a kb-check finding after the push.

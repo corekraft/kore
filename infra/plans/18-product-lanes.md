@@ -759,7 +759,7 @@ from main by its script, never rebased by hand, and lands through
 - [ ] The flow limits are enforced, and landing goes through a merge queue. Flow
       limits reported by `lanes-ready` in audit merged (#2492, #2228); the merge queue
       planner merged (#2540, #2229); `queue merge` lands approved pull requests one at a time through `judge merge` (#2550, #2230). The limits are still reported in audit; enforcing them is a guardrail mode change that needs the owner (see Graph and running decisions), so the box stays open.
-- [ ] The CI `check` runs fast on each pull request (typecheck, lint, related tests) and the full suites and coverage once per landing, dispatched by `queue merge` for the head commit (owner, 2026-11-28, PR #2237; #2238).
+- [ ] The CI `check` runs fast on each pull request (typecheck, lint, related tests), and `full.yml` runs the full suites and coverage once per landing, dispatched by `queue merge` for the head commit (owner, 2026-11-28, PR #2237; #2238).
 - [ ] Live proofs move to kore-vps, rehearsed locally first, top cross-domain products first,
       two or three flags per bring-up. The off-render comparison and rehearsal
       record merged (#2350, #2209); the `proof rehearse` command merged (#2480, #2210). `proof rehearse` renders without a
@@ -864,12 +864,11 @@ that needs no kore-vps run. The owner's only touch is the last item.
 - "Outcome" keeps its glossary meaning, the observed result that closes an
   idea. A ranked end-to-end result is a cross-domain product, never an
   outcome (owner, 2026-11-28, from the graph grilling).
-- The CI `check` stays a required check: it is the one gate that runs the
-  full suites and coverage on the head commit independently of the author,
-  which the two-way-door test needs. It runs less often instead: a fast
-  required check (typecheck and related tests) on each pull request, and the
-  full suites and coverage once per landing in the merge queue (owner,
-  2026-11-28, from the graph grilling).
+- The CI `check` stays a required check and runs less instead: a fast set
+  (typecheck and related tests) on each pull request. The full suites and
+  coverage run in `full.yml`, once per landing in the merge queue, which keeps
+  the gate on the head commit independent of the author, as the two-way-door
+  test needs (owner, 2026-11-28, from the graph grilling).
 - The end of the chain is focused: proof slots and activation go to the top
   one or two cross-domain products first.
 - Live proofs run on kore-vps.
