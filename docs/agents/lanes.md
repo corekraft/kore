@@ -124,7 +124,7 @@ and cannot merge); the coordinator merges."`, then wait.
 conflicts, push, run pr check"`.
    - **Third send-back:** stop the ticket, comment why on the issue, and tell the
      coordinator.
-6. **After the merge.** Close your panes (`H session close <name>`). Then:
+6. **After the merge.** End your panes: `hc kill <terminal>`, then `hc rm <terminal>`, with the terminal from `hc ls --label kore-session=<name>`. Then:
    - **Unit proof is enough** (no flag to prove live, no host): close the issue
      with a comment citing the PR.
    - **Needs a local live run:** add the `live-proof` label, leave it open, and

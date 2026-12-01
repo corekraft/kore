@@ -5,8 +5,8 @@ export const rootGuide: RootGuide = {
   what: "The harness is the repository's command-line tool for the delivery loop: ideas, plans, sessions, pull requests, flags and the stage ledger.",
   flows: [
     {
-      name: "spawn, wait, close",
-      steps: ["session spawn", "session wait", "session close"],
+      name: "spawn, wait, prune",
+      steps: ["session spawn", "session wait", "session prune"],
     },
     { name: "pr open, checks", steps: ["pr open", "pr checks"] },
     { name: "flag audit, activate", steps: ["flag audit", "flag activate"] },

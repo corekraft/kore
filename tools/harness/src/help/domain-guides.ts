@@ -39,7 +39,7 @@ export const domainGuides: Record<DomainName, DomainGuide> = {
   session: {
     purpose:
       "Starts, waits for, messages and closes the Claude sessions that run as hc terminals, checks the agent terminals, and reports a role's tier.",
-    flow: "Run session spawn, then session wait for its name to collect its report, and session close once the report is recorded.",
+    flow: "Run session spawn, then session wait for its name to collect its report; once the report is recorded, end the pane with hc kill and then hc rm on its terminal, and run session prune --apply once its pull request is merged to remove the worktree.",
     seeAlso: ["harness wait"],
   },
   skill: {

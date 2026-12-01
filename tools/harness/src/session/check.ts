@@ -66,7 +66,7 @@ export const checkHelp: CommandHelp = {
     "Reports each live agent terminal that session spawn did not start: one with no kore-session label that is under a parent, with its role from the role label. It also reports each report file with no open session record. Read-only.",
   when: "To find an agent terminal that was started by hand and must be stopped, or a report that must be read and deleted.",
   whenNot:
-    "To start a session, use session spawn. To close a session this tool spawned, use session close. This command changes nothing.",
+    "To start a session, use session spawn. To end a session's pane, use hc kill and then hc rm on its terminal; to remove a merged session's worktree, use session prune --apply. This command changes nothing.",
   flags: {},
   examples: [
     {
@@ -96,5 +96,5 @@ export const checkHelp: CommandHelp = {
     detail:
       "reads the hc terminal list, the report files and the session registry; changes nothing",
   },
-  seeAlso: ["session spawn", "session close"],
+  seeAlso: ["session spawn", "session prune"],
 };
