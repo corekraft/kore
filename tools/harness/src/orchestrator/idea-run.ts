@@ -53,7 +53,7 @@ export interface Harness {
   spawn(launch: Launch): Promise<void>;
   /** `session wait`: the recorded result of the pane. */
   wait(name: string): Promise<"done" | "blocked">;
-  /** `session close`. */
+  /** Ends the pane through hc, kill and remove, once its wait has returned; no ledger event (#2787). */
   close(name: string): Promise<void>;
   /** The idea's pull request and whether the judge has merged it; read-only. */
   delivery(issue: number): Promise<Delivery>;
