@@ -28,6 +28,8 @@ export { readReport, reportPath } from "./report-file.js";
 import { check, checkHelp } from "./check.js";
 import { close, closeHelp } from "./close.js";
 import { execCommand } from "./exec.js";
+import { prune } from "./prune.js";
+import { pruneHelp } from "./prune-help.js";
 import { report, reportHelp } from "./report.js";
 import { send, sendHelp } from "./send.js";
 import { spawnHc } from "./spawn-hc.js";
@@ -105,6 +107,13 @@ const closeCommand: Command = {
   run: close,
 };
 
+const pruneCommand: Command = {
+  summary:
+    "list each git worktree with the verdict a prune would give it, would remove or kept with its reason; removes nothing (read-only)",
+  help: pruneHelp,
+  run: prune,
+};
+
 const tierCommand: Command = {
   summary:
     "print the model and effort a role launches at, read from its agent definition (read-only)",
@@ -121,6 +130,7 @@ export const session: Record<string, Command> = {
   send: sendCommand,
   check: checkCommand,
   close: closeCommand,
+  prune: pruneCommand,
   tier: tierCommand,
   exec: execCommand,
 };
