@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CliDeps } from "../runtime/index.js";
 import { mainRoot } from "../runtime/index.js";
-import { failed, fakeRunner, ok } from "./fake-runner.js";
+import { failed, fakeRunner, ok } from "./fake-runner-support.js";
 import { describeFailure } from "./describe-failure.js";
 import type { SessionRecord } from "./registry.js";
 import { place, removeHint } from "./worktree.js";

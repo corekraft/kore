@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { RunResult } from "../runtime/index.js";
-import { failed, fakeRunner, ok } from "./fake-runner.js";
+import { failed, fakeRunner, ok } from "./fake-runner-support.js";
 import { ignoredStop } from "./close-worktree-ignored.js";
 import { describeFailure } from "./describe-failure.js";
 

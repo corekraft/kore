@@ -1,6 +1,6 @@
 import { vi, type MockedFunction } from "vitest";
 import type { CliDeps, CommandContext } from "../runtime/index.js";
-import { fakeRunner, type FakeRunner } from "./fake-runner.js";
+import { fakeRunner, type FakeRunner } from "./fake-runner-support.js";
 import type { SessionRecord, SessionRegistry } from "./registry.js";
 
 /** The worktree a writer session ran in. */
