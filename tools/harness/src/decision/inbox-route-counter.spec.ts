@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ONE_WAY_WAIT_LABEL } from "./answer-labels.js";
 import type { BriefResult, DecisionBrief } from "./brief.js";
 import { parseBrief } from "./brief.js";
 import { inboxItemOf, type OpenDecision } from "./inbox-route.js";
@@ -213,6 +214,30 @@ describe("inboxItemOf gives a two-way or held row the counter too", () => {
     ).toMatchObject({
       route: "two-way",
       counter: { kind: "verdict", counterArgument: "Two-way counter." },
+    });
+  });
+
+  it("gives a held row with a current verdict the verdict as its counter, and shows it one-way", () => {
+    vi.mocked(decisionRoute).mockReturnValue({
+      route: "two-way",
+      audited: "two-way",
+      reasons: [],
+    });
+    vi.mocked(parseVerdict).mockImplementation((body) =>
+      body === "v" ? verdictOf(CURRENT, "Held counter.") : undefined,
+    );
+
+    expect(
+      inboxItemOf(
+        decision({
+          labels: ["shape:decision", ONE_WAY_WAIT_LABEL],
+          comments: [{ body: "v", at: EARLY, url: LINK + "5" }],
+        }),
+        true,
+      ),
+    ).toMatchObject({
+      route: "one-way",
+      counter: { kind: "verdict", counterArgument: "Held counter." },
     });
   });
 });

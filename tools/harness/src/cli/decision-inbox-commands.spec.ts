@@ -1,5 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { decisionTwoWayCheckOn, runDecisionInbox } from "../decision/index.js";
+import {
+  decisionInboxCounterOn,
+  decisionTwoWayCheckOn,
+  runDecisionInbox,
+} from "../decision/index.js";
+import { FlagError } from "../flag/index.js";
 import { ghJson } from "../ledger/index.js";
 import { decisionInboxCommands } from "./decision-inbox-commands.js";
 import {
@@ -117,6 +122,36 @@ describe("decision inbox hands the run what it reads", () => {
     expect(vi.mocked(readDigestSource).mock.calls[0]?.[4]).toBe(
       "The decision inbox cannot shorten its window, so it writes nothing. The window starts at the earlier of the day of the owner's latest untagged comment on #1923 and seven days back, so posting an untagged comment there brings the start to at most seven days back, which can shorten a window an older comment stretched. Read a later window with `harness decision two-way-digest --since <day>`, which prints it without touching #1923.",
     );
+  });
+});
+
+describe("decision inbox reads the counter flag and hands the run what it says (#2636)", () => {
+  it("reads decision-inbox-counter from the local overlay, and hands the run counterOn: true while it is on", async () => {
+    const { ctx } = context({}, false);
+    vi.mocked(decisionInboxCounterOn).mockResolvedValue(true);
+
+    await run()?.run(ctx);
+
+    expect(vi.mocked(decisionInboxCounterOn).mock.calls[0]?.[1]).toBe(ROOT);
+    expect(runDecisionInbox).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ counterOn: true }),
+    );
+  });
+
+  it("refuses with exit 1, the flag error on stderr and nothing run when decision-inbox-counter is malformed", async () => {
+    const { ctx, deps } = context({}, false);
+    vi.mocked(decisionInboxCounterOn).mockRejectedValue(
+      new FlagError("the local overlay's decision-inbox-counter is malformed"),
+    );
+
+    const code = await run()?.run(ctx);
+
+    expect(code).toBe(1);
+    expect(deps.stderr).toHaveBeenCalledWith(
+      "the local overlay's decision-inbox-counter is malformed\n",
+    );
+    expect(runDecisionInbox).not.toHaveBeenCalled();
   });
 });
 
