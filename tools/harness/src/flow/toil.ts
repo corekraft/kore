@@ -51,7 +51,10 @@ export function chargeToil(
     life.failed =
       event.outcome === "failure" ? { tool: event.tool, at } : undefined;
   } else if (
-    (event.kind === "pane.closed" || event.kind === "session.stop") &&
+    (event.kind === "pane.closed" ||
+      event.kind === "session.stop" ||
+      // A terminal's pane.finished closes the life too (#2785); a herdr one is no close.
+      (event.kind === "pane.finished" && event.source === "terminal")) &&
     life.lastToolAt !== undefined
   ) {
     add("stopping", gap(life.lastToolAt, at));

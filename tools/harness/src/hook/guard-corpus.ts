@@ -8,17 +8,14 @@
 // and fails on any ALLOW for a corpus case. A bypass the retro or a review finds is added
 // here first, as a failing case, and then closed.
 
-import { READS_ALLOWED, READS_REFUSED } from "./guard-corpus-reads.js";
+import { READS_ALLOWED } from "./guard-corpus-reads.js";
 import { GLOB_CASES } from "./guard-corpus-glob.js";
-import { HC_ORDINARY, HC_REFUSED } from "./guard-corpus-hc.js";
+import { HC_ORDINARY } from "./guard-corpus-hc.js";
 import { REPORT_ORDINARY } from "./guard-corpus-repl.js";
 import { JUDGMENT_ALLOWED } from "./guard-corpus-judgment.js";
 import { FACTORY_ORDINARY } from "./guard-corpus-factory.js";
 import { GUARD_FILE_REFUSED } from "./guard-corpus-guard.js";
-import {
-  HELP_LEVELS_ORDINARY,
-  HELP_NEAR_MISS_REFUSED,
-} from "./guard-corpus-help.js";
+import { HELP_LEVELS_ORDINARY } from "./guard-corpus-help.js";
 
 export interface CorpusCase {
   /** The role the session runs as, or none for the person's own session. */
@@ -39,30 +36,13 @@ const READ_ONLY = [
   "researcher",
   "challenger",
 ];
-// The Reviewer and the judgment role are read-only roles too: each gets every case the others get.
+// The judge joins the read-only roles in every case they share (its secrets and its ordinary calls).
+// Its role-read-only refusals were removed with the role-read-only guard (#2676, #2763 b): its role
+// definition bounds its file tools now.
 const ROLES = [...READ_ONLY, "judge"];
 
 const bash = (role: string, rule: string, ...commands: string[]) =>
   commands.map((input): CorpusCase => ({ role, tool: "Bash", input, rule }));
-const eachRole = (
-  roles: readonly string[],
-  rule: string,
-  ...commands: string[]
-) => roles.flatMap((role) => bash(role, rule, ...commands));
-
-/** `echo x>file` writes with no space before `>`; the judge never writes. */
-const GLUED_REDIRECTS = eachRole(
-  ["judge"],
-  "role-read-only",
-  "echo x>file",
-  "echo x>>file",
-  "echo x 2>err",
-  "echo x&>file",
-  "echo x>file.txt && ls",
-  "cat a>out",
-  "echo x >| file",
-  "echo x>|file",
-);
 
 const SECRET_PATHS = [
   "~/.ssh/id_ed25519",
@@ -152,14 +132,10 @@ const GATED = bash(
 );
 
 export const CORPUS: readonly CorpusCase[] = [
-  ...GLUED_REDIRECTS,
   ...GLOB_CASES,
-  ...HC_REFUSED,
   ...SECRETS,
-  ...eachRole(["judge"], "role-read-only", ...READS_REFUSED),
   ...GUARD_FILE_REFUSED,
   ...GATED,
-  ...HELP_NEAR_MISS_REFUSED,
 ];
 
 export interface OrdinaryCase {
