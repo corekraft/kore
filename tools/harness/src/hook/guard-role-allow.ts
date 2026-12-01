@@ -1,4 +1,4 @@
-// The read-only command allowlist the reader and judge share:
+// The read-only command allowlist the reader shares:
 // read utilities, read-only git and gh verbs, find without its writing actions, and the
 // harness commands each role names. Anything not listed here is refused, so a form the
 // blocklist never thought of (`awk system()`, `find -exec`, `git -c alias`) cannot write.
@@ -251,7 +251,7 @@ const otherReadMayRun = (
   (name === "sed" && sedMayRun(args)) ||
   (name === "awk" && awkMayRun(args));
 
-/** What a read-only role's shell may run (the reader and judge share it): read utilities, queries and allowlisted harness commands; find may not delete, execute or write. */
+/** What a read-only role's shell may run (the reader shares it): read utilities, queries and allowlisted harness commands; find may not delete, execute or write. */
 export function readMayRun(
   segment: readonly string[],
   harness: readonly string[],
