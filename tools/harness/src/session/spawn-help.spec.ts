@@ -59,7 +59,7 @@ describe("spawnHelp: the record `session spawn --help` prints", () => {
 
   it("points to the commands a spawned session is followed by", () => {
     expect(spawnHelp.seeAlso).toEqual(
-      expect.arrayContaining(["session wait", "session close"]),
+      expect.arrayContaining(["session wait", "session prune"]),
     );
   });
 });

@@ -10,8 +10,8 @@ const rootGuide: RootGuide = {
   what: "The harness runs the delivery loop.",
   flows: [
     {
-      name: "spawn, wait, close",
-      steps: ["session spawn", "session wait", "session close"],
+      name: "spawn, wait, prune",
+      steps: ["session spawn", "session wait", "session prune"],
     },
   ],
   deeper: "Run harness <domain> --help.",
@@ -40,8 +40,8 @@ describe("the root view", () => {
       ],
       flows: [
         {
-          name: "spawn, wait, close",
-          steps: ["session spawn", "session wait", "session close"],
+          name: "spawn, wait, prune",
+          steps: ["session spawn", "session wait", "session prune"],
         },
       ],
       deeper: "Run harness <domain> --help.",

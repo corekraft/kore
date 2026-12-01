@@ -42,7 +42,7 @@ beforeEach(() => {
 });
 
 describe("HarnessCli.close ends a pane through endOnHc", () => {
-  it("calls endOnHc with its terminals, its registry and the pane's name, not session close", async () => {
+  it("calls endOnHc with its terminals, its registry and the pane's name", async () => {
     vi.mocked(endOnHc).mockResolvedValue("ended");
 
     await new HarnessCli(runner, "/repo", ends).close(PANE);

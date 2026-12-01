@@ -140,5 +140,5 @@ export const waitHelp: CommandHelp = {
     detail:
       "records the report's outcome and summary on the session's registry entry, and its seq as consumed, so a later wait settles only on a newer report; a report the checkout held when the session was spawned never settles it, so a stop with no report of its own is recorded as blocked",
   },
-  seeAlso: ["session spawn", "harness wait", "session close"],
+  seeAlso: ["session spawn", "harness wait", "session prune"],
 };
