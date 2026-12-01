@@ -6,7 +6,7 @@ import {
   type Terminals,
 } from "../terminal/index.js";
 import { classifyWorktrees } from "./close-worktree.js";
-import { fakeRunner, ok } from "./close-support.js";
+import { fakeRunner, ok } from "./fake-runner.js";
 import type { WorktreeEntry } from "./worktree-list.js";
 
 const MAIN_ROOT = "/main";
