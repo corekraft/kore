@@ -1,5 +1,48 @@
 # Changelog
 
+## [0.41.0](https://github.com/corekraft/kore/compare/v0.40.0...v0.41.0) (2026-12-01)
+
+
+### Features
+
+* **decision:** inbox rows show the strongest counter-argument and who raised it ([#2907](https://github.com/corekraft/kore/issues/2907)) ([4ca6c07](https://github.com/corekraft/kore/commit/4ca6c075097fb55e0bacdca495d7b5cdcfd1d521))
+* **guard:** register the unquoted heredoc tag refusal as an audit row ([#2931](https://github.com/corekraft/kore/issues/2931)) ([0d977f9](https://github.com/corekraft/kore/commit/0d977f92a851b2c4a4fcf2d936c6fef036311ac8)), closes [#2913](https://github.com/corekraft/kore/issues/2913) [#2676](https://github.com/corekraft/kore/issues/2676)
+* **harness:** give the worktree prune a --json output ([#2912](https://github.com/corekraft/kore/issues/2912)) ([ad2717a](https://github.com/corekraft/kore/commit/ad2717a8a773b86e6f8374c236c0af51f92b542c)), closes [#2676](https://github.com/corekraft/kore/issues/2676)
+* **harness:** let session prune take one named worktree ([#2923](https://github.com/corekraft/kore/issues/2923)) ([5bb1f2f](https://github.com/corekraft/kore/commit/5bb1f2fb3c1264f0712109e13bfcf56d4127bd1b)), closes [#2676](https://github.com/corekraft/kore/issues/2676)
+* **harness:** let the worktree prune remove merged clean worktrees with --apply ([#2902](https://github.com/corekraft/kore/issues/2902)) ([bb9a0d2](https://github.com/corekraft/kore/commit/bb9a0d2bee410d9276168b5eece6ef3dbe441b8e))
+* **harness:** record a pruned worktree's branch and HEAD sha before deleting it ([#2891](https://github.com/corekraft/kore/issues/2891)) ([4a96783](https://github.com/corekraft/kore/commit/4a96783ca18f97114afb1ebbf596354e47f1ec97))
+* **queue:** run the full suites on a head before it lands ([#2871](https://github.com/corekraft/kore/issues/2871)) ([5afe6f2](https://github.com/corekraft/kore/commit/5afe6f2deb076422a6e9587f21b7e3f9ca8452cc))
+
+
+### Bug fixes
+
+* **backstage:** bump cross-spawn past GHSA-ghv9-86vm-4v8m ([#2906](https://github.com/corekraft/kore/issues/2906)) ([b391c28](https://github.com/corekraft/kore/commit/b391c28a8a98536a8ceb7ffc2b5350456e896829))
+* **backstage:** bump glob to 14.0.6 past GHSA-qxr8-q827-836c ([#2897](https://github.com/corekraft/kore/issues/2897)) ([9990f69](https://github.com/corekraft/kore/commit/9990f6924538d94458a2745f45ebf659f2f1efc6))
+* **backstage:** bump http-proxy-middleware, minimatch, node-forge and tar past their advisories ([#2937](https://github.com/corekraft/kore/issues/2937)) ([944a171](https://github.com/corekraft/kore/commit/944a1713fc6dae6312c00a7607aae95b15728ddb)), closes [#2936](https://github.com/corekraft/kore/issues/2936)
+* **harness:** check each capability status against its evidence in kb-check ([#2282](https://github.com/corekraft/kore/issues/2282)) ([#2909](https://github.com/corekraft/kore/issues/2909)) ([40b85ed](https://github.com/corekraft/kore/commit/40b85ede46bfa606185314d14e959aa4270529aa))
+* **harness:** free a session name whose start was lost, behind a flag ([#2910](https://github.com/corekraft/kore/issues/2910)) ([da28c60](https://github.com/corekraft/kore/commit/da28c60910d59cd6c745123096fd489216642360))
+* **harness:** give the judge's shell the writer's checks instead of an allowlist ([#2900](https://github.com/corekraft/kore/issues/2900)) ([e3b828d](https://github.com/corekraft/kore/commit/e3b828d636372541635021b72601366322dfa56d))
+* **harness:** let the judge write inside its worktree ([#2894](https://github.com/corekraft/kore/issues/2894)) ([9f400cb](https://github.com/corekraft/kore/commit/9f400cb724e98079943498428ee85c25fa2b1f4f))
+* **harness:** stop refusing a writer's guard-file writes ([#2899](https://github.com/corekraft/kore/issues/2899)) ([bb96df5](https://github.com/corekraft/kore/commit/bb96df5fbfe4891f8e20d74709ddd397dba1f467)), closes [#2676](https://github.com/corekraft/kore/issues/2676) [#2853](https://github.com/corekraft/kore/issues/2853)
+* **harness:** time out a session start that hc never settles ([#2889](https://github.com/corekraft/kore/issues/2889)) ([de18670](https://github.com/corekraft/kore/commit/de18670d1adad3bbc606032e8b25e5e7bb6b2506))
+* **judge:** a flag turned on only in local is a dark launch, and one outside local goes to the owner ([#2939](https://github.com/corekraft/kore/issues/2939)) ([bdd7fa5](https://github.com/corekraft/kore/commit/bdd7fa52de99fe3d4ea577c5fee47a490c252c22))
+
+
+### Refactoring
+
+* **harness:** delete harness session close ([#2925](https://github.com/corekraft/kore/issues/2925)) ([40a2731](https://github.com/corekraft/kore/commit/40a273110a482f83444b05a8812a2513d420ad40))
+* **harness:** delete the role-read-only write-refusal helpers left unused ([#2911](https://github.com/corekraft/kore/issues/2911)) ([00fe24f](https://github.com/corekraft/kore/commit/00fe24f917fe2fef37d4fe9a7ede9c9605ba7692)), closes [#2676](https://github.com/corekraft/kore/issues/2676)
+* **harness:** end orchestrator sessions through hc, not session close ([#2676](https://github.com/corekraft/kore/issues/2676) S6) ([#2905](https://github.com/corekraft/kore/issues/2905)) ([8af0d64](https://github.com/corekraft/kore/commit/8af0d64d562bd3b58345488cd07572f39413dbf7))
+* **harness:** end the review pane through hc, not session close ([#2676](https://github.com/corekraft/kore/issues/2676) S6) ([#2895](https://github.com/corekraft/kore/issues/2895)) ([cc0b4a1](https://github.com/corekraft/kore/commit/cc0b4a13cb40d40a788b90a1cf1884fa5be892b3))
+* **harness:** move the fake-runner test helpers out of close-support ([#2903](https://github.com/corekraft/kore/issues/2903)) ([e248178](https://github.com/corekraft/kore/commit/e2481783dac76727168cfd4a5dc7b2ce09027924))
+* **harness:** point live guidance at the prune command and hc kill/rm, not session close ([#2921](https://github.com/corekraft/kore/issues/2921)) ([3813476](https://github.com/corekraft/kore/commit/3813476d45786bd086385fef4caed937003bb138))
+
+
+### Documentation
+
+* **factory:** sync the glossary, capabilities and charter with the removed guard and session close ([#2927](https://github.com/corekraft/kore/issues/2927)) ([370d0e0](https://github.com/corekraft/kore/commit/370d0e065522044c26a2258695b9e8df40106180))
+* **plans:** hold plan 18 and add plan 19, the capability tiers ([#2933](https://github.com/corekraft/kore/issues/2933)) ([030b0da](https://github.com/corekraft/kore/commit/030b0daf397620e5f03b0a588ae947712847d79e))
+
 ## [0.40.0](https://github.com/corekraft/kore/compare/v0.39.0...v0.40.0) (2026-12-01)
 
 
