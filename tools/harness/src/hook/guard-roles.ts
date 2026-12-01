@@ -25,7 +25,7 @@ export const READ_ONLY_ROLES = [
   "goal-check",
 ];
 
-/** Delivery roles that read and report: they may run the harness and gh/git queries but change no file. */
+/** Delivery roles that report: the judge. Its shell takes the writer's checks (#2859); the flag marks only its session report, read outside the quoted body. */
 export const REPORTING_ROLES = ["judge"];
 
 /** Every guard role, once, in the order the guard reads them. */
