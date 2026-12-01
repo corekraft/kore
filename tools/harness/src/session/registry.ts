@@ -76,12 +76,12 @@ const STATE_DIR = ".kore/state/sessions";
 /**
  * The remedy for an open record. A record with a real hc terminal names that terminal's kill and remove only for the
  * session whose terminal spawned it, since the next spawn frees the name once hc no longer finds it; any other caller
- * picks another name, because closing a terminal it did not spawn is not its to do. A record with no terminal keeps
- * main's session close (#2676).
+ * picks another name, because closing a terminal it did not spawn is not its to do. A record with no terminal has
+ * nothing to end, so it stays open (#2797).
  */
 function remedy(name: string, terminal: string | undefined): string {
   return terminal === undefined
-    ? `run \`session wait ${name}\` then \`session close ${name}\`, or pick another name.`
+    ? "it has no terminal to end, so its record stays open; pick another name."
     : `if your terminal spawned it, run \`session wait ${name}\`, then \`hc kill ${terminal}\` then \`hc rm ${terminal}\`, and the next spawn frees the name; otherwise pick another name.`;
 }
 
@@ -247,11 +247,6 @@ export class SessionRegistry {
       this.file(record.name),
       `${JSON.stringify(record, null, 2)}\n`,
     );
-  }
-
-  /** Removes the record file of `name`; nothing else is touched. Used by `session close --force-record` only. */
-  async remove(name: string): Promise<void> {
-    await this.fs.remove(this.file(name));
   }
 
   /** Why `name` cannot be spawned again: its record exists and is not closed. Undefined when free. */

@@ -48,16 +48,18 @@ describe("routeSession sends a record to its hc terminals, and refuses one with 
 
     expect(routeSession(HERDR_RECORD, hc)).toStrictEqual({
       error:
-        "Session image-trust-writer has no terminal id, so it is not on hc and nothing can be sent to or read from it. Run `harness session close --force-record image-trust-writer` to remove its record.",
+        "Session image-trust-writer has no terminal id, so it is not on hc and nothing can be sent to or read from it. Its record stays open and nothing clears it; spawn under another name.",
     });
   });
 
-  it("names the force-record close as the remedy for a non-hc record, and never says it is free to spawn again", () => {
+  it("says a non-hc record's record stays open, names no close command, and never says it is free to spawn again", () => {
     const routed = routeSession(HERDR_RECORD, new FakeTerminals());
 
     expect(JSON.stringify(routed)).toContain(
-      "harness session close --force-record image-trust-writer",
+      "Its record stays open and nothing clears it",
     );
+    expect(JSON.stringify(routed)).not.toContain("session close");
+    expect(JSON.stringify(routed)).not.toContain("--force-record");
     expect(JSON.stringify(routed)).not.toContain("free to spawn again");
   });
 
@@ -140,19 +142,20 @@ const STARTING: SessionRecord = {
   starting: true,
 };
 
-describe("routeSession with session-stuck-start-frees off gives main's messages, unchanged (#2848)", () => {
-  it("refuses a starting record with main's close command, and names no stuck-age freeing", () => {
+describe("routeSession with session-stuck-start-frees off names no close command and says nothing clears the record (#2848, #2797)", () => {
+  it("refuses a starting record as blocked, names that nothing clears it, and names no stuck-age freeing", () => {
     const routed = routeSession(STARTING, new FakeTerminals(), false);
 
     expect(routed).toStrictEqual({
       error:
-        "Session image-trust-writer never started a terminal, so it is blocked, not live: it was lost before its start was recorded. Run session close image-trust-writer to clear it.",
+        "Session image-trust-writer never started a terminal, so it is blocked, not live: it was lost before its start was recorded. Nothing clears its record while session-stuck-start-frees is off; spawn under another name.",
     });
+    expect(JSON.stringify(routed)).not.toContain("session close");
     expect(JSON.stringify(routed)).not.toContain("hc ls");
     expect(JSON.stringify(routed)).not.toContain("10 minutes");
   });
 
-  it("refuses an hc record with no terminal id with main's force-record close, and never says it is free", () => {
+  it("refuses an hc record with no terminal id, says its record stays open, and never says it is free", () => {
     const noTerminal: SessionRecord = { ...HC_RECORD };
     delete noTerminal.terminal;
 
@@ -160,8 +163,10 @@ describe("routeSession with session-stuck-start-frees off gives main's messages,
 
     expect(routed).toStrictEqual({
       error:
-        "Session image-trust-writer has no terminal id, so it is not on hc and nothing can be sent to or read from it. Run `harness session close --force-record image-trust-writer` to remove its record.",
+        "Session image-trust-writer has no terminal id, so it is not on hc and nothing can be sent to or read from it. Its record stays open and nothing clears it; spawn under another name.",
     });
+    expect(JSON.stringify(routed)).not.toContain("session close");
+    expect(JSON.stringify(routed)).not.toContain("--force-record");
     expect(JSON.stringify(routed)).not.toContain("free to spawn again");
   });
 
@@ -171,11 +176,11 @@ describe("routeSession with session-stuck-start-frees off gives main's messages,
     expect(routeSession(HC_RECORD, hc, false)).toStrictEqual({ terminals: hc });
   });
 
-  it("gives main's messages when the flag is left to its default", () => {
+  it("gives the flag-off message when the flag is left to its default", () => {
     const routed = routeSession(STARTING, new FakeTerminals());
 
     expect(JSON.stringify(routed)).toContain(
-      "Run session close image-trust-writer to clear it.",
+      "Nothing clears its record while session-stuck-start-frees is off; spawn under another name.",
     );
   });
 });
