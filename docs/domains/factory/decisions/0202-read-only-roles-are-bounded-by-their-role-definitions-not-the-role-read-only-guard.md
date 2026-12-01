@@ -41,13 +41,21 @@ ID the writer's guard-file refusal would keep enforcing, and the owner answered
 
 ## Decision
 
-1. **The `role-read-only` guard is removed.** That covers its row in
-   `.claude/guardrails.yaml`, the `guard-role*.ts` hook code and specs, and the
-   role-read-only cases in the eval fixtures. The owner decided the deletion in
-   #2676 section 10 and pre-approved its guardrail steps, `guardrail request`
-   and `guardrail activate` under ADR 0080, on [#2780](https://github.com/corekraft/kore/issues/2780).
-   This ADR records that decision. It changes no code; the removal lands in the
-   #2676 slices.
+1. **The `role-read-only` guard is removed, and only that rule.** That covers
+   its row in `.claude/guardrails.yaml`, every finding and branch in the hook
+   code that returns the `role-read-only` rule ID, and the role-read-only cases
+   in the hook specs, the guard corpus and the eval fixtures. The owner decided
+   the deletion in #2676 section 10 and pre-approved its guardrail steps,
+   `guardrail request` and `guardrail activate` under ADR 0080, on
+   [#2780](https://github.com/corekraft/kore/issues/2780). This ADR records that
+   decision. It changes no code; the removal lands in the #2676 slices.
+   The files that stay are `guard-role-protected.ts`, with `checkProtected`,
+   `guard-role-delivery.ts` and `guard-role-hc.ts`. Each keeps its other rules
+   and loses only its `role-read-only` branches: `checkProtected` keeps the
+   `secret-path` refusal for every bounded role and the `role-no-merge` refusal
+   for the writer, `guard-role-delivery.ts` keeps `role-no-merge` and
+   `role-worktree`, and `guard-role-hc.ts` keeps `role-hc-raw`. The writer's
+   guard-file refusal is one of those branches, so it goes with the row (decision 4).
 2. **A read-only role is bounded by its definition.** Each read-only role keeps
    its `tools` allowlist, which omits Edit and Write, and declares
    `disallowedTools: Edit, Write, NotebookEdit` in `.claude/agents/<role>.md`.
