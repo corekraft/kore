@@ -101,7 +101,9 @@ describe("pr evidence refuses before it runs anything", () => {
     expect(prNumber).toHaveBeenCalledWith("2192", expect.any(String));
     expect(failed).toHaveBeenCalledWith(context, expect.any(JudgeError));
     expect(vi.mocked(failed).mock.calls[0]?.[1]).toMatchObject({
-      message: expect.stringContaining("Missing --run."),
+      message: expect.stringMatching(
+        /Missing --run\. .*as full\.yml runs kb-check --strict, dispatched once per landing by harness queue merge/,
+      ),
     });
     expect(run).not.toHaveBeenCalled();
     expect(writeEvidence).not.toHaveBeenCalled();

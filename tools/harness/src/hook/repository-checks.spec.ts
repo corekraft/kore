@@ -105,6 +105,19 @@ describe("kb-check hook: the knowledge-base check it runs", () => {
     });
   });
 
+  it("says full.yml runs it with --strict, dispatched once per landing by harness queue merge, in its when line", () => {
+    expect(kbCall[3]).toMatchObject({
+      help: {
+        when: expect.stringContaining(
+          "full.yml runs kb-check --strict, dispatched once per landing by harness queue merge",
+        ),
+      },
+    });
+    expect(kbCall[3]).toMatchObject({
+      help: { when: expect.not.stringContaining("CI check") },
+    });
+  });
+
   it("passes strict through when --strict is given, and false otherwise", async () => {
     const deps = asCliDeps({ tag: "deps" });
 

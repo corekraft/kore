@@ -4,6 +4,7 @@ import { inlineCode, mermaid, renderOutput } from "./output.js";
 import {
   digestOf,
   hasDeclaration,
+  NO_PROOF_SKIP,
   renderSection,
   sectionIn,
   spliceSection,
@@ -297,5 +298,14 @@ describe("sectionIn reads the Evidence section a body holds, as spliceSection wr
 
   it("is undefined when the body has no Safety pattern line, so there is no declaration to read it before", () => {
     expect(sectionIn("## Evidence\n\nHead: `abc`\n")).toBeUndefined();
+  });
+});
+
+describe("the stated docs-only Proof skip", () => {
+  it("says full.yml runs kb-check --strict, dispatched once per landing by harness queue merge, not CI check", () => {
+    expect(NO_PROOF_SKIP).toContain(
+      "full.yml runs kb-check --strict, dispatched once per landing by harness queue merge",
+    );
+    expect(NO_PROOF_SKIP).not.toContain("CI check");
   });
 });

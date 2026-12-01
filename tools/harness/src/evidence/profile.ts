@@ -146,7 +146,7 @@ export function briefOf(body: string): number | undefined {
 export interface Supplied {
   diagram: boolean;
   tests: readonly string[];
-  /** Each --run command; a docs-only profile needs no local kb-check, as CI check runs it --strict (ADR 0195). */
+  /** Each --run command; a docs-only profile needs no local kb-check, as full.yml runs kb-check --strict, dispatched once per landing by harness queue merge (ADR 0195). */
   commands?: readonly string[];
   body: string;
 }
