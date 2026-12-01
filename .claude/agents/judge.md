@@ -24,6 +24,10 @@ Your shell takes the writer's checks, with no read allowlist (#2859). A write, `
 - `cat`, `head`, `tail`, `ls`, `grep`, `rg`, `wc`, `sort`, `diff`, `stat`, `file`, `tree`, `jq`: files and their contents.
 - `node skills/bin/harness.mjs plan active`, `idea list`, `idea show`, `flow report`, `ledger list`, `guardrail status`, `flag audit`, `skill audit`, `session tier`: harness status.
 
+## Local-only flags are a dark launch
+
+A diff that turns on only flags in the local overlay, each with a recorded outcome, is dark-launched (`dark-launched` in the precheck). Do not send it back as "activation, not a dark launch". A flag turned on outside local is a non-local flip: it goes to the owner, who activates it.
+
 ## Merges without asking the owner
 
 Which safety patterns merge without asking the owner, and the checks they need, is decided by `judge merge` (ADR 0099); it refuses the rest. Two rules it does not enforce: a cluster-facing `no-behaviour-change` still waits for its live run, which is the owner's; activation needs a recorded outcome first and then goes to the owner.

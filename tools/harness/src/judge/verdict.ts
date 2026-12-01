@@ -1,6 +1,6 @@
 import type { ChangedFile } from "./diff.js";
 import type { Pattern } from "./declaration.js";
-import { NOT_BEHAVIOUR, type Hints } from "./hints.js";
+import { NOT_BEHAVIOUR, type FlagChange, type Hints } from "./hints.js";
 
 export interface Assessment {
   patternMatches: boolean;
@@ -30,10 +30,16 @@ const MISMATCH: Record<Pattern, (hints: Hints) => string | undefined> = {
     h["flagPresentAndOff"] === true
       ? undefined
       : "feature-flagged, but the diff adds no flag that is off in an environment overlay",
-  "dark-launched": (h) =>
-    h["flagOnlyInLocal"] === true
-      ? undefined
-      : "dark-launched, but the diff adds no flag that is on only in the local overlay",
+  "dark-launched": (h) => {
+    if (h["flagOnlyInLocal"] === true) {
+      return undefined;
+    }
+    const flags = (h["flags"] as FlagChange[] | undefined) ?? [];
+    const outside = flags.filter((f) => f.value && f.environment !== "local");
+    return outside.length > 0
+      ? `dark-launched, but the diff turns on ${outside.map((f) => `${f.flag} in ${f.environment}`).join(", ")}: a flag turned on outside local is an activation: the owner activates it`
+      : "dark-launched, but the diff adds no flag that is on only in the local overlay";
+  },
   "branch-by-abstraction": (h) =>
     h["oldPathRetained"] === true
       ? undefined
