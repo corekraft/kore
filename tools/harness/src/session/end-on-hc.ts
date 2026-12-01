@@ -91,9 +91,10 @@ export async function endOnHc(
 }
 
 /**
- * Marks a session's record closed once endOnHc has ended or left its pane (#2787): stamps closedAt on the stored
- * record and keeps every other field. Reading the pane as closed is what stops a tick from acting on it again; a
- * record already closed keeps its first closedAt, and a session with no record is left as it is.
+ * Marks a session's record closed once endOnHc has ended its pane (#2787): stamps closedAt on the stored record and
+ * keeps every other field. It is not called for a pane endOnHc left alone ("left"), so that record stays open.
+ * Reading the pane as closed is what stops a tick from acting on it again; a record already closed keeps its first
+ * closedAt, and a session with no record is left as it is.
  */
 export async function settleEnded(
   registry: Pick<SessionRegistry, "read" | "write">,

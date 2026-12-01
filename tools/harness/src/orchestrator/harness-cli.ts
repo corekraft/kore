@@ -72,9 +72,10 @@ export class HarnessCli implements Harness {
   }
 
   /**
-   * Ends the pane through hc, once its wait has returned: kills its terminal when live, then removes it, and marks
-   * its record closed so a tick reads it as closed. A pane already gone counts as ended, and no ledger event is
-   * written (endOnHc and settleEnded, #2787).
+   * Ends the pane through hc, once its wait has returned: kills its terminal when live, then removes it. When this
+   * process ended it (or it was already gone), its record is marked closed so a tick reads it as closed. A pane
+   * this process did not spawn is left alone and its record is not marked closed. No ledger event is written
+   * (endOnHc and settleEnded, #2787).
    */
   async close(name: string): Promise<void> {
     const ended = await endOnHc(
