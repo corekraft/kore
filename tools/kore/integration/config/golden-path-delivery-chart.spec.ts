@@ -165,7 +165,7 @@ test("a branch name is refused as the revision so the sync follows a reviewed co
 
 test("the workload chart deploys the frontend and the BFF by digest, each with its Service", async () => {
   const docs = await workload();
-  const kinds = docs.map((d) => /^kind: (\w+)$/m.exec(d)![1]).sort();
+  const kinds = docs.map(kindOf).sort((a, b) => a!.localeCompare(b!));
   assert.deepEqual(kinds, ["Deployment", "Deployment", "Service", "Service"]);
   const joined = docs.join("\n");
   assert.ok(joined.includes(`image: "${frontend}"`));
@@ -236,15 +236,18 @@ const kindOf = (doc: string) => /^kind: (\w+)$/m.exec(doc)![1];
 
 test("a service host gets a Gateway listener, a Certificate and an HTTPRoute, all rendered into the service namespace by the sync", async () => {
   const docs = await workload(...ingressSet);
-  assert.deepEqual(docs.map(kindOf).sort(), [
-    "Certificate",
-    "Deployment",
-    "Deployment",
-    "Gateway",
-    "HTTPRoute",
-    "Service",
-    "Service",
-  ]);
+  assert.deepEqual(
+    docs.map(kindOf).sort((a, b) => a!.localeCompare(b!)),
+    [
+      "Certificate",
+      "Deployment",
+      "Deployment",
+      "Gateway",
+      "HTTPRoute",
+      "Service",
+      "Service",
+    ],
+  );
   const gateway = docs.find((d) => kindOf(d) === "Gateway")!;
   assert.match(gateway, /gatewayClassName: "agentgateway"/);
   assert.ok(gateway.includes(`hostname: "auth.acme.${platform.domain}"`));
