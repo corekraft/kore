@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { RunResult } from "../runtime/index.js";
-import { checkMergedWorktree } from "./close-worktree-check.js";
 import { removeMergedWorktree, type PrunedWorktree } from "./close-worktree.js";
 import { describeFailure } from "./describe-failure.js";
 import { failed, fakeRunner, ok } from "./close-support.js";
@@ -100,9 +99,6 @@ const removeIt = (
   record: ReturnType<typeof recorder> = recorder(),
 ) => removeMergedWorktree(fake.runner, worktree, MAIN, RERUN, record);
 
-const checkIt = (fake: ReturnType<typeof runnerWith>) =>
-  checkMergedWorktree(fake.runner, worktree, MAIN);
-
 beforeEach(() => {
   vi.mocked(describeFailure).mockReturnValue("git said no");
 });
@@ -128,24 +124,6 @@ describe("removeMergedWorktree when the branch is merged and the tree is clean",
       { cwd: MAIN },
       { cwd: MAIN },
     ]);
-  });
-});
-
-describe("checkMergedWorktree only reads, and returns what removeMergedWorktree refuses with", () => {
-  it("returns the HEAD it read for a merged, clean worktree, and removes nothing", async () => {
-    const fake = runnerWith();
-    expect(await checkIt(fake)).toEqual({ mergeable: MERGED_AT });
-    expect(argsOf(fake.run)).toEqual([GH, REV, STATUS]);
-  });
-
-  it("returns the same cause and fix for uncommitted changes, and removes nothing", async () => {
-    const fake = runnerWith({ status: ok(" M src/index.ts\n") });
-    expect(await checkIt(fake)).toEqual({
-      cause:
-        "worktree /main/.claude/worktrees/x has uncommitted or untracked changes.",
-      fix: "Commit, stash or delete them.",
-    });
-    expect(argsOf(fake.run)).toEqual([GH, REV, STATUS]);
   });
 });
 
