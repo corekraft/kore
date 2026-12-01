@@ -11,6 +11,7 @@ import { hostLocksDirectory, mainRoot } from "../runtime/index.js";
 import type { CommandContext } from "../runtime/index.js";
 import { tickCommand } from "./orchestrate-tick.js";
 import { hcAttended, hcReconcile } from "./orchestrate-tick-hc.js";
+import { paneEndsFor } from "./pane-ends.js";
 
 vi.mock("./orchestrate-tick-idea.js", () => ({
   hasOutcomeFlags: vi.fn(),
@@ -18,6 +19,7 @@ vi.mock("./orchestrate-tick-idea.js", () => ({
 }));
 vi.mock("./orchestrate-tick-install.js", () => ({ installTickJob: vi.fn() }));
 vi.mock("./orchestrate-tick-loop.js", () => ({ runTickLoop: vi.fn() }));
+vi.mock("./pane-ends.js", () => ({ paneEndsFor: vi.fn() }));
 vi.mock("./orchestrate-tick-hc.js", () => ({
   hcAttended: vi.fn(),
   hcReconcile: vi.fn(),
@@ -113,6 +115,7 @@ beforeEach(() => {
   vi.mocked(mainRoot).mockResolvedValue("/main");
   vi.mocked(hostLocksDirectory).mockReturnValue("/host/.kore/locks");
   vi.mocked(tickFlagOn).mockResolvedValue(true);
+  vi.mocked(paneEndsFor).mockResolvedValue({} as never);
 });
 
 describe("orchestrate tick reconciles through hc", () => {

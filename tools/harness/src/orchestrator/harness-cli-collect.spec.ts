@@ -1,6 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
+import type { SessionRegistry } from "../session/index.js";
 import type { RunResult, Runner } from "../runtime/index.js";
-import { HarnessCli, HarnessCliError } from "./harness-cli.js";
+import type { Terminals } from "../terminal/index.js";
+import { HarnessCli, HarnessCliError, type PaneEnds } from "./harness-cli.js";
+
+const ENDS: PaneEnds = {
+  registry: {} as SessionRegistry,
+  terminals: {} as Terminals,
+  stderr: vi.fn(),
+};
 
 /** An hc HarnessCli over a runner that answers each call; the calls are recorded in order. */
 function setup(answer: (args: string[]) => Partial<RunResult>) {
@@ -22,7 +30,7 @@ function setup(answer: (args: string[]) => Partial<RunResult>) {
       },
     ),
   };
-  return { cli: new HarnessCli(runner, "/repo"), calls };
+  return { cli: new HarnessCli(runner, "/repo", ENDS), calls };
 }
 
 const harness = (...args: string[]) => ({

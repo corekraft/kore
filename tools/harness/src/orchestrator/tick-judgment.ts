@@ -44,7 +44,7 @@ export interface JudgmentOutcome {
 /** Asks the host bounds whether one pane may start now; undefined when it may, and counts the start if so. */
 export type Admit = () => Promise<BoundName | undefined>;
 
-/** Every side effect a judgment step has: `session spawn`, `session close`, the session's report, the PR and the label. */
+/** Every side effect a judgment step has: `session spawn`, the pane's end through hc once it has settled (#2787), the session's report, the PR and the label. */
 export interface JudgmentPorts {
   spawn: (launch: Launch) => Promise<void>;
   close: (name: string) => Promise<void>;

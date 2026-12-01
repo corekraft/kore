@@ -1,6 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import type { SessionRegistry } from "../session/index.js";
 import type { RunResult, Runner } from "../runtime/index.js";
-import { HarnessCli, HarnessCliError } from "./harness-cli.js";
+import type { Terminals } from "../terminal/index.js";
+import { HarnessCli, HarnessCliError, type PaneEnds } from "./harness-cli.js";
+
+// ADR 0098: endOnHc is another unit, so the HarnessCli specs stand it in; harness-cli-close.spec.ts asserts it.
+vi.mock("../session/index.js", () => ({ endOnHc: vi.fn() }));
 
 const OUTCOME = {
   kind: "verification",
@@ -10,7 +15,10 @@ const OUTCOME = {
   summary: "Merged.",
 } as const;
 
-function setup(answer: (args: string[]) => Partial<RunResult> = () => ({})) {
+function setup(
+  answer: (args: string[]) => Partial<RunResult> = () => ({}),
+  ends: PaneEnds = paneEnds(),
+) {
   const calls: { command: string; args: string[]; cwd?: string }[] = [];
   const runner: Runner = {
     run: (command, args, options) => {
@@ -27,7 +35,16 @@ function setup(answer: (args: string[]) => Partial<RunResult> = () => ({})) {
       });
     },
   };
-  return { cli: new HarnessCli(runner, "/repo"), calls };
+  return { cli: new HarnessCli(runner, "/repo", ends), calls };
+}
+
+/** The pane ends a HarnessCli holds: a registry and terminals that are stand-ins, and a stderr that records its lines. */
+function paneEnds(): PaneEnds {
+  return {
+    registry: {} as SessionRegistry,
+    terminals: {} as Terminals,
+    stderr: vi.fn<(text: string) => void>(),
+  };
 }
 
 const harness = (...args: string[]) => ({
@@ -93,12 +110,6 @@ describe("HarnessCli panes and delivery", () => {
     expect(calls).toEqual([
       harness("session", "wait", "idea-0042-writer", "--json"),
     ]);
-  });
-
-  it("closes a pane through session close", async () => {
-    const { cli, calls } = setup();
-    await cli.close("idea-0042-writer");
-    expect(calls).toEqual([harness("session", "close", "idea-0042-writer")]);
   });
 
   it("reads the delivery from the newest pull request that refs the issue", async () => {
@@ -179,9 +190,9 @@ describe("HarnessCli escalation, outcome and failure", () => {
 
   it("names the command and its stderr when a tool fails, instead of carrying on", async () => {
     const { cli } = setup(() => ({ code: 1, stderr: "no ledger\n" }));
-    await expect(cli.close("x-writer")).rejects.toThrow(
+    await expect(cli.wait("x-writer")).rejects.toThrow(
       new HarnessCliError(
-        "`harness session close x-writer` failed: no ledger. Fix that, then rerun.",
+        "`harness session wait x-writer` failed: no ledger. Fix that, then rerun.",
       ),
     );
   });
