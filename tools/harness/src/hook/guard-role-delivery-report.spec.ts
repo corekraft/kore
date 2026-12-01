@@ -1,10 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  harnessHelp,
-  readMayRun,
-  reportShell,
-  unquotedReport,
-} from "./guard-role-allow.js";
+import { isAbsolute, relative, resolve } from "node:path";
+import { reportShell, unquotedReport } from "./guard-role-allow.js";
 import {
   mergesPr,
   runsJudgeTool,
@@ -12,17 +8,7 @@ import {
 } from "./guard-role-merge.js";
 import { pushesByTracking, pushesToMain } from "./guard-role-push.js";
 import { takesRoute, takesWriterRoute } from "./guard-role-routes.js";
-import {
-  harnessAllowed,
-  notifiesFinish,
-  notRead,
-  readOnly,
-  sendsToPane,
-  setsEnvironment,
-  useNotify,
-  writes,
-  wrapsCommands,
-} from "./guard-role-writes.js";
+import { writes } from "./guard-role-writes.js";
 import { commandOf, splitSegments } from "./guard-shell.js";
 import { checkDeliveryBash } from "./guard-role-delivery.js";
 import { block } from "./guard-verdict.js";
@@ -34,29 +20,21 @@ vi.mock("./guard-role-push.js");
 vi.mock("./guard-role-routes.js");
 vi.mock("./guard-role-writes.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./guard-role-writes.js")>()),
-  harnessAllowed: vi.fn(),
-  notRead: vi.fn(),
-  notifiesFinish: vi.fn(),
-  readOnly: vi.fn(),
-  sendsToPane: vi.fn(),
-  setsEnvironment: vi.fn(),
-  useNotify: vi.fn(),
   writes: vi.fn(),
-  wrapsCommands: vi.fn(),
 }));
 vi.mock("./guard-shell.js");
 vi.mock("./guard-verdict.js");
 
 const ROOT = "/repo";
 const HARNESS_PATH = "skills/bin/harness.mjs";
-const REPORT = `node ${HARNESS_PATH} session report --outcome done --summary -`;
-const QUOTED = `${REPORT} <<'EOF'\nThe verdict cites \`src/a.ts:3\` and $(not run)\nEOF`;
 
 const hit = (rule: string, message: string) => ({
   action: "block" as const,
   rule,
   message,
 });
+const REPORT = `node ${HARNESS_PATH} session report --outcome done --summary -`;
+const QUOTED = `${REPORT} <<'EOF'\nThe verdict cites \`src/a.ts:3\` and $(not run)\nEOF`;
 
 const splitWords = (command: string) =>
   command.split(" && ").map((s) => s.split(" "));
@@ -77,26 +55,17 @@ beforeEach(() => {
   }
   vi.mocked(pushesByTracking).mockReturnValue(false);
   vi.mocked(runsJudgeTool).mockReturnValue(false);
-  vi.mocked(readMayRun).mockReturnValue(true);
-  vi.mocked(harnessAllowed).mockReturnValue(true);
-  vi.mocked(harnessHelp).mockReturnValue(false);
-  vi.mocked(notifiesFinish).mockReturnValue(true);
-  vi.mocked(sendsToPane).mockReturnValue(false);
-  vi.mocked(setsEnvironment).mockReturnValue(false);
   vi.mocked(writes).mockReturnValue(false);
-  vi.mocked(wrapsCommands).mockReturnValue(false);
-  vi.mocked(readOnly).mockImplementation((what) =>
-    hit("role-read-only", `${what} changes files`),
-  );
-  vi.mocked(notRead).mockImplementation((what) =>
-    hit("role-read-only", `${what} is refused`),
-  );
-  vi.mocked(useNotify).mockImplementation((what) =>
-    hit("role-read-only", `${what} types into a pane`),
-  );
-  vi.mocked(block).mockImplementation(hit);
   vi.mocked(reportShell).mockImplementation((command) => command);
   vi.mocked(unquotedReport).mockReturnValue(undefined);
+  vi.mocked(block).mockImplementation(hit);
+  vi.mocked(resolve).mockImplementation((root, path) =>
+    path.startsWith("/") ? path : `${root}/${path}`,
+  );
+  vi.mocked(isAbsolute).mockImplementation((path) => path.startsWith("/"));
+  vi.mocked(relative).mockImplementation((from, to) =>
+    to.startsWith(`${from}/`) ? to.slice(from.length + 1) : "../outside",
+  );
 });
 
 describe("checkDeliveryBash: a reporting role's quoted session report (#2835)", () => {
@@ -108,21 +77,25 @@ describe("checkDeliveryBash: a reporting role's quoted session report (#2835)", 
     expect(splitSegments).toHaveBeenCalledWith(REPORT);
   });
 
-  it("refuses a substitution in the shell outside a quoted report's body", () => {
-    vi.mocked(reportShell).mockReturnValue(`${REPORT} $(id)`);
+  it("reads a judge's quoted report body as data, so a ../ or /tmp path in it is not a write", () => {
+    const body = `${REPORT} <<'EOF'\nsee ../x and /tmp/x\nEOF`;
+    vi.mocked(reportShell).mockReturnValue(REPORT);
 
-    expect(judge(QUOTED)).toEqual(
-      hit("role-read-only", "A command or process substitution is refused"),
-    );
+    expect(judge(body)).toBeNull();
+    expect(reportShell).toHaveBeenCalledWith(body);
   });
 
-  it("refuses a write the shell outside a quoted report still holds", () => {
-    vi.mocked(reportShell).mockReturnValue(`${REPORT} && tee out`);
+  it("holds a substitution outside a quoted report's body to the writer's checks, which do not refuse it", () => {
+    vi.mocked(reportShell).mockReturnValue(`${REPORT} $(id)`);
+
+    expect(judge(QUOTED)).toBeNull();
+  });
+
+  it("refuses a write outside the worktree that the shell outside a quoted report still holds", () => {
+    vi.mocked(reportShell).mockReturnValue(`${REPORT} && tee ../out`);
     vi.mocked(writes).mockImplementation((segment) => segment[0] === "tee");
 
-    expect(judge(QUOTED)).toEqual(
-      hit("role-read-only", "`tee out` changes files"),
-    );
+    expect(judge(QUOTED)).toMatchObject({ rule: "role-worktree" });
   });
 
   it("refuses an unquoted judge session report with the quoted form to retype (#2736)", () => {
@@ -145,10 +118,10 @@ describe("checkDeliveryBash: a reporting role's quoted session report (#2835)", 
   });
 
   it("lists `session report` for the judge, whose report is its own", () => {
-    vi.mocked(harnessAllowed).mockClear();
+    vi.mocked(unquotedReport).mockClear();
     judge(REPORT);
 
-    expect(vi.mocked(harnessAllowed).mock.calls[0]?.[2]).toContain(
+    expect(vi.mocked(unquotedReport).mock.calls[0]?.[1]).toContain(
       "session report",
     );
   });
