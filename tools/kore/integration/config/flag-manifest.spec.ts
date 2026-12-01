@@ -89,6 +89,7 @@ test("the flags that apply to vps are the ones the manifest declares, pending fl
     "agentgateway-mesh-enrollment",
     "autoscaling-defaults",
     "gateway-class-change-release",
+    "app-repository-plaintext-scan",
     "gateway-rollback-order",
     "ingress-agentgateway",
     "agentgateway-data-plane-metrics",

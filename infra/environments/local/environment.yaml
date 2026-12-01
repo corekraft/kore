@@ -40,6 +40,7 @@
   "registry": { "address": "10.96.0.50:5000" },
   "features":
     {
+      "app-repository-plaintext-scan": false,
       "agentgateway-mesh-enrollment": true,
       "autoscaling-defaults": true,
       "gateway-class-change-release": true,

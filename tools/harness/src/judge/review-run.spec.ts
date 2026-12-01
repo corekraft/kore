@@ -214,4 +214,13 @@ describe("ReviewRun records a failure and posts nothing when there is no verdict
     expect(io.close).toHaveBeenCalledWith("pr42-reviewer");
     expect(postReview).not.toHaveBeenCalled();
   });
+
+  it("leaves the Reviewer's pane open when its wait throws, since the wait never settled", async () => {
+    io.wait.mockRejectedValue(new Error("wait timed out"));
+    await expect(new ReviewRun(io).run(42, WHO)).rejects.toThrow(
+      /wait timed out/,
+    );
+    expect(io.close).not.toHaveBeenCalled();
+    expect(postReview).not.toHaveBeenCalled();
+  });
 });

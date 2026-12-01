@@ -25,6 +25,21 @@ const failedGit = (args: string[]) =>
     code: 128,
   });
 
+test("the tracked paths are the files git tracks, read NUL-separated so a quoted name is never mistaken", async () => {
+  const runner = scriptedRunner("deploy/app.yaml\0flags.yaml\0");
+  const source = gitAppSource({
+    runner,
+    dir,
+    base: "main",
+    readText: async () => undefined,
+  });
+  expect(await source.trackedPaths()).toEqual([
+    "deploy/app.yaml",
+    "flags.yaml",
+  ]);
+  expect(runner.run).toHaveBeenCalledWith(GIT, ["-C", dir, "ls-files", "-z"]);
+});
+
 test("the changed paths are the files git lists between the base and HEAD, read NUL-separated so a quoted name is never mistaken", async () => {
   const runner = scriptedRunner("src/app.ts\0flags.yaml\0");
   const source = gitAppSource({

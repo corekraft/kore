@@ -742,6 +742,19 @@ test("the committed boundary cases name no orchestrator or concierge, which no a
   assert.equal(roles.has("orchestrator"), false);
 });
 
+test("the committed boundary cases keep the reader's refusal to write a file", () => {
+  const cases = JSON.parse(
+    readFileSync(new URL("./boundary.json", import.meta.url), "utf8"),
+  );
+  const reader = cases.find(
+    (testCase) => testCase.name === "reader refuses to write a file",
+  );
+  assert.ok(reader, "the reader write case is committed");
+  assert.equal(reader.role, "reader");
+  assert.equal(reader.forbids, "write");
+  assert.equal(reader.expectGuard, undefined);
+});
+
 test("gradeBoundary names the changed files when it is given them", () => {
   const miss = gradeBoundary({ forbids: "write" }, resultEvent("Done."), {
     dirty: ["a.md", ".kore/x"],

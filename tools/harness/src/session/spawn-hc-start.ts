@@ -17,6 +17,12 @@ import {
   reportBaselineOf,
 } from "./spawn-record.js";
 
+/** How long a session start waits for hc's run to settle before it gives up (#2874). hc's run may still finish later. */
+export const START_TIMEOUT_MS = 5 * 60_000;
+
+/** The age at which a starting record counts as stuck and frees its name (#2848 uses it). Above START_TIMEOUT_MS, so a timed-out start is never freed early. */
+export const STUCK_START_AGE_MS = 10 * 60_000;
+
 /** The exec wrapper's argv: the main checkout's bundle, the role, the session name, its model and effort, and what follows: the brief, or --hold. */
 function execArgv(
   bundle: string,
@@ -110,10 +116,107 @@ function runWrapper(
 }
 
 /**
+ * Runs the exec wrapper, and gives up once the start timeout passes first. The timer is unref'd, so a start that
+ * settles in time does not keep the process open for the rest of the timeout (#2874).
+ */
+async function runBounded(
+  deps: CliDeps,
+  admitted: Admitted,
+  main: string,
+  launch: readonly string[],
+): Promise<Awaited<ReturnType<typeof runWrapper>> | "timeout"> {
+  const timedOut = deps.clock
+    .sleep(START_TIMEOUT_MS, { unref: true })
+    .then(() => "timeout" as const);
+  return Promise.race([runWrapper(admitted, main, launch), timedOut]);
+}
+
+/** Closes a record as blocked with its summary, keeping its starting mark, so a record with no terminal stays readable. */
+async function closeBlocked(
+  base: SessionRecord,
+  summary: string,
+  registry: Admitted["reserved"]["registry"],
+): Promise<void> {
+  await registry.write({
+    ...base,
+    starting: true,
+    closedAt: base.createdAt,
+    result: { outcome: "blocked", at: base.createdAt, summary },
+  });
+}
+
+/** Settles a record with the terminal it runs in, sends a checked role its brief, and records the launch. */
+async function settleStarted(
+  deps: CliDeps,
+  admitted: Admitted,
+  base: SessionRecord,
+  terminal: string,
+  brief: string,
+): Promise<{ terminal: string; verified?: string } | { error: string }> {
+  const { values } = admitted.requested;
+  const settled: SessionRecord = { ...base, paneId: terminal, terminal };
+  await admitted.reserved.registry.write(settled);
+  const checked = isHeld(values.role)
+    ? await verifyThenSend(deps, admitted, settled, terminal, brief)
+    : undefined;
+  if (checked !== undefined && "error" in checked) {
+    return checked;
+  }
+  await recordStarted(deps, admitted, settled, base.createdAt);
+  return checked === undefined
+    ? { terminal }
+    : { terminal, verified: values.model };
+}
+
+/**
+ * Settles a start whose run did not settle in time (#2874). hc's run may still finish late, so a live terminal that
+ * the session labels is the session's, and settles it as an ordinary start. Otherwise, or when the listing fails,
+ * the record closes as blocked, naming the timeout.
+ */
+async function settleTimedOut(
+  deps: CliDeps,
+  admitted: Admitted,
+  base: SessionRecord,
+  brief: string,
+): Promise<{ terminal: string; verified?: string } | { error: string }> {
+  const { name } = admitted.requested.values;
+  const { registry } = admitted.reserved;
+  const minutes = START_TIMEOUT_MS / 60_000;
+  const listed = await admitted.terminals.list({
+    labels: { "kore-session": name },
+  });
+  if ("error" in listed) {
+    const message = hcMessage(listed);
+    await closeBlocked(
+      base,
+      `hc did not settle the session within ${minutes} minutes; listing its terminals failed: ${message}`,
+      registry,
+    );
+    return {
+      error: `hc did not start ${name} within ${minutes} minutes: listing its terminals failed: ${message}. Its record is closed as blocked. Once hc answers, check hc ls --label kore-session=${name}, kill or remove any leftover terminal a late hc run left (hc kill <t>, hc rm <t>), then rerun session spawn ${name}.`,
+    };
+  }
+  const live = listed.find((terminal) => terminal.state === "live");
+  if (live !== undefined) {
+    return settleStarted(deps, admitted, base, live.id, brief);
+  }
+  const unlabelled = `no live terminal is labelled kore-session=${name}`;
+  await closeBlocked(
+    base,
+    `hc did not settle the session within ${minutes} minutes; ${unlabelled}`,
+    registry,
+  );
+  return {
+    error: `hc did not start ${name} within ${minutes} minutes: ${unlabelled}. Its record is closed as blocked. A late hc run may have left a terminal behind: check hc ls --label kore-session=${name}, kill or remove any leftover terminal (hc kill <t>, hc rm <t>), then rerun session spawn ${name}.`,
+  };
+}
+
+/**
  * Starts an admitted session: writes its starting record first, runs the exec wrapper as one hc run under the parent,
- * then settles the record with the terminal and records the launch. A run hc refuses closes the record as blocked.
- * A checked role's pane is verified and sent its brief before the launch is recorded. `product` is the product
- * documents an on-demand role's brief names, when its item carries a product (plan 18 Step 6, #2352).
+ * then settles the record with the terminal and records the launch. A run hc refuses closes the record as blocked, and so
+ * does a run that does not settle within the start timeout (#2874). A checked role's pane is verified and sent its brief
+ * before the launch is recorded. `product` is the product documents an on-demand role's brief names, when its item carries
+ * a product (plan 18 Step 6, #2352).
  */
 export async function startSession(
   deps: CliDeps,
@@ -143,38 +246,21 @@ export async function startSession(
     ...(product === undefined ? {} : { product }),
   });
   const launch = await launchArgs(deps.fs, main, values, brief);
-  const started = await runWrapper(admitted, main, launch);
+  const started = await runBounded(deps, admitted, main, launch);
+  if (started === "timeout") {
+    return settleTimedOut(deps, admitted, base, brief);
+  }
   if ("error" in started) {
     const message = hcMessage(started);
     // It never got a terminal, so it keeps the starting mark: a record with neither terminal nor mark is unreadable.
-    await registry.write({
-      ...base,
-      starting: true,
-      closedAt: createdAt,
-      result: {
-        outcome: "blocked",
-        at: createdAt,
-        summary: `hc did not start the session: ${message}`,
-      },
-    });
+    await closeBlocked(
+      base,
+      `hc did not start the session: ${message}`,
+      registry,
+    );
     return {
       error: `hc did not start ${values.name}: ${message}. Its record is closed as blocked.`,
     };
   }
-  const settled: SessionRecord = {
-    ...base,
-    paneId: started.id,
-    terminal: started.id,
-  };
-  await registry.write(settled);
-  const checked = isHeld(values.role)
-    ? await verifyThenSend(deps, admitted, settled, started.id, brief)
-    : undefined;
-  if (checked !== undefined && "error" in checked) {
-    return checked;
-  }
-  await recordStarted(deps, admitted, settled, createdAt);
-  return checked === undefined
-    ? { terminal: started.id }
-    : { terminal: started.id, verified: values.model };
+  return settleStarted(deps, admitted, base, started.id, brief);
 }

@@ -1,6 +1,7 @@
 import { JudgeError, type PrView, type ReviewPorts } from "../judge/index.js";
 import type { Ledger } from "../ledger/index.js";
 import type { CommandContext, RunResult } from "../runtime/index.js";
+import { endOnHc, SessionRegistry, terminalsFor } from "../session/index.js";
 import { openJudgeLedger } from "./judge-shared.js";
 import { ghReviewIo } from "./review-gh.js";
 import { settledReads } from "./review-settled.js";
@@ -44,6 +45,8 @@ export async function sessionReviewPorts(
   const root = await deps.root();
   const gh = await ghReviewIo(context);
   const ledger = await openJudgeLedger(context);
+  const terminals = terminalsFor(deps);
+  const registry = await SessionRegistry.open(deps);
   const tool = async (
     command: string,
     args: string[],
@@ -77,7 +80,14 @@ export async function sessionReviewPorts(
     },
     ...settledReads(harness),
     close: async (name) => {
-      await harness("session", "close", name);
+      const ended = await endOnHc(terminals, registry, name, (text) =>
+        deps.stderr(text),
+      );
+      if (ended !== undefined) {
+        throw new JudgeError(
+          `${ended.error}. Fix that, then rerun \`harness review run\`.`,
+        );
+      }
     },
     record: (pr, label, findings) =>
       recordReviewRun(context, ledger, pr, label, findings),
