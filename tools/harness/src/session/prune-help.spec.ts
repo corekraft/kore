@@ -2,15 +2,41 @@ import { describe, expect, it } from "vitest";
 import { pruneHelp } from "./prune-help.js";
 
 describe("the help of session prune", () => {
-  it("declares a read-only command that takes no flag and no operand", () => {
-    expect(pruneHelp.effects.kind).toBe("read-only");
-    expect(pruneHelp.flags).toStrictEqual({});
+  it("declares a command that mutates only with its one flag, apply, and takes no operand", () => {
+    expect(pruneHelp.effects.kind).toBe("mutates");
+    expect(Object.keys(pruneHelp.flags)).toStrictEqual(["apply"]);
     expect(pruneHelp.operand).toBeUndefined();
   });
 
-  it("says it writes nothing and removes no worktree or branch", () => {
-    expect(pruneHelp.effects.detail).toContain("writes nothing");
-    expect(pruneHelp.effects.detail).toContain("removes no worktree or branch");
+  it("says without --apply it writes nothing and removes no worktree or branch", () => {
+    expect(pruneHelp.effects.detail).toContain(
+      "without --apply it writes nothing and removes no worktree or branch",
+    );
+  });
+
+  it("says with --apply it records each removal as worktree.pruned, then removes the merged clean worktrees and deletes their branches", () => {
+    expect(pruneHelp.effects.detail).toContain(
+      "with --apply it records each removal as worktree.pruned in the ledger, then removes each merged clean agent worktree and force-deletes its branch",
+    );
+  });
+
+  it("describes --apply as the removal of each would-remove worktree, with a refusal kept and its reason printed", () => {
+    expect(pruneHelp.flags.apply).toContain("would-remove");
+    expect(pruneHelp.flags.apply).toContain("kept");
+    expect(pruneHelp.flags.apply).toContain("reason");
+  });
+
+  it("says the apply recheck covers the merge and the clean worktree, and promises no live-terminal recheck the pass does not make", () => {
+    expect(pruneHelp.flags.apply).toContain(
+      "after rechecking that its pull request is merged and the worktree is clean. A candidate",
+    );
+    expect(pruneHelp.flags.apply).not.toContain("live hc terminal");
+  });
+
+  it("names --apply in an example, so the help shows the mutating form", () => {
+    expect(pruneHelp.examples.map((example) => example.command)).toContain(
+      "harness session prune --apply",
+    );
   });
 
   it("states the rule for an agent worktree as one complete sentence", () => {
