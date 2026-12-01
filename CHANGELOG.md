@@ -1,5 +1,43 @@
 # Changelog
 
+## [0.40.0](https://github.com/corekraft/kore/compare/v0.39.0...v0.40.0) (2026-12-01)
+
+
+### Features
+
+* **agents:** disallow Edit, Write and NotebookEdit in the read-only role definitions ([#2860](https://github.com/corekraft/kore/issues/2860)) ([535aeac](https://github.com/corekraft/kore/commit/535aeac6c7230b7e9d13f0b30082c018cc6df187)), closes [#2676](https://github.com/corekraft/kore/issues/2676)
+* **decision:** gate the reading rules and the researcher on decision-free-text-readback ([#2259](https://github.com/corekraft/kore/issues/2259)) ([#2827](https://github.com/corekraft/kore/issues/2827)) ([1fb3aeb](https://github.com/corekraft/kore/commit/1fb3aebbce706c23ca4436926ff459d3501ccf87))
+* **decision:** hold a stale brief out of the inbox until it is re-checked ([#2855](https://github.com/corekraft/kore/issues/2855)) ([2242b8d](https://github.com/corekraft/kore/commit/2242b8d6af809cf74e5beec8495123037de9da58))
+* **decision:** record decision.superseded when a brief names the decision it replaces ([#2834](https://github.com/corekraft/kore/issues/2834)) ([a301f79](https://github.com/corekraft/kore/commit/a301f7988fc034f5a7d6523d5140121f75423512))
+* **delivery:** fail an app candidate whose repository holds a plaintext or encrypted secret value ([#2873](https://github.com/corekraft/kore/issues/2873)) ([82b1016](https://github.com/corekraft/kore/commit/82b1016234da2d549bd2d98b465fca0234badd95))
+* **harness:** add the session prune command, listing only, with --json ([#2878](https://github.com/corekraft/kore/issues/2878)) ([8a86ac4](https://github.com/corekraft/kore/commit/8a86ac47d14af4152ad080f4b832148cfb531005))
+* **harness:** add the worktree.pruned ledger kind ([#2885](https://github.com/corekraft/kore/issues/2885)) ([018fe8b](https://github.com/corekraft/kore/commit/018fe8b4098877de9da56b904170c9cf5614dcd6)), closes [#2676](https://github.com/corekraft/kore/issues/2676)
+* **harness:** count a finished hc terminal as closed in the flow report ([#2888](https://github.com/corekraft/kore/issues/2888)) ([7a894b5](https://github.com/corekraft/kore/commit/7a894b58ae706a8e1db2475901f21f7798ca4737))
+* **harness:** keep a worktree whose hc terminal is live in the prune list ([#2865](https://github.com/corekraft/kore/issues/2865)) ([c37771c](https://github.com/corekraft/kore/commit/c37771cc06422b16f18b1a94378a59ebbdeae63c))
+* **harness:** list merged agent worktrees a prune would remove, mutating nothing ([#2862](https://github.com/corekraft/kore/issues/2862)) ([fd61bcc](https://github.com/corekraft/kore/commit/fd61bcc85a7f8ef2fd60aaa7012b138629a200f0))
+* **harness:** parse git worktree list --porcelain ([#2845](https://github.com/corekraft/kore/issues/2845)) ([e3cacb9](https://github.com/corekraft/kore/commit/e3cacb9b9165b8994c624e32d4f01277214da021))
+
+
+### Bug fixes
+
+* **decision:** name a brief's option by its letter in decision answer ([#2857](https://github.com/corekraft/kore/issues/2857)) ([2b02e3f](https://github.com/corekraft/kore/commit/2b02e3f05875a2676d0fad52904c4d9910e5dddd))
+* **harness:** keep a merged worktree that holds an ignored file not on the deletable list ([#2884](https://github.com/corekraft/kore/issues/2884)) ([7dcd923](https://github.com/corekraft/kore/commit/7dcd9234170f040111f345602a88b2cf95f1c9c8))
+* **harness:** stop refusing read-only role panes under role-read-only ([#2882](https://github.com/corekraft/kore/issues/2882)) ([9945b70](https://github.com/corekraft/kore/commit/9945b7061534d19d5669556b9c2ac45c8158d5f3))
+* **harness:** treat a session as closed once its hc terminal is finished or gone ([#2881](https://github.com/corekraft/kore/issues/2881)) ([04d2b63](https://github.com/corekraft/kore/commit/04d2b633eded4dd1e76ccdf502cbc75616cb5b39))
+
+
+### Refactoring
+
+* **harness:** delete the read-only role shell guard modules ([#2886](https://github.com/corekraft/kore/issues/2886)) ([4fa90a3](https://github.com/corekraft/kore/commit/4fa90a3ea783699e7c699a6681b90738303ab318))
+* **harness:** split the merged-worktree check out of removeMergedWorktree ([#2844](https://github.com/corekraft/kore/issues/2844)) ([0c4c154](https://github.com/corekraft/kore/commit/0c4c1546e384efd0ef7669621b8e2f82b8bdde02)), closes [#2676](https://github.com/corekraft/kore/issues/2676)
+
+
+### Documentation
+
+* **factory:** record the removal of the role-read-only guard in an ADR ([#2883](https://github.com/corekraft/kore/issues/2883)) ([5bd2b70](https://github.com/corekraft/kore/commit/5bd2b70cbf046fe1d7e5539a67c9e98053869e5a))
+* **glossary:** anchor the eight index lines to their domain sections ([#2843](https://github.com/corekraft/kore/issues/2843)) ([43b0d79](https://github.com/corekraft/kore/commit/43b0d79b8059cc08091682f50f85722aa9d32659)), closes [#2842](https://github.com/corekraft/kore/issues/2842)
+* **secrets:** accept ADRs 0167, 0168 and 0183 and enter their capabilities ([#2870](https://github.com/corekraft/kore/issues/2870)) ([8f9a134](https://github.com/corekraft/kore/commit/8f9a1347ff6c5ee2b65f7035926ee29ef1c7c5e4))
+
 ## [0.39.0](https://github.com/corekraft/kore/compare/v0.38.0...v0.39.0) (2026-11-30)
 
 
