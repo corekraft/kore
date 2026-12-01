@@ -1,4 +1,11 @@
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  expect,
+  test,
+  vi,
+  type MockInstance,
+} from "vitest";
 import { featureEnabled, gatewayClassName } from "../config/index.js";
 import { releaseGatewayClassChange } from "./gateway-class-change.js";
 import {
@@ -12,6 +19,7 @@ vi.mock("../config/index.js");
 vi.mock("./readiness-poll.js");
 
 const repository = fakeRepository();
+let write: MockInstance<typeof process.stderr.write>;
 const config = fakeComponent({
   name: "kore-platform-config",
   namespace: "kore-system",
@@ -29,7 +37,7 @@ const deletes = (run: ReturnType<typeof fakeRunner>["run"]) =>
 
 beforeEach(() => {
   vi.mocked(featureEnabled).mockReturnValue(true);
-  vi.spyOn(process.stderr, "write").mockReturnValue(true);
+  write = vi.spyOn(process.stderr, "write").mockReturnValue(true);
   vi.mocked(gatewayClassName).mockReturnValue("agentgateway");
   vi.mocked(pollUntil).mockImplementation(async (_timeout, probe) => {
     const reason = await probe();
@@ -155,7 +163,6 @@ test("a fresh profile with no Gateway and no proxy polls once and finds nothing 
 });
 
 test("the deletion is announced once, before it happens, with the brief ingress outage", async () => {
-  const write = vi.mocked(process.stderr.write);
   write.mockClear();
   const { runner, run } = cluster("istio");
   write.mockImplementation(() => {
@@ -171,7 +178,6 @@ test("the deletion is announced once, before it happens, with the brief ingress 
 });
 
 test("nothing is announced when no class change happens", async () => {
-  const write = vi.mocked(process.stderr.write);
   write.mockClear();
   await releaseGatewayClassChange(
     repository,
@@ -187,7 +193,7 @@ test("the flag off reads nothing and deletes nothing, even with a stale Gateway 
   await releaseGatewayClassChange(repository, runner, config);
   expect(run).not.toHaveBeenCalled();
   expect(pollUntil).not.toHaveBeenCalled();
-  expect(process.stderr.write).not.toHaveBeenCalled();
+  expect(write).not.toHaveBeenCalled();
 });
 
 test("the step is gated by gateway-class-change-release in the repository's environment", async () => {
