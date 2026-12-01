@@ -13,11 +13,17 @@ function cli(files: Record<string, string> = {}, checkout?: string) {
     exists: (path: string) => Promise.resolve(path in files),
     readFile: (path: string) => Promise.resolve(files[path] ?? ""),
   } as unknown as FileSystem;
-  return new TickCli(runner, "/repo", fs, {
-    sessions: SESSIONS,
-    plans: PLANS,
-    checkout: checkout ?? "/repo",
-  });
+  return new TickCli(
+    runner,
+    "/repo",
+    fs,
+    {
+      sessions: SESSIONS,
+      plans: PLANS,
+      checkout: checkout ?? "/repo",
+    },
+    {} as never,
+  );
 }
 
 describe("TickCli reportOf: an hc session's report, read without consuming it", () => {
