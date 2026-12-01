@@ -141,6 +141,7 @@ describe("closeHcSession --remove-worktree removes the worktree once the termina
       WORKTREE,
       deps.cwd,
       RERUN,
+      expect.any(Function),
     );
     expect(deps.stdout).toHaveBeenCalledExactlyOnceWith(
       "Closed image-trust-writer (terminal t2). Removed worktree /w and deleted branch feat/x.\n",
