@@ -46,7 +46,7 @@ const noMerge = (role: string, what: string): Finding =>
 const outsideWorktree = (what: string, root: string): Finding =>
   block(
     "role-worktree",
-    `${what} reaches outside this worktree (${root}), and a writer works only in the worktree it was launched in. ` +
+    `${what} reaches outside this worktree (${root}), and a delivery role works only in the worktree it was launched in. ` +
       "Instead, make the change inside the worktree, or report that it needs another piece of work.",
   );
 

@@ -58,6 +58,9 @@ describe("checkDelivery: a tool other than Bash", () => {
       checkDelivery("judge", true, "Write", { file_path: "/etc/hosts" }, WHERE),
     ).toMatchObject({
       rule: "role-worktree",
+      message: expect.stringContaining(
+        "a delivery role works only in the worktree it was launched in",
+      ),
     });
   });
 
