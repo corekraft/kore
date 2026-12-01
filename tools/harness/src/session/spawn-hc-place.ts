@@ -14,8 +14,10 @@ export interface Reserved {
 }
 
 /**
- * A record whose hc terminal has finished or is gone is closed, so its name is free: it is written back with closedAt
- * now, which the registry's own check reads. A live terminal, or any other lookup error, leaves the record as it is.
+ * A record that isSessionClosed reads as closed (its hc terminal finished or gone, or a starting record stuck past
+ * STUCK_START_AGE_MS with no live labelled terminal, #2848) frees its name: it is written back with closedAt now, which
+ * the registry's own check reads. This is the reserve call that writes closedAt. A live terminal, or any other lookup
+ * error, leaves the record as it is.
  */
 async function settleClosedTerminal(
   deps: CliDeps,
@@ -26,7 +28,7 @@ async function settleClosedTerminal(
   if (record === undefined || record.closedAt !== undefined) {
     return;
   }
-  if (await isSessionClosed(record, terminalsFor(deps))) {
+  if (await isSessionClosed(record, terminalsFor(deps), deps.clock)) {
     await registry.write({
       ...record,
       closedAt: deps.clock.now().toISOString(),
