@@ -760,3 +760,13 @@ test("the failure-issue job runs for a scheduled or dispatched run on main, and 
   assert.equal(gateRuns("schedule", "refs/heads/feature"), false);
   assert.equal(gateRuns("push", "refs/heads/main"), false);
 });
+
+// #2282: kb-check reads the open issues and pull requests its capability status checks, with the workflow's own token, read-only.
+test("static-checks reads issues and pull requests, and only the knowledge-base step holds the workflow token", () => {
+  const job = check().split("\n  static-checks:\n")[1]?.split("\n  check:\n")[0] ?? "";
+  assert.match(job, /\n    permissions:\n      contents: read\n      issues: read\n      pull-requests: read\n/);
+  const step = job.split("      - name: Knowledge base\n")[1]?.split("\n      - name:")[0] ?? "";
+  assert.match(step, /^        env:\n          GH_TOKEN: \$\{\{ github\.token \}\}\n/);
+  assert.equal(job.match(/GH_TOKEN/g)?.length, 1, "only the Knowledge base step takes GH_TOKEN");
+  assert.match(job, /persist-credentials: false/);
+});

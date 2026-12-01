@@ -1,11 +1,13 @@
 // Knowledge health check as a hook: `harness hook kb-check [--strict]`.
 // Warn mode prints findings and exits 0; --strict exits 1 when there are any,
-// or when a skill is over its budget (ADR 0080). Staleness, the flag audit and
+// or when a skill is over its budget (ADR 0080). The capability status check
+// (#2282) makes each differing status a finding. Staleness, the flag audit and
 // the domain warnings (unowned files, ADR 0193) are warnings only, so they never
 // change the exit code.
 // Docs: infra/plans/4-knowledge.md#step-3-knowledge-health-check
 
 import { adrPathByNumber } from "../adr/index.js";
+import { capabilityCheck } from "../capability/index.js";
 import { FlagError, unprovenFlags, unprovenLine } from "../flag/index.js";
 import { run } from "../kb/index.js";
 import type { KbDeps, TreeDeps } from "../kb/index.js";
@@ -153,6 +155,7 @@ export async function kbCheck(
     flagAudit: () => flagAudit(deps, root),
     repositoryProblems: () => repositoryProblems(deps, root),
     rankingProblems: async () => rankingCoverage(treeDeps),
+    capabilityProblems: () => capabilityCheck(deps, root, treeDeps),
     commands: () => deps.commands,
   };
   const flags = [

@@ -142,7 +142,7 @@ capabilities:
     {
       id: app-repository-plaintext-scan,
       title: "A deterministic eval of the platform workflow fails a candidate whose application repository holds a secret value, plaintext or encrypted",
-      status: decided,
+      status: built,
       flag: app-repository-plaintext-scan,
       products: [secrets, app-release, ship-an-app],
       items: [2589],

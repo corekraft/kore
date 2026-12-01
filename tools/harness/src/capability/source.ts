@@ -53,7 +53,7 @@ async function ghJson(
   if (found.code !== 0) {
     const reason = found.stderr.trim() || `exit code ${found.code}`;
     throw new CommandError(
-      `${what} failed: ${reason}. Is gh installed and logged in (gh auth status)?`,
+      `${what} failed: ${reason}. Set GH_TOKEN to the workflow token in CI, or run gh auth login, then rerun.`,
     );
   }
   try {

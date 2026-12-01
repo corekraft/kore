@@ -113,6 +113,17 @@ describe("issue", () => {
       "gh issue view 2278 failed: not found",
     );
   });
+  it("names the fix when gh fails with no token: GH_TOKEN in CI, or gh auth login on a laptop (#2282)", async () => {
+    const { source } = sourceWith({
+      runner: gh({
+        "issue view 2278 --json state,stateReason,labels,closedByPullRequestsReferences":
+          { code: 1, stderr: "HTTP 401" },
+      }),
+    });
+    await expect(source.issue(2278)).rejects.toThrow(
+      "gh issue view 2278 failed: HTTP 401. Set GH_TOKEN to the workflow token in CI, or run gh auth login, then rerun.",
+    );
+  });
   it("names the command to run by hand and the version check when gh prints no JSON, so the reader knows the next step", async () => {
     const { source } = sourceWith({
       runner: gh({
