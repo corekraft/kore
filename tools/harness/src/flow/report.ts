@@ -152,7 +152,11 @@ function chargeActor(
       start = at;
       life = newLife(event, tally.window);
     }
-    const state = STATE_AFTER[event.kind];
+    // A terminal's pane.finished closes its life as pane.closed does (#2785); a herdr one leaves no state.
+    const state =
+      event.kind === "pane.finished" && event.source === "terminal"
+        ? "closed"
+        : STATE_AFTER[event.kind];
     if (closed) {
       return;
     }
