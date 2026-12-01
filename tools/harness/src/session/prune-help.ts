@@ -8,7 +8,7 @@ export const pruneHelp: CommandHelp = {
     "To remove one session's worktree once its pull request is merged, use session close <name> --remove-worktree. To see the verdicts without removing anything, run it without --apply.",
   flags: {
     apply:
-      "Removes each would-remove worktree: records worktree.pruned in the ledger with its path, branch and HEAD sha, removes the worktree without force, and force-deletes its branch, after rechecking that its pull request is merged, the worktree is clean and no live hc terminal is at it. A candidate that fails the recheck is kept and its reason printed, and every other entry is kept with its reason. Refused with --json.",
+      "Removes each would-remove worktree: records worktree.pruned in the ledger with its path, branch and HEAD sha, removes the worktree without force, and force-deletes its branch, after rechecking that its pull request is merged and the worktree is clean. A candidate that fails the recheck is kept and its reason printed, and every other entry is kept with its reason. Refused with --json.",
   },
   examples: [
     {

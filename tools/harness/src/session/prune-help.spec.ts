@@ -26,6 +26,13 @@ describe("the help of session prune", () => {
     expect(pruneHelp.flags.apply).toContain("reason");
   });
 
+  it("says the apply recheck covers the merge and the clean worktree, and promises no live-terminal recheck the pass does not make", () => {
+    expect(pruneHelp.flags.apply).toContain(
+      "after rechecking that its pull request is merged and the worktree is clean. A candidate",
+    );
+    expect(pruneHelp.flags.apply).not.toContain("live hc terminal");
+  });
+
   it("names --apply in an example, so the help shows the mutating form", () => {
     expect(pruneHelp.examples.map((example) => example.command)).toContain(
       "harness session prune --apply",
