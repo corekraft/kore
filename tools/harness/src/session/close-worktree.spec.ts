@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { RunResult } from "../runtime/index.js";
-import { checkMergedWorktree, removeMergedWorktree } from "./close-worktree.js";
+import { checkMergedWorktree } from "./close-worktree-check.js";
+import { removeMergedWorktree, type PrunedWorktree } from "./close-worktree.js";
 import { describeFailure } from "./describe-failure.js";
 import { failed, fakeRunner, ok } from "./close-support.js";
 import { ignoredStop } from "./close-worktree-ignored.js";
@@ -48,10 +49,25 @@ const SAFE: Steps = {
   branch: ok(),
 };
 
-/** A fake runner that answers each step from `SAFE`, with the given steps replaced. */
-function runnerWith(steps: Partial<Steps> = {}) {
+/** The name a runner call is known by in the call-order specs. */
+const stepOf = (command: string, args: readonly string[]): string => {
+  if (command === "gh") {
+    return "GH";
+  }
+  if (args[0] === "rev-parse") {
+    return "REV";
+  }
+  if (args[0] === "status") {
+    return "STATUS";
+  }
+  return args[0] === "worktree" ? "REMOVE" : "DELETE";
+};
+
+/** A fake runner that answers each step from `SAFE`, with the given steps replaced; each call's step name goes to `log`. */
+function runnerWith(steps: Partial<Steps> = {}, log: string[] = []) {
   const all = { ...SAFE, ...steps };
   return fakeRunner((command, args) => {
+    log.push(stepOf(command, args));
     if (command === "gh") {
       return all.gh;
     }
@@ -72,8 +88,17 @@ function runnerWith(steps: Partial<Steps> = {}) {
 const argsOf = (run: { mock: { calls: unknown[][] } }) =>
   run.mock.calls.map((call) => call[1]);
 
-const removeIt = (fake: ReturnType<typeof runnerWith>) =>
-  removeMergedWorktree(fake.runner, worktree, MAIN, RERUN);
+/** A fake recorder for the worktree.pruned write: it succeeds, or refuses with `error`; a call is logged as "record". */
+const recorder = (error?: string, log: string[] = []) =>
+  vi.fn((_pruned: PrunedWorktree) => {
+    log.push("record");
+    return Promise.resolve(error);
+  });
+
+const removeIt = (
+  fake: ReturnType<typeof runnerWith>,
+  record: ReturnType<typeof recorder> = recorder(),
+) => removeMergedWorktree(fake.runner, worktree, MAIN, RERUN, record);
 
 const checkIt = (fake: ReturnType<typeof runnerWith>) =>
   checkMergedWorktree(fake.runner, worktree, MAIN);
@@ -107,9 +132,9 @@ describe("removeMergedWorktree when the branch is merged and the tree is clean",
 });
 
 describe("checkMergedWorktree only reads, and returns what removeMergedWorktree refuses with", () => {
-  it("returns mergeable for a merged, clean worktree, and removes nothing", async () => {
+  it("returns the HEAD it read for a merged, clean worktree, and removes nothing", async () => {
     const fake = runnerWith();
-    expect(await checkIt(fake)).toBe("mergeable");
+    expect(await checkIt(fake)).toEqual({ mergeable: MERGED_AT });
     expect(argsOf(fake.run)).toEqual([GH, REV, STATUS]);
   });
 
@@ -212,5 +237,43 @@ describe("removeMergedWorktree keeps a worktree whose ignoredStop refuses, passi
     expect(ignoredStop).toHaveBeenCalledWith(fake.runner, worktree.path, [
       "!! .env",
     ]);
+  });
+});
+
+describe("removeMergedWorktree records the pruned worktree after its checks and before removing it", () => {
+  it("runs gh, rev-parse and status, then records the path, branch and HEAD sha, then removes the worktree and deletes the branch", async () => {
+    const log: string[] = [];
+    const record = recorder(undefined, log);
+    const fake = runnerWith({}, log);
+    expect(await removeIt(fake, record)).toEqual({
+      removed: true,
+      message:
+        "Removed worktree /main/.claude/worktrees/x and deleted branch feat/x.",
+    });
+    expect(log).toEqual(["GH", "REV", "STATUS", "record", "REMOVE", "DELETE"]);
+    expect(record).toHaveBeenCalledExactlyOnceWith({
+      path: worktree.path,
+      branch: "feat/x",
+      sha: MERGED_AT,
+    });
+  });
+
+  it("keeps the worktree and the branch when the write fails, names the write error, and removes nothing", async () => {
+    const log: string[] = [];
+    const record = recorder("EROFS: read-only file system", log);
+    const fake = runnerWith({}, log);
+    expect(await removeIt(fake, record)).toEqual({
+      removed: false,
+      reason: `could not record worktree.pruned for ${worktree.path}: EROFS: read-only file system. ${KEPT} Fix the ledger write that failed. ${THEN}`,
+    });
+    expect(log).toEqual(["GH", "REV", "STATUS", "record"]);
+    expect(argsOf(fake.run)).toEqual([GH, REV, STATUS]);
+  });
+
+  it("writes nothing when a check refuses the worktree", async () => {
+    const record = recorder();
+    const fake = runnerWith({ status: ok(" M src/index.ts\n") });
+    await removeIt(fake, record);
+    expect(record).not.toHaveBeenCalled();
   });
 });
