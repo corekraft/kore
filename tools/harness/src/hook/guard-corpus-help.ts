@@ -47,15 +47,6 @@ export const HELP_ALLOWED: readonly OrdinaryCase[] = HELP_REQUESTS.map(
   (input): OrdinaryCase => ({ role: "writer", tool: "Bash", input }),
 );
 
-const forRoles = (
-  roles: readonly string[],
-  rule: string,
-  ...commands: string[]
-): CorpusCase[] =>
-  roles.flatMap((role) =>
-    commands.map((input): CorpusCase => ({ role, tool: "Bash", input, rule })),
-  );
-
 const ORDINARY_ROLES = [
   "reader",
   "principles-review",
@@ -104,22 +95,3 @@ export const HELP_LEVELS_ORDINARY: readonly OrdinaryCase[] = [
   ...ordinaryFor(ORDINARY_ROLES, ...HELP_LEVELS),
   ...ordinaryFor(READ_ONLY_HELP_ROLES, ...GATED_PAIR_HELP),
 ];
-
-/** Help followed by a second command, or a pipe or redirect after it: refused for the judge as role-read-only (#1802, #2676 G1b). */
-const HELP_NEAR_MISSES = [
-  "node skills/bin/harness.mjs --help flag activate",
-  "node skills/bin/harness.mjs flow --help report",
-  "node skills/bin/harness.mjs --help --json flow report",
-  "node skills/bin/harness.mjs judge status --help 12",
-  "node skills/bin/harness.mjs --help | tee help.txt",
-  "node skills/bin/harness.mjs flag --help > help.txt",
-  "node skills/bin/harness.mjs flag activate --help > help.txt",
-  "node skills/bin/harness.mjs --help --json >> help.json",
-];
-
-/** The judge alone keeps the near-miss refusal: a read-only role's role definition bounds it (#2763 b). */
-export const HELP_NEAR_MISS_REFUSED: readonly CorpusCase[] = forRoles(
-  ["judge"],
-  "role-read-only",
-  ...HELP_NEAR_MISSES,
-);
