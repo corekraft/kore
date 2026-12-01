@@ -11,6 +11,7 @@ import {
 import type { CliDeps } from "../runtime/index.js";
 import type { SessionRecord, SessionRegistry } from "./registry.js";
 import { reserve } from "./spawn-hc-place.js";
+import { isSessionClosed } from "./session-closed.js";
 import { place } from "./worktree.js";
 
 const opener = vi.hoisted(() => ({
@@ -20,6 +21,7 @@ const opener = vi.hoisted(() => ({
 vi.mock("./registry.js", () => ({ SessionRegistry: opener }));
 vi.mock("./worktree.js");
 vi.mock("./backend.js", () => ({ terminalsFor: vi.fn() }));
+vi.mock("./session-closed.js", () => ({ isSessionClosed: vi.fn() }));
 vi.mock("../runtime/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../runtime/index.js")>()),
   mainRoot: vi.fn(),
@@ -120,16 +122,16 @@ describe("reserve places the session and names the main checkout", () => {
 
 describe("reserve frees a name whose hc terminal finished or is gone, and keeps a live one blocked", () => {
   it("writes the old record back with closedAt when its terminal finished, then places the session", async () => {
-    await terminals.run({ argv: ["claude"], cwd: "/repo" });
-    terminals.finish("t1", 0);
     const old = hcRecord("image-trust-reader", "t1");
     registry.read.mockResolvedValue(old);
+    vi.mocked(isSessionClosed).mockResolvedValue(true);
 
     await expect(reserve(deps, {}, "image-trust-reader")).resolves.toEqual({
       registry: asRegistry(registry),
       cwd: "/repo",
       main: "/main",
     });
+    expect(isSessionClosed).toHaveBeenCalledExactlyOnceWith(old, terminals);
     expect(registry.write).toHaveBeenCalledExactlyOnceWith({
       ...old,
       closedAt: "2026-01-02T03:04:05.000Z",
@@ -144,12 +146,14 @@ describe("reserve frees a name whose hc terminal finished or is gone, and keeps 
   it("writes the old record back with closedAt when its terminal is gone", async () => {
     const old = hcRecord("image-trust-reader", "t9");
     registry.read.mockResolvedValue(old);
+    vi.mocked(isSessionClosed).mockResolvedValue(true);
 
     await expect(reserve(deps, {}, "image-trust-reader")).resolves.toEqual({
       registry: asRegistry(registry),
       cwd: "/repo",
       main: "/main",
     });
+    expect(isSessionClosed).toHaveBeenCalledExactlyOnceWith(old, terminals);
     expect(registry.write).toHaveBeenCalledExactlyOnceWith({
       ...old,
       closedAt: "2026-01-02T03:04:05.000Z",
@@ -157,8 +161,9 @@ describe("reserve frees a name whose hc terminal finished or is gone, and keeps 
   });
 
   it("does not write when its terminal is live, and refuses the name with the registry's reason", async () => {
-    await terminals.run({ argv: ["claude"], cwd: "/repo" });
-    registry.read.mockResolvedValue(hcRecord("image-trust-reader", "t1"));
+    const old = hcRecord("image-trust-reader", "t1");
+    registry.read.mockResolvedValue(old);
+    vi.mocked(isSessionClosed).mockResolvedValue(false);
     registry.unavailable.mockResolvedValue(
       "A session record for image-trust-reader (terminal t1) already exists and is not closed.",
     );
@@ -167,6 +172,7 @@ describe("reserve frees a name whose hc terminal finished or is gone, and keeps 
       error:
         "A session record for image-trust-reader (terminal t1) already exists and is not closed.",
     });
+    expect(isSessionClosed).toHaveBeenCalledExactlyOnceWith(old, terminals);
     expect(registry.write).not.toHaveBeenCalled();
     expect(place).not.toHaveBeenCalled();
   });
