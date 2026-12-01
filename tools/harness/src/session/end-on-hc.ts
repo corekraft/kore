@@ -1,6 +1,7 @@
+import type { Clock } from "../runtime/index.js";
 import type { Terminal, TerminalError, Terminals } from "../terminal/index.js";
 import { hcMessage } from "./backend.js";
-import type { SessionRegistry } from "./registry.js";
+import type { SessionRecord, SessionRegistry } from "./registry.js";
 
 /** Refuses a terminal call hc failed with anything but not-found: the session's name, and hc's message. */
 function refused(name: string, error: TerminalError): { error: string } {
@@ -81,4 +82,21 @@ export async function endOnHc(
   return "error" in removed && removed.error.kind !== "not-found"
     ? refused(name, removed)
     : undefined;
+}
+
+/**
+ * Marks a session's record closed once endOnHc has ended or left its pane (#2787): stamps closedAt on the stored
+ * record and keeps every other field. Reading the pane as closed is what stops a tick from acting on it again; a
+ * record already closed keeps its first closedAt, and a session with no record is left as it is.
+ */
+export async function settleEnded(
+  registry: Pick<SessionRegistry, "read" | "write">,
+  clock: Clock,
+  name: string,
+): Promise<void> {
+  const record: SessionRecord | undefined = await registry.read(name);
+  if (record === undefined || record.closedAt !== undefined) {
+    return;
+  }
+  await registry.write({ ...record, closedAt: clock.now().toISOString() });
 }

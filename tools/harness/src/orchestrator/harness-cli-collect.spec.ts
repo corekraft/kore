@@ -8,6 +8,7 @@ const ENDS: PaneEnds = {
   registry: {} as SessionRegistry,
   terminals: {} as Terminals,
   stderr: vi.fn(),
+  clock: { now: () => new Date(0), sleep: () => Promise.resolve() },
 };
 
 /** An hc HarnessCli over a runner that answers each call; the calls are recorded in order. */

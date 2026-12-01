@@ -1,7 +1,11 @@
 import type { SendBackCategory } from "../ledger/index.js";
 import type { QueueItem } from "../queue/index.js";
-import type { Runner } from "../runtime/index.js";
-import { endOnHc, type SessionRegistry } from "../session/index.js";
+import type { Clock, Runner } from "../runtime/index.js";
+import {
+  endOnHc,
+  settleEnded,
+  type SessionRegistry,
+} from "../session/index.js";
 import type { Terminals } from "../terminal/index.js";
 import type { RetroPane, RetroReport } from "./retro-launch.js";
 import type {
@@ -20,12 +24,13 @@ const HARNESS = "skills/bin/harness.mjs";
 
 /**
  * What a HarnessCli ends its panes with: the session registry and hc's terminals that endOnHc reads and kills
- * through, and the stderr a pane it leaves alone is reported on.
+ * through, the stderr a pane it leaves alone is reported on, and the clock settleEnded stamps closedAt with.
  */
 export interface PaneEnds {
   registry: SessionRegistry;
   terminals: Terminals;
   stderr: (text: string) => void;
+  clock: Clock;
 }
 
 /** The Harness port over the real tools: every call is one `harness` or `gh` command through the runner. */
@@ -67,8 +72,9 @@ export class HarnessCli implements Harness {
   }
 
   /**
-   * Ends the pane through hc, once its wait has returned: kills its terminal when live, then removes it. A pane
-   * already gone counts as ended, and no ledger event is written (endOnHc, #2787).
+   * Ends the pane through hc, once its wait has returned: kills its terminal when live, then removes it, and marks
+   * its record closed so a tick reads it as closed. A pane already gone counts as ended, and no ledger event is
+   * written (endOnHc and settleEnded, #2787).
    */
   async close(name: string): Promise<void> {
     const ended = await endOnHc(
@@ -80,6 +86,7 @@ export class HarnessCli implements Harness {
     if (ended !== undefined) {
       throw new HarnessCliError(`${ended.error}. Fix that, then rerun.`);
     }
+    await settleEnded(this.ends.registry, this.ends.clock, name);
   }
 
   async delivery(issue: number): Promise<Delivery> {

@@ -44,6 +44,7 @@ function paneEnds(): PaneEnds {
     registry: {} as SessionRegistry,
     terminals: {} as Terminals,
     stderr: vi.fn<(text: string) => void>(),
+    clock: { now: () => new Date(0), sleep: () => Promise.resolve() },
   };
 }
 

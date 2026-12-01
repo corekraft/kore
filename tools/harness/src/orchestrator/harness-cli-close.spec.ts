@@ -1,13 +1,22 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { endOnHc, type SessionRegistry } from "../session/index.js";
+import {
+  endOnHc,
+  settleEnded,
+  type SessionRegistry,
+} from "../session/index.js";
 import type { RunResult, Runner } from "../runtime/index.js";
 import type { Terminals } from "../terminal/index.js";
 import { HarnessCli, HarnessCliError, type PaneEnds } from "./harness-cli.js";
 
-// ADR 0098: endOnHc is another unit, so it is mocked here; the session domain's spec asserts what it does.
-vi.mock("../session/index.js", () => ({ endOnHc: vi.fn() }));
+// ADR 0098: endOnHc and settleEnded are other units, so they are mocked here; the session domain's specs assert
+// what they do, and the integration spec closes a pane through both and reads it back through the tick.
+vi.mock("../session/index.js", () => ({
+  endOnHc: vi.fn(),
+  settleEnded: vi.fn(),
+}));
 
 const PANE = "idea-0042-writer";
+const NOW = new Date("2026-12-01T01:00:00.000Z");
 
 let calls: { command: string; args: string[] }[];
 let runner: Runner;
@@ -28,6 +37,7 @@ beforeEach(() => {
     registry: { read: vi.fn() } as unknown as SessionRegistry,
     terminals: {} as Terminals,
     stderr,
+    clock: { now: () => NOW, sleep: () => Promise.resolve() },
   };
 });
 
@@ -63,6 +73,30 @@ describe("HarnessCli.close ends a pane through endOnHc", () => {
     await new HarnessCli(runner, "/repo", ends).close(PANE);
 
     expect(stderr).toHaveBeenCalledExactlyOnceWith("left alone\n");
+  });
+
+  it("settles the pane closed once endOnHc has ended it, through the registry and the clock", async () => {
+    vi.mocked(endOnHc).mockResolvedValue(undefined);
+
+    await new HarnessCli(runner, "/repo", ends).close(PANE);
+
+    expect(settleEnded).toHaveBeenCalledExactlyOnceWith(
+      ends.registry,
+      ends.clock,
+      PANE,
+    );
+  });
+
+  it("does not settle the pane closed when endOnHc refuses to end it", async () => {
+    vi.mocked(endOnHc).mockResolvedValue({
+      error: `The terminal for ${PANE} was not ended: hc is down`,
+    });
+
+    await expect(
+      new HarnessCli(runner, "/repo", ends).close(PANE),
+    ).rejects.toThrow(HarnessCliError);
+
+    expect(settleEnded).not.toHaveBeenCalled();
   });
 
   it("refuses an endOnHc refusal with the pane's name, hc's message and the fix", async () => {
