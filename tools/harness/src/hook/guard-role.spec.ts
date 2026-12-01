@@ -75,7 +75,7 @@ describe("checkRole: a read-only role's tools", () => {
     expect(call("reader", "REPL", { code: "1" })).toBeNull();
   });
 
-  it("returns null for a reader's Bash", () => {
+  it("lets a reader run a write command such as tee in Bash", () => {
     expect(call("reader", "Bash", { command: "tee out" })).toBeNull();
   });
 
