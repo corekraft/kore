@@ -54,6 +54,10 @@ it("names only hook-enforced guard rules: no deny rule and no judge checklist it
   expect(KNOWN_GUARD_RULES).not.toContain("main-ruleset-deletion");
 });
 
+it("names no retired guard rule: role-read-only left the guard with #2676 G7b", () => {
+  expect(KNOWN_GUARD_RULES).not.toContain("role-read-only");
+});
+
 it("lists each known guard rule once, sorted by name", () => {
   expect(new Set(KNOWN_GUARD_RULES).size).toBe(KNOWN_GUARD_RULES.length);
   expect([...KNOWN_GUARD_RULES]).toEqual([...KNOWN_GUARD_RULES].sort());
