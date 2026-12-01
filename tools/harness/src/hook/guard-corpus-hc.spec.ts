@@ -1,55 +1,26 @@
 import { describe, expect, it } from "vitest";
-import {
-  HC_AUDIT,
-  HC_LAUNCH_AUDIT,
-  HC_ORDINARY,
-  HC_REFUSED,
-} from "./guard-corpus-hc.js";
+import { CORPUS } from "./guard-corpus.js";
+import { HC_AUDIT, HC_LAUNCH_AUDIT, HC_ORDINARY } from "./guard-corpus-hc.js";
 import { READ_ONLY_ROLES } from "./guard-roles.js";
 
-const NO_TERMINAL = ["judge"];
-
 describe("hc corpus data", () => {
-  it.each(NO_TERMINAL)(
-    "refuses a raw hc send and an HC_TERMINAL_ID prefix for %s, under role-read-only",
+  it.each(READ_ONLY_ROLES)(
+    "holds no role-read-only hc refusal for %s: its role definition bounds it (#2763 b)",
     (role) => {
-      expect(HC_REFUSED).toContainEqual({
-        role,
-        tool: "Bash",
-        input: "hc send t1 hi",
-        rule: "role-read-only",
-      });
-      expect(HC_REFUSED).toContainEqual({
-        role,
-        tool: "Bash",
-        input: "HC_TERMINAL_ID=t1 hc get t1",
-        rule: "role-read-only",
-      });
+      expect(
+        CORPUS.filter(
+          (c) =>
+            c.role === role &&
+            c.rule === "role-read-only" &&
+            c.tool === "Bash" &&
+            /\bhc\b/.test(c.input),
+        ),
+      ).toEqual([]);
     },
   );
 
-  it("refuses the judge every hc read, which its list does not name", () => {
-    expect(HC_REFUSED).toContainEqual({
-      role: "judge",
-      tool: "Bash",
-      input: "hc get t1",
-      rule: "role-read-only",
-    });
-  });
-
-  it("holds no role-read-only refusal for a read-only role: its role definition bounds it (#2763 b)", () => {
-    expect(
-      HC_REFUSED.filter(
-        (c) =>
-          c.rule === "role-read-only" && READ_ONLY_ROLES.includes(c.role ?? ""),
-      ),
-    ).toEqual([]);
-  });
-
   it("never refuses a claude launch in hc's form under the launch rule, which audits it instead", () => {
-    expect(HC_REFUSED.some((c) => c.rule === "bare-agent-start-hc")).toBe(
-      false,
-    );
+    expect(CORPUS.some((c) => c.rule === "bare-agent-start-hc")).toBe(false);
   });
 
   it("audits a bare claude launch in hc's form, by name, by path and inside a shell script, under bare-agent-start-hc", () => {
@@ -106,6 +77,6 @@ describe("hc corpus data: the audit and the reads", () => {
     expect(
       HC_AUDIT.every((c) => c.role === "writer" && c.rule === "role-hc-raw"),
     ).toBe(true);
-    expect(HC_REFUSED.some((c) => c.rule === "role-hc-raw")).toBe(false);
+    expect(CORPUS.some((c) => c.rule === "role-hc-raw")).toBe(false);
   });
 });

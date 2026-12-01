@@ -9,7 +9,7 @@ import { roleCoverage } from "./guard-role-coverage.js";
 /**
  * Attempts that were refused as `role-read-only` for a read-only role before #2676 G1a. The role
  * definition bounds those roles now (#2763, option b), so none of these may stay a corpus case for
- * them. The judge keeps its own refusals (see the last test).
+ * them.
  */
 const RETIRED_ATTEMPTS: readonly { tool: CorpusCase["tool"]; input: string }[] =
   [
@@ -79,22 +79,14 @@ describe("bypass corpus: read-only roles hold no role-read-only refusal of a ret
 
     expect(held).toEqual([]);
   });
+});
 
-  it("keeps the judge's role-read-only refusals of the glued redirect and a read option (#2763 b)", () => {
-    for (const input of [
-      "echo x>file",
-      "git ls-remote --upload-pack=sh origin",
-    ]) {
-      expect(
-        CORPUS.some(
-          (c) =>
-            c.role === "judge" &&
-            c.tool === "Bash" &&
-            c.input === input &&
-            c.rule === "role-read-only",
-        ),
-        input,
-      ).toBe(true);
-    }
+describe("bypass corpus: the judge holds no role-read-only refusal (#2676 G5a-u)", () => {
+  it("holds no role-read-only case for the judge: its definition bounds its file tools (#2763 b)", () => {
+    const held = CORPUS.filter(
+      (c) => c.rule === "role-read-only" && c.role === "judge",
+    ).map((c) => `${c.tool} ${c.input}`);
+
+    expect(held).toEqual([]);
   });
 });

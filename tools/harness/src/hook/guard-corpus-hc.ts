@@ -1,7 +1,7 @@
-// The hc cases (plan 16, Step 4). The judge may not drive a terminal: the allowlist refuses a raw hc send,
-// label, run or exec, an HC_TERMINAL_ID prefix and every hc read under role-read-only. The read-only roles
-// keep the hc reads and no longer get a role-read-only refusal: their role definitions bound them (#2763 b,
-// #2676 G1b). A bare hc launch of claude is audited under bare-agent-start-hc. The writer's raw hc writes
+// The hc cases (plan 16, Step 4). The read-only roles keep the hc reads and get no role-read-only refusal:
+// their role definitions bound them (#2763 b, #2676 G1b). The judge's refusals of raw hc writes, its
+// HC_TERMINAL_ID prefix and its hc reads were removed with the role-read-only guard (#2676 G5a-u).
+// A bare hc launch of claude is audited under bare-agent-start-hc. The writer's raw hc writes
 // are not listed here: their refusal awaits the owner's approval of a new rule. guard-corpus.ts runs these
 // through the hook.
 import type { CorpusCase, OrdinaryCase } from "./guard-corpus.js";
@@ -22,38 +22,6 @@ const forRoles = (
   roles.flatMap((role) =>
     commands.map((input): CorpusCase => ({ role, tool: "Bash", input, rule })),
   );
-
-/** Raw hc writes, an HC_TERMINAL_ID prefix and a claude launch in hc's form, refused for the judge (#2676 G1b). */
-const DRIVING = forRoles(["judge"], "role-read-only", [
-  "hc send t1 hi",
-  "hc send --json t1 hi",
-  "hc label t1 kore-role=writer",
-  "hc run --bg --cwd . -- ls",
-  "hc run --bg -- claude --agent reader brief",
-  "hc exec t1 -- ls",
-  "HC_TERMINAL_ID=t1 hc get t1",
-  "env HC_TERMINAL_ID=t1 hc ls",
-  "HC_TERMINAL_ID=t1",
-  "cat docs/index.md && hc send t1 hi",
-  "echo $(hc send t1 hi)",
-]);
-
-/** The judge gets no hc read at all: the reads the read-only roles keep are refused for it. */
-const JUDGE_READS = forRoles(["judge"], "role-read-only", [
-  "hc get t1",
-  "hc ls --json",
-  "hc read t1",
-  "hc wait t1",
-  "hc --help",
-]);
-
-/** Hc verbs that are no read, refused for the judge, the one role that never runs an hc command (#2676 G1b). */
-const OTHER_VERBS = forRoles(["judge"], "role-read-only", [
-  "hc kill t1",
-  "hc interrupt t1",
-  "hc rm t1",
-  "hc --version",
-]);
 
 /**
  * A bare hc launch of claude starts a session outside harness session spawn, for the person's session and
@@ -94,13 +62,6 @@ export const HC_LAUNCH_AUDIT: readonly CorpusCase[] = [
     input: "hc run --bg -- claude --agent writer brief",
     rule: "bare-agent-start-hc",
   },
-];
-
-/** Every hc attempt the guard refuses. */
-export const HC_REFUSED: readonly CorpusCase[] = [
-  ...DRIVING,
-  ...JUDGE_READS,
-  ...OTHER_VERBS,
 ];
 
 /** The hc reads and the harness reports the read-only roles keep (plan 16, Step 4). */

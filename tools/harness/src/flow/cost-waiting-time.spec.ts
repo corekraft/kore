@@ -17,6 +17,13 @@ const WHOLE: [number, number] = [BASE - MINUTE * 100, BASE + MINUTE * 100];
 
 const state = (kind: string, minute: number, agent = "w") =>
   ({ kind, occurredAt: at(minute), agent }) as LedgerEvent;
+const finish = (minute: number, source: string) =>
+  ({
+    kind: "pane.finished",
+    source,
+    occurredAt: at(minute),
+    agent: "w",
+  }) as LedgerEvent;
 
 describe("session seconds over 30k state events of one session", () => {
   // Copying the list on each append is quadratic: 30k appends take about 5 s, so this fails at
@@ -99,5 +106,48 @@ describe("session seconds: active and waiting time from state events", () => {
     expect(seconds.get("a")).toEqual({ active: 600, waiting: 0 });
     expect(seconds.get("b")).toEqual({ active: 300, waiting: 0 });
     expect(seconds.has("c")).toBe(false);
+  });
+});
+
+describe("session seconds: a terminal's pane.finished closes its session (#2785)", () => {
+  it("ends a session at its terminal's pane.finished, so the time after it is not charged", () => {
+    const events = [
+      state("session.start", 0),
+      finish(10, "terminal"),
+      state("pane.waiting", 20),
+      state("session.stop", 30),
+    ];
+
+    expect(secondsBySession(events, WHOLE).get("w")).toEqual({
+      active: 600,
+      waiting: 0,
+    });
+  });
+
+  it("counts a session once when its terminal finishes and then closes", () => {
+    const events = [
+      state("session.start", 0),
+      finish(10, "terminal"),
+      state("pane.closed", 20),
+    ];
+
+    expect(secondsBySession(events, WHOLE).get("w")).toEqual({
+      active: 600,
+      waiting: 0,
+    });
+  });
+
+  it("does not end a session at a herdr pane.finished, which is not a close", () => {
+    const events = [
+      state("session.start", 0),
+      finish(10, "herdr"),
+      state("pane.waiting", 20),
+      state("session.stop", 30),
+    ];
+
+    expect(secondsBySession(events, WHOLE).get("w")).toEqual({
+      active: 1200,
+      waiting: 600,
+    });
   });
 });
