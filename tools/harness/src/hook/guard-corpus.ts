@@ -36,8 +36,9 @@ const READ_ONLY = [
   "challenger",
 ];
 // The judge joins the read-only roles in every case they share (its secrets and its ordinary calls).
-// Its role-read-only refusals were removed with the role-read-only guard (#2676, #2763 b): its role
-// definition bounds its file tools now.
+// The read-only guard's write refusals no longer apply to it (#2676, #2763 b): its role definition
+// bounds its file tools instead. The one refusal it still gets under role-read-only is the unquoted
+// heredoc tag on a session report or decision post (unquotedTag), which stays until #2916.
 const ROLES = [...READ_ONLY, "judge"];
 
 const bash = (role: string, rule: string, ...commands: string[]) =>

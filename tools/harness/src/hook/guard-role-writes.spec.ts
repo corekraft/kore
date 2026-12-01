@@ -1,6 +1,5 @@
 import { basename } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { block } from "./guard-verdict.js";
 import { commandLookup } from "./guard-role-reads.js";
 import { commandOf } from "./guard-shell.js";
 import {
@@ -16,13 +15,11 @@ import {
   withoutRedirects,
   writes,
   wrapsCommands,
-  useNotify,
 } from "./guard-role-writes.js";
 
 vi.mock("node:path");
 vi.mock("./guard-shell.js");
 vi.mock("./guard-role-reads.js");
-vi.mock("./guard-verdict.js");
 
 /** Fake shell: the first word names the command, the rest are its arguments. */
 const words = (tokens: readonly string[]) => ({
@@ -34,11 +31,6 @@ beforeEach(() => {
   vi.mocked(commandLookup).mockReturnValue(false);
   vi.mocked(commandOf).mockImplementation(words);
   vi.mocked(basename).mockImplementation((path) => path.split("/").pop() ?? "");
-  vi.mocked(block).mockImplementation((rule, message) => ({
-    action: "block",
-    rule,
-    message: `[guard:${rule}] ${message}`,
-  }));
 });
 
 describe("writes: a file change is a write, a read is not", () => {
@@ -296,14 +288,5 @@ describe("removal: the sources a remove or move names", () => {
 
   it("is undefined for a command that does not remove or move", () => {
     expect(removal(["git", "status"])).toBeUndefined();
-  });
-});
-
-describe("useNotify: the finding a refused raw pane input receives", () => {
-  it("blocks raw pane input with the finish notice", () => {
-    expect(useNotify("this")).toHaveProperty(
-      "message",
-      expect.stringContaining("session notify <pane> --outcome done|blocked"),
-    );
   });
 });
