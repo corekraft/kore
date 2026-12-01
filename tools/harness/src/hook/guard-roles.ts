@@ -31,5 +31,5 @@ export const REPORTING_ROLES = ["judge"];
 /** Every guard role, once, in the order the guard reads them. */
 export const GUARD_ROLES = [...READ_ONLY_ROLES, ...REPORTING_ROLES, "writer"];
 
-/** Delivery roles: the reporting roles and the writer, which alone may change files in its worktree. */
+/** Delivery roles: the reporting roles and the writer. Both are bounded to their own worktree for every file change. */
 export const DELIVERY_ROLES = new Set<string>([...REPORTING_ROLES, "writer"]);

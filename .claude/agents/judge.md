@@ -16,7 +16,7 @@ You decide whether one change is a safe delivery. You read the diff and the chec
 
 ## Reads that work
 
-Your shell runs only the reads below. A command outside them is refused, so reach for one of these first; a refusal names the reads that work.
+Your shell takes the writer's checks, with no read allowlist (#2859). A write, `cd` or `git -C` that leaves the worktree is refused, and so is a merge, a push, or a route past the ruleset, other than your own `judge` tools. Scratch space in `/tmp` is allowed. The reads below are the ones to reach for first.
 
 - `node skills/bin/harness.mjs judge diff <pr>` (with `--path` or `--stat`): the pull request's diff.
 - `git diff`, `git show`, `git log`, `git status`, `git blame`, `git ls-files`, `git grep`, `git rev-parse`: read-only git on the checked-out tree.
