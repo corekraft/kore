@@ -3,7 +3,7 @@ import type { CliDeps, CommandContext, Runner } from "../runtime/index.js";
 import { mainRoot } from "../runtime/index.js";
 import { FakeTerminals } from "../terminal/index.js";
 import { terminalsFor } from "./backend.js";
-import { recordPrunedWorktree } from "./close-hc-command.js";
+import { recordPrunedWorktree } from "./prune-record.js";
 import {
   classifyWorktrees,
   removeMergedWorktree,
@@ -20,7 +20,7 @@ vi.mock("../runtime/index.js", async (original) => ({
   nodeLinks: { realpath: vi.fn() },
 }));
 vi.mock("./backend.js", () => ({ terminalsFor: vi.fn() }));
-vi.mock("./close-hc-command.js", () => ({ recordPrunedWorktree: vi.fn() }));
+vi.mock("./prune-record.js", () => ({ recordPrunedWorktree: vi.fn() }));
 vi.mock("./close-worktree.js", () => ({
   classifyWorktrees: vi.fn(),
   removeMergedWorktree: vi.fn(),

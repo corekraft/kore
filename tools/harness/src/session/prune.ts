@@ -5,7 +5,6 @@ import {
   type CommandContext,
 } from "../runtime/index.js";
 import { terminalsFor } from "./backend.js";
-import { recordPrunedWorktree } from "./close-hc-command.js";
 import {
   classifyWorktrees,
   removeMergedWorktree,
@@ -14,6 +13,7 @@ import {
 } from "./close-worktree.js";
 import { describeFailure } from "./describe-failure.js";
 import { FAILED, fail, USAGE_ERROR } from "./output.js";
+import { recordPrunedWorktree } from "./prune-record.js";
 import { parseWorktreeList, type WorktreeEntry } from "./worktree-list.js";
 
 /** The command a refused --apply names to retry: the prune itself, with --apply, or with the one worktree's name. */

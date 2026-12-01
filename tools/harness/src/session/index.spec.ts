@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CommandContext } from "../runtime/index.js";
 import { resolveTier } from "./agent-definition.js";
 import { check, checkHelp } from "./check.js";
-import { close, closeHelp } from "./close.js";
 import { resolveTier as exported, session } from "./index.js";
 import { prune } from "./prune.js";
 import { pruneHelp } from "./prune-help.js";
@@ -19,10 +18,6 @@ vi.mock("./agent-definition.js", () => ({ resolveTier: vi.fn() }));
 vi.mock("./check.js", () => ({
   check: vi.fn(),
   checkHelp: { purpose: "check help" },
-}));
-vi.mock("./close.js", () => ({
-  close: vi.fn(),
-  closeHelp: { purpose: "close help" },
 }));
 vi.mock("./prune.js", () => ({ prune: vi.fn() }));
 vi.mock("./prune-help.js", () => ({ pruneHelp: { purpose: "prune help" } }));
@@ -50,10 +45,9 @@ beforeEach(() => {
 });
 
 describe("the session domain's command set", () => {
-  it("exposes spawn, wait, report, send, check, close, prune, tier and exec, and no other command", () => {
+  it("exposes spawn, wait, report, send, check, prune, tier and exec, and no other command", () => {
     expect(Object.keys(session).sort()).toEqual([
       "check",
-      "close",
       "exec",
       "prune",
       "report",
@@ -74,7 +68,6 @@ describe("the session domain's command set", () => {
     ["report", report],
     ["send", send],
     ["check", check],
-    ["close", close],
     ["prune", prune],
     ["tier", tier],
   ] as const)("runs %s through its own module", async (name, module) => {
@@ -90,7 +83,6 @@ describe("the session domain's command set", () => {
     ["report", reportHelp],
     ["send", sendHelp],
     ["check", checkHelp],
-    ["close", closeHelp],
     ["prune", pruneHelp],
     ["tier", tierHelp],
   ] as const)("takes %s's help record from its own module", (name, help) => {
@@ -126,11 +118,6 @@ describe("the session domain's operands and flags", () => {
   it.each([
     ["wait", "name", { timeout: "string" }],
     ["send", "name", { message: "string" }],
-    [
-      "close",
-      "name",
-      { "remove-worktree": "boolean", "force-record": "boolean" },
-    ],
     [
       "report",
       undefined,

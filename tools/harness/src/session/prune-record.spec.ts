@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Ledger } from "../ledger/index.js";
 import { mainRoot, type CliDeps } from "../runtime/index.js";
-import { recordPrunedWorktree } from "./close-hc-command.js";
+import { recordPrunedWorktree } from "./prune-record.js";
 import { fakeDeps, type FakeDeps } from "./deps-support.js";
 
 vi.mock("../ledger/index.js", () => ({
