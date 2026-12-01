@@ -96,6 +96,7 @@ describe("session send to an hc session", () => {
     expect(isSessionClosed).toHaveBeenCalledExactlyOnceWith(
       HC_RECORD,
       expect.anything(),
+      deps.clock,
     );
     expect(code).toBe(1);
     expect(fail).toHaveBeenCalledWith(
@@ -107,7 +108,7 @@ describe("session send to an hc session", () => {
     expect(sendHcCommand).not.toHaveBeenCalled();
   });
 
-  it("refuses a record with no terminal id, naming the close that removes it", async () => {
+  it("refuses a record with no terminal id, saying its name is free to spawn again", async () => {
     open.mockResolvedValue({
       read: vi.fn().mockResolvedValue({ ...HC_RECORD, terminal: undefined }),
     } as unknown as SessionRegistry);
@@ -121,9 +122,7 @@ describe("session send to an hc session", () => {
       deps,
       false,
       1,
-      expect.stringContaining(
-        "harness session close --force-record child-reader",
-      ),
+      expect.stringContaining("On hc its name is free to spawn again."),
     );
     expect(sendHcCommand).not.toHaveBeenCalled();
   });

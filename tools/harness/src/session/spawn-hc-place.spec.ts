@@ -131,7 +131,11 @@ describe("reserve frees a name whose hc terminal finished or is gone, and keeps 
       cwd: "/repo",
       main: "/main",
     });
-    expect(isSessionClosed).toHaveBeenCalledExactlyOnceWith(old, terminals);
+    expect(isSessionClosed).toHaveBeenCalledExactlyOnceWith(
+      old,
+      terminals,
+      deps.clock,
+    );
     expect(registry.write).toHaveBeenCalledExactlyOnceWith({
       ...old,
       closedAt: "2026-01-02T03:04:05.000Z",
@@ -153,7 +157,11 @@ describe("reserve frees a name whose hc terminal finished or is gone, and keeps 
       cwd: "/repo",
       main: "/main",
     });
-    expect(isSessionClosed).toHaveBeenCalledExactlyOnceWith(old, terminals);
+    expect(isSessionClosed).toHaveBeenCalledExactlyOnceWith(
+      old,
+      terminals,
+      deps.clock,
+    );
     expect(registry.write).toHaveBeenCalledExactlyOnceWith({
       ...old,
       closedAt: "2026-01-02T03:04:05.000Z",
@@ -172,7 +180,11 @@ describe("reserve frees a name whose hc terminal finished or is gone, and keeps 
       error:
         "A session record for image-trust-reader (terminal t1) already exists and is not closed.",
     });
-    expect(isSessionClosed).toHaveBeenCalledExactlyOnceWith(old, terminals);
+    expect(isSessionClosed).toHaveBeenCalledExactlyOnceWith(
+      old,
+      terminals,
+      deps.clock,
+    );
     expect(registry.write).not.toHaveBeenCalled();
     expect(place).not.toHaveBeenCalled();
   });
