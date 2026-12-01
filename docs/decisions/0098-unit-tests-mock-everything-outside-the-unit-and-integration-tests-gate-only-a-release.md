@@ -55,7 +55,7 @@ feature work until it is gone.
   have, and a failing run stops the release tag. They can be run locally by
   an explicit command.
 - **Budget.** A unit test takes under 100 ms, a unit spec file under 1 s, and
-  a package's full unit run under 120 s (raised from 20 s by ADR 0106). The budget fails the run for a
+  a package's full unit run under 120 s (raised from 20 s by ADR 0106; 200 s for tools/harness, #2238). The budget fails the run for a
   converted source file from the day it converts; no audit period.
 - **Coverage thresholds are measured on the unit run alone.**
 

@@ -1,11 +1,11 @@
 // The test budget as a hook: `harness hook test-budget --package tools/kore --report <report>`, the report the BudgetReporter writes.
 // A unit test over 100 ms, a unit spec file over its budget, or a package unit
-// run over 120 s fails, naming what was slow. The spec file budget is 1 s at two
+// run over its package limit fails, naming what was slow. The spec file budget is 1 s at two
 // workers and scales up with the workers the run used (ADR 0200, #2584). Only converted
 // code is budgeted: each domain's `unconverted.txt` lists the source files not
 // yet converted, one per line relative to the domain directory, and a file is
-// converted unless a list names it. The 120 s limit applies once every list is
-// empty (ADR 0098).
+// converted unless a list names it. The package limit applies once every list is
+// empty (ADR 0098): 120 s for every package, and 200 s for tools/harness (#2238).
 // Docs: infra/plans/14-test-tiers.md#step-1-foundations
 
 import type { CliDeps, CommandHelp } from "../runtime/index.js";
@@ -18,6 +18,12 @@ const SPEC_MS = 1000;
 /** The worker count the spec file budget is stated for; ADR 0098 and 0106 set it at two. */
 const BASE_WORKERS = 2;
 const PACKAGE_MS = 120_000;
+/**
+ * tools/harness's package limit (#2238, owner approval 2026-12-01): on kore-agents (6 cores)
+ * its whole unit run takes 144 to 167 s once a commit brings in tools/harness/vitest.config.ts.
+ */
+const HARNESS_PACKAGE_MS = 200_000;
+const HARNESS_PACKAGE = "tools/harness";
 const SLOWEST = 10;
 const LIST = "unconverted.txt";
 
@@ -185,6 +191,11 @@ function specProblems(
   return problems;
 }
 
+/** The package unit run's limit: 200 s for tools/harness, 120 s for every other package. */
+function packageLimitMs(packageDir: string): number {
+  return packageDir === HARNESS_PACKAGE ? HARNESS_PACKAGE_MS : PACKAGE_MS;
+}
+
 function packageProblems(
   report: BudgetReport,
   lists: Map<string, string[]>,
@@ -195,9 +206,10 @@ function packageProblems(
     return [];
   }
   const total = report.runMs;
-  return total > PACKAGE_MS
+  const limit = packageLimitMs(packageDir);
+  return total > limit
     ? [
-        `test-budget: the ${packageDir} unit run took ${whole(total)} ms, ${whole(total - PACKAGE_MS)} ms over the ${PACKAGE_MS} ms package budget, startup and global setup included; the slowest specs are printed above, so speed those up or split them (ADR 0098)`,
+        `test-budget: the ${packageDir} unit run took ${whole(total)} ms, ${whole(total - limit)} ms over the ${limit} ms package budget, startup and global setup included; the slowest specs are printed above, so speed those up or split them (ADR 0098)`,
       ]
     : [];
 }
@@ -249,7 +261,7 @@ async function check(
 
 const testBudgetHelp: CommandHelp = {
   purpose:
-    "Checks the speed budget of a unit run. A converted test over 100 ms, a converted spec file over its budget (1 s at two workers, scaled up with the workers the run used), or the package's unit run over 120 s (once every unconverted list is empty) fails and names what was slow. It prints the ten slowest tests on stdout whether it passes or fails.",
+    "Checks the speed budget of a unit run. A converted test over 100 ms, a converted spec file over its budget (1 s at two workers, scaled up with the workers the run used), or the package's unit run over its limit (120 s, or 200 s for tools/harness; once every unconverted list is empty) fails and names what was slow. It prints the ten slowest tests on stdout whether it passes or fails.",
   when: "The package's test:budget script runs it after npm run test:unit writes the report; run it by hand after a unit run to see the slowest tests.",
   whenNot:
     "To check that each converted source file has its spec, use harness hook unit-specs; to run the tests, use the package's npm run test:unit.",
