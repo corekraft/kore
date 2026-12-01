@@ -80,3 +80,13 @@ describe("bypass corpus: read-only roles hold no role-read-only refusal of a ret
     expect(held).toEqual([]);
   });
 });
+
+describe("bypass corpus: the judge holds no role-read-only refusal (#2676 G5a-u)", () => {
+  it("holds no role-read-only case for the judge: its definition bounds its file tools (#2763 b)", () => {
+    const held = CORPUS.filter(
+      (c) => c.rule === "role-read-only" && c.role === "judge",
+    ).map((c) => `${c.tool} ${c.input}`);
+
+    expect(held).toEqual([]);
+  });
+});
