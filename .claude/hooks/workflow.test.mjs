@@ -43,10 +43,11 @@ test("the workflow runs on pull requests and pushes to main only", () => {
   );
 });
 
-test("the workflow is read-only and uses no secrets", () => {
-  const text = check();
-  assert.match(text, /^permissions:\n {2}contents: read\n/m);
-  assert.doesNotMatch(text, /secrets\./);
+test("the workflows are read-only and use no secrets", () => {
+  for (const text of [check(), full()]) {
+    assert.match(text, /^permissions:\n {2}contents: read\n/m);
+    assert.doesNotMatch(text, /secrets\./);
+  }
 });
 
 const full = () => readFileSync(join(workflows, "full.yml"), "utf8");
@@ -109,25 +110,33 @@ test("mise installs only the tools the checks need", () => {
   );
 });
 
-test("the workflow never calls a model", () => {
-  assert.doesNotMatch(check(), /\bclaude\b|eval-harness|ANTHROPIC/i);
+test("the workflows never call a model", () => {
+  for (const text of [check(), full()]) {
+    assert.doesNotMatch(text, /\bclaude\b|eval-harness|ANTHROPIC/i);
+  }
 });
 
 test("mise tasks cannot install tools beyond the ones each job installed", () => {
-  const jobs = check()
-    .split(/^ {2}(?=[\w-]+:\n)/m)
-    .filter((job) => job.includes("jdx/mise-action@"));
-  assert.equal(jobs.length, 2);
-  for (const job of jobs) {
-    assert.match(
-      job,
-      /^ {4}env:\n(?: {6}.+\n)*? {6}MISE_TASK_RUN_AUTO_INSTALL: "false"\n/m,
-    );
+  for (const [text, count] of [
+    [check(), 2],
+    [full(), 3],
+  ]) {
+    const jobs = text
+      .split(/^ {2}(?=[\w-]+:\n)/m)
+      .filter((job) => job.includes("jdx/mise-action@"));
+    assert.equal(jobs.length, count);
+    for (const job of jobs) {
+      assert.match(
+        job,
+        /^ {4}env:\n(?: {6}.+\n)*? {6}MISE_TASK_RUN_AUTO_INSTALL: "false"\n/m,
+      );
+    }
   }
 });
 
 test("checkout fetches full history, so kb-check's stale-document dates are real", () => {
   assert.match(check(), /^\s+fetch-depth: 0\s*$/m);
+  assert.match(full(), /^\s+fetch-depth: 0\s*$/m);
 });
 
 const release = () => readFileSync(join(workflows, "release.yaml"), "utf8");
