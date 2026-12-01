@@ -1,0 +1,84 @@
+import type { Terminal, TerminalError, Terminals } from "../terminal/index.js";
+import { hcMessage } from "./backend.js";
+import type { SessionRegistry } from "./registry.js";
+
+/** Refuses a terminal call hc failed with anything but not-found: the session's name, and hc's message. */
+function refused(name: string, error: TerminalError): { error: string } {
+  return {
+    error: `The terminal for ${name} was not ended: ${hcMessage(error)}`,
+  };
+}
+
+/**
+ * Why this process may not end the target terminal, or undefined when it spawned it: its parent must be this
+ * process's own terminal, which is unset outside hc, so nothing is its child then.
+ */
+function notOurs(
+  terminals: Terminals,
+  name: string,
+  target: Terminal,
+): string | undefined {
+  const self = terminals.self();
+  if (self === undefined) {
+    return `Session ${name} runs on terminal ${target.id}, but this process is not inside an hc terminal (HC_TERMINAL_ID is unset), so terminal ${target.id} was left alone.`;
+  }
+  if (target.parent !== self) {
+    return `Session ${name} runs on terminal ${target.id}, whose parent is ${target.parent ?? "none"}, not ${self}, so terminal ${target.id} was left alone.`;
+  }
+  return undefined;
+}
+
+/** Kills the terminal when it is live. Not-found from the kill counts as done; any other failure is refused. */
+async function killIfLive(
+  terminals: Terminals,
+  name: string,
+  target: Terminal,
+): Promise<{ error: string } | undefined> {
+  if (target.state !== "live") {
+    return undefined;
+  }
+  const killed = await terminals.kill(target.id);
+  if ("error" in killed && killed.error.kind !== "not-found") {
+    return refused(name, killed);
+  }
+  return undefined;
+}
+
+/**
+ * Ends a session's hc terminal without the session close: reads the record by name, kills the terminal when it is
+ * live, then removes it. A session with no record or no terminal, and a terminal hc no longer has (not-found from
+ * any call), is already ended. A terminal this process did not spawn (its parent is not its own terminal, or it has
+ * none) is left alone, with one stderr line. It writes no ledger event and no record: the caller's own event records
+ * the outcome. Returns the refusal when hc fails with anything else, or undefined once the terminal is ended or left.
+ */
+export async function endOnHc(
+  terminals: Terminals,
+  registry: Pick<SessionRegistry, "read">,
+  name: string,
+  stderr: (text: string) => void,
+): Promise<{ error: string } | undefined> {
+  const record = await registry.read(name);
+  if (record?.terminal === undefined) {
+    return undefined;
+  }
+  const id = record.terminal;
+  const target = await terminals.get(id);
+  if ("error" in target) {
+    return target.error.kind === "not-found"
+      ? undefined
+      : refused(name, target);
+  }
+  const foreign = notOurs(terminals, name, target);
+  if (foreign !== undefined) {
+    stderr(`${foreign}\n`);
+    return undefined;
+  }
+  const killing = await killIfLive(terminals, name, target);
+  if (killing !== undefined) {
+    return killing;
+  }
+  const removed = await terminals.remove(id);
+  return "error" in removed && removed.error.kind !== "not-found"
+    ? refused(name, removed)
+    : undefined;
+}
