@@ -97,9 +97,9 @@ describe("the session domain's command set", () => {
     expect(session[name]?.help).toBe(help);
   });
 
-  it("declares prune with its one flag, apply, and no operand, since pruning takes none", () => {
+  it("declares prune with its one flag, apply, and one optional operand, the worktree name to limit it to", () => {
     expect(session["prune"]?.options).toStrictEqual({ apply: "boolean" });
-    expect(session["prune"]?.operand).toBeUndefined();
+    expect(session["prune"]?.operand).toBe("name");
   });
 });
 

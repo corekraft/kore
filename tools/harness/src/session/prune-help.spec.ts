@@ -2,10 +2,10 @@ import { describe, expect, it } from "vitest";
 import { pruneHelp } from "./prune-help.js";
 
 describe("the help of session prune", () => {
-  it("declares a command that mutates only with its one flag, apply, and takes no operand", () => {
+  it("declares a command that mutates only with its one flag, apply, and one optional operand, the worktree name", () => {
     expect(pruneHelp.effects.kind).toBe("mutates");
     expect(Object.keys(pruneHelp.flags)).toStrictEqual(["apply"]);
-    expect(pruneHelp.operand).toBeUndefined();
+    expect(pruneHelp.operand).toContain("folder name");
   });
 
   it("says without --apply it writes nothing and removes no worktree or branch", () => {
@@ -46,8 +46,8 @@ describe("the help of session prune", () => {
     expect(pruneHelp.purpose).not.toContain("is would remove");
   });
 
-  it("names its two exits: 0 when the listing prints, 1 when the checkout or git cannot be read", () => {
-    expect(pruneHelp.exits.map((exit) => exit.code)).toStrictEqual([0, 1]);
+  it("names its three exits: 0 when the listing prints, 1 when the checkout or git cannot be read, 2 when the name matches no worktree", () => {
+    expect(pruneHelp.exits.map((exit) => exit.code)).toStrictEqual([0, 1, 2]);
   });
 
   it("says --json prints apply false, the worktrees with their verdicts, and an empty removals list", () => {
