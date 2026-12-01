@@ -1,4 +1,4 @@
-export { HarnessCli, HarnessCliError } from "./harness-cli.js";
+export { HarnessCli, HarnessCliError, type PaneEnds } from "./harness-cli.js";
 export {
   IdeaRun,
   MAX_ROUNDS,

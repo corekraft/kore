@@ -10,7 +10,7 @@ import {
   type Removal,
   type WorktreeVerdict,
 } from "./close-worktree.js";
-import { FAILED, fail } from "./output.js";
+import { fail } from "./output.js";
 import { prune } from "./prune.js";
 import { parseWorktreeList, type WorktreeEntry } from "./worktree-list.js";
 
@@ -201,16 +201,47 @@ describe("session prune --apply prints each removal or refusal with its reason",
   });
 });
 
-describe("session prune --apply refuses --json, which has no removals yet", () => {
-  it("refuses with exit 1 and no git call or removal when --apply and --json are both given", async () => {
-    expect(await prune(context(true, true))).toBe(FAILED);
-    expect(fail).toHaveBeenCalledWith(
-      deps,
-      true,
-      FAILED,
-      expect.stringContaining("--apply with --json is not supported yet"),
-    );
-    expect(run).not.toHaveBeenCalled();
+describe("session prune --apply --json prints the worktrees and the removals as one object", () => {
+  it("prints apply true, each worktree's verdict, and one removal per candidate with its path and its message or reason, and exits 0", async () => {
+    expect(await prune(context(true, true))).toBe(0);
+    expect(JSON.parse(out.join(""))).toStrictEqual({
+      apply: true,
+      worktrees: [
+        {
+          path: MAIN,
+          branch: "main",
+          verdict: "kept",
+          reason: KEPT_MAIN.reason,
+        },
+        { path: FIRST.path, branch: FIRST.branch, verdict: "would remove" },
+        { path: SECOND.path, branch: SECOND.branch, verdict: "would remove" },
+      ],
+      removals: [
+        { path: FIRST.path, removed: true, message: REMOVED_MESSAGE },
+        { path: SECOND.path, removed: false, reason: REFUSED_REASON },
+      ],
+    });
+    expect(fail).not.toHaveBeenCalled();
+    expect(err).toStrictEqual([]);
+  });
+
+  it("lists no removal for a kept entry, so removals holds only the candidates it tried", async () => {
+    await prune(context(true, true));
+    const printed = JSON.parse(out.join("")) as { removals: unknown[] };
+    expect(printed.removals).toHaveLength(2);
+    expect(removeMergedWorktree).toHaveBeenCalledTimes(2);
+  });
+
+  it("removes nothing and makes no git call beyond the listing when no candidate is would-remove", async () => {
+    vi.mocked(classifyWorktrees).mockResolvedValue([
+      KEPT_MAIN,
+      KEPT_MAIN,
+      KEPT_MAIN,
+    ]);
+    expect(await prune(context(true, true))).toBe(0);
     expect(removeMergedWorktree).not.toHaveBeenCalled();
+    expect(recordPrunedWorktree).not.toHaveBeenCalled();
+    expect(run.mock.calls).toStrictEqual([["git", LIST, { cwd: MAIN }]]);
+    expect(JSON.parse(out.join("")).removals).toStrictEqual([]);
   });
 });

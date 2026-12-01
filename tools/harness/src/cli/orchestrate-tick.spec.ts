@@ -13,8 +13,10 @@ import {
 import { hostLocksDirectory, mainRoot } from "../runtime/index.js";
 import type { CommandContext } from "../runtime/index.js";
 import { runOnTicks, tickCommand } from "./orchestrate-tick.js";
+import { paneEndsFor } from "./pane-ends.js";
 
 vi.mock("./orchestrate-tick-install.js", () => ({ installTickJob: vi.fn() }));
+vi.mock("./pane-ends.js", () => ({ paneEndsFor: vi.fn() }));
 vi.mock("../session/index.js", async () => ({
   ...(await vi.importActual<object>("../session/index.js")),
 }));
@@ -61,6 +63,7 @@ vi.mock("../runtime/index.js", () => ({
 }));
 
 const NOW = new Date("2026-11-16T12:00:00.000Z");
+const ENDS = { registry: {}, terminals: {}, stderr: vi.fn() } as never;
 const OUTCOME = {
   kind: "verification",
   source: "comparison",
@@ -93,6 +96,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(mainRoot).mockResolvedValue("/main");
   vi.mocked(hostLocksDirectory).mockReturnValue("/host/.kore/locks");
+  vi.mocked(paneEndsFor).mockResolvedValue(ENDS);
 });
 
 describe("orchestrate tick with the flag off", () => {
@@ -136,6 +140,7 @@ describe("orchestrate tick with the flag on", () => {
         plans: "/main/.kore/state/tick-plans",
         checkout: "/main",
       },
+      ENDS,
     );
     expect(TickLease).toHaveBeenCalledWith(
       expect.anything(),

@@ -37,11 +37,17 @@ function setup(
     exists: (path: string) => Promise.resolve(path in files),
   } as unknown as FileSystem;
   return {
-    cli: new TickCli(runner, "/repo", fs, {
-      sessions: SESSIONS,
-      plans: PLANS,
-      checkout: "/repo",
-    }),
+    cli: new TickCli(
+      runner,
+      "/repo",
+      fs,
+      {
+        sessions: SESSIONS,
+        plans: PLANS,
+        checkout: "/repo",
+      },
+      {} as never,
+    ),
     calls,
   };
 }
@@ -240,6 +246,7 @@ describe("TickCli with no session directory", () => {
             Promise.reject(Object.assign(new Error("x"), { code: "ENOENT" })),
         } as unknown as FileSystem,
         { sessions: SESSIONS, plans: PLANS, checkout: "/repo" },
+        {} as never,
       ).panes("0001"),
     ).toEqual([]);
     expect(cli).toBeDefined();
