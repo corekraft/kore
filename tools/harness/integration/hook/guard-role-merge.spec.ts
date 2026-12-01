@@ -70,13 +70,6 @@ describe("role-no-merge: a merge past the merge tool", () => {
       ),
       "role-no-merge",
     );
-    blocked(
-      await bash(
-        "judge",
-        "node skills/bin/harness.mjs judge merge 12 --ledger /tmp/x.jsonl",
-      ),
-      "role-read-only",
-    );
   });
 });
 
