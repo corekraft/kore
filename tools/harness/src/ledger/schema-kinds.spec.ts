@@ -30,6 +30,10 @@ describe("the ledger event kinds", () => {
     expect(KINDS).toContain("flag.retired");
   });
 
+  it("lists worktree.pruned, the record of a session worktree a prune removed, with its path, branch and commit (#2676)", () => {
+    expect(KINDS).toContain("worktree.pruned");
+  });
+
   it("still accepts the kinds older events were written with, and the review run's", () => {
     expect(KINDS).toEqual(
       expect.arrayContaining(["challenge.round", "send-back", "review.run"]),
