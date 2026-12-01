@@ -793,7 +793,7 @@ test("the failure-issue job runs for a scheduled or dispatched run on main, and 
 
 // #2282: kb-check reads the open issues and pull requests its capability status checks, with the workflow's own token, read-only.
 test("static-checks reads issues and pull requests, and only the knowledge-base step holds the workflow token", () => {
-  const job = check().split("\n  static-checks:\n")[1]?.split("\n  check:\n")[0] ?? "";
+  const job = readFileSync(join(workflows, "full.yml"), "utf8").split("\n  static-checks:\n")[1]?.split("\n  full:\n")[0] ?? "";
   assert.match(job, /\n    permissions:\n      contents: read\n      issues: read\n      pull-requests: read\n/);
   const step = job.split("      - name: Knowledge base\n")[1]?.split("\n      - name:")[0] ?? "";
   assert.match(step, /^        env:\n          GH_TOKEN: \$\{\{ github\.token \}\}\n/);
