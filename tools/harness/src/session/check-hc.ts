@@ -66,7 +66,7 @@ async function orphansIn(
  * open session record, in the main checkout and in each terminal's checkout. Read-only.
  */
 export async function checkOnHc(
-  deps: Pick<CliDeps, "fs">,
+  deps: Pick<CliDeps, "fs" | "clock">,
   terminals: Terminals,
   registry: Pick<SessionRegistry, "all">,
   main: string,
@@ -79,7 +79,7 @@ export async function checkOnHc(
   const open = new Set<string>();
   await Promise.all(
     records.map(async (record) => {
-      if (!(await isSessionClosed(record, terminals))) {
+      if (!(await isSessionClosed(record, terminals, deps.clock))) {
         open.add(record.name);
       }
     }),

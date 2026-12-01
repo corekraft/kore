@@ -208,7 +208,11 @@ describe("checkOnHc counts a record whose hc terminal finished as closed", () =>
 
     const result = await checkOnHc(deps, terminals, registry, MAIN);
 
-    expect(isSessionClosed).toHaveBeenCalledWith(finished, terminals);
+    expect(isSessionClosed).toHaveBeenCalledWith(
+      finished,
+      terminals,
+      deps.clock,
+    );
     expect(result).toMatchObject({
       orphanReports: [
         {
