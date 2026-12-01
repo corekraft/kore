@@ -10,7 +10,7 @@ last-verified: 2026-11-12
 
 Source: [`infra/plans/14-test-tiers.md` § Purpose](../../infra/plans/14-test-tiers.md#purpose)
 
-> Refined by [ADR 0106](0106-the-package-unit-run-budget-is-2-minutes.md): a package's whole unit run has 120 s, not 20 s.
+> Refined by [ADR 0106](0106-the-package-unit-run-budget-is-2-minutes.md): a package's whole unit run has 120 s (200 s for tools/harness, #2238), not 20 s.
 >
 > Refined by [ADR 0200](0200-the-spec-file-budget-scales-with-the-vitest-worker-count.md): a spec file's budget scales with the vitest worker count, from 1 s at two workers.
 
