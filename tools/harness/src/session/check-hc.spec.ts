@@ -8,7 +8,11 @@ import {
 import { hcMessage } from "./backend.js";
 import { checkOnHc } from "./check-hc.js";
 import { fakeDeps, type FakeDeps } from "./deps-support.js";
-import type { SessionRecords, SessionRegistry } from "./registry.js";
+import type {
+  SessionRecord,
+  SessionRecords,
+  SessionRegistry,
+} from "./registry.js";
 import { reportDirOf } from "./report-file.js";
 import { isSessionClosed } from "./session-closed.js";
 
@@ -189,18 +193,20 @@ describe("checkOnHc counts a record whose hc terminal finished as closed", () =>
   it("reports its report as an orphan, and asks the terminal for it", async () => {
     const terminals = await world();
     reports["/main/.kore/report"] = ["finished-writer.json"];
-    const finished = {
+    const finished: SessionRecord = {
       name: "finished-writer",
-    } as unknown as SessionRecords["records"][number];
+      paneId: "",
+      model: "claude-sonnet-5-5",
+      role: "writer",
+      effort: "high",
+      createdAt: "2026-01-02T03:00:00.000Z",
+      backend: "hc",
+      terminal: "t2",
+    };
     all.mockResolvedValue({ records: [finished], unreadable: [] });
     vi.mocked(isSessionClosed).mockResolvedValue(true);
 
-    const result = await checkOnHc(
-      deps as unknown as CliDeps,
-      terminals,
-      registry,
-      MAIN,
-    );
+    const result = await checkOnHc(deps, terminals, registry, MAIN);
 
     expect(isSessionClosed).toHaveBeenCalledWith(finished, terminals);
     expect(result).toMatchObject({
