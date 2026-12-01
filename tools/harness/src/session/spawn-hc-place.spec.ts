@@ -12,6 +12,7 @@ import type { CliDeps } from "../runtime/index.js";
 import type { SessionRecord, SessionRegistry } from "./registry.js";
 import { reserve } from "./spawn-hc-place.js";
 import { isSessionClosed } from "./session-closed.js";
+import { sessionStuckStartFreesFor } from "./stuck-start-flag.js";
 import { place } from "./worktree.js";
 
 const opener = vi.hoisted(() => ({
@@ -22,6 +23,9 @@ vi.mock("./registry.js", () => ({ SessionRegistry: opener }));
 vi.mock("./worktree.js");
 vi.mock("./backend.js", () => ({ terminalsFor: vi.fn() }));
 vi.mock("./session-closed.js", () => ({ isSessionClosed: vi.fn() }));
+vi.mock("./stuck-start-flag.js", () => ({
+  sessionStuckStartFreesFor: vi.fn(),
+}));
 vi.mock("../runtime/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../runtime/index.js")>()),
   mainRoot: vi.fn(),
@@ -38,6 +42,7 @@ beforeEach(() => {
   registry.unavailable.mockResolvedValue(undefined);
   opener.open.mockImplementation(async () => asRegistry(registry));
   vi.mocked(mainRoot).mockResolvedValue("/main");
+  vi.mocked(sessionStuckStartFreesFor).mockResolvedValue(false);
   vi.mocked(place).mockResolvedValue({ cwd: "/repo", left: "" });
   terminals = new FakeTerminals();
   vi.mocked(terminalsFor).mockReturnValue(terminals);
@@ -120,6 +125,44 @@ describe("reserve places the session and names the main checkout", () => {
   });
 });
 
+describe("reserve passes session-stuck-start-frees to the closed check (#2848)", () => {
+  it("passes false when the flag is off, so a stuck start is never written back with closedAt", async () => {
+    const stuck = hcRecord("image-trust-reader", "t1");
+    registry.read.mockResolvedValue(stuck);
+    vi.mocked(sessionStuckStartFreesFor).mockResolvedValue(false);
+    vi.mocked(isSessionClosed).mockResolvedValue(false);
+
+    await reserve(deps, {}, "image-trust-reader");
+
+    expect(isSessionClosed).toHaveBeenCalledExactlyOnceWith(
+      stuck,
+      terminals,
+      deps.clock,
+      false,
+    );
+  });
+
+  it("passes true when the flag is on, so a stuck start frees its name and is written back with closedAt", async () => {
+    const stuck = hcRecord("image-trust-reader", "t1");
+    registry.read.mockResolvedValue(stuck);
+    vi.mocked(sessionStuckStartFreesFor).mockResolvedValue(true);
+    vi.mocked(isSessionClosed).mockResolvedValue(true);
+
+    await reserve(deps, {}, "image-trust-reader");
+
+    expect(isSessionClosed).toHaveBeenCalledExactlyOnceWith(
+      stuck,
+      terminals,
+      deps.clock,
+      true,
+    );
+    expect(registry.write).toHaveBeenCalledExactlyOnceWith({
+      ...stuck,
+      closedAt: "2026-01-02T03:04:05.000Z",
+    });
+  });
+});
+
 describe("reserve frees a name whose hc terminal finished or is gone, and keeps a live one blocked", () => {
   it("writes the old record back with closedAt when its terminal finished, then places the session", async () => {
     const old = hcRecord("image-trust-reader", "t1");
@@ -131,7 +174,12 @@ describe("reserve frees a name whose hc terminal finished or is gone, and keeps 
       cwd: "/repo",
       main: "/main",
     });
-    expect(isSessionClosed).toHaveBeenCalledExactlyOnceWith(old, terminals);
+    expect(isSessionClosed).toHaveBeenCalledExactlyOnceWith(
+      old,
+      terminals,
+      deps.clock,
+      false,
+    );
     expect(registry.write).toHaveBeenCalledExactlyOnceWith({
       ...old,
       closedAt: "2026-01-02T03:04:05.000Z",
@@ -153,7 +201,12 @@ describe("reserve frees a name whose hc terminal finished or is gone, and keeps 
       cwd: "/repo",
       main: "/main",
     });
-    expect(isSessionClosed).toHaveBeenCalledExactlyOnceWith(old, terminals);
+    expect(isSessionClosed).toHaveBeenCalledExactlyOnceWith(
+      old,
+      terminals,
+      deps.clock,
+      false,
+    );
     expect(registry.write).toHaveBeenCalledExactlyOnceWith({
       ...old,
       closedAt: "2026-01-02T03:04:05.000Z",
@@ -172,7 +225,12 @@ describe("reserve frees a name whose hc terminal finished or is gone, and keeps 
       error:
         "A session record for image-trust-reader (terminal t1) already exists and is not closed.",
     });
-    expect(isSessionClosed).toHaveBeenCalledExactlyOnceWith(old, terminals);
+    expect(isSessionClosed).toHaveBeenCalledExactlyOnceWith(
+      old,
+      terminals,
+      deps.clock,
+      false,
+    );
     expect(registry.write).not.toHaveBeenCalled();
     expect(place).not.toHaveBeenCalled();
   });
