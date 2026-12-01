@@ -58,8 +58,7 @@ const bash = (role: string, command: string) =>
   checkDeliveryBash(role, REPORTING_ROLES.includes(role), command, ROOT);
 
 /**
- * The harness commands the role's list names. Only a reporting role's shell reads that list, through the report hint,
- * so a writer's list is empty.
+ * The harness commands the role's list names. Only a reporting role's shell reads that list, through the report hint.
  */
 const listed = (role: string, command: string): readonly string[] => {
   vi.mocked(unquotedReport).mockClear();
@@ -177,8 +176,21 @@ describe("checkDeliveryBash: the judge's shell takes the writer's checks (#2859)
     expect(bash("judge", "tee docs/a.md")).toBeNull();
   });
 
-  it("lets the judge's shell run a command substitution, which the merge checks still read", () => {
+  it("lets the judge's shell run a command substitution that is not a merge", () => {
     expect(bash("judge", "echo $(ls)")).toBeNull();
+  });
+
+  it("blocks a merge that only a command substitution runs, for the judge's shell too", () => {
+    const merge = ["gh", "pr", "merge", "1"];
+    vi.mocked(withSubstitutions).mockReturnValue([
+      ["echo", "$(gh", "pr", "merge", "1)"],
+      merge,
+    ]);
+    vi.mocked(mergesPr).mockImplementation((segment) => segment === merge);
+
+    expect(bash("judge", "echo $(gh pr merge 1)")).toMatchObject({
+      rule: "role-no-merge",
+    });
   });
 
   it("lets the judge's shell set an environment variable and run a wrapping command", () => {
@@ -190,32 +202,26 @@ describe("checkDeliveryBash: the judge's shell takes the writer's checks (#2859)
     expect(bash("judge", "git log -n 3")).toBeNull();
   });
 
-  it("lists `judge diff` for the judge and for no other delivery role", () => {
+  it("lists `judge diff` in the judge's report-hint list", () => {
     expect(listed("judge", `node ${HARNESS_PATH} judge diff 1`)).toContain(
-      "judge diff",
-    );
-    expect(listed("writer", `node ${HARNESS_PATH} judge diff 1`)).not.toContain(
       "judge diff",
     );
   });
 });
 
-describe("checkDeliveryBash: the commands no delivery role lists", () => {
-  it.each(["judge", "writer"])(
-    "does not list `orchestrate tick`, `retro record` or `retro due` for the %s, since the tool runs from the person's session",
-    (role) => {
-      for (const command of [
-        "orchestrate tick --idea 1 --loop",
-        "retro record --reason count",
-        "retro due --json",
-      ]) {
-        const name = command.split(" --")[0] ?? command;
-        expect(listed(role, `node ${HARNESS_PATH} ${command}`)).not.toContain(
-          name,
-        );
-      }
-    },
-  );
+describe("checkDeliveryBash: the commands the judge's report-hint list leaves out", () => {
+  it("does not list `orchestrate tick`, `retro record` or `retro due` in the judge's report-hint list, since the tool runs from the person's session", () => {
+    for (const command of [
+      "orchestrate tick --idea 1 --loop",
+      "retro record --reason count",
+      "retro due --json",
+    ]) {
+      const name = command.split(" --")[0] ?? command;
+      expect(listed("judge", `node ${HARNESS_PATH} ${command}`)).not.toContain(
+        name,
+      );
+    }
+  });
 });
 
 describe("checkDeliveryBash: a writer's shell and the worktree", () => {
