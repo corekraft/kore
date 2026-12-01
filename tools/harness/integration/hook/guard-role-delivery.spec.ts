@@ -25,7 +25,12 @@ describe("the judge's reads pass", () => {
   }
 });
 
-describe("role-worktree: a writer works only in its own worktree", () => {
+describe("role-worktree: a delivery role works only in its own worktree", () => {
+  it("holds the judge's file tools to the same worktree bound as the writer's", async () => {
+    blocked(await write("judge", "/elsewhere/kore/a.ts"), "role-worktree");
+    allowed(await write("judge", "/repo/tools/a.ts"));
+  });
+
   it("blocks files outside the worktree, through .., and in the main checkout", async () => {
     blocked(await write("writer", "/elsewhere/kore/a.ts"), "role-worktree");
     blocked(await write("writer", "/repo/../main/a.ts"), "role-worktree");
