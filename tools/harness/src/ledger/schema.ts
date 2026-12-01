@@ -2,6 +2,7 @@ import {
   PAYLOAD_RULES,
   type EvidenceOrigin,
   type RolloutOrigin,
+  type WorktreePrunedOrigin,
 } from "./schema-payload.js";
 import {
   DECISION_BRIEF_RULES,
@@ -65,6 +66,7 @@ export interface EventInput
     Partial<CompactionOrigin>,
     Partial<TerminalOrigin>,
     Partial<RolloutOrigin>,
+    Partial<WorktreePrunedOrigin>,
     Partial<EvidenceOrigin> {
   id?: string;
   source: Source;

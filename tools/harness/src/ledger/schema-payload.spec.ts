@@ -3,13 +3,15 @@ import { EVIDENCE_RULES } from "./schema-evidence.js";
 import { HOST_RULES } from "./schema-host.js";
 import { PAYLOAD_RULES } from "./schema-payload.js";
 import { ROLLOUT_RULES } from "./schema-rollout.js";
+import { WORKTREE_PRUNED_RULES } from "./schema-worktree-pruned.js";
 
 describe("the payload rules", () => {
-  it("are the host-sample rules, then the platform.rolled-out rules, then the judge-evidence rules, so each payload field is an allowed ledger field", () => {
+  it("are the host-sample rules, then the platform.rolled-out rules, then the judge-evidence rules, then the worktree.pruned rules, so each payload field is an allowed ledger field", () => {
     expect(PAYLOAD_RULES).toEqual([
       ...HOST_RULES,
       ...ROLLOUT_RULES,
       ...EVIDENCE_RULES,
+      ...WORKTREE_PRUNED_RULES,
     ]);
     expect(PAYLOAD_RULES.map((rule) => rule.field)).toEqual([
       "load",
@@ -23,6 +25,9 @@ describe("the payload rules", () => {
       "imageLock",
       "charts",
       "head",
+      "path",
+      "branch",
+      "sha",
     ]);
   });
 });
