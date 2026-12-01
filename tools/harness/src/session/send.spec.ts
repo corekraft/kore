@@ -128,3 +128,28 @@ describe("session send to an hc session", () => {
     expect(sendHcCommand).not.toHaveBeenCalled();
   });
 });
+
+describe("session send to a closed hc record with no terminal id", () => {
+  it("refuses it as closed, and sends nothing", async () => {
+    const closed = {
+      ...HC_RECORD,
+      terminal: undefined,
+      closedAt: "2026-11-15T11:30:00Z",
+    };
+    open.mockResolvedValue({
+      read: vi.fn().mockResolvedValue(closed),
+    } as unknown as SessionRegistry);
+    vi.mocked(isSessionClosed).mockResolvedValue(true);
+
+    const code = await send(ctx("child-reader", "Check it"));
+
+    expect(code).toBe(1);
+    expect(fail).toHaveBeenCalledWith(
+      deps,
+      false,
+      1,
+      expect.stringContaining("Session child-reader is closed"),
+    );
+    expect(sendHcCommand).not.toHaveBeenCalled();
+  });
+});
