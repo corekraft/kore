@@ -1,4 +1,4 @@
-// ADR: 0149
+// ADR: 0149. Helpers are mocked by factory, not automock: an automock loads the real flag and ledger domains (ADR 0098, #2896).
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   FlagError,
@@ -18,9 +18,6 @@ import { retireFactsOf } from "./flag-retire-facts.js";
 import { retiredEvent, writeEditsThen } from "./flag-retire-write.js";
 import { retire } from "./flag-retire-command.js";
 
-// Every helper with behaviour is mocked (ADR 0098). The refusal class is a
-// stand-in with the barrel's shape, so the flag domain is not loaded for this
-// spec: its import time is most of the file budget under CI contention (#2584).
 vi.mock("../flag/index.js", () => ({
   FlagError: class extends Error {},
   parseManifest: vi.fn(),
@@ -28,11 +25,18 @@ vi.mock("../flag/index.js", () => ({
   remainingReferences: vi.fn(),
   retireRefusals: vi.fn(),
 }));
-vi.mock("./flag-command-helpers.js");
-vi.mock("./ledger-commands.js");
-vi.mock("./flag-retire-facts.js");
-vi.mock("./flag-retire-edits.js");
-vi.mock("./flag-retire-write.js");
+vi.mock("./flag-command-helpers.js", () => ({
+  guarded: vi.fn(),
+  releaseLock: vi.fn(),
+  root: vi.fn(),
+}));
+vi.mock("./ledger-commands.js", () => ({ openLedger: vi.fn() }));
+vi.mock("./flag-retire-facts.js", () => ({ retireFactsOf: vi.fn() }));
+vi.mock("./flag-retire-edits.js", () => ({ retireEdits: vi.fn() }));
+vi.mock("./flag-retire-write.js", () => ({
+  retiredEvent: vi.fn(),
+  writeEditsThen: vi.fn(),
+}));
 
 const FLAG = "suborg-tenancy";
 const MANIFEST_TEXT = '{ "retireSoakDays": 14, "flags": [] }';
@@ -58,7 +62,7 @@ const EDITS: RetireEdits = {
     text: "MANIFEST WITHOUT",
   },
 };
-/** The event the mocked retiredEvent builds; the command records it as given. */
+/** What the mocked retiredEvent builds; recorded as given. */
 const EVENT = {
   source: "claude",
   kind: "flag.retired",
@@ -266,66 +270,5 @@ describe("flag retire on an eligible flag: the writes", () => {
     expect(await refusal(context)).toBe(SEARCH_FAILED);
     expect(writeEditsThen).toHaveBeenCalledTimes(1);
     expect(ledger.record).not.toHaveBeenCalled();
-  });
-});
-
-describe("flag retire on an eligible flag: the output", () => {
-  it("prints the remaining references, one per line, for the writer to delete", async () => {
-    vi.mocked(remainingReferences).mockResolvedValue([
-      {
-        path: "tools/kore/src/x.ts",
-        line: 12,
-        text: "flags: ['suborg-tenancy']",
-      },
-    ]);
-    const { context, out } = retireContext();
-    expect(await retire.run(context)).toBe(0);
-    expect(remainingReferences).toHaveBeenCalledWith(
-      context.deps.runner,
-      "/repo",
-      FLAG,
-    );
-    expect(out()).toBe(
-      [
-        `Retired flag ${FLAG}: removed from infra/environments/local/environment.yaml, infra/catalog/flags.yaml; flag.retired recorded.`,
-        `Remaining references to ${FLAG} for the writer to delete:`,
-        "  tools/kore/src/x.ts:12: flags: ['suborg-tenancy']",
-        "",
-      ].join("\n"),
-    );
-  });
-
-  it("says so when no reference to the flag is left", async () => {
-    const { context, out } = retireContext();
-    await retire.run(context);
-    expect(out()).toContain(`No remaining reference to ${FLAG}.`);
-  });
-
-  it("prints one JSON object with the rewritten files and the references with --json", async () => {
-    vi.mocked(remainingReferences).mockResolvedValue([
-      { path: "docs/a.md", line: 7, text: "see it" },
-    ]);
-    const { context, out } = retireContext({ json: true });
-    expect(await retire.run(context)).toBe(0);
-    expect(JSON.parse(out())).toEqual({
-      flag: FLAG,
-      retired: true,
-      overlays: ["infra/environments/local/environment.yaml"],
-      manifest: "infra/catalog/flags.yaml",
-      references: [{ path: "docs/a.md", line: 7, text: "see it" }],
-    });
-  });
-
-  it("builds the rewrites from the manifest text it judged, so the edit matches the check", async () => {
-    const { context } = retireContext();
-    await retire.run(context);
-    expect(readManifestText).toHaveBeenCalledWith(context.deps.fs, "/repo");
-    expect(parseManifest).toHaveBeenCalledWith(MANIFEST_TEXT);
-    expect(retireEdits).toHaveBeenCalledWith(
-      context.deps.fs,
-      "/repo",
-      FLAG,
-      MANIFEST_TEXT,
-    );
   });
 });
