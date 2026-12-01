@@ -15,6 +15,7 @@ import { DIGEST, SINCE, context } from "./decision-two-way-digest-support.js";
 // The flag module stays real for its error class.
 
 vi.mock("../decision/index.js", () => ({
+  decisionInboxCounterOn: vi.fn(),
   decisionInboxRecheckOn: vi.fn(),
   decisionTwoWayCheckOn: vi.fn(),
   heldLines: vi.fn(),

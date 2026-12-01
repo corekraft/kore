@@ -7,6 +7,21 @@ import type { MissingField } from "./brief.js";
  * text; it reads no GitHub, no ledger and no clock.
  */
 
+/**
+ * The strongest counter-argument on a decision's current brief digest: the newest verdict's, or none when no
+ * challenger has given one. The link is the verdict comment's URL, or the issue's when that comment has none.
+ */
+export type Counter =
+  | { readonly kind: "none" }
+  | {
+      readonly kind: "verdict";
+      /** The counter-argument as the verdict wrote it, which may run over several lines. */
+      readonly counterArgument: string;
+      /** Whether the challenger was outside the product; otherwise it was in the product. */
+      readonly outsideProduct: boolean;
+      readonly url: string;
+    };
+
 /** One open decision, or an issue whose brief is still incomplete. */
 export type InboxItem =
   | {
@@ -18,6 +33,7 @@ export type InboxItem =
       readonly opened: string;
       /** How many issues the decision unblocks. */
       readonly unblocks: number;
+      readonly counter: Counter;
     }
   | {
       readonly route: "two-way";
@@ -26,6 +42,7 @@ export type InboxItem =
       readonly opened: string;
       /** The day the default takes effect on silence, as YYYY-MM-DD. */
       readonly defaultDate: string;
+      readonly counter: Counter;
     }
   | {
       readonly route: "incomplete";
@@ -40,6 +57,8 @@ export interface InboxInput {
   /** The day ages are counted to, as YYYY-MM-DD. */
   readonly today: string;
   readonly items: readonly InboxItem[];
+  /** Whether decision-inbox-counter is on; with it on each row shows its counter-argument line (#2636). */
+  readonly counterOn: boolean;
 }
 
 type OneWay = Extract<InboxItem, { route: "one-way" }>;
@@ -47,8 +66,11 @@ type TwoWay = Extract<InboxItem, { route: "two-way" }>;
 type Incomplete = Extract<InboxItem, { route: "incomplete" }>;
 
 const DAY_MS = 86_400_000;
+/** The longest counter-argument line: a longer one is cut to 119 characters and an ellipsis. */
+const CUT_AT = 120;
 
 const EMPTY = "Decision inbox: no decision waits on the owner.";
+const NO_COUNTER = "  Counter-argument: no challenger verdict yet";
 
 /** A plain text order that reads the same on every machine. */
 function byText(a: string, b: string): number {
@@ -71,17 +93,54 @@ function ageOf(today: string, opened: string): string {
   return `${count} ${count === 1 ? "day" : "days"}`;
 }
 
-function oneWayLine(item: OneWay, today: string): string {
-  return `- #${item.issue} ${item.title}; unblocks ${item.unblocks}; opened ${item.opened}; age ${ageOf(today, item.opened)}`;
+/** The counter-argument as one line: every run of whitespace, newlines included, is one space, and a longer line is cut. */
+function oneLine(text: string): string {
+  const flat = text.replace(/\s+/g, " ").trim();
+  return flat.length > CUT_AT ? `${flat.slice(0, CUT_AT - 1)}…` : flat;
 }
 
-function twoWayLine(item: TwoWay, today: string): string {
-  return `- #${item.issue} ${item.title}; opened ${item.opened}; age ${ageOf(today, item.opened)}; default ${item.defaultDate}`;
+/** The counter line under a row: the counter-argument with its challenger kind and link, or that no verdict says it yet. */
+function counterLine(counter: Counter): string {
+  if (counter.kind === "none") {
+    return NO_COUNTER;
+  }
+  const challenger = counter.outsideProduct
+    ? "an outside-product challenger"
+    : "an in-product challenger";
+  return `  Counter-argument raised by ${challenger}: ${oneLine(counter.counterArgument)} ${counter.url}`;
 }
 
-function incompleteLines(item: Incomplete, today: string): string[] {
+function oneWayLines(
+  item: OneWay,
+  today: string,
+  counterOn: boolean,
+): string[] {
+  return [
+    `- #${item.issue} ${item.title}; unblocks ${item.unblocks}; opened ${item.opened}; age ${ageOf(today, item.opened)}`,
+    ...(counterOn ? [counterLine(item.counter)] : []),
+  ];
+}
+
+function twoWayLines(
+  item: TwoWay,
+  today: string,
+  counterOn: boolean,
+): string[] {
+  return [
+    `- #${item.issue} ${item.title}; opened ${item.opened}; age ${ageOf(today, item.opened)}; default ${item.defaultDate}`,
+    ...(counterOn ? [counterLine(item.counter)] : []),
+  ];
+}
+
+/** An incomplete row always says no challenger verdict yet, since no verdict can match a brief that does not parse. */
+function incompleteLines(
+  item: Incomplete,
+  today: string,
+  counterOn: boolean,
+): string[] {
   return [
     `- #${item.issue} ${item.title}; opened ${item.opened}; age ${ageOf(today, item.opened)}`,
+    ...(counterOn ? [NO_COUNTER] : []),
     ...item.missing.map((missing) => `  - ${missing.field}: ${missing.reason}`),
   ];
 }
@@ -91,7 +150,7 @@ function incompleteLines(item: Incomplete, today: string): string[] {
  * waits on the owner.
  */
 export function renderInbox(input: InboxInput): string {
-  const { today } = input;
+  const { today, counterOn } = input;
   if (input.items.length === 0) {
     return EMPTY;
   }
@@ -111,19 +170,19 @@ export function renderInbox(input: InboxInput): string {
   if (oneWay.length > 0) {
     lines.push(
       "One-way, by unblock count:",
-      ...oneWay.map((item) => oneWayLine(item, today)),
+      ...oneWay.flatMap((item) => oneWayLines(item, today, counterOn)),
     );
   }
   if (twoWay.length > 0) {
     lines.push(
       "Two-way, by default date:",
-      ...twoWay.map((item) => twoWayLine(item, today)),
+      ...twoWay.flatMap((item) => twoWayLines(item, today, counterOn)),
     );
   }
   if (incomplete.length > 0) {
     lines.push(
       "Incomplete briefs, listed so they can be fixed:",
-      ...incomplete.flatMap((item) => incompleteLines(item, today)),
+      ...incomplete.flatMap((item) => incompleteLines(item, today, counterOn)),
     );
   }
   return lines.join("\n");

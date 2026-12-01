@@ -84,6 +84,7 @@ beforeEach(() => {
     title: decision.title,
     opened: decision.opened,
     unblocks: decision.unblocks,
+    counter: { kind: "none" },
   }));
   vi.mocked(digestWindowStart).mockReset();
   vi.mocked(digestWindowStart).mockReturnValue(SINCE);
@@ -111,6 +112,7 @@ describe("runDecisionInbox holds a stale brief out of the owner's list when the 
     expect(renderInbox).toHaveBeenCalledWith({
       today: "2026-11-30",
       items: [expect.objectContaining({ issue: 2301 })],
+      counterOn: false,
     });
   });
 
@@ -148,6 +150,7 @@ describe("runDecisionInbox holds nothing and reads no main head when the re-chec
         expect.objectContaining({ issue: 2300 }),
         expect.objectContaining({ issue: 2301 }),
       ],
+      counterOn: false,
     });
     expect(outcome).toMatchObject({ ok: true, run: { held: [] } });
   });

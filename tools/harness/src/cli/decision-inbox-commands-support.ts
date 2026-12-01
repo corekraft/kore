@@ -3,6 +3,7 @@
 // each spec mocks the modules the command imports, since vi.mock applies to the file that calls it.
 import { vi } from "vitest";
 import {
+  decisionInboxCounterOn,
   decisionInboxRecheckOn,
   decisionTwoWayCheckOn,
   heldLines,
@@ -42,6 +43,7 @@ export function arrangeDefaults(): void {
   vi.mocked(ghJson).mockResolvedValue({ nameWithOwner: REPO });
   vi.mocked(decisionTwoWayCheckOn).mockResolvedValue(true);
   vi.mocked(decisionInboxRecheckOn).mockResolvedValue(false);
+  vi.mocked(decisionInboxCounterOn).mockResolvedValue(false);
   vi.mocked(heldLines).mockReturnValue("");
   vi.mocked(runDecisionInbox).mockResolvedValue(ok(true));
 }

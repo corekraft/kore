@@ -41,6 +41,8 @@ export interface DecisionInboxInput {
   readonly twoWayOn: boolean;
   /** Whether decision-inbox-recheck is on; with it on a brief whose Resume state is stale against main is held back (#2232). */
   readonly recheckOn: boolean;
+  /** Whether decision-inbox-counter is on; with it on each row shows its strongest counter-argument and challenger kind (#2636). */
+  readonly counterOn: boolean;
   /** Renders and returns both blocks without writing them. */
   readonly dryRun: boolean;
   /** The digest's sources from the window's first day on, or the message that says why they cannot be read. */
@@ -104,6 +106,7 @@ async function readBoard(
     inbox: renderInbox({
       today: new Date(Date.parse(input.now)).toISOString().slice(0, 10),
       items,
+      counterOn: input.counterOn,
     }),
     held: decisions.held,
   };

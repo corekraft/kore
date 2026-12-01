@@ -146,6 +146,7 @@ export function input(
     now: NOW,
     twoWayOn: false,
     recheckOn: false,
+    counterOn: false,
     dryRun: false,
     readDigest: vi.fn(async () => fakeDigest()),
     ...overrides,
