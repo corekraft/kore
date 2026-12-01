@@ -50,7 +50,7 @@ export interface LiveProofPorts {
   panes(): Promise<IdeaPane[]>;
   /** `session spawn --no-wait`. */
   spawn(launch: Launch): Promise<void>;
-  /** `session close`. */
+  /** Ends a settled pane through hc, kill and remove; no ledger event (#2787). */
   close(name: string): Promise<void>;
 }
 
