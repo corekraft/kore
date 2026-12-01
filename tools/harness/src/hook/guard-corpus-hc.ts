@@ -1,6 +1,6 @@
 // The hc cases (plan 16, Step 4). The read-only roles keep the hc reads and get no refusal of their own:
 // their role definitions bound them (#2763 b, #2676 G1b). The judge's refusals of raw hc writes, its
-// HC_TERMINAL_ID prefix and its hc reads were removed with the retired read-only guard (#2676 G5a-u).
+// HC_TERMINAL_ID prefix and its hc reads are no longer refused by the read-only guard, which no longer applies to the judge (#2676 G5a-u).
 // A bare hc launch of claude is audited under bare-agent-start-hc. The writer's raw hc writes
 // are not listed here: their refusal awaits the owner's approval of a new rule. guard-corpus.ts runs these
 // through the hook.
