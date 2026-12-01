@@ -89,6 +89,9 @@ export interface PrView {
   rollup: RollupCheck[];
 }
 
+/** The repository and PR number that each coverage error's next step names. */
+type GatherTarget = { repo: string; pr: number };
+
 /** The workflow job that holds CI, and the one that holds the scans. */
 const CI_JOB = "check";
 const SCAN_JOB = "scan";
@@ -102,6 +105,39 @@ export const FULL_WORKFLOW = "full.yml";
 export const FULL_JOB = "full";
 /** How many of the workflow's newest dispatched runs are read for the head. */
 const FULL_RUNS = 100;
+
+/** The gh arguments that read the dispatched full runs (newest first) and one run's jobs. */
+const listArgs = (repo: string): string[] => [
+  "run",
+  "list",
+  "--repo",
+  repo,
+  "--workflow",
+  FULL_WORKFLOW,
+  "--event",
+  "workflow_dispatch",
+  "--limit",
+  String(FULL_RUNS),
+  "--json",
+  "databaseId,headSha,url",
+];
+
+const viewArgs = (repo: string, run: number): string[] => [
+  "run",
+  "view",
+  String(run),
+  "--repo",
+  repo,
+  "--json",
+  "status,jobs,url",
+];
+
+/** gh's stderr, or a note that gh printed none: the cause a coverage error names. */
+const ghCause = (stderr: string): string =>
+  stderr.trim() || "gh printed no error text";
+
+const typed = (args: string[]): string => `\`gh ${args.join(" ")}\``;
+const rerun = (pr: number) => `then rerun \`harness pr check ${pr}\`.`;
 
 type Row = Record<string, unknown>;
 
@@ -261,79 +297,65 @@ export function reviewCheck(view: PrView, reviewers: readonly string[]): Check {
 async function coverage(
   runner: Runner,
   root: string,
-  repo: string,
-  pr: PrView,
+  target: GatherTarget,
+  view: PrView,
 ): Promise<Check> {
-  const listed = await runner.run(
-    "gh",
-    [
-      "run",
-      "list",
-      "--repo",
-      repo,
-      "--workflow",
-      FULL_WORKFLOW,
-      "--event",
-      "workflow_dispatch",
-      "--limit",
-      String(FULL_RUNS),
-      "--json",
-      "databaseId,headSha,url",
-    ],
-    { cwd: root },
-  );
+  const { repo, pr } = target;
+  const listed = await runner.run("gh", listArgs(repo), { cwd: root });
   if (listed.code !== 0) {
-    const cause = listed.stderr.trim() || "gh printed no error text";
     return {
       result: "missing",
-      detail: `gh run list failed: ${cause}. Check \`gh auth status\`, then rerun the precheck.`,
+      detail: `gh run list failed: ${ghCause(listed.stderr)}. Check \`gh auth status\`, ${rerun(pr)}`,
     };
   }
   const rows = arrayOf(listed.stdout);
   if (rows === undefined) {
     return {
       result: "missing",
-      detail: "gh run list returned unreadable output",
+      detail: `gh run list returned unreadable output, not a JSON list: ${ghCause(listed.stderr)}. Run ${typed(listArgs(repo))} by hand to see what it printed, ${rerun(pr)}`,
     };
   }
   const own = rows
     .filter(isRow)
-    .find((row) => text(row["headSha"]) === pr.headSha);
+    .find((row) => text(row["headSha"]) === view.headSha);
   if (own === undefined || typeof own["databaseId"] !== "number") {
     return {
       result: "missing",
-      detail: `no full run for ${pr.headSha.slice(0, 7)}: land it through harness queue merge, which dispatches ${FULL_WORKFLOW}'s ${FULL_JOB} job for the head`,
+      detail: `no full run for ${view.headSha.slice(0, 7)}: land it through harness queue merge, which dispatches ${FULL_WORKFLOW}'s ${FULL_JOB} job for the head`,
     };
   }
-  return fullJobCheck(runner, root, repo, own["databaseId"]);
+  return fullJobCheck(runner, root, target, own["databaseId"]);
 }
 
 /** The verdict on one dispatched run's full job: green passes, red fails, and no conclusion yet is pending. */
 async function fullJobCheck(
   runner: Runner,
   root: string,
-  repo: string,
+  target: GatherTarget,
   run: number,
 ): Promise<Check> {
-  const done = await runner.run(
-    "gh",
-    ["run", "view", String(run), "--repo", repo, "--json", "status,jobs,url"],
-    { cwd: root },
-  );
+  const { repo, pr } = target;
+  const done = await runner.run("gh", viewArgs(repo, run), { cwd: root });
   if (done.code !== 0) {
-    return { result: "missing", detail: `gh run view ${run} failed` };
+    return {
+      result: "missing",
+      detail: `gh run view ${run} failed: ${ghCause(done.stderr)}. Check \`gh auth status\`, ${rerun(pr)}`,
+    };
   }
   const view = recordOf(done.stdout);
   if (view === undefined) {
     return {
       result: "missing",
-      detail: `gh run view ${run} returned unreadable output`,
+      detail: `gh run view ${run} returned unreadable output, not a JSON object: ${ghCause(done.stderr)}. Run ${typed(viewArgs(repo, run))} by hand to see what it printed, ${rerun(pr)}`,
     };
   }
   const jobs = Array.isArray(view["jobs"]) ? view["jobs"].filter(isRow) : [];
   const full = jobs.find((entry) => entry["name"] === FULL_JOB);
   if (full === undefined) {
-    return { result: "missing", detail: `no "${FULL_JOB}" job in run ${run}` };
+    return {
+      result: "missing",
+      detail: `no "${FULL_JOB}" job in run ${run}, so that run did not run the full suites: land it through \`harness queue merge\`, which dispatches ${FULL_WORKFLOW}'s ${FULL_JOB} job for the head`,
+    };
   }
   const concluded = text(full["conclusion"]);
   if (concluded === "") {
@@ -348,14 +370,14 @@ async function fullJobCheck(
 export async function gatherChecks(
   runner: Runner,
   root: string,
-  repo: string,
+  target: GatherTarget,
   view: PrView,
   reviewers: readonly string[],
 ): Promise<Checks> {
   return {
     ci: job(view, CI_JOB),
     scan: job(view, SCAN_JOB),
-    coverage: await coverage(runner, root, repo, view),
+    coverage: await coverage(runner, root, target, view),
     principlesReview: reviewCheck(view, reviewers),
   };
 }

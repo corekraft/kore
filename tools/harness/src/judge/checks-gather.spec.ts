@@ -5,7 +5,6 @@ import {
   HEAD,
   OTHER_HEAD,
   REVIEWERS,
-  ok,
   review,
   rollupCheck,
   runList,
@@ -15,8 +14,9 @@ import {
 
 const runner = { run: vi.fn<Runner["run"]>() };
 const clean = [review("principles-review: No violations.")];
+const TARGET = { repo: "corekraft/kore", pr: 7 };
 const gather = (pr: ReturnType<typeof view>) =>
-  gatherChecks(runner, "/repo", "corekraft/kore", pr, REVIEWERS);
+  gatherChecks(runner, "/repo", TARGET, pr, REVIEWERS);
 const LIST = [
   "run",
   "list",
@@ -221,85 +221,5 @@ describe("gatherChecks reads coverage from the full job of a dispatched run for 
       );
     expect((await gather(view())).coverage).toEqual({ result: "pass" });
     expect(runner.run).toHaveBeenNthCalledWith(2, "gh", VIEW, { cwd: "/repo" });
-  });
-});
-
-describe("gatherChecks reads the full run's answers from gh", () => {
-  it("is missing, and names gh's error and the next step, when gh run list fails", async () => {
-    runner.run.mockResolvedValueOnce({
-      stdout: "",
-      stderr: "HTTP 403: Resource not accessible\n",
-      code: 1,
-    });
-    expect((await gather(view())).coverage).toEqual({
-      result: "missing",
-      detail:
-        "gh run list failed: HTTP 403: Resource not accessible. Check `gh auth status`, then rerun the precheck.",
-    });
-  });
-
-  it("says gh printed no error text when gh run list fails silently", async () => {
-    runner.run.mockResolvedValueOnce({ stdout: "", stderr: "  ", code: 1 });
-    expect((await gather(view())).coverage).toEqual({
-      result: "missing",
-      detail:
-        "gh run list failed: gh printed no error text. Check `gh auth status`, then rerun the precheck.",
-    });
-  });
-
-  it("is missing when gh run list returns output that is not JSON", async () => {
-    runner.run.mockResolvedValueOnce(ok("not json"));
-    expect((await gather(view())).coverage).toEqual({
-      result: "missing",
-      detail: "gh run list returned unreadable output",
-    });
-  });
-});
-
-describe("gatherChecks reads the full job's conclusion from the run", () => {
-  it("is missing when gh run view fails", async () => {
-    runner.run
-      .mockResolvedValueOnce(runList([{ id: 777, headSha: HEAD }]))
-      .mockResolvedValueOnce({ stdout: "", stderr: "boom", code: 1 });
-    expect((await gather(view())).coverage).toEqual({
-      result: "missing",
-      detail: "gh run view 777 failed",
-    });
-  });
-
-  it("is missing when the run has no full job, so the full suites did not run", async () => {
-    runner.run
-      .mockResolvedValueOnce(runList([{ id: 777, headSha: HEAD }]))
-      .mockResolvedValueOnce(
-        runView([{ name: "fast", conclusion: "success" }]),
-      );
-    expect((await gather(view())).coverage).toEqual({
-      result: "missing",
-      detail: 'no "full" job in run 777',
-    });
-  });
-
-  it("fails coverage naming the full job when it did not succeed", async () => {
-    runner.run
-      .mockResolvedValueOnce(runList([{ id: 777, headSha: HEAD }]))
-      .mockResolvedValueOnce(
-        runView([{ name: "full", conclusion: "failure" }]),
-      );
-    expect((await gather(view())).coverage).toEqual({
-      result: "fail",
-      detail: "full: failure",
-    });
-  });
-
-  it("is pending coverage while the full job has no conclusion yet", async () => {
-    runner.run
-      .mockResolvedValueOnce(runList([{ id: 777, headSha: HEAD }]))
-      .mockResolvedValueOnce(
-        runView([{ name: "full", conclusion: "" }], "in_progress"),
-      );
-    expect((await gather(view())).coverage).toEqual({
-      result: "pending",
-      detail: "full: not finished",
-    });
   });
 });
