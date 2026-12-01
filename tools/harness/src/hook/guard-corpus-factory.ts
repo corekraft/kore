@@ -1,7 +1,7 @@
 // Bypass-corpus cases for the factory roles (idea 0090). The role lists are written out here, not
 // imported from guard-roles.ts, so the coverage check in guard-corpus.spec.ts can still fail.
 //
-// The factory's read-only roles hold no role-read-only refusal any more: their role definitions bound
+// The factory's read-only roles hold no refusal of the retired read-only guard any more: their role definitions bound
 // them (#2763 b, #2676 G1b). What stays is the calls each keeps: the reads, a consulting role's reader
 // spawn and wait, and the advisor's decision tool.
 import type { OrdinaryCase } from "./guard-corpus.js";
