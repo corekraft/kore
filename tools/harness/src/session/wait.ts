@@ -2,6 +2,7 @@ import type { CommandContext, CommandHelp } from "../runtime/index.js";
 import type { Terminals } from "../terminal/index.js";
 import { routeSession, terminalsFor } from "./backend.js";
 import { sessionNameError } from "./names.js";
+import { sessionStuckStartFreesFor } from "./stuck-start-flag.js";
 import { FAILED, USAGE_ERROR, fail } from "./output.js";
 import { SessionRegistry, type SessionRecord } from "./registry.js";
 import { formatReportWait, waitForReport } from "./wait-hc.js";
@@ -51,7 +52,11 @@ export async function wait(context: CommandContext): Promise<number> {
       `No session named ${name} was spawned by this tool; start it with \`session spawn\`.`,
     );
   }
-  const routed = routeSession(record, terminalsFor(deps));
+  const routed = routeSession(
+    record,
+    terminalsFor(deps),
+    await sessionStuckStartFreesFor(deps),
+  );
   if ("error" in routed) {
     return fail(deps, json, FAILED, routed.error);
   }

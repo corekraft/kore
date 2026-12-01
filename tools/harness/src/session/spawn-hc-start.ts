@@ -20,8 +20,8 @@ import {
 /** How long a session start waits for hc's run to settle before it gives up (#2874). hc's run may still finish later. */
 export const START_TIMEOUT_MS = 5 * 60_000;
 
-/** The age at which a starting record counts as stuck and frees its name (#2848 uses it). Above START_TIMEOUT_MS, so a timed-out start is never freed early. */
-export const STUCK_START_AGE_MS = 10 * 60_000;
+/** The age at which a starting record counts as stuck and frees its name (#2848). Defined in stuck-start.ts, re-exported here. */
+export { STUCK_START_AGE_MS } from "./stuck-start.js";
 
 /** The exec wrapper's argv: the main checkout's bundle, the role, the session name, its model and effort, and what follows: the brief, or --hold. */
 function execArgv(

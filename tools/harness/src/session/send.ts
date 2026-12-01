@@ -3,6 +3,7 @@ import { routeSession, terminalsFor } from "./backend.js";
 import { FAILED, USAGE_ERROR, fail } from "./output.js";
 import { SessionRegistry } from "./registry.js";
 import { isSessionClosed } from "./session-closed.js";
+import { sessionStuckStartFreesFor } from "./stuck-start-flag.js";
 import { sendHcCommand } from "./send-hc.js";
 
 const USAGE = "session send <name> --message <text>";
@@ -37,13 +38,17 @@ export async function send(context: CommandContext): Promise<number> {
     );
   }
   const terminals = terminalsFor(deps);
-  // An hc record with no terminal id and no closedAt is read as closed, which would hide the close that removes it;
-  // routeSession names that close, so such a record is refused there instead. A closedAt record is closed already.
+  const stuckStartFrees = await sessionStuckStartFreesFor(deps);
+  // An hc record with no terminal id and no closedAt is not sent to: routeSession refuses it instead, so a starting record
+  // is never read as closed before its stuck age passes (#2848). A closedAt record is closed already.
   const noTerminal =
     record.backend === "hc" &&
     record.terminal === undefined &&
     record.closedAt === undefined;
-  if (!noTerminal && (await isSessionClosed(record, terminals))) {
+  if (
+    !noTerminal &&
+    (await isSessionClosed(record, terminals, deps.clock, stuckStartFrees))
+  ) {
     return fail(
       deps,
       json,
@@ -51,7 +56,7 @@ export async function send(context: CommandContext): Promise<number> {
       `Session ${name} is closed (terminal ${record.terminal ?? "none"}); nothing was sent.`,
     );
   }
-  const routed = routeSession(record, terminals);
+  const routed = routeSession(record, terminals, stuckStartFrees);
   if ("error" in routed) {
     return fail(deps, json, FAILED, routed.error);
   }

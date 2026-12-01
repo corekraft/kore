@@ -48,23 +48,7 @@ const WRITING_GIT = new Set([
 ]);
 const WRITING_GH = new Set(["merge", "close", "edit", "checkout"]);
 
-export const readOnly = (what: string): Finding =>
-  block(
-    "role-read-only",
-    `${what} changes files, and the reader and judge never write. ` +
-      "Instead, report what needs changing: the reader returns it in its summary " +
-      "and the judge sends the change back.",
-  );
-
-/** REPL runs JavaScript the guard does not read, so a read-only role that runs it is refused whatever the code. */
-export const replNotRead = (): Finding =>
-  block(
-    "role-read-only",
-    "REPL runs JavaScript the guard cannot read, and a read-only role never writes. " +
-      "Instead, run the read as a Bash command, such as cat or grep, or report what needs changing.",
-  );
-
-/** The reads a read-only role allows, named in the block message so a refused role can pick one that works; guard-role-allow.spec.ts checks each is allowed. */
+/** The reads a read-only role allows; guard-role-allow.spec.ts checks each is allowed. */
 export const WORKING_READS: readonly string[] = [
   "cat",
   "head",
@@ -100,16 +84,6 @@ export const WORKING_READS: readonly string[] = [
   "node skills/bin/harness.mjs flow report",
   "node skills/bin/harness.mjs ledger list",
 ];
-
-const READS_TEXT = WORKING_READS.map((read) => `\`${read}\``).join(", ");
-
-/** A command a read-only role may not run that is not a write: it names the reads that work and never says it changes files. */
-export const notRead = (what: string): Finding =>
-  block(
-    "role-read-only",
-    `${what} is refused: a read-only role runs only the reads it allows. Instead, run one of these reads, such as ${READS_TEXT}. ` +
-      "If none of them does what you need, report what needs changing: the reader returns it in its summary and the judge sends the change back.",
-  );
 
 /** Output redirects and the read-write `<>`, which opens a file for writing without truncating it. */
 const FD_OPERATOR = /^(?:\d*>[>|]?|&>>?|\d*<>)$/;

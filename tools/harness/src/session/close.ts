@@ -3,6 +3,7 @@ import { routeSession, terminalsFor } from "./backend.js";
 import { closeHcSession } from "./close-hc-command.js";
 import { forceRecordClose } from "./close-force-record.js";
 import { sessionNameError } from "./names.js";
+import { sessionStuckStartFreesFor } from "./stuck-start-flag.js";
 import { FAILED, USAGE_ERROR, fail } from "./output.js";
 import { SessionRegistry, type SessionRecord } from "./registry.js";
 
@@ -67,7 +68,11 @@ export async function close(context: CommandContext): Promise<number> {
   if (neverStarted(found)) {
     return await closeHcSession(context, terminals, registry, found);
   }
-  const routed = routeSession(found, terminals);
+  const routed = routeSession(
+    found,
+    terminals,
+    await sessionStuckStartFreesFor(deps),
+  );
   if ("error" in routed) {
     return fail(deps, json, FAILED, routed.error);
   }

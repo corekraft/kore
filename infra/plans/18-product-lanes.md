@@ -648,7 +648,8 @@ No step here needs a live run; every check runs locally.
       `flag-reason`, and `environments` is a flow map from environment name to
       its activation evidence (ADR 0193 Refinements, 2026-11-29; parser in
       #2343, #2278); the status command merged in #2374 (#2281); the check that `CAPABILITIES.md`
-      matches it is a follow-up under Checks below (#2282, open).
+      matches it is #2282, delivered by #2909: kb-check compares each status with the
+      status command, its CI token and no-ledger rules are ADR 0193's 2026-12-01 refinement.
 - [x] Every open issue carries exactly one `product-<slug>` label, applied by
       script from the context map, then by the domain researcher. Ideas and
       paused items are labelled; specs and plan rollups are exempt.
@@ -673,7 +674,7 @@ No step here needs a live run; every check runs locally.
       straddling code domains (#2366, #2279); a capability's missing flag or
       products and a term defined twice in one glossary are reported (#2490,
       #2280), and the open-issue product label audit merged (#2475, #2284);
-      `CAPABILITIES.md` matching the status command is #2282, pull requests
+      `CAPABILITIES.md` matching the status command is #2282, delivered by #2909, pull requests
       touching paths outside their product #2286, and surfacing malformed
       charter and capability front matter #2370.
 

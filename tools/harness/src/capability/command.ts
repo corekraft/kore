@@ -40,6 +40,8 @@ export interface StatusRow {
   current: CapabilityStatus;
   computed: CapabilityStatus;
   changed: boolean;
+  /** Whether the capability guards a flag, so an activation can reach live; a flag: none capability never can. */
+  flagNamed: boolean;
 }
 
 export interface StatusReport {
@@ -71,6 +73,7 @@ function rowsOf(
     current: capability.status,
     computed,
     changed: capability.status !== computed,
+    flagNamed: capability.flag.kind === "flag",
   }));
 }
 
