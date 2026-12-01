@@ -30,10 +30,11 @@ const GH = [
   "number,headRefOid",
 ];
 const REV = ["rev-parse", "HEAD"];
-const STATUS = ["status", "--porcelain"];
+const STATUS = ["status", "--porcelain", "--ignored"];
 const REMOVE = ["worktree", "remove", worktree.path];
 const DELETE = ["branch", "-D", "feat/x"];
 const MERGED_AT = "abc123";
+const NOT_DELETABLE = "Delete it or move it out of the worktree.";
 
 /** What each step answers. A test overrides only the step it is about. */
 interface Steps {
@@ -200,6 +201,17 @@ describe("removeMergedWorktree refusals keep both and name the fix and the rerun
         "Removed worktree /main/.claude/worktrees/x, but git branch -D feat/x failed: busy. Finish by hand with `git branch -D feat/x`.",
     });
     expect(argsOf(fake.run)).toEqual([GH, REV, STATUS, REMOVE, DELETE]);
+  });
+});
+
+describe("removeMergedWorktree keeps a worktree that holds an ignored file not on the deletable list", () => {
+  it("names the ignored .env, not uncommitted changes, and removes nothing", async () => {
+    const fake = runnerWith({ status: ok("!! .env\n") });
+    expect(await removeIt(fake)).toEqual({
+      removed: false,
+      reason: `worktree /main/.claude/worktrees/x holds ignored file .env, which is not deletable. ${KEPT} ${NOT_DELETABLE} ${THEN}`,
+    });
+    expect(argsOf(fake.run)).toEqual([GH, REV, STATUS]);
   });
 });
 
