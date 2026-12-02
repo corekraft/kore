@@ -14,6 +14,8 @@
   "infra/charts/opa-authorizer/bundle/mask.rego": "comments kept until a live run: stripping changes a rendered checksum or an embedded string that no identity check parses",
   "infra/charts/opa-authorizer/bundle/policy.rego": "comments kept until a live run: stripping changes a rendered checksum or an embedded string that no identity check parses",
   "infra/charts/platform-dns/templates/corefile.yaml": "comments kept until a live run: stripping changes a rendered checksum or an embedded string that no identity check parses",
+  "infra/policies/opa/bundles/v1/mask.rego": "comments kept until a live run: stripping changes the chart copy's checksum, and the chart copy must equal this file",
+  "infra/policies/opa/bundles/v1/policy.rego": "comments kept until a live run: stripping changes the chart copy's checksum, and the chart copy must equal this file",
   "tools/harness/integration/fixtures/retro/alpha.jsonl": "JSON Lines data with no comment syntax",
   "tools/harness/integration/fixtures/retro/bravo.jsonl": "JSON Lines data with no comment syntax",
   "tools/harness/integration/fixtures/retro/charlie.jsonl": "JSON Lines data with no comment syntax"
