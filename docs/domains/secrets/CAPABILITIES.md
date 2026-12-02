@@ -106,7 +106,7 @@ capabilities:
       flag: openbao-secret-provider,
       products: [secrets, suborgs, suborg-sandbox],
       items: [1594, 1595],
-      decided-by: [167, 206],
+      decided-by: [167, 207],
       environments: {},
     },
     {
@@ -344,7 +344,7 @@ provider of #1595 lands, the store reads through the `kubernetes` provider.
 A `provider` value on the store switches each suborg's store from `kubernetes`
 to OpenBao behind the same name. The pinned OpenTofu `vault` config owns the
 `kore-suborgs` role, its templated policy, the `secret/` mount and the auth
-method they sit on, as [ADR 0206](decisions/0206-the-pinned-opentofu-vault-config-owns-openbao-s-secret-kv-v2-mount-and-kubernetes-auth-method-beside-the-kore-suborgs-role-and-templated-policy.md#decision)
+method they sit on, as [ADR 0207](decisions/0207-the-pinned-opentofu-vault-config-owns-openbao-s-secret-kv-v2-mount-and-kubernetes-auth-method-beside-the-kore-suborgs-role-and-templated-policy.md#decision)
 decides. The flag named here, `openbao-secret-provider`, is a new
 dark flag that #1595 declares in `infra/catalog/flags.yaml`; it is not in the
 catalog yet.
@@ -353,7 +353,7 @@ catalog yet.
   [ADR 0167](decisions/0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md#decision)
   (accepted on #2588, 2026-11-30; its "Open for the owner" section is not
   included), and
-  [ADR 0206](decisions/0206-the-pinned-opentofu-vault-config-owns-openbao-s-secret-kv-v2-mount-and-kubernetes-auth-method-beside-the-kore-suborgs-role-and-templated-policy.md#decision)
+  [ADR 0207](decisions/0207-the-pinned-opentofu-vault-config-owns-openbao-s-secret-kv-v2-mount-and-kubernetes-auth-method-beside-the-kore-suborgs-role-and-templated-policy.md#decision)
   (accepted on #2624, 2026-12-02), which answers that section for the role,
   the policy, the mount and the auth method.
 - **Flag:** `openbao-secret-provider` (new, not yet declared).

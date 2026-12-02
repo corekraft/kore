@@ -13,7 +13,7 @@ Refines: [ADR 0009](0009-encrypted-secrets-through-external-secrets.md), [ADR 00
 
 > Refined by [ADR 0183](0183-a-suborg-s-secret-store-reads-its-own-kore-suborg-source-namespace-and-suborg-names-are-capped-at-51-characters-while-it-is-on.md) (accepted): while `suborg-secret-store` is on, the interim `kubernetes` provider reads a per-suborg source namespace `kore-suborg-<name>`, suborg names are capped at 51 characters, and #1595 swaps the provider to OpenBao behind the same store name.
 
-> Refined by [ADR 0206](0206-the-pinned-opentofu-vault-config-owns-openbao-s-secret-kv-v2-mount-and-kubernetes-auth-method-beside-the-kore-suborgs-role-and-templated-policy.md) (accepted): the pinned OpenTofu `vault` config owns the `secret/` mount, the Kubernetes auth method and its backend config, beside the `kore-suborgs` role and templated policy. That reverses "self-initialization is the only owner of OpenBao configuration" for those five objects, and answers "Open for the owner" for them.
+> Refined by [ADR 0207](0207-the-pinned-opentofu-vault-config-owns-openbao-s-secret-kv-v2-mount-and-kubernetes-auth-method-beside-the-kore-suborgs-role-and-templated-policy.md) (accepted): the pinned OpenTofu `vault` config owns the `secret/` mount, the Kubernetes auth method and its backend config, beside the `kore-suborgs` role and templated policy. That reverses "self-initialization is the only owner of OpenBao configuration" for those five objects, and answers "Open for the owner" for them.
 
 ## Status
 
