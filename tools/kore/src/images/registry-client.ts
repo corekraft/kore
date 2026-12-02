@@ -38,19 +38,25 @@ printf '{"ServerURL":"%s","Username":"%s","Secret":"%s"}' "$server" "$KORE_REGIS
  * Gives a registry client the credential without a file or an argument. The
  * generated passwords are base64url, so the helper needs no JSON escaping.
  */
+export interface RegistryClientOptions {
+  onlyAddress?: boolean;
+}
+
 export async function withRegistryClient<T>(
   credential: RegistryCredential,
   ca: string,
   action: (client: RegistryClient) => Promise<T>,
   address: string,
+  options: RegistryClientOptions = {},
 ): Promise<T> {
   const directory = await mkdtemp(join(tmpdir(), "kore-registry-"));
   try {
-    await writeFile(
-      join(directory, "config.json"),
-      JSON.stringify({ credsStore: "kore-env" }),
-      { mode: 0o600 },
-    );
+    const config = options.onlyAddress
+      ? { credHelpers: { [address]: "kore-env" } }
+      : { credsStore: "kore-env" };
+    await writeFile(join(directory, "config.json"), JSON.stringify(config), {
+      mode: 0o600,
+    });
     // Public certificate: a file is safe, and it is deleted with the directory.
     const caFile = join(directory, "ca.crt");
     await writeFile(caFile, ca, { mode: 0o600 });

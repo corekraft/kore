@@ -44,6 +44,8 @@ export {
   writeK3dRegistriesConfig,
 } from "./k3d-registry-trust.js";
 export { withRegistryClient } from "./registry-client.js";
+export { copyAndVerifyCandidate } from "./registry-copy.js";
+export type { CopyCandidate, CopyVerdict } from "./registry-copy.js";
 export {
   publishedDigest,
   publishImageCopy,

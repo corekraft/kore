@@ -169,3 +169,20 @@ test("the client carries the address the caller dials, which is the registry's n
 
   expect(named).toBe("registry.platform.kore.internal");
 });
+
+test("with onlyAddress, the helper is bound to the registry's address alone, so no other server receives the credential", async () => {
+  await withRegistryClient(
+    credential,
+    ca,
+    async () => undefined,
+    "127.0.0.1:30500",
+    { onlyAddress: true },
+  );
+
+  expect(writeFile).toHaveBeenNthCalledWith(
+    1,
+    `${directory}/config.json`,
+    JSON.stringify({ credHelpers: { "127.0.0.1:30500": "kore-env" } }),
+    { mode: 0o600 },
+  );
+});
