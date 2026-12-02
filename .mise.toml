@@ -58,7 +58,7 @@ run = "node tools/kore/.husky/test-related.mjs"
 
 [tasks.test-integration]
 description = "Run the integration tier of tools/kore and tools/harness: real units together, no cluster. Not part of the default test run or the commit hook"
-run = ["npm --prefix tools/kore run test:integration", "npm --prefix tools/harness run test:integration"]
+run = ["npm --prefix tools/kore run test:integration", "mise run test-integration-harness"]
 
 [tasks.test-integration-kore]
 description = "Run the integration tier of tools/kore alone: the integration merge check's integration-kore job"
@@ -66,7 +66,7 @@ run = "npm --prefix tools/kore run test:integration"
 
 [tasks.test-integration-harness]
 description = "Run the integration tier of tools/harness alone: the integration merge check's integration-harness job"
-run = "npm --prefix tools/harness run test:integration"
+run = "mise install yq && mise exec -- npm --prefix tools/harness run test:integration"
 
 [tasks.harness-build]
 description = "Bundle the harness CLI into skills/bin/harness.mjs (a build output, never committed; needs `npm ci --prefix tools/harness`; CI and hooks need it built)"
@@ -91,6 +91,10 @@ run = "npm --prefix tools/harness run format:check"
 [tasks.format]
 description = "Format files with the pinned prettier: mise run format <files>"
 run = "tools/kore/node_modules/.bin/prettier --write"
+
+[tasks.identity-check]
+description = "Report per-file identity as JSON: mise run identity-check -- [--json] <base> <head> [<repo-relative path>...]"
+run = "node tools/harness/src/cli/identity-check-main.mjs"
 
 [tasks.test-hooks]
 description = "Check skill links and workflow permissions with the harness hooks, and that the settings deny list is the one the inventory generates. full.yml static-checks runs kb-check --strict, dispatched once per landing by harness queue merge. The hook and eval tests are integration tests (#373), run by test-integration and the integration merge check. Runs the kore barrel-rule test first, so full.yml static-checks covers it until integration tests have their own step (#418)"
