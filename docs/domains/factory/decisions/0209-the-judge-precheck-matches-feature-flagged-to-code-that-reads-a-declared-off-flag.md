@@ -29,11 +29,14 @@ matches when all of the following hold.
 1. **No overlay is edited.** No changed path, on either side of a rename, is an
    environment overlay `infra/environments/<name>/environment.yaml`.
 2. **Every overlay at the base is read.** The overlays are read at the merge base,
-   the same base the manifest is read at, whether or not the diff touches them. An
+   the same base the manifest is read at, whether or not the diff touches them. The
+   environment directories are listed through the contents API, not the recursive
+   tree, so a large base tree cannot truncate the list. An
    overlay that is not JSON-compatible YAML, or whose features are not an object, is
    unreadable and fails the match. An overlay with no features object declares no flag.
 3. **The source names a declared flag.** An added line of non-test source, that is
-   a file that is not Markdown, not under `docs/`, and not a spec or test, contains
+   a file that is not Markdown, not under `docs/`, not a spec or test, and not test
+   support (`*.fixtures.ts`, `*-fixtures.ts`, `*-support.ts`, `*.live.ts`), contains
    the flag's name as a quoted literal: `"name"`, `'name'` or `` `name` ``. A name
    inside another identifier does not count.
 4. **Each read flag is off wherever it is declared.** At least one declared flag is
@@ -46,7 +49,8 @@ The hint names the flags it read, as `existingFlags`. The precheck still lists
 
 Fail closed: a name that no overlay declares, a flag that is true in any overlay or
 holds a value other than `false`, a diff that edits an overlay, an overlay that
-cannot be read, and a diff that reads no declared flag each stay a mismatch. When the
+cannot be read, a diff that reads no declared flag, and a name quoted only in test
+support each stay a mismatch. When the
 diff adds an overlay flag line, the existing overlay-line rule decides alone, as before.
 `dark-launched` keeps its meaning: a flag on only in local, and it is not widened.
 
@@ -72,5 +76,6 @@ diff adds an overlay flag line, the existing overlay-line rule decides alone, as
   The first such case is PR #3100, parked on #2502.
 - A change that turns a flag on, or edits an overlay to do it, keeps its existing
   reading under the existing overlay-line rule and is refused by this rule.
-- The overlays are read from the base tree on every `feature-flagged` precheck,
-  which adds one tree read and one read per overlay to that precheck.
+- The overlays are listed from the base on every `feature-flagged` precheck,
+  which adds one directory listing per environment and one read per overlay to
+  that precheck.

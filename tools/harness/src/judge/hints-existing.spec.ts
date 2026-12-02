@@ -139,3 +139,33 @@ describe("hintsFor feature-flagged refuses a diff whose source names no such fla
     ).toMatchObject({ flagPresentAndOff: false });
   });
 });
+
+describe("hintsFor feature-flagged reads no flag from test support", () => {
+  it("is a mismatch when the name is quoted only in a fixture, a support file or a live helper", () => {
+    const onlySupport = [
+      source("tools/kore/src/images/registry.fixtures.ts", `"${FLAG}"`),
+      source("tools/kore/src/images/registry-fixtures.ts", `"${FLAG}"`),
+      source("tools/kore/src/images/registry-support.ts", `"${FLAG}"`),
+      source("tools/kore/src/images/registry.live.ts", `"${FLAG}"`),
+    ];
+    for (const support of onlySupport) {
+      expect(hintsFor("feature-flagged", [support], DECLARED_OFF)).toEqual({
+        flags: [],
+        flagPresentAndOff: false,
+      });
+    }
+  });
+
+  it("still matches when a fixture quotes the name and real source reads it", () => {
+    expect(
+      hintsFor(
+        "feature-flagged",
+        [
+          source("tools/kore/src/images/registry.fixtures.ts", `"${FLAG}"`),
+          READS_FLAG,
+        ],
+        DECLARED_OFF,
+      ),
+    ).toMatchObject({ flagPresentAndOff: true, existingFlags: [FLAG] });
+  });
+});

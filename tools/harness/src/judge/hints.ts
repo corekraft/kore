@@ -149,6 +149,12 @@ const named = (f: ChangedFile) =>
 const allQuiet = (f: ChangedFile) =>
   [f.path, f.previousPath].every((p) => NOT_BEHAVIOUR.test(p));
 
+const TEST_SUPPORT =
+  /(\.fixtures\.[cm]?[jt]sx?$|-fixtures\.[cm]?[jt]sx?$|-support\.[cm]?[jt]sx?$|\.live\.[cm]?[jt]sx?$)/;
+
+const testSupport = (f: ChangedFile) =>
+  [f.path, f.previousPath].every((p) => TEST_SUPPORT.test(p));
+
 const quoted = (name: string) => [`"${name}"`, `'${name}'`, `\`${name}\``];
 
 function existingFlags(
@@ -171,7 +177,9 @@ function existingFlags(
       values.set(name, [...(values.get(name) ?? []), value]);
     }
   }
-  const source = files.filter((f) => !allQuiet(f)).flatMap((f) => f.added);
+  const source = files
+    .filter((f) => !allQuiet(f) && !testSupport(f))
+    .flatMap((f) => f.added);
   const read = [...values.keys()].filter((name) =>
     source.some((line) => quoted(name).some((q) => line.includes(q))),
   );
