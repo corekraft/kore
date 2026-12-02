@@ -40,10 +40,9 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
 
 Everything below is decided in
 [ADR 0171](decisions/0171-app-migrations-run-before-the-rollout-expand-first-and-contract-after-the-soak.md),
-which is still `proposed`. So none of it is a capability yet: a capability
+accepted on 2026-12-02 on #2505, so each line below is decided. A capability
 enters `CAPABILITIES.md` only once it is decided (ADR 0193, Refinements of
-2026-11-29). #2505 asks for the decision; each line names the capability id it
-takes then.
+2026-11-29); each line names the capability id it has there.
 
 - **Migrations run before the rollout** (`migration-before-rollout`). A PreSync
   hook Job runs the release's migrate command from the release's own image,
@@ -121,8 +120,8 @@ takes then.
 - **Data protection and recovery** owns backups, restores, the scratch clone and
   the rule for a restorable backup (ADR 0155). This domain reads them: the
   contract release gate asks whether the backup is restorable (#1652), the
-  shadow run takes its copy from Data protection (#1657, or a restore, as #2505
-  settles), and the backup taken as the first PreSync hook of a migrating
+  shadow run takes its copy from Data protection (the clone of #1657, as ADR
+  0171's refinement decides), and the backup taken as the first PreSync hook of a migrating
   release is theirs (#1658).
 - **Golden-path app kit** owns the workload chart and its migration hook
   template (`infra/charts/golden-path-workload/templates/migration.yaml`) with
@@ -231,14 +230,14 @@ to flag-on.
 
 ## Open questions
 
-- **Where the shadow copy comes from.** ADR 0171 and #1586 restore the latest
-  backup into the shadow database; ADR 0155 and #1657 clone the live primary,
-  so no hook in the cluster decrypts a backup. #2505 decides it, with whether
-  ADR 0171 is accepted.
+- None. Where the shadow copy comes from was open under #2505; ADR 0171's
+  refinement of 2026-12-02 decides it. The shadow run clones the live primary
+  (ADR 0155, #1657) and does not restore a backup, so no hook in the cluster
+  decrypts a backup.
 
 ## Decisions
 
 This domain's ADRs, from
 [`docs/decisions/classification.yaml`](../../decisions/classification.yaml):
 [ADR 0171](decisions/0171-app-migrations-run-before-the-rollout-expand-first-and-contract-after-the-soak.md)
-(`proposed`). It moves into `decisions/` here with #2423.
+(`accepted`). It moves into `decisions/` here with #2423.

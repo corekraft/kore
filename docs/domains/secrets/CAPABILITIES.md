@@ -1,6 +1,6 @@
 ---
 status: active
-summary: The capabilities Secrets offers, each with its status written by harness capability status from its evidence; encrypted delivery through External Secrets, the local SOPS source, the plaintext audit, the one-owner token source and rotation that rolls its consumers are decided, and so are the vps OpenBao capabilities that accepted ADRs 0167, 0168 and 0183 decide (#2588, 2026-11-30); snapshot-reader-role waits on ADR 0155, still proposed.
+summary: The capabilities Secrets offers, each with its status written by harness capability status from its evidence; encrypted delivery through External Secrets, the local SOPS source, the plaintext audit, the one-owner token source and rotation that rolls its consumers are decided, and so are the vps OpenBao capabilities that accepted ADRs 0167, 0168 and 0183 decide (#2588, 2026-11-30); snapshot-reader-role rests on ADR 0155, accepted on 2026-12-02.
 last-verified: 2026-11-30
 capabilities:
   [
@@ -424,10 +424,9 @@ application repository holds a secret value, plaintext or encrypted.
 
 `snapshot-reader-role` rests on [ADR 0167](decisions/0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md)
 and on [ADR 0155](../data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md),
-which is still `proposed` (its owner decisions are recorded there, but its
-status has not changed). A capability enters the list above only once an
-accepted ADR or a closed `shape:decision` item decides all of what it rests on,
-so it waits for ADR 0155 as well. The status command writes its rung then.
+accepted on 2026-12-02. A capability enters the list above only once an
+accepted ADR or a closed `shape:decision` item decides all of what it rests on;
+both ADRs are accepted now, so the status command writes its rung.
 
 - **`snapshot-reader-role`**: an OpenBao role bound to the snapshot job's
   ServiceAccount that only reads the Raft snapshot. ADRs 0167 and 0155. Flag
