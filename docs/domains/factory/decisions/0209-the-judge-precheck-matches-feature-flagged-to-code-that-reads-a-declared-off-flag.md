@@ -1,6 +1,6 @@
 ---
 status: accepted
-summary: A diff that adds no overlay flag matches feature-flagged when its non-test source reads a flag that every base overlay declares false wherever it is declared; this refines ADR 0099, names the fail-closed cases and says what the match does not prove.
+summary: A diff that adds no overlay flag matches feature-flagged when its non-test source reads a flag that every base overlay declares false wherever it is declared; the overlay-line rule it extends is existing precheck behaviour, the patterns are ADR 0077's, and this names the fail-closed cases and what the match does not prove.
 date: 2026-12-02
 last-verified: 2026-12-02
 ---
@@ -9,7 +9,7 @@ last-verified: 2026-12-02
 
 Source: [`infra/plans/11-agent-delivery-loop.md` § Step 5](../../../../infra/plans/11-agent-delivery-loop.md#step-5-judge-and-merge)
 
-Refines: [ADR 0099](0099-the-judge-precheck-treats-developer-tooling-as-no-behaviour-change.md); the flag it names is declared by [ADR 0143](../../images/decisions/0143-the-controller-reaches-a-managed-registry-through-a-forward-over-the-tailnet.md).
+Refines: the `feature-flagged` reading of the precheck. The patterns are declared by [ADR 0077](../../../decisions/0077-live-proof-gates-activation-not-merge.md); the overlay-line rule this extends is existing precheck behaviour with no ADR of its own, and [ADR 0099](0099-the-judge-precheck-treats-developer-tooling-as-no-behaviour-change.md) decides only no-behaviour-change. The flag it names is declared by [ADR 0143](../../images/decisions/0143-the-controller-reaches-a-managed-registry-through-a-forward-over-the-tailnet.md).
 
 ## Context
 
@@ -47,7 +47,7 @@ The hint names the flags it read, as `existingFlags`. The precheck still lists
 Fail closed: a name that no overlay declares, a flag that is true in any overlay or
 holds a value other than `false`, a diff that edits an overlay, an overlay that
 cannot be read, and a diff that reads no declared flag each stay a mismatch. When the
-diff adds an overlay flag line, the rule of ADR 0099 decides alone, as before.
+diff adds an overlay flag line, the existing overlay-line rule decides alone, as before.
 `dark-launched` keeps its meaning: a flag on only in local, and it is not widened.
 
 ## Limits
@@ -71,6 +71,6 @@ diff adds an overlay flag line, the rule of ADR 0099 decides alone, as before.
   it appears in declares `feature-flagged` and passes the precheck's pattern check.
   The first such case is PR #3100, parked on #2502.
 - A change that turns a flag on, or edits an overlay to do it, keeps its existing
-  reading under ADR 0099 and is refused by this rule.
+  reading under the existing overlay-line rule and is refused by this rule.
 - The overlays are read from the base tree on every `feature-flagged` precheck,
   which adds one tree read and one read per overlay to that precheck.

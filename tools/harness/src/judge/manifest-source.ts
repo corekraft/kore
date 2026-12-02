@@ -81,7 +81,7 @@ export async function baseOverlays(
     "api",
     `repos/${repo}/git/trees/${mergeBase}?recursive=1`,
     "--jq",
-    `if .truncated then error("the tree at ${mergeBase} is truncated") else .tree[].path end`,
+    `if .truncated then error("the tree at ${mergeBase} is truncated, so the environment overlays cannot be listed in full: read infra/environments directory by directory (repos/${repo}/contents/infra/environments?ref=${mergeBase}), then rerun the precheck") else .tree[].path end`,
   ]);
   const paths = listed.split("\n").filter((p) => OVERLAY.test(p));
   return Promise.all(
