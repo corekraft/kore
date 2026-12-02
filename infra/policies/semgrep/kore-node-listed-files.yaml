@@ -1,0 +1,32 @@
+rules:
+  - id: kore-dynamic-regexp-exempt-files
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: >-
+      A RegExp is built from a non-literal value, which allows regex injection
+      and catastrophic backtracking. Escape the input and bound its length, or
+      use a literal pattern.
+    patterns:
+      - pattern-either:
+          - pattern: new RegExp($X, ...)
+          - pattern: RegExp($X, ...)
+      - pattern-not: |
+          new RegExp(`(?<![a-z0-9-])${domain.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![a-z0-9-])`, "i")
+      - pattern-not: |
+          new RegExp(`^${glob.split("**").map((part) => part.split("*").map((s) => s.replace(/[.+?^${}()|[\]\\]/g, "\\$&")).join("[^/]*")).join(".*")}$`)
+      - pattern-not: |
+          new RegExp(node.pattern)
+      - pattern-not: |
+          new RegExp(`\\bkore(?: --)? ${command}\\b`)
+      - pattern-not: |
+          new RegExp(source)
+    paths:
+      include:
+        - tools/harness/src/hook/guard-leak.ts
+        - tools/harness/src/hook/guard-secrets.ts
+        - tools/harness/src/kb/findings.ts
+        - tools/kore/src/config/image-trust.ts
+        - tools/kore/src/config/schema-subset.ts
+    metadata:
+      category: security
+      cwe: "CWE-1333"
