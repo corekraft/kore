@@ -72,11 +72,17 @@ async function localDiff(runner: Runner, input: PrDiffInput): Promise<string> {
   const { base, head } = await commitsOf(runner, input);
   const git = (args: readonly string[]): Promise<RunResult> =>
     runner.run("git", args, { cwd: input.root });
-  const fetched = await git(["fetch", "--quiet", "origin", base, head]);
+  const fetched = await git([
+    "fetch",
+    "--quiet",
+    `https://github.com/${input.repo}.git`,
+    base,
+    head,
+  ]);
   if (fetched.code !== 0) {
     throw refusedAsTooLarge(
       input,
-      `git could not fetch its base ${base} and head ${head} to read it locally: ${fetched.stderr.trim()}. Fix access to origin.`,
+      `git could not fetch its base ${base} and head ${head} to read it locally: ${fetched.stderr.trim()}. Fix access to github.com/${input.repo}.`,
     );
   }
   const found = await git(["merge-base", base, head]);

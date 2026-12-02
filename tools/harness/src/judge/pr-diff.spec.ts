@@ -24,7 +24,13 @@ const GH_VIEW = [
   "--repo",
   REPO,
 ];
-const GIT_FETCH = ["fetch", "--quiet", "origin", BASE, HEAD];
+const GIT_FETCH = [
+  "fetch",
+  "--quiet",
+  `https://github.com/${REPO}.git`,
+  BASE,
+  HEAD,
+];
 const GIT_MERGE_BASE = ["merge-base", BASE, HEAD];
 const GIT_DIFF = [
   "diff",
@@ -136,7 +142,7 @@ describe("readPrDiff names what failed when the local fallback cannot read the d
 
     expect(error).toEqual(
       new JudgeError(
-        `gh refused the diff of PR #42 as too large, and git could not fetch its base ${BASE} and head ${HEAD} to read it locally: no such remote. Fix access to origin. ${FIX}`,
+        `gh refused the diff of PR #42 as too large, and git could not fetch its base ${BASE} and head ${HEAD} to read it locally: no such remote. Fix access to github.com/${REPO}. ${FIX}`,
       ),
     );
     expect(run.mock.calls.map(([, args]) => args)).not.toContainEqual(GIT_DIFF);
