@@ -53,7 +53,7 @@ _Avoid_: SLA, backup policy
 On vps, one scheduled or on-demand encrypted dump of a backed-up database or
 an OpenBao snapshot, written write-only to the **Backup target** under
 `<environment>/<namespace>/<cluster>/<database>/<UTC timestamp>.dump.age`
-with its **Manifest** (ADR 0155, proposed). Locally, the **Export** stands in
+with its **Manifest** (ADR 0155, accepted). Locally, the **Export** stands in
 for it.
 _Avoid_: Snapshot (for a database), archive
 
@@ -92,14 +92,15 @@ _Avoid_: Backup status, last backup
 
 **Restorable backup**:
 A database's newest **Backup** when all three hold: its **Manifest**'s digest
-and size agree with the digest and size the job recorded for the object it
-uploaded (job-attested, never read back from the target), it is under 24 hours
+and size agree with the digest and size the job recorded in the **Freshness
+record** for the object it uploaded (job-attested, never read back from the
+target), it is under 24 hours
 old, and the mechanism has a passing **Restore drill** in the **Drill evidence**
 younger than 30 days. It is one rule, read from the **Freshness record** and the
 **Drill evidence** without decrypting and without any target read. A contract
 release (Database change safety's gate, #1579), a vps destroy and a rollout that
-changes a database or OpenBao each need one. It is ADR 0155's draft; the owner
-approved it on #2611 (2026-11-30).
+changes a database or OpenBao each need one. The owner approved it on #2611
+(2026-11-30), and ADR 0155 accepts it on 2026-12-02.
 _Avoid_: Fresh backup, valid backup, verified backup
 
 **Restore drill**:
@@ -138,8 +139,8 @@ _Avoid_: Backup key, escrow key
 **Scratch clone**:
 A copy of a live database, dumped from the primary straight into a scratch
 database and never stored, so nothing in the cluster decrypts a **Backup**.
-Database change safety's shadow run may use it (#1657); whether it does, or
-restores the latest backup instead, is open under #2505.
+Database change safety's shadow run uses it (#1657), as ADR 0171's refinement
+of 2026-12-02 (#2505) decides; it does not restore the latest backup.
 _Avoid_: Shadow restore, backup restore
 
 **Final backup**:
