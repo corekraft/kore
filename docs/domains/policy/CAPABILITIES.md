@@ -1,6 +1,6 @@
 ---
 status: active
-summary: The capabilities Admission policy offers, each with its status written by harness capability status from its evidence, its flag, the products it serves and its items; the shared workload defaults wait on ADR 0154, which is proposed.
+summary: The capabilities Admission policy offers, each with its status written by harness capability status from its evidence, its flag, the products it serves and its items; the shared workload defaults wait on #2004, since ADR 0154 is accepted.
 last-verified: 2026-11-30
 capabilities:
   [
@@ -134,7 +134,7 @@ Refinements of 2026-11-29).
 - **The shared workload defaults** (`kore-workload-defaults`, flag
   `workload-defaults-admission`, in dryrun). It rests on
   [ADR 0154](../../decisions/0154-workloads-run-two-replicas-roll-out-one-surge-pod-at-a-time-and-keep-a-disruption-budget.md),
-  which is `proposed`. The constraint checks two replicas, a one-surge rolling
+  which was accepted on 2026-12-02. The constraint checks two replicas, a one-surge rolling
   update, a memory request equal to its limit and no priority class. Items: #2004
   (the PodDisruptionBudget and the autoscaled replica count, `shape:impl`), which
   must land before the constraint can be promoted.
