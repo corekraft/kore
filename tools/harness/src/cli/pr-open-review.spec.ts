@@ -36,12 +36,17 @@ describe("pr open starts the principles review for the PR it just opened when re
     f.run.mockResolvedValue({ code: 0, stdout: "", stderr: "" });
     expect(await startReviewAtOpen(f.context, URL)).toBeUndefined();
     expect(f.run).toHaveBeenCalledExactlyOnceWith(
-      "node",
-      ["skills/bin/harness.mjs", "review", "run", "9"],
+      "sh",
+      [
+        "-c",
+        "mkdir -p .kore/state && exec node skills/bin/harness.mjs review run 9 >> .kore/state/review-at-open-9.log 2>&1",
+      ],
       { cwd: "/repo", detached: true },
     );
   });
+});
 
+describe("pr open starts no review when it should not", () => {
   it("starts none with the flag off", async () => {
     flag(false);
     const f = fixture({});
@@ -83,13 +88,21 @@ describe("pr open starts the principles review for the PR it just opened when re
     expect(warning).toContain("harness review run 9");
   });
 
-  it("returns the reason when the runner throws, never throwing itself", async () => {
+  it("returns the reason, and starts none, when the harness bundle is not built", async () => {
     flag(true);
     const f = fixture({});
-    f.run.mockRejectedValue(new Error("spawn failed"));
+    f.exists.mockResolvedValue(false);
     const warning = await startReviewAtOpen(f.context, URL);
-    expect(warning).toContain("spawn failed");
+    expect(warning).toContain("harness-build");
     expect(warning).toContain("harness review run 9");
+    expect(f.run).not.toHaveBeenCalled();
+  });
+
+  it("rethrows an unexpected error rather than turning it into a warning", async () => {
+    flag(true);
+    const f = fixture({});
+    f.run.mockRejectedValue(new TypeError("bug"));
+    await expect(startReviewAtOpen(f.context, URL)).rejects.toThrow("bug");
   });
 
   it("returns the reason, and starts none, when the overlay is malformed", async () => {
