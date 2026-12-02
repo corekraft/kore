@@ -103,6 +103,7 @@ export class ReviewRun {
   private async review(pr: number, head: string): Promise<string[]> {
     const name = `pr${pr}-reviewer`;
     await this.ports.spawn(name, reviewerBrief(pr, head));
+    await this.ports.record(pr, `started:${short(head)}`);
     const waited = await this.ports.wait(name);
     let text: string;
     try {
