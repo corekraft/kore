@@ -1,4 +1,3 @@
-// oxlint-disable import/max-dependencies -- the report reads every figure's module, and the pane figures add the source split (#1782)
 import type { Kind, LedgerEvent } from "../ledger/index.js";
 import { roleResolver, stageResolver, type Stage } from "./stage-of.js";
 import {

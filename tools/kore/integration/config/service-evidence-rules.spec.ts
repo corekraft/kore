@@ -10,7 +10,7 @@ import { findRoot } from "../../src/config/index.js";
 
 const run = promisify(execFile);
 
-type Json = Record<string, any>; // oxlint-disable-line typescript/no-explicit-any
+type Json = Record<string, any>;
 
 async function repoFile(path: string): Promise<string> {
   return readFile(join(await findRoot(), path), "utf8");
