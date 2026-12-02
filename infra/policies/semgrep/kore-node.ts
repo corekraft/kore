@@ -52,3 +52,20 @@ declare const req: { url: string };
 await readFile(join("/srv", req.url));
 // ok: kore-path-traversal
 await readFile(new URL("./fixture.json", import.meta.url));
+
+export const pattern = (domain: string): RegExp => {
+  // ruleid: kore-dynamic-regexp
+  return new RegExp(domain, "i");
+};
+export function scalarErrors(pattern: string): RegExp {
+  // ruleid: kore-dynamic-regexp
+  return new RegExp(pattern);
+}
+export function readmeProblems(command: string): RegExp {
+  // ruleid: kore-dynamic-regexp
+  return new RegExp(command);
+}
+export async function loadSopsPatterns(source: string): Promise<RegExp> {
+  // ruleid: kore-dynamic-regexp
+  return new RegExp(source);
+}

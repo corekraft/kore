@@ -50,11 +50,11 @@ export class TickCli extends HarnessCli {
   constructor(
     runner: Runner,
     private readonly repo: string,
-    private readonly fs: FileSystem,
+    fs: FileSystem,
     paths: TickCliPaths,
     ends: PaneEnds,
   ) {
-    super(runner, repo, ends);
+    super(runner, repo, fs, ends);
     this.sessions = paths.sessions;
     this.plans = paths.plans;
     this.checkout = paths.checkout;

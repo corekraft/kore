@@ -100,6 +100,7 @@ const PUBLIC_NAMES = [
   "decisionFreeTextReadbackOn",
   "decisionInboxCounterOn",
   "decisionInboxRecheckOn",
+  "decisionLlmSizeReleaseOn",
   "decisionResearchFirstOn",
   "decisionRoute",
   "decisionSupersedesOn",

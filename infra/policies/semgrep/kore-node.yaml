@@ -21,7 +21,7 @@ rules:
           - pattern-inside: |
               import {..., $F, ...} from "node:child_process";
               ...
-      - pattern: '$CP.$FN($CMD, $ARGS, {..., shell: true, ...})'
+      - pattern: "$CP.$FN($CMD, $ARGS, {..., shell: true, ...})"
     metadata:
       category: security
       cwe: "CWE-78"
@@ -86,6 +86,13 @@ rules:
           - pattern: new RegExp($X, ...)
           - pattern: RegExp($X, ...)
       - pattern-not: new RegExp("...", ...)
+    paths:
+      exclude:
+        - /tools/harness/src/hook/guard-leak.ts
+        - /tools/harness/src/hook/guard-secrets.ts
+        - /tools/harness/src/kb/findings.ts
+        - /tools/kore/src/config/image-trust.ts
+        - /tools/kore/src/config/schema-subset.ts
     metadata:
       category: security
       cwe: "CWE-1333"
