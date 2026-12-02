@@ -22,11 +22,11 @@ rules:
           new RegExp(source)
     paths:
       include:
-        - tools/harness/src/hook/guard-leak.ts
-        - tools/harness/src/hook/guard-secrets.ts
-        - tools/harness/src/kb/findings.ts
-        - tools/kore/src/config/image-trust.ts
-        - tools/kore/src/config/schema-subset.ts
+        - /tools/harness/src/hook/guard-leak.ts
+        - /tools/harness/src/hook/guard-secrets.ts
+        - /tools/harness/src/kb/findings.ts
+        - /tools/kore/src/config/image-trust.ts
+        - /tools/kore/src/config/schema-subset.ts
     metadata:
       category: security
       cwe: "CWE-1333"
