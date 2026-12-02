@@ -18,7 +18,11 @@ const PINNED = [
     advisory: "GHSA-c859-jr93-m5j4, GHSA-cf2h-pxjq-68xw, GHSA-hqmv-qgp3-jx75",
   },
   { name: "node-forge", fixed: "1.4.4", advisory: "GHSA-w73w-hhm4-q25p" },
-  { name: "tar", fixed: "8.0.0", advisory: "GHSA-25mm-r35j-6hgm" },
+  {
+    name: "tar",
+    fixed: "8.0.2",
+    advisory: "GHSA-25mm-r35j-6hgm, GHSA-7c32-79xj-j3jp",
+  },
 ];
 const EXACT = /^\d+\.\d+\.\d+$/;
 
