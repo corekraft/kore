@@ -10,6 +10,16 @@ export interface FlagChange {
 
 export type Hints = Record<string, unknown>;
 
+export interface BaseOverlay {
+  environment: string;
+  features: Record<string, unknown> | null;
+}
+
+export interface FlagConstant {
+  name: string;
+  flag: string;
+}
+
 const OVERLAY = /^infra\/environments\/([^/]+)\/environment\.yaml$/;
 const ENTRY = /"?([\w.-]+)"?\s*:\s*(true|false)\b/g;
 const INLINE = /^\s*"?features"?\s*:\s*\{(.*)\}\s*,?\s*$/;
@@ -144,7 +154,69 @@ const named = (f: ChangedFile) =>
 const allQuiet = (f: ChangedFile) =>
   [f.path, f.previousPath].every((p) => NOT_BEHAVIOUR.test(p));
 
-const BUILDERS: Record<Pattern, (files: readonly ChangedFile[]) => Hints> = {
+const TEST_SUPPORT =
+  /(\.fixtures\.[cm]?[jt]sx?$|-fixtures\.[cm]?[jt]sx?$|-support\.[cm]?[jt]sx?$|\.live\.[cm]?[jt]sx?$)/;
+
+const TESTING_DIR = /(^|\/)testing\//;
+
+const testSupport = (f: ChangedFile) =>
+  [f.path, f.previousPath].every(
+    (p) => TEST_SUPPORT.test(p) || TESTING_DIR.test(p),
+  );
+
+const quoted = (name: string) => [`"${name}"`, `'${name}'`, `\`${name}\``];
+
+const IDENTIFIER = /[\w$]+/g;
+
+const identifiersIn = (line: string): string[] => line.match(IDENTIFIER) ?? [];
+
+function existingFlags(
+  files: readonly ChangedFile[],
+  overlays: readonly BaseOverlay[],
+  constants: readonly FlagConstant[],
+): string[] {
+  const edited = files.some((f) =>
+    [f.path, f.previousPath].some((p) => OVERLAY.test(p)),
+  );
+  if (
+    edited ||
+    overlays.length === 0 ||
+    overlays.some((o) => o.features === null)
+  ) {
+    return [];
+  }
+  const values = new Map<string, unknown[]>();
+  for (const { features } of overlays) {
+    for (const [name, value] of Object.entries(features ?? {})) {
+      values.set(name, [...(values.get(name) ?? []), value]);
+    }
+  }
+  const source = files
+    .filter((f) => !allQuiet(f) && !testSupport(f))
+    .flatMap((f) => f.added);
+  const usesFlag = (name: string) => {
+    const names = constants.filter((c) => c.flag === name).map((c) => c.name);
+    return source.some(
+      (line) =>
+        quoted(name).some((q) => line.includes(q)) ||
+        identifiersIn(line).some((id) => names.includes(id)),
+    );
+  };
+  const read = [...values.keys()].filter(usesFlag);
+  return read.length > 0 &&
+    read.every((name) => values.get(name)?.every((v) => v === false))
+    ? read
+    : [];
+}
+
+const BUILDERS: Record<
+  Pattern,
+  (
+    files: readonly ChangedFile[],
+    overlays: readonly BaseOverlay[],
+    constants: readonly FlagConstant[],
+  ) => Hints
+> = {
   "no-behaviour-change": (files) => {
     const toolingPaths = files.filter(isTooling).map(named);
     // A cluster-facing diff gets no image exemption at all, whatever else it touches.
@@ -158,12 +230,15 @@ const BUILDERS: Record<Pattern, (files: readonly ChangedFile[]) => Hints> = {
       noBehaviouralDiff: behaviouralPaths.length === 0,
     };
   },
-  "feature-flagged": (files) => {
+  "feature-flagged": (files, overlays, constants) => {
     const flags = flagChanges(files);
-    return {
-      flags,
-      flagPresentAndOff: flags.length > 0 && flags.every((f) => !f.value),
-    };
+    if (flags.length > 0) {
+      return { flags, flagPresentAndOff: flags.every((f) => !f.value) };
+    }
+    const read = existingFlags(files, overlays, constants);
+    return read.length > 0
+      ? { flags, flagPresentAndOff: true, existingFlags: read }
+      : { flags, flagPresentAndOff: false };
   },
   "dark-launched": (files) => {
     const flags = flagChanges(files);
@@ -194,6 +269,8 @@ const BUILDERS: Record<Pattern, (files: readonly ChangedFile[]) => Hints> = {
 export function hintsFor(
   pattern: Pattern,
   files: readonly ChangedFile[],
+  overlays: readonly BaseOverlay[] = [],
+  constants: readonly FlagConstant[] = [],
 ): Hints {
-  return BUILDERS[pattern](files);
+  return BUILDERS[pattern](files, overlays, constants);
 }
