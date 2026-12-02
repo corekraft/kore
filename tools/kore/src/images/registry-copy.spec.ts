@@ -1,5 +1,9 @@
 import { beforeEach, expect, test, vi } from "vitest";
-import { trustedSigners } from "../config/index.js";
+import {
+  featureEnabled,
+  registryTailnetForwardFlag,
+  trustedSigners,
+} from "../config/index.js";
 import { CommandError, type Runner } from "../runtime/index.js";
 import { loadRegistryCredential } from "./registry-auth.js";
 import { withRegistryClient, type RegistryClient } from "./registry-client.js";
@@ -101,6 +105,7 @@ const client = {
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(trustedSigners).mockReturnValue([signer]);
+  vi.mocked(featureEnabled).mockReturnValue(true);
   vi.mocked(tailnetForwardApplies).mockReturnValue(true);
   vi.mocked(ensureRegistryForward).mockResolvedValue(undefined);
   vi.mocked(loadRegistryCredential).mockResolvedValue(credential);
@@ -233,6 +238,21 @@ test("with the registry tailnet forward not applying, nothing is copied and the 
     copyAndVerifyCandidate(repository, runner, candidate),
   ).rejects.toThrow(/registry-tailnet-forward/);
 
+  expect(run).not.toHaveBeenCalled();
+});
+
+test("with registry-tailnet-forward off in the environment, nothing is copied and the error names the flag", async () => {
+  vi.mocked(featureEnabled).mockReturnValue(false);
+  const { runner, run } = runnerFor();
+
+  await expect(
+    copyAndVerifyCandidate(repository, runner, candidate),
+  ).rejects.toThrow(/registry-tailnet-forward/);
+
+  expect(featureEnabled).toHaveBeenCalledWith(
+    repository.environment,
+    registryTailnetForwardFlag,
+  );
   expect(run).not.toHaveBeenCalled();
 });
 

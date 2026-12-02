@@ -1,4 +1,9 @@
-import { trustedSigners, type Repository } from "../config/index.js";
+import {
+  featureEnabled,
+  registryTailnetForwardFlag,
+  trustedSigners,
+  type Repository,
+} from "../config/index.js";
 import { CommandError, type Runner } from "../runtime/index.js";
 import { loadRegistryCredential } from "./registry-auth.js";
 import { withRegistryClient, type RegistryClient } from "./registry-client.js";
@@ -57,7 +62,10 @@ async function startForward(
   runner: Runner,
 ): Promise<void> {
   const { environment } = repository;
-  if (!tailnetForwardApplies(repository)) {
+  if (
+    !featureEnabled(environment, registryTailnetForwardFlag) ||
+    !tailnetForwardApplies(repository)
+  ) {
     throw new Error(
       `the registry tailnet forward on ${forwardAddress} does not apply to environment ${environment.name}, so nothing was copied: it runs only with registry-tailnet-forward on and a managed environment whose registry is in-cluster, and that flag turns on only after its live outcome is recorded (harness flag activate)`,
     );
