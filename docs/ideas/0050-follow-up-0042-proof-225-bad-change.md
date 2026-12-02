@@ -6,6 +6,17 @@ measurement: metrics.sessionsPerIdea from harness flow report, the 1 day after t
 safety-pattern: no-behaviour-change
 date: 2026-11-20
 parent: 0042
+outcome: inconclusive
 ---
 
 # Idea 0050: Follow up: Proof for 225: a deliberately wrong claim about sessions per idea
+
+## Outcome
+
+- Result: inconclusive
+- Kind: verification
+- Source: owner-waiver
+- Evidence: https://github.com/corekraft/kore/issues/225#issuecomment-7330600290
+- Recorded: 2026-12-01
+
+RETIRED BY THE OWNER, NEVER MEASURED: issue 225, the closed-loop proof this idea served, was closed as not planned because the orchestrator tick it proved is retired for good (#1921; removal in #2668). Written by hand on the owner's instruction, with no follow-up idea.
