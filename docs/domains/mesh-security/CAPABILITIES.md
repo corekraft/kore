@@ -1,7 +1,7 @@
 ---
 status: active
-summary: The capabilities Mesh and network security offers, each with its status written by harness capability status from its evidence, its flag, the products it serves and its items; the data-plane scrape bypass waits on #2509's decision.
-last-verified: 2026-11-29
+summary: The capabilities Mesh and network security offers, each with its status written by harness capability status from its evidence, its flag, the products it serves and its items; the data-plane scrape bypass is decided by ADR 0081's refinement of 2026-12-02 (#2509).
+last-verified: 2026-12-02
 capabilities:
   [
     {
@@ -35,6 +35,16 @@ capabilities:
       items: [208],
       decided-by: [81],
       environments: { local: "idea 0005 outcome, live run 2026-11-15 (#208)" },
+    },
+    {
+      id: gateway-scrape-bypass,
+      title: The agentgateway data-plane scrape bypass,
+      status: decided,
+      flag: agentgateway-data-plane-scrape-bypass,
+      products: [mesh-security, telemetry, signals-alerts],
+      items: [2118],
+      decided-by: [81],
+      environments: {},
     },
   ]
 ---
@@ -113,11 +123,26 @@ listener port, which is PERMISSIVE for the load balancer's plaintext connection.
 - **Environments:** local, from idea 0005's confirmed live run of 2026-11-15
   (#208).
 
-## Not yet a capability
+## gateway-scrape-bypass
 
-- **The data-plane scrape bypass.** With `agentgateway-data-plane-scrape-bypass`
-  on, the agentgateway data-plane pods bypass ztunnel's inbound capture, so
-  Prometheus's plaintext scrape reaches them, and `kore-system`'s STRICT default
-  and default-deny no longer gate their inbound (#2118, PR #2127). It is built,
-  and idea 0096 confirmed it in local. No accepted ADR or closed decision item
-  decides it, so it enters this list once #2509 does.
+With `agentgateway-data-plane-scrape-bypass` on (it requires
+`agentgateway-data-plane-metrics`), the agentgateway data-plane pods carry
+`ambient.istio.io/bypass-inbound-capture: "true"`. ztunnel then stops capturing
+their inbound traffic, so Prometheus's plaintext scrape reaches `/metrics` on
+port 15020, and `kore-system`'s STRICT default, its default-deny and the
+listener-only PERMISSIVE rule no longer gate their inbound. Outbound stays
+captured.
+
+- **Decided by** [ADR 0081](../name-serving/decisions/0081-agentgateway-replaces-istio-ingress.md)'s
+  refinement of 2026-12-02 (accepted), which limits the bypass to the
+  data-plane pods, states that it renders only with both flags on, and records
+  the trade-off and the in-mesh caller check before it turns on outside `local`.
+- **Flag:** `agentgateway-data-plane-scrape-bypass`, declared in
+  `infra/catalog/flags.yaml`. It is off in every committed overlay and requires
+  `agentgateway-data-plane-metrics`.
+- **Products:** Mesh and network security itself; Telemetry, whose Prometheus
+  scrape of the data plane it allows; Signals and alerts, which read the `up`
+  series that scrape produces.
+- **Items:** #2118 (the bypass, built in PR #2127); the decision is #2509.
+- **Environments:** none activated. Idea 0096 confirmed the scrape in local on
+  2026-11-28; that is not a recorded flag activation.

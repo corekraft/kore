@@ -1,4 +1,5 @@
 import type { Command } from "../runtime/index.js";
+export { briefArgs } from "./brief-argv.js";
 export { buildBrief } from "./brief.js";
 export { FOLLOW_UP_PREFIX } from "./follow-up-prefix.js";
 export { parseTimeout } from "./wait.js";
@@ -45,6 +46,7 @@ const spawnCommand: Command = {
     effort: "string",
     name: "string",
     brief: "string",
+    "brief-file": "string",
     "no-wait": "boolean",
     worktree: "boolean",
     branch: "string",
