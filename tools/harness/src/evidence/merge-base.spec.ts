@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { JudgeError } from "../judge/index.js";
-import { FakeRunner, type FakeResponse } from "../testing/index.js";
 import {
   addCheckout,
   checkoutDir,
@@ -10,7 +9,9 @@ import {
 import { installDependencies, touchedPackages } from "./dependencies.js";
 import { mergeBaseOf, runAtMergeBase } from "./merge-base.js";
 import { testFilesOf, verdictOf } from "./proof.js";
+import { FakeRunner, type FakeResponse } from "./write-support.js";
 
+vi.mock("../judge/index.js", () => ({ JudgeError: class extends Error {} }));
 vi.mock("./checkout.js", () => ({
   addCheckout: vi.fn(),
   checkoutDir: vi.fn(),
@@ -83,7 +84,7 @@ describe("mergeBaseOf reads the merge base of the head and the base commit", () 
   });
 
   it("refuses when gh gave no base commit, and runs no git", async () => {
-    const runner = new FakeRunner();
+    const runner = new FakeRunner([]);
     await expect(mergeBaseOf(runner, SITE, HEAD, undefined)).rejects.toThrow(
       /gh returned no base commit for PR #2195/,
     );
