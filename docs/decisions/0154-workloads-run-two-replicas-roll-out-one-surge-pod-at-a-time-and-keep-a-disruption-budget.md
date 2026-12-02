@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 scope: platform
 summary: Every app workload, and the shared gateway proxy, runs at least two replicas, rolls out with maxUnavailable 0 and maxSurge 1, gates traffic on a readiness endpoint of its own, and keeps a PodDisruptionBudget, enforced at admission whatever tool rendered it, so a change never takes an app down.
 date: 2026-11-20
@@ -12,7 +12,7 @@ Source: [`infra/plans/15-next-horizon.md` § Step 3](../../infra/plans/15-next-h
 
 Refines [ADR 0047](../domains/golden-path/decisions/0047-autoscaling-metrics-server-then-keda.md), which promised at least two replicas and a PodDisruptionBudget but whose chart renders neither by default. Builds on [ADR 0142](../domains/host-node/decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md).
 
-Status is `proposed`: it was settled in shape in the grilling of issue #1480 against the owner interview record of #1478 (decisions 3, 8, 11, 14), and the owner then decided the parked questions on #1480 (2026-11-20), recorded below. It stays `proposed` until the owner accepts it.
+Status is `accepted`: it was settled in shape in the grilling of issue #1480 against the owner interview record of #1478 (decisions 3, 8, 11, 14), and the owner then decided the parked questions on #1480 (2026-11-20), recorded below. Accepted by the owner on 2026-12-02.
 
 ## Context
 
