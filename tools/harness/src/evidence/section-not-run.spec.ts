@@ -1,11 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { inlineCode, renderOutput } from "./output.js";
+import { missingCommandOf } from "./proof.js";
 import { renderSection } from "./section.js";
 
 vi.mock("./output.js", () => ({
   inlineCode: vi.fn(),
   mermaid: vi.fn(),
   renderOutput: vi.fn(),
+}));
+
+vi.mock("./proof.js", () => ({
+  missingCommandOf: vi.fn(),
 }));
 
 const HEAD = "0123456789abcdef0123456789abcdef01234567";
@@ -17,6 +22,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(inlineCode).mockImplementation((text) => `<code ${text}>`);
   vi.mocked(renderOutput).mockImplementation((output) => `<output ${output}>`);
+  vi.mocked(missingCommandOf).mockReturnValue("vitest");
 });
 
 describe("renderSection says a named test that could not run at the merge base does not prove the change", () => {
