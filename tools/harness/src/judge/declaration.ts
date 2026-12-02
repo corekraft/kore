@@ -111,3 +111,13 @@ function expandStepOf(
       }
     : { ok: true, expandStep: Number(number) };
 }
+
+const GREEN_IDENTITY_RUN = /^`mise run identity-check [^`\n]+` exits 0\s*$/m;
+
+export function identityCheckGreen(body: string): boolean {
+  const start = body.indexOf("## Evidence");
+  if (start === -1) {
+    return false;
+  }
+  return GREEN_IDENTITY_RUN.test(body.slice(start));
+}

@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { parseDeclaration, PATTERNS } from "./declaration.js";
+import {
+  identityCheckGreen,
+  parseDeclaration,
+  PATTERNS,
+} from "./declaration.js";
 
 const body = (...lines: string[]) => lines.join("\n");
 
@@ -153,5 +157,38 @@ describe("parseDeclaration reads a sender line as nothing", () => {
       idea: "#193",
       expandStep: undefined,
     });
+  });
+});
+
+const evidence = (line: string): string =>
+  `intro\n\n## Evidence\n\nHead: \`abc\`\n\n### Run\n\n${line}\n`;
+
+describe("identityCheckGreen", () => {
+  it("is true when Evidence names a passing identity-check run", () => {
+    expect(
+      identityCheckGreen(
+        evidence("`mise run identity-check main HEAD` exits 0"),
+      ),
+    ).toBe(true);
+  });
+
+  it("is false when the identity-check run failed", () => {
+    expect(
+      identityCheckGreen(
+        evidence("`mise run identity-check main HEAD` exits 1"),
+      ),
+    ).toBe(false);
+  });
+
+  it("is false when Evidence names another command", () => {
+    expect(identityCheckGreen(evidence("`npm test` exits 0"))).toBe(false);
+  });
+
+  it("is false when only the text outside Evidence mentions it", () => {
+    expect(
+      identityCheckGreen(
+        "`mise run identity-check main HEAD` exits 0\n\n## Evidence\n\nnone\n",
+      ),
+    ).toBe(false);
   });
 });

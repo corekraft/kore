@@ -14,7 +14,12 @@ import {
   type ItemVerdict,
   type PrView,
 } from "./checks.js";
-import { parseDeclaration, type Pattern } from "./declaration.js";
+import {
+  identityCheckGreen,
+  parseDeclaration,
+  type Declaration,
+  type Pattern,
+} from "./declaration.js";
 import { parseDiff, type ChangedFile } from "./diff.js";
 import { JudgeError } from "./errors.js";
 import { hintsFor, type Hints } from "./hints.js";
@@ -164,6 +169,43 @@ const claimsOf = (read: {
     files: read.files,
   });
 
+// Only a contract that names its expand step, and whose diff fails its pattern, reads it.
+const readExpandStep = (read: {
+  context: CommandContext;
+  root: string;
+  repo: string;
+  pr: number;
+  view: PrView;
+  reviewers: readonly string[];
+  declaration: Extract<Declaration, { ok: true }>;
+}) =>
+  read.declaration.expandStep === undefined
+    ? undefined
+    : gatherExpandStep({
+        api: (ghArgs) =>
+          gh(read.context, read.root, read.repo, ghArgs, read.pr),
+        pr: read.pr,
+        view: read.view,
+        reviewers: read.reviewers,
+        declared: {
+          idea: read.declaration.idea,
+          expandStep: read.declaration.expandStep,
+        },
+      });
+
+const invalidReport = (
+  pr: number,
+  reviewers: readonly string[],
+  reason: string,
+): Report => ({
+  pr,
+  ok: false,
+  reviewers: [...reviewers],
+  pattern: undefined,
+  idea: undefined,
+  declaration: { ok: false, reason },
+});
+
 /**
  * Reports whether a PR is ready for the judge. The declaration is checked first;
  * an invalid one fails before the diff or any check result is read.
@@ -178,14 +220,7 @@ export async function precheck(
   const view = await readPr(context, root, repo, pr);
   const declaration = parseDeclaration(view.body);
   if (!declaration.ok) {
-    return {
-      pr,
-      ok: false,
-      reviewers: [...reviewers],
-      pattern: undefined,
-      idea: undefined,
-      declaration: { ok: false, reason: declaration.reason },
-    };
+    return invalidReport(pr, reviewers, declaration.reason);
   }
   const diff = await gh(context, root, repo, ["pr", "diff", String(pr)], pr);
   const gathered = await gatherChecks(
@@ -204,24 +239,29 @@ export async function precheck(
     view.headSha,
   );
   const hints = hintsFor(declaration.pattern, files);
-  const unproven = assess(declaration.pattern, hints, files);
+  const verdictFor = (expandProven: boolean) =>
+    assess(
+      declaration.pattern,
+      hints,
+      files,
+      expandProven,
+      identityCheckGreen(view.body),
+    );
+  const unproven = verdictFor(false);
   const hostnames = await claimsOf({ context, api, root, repo, view, files });
-  // Only a contract that names its expand step, and whose diff fails its pattern, reads it.
-  const expandStep = declaration.expandStep;
-  const expand =
-    unproven.patternMatches || expandStep === undefined
-      ? undefined
-      : await gatherExpandStep({
-          api: (ghArgs) => gh(context, root, repo, ghArgs, pr),
-          pr,
-          view,
-          reviewers,
-          declared: { idea: declaration.idea, expandStep },
-        });
+  const expand = unproven.patternMatches
+    ? undefined
+    : await readExpandStep({
+        context,
+        root,
+        repo,
+        pr,
+        view,
+        reviewers,
+        declaration,
+      });
   const verdict =
-    expand === undefined
-      ? unproven
-      : assess(declaration.pattern, hints, files, expand.result === "pass");
+    expand === undefined ? unproven : verdictFor(expand.result === "pass");
   const checks: Checks =
     expand === undefined ? gathered : { ...gathered, expandStep: expand };
   return {
