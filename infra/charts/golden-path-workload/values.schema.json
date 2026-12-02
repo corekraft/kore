@@ -227,7 +227,7 @@
         "names": {
           "description": "The service's names from the one derivation (ADR 0159), read only while service-listener-sets is on: internal is the name every route carries; public is the names the route also carries; claimed is the public names that each get a ListenerSet.",
           "type": "object",
-          "required": ["internal"],
+          "required": ["internal", "public", "claimed"],
           "additionalProperties": false,
           "properties": {
             "internal": { "type": "string", "minLength": 1, "maxLength": 253 },
