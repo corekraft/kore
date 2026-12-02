@@ -2,7 +2,7 @@
 import { createHash } from "node:crypto";
 import type { RecordedOutcome } from "../outcome/index.js";
 import { inlineCode, mermaid, renderOutput } from "./output.js";
-import type { ProofVerdict } from "./proof.js";
+import { missingCommandOf, type ProofVerdict } from "./proof.js";
 
 /** One named command the section records: its exit code and its output. */
 export interface Run {
@@ -29,13 +29,20 @@ export const PROOF_SKIP =
 export const NO_PROOF_SKIP =
   "Skipped: a docs-only change asserts no behaviour, so no test proves it, and full.yml runs kb-check --strict, dispatched once per landing by harness queue merge (ADR 0195).";
 
-const VERDICT_PHRASE: Record<ProofVerdict, string> = {
+const VERDICT_PHRASE: Record<Exclude<ProofVerdict, "not-run">, string> = {
   "no-match": " and matched no test, so it does not prove the change.",
   proves: ", so it proves the change.",
   passes: ", so it does not prove the change.",
   "not-enough":
     " only on a missing import or module, which is not enough to prove the change.",
 };
+
+function lineOf(run: ProofRun, base: string): string {
+  if (run.verdict === "not-run") {
+    return `${inlineCode(run.command)} could not run at the merge base: ${inlineCode(missingCommandOf(run))} (exit ${run.code}). Its assertions never ran, so it does not prove the change.`;
+  }
+  return `${inlineCode(run.command)} exits ${run.code} at the merge base ${inlineCode(base)}${VERDICT_PHRASE[run.verdict]}`;
+}
 
 function renderProof({ base, applied, runs }: Proof): string[] {
   const files =
@@ -44,10 +51,7 @@ function renderProof({ base, applied, runs }: Proof): string[] {
       : `Test files applied at the merge base ${inlineCode(base)}: ${applied.map((file) => inlineCode(file)).join(", ")}.`;
   return [
     files,
-    ...runs.map(
-      (run) =>
-        `${inlineCode(run.command)} exits ${run.code} at the merge base ${inlineCode(base)}${VERDICT_PHRASE[run.verdict]}\n\n${renderOutput(run.output)}`,
-    ),
+    ...runs.map((run) => `${lineOf(run, base)}\n\n${renderOutput(run.output)}`),
   ];
 }
 

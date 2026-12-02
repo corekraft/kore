@@ -7,6 +7,7 @@ import {
   diskChartMaterializer,
   IdentityHelmComparer,
 } from "./identity-helm.ts";
+import { IdentityOtherComparer } from "./identity-other.ts";
 import { IdentityScriptComparer } from "./identity-script.ts";
 
 function main(args) {
@@ -23,6 +24,7 @@ function main(args) {
     );
   }
   const report = new IdentityCheck(runIdentityCommand, [
+    new IdentityOtherComparer(runIdentityCommand),
     new IdentityConfigComparer(runIdentityCommand),
     new IdentityHelmComparer(runIdentityCommand, diskChartMaterializer),
     new IdentityScriptComparer(
