@@ -110,7 +110,8 @@ beforeEach(() => {
 const DISPATCH: QueueStep = {
   pr: 3,
   action: "dispatch-full",
-  reason: "judge precheck is ready except coverage",
+  reason:
+    "CI, scan, principles review and kore/evidence pass and coverage is missing: dispatch full.yml's full job for the head",
 };
 
 describe("queue merge, full dispatch step (#2940)", () => {
@@ -122,7 +123,7 @@ describe("queue merge, full dispatch step (#2940)", () => {
     const { context, out } = setup({ "dry-run": true });
     expect(await queueMerge.run(context)).toBe(0);
     expect(out()).toContain(
-      "#3 dispatch-full: judge precheck is ready except coverage",
+      "#3 dispatch-full: CI, scan, principles review and kore/evidence pass and coverage is missing: dispatch full.yml's full job for the head",
     );
     expect(dispatchFull).not.toHaveBeenCalled();
     expect(runMergeQueue).not.toHaveBeenCalled();

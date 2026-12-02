@@ -12,7 +12,8 @@ import {
 const DISPATCH: QueueStep = {
   pr: 3,
   action: "dispatch-full",
-  reason: "judge precheck is ready except coverage",
+  reason:
+    "CI, scan, principles review and kore/evidence pass and coverage is missing: dispatch full.yml's full job for the head",
 };
 const LAND: QueueStep = {
   pr: 4,

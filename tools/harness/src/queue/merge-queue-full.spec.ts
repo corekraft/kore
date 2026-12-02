@@ -8,7 +8,7 @@ vi.mock("./lanes-ready.js", () => ({ readyOrder: vi.fn() }));
 
 const HEAD = "a".repeat(40);
 const DISPATCH =
-  "judge precheck is ready except coverage: dispatch full.yml's full job for the head";
+  "CI, scan, principles review and kore/evidence pass and coverage is missing: dispatch full.yml's full job for the head";
 const IN_FLIGHT = "full run already in flight for the head: no second dispatch";
 const NOT_APPROVED = "not approved";
 

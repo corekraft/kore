@@ -69,9 +69,9 @@ beforeEach(() => {
   vi.mocked(bdPriorities).mockResolvedValue(new Map());
   vi.mocked(itemsOf).mockReturnValue(ITEMS);
   // The judge's reads for an unapproved pull request: every check passing but coverage, and no run.
-  vi.mocked(readPr).mockResolvedValue({} as never);
+  vi.mocked(readPr).mockResolvedValue(viewWith());
   vi.mocked(reviewersOf).mockResolvedValue(["junners"]);
-  vi.mocked(gatherChecks).mockResolvedValue(checksWith() as never);
+  vi.mocked(gatherChecks).mockResolvedValue(checksWith());
   vi.mocked(gh).mockResolvedValue(statusAt("success"));
 });
 
@@ -169,11 +169,29 @@ describe("readMergeQueue: evidence and priorities", () => {
   });
 });
 
+/** The judge's gathered checks, typed as the judge returns them. */
+type Checks = Awaited<ReturnType<typeof gatherChecks>>;
+type CheckResult = Checks["ci"]["result"];
+/** The judge's read of a pull request, typed as the judge returns it. */
+type PrView = Awaited<ReturnType<typeof readPr>>;
+
+/** The judge's read of an open pull request at its head: no comments, checks or rollup to read. */
+const viewWith = (): PrView => ({
+  baseSha: OLD,
+  body: "",
+  comments: [],
+  headCommittedAt: undefined,
+  headSha: HEAD,
+  rollup: [],
+});
+
 /** The judge's checks for a head: all passing and coverage missing, unless a test overrides one. */
-const checksWith = (overrides: Record<string, string> = {}) => ({
-  ci: { result: overrides["ci"] ?? "pass" },
+const checksWith = (
+  overrides: { ci?: CheckResult; coverage?: CheckResult } = {},
+): Checks => ({
+  ci: { result: overrides.ci ?? "pass" },
   scan: { result: "pass" },
-  coverage: { result: overrides["coverage"] ?? "missing" },
+  coverage: { result: overrides.coverage ?? "missing" },
   principlesReview: { result: "pass" },
 });
 
@@ -206,17 +224,13 @@ describe("readMergeQueue: the full dispatch facts of an unapproved pull request"
 
   it("is not ready except coverage when CI fails, even with the rest passing", async () => {
     rowsBy();
-    vi.mocked(gatherChecks).mockResolvedValue(
-      checksWith({ ci: "fail" }) as never,
-    );
+    vi.mocked(gatherChecks).mockResolvedValue(checksWith({ ci: "fail" }));
     expect(await factsOf()).toMatchObject({ readyExceptCoverage: false });
   });
 
   it("is not ready except coverage when the full suites already pass on the head", async () => {
     rowsBy();
-    vi.mocked(gatherChecks).mockResolvedValue(
-      checksWith({ coverage: "pass" }) as never,
-    );
+    vi.mocked(gatherChecks).mockResolvedValue(checksWith({ coverage: "pass" }));
     expect(await factsOf()).toMatchObject({ readyExceptCoverage: false });
   });
 
