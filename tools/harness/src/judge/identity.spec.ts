@@ -18,18 +18,20 @@ beforeEach(() => {
 
 describe("readIdentity", () => {
   it("runs the identity check between the two commits in the repository root", async () => {
-    const runner = runnerOf('{"checked":2,"failures":[]}');
+    const runner = runnerOf(
+      '{"files":[{"path":"a.ts","result":"identical"},{"path":"b.ts","result":"identical"}]}',
+    );
     await readIdentity(runner, "/repo", RANGE, FILES);
     expect(run).toHaveBeenCalledExactlyOnceWith(
       "mise",
-      ["run", "identity-check", "b", "h"],
+      ["run", "identity-check", "--", "--json", "b", "h", "a.ts", "b.ts"],
       { cwd: "/repo" },
     );
   });
 
-  it("proves every changed path the check did not fail", async () => {
+  it("proves only the paths the check found identical, not different or unsupported", async () => {
     const runner = runnerOf(
-      '{"checked":2,"failures":[{"path":"b.ts","reason":"differs"}]}',
+      '{"files":[{"path":"a.ts","result":"identical"},{"path":"b.ts","result":"different"}]}',
     );
     expect([...(await readIdentity(runner, "/repo", RANGE, FILES))]).toEqual([
       "a.ts",
@@ -48,7 +50,9 @@ describe("readIdentity", () => {
       file("new.ts", [], "old.ts"),
     ];
     const proven = await readIdentity(
-      runnerOf('{"checked":2,"failures":[]}'),
+      runnerOf(
+        '{"files":[{"path":"a.ts","result":"identical"},{"path":"b.ts","result":"identical"}]}',
+      ),
       "/repo",
       RANGE,
       files,
@@ -58,7 +62,7 @@ describe("readIdentity", () => {
 
   it("does not run the check for another pattern", async () => {
     const proven = await readIdentity(
-      runnerOf('{"failures":[]}'),
+      runnerOf('{"files":[{"path":"a.ts","result":"identical"}]}'),
       "/repo",
       { ...RANGE, pattern: "feature-flagged" },
       FILES,

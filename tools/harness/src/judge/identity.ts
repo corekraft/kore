@@ -6,19 +6,22 @@ export type ProvenPaths = ReadonlySet<string>;
 
 export const NONE_PROVEN: ProvenPaths = new Set();
 
-function failedPaths(stdout: string): Set<string> | undefined {
+function identicalPaths(stdout: string): Set<string> {
   try {
-    const result = JSON.parse(stdout) as { failures?: unknown };
-    if (!Array.isArray(result.failures)) {
-      return undefined;
+    const result: unknown = JSON.parse(stdout);
+    const files = (result as { files?: unknown }).files;
+    if (!Array.isArray(files)) {
+      return new Set();
     }
     return new Set(
-      result.failures.flatMap((failure: { path?: unknown }) =>
-        typeof failure.path === "string" ? [failure.path] : [],
+      files.flatMap((entry: { path?: unknown; result?: unknown }) =>
+        entry.result === "identical" && typeof entry.path === "string"
+          ? [entry.path]
+          : [],
       ),
     );
   } catch {
-    return undefined;
+    return new Set();
   }
 }
 
@@ -28,22 +31,25 @@ export async function readIdentity(
   range: { base: string; head: string; pattern: Pattern },
   files: readonly ChangedFile[],
 ): Promise<ProvenPaths> {
-  if (range.pattern !== "no-behaviour-change") {
+  const candidates = files
+    .filter((f) => !f.deleted && f.path === f.previousPath)
+    .map((f) => f.path);
+  if (range.pattern !== "no-behaviour-change" || candidates.length === 0) {
     return NONE_PROVEN;
   }
   const done = await runner.run(
     "mise",
-    ["run", "identity-check", range.base, range.head],
+    [
+      "run",
+      "identity-check",
+      "--",
+      "--json",
+      range.base,
+      range.head,
+      ...candidates,
+    ],
     { cwd: root },
   );
-  const failed = failedPaths(done.stdout);
-  if (failed === undefined) {
-    return NONE_PROVEN;
-  }
-  return new Set(
-    files
-      .filter((f) => !f.deleted && f.path === f.previousPath)
-      .map((f) => f.path)
-      .filter((path) => !failed.has(path)),
-  );
+  const identical = identicalPaths(done.stdout);
+  return new Set(candidates.filter((path) => identical.has(path)));
 }
