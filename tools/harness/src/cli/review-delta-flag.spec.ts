@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FlagError } from "../flag/index.js";
 import type { CommandContext } from "../runtime/index.js";
 import { localFlagOn } from "./pr-open-review.js";
+import { fixture } from "./pr-open-support.js";
 import { reviewDeltaOn } from "./review-delta-flag.js";
 
 vi.mock("./pr-open-review.js", () => ({
@@ -10,12 +11,11 @@ vi.mock("./pr-open-review.js", () => ({
     vi.fn<(context: CommandContext, flag: string) => Promise<boolean>>(),
 }));
 
-let stderr: ReturnType<typeof vi.fn<(text: string) => void>>;
+let stderr: ReturnType<typeof fixture>["stderr"];
 let context: CommandContext;
 
 beforeEach(() => {
-  stderr = vi.fn<(text: string) => void>();
-  context = { deps: { stderr } } as unknown as CommandContext;
+  ({ context, stderr } = fixture({}));
 });
 
 describe("reviewDeltaOn reads the review-delta flag", () => {
