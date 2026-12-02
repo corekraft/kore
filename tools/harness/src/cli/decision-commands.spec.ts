@@ -17,17 +17,18 @@ import { contextWith, fakeLedger } from "./command-support.js";
 import { decisionCommands } from "./decision-commands.js";
 import { openLedger } from "./ledger-commands.js";
 
-vi.mock("../decision/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../decision/index.js")>()),
+vi.mock("../decision/index.js", () => ({
+  DecisionError: class extends Error {},
   decisionFlagOn: vi.fn(),
   makeDecision: vi.fn(),
 }));
-vi.mock("../idea/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../idea/index.js")>()),
+vi.mock("../idea/index.js", () => ({
+  IdeaError: class extends Error {},
   IdeaRepository: vi.fn(),
   issueTarget: vi.fn(),
   numberedIssue: vi.fn(),
 }));
+vi.mock("../flag/index.js", () => ({ FlagError: class extends Error {} }));
 vi.mock("./ledger-commands.js");
 
 const ROOT = "/repo";

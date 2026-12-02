@@ -1,0 +1,10 @@
+id: bash-comment
+language: Bash
+severity: error
+message: Code carries no comments; only a shebang may start a script.
+rule:
+  kind: comment
+  not:
+    all:
+      - regex: ^#!
+      - nthChild: 1
