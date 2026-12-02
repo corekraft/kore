@@ -1,5 +1,5 @@
 import type { ChangedFile } from "./diff.js";
-import { MANIFEST } from "./tooling.js";
+import { MANIFEST, VERSIONS } from "./tooling.js";
 
 /** Runs one `gh api` call with these arguments and returns its stdout. */
 export type Api = (args: readonly string[]) => Promise<string>;
@@ -17,6 +17,7 @@ export async function manifestSides(
   repo: string,
   baseSha: string,
   headSha: string,
+  path: string = MANIFEST,
 ): Promise<ManifestSides> {
   const mergeBase = (
     await api([
@@ -28,11 +29,11 @@ export async function manifestSides(
   ).trim();
   const before = await api([
     ...RAW,
-    `repos/${repo}/contents/${MANIFEST}?ref=${mergeBase}`,
+    `repos/${repo}/contents/${path}?ref=${mergeBase}`,
   ]);
   const after = await api([
     ...RAW,
-    `repos/${repo}/contents/${MANIFEST}?ref=${headSha}`,
+    `repos/${repo}/contents/${path}?ref=${headSha}`,
   ]);
   return { before, after };
 }
@@ -52,12 +53,19 @@ export async function withManifestSides(
   headSha: string,
 ): Promise<ChangedFile[]> {
   const touched = (f: ChangedFile) => f.path === MANIFEST && !f.deleted;
+  const versions = (f: ChangedFile) => f.path === VERSIONS && !f.deleted;
   const overlay = (f: ChangedFile) => OVERLAY.test(f.path) && !f.deleted;
   const sides = files.some(touched)
     ? await manifestSides(api, repo, baseSha, headSha)
     : undefined;
+  const versionsSides = files.some(versions)
+    ? await manifestSides(api, repo, baseSha, headSha, VERSIONS)
+    : undefined;
   return Promise.all(
     files.map(async (f) => {
+      if (versions(f) && versionsSides !== undefined) {
+        return { ...f, sides: versionsSides };
+      }
       if (touched(f) && sides !== undefined) {
         return { ...f, sides };
       }
