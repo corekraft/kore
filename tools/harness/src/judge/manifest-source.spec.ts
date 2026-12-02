@@ -161,3 +161,25 @@ describe("withManifestSides, for an environment overlay", () => {
     expect(api).not.toHaveBeenCalled();
   });
 });
+
+describe("withManifestSides, for the versions catalog", () => {
+  const VERSIONS = "infra/catalog/versions.yaml";
+
+  it("attaches both sides of the versions catalog", async () => {
+    const api = fakeApi({
+      [MERGE_BASE]: '{"tools":{"a":"1"}}',
+      [HEAD]: '{"tools":{"a":"1","b":"2"}}',
+    });
+    const [file] = await withManifestSides(
+      [changed(VERSIONS)],
+      api,
+      REPO,
+      BASE,
+      HEAD,
+    );
+    expect(file?.sides).toEqual({
+      before: '{"tools":{"a":"1"}}',
+      after: '{"tools":{"a":"1","b":"2"}}',
+    });
+  });
+});
