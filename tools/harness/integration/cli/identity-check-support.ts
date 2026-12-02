@@ -17,7 +17,9 @@ export function compare(
   after: Files,
   paths: string[] = [],
 ) {
-  const cwd = mkdtempSync(join(process.cwd(), ".identity-check-test-"));
+  const scratch = join(process.cwd(), ".kore");
+  mkdirSync(scratch, { recursive: true });
+  const cwd = mkdtempSync(join(scratch, "identity-check-test-"));
   t.onTestFinished(() => rmSync(cwd, { recursive: true, force: true }));
   const git = (...args: string[]) =>
     execFileSync("git", args, {
@@ -58,7 +60,7 @@ export function compare(
     [script, base, head, "--json", "--", ...paths],
     {
       cwd,
-      env: cleanGitEnv(),
+      env: { ...cleanGitEnv(), TMPDIR: cwd },
       encoding: "utf8",
     },
   );
