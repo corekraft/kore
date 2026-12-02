@@ -7,6 +7,8 @@ const REPO = "corekraft/kore";
 const RAW = ["api", "-H", "Accept: application/vnd.github.raw"];
 const SHA = "head2222";
 const BASE = "base1111";
+const CLEAN_ENV = { PATH: "/bin" };
+const OPTIONS = { cwd: ROOT, env: CLEAN_ENV };
 
 const ok = (stdout: string): RunResult => ({ code: 0, stdout, stderr: "" });
 
@@ -22,7 +24,17 @@ function setup(answers: Record<string, RunResult> = {}) {
   );
   const fallback = vi.fn<(args: readonly string[]) => Promise<string>>();
   fallback.mockResolvedValue("from gh");
-  return { run, fallback, api: localApi({ run }, ROOT, REPO, fallback) };
+  return {
+    run,
+    fallback,
+    api: localApi(
+      { run },
+      ROOT,
+      REPO,
+      { PATH: "/bin", GIT_DIR: "/real/.git", UNSET: undefined },
+      fallback,
+    ),
+  };
 }
 
 describe("localApi reads a file at a commit from local git, not gh", () => {
@@ -37,7 +49,7 @@ describe("localApi reads a file at a commit from local git, not gh", () => {
     expect(run).toHaveBeenCalledExactlyOnceWith(
       "git",
       ["show", "head2222:src/a.ts"],
-      { cwd: ROOT },
+      OPTIONS,
     );
     expect(fallback).not.toHaveBeenCalled();
   });
@@ -97,6 +109,49 @@ describe("localApi answers a compare from local git", () => {
     await expect(
       api(["api", `repos/${REPO}/compare/${BASE}...${SHA}`]),
     ).rejects.toThrow("git finds no merge base of base1111 and head2222");
+  });
+});
+
+describe("localApi refuses a compare it cannot count", () => {
+  it("fails naming git and the fix when git rev-list fails, never reporting the head as not behind", async () => {
+    const { api } = setup({
+      "git merge-base base1111 head2222": ok("mb3333\n"),
+      "git rev-list --count head2222..base1111": {
+        code: 128,
+        stdout: "",
+        stderr: "fatal: bad revision\n",
+      },
+    });
+
+    await expect(
+      api(["api", `repos/${REPO}/compare/${BASE}...${SHA}`]),
+    ).rejects.toThrow(
+      "git could not count how far head2222 is behind base1111, so the PR cannot be read locally: fatal: bad revision. Fetch the history of the PR's base branch.",
+    );
+  });
+});
+
+describe("localApi runs git under a clean environment", () => {
+  it("passes the caller's environment without any GIT_* variable or unset entry to every git call", async () => {
+    const { api, run } = setup({
+      "git merge-base base1111 head2222": ok("mb3333\n"),
+      "git rev-list --count head2222..base1111": ok("0\n"),
+    });
+
+    await api(["api", `repos/${REPO}/compare/${BASE}...${SHA}`]);
+
+    expect(run).toHaveBeenNthCalledWith(
+      1,
+      "git",
+      ["merge-base", BASE, SHA],
+      OPTIONS,
+    );
+    expect(run).toHaveBeenNthCalledWith(
+      2,
+      "git",
+      ["rev-list", "--count", `${SHA}..${BASE}`],
+      OPTIONS,
+    );
   });
 });
 

@@ -83,5 +83,7 @@ export function apiFor(
   local: boolean,
 ): Api {
   const viaGh: Api = (args) => run(context, root, args, pr);
-  return local ? localApi(context.deps.runner, root, repo, viaGh) : viaGh;
+  return local
+    ? localApi(context.deps.runner, root, repo, context.deps.env, viaGh)
+    : viaGh;
 }

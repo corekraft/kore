@@ -141,9 +141,10 @@ describe("apiFor chooses where a PR's file reads go", () => {
       runner,
       ROOT,
       REPO,
+      context().deps.env,
       expect.any(Function),
     );
-    const fallback = vi.mocked(localApi).mock.calls[0]?.[3];
+    const fallback = vi.mocked(localApi).mock.calls[0]?.[4];
     expect(await fallback?.(["pr", "view", "42"])).toBe("out");
     expect(runner.run).toHaveBeenCalledExactlyOnceWith(
       "gh",
