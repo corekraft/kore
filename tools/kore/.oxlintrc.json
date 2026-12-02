@@ -221,6 +221,29 @@
       "rules": {
         "no-restricted-imports": "off"
       }
+    },
+    {
+      "files": [
+        "integration/config/openbao-flag.spec.ts",
+        "integration/config/service-evidence-rules.spec.ts",
+        "integration/config/vps-disk-alert-rules.spec.ts",
+        "integration/config/vps-observability-values.spec.ts",
+        "src/platform/platform.telemetry-proofs.spec.ts",
+        "src/platform/platform.telemetry-signals.spec.ts",
+        "src/platform/platform.telemetry.spec.ts"
+      ],
+      "rules": {
+        "typescript/no-explicit-any": "off"
+      }
+    },
+    {
+      "files": [
+        "src/config/overlay-errors.ts",
+        "src/platform/bootstrap-component.ts"
+      ],
+      "rules": {
+        "import/max-dependencies": "off"
+      }
     }
   ]
 }

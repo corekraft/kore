@@ -1,4 +1,3 @@
-// oxlint-disable import/max-dependencies -- the rules index wires every graph-check rule, one module per rule
 /**
  * The graph-check rules index (ADR 0192): runs every rule over the work graph and lists the
  * findings sorted by rule, then issue, then message, so the same graph always reads the same way.

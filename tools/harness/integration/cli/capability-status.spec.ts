@@ -6,7 +6,6 @@ import { findProof } from "../../src/flag/index.js";
 import type { CliDeps, Runner, RunResult } from "../../src/runtime/index.js";
 import { run } from "../../src/cli/index.js";
 import { MemoryFileSystem } from "../../src/testing/index.js";
-// oxlint-disable-next-line no-restricted-imports -- the cli barrel exports only run, and this spec mocks the ledger opener the status command calls (#2281)
 import { openLedger } from "../../src/cli/ledger-commands.js";
 
 vi.mock("../../src/flag/index.js", async (importOriginal) => ({
