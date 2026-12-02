@@ -58,7 +58,14 @@ export interface Made {
 /** A category name: lowercase letters, digits and "-", starting with a letter, at most 64 characters. */
 export const CATEGORY_NAME = /^[a-z][a-z0-9-]{0,63}$/;
 
-function checked(input: DecisionInput): void {
+/**
+ * Refuses a target that is not exactly one of an idea (its number or slug) and a plain ticket (its issue
+ * number). `decision make` and `decision ask` take the same two flags, so both check them here.
+ */
+export function checkTarget(input: {
+  readonly idea?: string;
+  readonly issue?: string;
+}): void {
   const idea = (input.idea ?? "").trim();
   const issue = (input.issue ?? "").trim();
   if ((idea === "") === (issue === "")) {
@@ -71,6 +78,10 @@ function checked(input: DecisionInput): void {
       `--issue "${issue}" is not an issue number: give the number alone, such as 1435.`,
     );
   }
+}
+
+function checked(input: DecisionInput): void {
+  checkTarget(input);
   if (!CATEGORY_NAME.test(input.category)) {
     throw new DecisionError(
       `--category "${input.category}" is not a category name: use lowercase letters, digits and "-", starting with a letter, such as "naming".`,
@@ -86,15 +97,15 @@ function checked(input: DecisionInput): void {
 }
 
 /**
- * How a caller puts a reserved question to the owner. `decision ask` takes only --idea, so a
- * plain ticket's caller is pointed at its issue instead.
+ * How a caller puts a reserved question to the owner: `decision ask` takes --idea for an idea and
+ * --issue for a plain ticket, so the refusal names the flag that fits the input it was given.
  */
 function ownerRoute(input: DecisionInput): string {
   const idea = (input.idea ?? "").trim();
   if (idea !== "") {
     return "put the question to the owner with `harness decision ask --idea <idea>`";
   }
-  return `ask the owner on issue #${(input.issue ?? "").trim()}`;
+  return `put the question to the owner with \`harness decision ask --issue ${(input.issue ?? "").trim()}\``;
 }
 
 /** Refuses a question the reserved list covers, and a category that is itself a reserved one. */

@@ -6,7 +6,7 @@ import { vi } from "vitest";
 import type { IssueRead, Quote } from "./ask-outside.js";
 import type { TriedQuote } from "./ask-research.js";
 import type { AskPorts } from "./ask.js";
-import type { DecisionTarget } from "./decision.js";
+import type { DecisionTarget, IssueTarget } from "./decision.js";
 
 export const ENV = { KORE_ROLE: "writer", KORE_AGENT: "writer-x" };
 export const INPUT = {
@@ -18,6 +18,11 @@ export const INPUT = {
 export const TARGET: DecisionTarget = {
   idea: "0008",
   number: "878",
+  repo: "corekraft/kore",
+};
+/** A plain ticket's issue: no idea record, so the question names its issue number only. */
+export const ISSUE_TARGET: IssueTarget = {
+  number: "2054",
   repo: "corekraft/kore",
 };
 export const COMMENT = "https://github.com/corekraft/kore/issues/878#c2";
@@ -57,6 +62,7 @@ export function ports(overrides: Partial<AskPorts> = {}): AskPorts {
     env: ENV,
     flagOn: vi.fn(() => Promise.resolve(true)),
     target: vi.fn(() => Promise.resolve(TARGET)),
+    issue: vi.fn(() => Promise.resolve(ISSUE_TARGET)),
     researchFirstOn: vi.fn(() => Promise.resolve(false)),
     outsideProductOn: vi.fn(() => Promise.resolve(false)),
     read: vi.fn(() => Promise.resolve(BRIEF)),
