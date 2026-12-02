@@ -139,8 +139,8 @@ _Avoid_: Backup key, escrow key
 **Scratch clone**:
 A copy of a live database, dumped from the primary straight into a scratch
 database and never stored, so nothing in the cluster decrypts a **Backup**.
-Database change safety's shadow run may use it (#1657); whether it does, or
-restores the latest backup instead, is open under #2505.
+Database change safety's shadow run uses it (#1657), as ADR 0171's refinement
+of 2026-12-02 (#2505) decides; it does not restore the latest backup.
 _Avoid_: Shadow restore, backup restore
 
 **Final backup**:

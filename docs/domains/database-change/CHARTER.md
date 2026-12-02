@@ -221,7 +221,7 @@ Database change safety asks:
   hook before the migration hook. It blocks #1586.
 - **Secrets:** the short-lived DDL credential (#1605).
 
-#2505, the decision this domain's capabilities wait on, is filed with them.
+#2505, which accepted ADR 0171 on 2026-12-02, is filed with them.
 This corrects the context map, which names only Data protection (#1579), Data
 services and Secrets (#1605). Data services is a neighbour, not a request: the
 role split it renders is built. Requests filed against this domain come from

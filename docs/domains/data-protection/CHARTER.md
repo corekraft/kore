@@ -1,6 +1,6 @@
 ---
 status: active
-summary: Data protection and recovery keeps retained data recoverable. It exports and restores retained databases encrypted, finds retained data so nothing destroys it unseen, declares a recovery objective for every stateful component, reports a backup older than its objective, and defines when a backup is restorable; the vps backup capabilities wait on #2568's decision on ADR 0155.
+summary: Data protection and recovery keeps retained data recoverable. It exports and restores retained databases encrypted, finds retained data so nothing destroys it unseen, declares a recovery objective for every stateful component, reports a backup older than its objective, and defines when a backup is restorable; the vps backup capabilities are decided by accepted ADR 0155 (#2568, 2026-12-02).
 last-verified: 2026-11-29
 owns:
   [
