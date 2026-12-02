@@ -1,3 +1,4 @@
+{{- if not (index (.Values.features | default dict) "service-listener-sets") }}
 {{- with .Values.ingress }}
 {{- $ingress := . }}
 {{- $sharedRoute := false }}
@@ -21,5 +22,6 @@ spec:
   issuerRef:
     kind: ClusterIssuer
     name: {{ .issuer | default "kore-local-ca" }}
+{{- end }}
 {{- end }}
 {{- end }}
