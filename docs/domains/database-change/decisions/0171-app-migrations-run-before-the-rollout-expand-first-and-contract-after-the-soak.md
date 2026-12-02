@@ -1,8 +1,8 @@
 ---
-status: proposed
+status: accepted
 summary: An application's migrations run as an Argo CD PreSync hook Job from the new image with a DDL-only credential, after a shadow run on a copy of the data; a normal release carries only expand migrations, checked by a fail-closed DDL allowlist and an N-1 test, and a contract ships alone after a per-rollout soak window and against a restorable backup, with a recorded break-glass bypass of the shadow run.
 date: 2026-11-20
-last-verified: 2026-11-25
+last-verified: 2026-12-02
 ---
 
 # ADR 0171: App migrations run before the rollout, expand first and contract after the soak
@@ -10,6 +10,12 @@ last-verified: 2026-11-25
 Source: [#1485](https://github.com/corekraft/kore/issues/1485), decisions 3, 4, 7 and 8 of the owner interview record [#1478](https://github.com/corekraft/kore/issues/1478), its migrations gap, and the owner's answers on #1485 (2026-11-20)
 
 Refines: [ADR 0024](../../data-services/decisions/0024-reference-app-database-access.md) (the migration hook and the shared credential), [ADR 0107](../../factory/decisions/0107-the-judge-precheck-accepts-a-contract-once-its-expand-step-is-proven.md) (a contract names its expand step)
+
+## Status
+
+Accepted on 2026-12-02 by the owner on issue #2505 (answered 2026-11-30: approve), with the dated refinement below. Proposed 2026-11-20.
+
+Refined 2026-12-02 (#2505): the shadow run runs the release's migrations on a copy of the data cloned from the live primary (ADR 0155, the scratch clone of #1657), not on a restored backup, so no hook in the cluster decrypts a backup. An application without a backup still has no contract release: the restorable-backup precondition is unchanged.
 
 ## Context
 
@@ -46,11 +52,11 @@ soak (record 7).
   release's test suite against it. A failed hook leaves the old pods serving only
   when the expand is backward compatible, which this test checks.
 - **A shadow migration runs first, for schema and data migrations alike.** An
-  earlier PreSync hook restores the latest backup into a shadow database, runs
+  earlier PreSync hook clones the live primary into a shadow database, a scratch copy that is never stored (refined 2026-12-02, see Status), runs
   the release's migrations against it, and checks that they succeed and that the
   previous and the new release's suites still pass against the result. The real
   migration hook runs only when the shadow run passed. The shadow run needs the
-  restore of concept 3 (#1481) and room on the single node (concept 2, #1480); an
+  clone of concept 3 (#1481, #1657) and room on the single node (concept 2, #1480); an
   application without a backup has no shadow run and so cannot ship a contract.
 - **Break-glass bypasses the shadow run, recorded and owner-visible.** An emergency
   primitive lets a release skip the shadow run. Every use is recorded with who,
@@ -121,8 +127,8 @@ wording, because the operator cannot do it.
   Helm, and a failed expand never takes a running pod down.
 - The reference chart's hook and the platform chart's hook are two copies until the
   reference moves onto the platform chart.
-- The shadow run and the contract's backup precondition depend on the backup and
-  restore mechanics of concept 3 (#1481); this ADR fixes only the preconditions.
+- The shadow run and the contract's backup precondition depend on concept 3 (#1481):
+  the clone for the shadow run and the backup for the contract precondition; this ADR fixes only the preconditions.
 - A shadow restore of a large database competes with the agents VM and the cluster
   for one node; a size ceiling per application is a parameter to set in the
   capacity work (concept 2).
