@@ -1,18 +1,18 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Runner } from "../runtime/index.js";
 import type { Terminals } from "../terminal/index.js";
-import type { SessionRegistry } from "../session/index.js";
+import { briefFlags, type SessionRegistry } from "../session/index.js";
 import { HarnessCli, type PaneEnds } from "./harness-cli.js";
 
-// A brief over the inline limit reaches session spawn as a file named by --brief-file, never as one argv element over
-// the kernel's limit (#3037). The file is written under the checkout's .kore/brief, where the spawn reads it.
+// HarnessCli hands a brief to session spawn through briefFlags, the session domain's helper that names an oversized
+// brief's file with --brief-file (#3037). briefFlags is another unit, so it is stood in here; brief-argv.spec.ts
+// asserts the file write and the byte limit. These specs assert that the flags it returns reach the spawn's argv.
 
-vi.mock("../session/index.js", async () => ({
-  briefFlags: (
-    await vi.importActual<typeof import("../session/index.js")>(
-      "../session/index.js",
-    )
-  ).briefFlags,
+vi.mock("../session/index.js", () => ({
+  briefFlags: vi.fn(
+    (_fs: unknown, _root: string, _name: string, brief: string) =>
+      Promise.resolve(["--brief", brief]),
+  ),
   endOnHc: vi.fn(),
 }));
 
@@ -21,7 +21,6 @@ const FILE = "/repo/.kore/brief/j-judge.task.md";
 
 function setup() {
   const calls: { command: string; args: string[]; cwd?: string }[] = [];
-  const writes: { path: string; text: string }[] = [];
   const runner: Runner = {
     run: (command, args, options) => {
       calls.push({
@@ -33,10 +32,7 @@ function setup() {
     },
   };
   const fs = {
-    writeFile: (path: string, text: string) => {
-      writes.push({ path, text });
-      return Promise.resolve();
-    },
+    writeFile: vi.fn<(path: string, text: string) => Promise<void>>(),
   };
   const ends: PaneEnds = {
     registry: {} as SessionRegistry,
@@ -44,16 +40,22 @@ function setup() {
     stderr: vi.fn<(text: string) => void>(),
     clock: { now: () => new Date(0), sleep: () => Promise.resolve() },
   };
-  return { cli: new HarnessCli(runner, "/repo", ends, fs), calls, writes };
+  return { cli: new HarnessCli(runner, "/repo", ends, fs), calls, fs };
 }
 
-describe("HarnessCli.spawn hands an oversized brief to session spawn as --brief-file (#3037)", () => {
-  it("writes the brief and spawns with --brief-file naming the file, never --brief", async () => {
-    const { cli, calls, writes } = setup();
+describe("HarnessCli.spawn passes its brief through briefFlags and spawns with the flags it returns (#3037)", () => {
+  it("asks briefFlags for the brief under the checkout and spawns with the --brief-file it returns", async () => {
+    const { cli, calls, fs } = setup();
+    vi.mocked(briefFlags).mockResolvedValueOnce(["--brief-file", FILE]);
 
     await cli.spawn({ role: "judge", name: "j-judge", brief: BIG, issue: 1 });
 
-    expect(writes).toEqual([{ path: FILE, text: BIG }]);
+    expect(briefFlags).toHaveBeenCalledExactlyOnceWith(
+      fs,
+      "/repo",
+      "j-judge",
+      BIG,
+    );
     expect(calls).toEqual([
       {
         command: "node",
@@ -77,9 +79,11 @@ describe("HarnessCli.spawn hands an oversized brief to session spawn as --brief-
   });
 });
 
-describe("HarnessCli.spawnRetro hands an oversized brief to session spawn as --brief-file (#3037)", () => {
-  it("writes the retro brief and spawns the pane with --brief-file, its model, effort and reason", async () => {
-    const { cli, calls, writes } = setup();
+describe("HarnessCli.spawnRetro passes its retro brief through briefFlags (#3037)", () => {
+  it("asks briefFlags for the retro pane's brief and spawns the pane with the flags it returns", async () => {
+    const { cli, calls, fs } = setup();
+    const retroFile = "/repo/.kore/brief/retro-20261115-0930.task.md";
+    vi.mocked(briefFlags).mockResolvedValueOnce(["--brief-file", retroFile]);
 
     await cli.spawnRetro({
       role: "reader",
@@ -90,9 +94,12 @@ describe("HarnessCli.spawnRetro hands an oversized brief to session spawn as --b
       brief: BIG,
     });
 
-    expect(writes).toEqual([
-      { path: "/repo/.kore/brief/retro-20261115-0930.task.md", text: BIG },
-    ]);
+    expect(briefFlags).toHaveBeenCalledExactlyOnceWith(
+      fs,
+      "/repo",
+      "retro-20261115-0930",
+      BIG,
+    );
     expect(calls[0]?.args).toEqual([
       "skills/bin/harness.mjs",
       "session",
@@ -102,7 +109,7 @@ describe("HarnessCli.spawnRetro hands an oversized brief to session spawn as --b
       "--name",
       "retro-20261115-0930",
       "--brief-file",
-      "/repo/.kore/brief/retro-20261115-0930.task.md",
+      retroFile,
       "--model",
       "claude-sonnet-5-5",
       "--effort",

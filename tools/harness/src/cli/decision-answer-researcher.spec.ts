@@ -1,10 +1,18 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Runner } from "../runtime/index.js";
+import { briefFlags } from "../session/index.js";
 import { researcherPortOf } from "./decision-answer-researcher.js";
 
 // The researcher port is the one place decision answer starts a session (#2259, slice 3): it runs
 // `session spawn --role researcher --no-wait` through the injected runner, from the repository root, and names
-// the session it started. The runner is the only dependency, so nothing here is mocked but the runner itself.
+// the session it started. The runner is the only dependency the port reaches for a session; briefFlags, the session
+// domain's helper that puts a long brief in a file (#3037), is another unit and is stood in here.
+vi.mock("../session/index.js", () => ({
+  briefFlags: vi.fn(
+    (_fs: unknown, _root: string, _name: string, brief: string) =>
+      Promise.resolve(["--brief", brief]),
+  ),
+}));
 
 const ROOT = "/repo";
 const NAME = "reading-2300-1764410405";
@@ -15,18 +23,17 @@ const FS = {
 };
 
 describe("researcherPortOf hands a brief over the inline limit to session spawn as --brief-file (#3037)", () => {
-  it("writes the brief under the checkout's .kore/brief and spawns with --brief-file, no argv element over 128 KiB", async () => {
+  it("passes the brief to briefFlags with the checkout and the name, and spawns with the flags it returns", async () => {
     const run = vi.fn<Runner["run"]>();
     run.mockResolvedValueOnce({ stdout: "", stderr: "", code: 0 });
-    const writes = vi.fn<(path: string, text: string) => Promise<void>>();
-    writes.mockResolvedValue(undefined);
     const big = "r".repeat(200_000);
-    const port = researcherPortOf({ run }, ROOT, { writeFile: writes });
+    const path = `${ROOT}/.kore/brief/${NAME}.task.md`;
+    vi.mocked(briefFlags).mockResolvedValueOnce(["--brief-file", path]);
+    const port = researcherPortOf({ run }, ROOT, FS);
 
     await port.spawn({ name: NAME, brief: big });
 
-    const path = `${ROOT}/.kore/brief/${NAME}.task.md`;
-    expect(writes).toHaveBeenCalledExactlyOnceWith(path, big);
+    expect(briefFlags).toHaveBeenCalledExactlyOnceWith(FS, ROOT, NAME, big);
     expect(run).toHaveBeenCalledExactlyOnceWith(
       "node",
       [

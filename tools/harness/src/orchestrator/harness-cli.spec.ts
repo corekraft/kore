@@ -4,13 +4,13 @@ import type { RunResult, Runner } from "../runtime/index.js";
 import type { Terminals } from "../terminal/index.js";
 import { HarnessCli, HarnessCliError, type PaneEnds } from "./harness-cli.js";
 
-// ADR 0098: endOnHc is another unit, so the HarnessCli specs stand it in; harness-cli-close.spec.ts asserts it.
-vi.mock("../session/index.js", async () => ({
-  briefFlags: (
-    await vi.importActual<typeof import("../session/index.js")>(
-      "../session/index.js",
-    )
-  ).briefFlags,
+// ADR 0098: endOnHc and briefFlags are other units, so the HarnessCli specs stand them in; harness-cli-close.spec.ts
+// asserts endOnHc, and brief-argv.spec.ts asserts briefFlags, including the file case.
+vi.mock("../session/index.js", () => ({
+  briefFlags: vi.fn(
+    (_fs: unknown, _root: string, _name: string, brief: string) =>
+      Promise.resolve(["--brief", brief]),
+  ),
   endOnHc: vi.fn(),
 }));
 
