@@ -57,6 +57,14 @@ function updateFailure(pr: number, stderr: string): string {
   return `gh pr update-branch failed for PR #${pr}: ${detail}. Then rerun \`harness queue merge\`.`;
 }
 
+/** GitHub's refusal of a dispatch on a branch whose workflow file predates the workflow_dispatch trigger. */
+const NO_DISPATCH_TRIGGER = /'workflow_dispatch' trigger/;
+
+/** The error for that refusal: the branch needs main merged in, which brings the trigger, then a rerun (#2971). */
+function staleBranch(pr: number): string {
+  return `PR #${pr}'s branch predates full.yml's workflow_dispatch trigger, so its full job cannot be dispatched: needs update-branch. Next step: gh pr update-branch it (a merge, never a rebase), rerun its pr evidence, then rerun \`harness queue merge\`.`;
+}
+
 /** Merges main into a pull request's head with gh (a merge commit, never a rebase); a failure names the pull request and the next step. */
 async function updateBranch(
   context: CommandContext,
@@ -129,7 +137,11 @@ async function fullDispatch(
       error: `PR #${pr} is not in this run's read, so it has no planned head to dispatch for. Rerun \`harness queue merge\`.`,
     };
   }
-  return dispatchFull({ context, root, repo }, pr, head);
+  const result = await dispatchFull({ context, root, repo }, pr, head);
+  if (!result.ok && NO_DISPATCH_TRIGGER.test(result.error)) {
+    return { ok: false, error: staleBranch(pr) };
+  }
+  return result;
 }
 
 /**
@@ -180,7 +192,9 @@ function renderRun(
     })}\n`;
   }
   const lines = run.steps.map((step: RunStep) =>
-    lineOf(step, outcomeLabel(step.outcome)),
+    step.outcome === "failed" && step.error !== undefined
+      ? lineOf({ pr: step.pr, reason: step.error }, "failed")
+      : lineOf(step, outcomeLabel(step.outcome)),
   );
   const verdict =
     run.landed === undefined ? "nothing landed" : `landed #${run.landed}`;
