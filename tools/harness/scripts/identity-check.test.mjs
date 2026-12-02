@@ -7,11 +7,19 @@ import { fileURLToPath } from "node:url";
 
 const script = fileURLToPath(new URL("./identity-check.mjs", import.meta.url));
 
+function cleanGitEnv() {
+  return { PATH: process.env.PATH ?? "", GIT_CONFIG_NOSYSTEM: "1" };
+}
+
 function compare(t, before, after) {
   const cwd = mkdtempSync(join(process.cwd(), ".identity-check-test-"));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
   const git = (...args) =>
-    execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
+    execFileSync("git", args, {
+      cwd,
+      env: cleanGitEnv(),
+      encoding: "utf8",
+    }).trim();
   const commit = (files, message) => {
     for (const [path, text] of Object.entries(files)) {
       const target = join(cwd, path);
@@ -49,6 +57,7 @@ function compare(t, before, after) {
     [script, base, head],
     {
       cwd,
+      env: cleanGitEnv(),
       encoding: "utf8",
     },
   );
