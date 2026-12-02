@@ -120,6 +120,26 @@ export const issueJob = (
     over.name === undefined ? {} : { name: over.name },
   );
 
+export const appImages = (
+  over: {
+    on?: string;
+    job?: string;
+    permissions?: string;
+    extra?: string;
+  } = {},
+) => `name: app-images
+on:
+${over.on ?? "  workflow_call:"}
+permissions: {}
+jobs:
+  ${over.job ?? "sign"}:
+    runs-on: ubuntu-latest
+    permissions:
+${over.permissions ?? "      contents: read\n      id-token: write\n      packages: write"}
+    steps:
+      - run: echo sign
+${over.extra ?? ""}`;
+
 export const CI_ID_TOKEN = `on:
   pull_request:
 permissions: {}

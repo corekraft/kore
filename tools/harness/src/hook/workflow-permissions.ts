@@ -15,6 +15,12 @@ const SIGNING_JOBS = new Map<string, { gate: string; runsOn: string }>([
 ]);
 const SIGNING_JOB_NAMES = [...SIGNING_JOBS.keys()];
 
+const APP_IMAGES = {
+  file: "app-images.yml",
+  job: "sign",
+  trigger: "workflow_call",
+} as const;
+
 const ISSUE_JOB = {
   file: "nightly.yml",
   name: "failure-issue",
@@ -155,7 +161,35 @@ function issueJobProblems(file: string, job: Node): string[] {
   return problems;
 }
 
-function jobProblems(file: string, name: string, job: unknown): string[] {
+function appImagesSigningProblems(
+  file: string,
+  name: string,
+  signing: string[],
+  on: string[],
+): string[] {
+  if (signing.length === 0) {
+    return [];
+  }
+  if (name !== APP_IMAGES.job) {
+    return signing.map(
+      (scope) =>
+        `${file}: job ${name} requests ${scope}: write; only the ${APP_IMAGES.job} job of ${file} may sign or push, so drop it`,
+    );
+  }
+  if (on.length === 1 && on[0] === APP_IMAGES.trigger) {
+    return [];
+  }
+  return [
+    `${file}: job ${name} may sign or push only when ${APP_IMAGES.trigger} is the sole trigger, but ${file} runs on ${on.join(", ") || "no trigger"}; keep only \`on: ${APP_IMAGES.trigger}\``,
+  ];
+}
+
+function jobProblems(
+  file: string,
+  name: string,
+  job: unknown,
+  on: string[],
+): string[] {
   if (file === ISSUE_JOB.file && name === ISSUE_JOB.name && isMap(job)) {
     return issueJobProblems(file, job);
   }
@@ -169,7 +203,9 @@ function jobProblems(file: string, name: string, job: unknown): string[] {
   const signing = scopes.filter((s) => SIGNING_SCOPES.includes(s));
   const signer = isRelease ? SIGNING_JOBS.get(name) : undefined;
   const problems: string[] = [];
-  if (signer === undefined) {
+  if (file === APP_IMAGES.file) {
+    problems.push(...appImagesSigningProblems(file, name, signing, on));
+  } else if (signer === undefined) {
     for (const scope of signing) {
       problems.push(
         `${file}: job ${name} requests ${scope}: write; only the ${SIGNING_JOB_NAMES.slice(0, -1).join(", ")} and ${SIGNING_JOB_NAMES[SIGNING_JOB_NAMES.length - 1]} jobs of ${RELEASE} may sign or push, so drop it`,
@@ -203,12 +239,12 @@ function fileProblems(file: string, text: string): string[] {
       `${file}: top-level permissions must be present and read-only; add \`permissions: {}\` or \`contents: read\``,
     );
   }
+  const on = triggers(workflow["on"] ?? workflow["true"]);
   const jobs = isMap(workflow["jobs"]) ? workflow["jobs"] : {};
   for (const [name, job] of Object.entries(jobs)) {
-    problems.push(...jobProblems(file, name, job));
+    problems.push(...jobProblems(file, name, job, on));
   }
   if (file === RELEASE) {
-    const on = triggers(workflow["on"] ?? workflow["true"]);
     for (const trigger of on.filter((t) => PR_TRIGGERS.includes(t))) {
       problems.push(
         `${file}: must not run on ${trigger}; a pull request could mint a trusted signature, so remove the trigger`,

@@ -10,7 +10,10 @@ const SPAWN_NAMES = new Set([
 const GIT_PROGRAM = /^(?:["'`](?:\/[\w./-]+\/)?git["'`])$/;
 const MAY_RUN_GIT =
   /^(?:["'`](?:(?:\/[\w./-]+\/)?(?:git|sh|bash|sandbox-exec)|claude)["'`])$/;
+const STARTS_WITH_GIT = /^\s*["'`](?:\/[\w./-]+\/)?git["'`]/;
 const NAMES_GIT = /\bgit\b/;
+const MENTIONS_PROGRAM =
+  /\bgit\b|["'`](?:\/[\w./-]+\/)?(?:sh|bash|sandbox-exec|claude)["'`]/;
 const STRIPPED_DEFINITION =
   /cleanGitEnv\(|withoutGit\(|startsWith\(["']GIT_["']\)/;
 
@@ -150,10 +153,20 @@ function mayRunGit(name: string, args: string[]): boolean {
 
 export function unsafeSpawns(path: string, file: string): string[] {
   const found: string[] = [];
+  if (!MENTIONS_PROGRAM.test(file)) {
+    return found;
+  }
   for (const match of file.matchAll(CALL)) {
     const at = match.index ?? 0;
     const name = match[1] ?? "";
-    const args = partsOf(file, at + match[0].length - 1);
+    const open = at + match[0].length - 1;
+    if (
+      !SPAWN_NAMES.has(name) &&
+      !STARTS_WITH_GIT.test(file.slice(open + 1, open + 64))
+    ) {
+      continue;
+    }
+    const args = partsOf(file, open);
     if (!mayRunGit(name, args)) {
       continue;
     }

@@ -1,4 +1,5 @@
 ---
+# Source: platform-apis/templates/namespace-rbac.yaml
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
@@ -25,6 +26,7 @@ subjects:
     namespace: crossplane-system
 
 ---
+# Source: platform-apis/templates/organization-xrd.yaml
 apiVersion: apiextensions.crossplane.io/v2
 kind: CompositeResourceDefinition
 metadata:
@@ -96,6 +98,7 @@ spec:
                 phase: { type: string }
 
 ---
+# Source: platform-apis/templates/service-xrd.yaml
 apiVersion: apiextensions.crossplane.io/v2
 kind: CompositeResourceDefinition
 metadata:

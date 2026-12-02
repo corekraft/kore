@@ -49,6 +49,7 @@ spec:
                 port: { type: integer }
 
 ---
+# Source: kore-postgresql-api/templates/composition-database-routes.yaml
 apiVersion: apiextensions.crossplane.io/v1
 kind: Composition
 metadata:

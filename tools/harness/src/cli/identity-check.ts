@@ -27,6 +27,22 @@ export interface IdentityComparer {
   compare(change: IdentityChange, context: IdentityContext): string | null;
 }
 
+export interface IdentityEntry {
+  path: string;
+  beforeMode: string;
+  afterMode: string;
+  before: string;
+  after: string;
+  status: string;
+}
+
+export interface IdentitySplit {
+  proven(
+    entries: readonly IdentityEntry[],
+    context: IdentityContext,
+  ): ReadonlySet<string>;
+}
+
 interface IdentityFileResult {
   path: string;
   result: "identical" | "different" | "unsupported";
@@ -34,13 +50,23 @@ interface IdentityFileResult {
   reason?: string;
 }
 
+function expectedVerdict(error: unknown): error is Error {
+  return error instanceof Error && "verdict" in error && error.verdict === true;
+}
+
 export class IdentityCheck {
   private readonly run: IdentityCommand;
   private readonly comparers: readonly IdentityComparer[];
+  private readonly split: IdentitySplit | undefined;
 
-  constructor(run: IdentityCommand, comparers: readonly IdentityComparer[]) {
+  constructor(
+    run: IdentityCommand,
+    comparers: readonly IdentityComparer[],
+    split?: IdentitySplit,
+  ) {
     this.run = run;
     this.comparers = comparers;
+    this.split = split;
   }
 
   check(
@@ -68,25 +94,54 @@ export class IdentityCheck {
       head,
       readBlob: (id: string) => this.git("cat-file", "blob", id),
     };
+    const entries = this.entries(fields);
+    const proven = this.split?.proven(entries, context) ?? new Set<string>();
     const selected = new Set(paths);
     const files: IdentityFileResult[] = [];
+    for (const entry of entries) {
+      if (selected.size !== 0 && !selected.has(entry.path)) {
+        continue;
+      }
+      files.push(this.result(entry, context, proven));
+    }
+    return { files };
+  }
+
+  private entries(fields: string[]): IdentityEntry[] {
+    const entries: IdentityEntry[] = [];
     for (let i = 0; i < fields.length; i += 2) {
       const [record, path] = [fields[i], fields[i + 1]];
       const [beforeMode, afterMode, before, after, status] =
         record?.slice(1).split(" ") ?? [];
-      if (path === undefined || before === undefined || after === undefined) {
+      if (
+        path === undefined ||
+        beforeMode === undefined ||
+        afterMode === undefined ||
+        before === undefined ||
+        after === undefined ||
+        status === undefined
+      ) {
         throw new Error("git diff returned a malformed file change");
       }
-      if (selected.size !== 0 && !selected.has(path)) {
-        continue;
-      }
-      const contentOnly =
-        status === "M" &&
-        beforeMode === afterMode &&
-        (afterMode === "100644" || afterMode === "100755");
-      files.push(this.compare({ path, before, after }, context, contentOnly));
+      entries.push({ path, beforeMode, afterMode, before, after, status });
     }
-    return { files };
+    return entries;
+  }
+
+  private result(
+    entry: IdentityEntry,
+    context: IdentityContext,
+    proven: ReadonlySet<string>,
+  ): IdentityFileResult {
+    const { path, beforeMode, afterMode, before, after, status } = entry;
+    if (proven.has(path)) {
+      return { path, result: "identical", language: "helm" };
+    }
+    const contentOnly =
+      status === "M" &&
+      beforeMode === afterMode &&
+      (afterMode === "100644" || afterMode === "100755");
+    return this.compare({ path, before, after }, context, contentOnly);
   }
 
   private compare(
@@ -114,7 +169,7 @@ export class IdentityCheck {
           ? { path, result: "identical", language }
           : { path, result: "different", language, reason };
       } catch (error) {
-        if (!(error instanceof Error)) {
+        if (!expectedVerdict(error)) {
           throw error;
         }
         return { path, result: "unsupported", language, reason: error.message };

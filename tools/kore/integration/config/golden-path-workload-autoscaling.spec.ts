@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import { expect, test } from "vitest";
 import { findRoot } from "../../src/config/index.js";
+import { withoutSourceHeaders } from "./golden-source-headers.js";
 
 const run = promisify(execFile);
 const frontend = `ghcr.io/corekraft/kore/static-frontend-template@sha256:${"a".repeat(64)}`;
@@ -39,8 +40,8 @@ test("with autoscaling off the render is byte-identical to the golden render tak
   const root = await findRoot();
   const docs = await render();
   assert.equal(
-    docs.join("\n---\n").trimEnd(),
-    (await readFile(join(root, golden), "utf8")).trimEnd(),
+    withoutSourceHeaders(docs.join("\n---\n")).trimEnd(),
+    withoutSourceHeaders(await readFile(join(root, golden), "utf8")).trimEnd(),
   );
   expect(autoscalers(docs)).toHaveLength(0);
   expect(

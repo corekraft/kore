@@ -70,7 +70,7 @@ it("keeps checking after a comparer reports a difference or cannot parse a file"
   const compare = vi
     .fn()
     .mockImplementationOnce(() => {
-      throw new Error("parse failed");
+      throw Object.assign(new Error("parse failed"), { verdict: true });
     })
     .mockReturnValueOnce("parsed values differ");
   const language = vi.fn().mockReturnValue("yaml");
@@ -94,6 +94,39 @@ it("keeps checking after a comparer reports a difference or cannot parse a file"
   });
 });
 
+it("rethrows an error a comparer raises that is not an expected verdict", () => {
+  const run = vi
+    .fn()
+    .mockReturnValueOnce(base)
+    .mockReturnValueOnce(head)
+    .mockReturnValueOnce(
+      `:100644 100644 ${before} ${after} M\0bug.yml\0:100644 100644 ${before} ${after} M\0changed.yml\0`,
+    );
+  const compare = vi.fn().mockImplementationOnce(() => {
+    throw new TypeError("cannot read properties of undefined");
+  });
+  const language = vi.fn().mockReturnValue("yaml");
+  expect(() =>
+    new IdentityCheck(run, [{ language, compare }]).check("base", "head"),
+  ).toThrow(TypeError);
+  expect(compare).toHaveBeenCalledTimes(1);
+});
+
+it("rethrows a plain error a comparer raises instead of reporting it as a verdict", () => {
+  const run = vi
+    .fn()
+    .mockReturnValueOnce(base)
+    .mockReturnValueOnce(head)
+    .mockReturnValueOnce(`:100644 100644 ${before} ${after} M\0bug.yml\0`);
+  const compare = vi.fn().mockImplementationOnce(() => {
+    throw new Error("comparer lost its input");
+  });
+  const language = vi.fn().mockReturnValue("yaml");
+  expect(() =>
+    new IdentityCheck(run, [{ language, compare }]).check("base", "head"),
+  ).toThrow("comparer lost its input");
+});
+
 it("filters changed paths literally before invoking any comparer", () => {
   const run = vi
     .fn()
@@ -112,4 +145,47 @@ it("filters changed paths literally before invoking any comparer", () => {
     files: [{ path: "a[1].json", result: "identical", language: "json" }],
   });
   expect(language.mock.calls).toEqual([["a[1].json"]]);
+});
+
+it("reports a path the template split proves identical without asking a per-file comparer", () => {
+  const run = vi
+    .fn<(command: string, args: string[], input?: string) => string>()
+    .mockReturnValueOnce(`${base}\n`)
+    .mockReturnValueOnce(`${head}\n`)
+    .mockReturnValueOnce(
+      `:000000 100644 ${"0".repeat(40)} ${after} A\0charts/app/templates/cert.yaml\0`,
+    );
+  const compare = vi.fn<IdentityComparer["compare"]>(() => "different");
+  const split = {
+    proven: vi.fn(() => new Set(["charts/app/templates/cert.yaml"])),
+  };
+  expect(
+    new IdentityCheck(run, [{ language: () => "helm", compare }], split).check(
+      "base",
+      "head",
+      ["charts/app/templates/cert.yaml"],
+    ),
+  ).toEqual({
+    files: [
+      {
+        path: "charts/app/templates/cert.yaml",
+        result: "identical",
+        language: "helm",
+      },
+    ],
+  });
+  expect(compare).not.toHaveBeenCalled();
+  expect(split.proven).toHaveBeenCalledWith(
+    [
+      {
+        path: "charts/app/templates/cert.yaml",
+        beforeMode: "000000",
+        afterMode: "100644",
+        before: "0".repeat(40),
+        after,
+        status: "A",
+      },
+    ],
+    { base, head, readBlob: expect.any(Function) },
+  );
 });

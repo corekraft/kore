@@ -1,5 +1,5 @@
 ---
----
+# Source: golden-path-delivery/templates/applicationset.yaml
 apiVersion: argoproj.io/v1alpha1
 kind: ApplicationSet
 metadata:

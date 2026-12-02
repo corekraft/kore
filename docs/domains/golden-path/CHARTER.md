@@ -188,8 +188,9 @@ The `owns:` globs above are the claim; the ownership check reads them.
 - `templates/kotlin-bff/**` and `templates/static-frontend/**`: the two
   templates, with their specs `kotlin-bff-template.spec.ts` and
   `static-template.spec.ts`.
-- The `golden-path-workload` chart except `templates/ingress.yaml` and its
-  golden file, which Name serving owns, with its chart specs and golden files.
+- The `golden-path-workload` chart except `templates/ingress.yaml`, which Name
+  serving owns, and `templates/certificate.yaml`, which Names and certificates
+  owns, with its chart specs and golden files.
 - The metrics-server overlay values and `metrics-server-ownership*`, the
   autoscaling flag spec and `helm-autoscaling.spec.ts`.
 - The golden-path load and scale check (`golden-path-autoscaler*`,

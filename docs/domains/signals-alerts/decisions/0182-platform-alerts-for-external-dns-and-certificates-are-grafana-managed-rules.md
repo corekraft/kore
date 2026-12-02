@@ -1,8 +1,8 @@
 ---
-status: proposed
+status: accepted
 summary: The external-dns sync-error and certificate alerts render as Grafana-managed rules in the observability configuration chart, behind their flags, because Grafana's one contact point is the only route a notify-only alert reaches.
-date: 2026-11-24
-last-verified: 2026-11-24
+date: 2026-12-02
+last-verified: 2026-12-02
 ---
 
 # ADR 0182: Platform alerts for external-dns and certificates are Grafana-managed rules
@@ -10,6 +10,8 @@ last-verified: 2026-11-24
 Source: [`infra/plans/15-next-horizon.md` § Parked Owner Questions](../../../../infra/plans/15-next-horizon.md#parked-owner-questions)
 
 Refines: ADR 0177
+
+Decided on #3079 (2026-12-02).
 
 ## Context
 
@@ -41,7 +43,10 @@ route ADR 0177 gave Service rules.
 - The platform alerts have the same owner and the same route as the Service
   alerts: Grafana. ADR 0177's single owner for notify-only rules now includes
   the platform alerts, and the Prometheus rule file keeps only rules that no
-  alert route needs.
+  alert route needs. The five collector rules in `platform.yaml` and the two
+  disk rules in `prometheus-disk-rules.yaml` do not yet meet that: they stay
+  in the Prometheus rule file, outside this sentence, until a separate brief
+  decides their route.
 - The rules load only where Grafana's alerting sidecar runs, under
   `platform-portal` with an alert address (ADR 0177). Elsewhere they are
   inert, as the Service rules are.
@@ -53,3 +58,12 @@ route ADR 0177 gave Service rules.
 - Not yet proven live: that Grafana accepts the provisioned platform rules, and
   that a fired platform alert reaches the contact point. A live run owes that
   proof, as ADR 0177 does for the Service rules.
+- Still open after this acceptance: the live proof just named, and the route
+  of the seven rules the Prometheus sentence above names. This ADR decides the
+  route of the external-dns and certificate rules only; it moves none of the
+  seven. It refines ADR 0177 and leaves it standing. It is not a contradiction
+  of ADR 0114, which says where Alertmanager's operator alerts come from, not
+  that every operator alert must come from there; this ADR's Context already
+  records Alertmanager as off (#1927), and moving the existing rules is split
+  out. An owner who reads ADR 0114 strictly would call this a supersession;
+  that reading is the owner's to reject.

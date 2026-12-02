@@ -77,3 +77,69 @@ describe("readIdentity", () => {
     expect(run).not.toHaveBeenCalled();
   });
 });
+
+describe("readIdentity on a chart template change", () => {
+  const TEMPLATE = "infra/charts/app/templates/ingress.yaml";
+  const GONE = "infra/charts/app/templates/gone.yaml";
+
+  it("asks the check about every path of a diff confined to one chart's templates/, deleted ones too", async () => {
+    await read(BOTH_IDENTICAL, [
+      file(TEMPLATE),
+      { ...file(GONE), deleted: true },
+    ]);
+    expect(run).toHaveBeenCalledExactlyOnceWith(
+      "mise",
+      ["run", "identity-check", "--", "--json", "b", "h", TEMPLATE, GONE],
+      { cwd: "/repo" },
+    );
+  });
+
+  it("proves a renamed template when the check finds both of its paths identical", async () => {
+    const out =
+      '{"files":[{"path":"infra/charts/app/templates/old.yaml","result":"identical"},{"path":"infra/charts/app/templates/new.yaml","result":"identical"}]}';
+    const renamed = [
+      file(
+        "infra/charts/app/templates/new.yaml",
+        [],
+        "infra/charts/app/templates/old.yaml",
+      ),
+    ];
+    expect((await read(out, renamed)).proven).toEqual([
+      "infra/charts/app/templates/new.yaml",
+      "infra/charts/app/templates/old.yaml",
+      "infra/charts/app/templates/old.yaml -> infra/charts/app/templates/new.yaml",
+    ]);
+  });
+
+  it("proves nothing from a rename when only one of its two paths is identical", async () => {
+    const out =
+      '{"files":[{"path":"infra/charts/app/templates/old.yaml","result":"different"},{"path":"infra/charts/app/templates/new.yaml","result":"identical"}]}';
+    const renamed = [
+      file(
+        "infra/charts/app/templates/new.yaml",
+        [],
+        "infra/charts/app/templates/old.yaml",
+      ),
+    ];
+    expect((await read(out, renamed)).proven).toEqual([
+      "infra/charts/app/templates/new.yaml",
+    ]);
+  });
+
+  it("keeps the file-by-file rule when the diff also touches a path outside templates/", async () => {
+    const mixed = [
+      { ...file(GONE), deleted: true },
+      file("infra/charts/app/values.yaml"),
+    ];
+    expect((await read(BOTH_IDENTICAL, mixed)).proven).toEqual([]);
+    expect(run.mock.calls[0]?.[1]).toEqual([
+      "run",
+      "identity-check",
+      "--",
+      "--json",
+      "b",
+      "h",
+      "infra/charts/app/values.yaml",
+    ]);
+  });
+});

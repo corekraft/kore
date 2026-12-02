@@ -21,6 +21,7 @@ metadata: { name: default-deny, namespace: kore-system }
 spec: {}
 
 ---
+# Source: platform-config/templates/mesh-policy.yaml
 apiVersion: security.istio.io/v1
 kind: AuthorizationPolicy
 metadata: { name: gateway-allow-https, namespace: kore-system }

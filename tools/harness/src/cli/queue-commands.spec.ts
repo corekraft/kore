@@ -14,13 +14,17 @@ import { fakeLedger } from "./command-support.js";
 import { openLedger } from "./ledger-commands.js";
 import { queueCommands } from "./queue-commands.js";
 
-vi.mock("../idea/index.js");
-vi.mock("../session/index.js");
-vi.mock("./ledger-commands.js");
-vi.mock("../queue/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../queue/index.js")>()),
+vi.mock("../idea/index.js", () => ({ IdeaRepository: vi.fn() }));
+vi.mock("../session/index.js", () => ({ resolveTier: vi.fn() }));
+vi.mock("./ledger-commands.js", () => ({ openLedger: vi.fn() }));
+vi.mock("../queue/index.js", () => ({
+  ESCALATION_MODEL: "claude-sonnet-5-5",
+  ESCALATION_THRESHOLD: 2,
+  FrontierError: class extends Error {},
+  buildFrontier: vi.fn(),
   buildQueue: vi.fn(),
   countSendBacks: vi.fn(),
+  readReadyIssues: vi.fn(),
   ticketQueueOn: vi.fn(),
   writerTier: vi.fn(),
 }));

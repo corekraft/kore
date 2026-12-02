@@ -15,6 +15,7 @@ metadata:
     platform.kore.dev/secret-source: "true"
 
 ---
+# Source: platform-config/templates/gateway-service.yaml
 apiVersion: agentgateway.dev/v1alpha1
 kind: AgentgatewayParameters
 metadata:
@@ -36,6 +37,7 @@ metadata: { name: default-deny, namespace: kore-system }
 spec: {}
 
 ---
+# Source: platform-config/templates/mesh-policy.yaml
 apiVersion: security.istio.io/v1
 kind: AuthorizationPolicy
 metadata: { name: gateway-allow-https, namespace: kore-system }
@@ -81,13 +83,8 @@ metadata:
   labels: { app.kubernetes.io/managed-by: Helm }
 spec:
   infrastructure:
-    labels: { istio.io/dataplane-mode: ambient }
-    parametersRef:
-      {
-        group: agentgateway.dev,
-        kind: AgentgatewayParameters,
-        name: kore-gateway-service,
-      }
+    labels: {istio.io/dataplane-mode: ambient}
+    parametersRef: {group: agentgateway.dev, kind: AgentgatewayParameters, name: kore-gateway-service}
   gatewayClassName: agentgateway
   listeners:
     - name: https
@@ -108,6 +105,7 @@ metadata: { name: default, namespace: kore-system }
 spec: { mtls: { mode: STRICT } }
 
 ---
+# Source: platform-config/templates/mesh-policy.yaml
 apiVersion: security.istio.io/v1
 kind: PeerAuthentication
 metadata: { name: kore-gateway-listener, namespace: kore-system }
