@@ -40,6 +40,7 @@ vi.mock("./send-back.js");
 
 it("the judge barrel exposes exactly the names its callers import", () => {
   expect(Object.keys(judge).sort()).toEqual([
+    "BranchReview",
     "FULL_JOB",
     "FULL_WORKFLOW",
     "JudgeError",

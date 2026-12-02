@@ -1,4 +1,5 @@
 import {
+  BranchReview,
   JudgeError,
   MAX_REVIEW_RUNS,
   ReviewRun,
@@ -7,9 +8,10 @@ import {
 import type { CommandContext } from "../runtime/index.js";
 import { senderFrom } from "../sender/index.js";
 import { failed, prNumber } from "./judge-shared.js";
-import { sessionReviewPorts } from "./review-run-io.js";
+import { branchReviewPorts, sessionReviewPorts } from "./review-run-io.js";
 
-const USAGE = "Run `harness review run <pr> [--json]`.";
+const USAGE =
+  "Run `harness review run <pr> [--json]` or `harness review run --branch <ref> [--json]` or `harness review run --worktree <path> [--json]`.";
 
 function summaryOf(done: ReviewRunResult): string {
   const after = done.runs > 1 ? ` after ${done.runs} reviews` : "";
@@ -24,6 +26,29 @@ function summaryOf(done: ReviewRunResult): string {
  */
 export async function reviewRunRun(context: CommandContext): Promise<number> {
   try {
+    const branch = context.options["branch"];
+    const worktree = context.options["worktree"];
+    if (branch !== undefined || worktree !== undefined) {
+      if (
+        context.operand !== undefined ||
+        (branch !== undefined && worktree !== undefined)
+      ) {
+        throw new JudgeError(USAGE);
+      }
+      const done = await new BranchReview(
+        await branchReviewPorts(
+          context,
+          typeof branch === "string" ? branch : "HEAD",
+          typeof worktree === "string" ? worktree : undefined,
+        ),
+      ).run();
+      context.deps.stdout(
+        context.json
+          ? `${JSON.stringify(done)}\n`
+          : `Branch head ${done.head}: principles-review ${done.verdict}\n${done.findings.map((finding) => `${finding}\n`).join("")}`,
+      );
+      return 0;
+    }
     const pr = prNumber(context.operand, USAGE);
     const sender = senderFrom(context.deps.env, "review run");
     if ("error" in sender) {
