@@ -114,11 +114,11 @@ comment first; later advisor or owner comments override the body. Follow
      same `--idea`.
    - **Precheck passes:** `H session spawn --role judge --name pr<pr>-judge --pr
 <pr> --idea N --brief "Judge PR #<pr> for issue #N. Approve with judge
-approve; do not run judge merge (the kore-judge App token is contents:read
-and cannot merge); the coordinator merges."`, then wait.
-   - **Judge approved:** `hc send kore-lanes "<lane>: merge #<pr>"`. The
-     coordinator runs the merge; wait for its reply (`hc wait kore-lanes`), then
-     continue at step 6.
+approve, then judge merge (the kore-judge App token has contents:write, ADR
+0205)."`, then wait.
+   - **Judge approved and merged:** continue at step 6. If its `judge merge`
+     failed, `hc send kore-lanes "<lane>: merge #<pr>"`; the coordinator runs
+     the merge; wait for its reply (`hc wait kore-lanes`), then continue at step 6.
    - **A PR that conflicts or falls behind main:** `H session send <writer>
 "merge origin/main into your branch (never rebase or force-push), fix
 conflicts, push, run pr check"`.
