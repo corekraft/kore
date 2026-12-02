@@ -12,7 +12,7 @@ import { queueMergeCommand as queueMerge } from "./queue-merge.js";
 import { fakeContext } from "./command-support.js";
 import { QueueError } from "./queue-error.js";
 import { repoName } from "./queue-gh.js";
-import { runFullSuites } from "./queue-merge-full.js";
+import { dispatchFull, runFullSuites } from "./queue-merge-full.js";
 import { readMergeQueue } from "./queue-merge-read.js";
 
 // The reads, the planner, the run and judge merge are each another unit's (ADR 0098): this spec
@@ -25,7 +25,10 @@ vi.mock("../queue/index.js", async (importOriginal) => ({
 }));
 vi.mock("./queue-merge-read.js", () => ({ readMergeQueue: vi.fn() }));
 // The full suites are another unit's (#2238): this spec fixes what the step returns and what the land waits for.
-vi.mock("./queue-merge-full.js", () => ({ runFullSuites: vi.fn() }));
+vi.mock("./queue-merge-full.js", () => ({
+  runFullSuites: vi.fn(),
+  dispatchFull: vi.fn(),
+}));
 vi.mock("./queue-gh.js", () => ({ repoName: vi.fn() }));
 // judge merge's run is the land: a hoisted fake, so the spec can read it without naming a method.
 const judgeRun = vi.hoisted(() =>
@@ -89,6 +92,8 @@ beforeEach(() => {
         behindMain: false,
         evidenceHead: HEAD,
         issue: 2238,
+        readyExceptCoverage: false,
+        fullRunInFlight: false,
       },
     ],
     priorities: new Map(),
@@ -97,7 +102,53 @@ beforeEach(() => {
   vi.mocked(planMergeQueue).mockReturnValue(PLAN);
   vi.mocked(runMergeQueue).mockResolvedValue(RUN);
   vi.mocked(runFullSuites).mockResolvedValue({ ok: true });
+  vi.mocked(dispatchFull).mockResolvedValue({ ok: true });
   vi.mocked(judgeRun).mockResolvedValue(0);
+});
+
+/** The planned step that dispatches the full job for PR #3, which is ready except coverage. */
+const DISPATCH: QueueStep = {
+  pr: 3,
+  action: "dispatch-full",
+  reason:
+    "CI, scan, principles review and kore/evidence pass and coverage is missing: dispatch full.yml's full job for the head",
+};
+
+describe("queue merge, full dispatch step (#2940)", () => {
+  it("shows the dispatch step in the dry run, and dispatches nothing", async () => {
+    vi.mocked(planMergeQueue).mockReturnValue({
+      steps: [DISPATCH],
+      landing: undefined,
+    });
+    const { context, out } = setup({ "dry-run": true });
+    expect(await queueMerge.run(context)).toBe(0);
+    expect(out()).toContain(
+      "#3 dispatch-full: CI, scan, principles review and kore/evidence pass and coverage is missing: dispatch full.yml's full job for the head",
+    );
+    expect(dispatchFull).not.toHaveBeenCalled();
+    expect(runMergeQueue).not.toHaveBeenCalled();
+  });
+
+  it("dispatches the full job for the head the plan read, through the dispatch action", async () => {
+    const { context } = setup();
+    await queueMerge.run(context);
+    expect(await actionsOf().dispatchFull(7)).toEqual({ ok: true });
+    expect(dispatchFull).toHaveBeenCalledWith(
+      expect.objectContaining({ root: expect.any(String), repo: "o/r" }),
+      7,
+      HEAD,
+    );
+  });
+
+  it("reports a dispatch that ran as full dispatched", async () => {
+    vi.mocked(runMergeQueue).mockResolvedValue({
+      steps: [{ ...DISPATCH, outcome: "full-dispatched" }],
+    });
+    const { context, out } = setup();
+    expect(await queueMerge.run(context)).toBe(0);
+    expect(out()).toContain("#3 full dispatched:");
+    expect(out()).toContain("nothing landed");
+  });
 });
 
 describe("queue merge, dry run", () => {

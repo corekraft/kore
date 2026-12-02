@@ -6,7 +6,14 @@ import {
   type MergeQueueInput,
   type QueuedPr,
 } from "../queue/index.js";
+import {
+  FULL_WORKFLOW,
+  gatherChecks,
+  JudgeError,
+  readPr,
+} from "../judge/index.js";
 import type { CommandContext } from "../runtime/index.js";
+import { reviewersOf } from "./judge-shared.js";
 import { bdPriorities } from "./queue-bd.js";
 import { QueueError } from "./queue-error.js";
 import { gh, listRows } from "./queue-gh.js";
@@ -78,12 +85,88 @@ async function evidenceAt(
   return evidence?.["state"] === "success" ? head : undefined;
 }
 
+/** The logins the judge trusts for principles-review verdicts, read once and only when a read needs them. */
+type Reviewers = () => Promise<string[]>;
+
+/** The two full-run facts a pull request carries when the judge has not approved it yet. */
+interface FullFacts {
+  readonly readyExceptCoverage: boolean;
+  readonly fullRunInFlight: boolean;
+}
+
+/** An approved pull request needs no full-run facts: the planner never dispatches for one. */
+const NO_FULL_FACTS: FullFacts = {
+  readyExceptCoverage: false,
+  fullRunInFlight: false,
+};
+
+/**
+ * Whether an unapproved pull request is ready except coverage, and whether a full run for its head is
+ * in flight. The judge's own checks are read through its gather: CI, scan and principles review must
+ * pass, the kore/evidence status must succeed at the head, and coverage must be the one check missing.
+ */
+async function fullFactsOf(
+  scope: ReadScope,
+  reviewers: Reviewers,
+  pr: number,
+  head: string,
+): Promise<FullFacts> {
+  const { context, repo, root } = scope;
+  const view = await judgeRead(() => readPr(context, root, repo, pr));
+  const trusted = await judgeRead(reviewers);
+  const checks = await judgeRead(() =>
+    gatherChecks(context.deps.runner, root, { repo, pr }, view, trusted),
+  );
+  const evidence = await evidenceAt(scope, head);
+  const runs = await listRows(
+    context,
+    repo,
+    root,
+    [
+      "run",
+      "list",
+      "--workflow",
+      FULL_WORKFLOW,
+      "--event",
+      "workflow_dispatch",
+      "--json",
+      "databaseId,headSha,status",
+    ],
+    "run list",
+  );
+  return {
+    readyExceptCoverage:
+      checks.ci.result === "pass" &&
+      checks.scan.result === "pass" &&
+      checks.principlesReview.result === "pass" &&
+      evidence === head &&
+      checks.coverage.result === "missing",
+    fullRunInFlight: runs.some(
+      (run) => run["headSha"] === head && run["status"] !== "completed",
+    ),
+  };
+}
+
+/** A judge read's refusal, as the queue's own: the judge's message already names the next step. */
+async function judgeRead<T>(read: () => Promise<T>): Promise<T> {
+  try {
+    return await read();
+  } catch (error) {
+    if (error instanceof JudgeError) {
+      throw new QueueError(error.message);
+    }
+    throw error;
+  }
+}
+
 /**
  * One open pull request as the planner sees it. Evidence is read only for an approved pull request
- * that is current with main: the planner never lands any other, so no other needs a read.
+ * that is current with main: the planner never lands any other, so no other needs a read. The full
+ * facts are read only for one the judge has not approved yet: the planner dispatches for no other.
  */
 async function queuedOf(
   scope: ReadScope,
+  reviewers: Reviewers,
   row: Record<string, unknown>,
   { number, head }: { number: number; head: string },
 ): Promise<QueuedPr> {
@@ -99,6 +182,9 @@ async function queuedOf(
     evidenceHead:
       approved && !behindMain ? await evidenceAt(scope, head) : undefined,
     issue: referencedIssue(row["body"]),
+    ...(approved
+      ? NO_FULL_FACTS
+      : await fullFactsOf(scope, reviewers, number, head)),
   };
 }
 
@@ -140,10 +226,16 @@ export async function readMergeQueue(
     "PR list",
   );
   const scope = { context, repo, root };
+  // The trusted reviewers are read once, and only if an unapproved pull request needs them.
+  let trusted: Promise<string[]> | undefined;
+  const reviewers: Reviewers = () => {
+    trusted ??= reviewersOf(context, repo);
+    return trusted;
+  };
   const prs = await Promise.all(
     rows.flatMap((row) => {
       const pull = pullOf(row);
-      return pull === undefined ? [] : [queuedOf(scope, row, pull)];
+      return pull === undefined ? [] : [queuedOf(scope, reviewers, row, pull)];
     }),
   );
   return { prs, priorities, ranked: ranking !== null };

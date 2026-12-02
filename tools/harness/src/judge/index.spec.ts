@@ -53,6 +53,7 @@ it("the judge barrel exposes exactly the names its callers import", () => {
     "cliBuilt",
     "diffStat",
     "findingsFrom",
+    "gatherChecks",
     "harnessFreshness",
     "hasSentBack",
     "hostnameClaims",
