@@ -153,7 +153,7 @@ _Avoid_: Service certificate, app TLS
 
 **Platform DNS**:
 The pinned DNS server in the cluster that answers the platform's zone, on
-loopback locally and on the tailnet address on vps, and owns the
+loopback locally and, once #1645 lands, on the tailnet address on vps, and owns the
 `coredns-custom` rewrite pods resolve through (ADRs 0132, 0135 and 0158,
 accepted on #2633; flag `platform-dns`).
 _Avoid_: Cluster DNS, CoreDNS
@@ -200,7 +200,9 @@ _Avoid_: Registry record, marker record
 
 **Registration expiry**:
 The date the **Platform domain**'s registration lapses, read by RDAP; a notify
-goes out under 30 days (#1622, behind `domain-expiry-alert`).
+goes out under 30 days. Not yet a capability: a work item behind
+`domain-expiry-alert` (#1622, #2067), listed under "Not yet a capability" in
+CAPABILITIES.md.
 _Avoid_: Domain expiry, renewal date
 
 ## Open questions

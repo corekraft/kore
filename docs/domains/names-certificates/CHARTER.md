@@ -1,6 +1,6 @@
 ---
 status: active
-summary: Names and certificates trusts the local CA on the host and in the cluster, issues the platform Gateway's certificate before the Gateway waits, renders the in-cluster CA on vps, derives each organization's zones from the environment's platform domain, issues each delivered service's default-host certificate, and keeps the local domain kore.internal. Once ADRs 0132, 0135, 0157, 0158 and 0161 to 0164 are decided, it also answers names from the platform DNS, issues ACME certificates, publishes route records and reads the domain at run time. It never runs a Gateway, a route or a host port.
+summary: Names and certificates trusts the local CA on the host and in the cluster, issues the platform Gateway's certificate before the Gateway waits, renders the in-cluster CA on vps, derives each organization's zones from the environment's platform domain, issues each delivered service's default-host certificate, and keeps the local domain kore.internal. The owner accepted ADRs 0132, 0135, 0157, 0158 and 0161 to 0164 on #2633, so it also answers names from the platform DNS, issues ACME certificates, publishes route records and reads the domain at run time. It never runs a Gateway, a route or a host port.
 last-verified: 2026-11-30
 owns:
   [
@@ -59,9 +59,9 @@ owns:
 A name works when it resolves to the platform and the certificate it presents
 is trusted. Names and certificates is the domain that decides which names the
 platform holds (the platform domain and each organization's zones), makes them
-resolve (the platform DNS and the host resolver, and later public records), and
-issues and trusts their certificates (the local CA, the in-cluster CA, and later
-ACME). It hands the certificate to the listener Name serving runs, and the
+resolve (the platform DNS, the host resolver, and the route records external-dns
+writes), and issues and trusts their certificates (the local CA, the in-cluster
+CA, and ACME). It hands the certificate to the listener Name serving runs, and the
 address to the host port Host and node publishes.
 
 Read [`AGENTS.md`](../../../AGENTS.md), then the
@@ -151,10 +151,8 @@ there, and stays out of the capability list until a decision covers it.
 - **One Cloudflare zone, with fixed records in OpenTofu**
   ([ADR 0163](decisions/0163-one-cloudflare-zone-holds-the-platform-domain-opentofu-owns-fixed-records-and-external-dns-owns-route-records.md)):
   the `cloudflare` stack and the owner's token wizard are built. ADR 0163 also
-  retires delegated zones for vps. Items: #1622 and #2067 (the registration
-  expiry check and its route to the contact point, behind
-  `domain-expiry-alert`), and #1623 (the refinement pointers on ADRs 0042 and
-  0142).
+  retires delegated zones for vps. Item: #1623 (the refinement pointers on ADRs
+  0042 and 0142).
 - **The platform domain as a run-time value**
   ([ADR 0164](decisions/0164-the-platform-domain-is-a-run-time-value-and-the-repository-holds-a-placeholder.md)):
   the vps overlay holds a placeholder and one variable supplies the real
