@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SessionRegistry } from "../session/index.js";
-import type { RunResult, Runner } from "../runtime/index.js";
+import type { FileSystem, RunResult, Runner } from "../runtime/index.js";
 import type { Terminals } from "../terminal/index.js";
 import { HarnessCli, HarnessCliError, type PaneEnds } from "./harness-cli.js";
+
+const FS = {} as FileSystem;
 import { sendBackFor } from "./precheck-reason.js";
 
 vi.mock("./precheck-reason.js");
@@ -26,7 +28,7 @@ function setup(answer: Partial<RunResult>) {
       return Promise.resolve({ stdout: "", stderr: "", code: 0, ...answer });
     },
   };
-  return { cli: new HarnessCli(runner, "/repo", ENDS), calls };
+  return { cli: new HarnessCli(runner, "/repo", FS, ENDS), calls };
 }
 
 const REPORT = { pr: 9, ok: false, declaration: { ok: false } };
