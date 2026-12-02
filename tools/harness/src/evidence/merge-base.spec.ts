@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { JudgeError } from "../judge/index.js";
+import { JudgeError } from "../judge/errors.js";
 import { FakeRunner, type FakeResponse } from "../testing/index.js";
 import {
   addCheckout,
@@ -10,6 +10,12 @@ import {
 import { mergeBaseOf, runAtMergeBase } from "./merge-base.js";
 import { testFilesOf, verdictOf } from "./proof.js";
 
+vi.mock("../judge/index.js", async () => ({
+  JudgeError: (await import("../judge/errors.js")).JudgeError,
+}));
+vi.mock("../testing/index.js", async () => ({
+  FakeRunner: (await import("../testing/runner-support.js")).FakeRunner,
+}));
 vi.mock("./checkout.js", () => ({
   addCheckout: vi.fn(),
   checkoutDir: vi.fn(),
