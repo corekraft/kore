@@ -1,8 +1,8 @@
 ---
-status: proposed
+status: accepted
 summary: One flag manifest declares every flag's kind (feature, environment or harness), the environments it applies to and the flags it requires, replacing the hardcoded prerequisite check and the vps assertion that every flag is off, so that "all on" is computed from it and harness flags leave the vps overlay.
-date: 2026-11-20
-last-verified: 2026-11-20
+date: 2026-11-30
+last-verified: 2026-12-02
 ---
 
 # ADR 0148: A flag manifest declares each flag's kind, environments and prerequisites
@@ -10,6 +10,10 @@ last-verified: 2026-11-20
 Source: [issue #1479](https://github.com/corekraft/kore/issues/1479), grilled against the owner interview record in [issue #1478](https://github.com/corekraft/kore/issues/1478) (decisions 1 and 2).
 
 Refines: [ADR 0077](../../../decisions/0077-live-proof-gates-activation-not-merge.md), which makes the overlay's `features:` map the whole flag system, and [ADR 0142](../../host-node/decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md), which lists every flag, all off, in the vps overlay.
+
+## Status
+
+Accepted on 2026-11-30 by the owner on [issue #2559](https://github.com/corekraft/kore/issues/2559), as written with its refinements, and confirmed again on 2026-12-02. Proposed 2026-11-20.
 
 ## Context
 

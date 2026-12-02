@@ -1,5 +1,4 @@
 // The `flow constraint` command: the owner decision, slot, PR and proof-to-activation waits, each resolved and open, the largest, the send-back share and host load, and the WIP per product and shape stage against its flow limits. Read-only. It sits beside `flow report`, which it leaves alone.
-// oxlint-disable import/max-dependencies -- the command reads the ledger, the proofs, the limit reads and the cost settings, and prints each figure's lines: one module each (#2169)
 import {
   constraintOf,
   constraintWindowOf,

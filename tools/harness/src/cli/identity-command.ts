@@ -5,20 +5,26 @@ export const runIdentityCommand: IdentityCommand = (
   command,
   args,
   input,
-  missingCommandMessage,
+  request,
 ) => {
+  const options = typeof request === "object" ? request : undefined;
   const result = spawnSync(command, args, {
     input,
     encoding: "utf8",
     maxBuffer: 64 * 1024 * 1024,
   });
-  if (result.status !== 0) {
+  if (
+    result.error ||
+    (result.status !== 0 &&
+      !options?.acceptExitCodes.includes(result.status ?? -1))
+  ) {
     const code =
       result.error && "code" in result.error ? result.error.code : undefined;
     if (code === "ENOENT") {
       throw new Error(
-        missingCommandMessage ??
-          `${command} is not installed; run mise install ${command}`,
+        typeof request === "string"
+          ? request
+          : `${command} is not installed; run mise install ${command}`,
       );
     }
     const detail =
@@ -26,10 +32,10 @@ export const runIdentityCommand: IdentityCommand = (
         ? code
         : (result.signal ?? `exit ${result.status}`);
     const firstLine = result.stderr?.split(/\r?\n/, 1)[0]?.trim();
-    const invocation = [command, ...args].join(" ");
+    const invocation = options ? command : [command, ...args].join(" ");
     throw new Error(
       `${invocation} failed (${detail})${firstLine ? `: ${firstLine}` : ""}`,
     );
   }
-  return result.stdout;
+  return options ? result.stderr : result.stdout;
 };

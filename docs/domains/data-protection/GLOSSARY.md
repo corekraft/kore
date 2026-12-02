@@ -92,13 +92,14 @@ _Avoid_: Backup status, last backup
 
 **Restorable backup**:
 A database's newest **Backup** when all three hold: its **Manifest**'s digest
-and size match the object in the target, it is under 24 hours old, and the
-mechanism has a passing **Restore drill** in the **Drill evidence** from the
-last 30 days. It is one rule, read from the **Freshness record** and the
-**Drill evidence** without decrypting. A contract release (Database change
-safety's gate, #1579), a vps destroy and a
-rollout that changes a database or OpenBao each need one. It is ADR 0155's
-draft, decided by #1652.
+and size agree with the digest and size the job recorded for the object it
+uploaded (job-attested, never read back from the target), it is under 24 hours
+old, and the mechanism has a passing **Restore drill** in the **Drill evidence**
+younger than 30 days. It is one rule, read from the **Freshness record** and the
+**Drill evidence** without decrypting and without any target read. A contract
+release (Database change safety's gate, #1579), a vps destroy and a rollout that
+changes a database or OpenBao each need one. It is ADR 0155's draft; the owner
+approved it on #2611 (2026-11-30).
 _Avoid_: Fresh backup, valid backup, verified backup
 
 **Restore drill**:
@@ -111,7 +112,8 @@ _Avoid_: Backup test, recovery test
 **Drill evidence**:
 The append-only record of each restore drill and weekly canary restore: its
 source, time, database and result. It is written only by its owning command
-and read by the **Restorable backup** rule (#2535).
+and read by the **Restorable backup** rule (#2535), which needs a passing
+drill younger than 30 days and never reads the target object.
 _Avoid_: Drill log, test results
 
 **Canary database**:

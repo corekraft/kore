@@ -6,10 +6,22 @@ const helmComment = /^(?:#|\{\{(?:-\s+)?\/\*)/u;
 const scalarHeader =
   /^(?<sequence>(?:- +)*)(?<mapping>(?:"(?:[^"\\]|\\.)*"|'(?:[^']|'')*'|(?:[^:#]|:(?! ))+): +)?[|>](?<modifiers>[+-]?[1-9]?|[1-9][+-])(?: +#.*)? *$/u;
 
+const prefixesByLanguage = {
+  Jinja: ["{#"],
+  Npmrc: ["#", ";"],
+  AnsibleCfg: ["#", ";"],
+  AptConf: ["//"],
+};
+
 function lineStartLanguage(path) {
   const name = basename(path);
   const extension = extname(name);
   if (extension.toLowerCase() === ".md") return undefined;
+  if (extension === ".toml") return "Toml";
+  if (name === ".gitattributes") return "Gitattributes";
+  if (name === ".npmrc") return "Npmrc";
+  if (name === "ansible.cfg") return "AnsibleCfg";
+  if (name === "20auto-upgrades") return "AptConf";
   if (extension === ".j2") return "Jinja";
   if (ignoreName.test(name)) return "Ignore";
   if (name.startsWith("Dockerfile")) return "Dockerfile";
@@ -68,13 +80,14 @@ export function scanLineStartComments(path, source) {
   if (language === "Helm")
     return { language, lines: scanHelmLines(sourceLines) };
 
-  const prefix = language === "Jinja" ? "{#" : "#";
+  const prefixes = prefixesByLanguage[language] ?? ["#"];
   const lines = [];
   for (const [index, line] of sourceLines.entries()) {
     const text = line.trimStart();
     if (language === "Dockerfile" && /^#\s*syntax\s*=\s*\S/iu.test(text))
       continue;
-    if (text.startsWith(prefix)) lines.push(index + 1);
+    if (prefixes.some((prefix) => text.startsWith(prefix)))
+      lines.push(index + 1);
   }
   return { language, lines };
 }

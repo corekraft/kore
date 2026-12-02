@@ -77,7 +77,7 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   [ADR 0144](decisions/0144-run-the-kotlin-bff-on-the-ol9-graalvm-base-so-it-starts-on-x86-64-v2-hosts.md)).
 - **Autoscaling defaults** (capability `workload-autoscaling`). metrics-server
   is a catalog release, and the workload chart gives each Deployment a CPU
-  HorizontalPodAutoscaler of at least two replicas and a PodDisruptionBudget,
+  HorizontalPodAutoscaler of at least two replicas,
   with no replica count of its own, behind `autoscaling-defaults`
   ([ADR 0047](decisions/0047-autoscaling-metrics-server-then-keda.md)).
 - **A signed-in BFF that scales** (capability `signed-in-bff-scales`, #1841).
@@ -87,9 +87,10 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   `app-flag-reading`). The workload chart mounts the service's flag state at
   `/etc/kore/flags` (#2494), the BFF reads it (#1572) and the frontend reads it
   through its BFF (#1573), behind `app-delivery`.
-- **Built but not yet a capability**, since no accepted ADR decides it yet:
+- **Built but not yet a capability**:
   the golden-path sign-in behind `golden-path-signin` (#2622 records it), the
-  safety defaults behind `golden-path-safety-defaults` (ADR 0154, `proposed`),
+  safety defaults behind `golden-path-safety-defaults` (ADR 0154, accepted
+  2026-12-02; they include the PodDisruptionBudget),
   the per-service ServiceAccount behind `golden-path-service-identity` (#1551),
   and the migration hook the chart renders for Database change safety (ADR
   0171, `proposed`; #2506 adds the shadow hook). See
@@ -198,7 +199,7 @@ The `owns:` globs above are the claim; the ownership check reads them.
   `tools/kore/src/testing/`), as the context map places them.
 - The rollout drill `golden-path-rollout*`, which checks that a golden-path
   Deployment rolls out under the safety defaults this chart renders (ADR 0154,
-  still `proposed`).
+  accepted 2026-12-02).
 - `tools/*/integration/contracts/golden-path/**`: the contract tests this
   domain writes as a requester
   ([ADR 0192](../../decisions/0192-work-is-shaped-as-decision-contract-flagged-implementation-live-proof-and-activation.md)).

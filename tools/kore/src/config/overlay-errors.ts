@@ -1,4 +1,3 @@
-// oxlint-disable import/max-dependencies -- the overlay check lists every validation of the environment overlay, and each one is its own module
 import { join } from "node:path";
 import { alertEmailErrors, alertEmailWarnings } from "./alert-email.js";
 import { backupTargetErrors } from "./backup-target.js";

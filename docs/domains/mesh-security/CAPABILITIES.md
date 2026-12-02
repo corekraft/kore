@@ -82,7 +82,7 @@ audits every Namespace for it in `dryrun`. Database pods opt out with
 `istio.io/dataplane-mode: none`, which a pod label sets over the namespace's.
 
 - **Decided by** [ADR 0025](decisions/0025-application-namespace-ambient-enrollment.md)
-  (accepted). ADR 0165 (proposed) moves a suborg's namespace and its label to
+  (accepted). ADR 0165 (accepted) moves a suborg's namespace and its label to
   the Organization composition, which Suborg tenancy owns; the label's meaning
   and its audit stay here.
 - **Flag:** none. It was built with ADR 0025, before ADR 0077 put changes

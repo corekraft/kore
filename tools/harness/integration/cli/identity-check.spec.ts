@@ -1,70 +1,6 @@
 import assert from "node:assert/strict";
-import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
-import { describe, test, type TestContext } from "vitest";
-import { cleanGitEnv } from "../../src/testing/index.js";
-
-const script = fileURLToPath(
-  new URL("../../src/cli/identity-check-main.mjs", import.meta.url),
-);
-
-type Files = Readonly<Record<string, string>>;
-
-function compare(
-  t: TestContext,
-  before: Files,
-  after: Files,
-  paths: string[] = [],
-) {
-  const cwd = mkdtempSync(join(process.cwd(), ".identity-check-test-"));
-  t.onTestFinished(() => rmSync(cwd, { recursive: true, force: true }));
-  const git = (...args: string[]) =>
-    execFileSync("git", args, {
-      cwd,
-      env: cleanGitEnv(),
-      encoding: "utf8",
-    }).trim();
-  const commit = (files: Files, message: string) => {
-    for (const [path, text] of Object.entries(files)) {
-      const target = join(cwd, path);
-      mkdirSync(dirname(target), { recursive: true });
-      writeFileSync(target, text);
-    }
-    git("add", "--all");
-    git(
-      "-c",
-      "user.name=Identity Test",
-      "-c",
-      "user.email=identity@example.invalid",
-      "-c",
-      "commit.gpgSign=false",
-      "-c",
-      "core.hooksPath=.git/no-hooks",
-      "commit",
-      "-qm",
-      message,
-    );
-    return git("rev-parse", "HEAD");
-  };
-  git("init", "-q");
-  const base = commit(before, "base");
-  const head = commit(after, "head");
-  for (const path of Object.keys(after)) {
-    rmSync(join(cwd, path), { force: true });
-  }
-  const { status, stdout, stderr } = spawnSync(
-    process.execPath,
-    [script, base, head, "--json", "--", ...paths],
-    {
-      cwd,
-      env: cleanGitEnv(),
-      encoding: "utf8",
-    },
-  );
-  return { status, stdout, stderr };
-}
+import { describe, test } from "vitest";
+import { compare } from "./identity-check-support.js";
 
 test("proves a YAML comment removal from the commits even with no working copy of the file", (t) => {
   assert.deepEqual(
@@ -155,21 +91,77 @@ describe.each([
   });
 });
 
-test("rejects removing a comment that changes esbuild output", (t) => {
-  assert.deepEqual(
-    compare(
-      t,
-      { "sample.js": "/* @__PURE__ */ effect();" },
-      { "sample.js": "effect();" },
-    ),
-    {
-      status: 1,
-      stdout:
-        '{"files":[{"path":"sample.js","result":"different","language":"javascript","reason":"esbuild output differs"}]}\n',
-      stderr: "",
-    },
-  );
-});
+test.for([
+  ["argument list", "sample.ts", "typescript", "consume(1, /* note */ 2);"],
+  ["array", "sample.js", "javascript", "export const xs = [/* note */ 1];"],
+  [
+    "object literal",
+    "sample.ts",
+    "typescript",
+    "export const x = {/* note */ value: /* @__PURE__ */ effect()};",
+  ],
+  [
+    "JSX",
+    "sample.tsx",
+    "typescript",
+    "export const x = <span>{/* note */}{1}</span>;",
+  ],
+] as const)(
+  "proves a comment removal inside %s",
+  ([_position, path, language, source], t) => {
+    assert.deepEqual(
+      compare(
+        t,
+        { [path]: source },
+        {
+          [path]: source.replace("{/* note */}", "").replace("/* note */", ""),
+        },
+      ),
+      {
+        status: 0,
+        stdout: `${JSON.stringify({ files: [{ path, result: "identical", language }] })}\n`,
+        stderr: "",
+      },
+    );
+  },
+);
+
+test.for([
+  ["unused pure call", "/* @__PURE__ */ effect();", "effect();"],
+  [
+    "used pure call",
+    "export const x = [/* note */ /* @__PURE__ */ effect()];",
+    "export const x = [effect()];",
+  ],
+  [
+    "side-effect-free function",
+    "/* @__NO_SIDE_EFFECTS__ */ export function f() {}",
+    "export function f() {}",
+  ],
+  [
+    "mangleable key",
+    "export const x = /* @__KEY__ */ 'key';",
+    "export const x = 'key';",
+  ],
+  [
+    "comment-like string",
+    "export const x = '/* a */';",
+    "export const x = '/* b */';",
+  ],
+] as const)(
+  "rejects removing an annotation or changing data: %s",
+  ([_case, before, after], t) => {
+    assert.deepEqual(
+      compare(t, { "sample.js": before }, { "sample.js": after }),
+      {
+        status: 1,
+        stdout:
+          '{"files":[{"path":"sample.js","result":"different","language":"javascript","reason":"esbuild output differs"}]}\n',
+        stderr: "",
+      },
+    );
+  },
+);
 
 test("ignores JSON formatting and mapping order", (t) => {
   const result = compare(

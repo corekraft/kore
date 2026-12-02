@@ -59,6 +59,11 @@
       "app-flag-reading": { "value": 13, "timeCriticality": "urgent" },
       "in-cluster-ca": { "value": 5, "timeCriticality": "normal" },
       "default-host-certificate": { "value": 13, "timeCriticality": "urgent" },
+      "suborg-records": { "value": 2, "timeCriticality": "normal" },
+      "suborg-namespace": { "value": 2, "timeCriticality": "normal" },
+      "suborg-delivery-project": { "value": 2, "timeCriticality": "normal" },
+      "suborg-delivery": { "value": 13, "timeCriticality": "urgent" },
+      "sandbox-teardown": { "value": 2, "timeCriticality": "normal" },
       "internal-names-on-the-tailnet":
         { "value": 5, "timeCriticality": "normal" },
       "acme-certificates": { "value": 5, "timeCriticality": "normal" },
