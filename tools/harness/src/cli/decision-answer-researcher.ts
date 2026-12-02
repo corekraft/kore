@@ -4,13 +4,18 @@
 // that file stays within its line budget.
 import { join } from "node:path";
 import type { ResearcherPort } from "../decision/index.js";
-import type { Runner } from "../runtime/index.js";
+import type { FileSystem, Runner } from "../runtime/index.js";
+import { briefArgs } from "../session/index.js";
 
 /** The agent definition a reply's researcher launches from; its model and effort come from that definition. */
 const ROLE = "researcher";
 
 /** The port that starts the researcher through the harness's own `session spawn`, run from the checkout at root. */
-export function researcherPortOf(runner: Runner, root: string): ResearcherPort {
+export function researcherPortOf(
+  runner: Runner,
+  root: string,
+  fs: FileSystem,
+): ResearcherPort {
   return {
     async spawn({ name, brief }) {
       const done = await runner.run(
@@ -23,8 +28,7 @@ export function researcherPortOf(runner: Runner, root: string): ResearcherPort {
           ROLE,
           "--name",
           name,
-          "--brief",
-          brief,
+          ...(await briefArgs(fs, root, name, brief)),
           "--no-wait",
         ],
         { cwd: root },

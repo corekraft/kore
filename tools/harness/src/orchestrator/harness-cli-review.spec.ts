@@ -1,8 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import type { SessionRegistry } from "../session/index.js";
-import type { Runner } from "../runtime/index.js";
+import type { FileSystem, Runner } from "../runtime/index.js";
 import type { Terminals } from "../terminal/index.js";
 import { HarnessCli, HarnessCliError, type PaneEnds } from "./harness-cli.js";
+
+const FS = {} as FileSystem;
 
 const ENDS: PaneEnds = {
   registry: {} as SessionRegistry,
@@ -17,7 +19,7 @@ function cliWith(code: number, stderr = "") {
     stderr,
     code,
   });
-  return { cli: new HarnessCli({ run } as Runner, "/repo", ENDS), run };
+  return { cli: new HarnessCli({ run } as Runner, "/repo", FS, ENDS), run };
 }
 
 describe("HarnessCli review", () => {
