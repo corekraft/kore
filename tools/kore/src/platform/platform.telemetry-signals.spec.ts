@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { test } from "vitest";
 import { loadRepository } from "../config/index.js";
 
-type Json = Record<string, any>; // oxlint-disable-line typescript/no-explicit-any
+type Json = Record<string, any>;
 
 async function readJson(path: string): Promise<Json> {
   const repository = await loadRepository("local");

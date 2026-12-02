@@ -15,10 +15,10 @@ import {
 import type { Terminal, Terminals } from "./port.js";
 
 export const PIN_INSTALL =
-  'install the pinned hc 0.1.21 with "hc update --version 0.1.21" (or "hc update --from <file>" for the exact binary), then confirm with "hc --version"';
+  'install the pinned hc 0.1.23 with "hc update --version 0.1.23" (or "hc update --from <file>" for the exact binary), then confirm with "hc --version"';
 
 export const PIN_DOC_HINT =
-  'install the pinned hc 0.1.21 as docs/operations/hc-pin.md describes, then confirm with "hc --version"';
+  'install the pinned hc 0.1.23 as docs/operations/hc-pin.md describes, then confirm with "hc --version"';
 
 export const VERSION_OK: RunResult = {
   stdout: HC_0_1_21.version,

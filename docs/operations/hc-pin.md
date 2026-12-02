@@ -1,4 +1,4 @@
-# hc Pin: herdr-core 0.1.21
+# hc Pin: herdr-core 0.1.23
 
 Operational facts about the pinned `hc` binary, the terminal core that the
 harness's session tools run on ([plan 16](../../infra/plans/16-hc-native-sessions.md)).
@@ -8,8 +8,8 @@ The herdr pin is gone from `.mise.toml`, and hc is the only session path.
 
 | Pin                  | Value                                                                                                                                              |
 | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `hc` version         | `0.1.21` (exact)                                                                                                                                   |
-| Where it is checked  | `hc --version` prints `hc 0.1.21`. `HcTerminals` compares it once per process (plan 16, Step 2) and fails closed on a mismatch or a missing binary |
+| `hc` version         | `0.1.23` (exact)                                                                                                                                   |
+| Where it is checked  | `hc --version` prints `hc 0.1.23`. `HcTerminals` compares it once per process (plan 16, Step 2) and fails closed on a mismatch or a missing binary |
 | Hosts                | Both: the Linux agents VM (kore-agents) and the developer's macOS machine                                                                          |
 | Same version on both | Required. The core protocol differs between versions                                                                                               |
 
@@ -22,11 +22,11 @@ pin the macOS app bundle, so the macOS install is checked by version only.
 
 ## How a host installs it
 
-- **Floor:** `hc update --version 0.1.21`. This is a floor, not an exact
+- **Floor:** `hc update --version 0.1.23`. This is a floor, not an exact
   pin: `hc update` downloads "the latest release" from a source it does not
   print, so a later release can satisfy the floor. Run `hc --version` after
-  the update and confirm `hc 0.1.21`.
-- **Exact binary:** `hc update --from <file>`, with a file that is the 0.1.21
+  the update and confirm `hc 0.1.23`.
+- **Exact binary:** `hc update --from <file>`, with a file that is the 0.1.23
   binary (or the signed app on macOS). Use this when the floor would install a
   newer release. Confirm with `hc --version`.
 - **Mismatch:** a host that prints another version must be fixed before the
@@ -43,18 +43,26 @@ Recorded per the [pin-upgrade skill](../../skills/pin-upgrade/SKILL.md):
   errors. Those are the 0.1.21 facts the plan relies on.
 - Step 2 settled against the real core under a scratch `HC_SESSION` (`tools/harness/integration/terminal/`): a parent's exit ends its child (confirmed); a holder crash ends a live terminal as `finished` with reason `holder_lost` and no exit code (confirmed); `hc server stop` ends a live terminal with reason `server_stop`. **Not settled:** a core restart keeps the terminals (the brief barred `hc server restart`, so it was not run), a reboot, and the notes and agent status that need a real claude parent. Plan 16's Step 2 findings list each.
 - The recorded replies to each method, named with `hc 0.1.21`, are `tools/harness/src/terminal/hc-0.1.21.fixtures.ts`.
-- **Not done:** the upstream release notes for 0.1.21 were not read, because
-  the release source is not settled (below). Compatibility rests on the
-  documented 0.1.21 contract, not on release notes.
-- **Row:** the hc 0.1.21 row in [`infra/catalog/compatibility.md`](../../infra/catalog/compatibility.md) records the date, the contract, and the same two gaps.
+- The recorded replies were captured at 0.1.21 and are kept for 0.1.23: the
+  0.1.22 and 0.1.23 changelogs (`CHANGELOG.md` in `herdrdev/herdr-core`) add
+  `hc events --doc`, `hc ls --format table` and program resume (OSC 7577), and
+  change no reply the harness reads. The change that matters to sessions is
+  that 0.1.23 terminals no longer inherit the core's environment: a stopped
+  core starts from the login environment, so kore-agents' login profile must
+  put `~/.local/bin` and the mise shims on `PATH`.
+- Upgrading from 0.1.21 (2026-12-01): both hosts move together, the Mac
+  through Herdr.app and kore-agents through the agents role, which installs
+  the tarball named by `agents_herdr_core_version` against
+  `agents_herdr_core_sha256`. Until both print `hc 0.1.23`, the session tools
+  on the other host fail closed.
+- **Row:** the hc 0.1.23 row in [`infra/catalog/compatibility.md`](../../infra/catalog/compatibility.md) records the date, the contract and the release source.
 
 ## Open
 
-- **Where hc releases are published, and whether checksums exist.** Owed to
-  the hc vendor. The pin is enforced by the exact version check, so this does
-  not block Step 1. It must be settled before a release is trusted by
-  checksum ([plan 16](../../infra/plans/16-hc-native-sessions.md), Open
-  Questions).
+- Nothing open about the release source: herdr-core is released from
+  `herdrdev/herdr-core` to `https://releases.herdr.dev/core/<version>/`, and
+  each release's `manifest.json` lists a sha256 per target. kore-agents
+  checks the linux-x86_64 tarball against it.
 
 ## Reaching the delivery terminal from the Mac
 

@@ -2,8 +2,6 @@
 // dollars and tokens to the window's end, plus the writers whose pull request carries the idea
 // (cost-waiting-writing.ts), and its lead time and outcome as leadTime reports them.
 
-// oxlint-disable import/max-dependencies -- the idea row reads its cost support, attribution, writing and fold, one module each (#2678)
-
 import type { LedgerEvent } from "../ledger/index.js";
 import { minOf } from "./fold.js";
 import { firstTime, time } from "./github-waits.js";

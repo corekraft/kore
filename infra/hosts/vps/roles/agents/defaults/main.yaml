@@ -23,8 +23,8 @@ agents_tools:
 # herdr-core (hc), herdr without the TUI, from its release tarball checked
 # against the checksum in the release's manifest.json. It lives as
 # ~/.local/bin/herdr-core with an `hc` link.
-agents_herdr_core_version: "0.1.21"
-agents_herdr_core_sha256: "78424755c10a40dde38a0bdb55c20ac19706e9ae05ed68fc2acf1fcff0d941c1"
+agents_herdr_core_version: "0.1.23"
+agents_herdr_core_sha256: "c2779a183d8dae5183e08a3492b7fcb24e95d5da26386428365a884a9c02066d"
 
 # bd (beads), the dependency-aware issue tracker the lane sessions read their
 # next ready work from, from its GitHub release tarball checked against the
