@@ -41,4 +41,4 @@ No `vault` provider stack exists yet: `infra/tofu/stacks` holds `cloudflare`, `m
 - The decision is two-way while it is text: the flag is off everywhere and a revert undoes it completely. Once something is applied to vps, a revert no longer undoes cluster state, so that apply is a separate gate.
 - The 2026-12-07 default in #2624 is withdrawn. The owner's explicit answer replaces it.
 - A plan that deletes or replaces the mount deletes every application secret stored under it, and a replaced auth method breaks every suborg's store until the plan finishes. The guards above stop a normal converge from doing either.
-- The `openbao-secret-provider` capability in [`CAPABILITIES.md`](CAPABILITIES.md) records this ADR in its decided-by list.
+- The `openbao-secret-provider` capability in [`CAPABILITIES.md`](../CAPABILITIES.md) records this ADR in its decided-by list.
