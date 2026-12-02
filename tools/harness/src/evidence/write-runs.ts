@@ -7,6 +7,7 @@ import {
   runCommands,
 } from "./checkout.js";
 import { contractReady, contractRuns } from "./contract.js";
+import { installDependencies, touchedPackages } from "./dependencies.js";
 import type { Run } from "./section.js";
 
 /** What the Run part is run for: the pull request, its head and the commands the writer named. */
@@ -14,6 +15,7 @@ export interface RunsInput {
   pr: number;
   root: string;
   head: string;
+  paths: readonly string[];
   commands: readonly string[];
   /** The environment a contract's renders run in. */
   env: Readonly<Record<string, string | undefined>>;
@@ -27,6 +29,13 @@ async function runAtHead(runner: Runner, input: RunsInput): Promise<Run[]> {
   const dir = checkoutDir(site, "", input.head);
   await addCheckout(runner, site, dir, input.head, "head");
   try {
+    await installDependencies(
+      runner,
+      dir,
+      input.pr,
+      input.head,
+      touchedPackages(input.paths),
+    );
     return await runCommands(runner, dir, input.commands);
   } finally {
     await removeCheckout(runner, site, dir);
