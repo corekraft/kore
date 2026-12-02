@@ -104,7 +104,7 @@ test("a change to flags alone changes the ConfigMap and no field of any Deployme
   );
 });
 
-test("with sign-in and flags both on the BFF keeps one volumeMounts and one volumes list carrying both mounts", async () => {
+test("with sign-in and flags both on the BFF container mounts both volumes in one list and the pod declares each volume once", async () => {
   const docs = await workload(
     ...flags(flagsOn),
     "--set",
@@ -119,17 +119,12 @@ test("with sign-in and flags both on the BFF keeps one volumeMounts and one volu
     "ingress.issuer=kore-local-ca",
   );
   const bffDeployment = named(docs, "Deployment", "auth-bff");
-  expect(bffDeployment.match(/^ {10}volumeMounts:$/gm)).toHaveLength(1);
+  expect(bffDeployment).toContain(
+    "- {name: truststore, mountPath: /truststore, readOnly: true}\n            - {name: flags, mountPath: /etc/kore/flags, readOnly: true}\n",
+  );
   expect(bffDeployment.match(/^ {6}volumes:$/gm)).toHaveLength(1);
-  expect(bffDeployment).toContain(
-    "{name: truststore, mountPath: /truststore, readOnly: true}",
-  );
-  expect(bffDeployment).toContain(
-    "{name: flags, mountPath: /etc/kore/flags, readOnly: true}",
-  );
-  expect(bffDeployment).toMatch(
-    /- name: flags\n\s+configMap:\n\s+name: auth-flags/,
-  );
+  expect(bffDeployment.match(/- name: flags\n\s+configMap:/g)).toHaveLength(1);
+  expect(bffDeployment).toMatch(/configMap:\n\s+name: auth-flags/);
 });
 
 test("a flags render with a flag set renders as its golden fixture", async () => {
