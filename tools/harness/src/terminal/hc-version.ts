@@ -2,7 +2,7 @@ import type { Runner } from "../runtime/index.js";
 import { terminalError, type TerminalError } from "./port.js";
 
 /** The pinned hc version (docs/operations/hc-pin.md). */
-export const HC_VERSION = "0.1.21";
+export const HC_VERSION = "0.1.23";
 
 const UPDATE_HINT =
   "install the pinned hc " +
