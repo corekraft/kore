@@ -16,11 +16,13 @@ const renderedDocuments = `${canonicalYaml} | {
   "manifest": (del(${embeddedStrings}) | to_json(0))
 }`;
 
-function exitedWithFailure(error: unknown): boolean {
+export function exitedWithFailure(error: unknown): boolean {
   return (
     error instanceof Error && "exitStatus" in error && error.exitStatus === 1
   );
 }
+
+export class ChartLinkError extends Error {}
 
 interface RenderedDocument {
   manifest: string;
@@ -284,7 +286,9 @@ export class IdentityHelmComparer implements IdentityComparer {
         const [meta = "", path = ""] = entry.split("\t");
         const [mode, , blob = ""] = meta.split(" ");
         if (mode === "120000" || mode === "160000") {
-          throw new Error(`${path} is a link, not a regular chart file`);
+          throw new ChartLinkError(
+            `${path} is a link, not a regular chart file`,
+          );
         }
         return { path: path.slice(root.length), content: readBlob(blob) };
       });

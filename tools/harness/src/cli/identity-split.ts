@@ -3,6 +3,7 @@ import type {
   IdentityEntry,
   IdentitySplit,
 } from "./identity-check.js";
+import { ChartLinkError, exitedWithFailure } from "./identity-helm.js";
 
 export type ChartFixtures = ReadonlyMap<string, readonly (readonly string[])[]>;
 
@@ -49,7 +50,7 @@ export class IdentityChartSplit implements IdentitySplit {
       );
       return identical ? new Set(entries.map((entry) => entry.path)) : NONE;
     } catch (error) {
-      if (error instanceof Error) {
+      if (exitedWithFailure(error) || error instanceof ChartLinkError) {
         return NONE;
       }
       throw error;

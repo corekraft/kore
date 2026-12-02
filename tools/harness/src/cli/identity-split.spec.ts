@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { IdentityContext, IdentityEntry } from "./identity-check.js";
+import { ChartLinkError } from "./identity-helm.js";
 import { IdentityChartSplit, type ChartFixtures } from "./identity-split.js";
 
 const base = "a".repeat(40);
@@ -46,7 +47,10 @@ function helm(trees: { base: Tree; head: Tree }) {
     (commit: string, root: string, values: readonly string[]): string => {
       const tree = commit === base ? trees.base : trees.head;
       if (tree[`${root}Chart.yaml`] === undefined) {
-        throw new Error("helm template failed (exit 1): Chart.yaml missing");
+        throw Object.assign(
+          new Error("helm template failed (exit 1): Chart.yaml missing"),
+          { exitStatus: 1 },
+        );
       }
       const templates = Object.keys(tree)
         .filter((path) => path.startsWith(`${root}templates/`))
@@ -204,7 +208,32 @@ describe("IdentityChartSplit refuses a change it cannot place in one chart", () 
 describe("IdentityChartSplit fails closed on helm errors and unsupported entries", () => {
   it("proves nothing when helm fails to render either side", () => {
     const renderChart = vi.fn(() => {
-      throw new Error("helm template failed (exit 1)");
+      throw Object.assign(new Error("helm template failed (exit 1)"), {
+        exitStatus: 1,
+      });
+    });
+    const split = new IdentityChartSplit({ renderChart }, FIXTURES);
+    const context: IdentityContext = { base, head, readBlob: () => "" };
+    expect(
+      split.proven([entry(`${CHART}templates/ingress.yaml`, "M")], context)
+        .size,
+    ).toBe(0);
+  });
+
+  it("rethrows an error that is not a helm failure, so a bug in the renderer is not hidden", () => {
+    const renderChart = vi.fn(() => {
+      throw new TypeError("Cannot read properties of undefined");
+    });
+    const split = new IdentityChartSplit({ renderChart }, FIXTURES);
+    const context: IdentityContext = { base, head, readBlob: () => "" };
+    expect(() =>
+      split.proven([entry(`${CHART}templates/ingress.yaml`, "M")], context),
+    ).toThrow(TypeError);
+  });
+
+  it("proves nothing when a link sits inside the chart beside the templates", () => {
+    const renderChart = vi.fn(() => {
+      throw new ChartLinkError("infra/charts/app/values.yaml is a link");
     });
     const split = new IdentityChartSplit({ renderChart }, FIXTURES);
     const context: IdentityContext = { base, head, readBlob: () => "" };
