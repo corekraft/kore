@@ -63,19 +63,15 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   PERMISSIVE for the load balancer's plaintext connection. Decided by
   [ADR 0081](../name-serving/decisions/0081-agentgateway-replaces-istio-ingress.md)'s
   addendum of 2026-11-15, behind the `agentgateway-mesh-enrollment` flag.
-
-## Built, not yet offered
-
-- **The data-plane scrape bypass and its trade-off (#2509).** With the
-  `agentgateway-data-plane-scrape-bypass` flag on, the agentgateway data-plane
-  pods carry `ambient.istio.io/bypass-inbound-capture: "true"`, so Prometheus's
-  plaintext scrape reaches them. ztunnel then no longer captures those pods'
-  inbound traffic, so `kore-system`'s STRICT default and its default-deny policy
-  no longer gate them (#2118, PR #2127). It is built and proven in local
-  (idea 0096), but no ADR or closed decision item decides it yet, so this
-  domain does not offer it: it is not yet a capability (ADR 0193, Refinements
-  of 2026-11-29), and nothing should be built on it until #2509 decides it,
-  which may change or reject it.
+- **The data-plane scrape bypass** (capability `gateway-scrape-bypass`). With
+  the `agentgateway-data-plane-scrape-bypass` flag on, the agentgateway
+  data-plane pods carry `ambient.istio.io/bypass-inbound-capture: "true"`, so
+  Prometheus's plaintext scrape reaches them. ztunnel then no longer captures
+  those pods' inbound traffic, so `kore-system`'s STRICT default and its
+  default-deny policy no longer gate them (#2118, PR #2127). Decided by
+  [ADR 0081](../name-serving/decisions/0081-agentgateway-replaces-istio-ingress.md#decision)'s
+  refinement of 2026-12-02 (#2509), which sets the flag off in every committed
+  overlay.
 
 ## What it does not offer
 
@@ -207,8 +203,8 @@ past the mesh that Telemetry cannot provide) and Identity and access
 (the peer identity, ADR 0066). Capabilities found while drafting this charter
 are filed as requests against this domain:
 
-- #2509: decide the data-plane scrape bypass and its trade-off as an ADR, so
-  it can enter the capability list.
+- #2509 is answered: ADR 0081's refinement of 2026-12-02 decides the data-plane
+  scrape bypass and its trade-off, so it is the capability `gateway-scrape-bypass`.
 
 ## Open questions
 
@@ -217,9 +213,9 @@ are filed as requests against this domain:
   the gateway pod, and admits it in `gateway-allow-https` (PR #1477). ADR 0081's
   addendum names the listener port only, and
   [ADR 0136](../name-serving/decisions/0136-the-shared-gateway-serves-database-routes-on-a-loopback-5432-passthrough-listener-behind-database-routes.md),
-  Name serving's decision for the database listener, is `proposed` and does not
-  name the mesh port. When ADR 0136 is decided, it should state this port, or a
-  refinement of ADR 0081 should.
+  Name serving's decision for the database listener, is accepted and does not
+  name the mesh port. It should state this port, or a refinement of ADR 0081
+  should.
 
 ## Decisions
 

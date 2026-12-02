@@ -160,7 +160,7 @@ nothing else from this domain:
   `infra/observability/**`; the alert files under it are claimed here (see
   Owned code), and the two lanes settle that line when Telemetry drafts its
   charter.
-- **Evidence and activation** owns the evidence series (ADR 0174, proposed),
+- **Evidence and activation** owns the evidence series (ADR 0174, accepted),
   the activation window and its disk floor. It reads the free-space series this
   domain's disk template records, and it asks this domain for a way to tell the
   owner when a window fails (#1530, through #2544).

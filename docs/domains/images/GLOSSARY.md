@@ -189,7 +189,7 @@ term. They go to the naming pass (#2573) as open questions in
 
 - **Admission**: this domain says image admission, and the map's glossary lists
   only the admission gate (Admission policy).
-- **Attestation**: ADR 0170's attestations are proposed, and the map has no entry.
+- **Attestation**: ADR 0170's attestations are decided (accepted 2026-12-02), and the map has no entry.
 - **Signer and trust**: the image trust authority, a trust list and the signer
   trust are one record under three names. The map has no entry.
 - **Warn and enforce**: ADR 0032's trust mode words. The map's Dryrun entry lists
