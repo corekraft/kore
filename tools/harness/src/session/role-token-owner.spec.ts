@@ -143,7 +143,7 @@ describe("roleToken for a writer with the owner-writer flag on", () => {
 });
 
 describe("roleToken for a judge with the owner-writer flag on", () => {
-  it("mints from the kore-judge App with its grant and never reads the PAT", async () => {
+  it("mints from the kore-judge App with contents write, so judge merge can land, and never reads the PAT", async () => {
     answer({ ...KEYCHAIN, "kore.judge.pat": undefined });
 
     await expect(roleToken(deps, "judge")).resolves.toEqual({ token: "ghs_t" });
@@ -159,7 +159,7 @@ describe("roleToken for a judge with the owner-writer flag on", () => {
       repositories: ["kore"],
       permissions: {
         pull_requests: "write",
-        contents: "read",
+        contents: "write",
         metadata: "read",
       },
     });

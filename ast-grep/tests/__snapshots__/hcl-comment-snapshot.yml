@@ -1,0 +1,20 @@
+id: hcl-comment
+snapshots:
+  "/* block */\na = 1\n":
+    labels:
+      - source: /* block */
+        style: primary
+        start: 0
+        end: 11
+  "// slashes\na = 1\n":
+    labels:
+      - source: // slashes
+        style: primary
+        start: 0
+        end: 10
+  "a = 1 # trailing\n":
+    labels:
+      - source: "# trailing"
+        style: primary
+        start: 6
+        end: 16

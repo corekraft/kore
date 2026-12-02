@@ -1,3 +1,4 @@
+import { isBranchReview } from "./schema-review.js";
 import {
   PAYLOAD_RULES,
   type EvidenceOrigin,
@@ -243,6 +244,7 @@ const RULES: readonly Rule[] = [
     // A decision recorded before it carried its issue number has none, and still reads; so does a
     // route recorded without a posted question (#854), which carries no issue number.
     omittableOn: ["decision.made", "decision.routed"],
+    omittableWhen: isBranchReview,
   },
   {
     field: "tokens",
