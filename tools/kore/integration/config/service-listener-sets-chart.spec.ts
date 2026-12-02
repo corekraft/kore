@@ -1,0 +1,245 @@
+import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { promisify } from "node:util";
+import { expect, test } from "vitest";
+import { findRoot } from "../../src/config/index.js";
+
+interface Fixture {
+  gateway: "internal" | "external";
+  internal: string;
+  public: string[];
+  claimed: string[];
+}
+
+const run = promisify(execFile);
+const chart = "infra/charts/golden-path-workload";
+const goldens = "tools/kore/integration/config/fixtures";
+const frontend = `ghcr.io/corekraft/kore/static-frontend-template@sha256:${"a".repeat(64)}`;
+const bff = `ghcr.io/corekraft/kore/kotlin-bff-template@sha256:${"b".repeat(64)}`;
+
+const images = [
+  "--set",
+  "service=auth",
+  "--set",
+  `frontend.image=${frontend}`,
+  "--set",
+  `bff.image=${bff}`,
+];
+const goldenIngress = [
+  "--set",
+  "ingress.host=auth.acme.kore.internal",
+  "--set",
+  "ingress.gatewayClassName=agentgateway",
+];
+const ownGateway = ["--set", "ingress.issuer=kore-local-ca"];
+const sharedGateway = [
+  "--set",
+  "ingress.sharedGateway.name=kore-shared",
+  "--set",
+  "ingress.sharedGateway.namespace=kore-system",
+  "--set",
+  "ingress.sharedGateway.domain=acme.kore.internal",
+];
+const workload = [
+  ...images,
+  "--set",
+  "ingress.host=auth.acme.example.com",
+  "--set",
+  "ingress.gatewayClassName=agentgateway",
+];
+
+const flagOn = ["--set-json", 'features={"service-listener-sets":true}'];
+const flagOff = ["--set-json", 'features={"service-listener-sets":false}'];
+const gateways = [
+  "--set",
+  "ingress.internalGateway.name=kore-gateway",
+  "--set",
+  "ingress.internalGateway.namespace=kore-system",
+  "--set",
+  "ingress.externalGateway.name=kore-gateway-external",
+  "--set",
+  "ingress.externalGateway.namespace=kore-system",
+];
+
+const internalRecord: Fixture = {
+  gateway: "internal",
+  internal: "auth.acme.example.com",
+  public: [],
+  claimed: [],
+};
+const externalDefault: Fixture = {
+  gateway: "external",
+  internal: "auth.acme.internal.example.com",
+  public: ["auth.acme.example.com"],
+  claimed: [],
+};
+const externalList: Fixture = {
+  gateway: "external",
+  internal: "auth.acme.internal.example.com",
+  public: ["login.example.com", "shop.example.com"],
+  claimed: ["login.example.com", "shop.example.com"],
+};
+
+function namesArgs(input: Fixture): string[] {
+  return [
+    "--set",
+    `ingress.gateway=${input.gateway}`,
+    "--set-json",
+    `ingress.names=${JSON.stringify({
+      internal: input.internal,
+      public: input.public,
+      claimed: input.claimed,
+    })}`,
+  ];
+}
+
+async function render(...set: string[]): Promise<string> {
+  const root = await findRoot();
+  const { stdout } = await run("helm", [
+    "template",
+    "golden-path-workload",
+    join(root, chart),
+    ...set,
+  ]);
+  return stdout;
+}
+
+async function golden(name: string): Promise<string> {
+  return readFile(join(await findRoot(), goldens, name), "utf8");
+}
+
+const withoutSourceHeaders = (stdout: string) =>
+  stdout.replace(/^# Source: .*\n/gm, "").trimEnd();
+
+const documents = (stdout: string) =>
+  stdout.split("\n---\n").filter((doc) => /^kind:/m.test(doc));
+
+const ofKind = (stdout: string, kind: string) =>
+  documents(stdout).filter((doc) =>
+    new RegExp(`^kind: ${kind}$`, "m").test(doc),
+  );
+
+test("with the flag off the default render is byte-identical to main's golden", async () => {
+  const rendered = await render(...images, ...flagOff);
+  assert.equal(
+    withoutSourceHeaders(rendered),
+    withoutSourceHeaders(
+      await golden("golden-path-workload-default.golden.yaml"),
+    ),
+  );
+});
+
+test("with the flag off the own-gateway render is byte-identical to main's golden", async () => {
+  const rendered = await render(
+    ...images,
+    ...goldenIngress,
+    ...ownGateway,
+    ...flagOff,
+  );
+  assert.equal(
+    withoutSourceHeaders(rendered),
+    withoutSourceHeaders(
+      await golden("golden-path-workload-ingress.golden.yaml"),
+    ),
+  );
+});
+
+test("with the flag off the shared-gateway render is byte-identical to main's golden", async () => {
+  const rendered = await render(
+    ...images,
+    ...goldenIngress,
+    ...sharedGateway,
+    ...flagOff,
+  );
+  assert.equal(
+    withoutSourceHeaders(rendered),
+    withoutSourceHeaders(
+      await golden("golden-path-workload-shared-gateway.golden.yaml"),
+    ),
+  );
+});
+
+test("with the flag on an internal service renders one route on its internal name, and no Gateway, Certificate or ListenerSet", async () => {
+  const rendered = await render(
+    ...workload,
+    ...gateways,
+    ...namesArgs(internalRecord),
+    ...flagOn,
+  );
+  const routes = ofKind(rendered, "HTTPRoute");
+  expect(routes).toHaveLength(1);
+  expect(routes[0]).toContain(`    - "auth.acme.example.com"\n`);
+  expect(ofKind(rendered, "Gateway")).toHaveLength(0);
+  expect(ofKind(rendered, "Certificate")).toHaveLength(0);
+  expect(ofKind(rendered, "ListenerSet")).toHaveLength(0);
+});
+
+test("with the flag on an external service with no list renders its default public name beside its internal name, and no ListenerSet inside its own zone", async () => {
+  const rendered = await render(
+    ...workload,
+    ...gateways,
+    ...namesArgs(externalDefault),
+    ...flagOn,
+  );
+  const [route] = ofKind(rendered, "HTTPRoute");
+  expect(route).toContain(`    - "auth.acme.internal.example.com"\n`);
+  expect(route).toContain(`    - "auth.acme.example.com"\n`);
+  expect(ofKind(rendered, "ListenerSet")).toHaveLength(0);
+});
+
+test("with the flag on an external service with a list renders exactly the listed names beside its internal name, and one ListenerSet per claimed name", async () => {
+  const rendered = await render(
+    ...workload,
+    ...gateways,
+    ...namesArgs(externalList),
+    ...flagOn,
+  );
+  const [route] = ofKind(rendered, "HTTPRoute");
+  expect(route).toContain(`    - "auth.acme.internal.example.com"\n`);
+  expect(route).toContain(`    - "login.example.com"\n`);
+  expect(route).toContain(`    - "shop.example.com"\n`);
+  expect(route).not.toContain("auth.acme.example.com");
+  const listenerSets = ofKind(rendered, "ListenerSet");
+  expect(listenerSets).toHaveLength(2);
+  const claimed = listenerSets.join("\n");
+  expect(claimed).toContain(`hostname: "login.example.com"`);
+  expect(claimed).toContain(`hostname: "shop.example.com"`);
+  expect(claimed).toContain("name: kore-gateway-external\n");
+});
+
+test("with the flag on every route names its HTTPS listener as its section and attaches to no port 80 listener", async () => {
+  for (const input of [internalRecord, externalDefault, externalList]) {
+    const rendered = await render(
+      ...workload,
+      ...gateways,
+      ...namesArgs(input),
+      ...flagOn,
+    );
+    const [route] = ofKind(rendered, "HTTPRoute");
+    expect(route).toContain("sectionName: https\n");
+    expect(route).not.toContain("sectionName: http\n");
+  }
+});
+
+test("with the flag on a route's parents are the internal Gateway always, and the external Gateway only for an external service", async () => {
+  const internal = await render(
+    ...workload,
+    ...gateways,
+    ...namesArgs(internalRecord),
+    ...flagOn,
+  );
+  const external = await render(
+    ...workload,
+    ...gateways,
+    ...namesArgs(externalDefault),
+    ...flagOn,
+  );
+  const [internalRoute] = ofKind(internal, "HTTPRoute");
+  const [externalRoute] = ofKind(external, "HTTPRoute");
+  expect(internalRoute).toContain("name: kore-gateway\n");
+  expect(internalRoute).not.toContain("name: kore-gateway-external\n");
+  expect(externalRoute).toContain("name: kore-gateway\n");
+  expect(externalRoute).toContain("name: kore-gateway-external\n");
+});

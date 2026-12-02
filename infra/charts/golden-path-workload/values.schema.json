@@ -159,7 +159,7 @@
       }
     },
     "features": {
-      "description": "The flags the chart gates on, by name. service-listener-sets renders each claimed foreign name's Certificate; off, every render is unchanged.",
+      "description": "The flags the chart gates on, by name. service-listener-sets (ADR 0159) renders each service's route and ListenerSets from ingress.names, with no per-service Gateway or Certificate; off, every render is unchanged.",
       "type": "object",
       "additionalProperties": { "type": "boolean" }
     },
@@ -217,6 +217,48 @@
               "minLength": 1,
               "maxLength": 190
             }
+          }
+        },
+        "gateway": {
+          "description": "The service record's gateway, read only while service-listener-sets is on: internal parents the route on the internal Gateway alone; external also parents it on the external Gateway.",
+          "type": "string",
+          "enum": ["internal", "external"]
+        },
+        "names": {
+          "description": "The service's names from the one derivation (ADR 0159), read only while service-listener-sets is on: internal is the name every route carries; public is the names the route also carries; claimed is the public names that each get a ListenerSet.",
+          "type": "object",
+          "required": ["internal"],
+          "additionalProperties": false,
+          "properties": {
+            "internal": { "type": "string", "minLength": 1, "maxLength": 253 },
+            "public": {
+              "type": "array",
+              "items": { "type": "string", "minLength": 1, "maxLength": 253 }
+            },
+            "claimed": {
+              "type": "array",
+              "items": { "type": "string", "minLength": 1, "maxLength": 253 }
+            }
+          }
+        },
+        "internalGateway": {
+          "description": "The internal platform Gateway the route is parented on, read only while service-listener-sets is on.",
+          "type": "object",
+          "required": ["name", "namespace"],
+          "additionalProperties": false,
+          "properties": {
+            "name": { "type": "string", "minLength": 1 },
+            "namespace": { "type": "string", "minLength": 1 }
+          }
+        },
+        "externalGateway": {
+          "description": "The external platform Gateway, read only while service-listener-sets is on: the route of a gateway external service is parented on it, and each claimed name's ListenerSet attaches to it.",
+          "type": "object",
+          "required": ["name", "namespace"],
+          "additionalProperties": false,
+          "properties": {
+            "name": { "type": "string", "minLength": 1 },
+            "namespace": { "type": "string", "minLength": 1 }
           }
         }
       }
