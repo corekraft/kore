@@ -1,4 +1,5 @@
 import type { ChangedFile } from "./diff.js";
+import type { BaseOverlay } from "./hints.js";
 import { MANIFEST, VERSIONS } from "./tooling.js";
 
 /** Runs one `gh api` call with these arguments and returns its stdout. */
@@ -19,14 +20,7 @@ export async function manifestSides(
   headSha: string,
   path: string = MANIFEST,
 ): Promise<ManifestSides> {
-  const mergeBase = (
-    await api([
-      "api",
-      `repos/${repo}/compare/${baseSha}...${headSha}`,
-      "--jq",
-      ".merge_base_commit.sha",
-    ])
-  ).trim();
+  const mergeBase = await mergeBaseOf(api, repo, baseSha, headSha);
   const before = await api([
     ...RAW,
     `repos/${repo}/contents/${path}?ref=${mergeBase}`,
@@ -38,7 +32,84 @@ export async function manifestSides(
   return { before, after };
 }
 
+async function mergeBaseOf(
+  api: Api,
+  repo: string,
+  baseSha: string,
+  headSha: string,
+): Promise<string> {
+  return (
+    await api([
+      "api",
+      `repos/${repo}/compare/${baseSha}...${headSha}`,
+      "--jq",
+      ".merge_base_commit.sha",
+    ])
+  ).trim();
+}
+
 const OVERLAY = /^infra\/environments\/[^/]+\/environment\.yaml$/;
+
+function featuresOf(text: string): Record<string, unknown> | null {
+  try {
+    const features = (JSON.parse(text) as { features?: unknown } | null)
+      ?.features;
+    if (features === undefined) {
+      return {};
+    }
+    return typeof features === "object" &&
+      features !== null &&
+      !Array.isArray(features)
+      ? (features as Record<string, unknown>)
+      : null;
+  } catch (error) {
+    if (error instanceof SyntaxError) {
+      return null;
+    }
+    throw error;
+  }
+}
+
+const lines = (text: string): string[] =>
+  text.split("\n").filter((line) => line.length > 0);
+
+export async function baseOverlays(
+  api: Api,
+  repo: string,
+  baseSha: string,
+  headSha: string,
+): Promise<BaseOverlay[]> {
+  const mergeBase = await mergeBaseOf(api, repo, baseSha, headSha);
+  const environments = lines(
+    await api([
+      "api",
+      `repos/${repo}/contents/infra/environments?ref=${mergeBase}`,
+      "--jq",
+      '.[] | select(.type == "dir") | .name',
+    ]),
+  );
+  const listed = await Promise.all(
+    environments.map(async (environment) =>
+      (
+        await api([
+          "api",
+          `repos/${repo}/contents/infra/environments/${environment}?ref=${mergeBase}`,
+          "--jq",
+          '.[] | select(.type == "file" and .name == "environment.yaml") | .path',
+        ])
+      ).trim(),
+    ),
+  );
+  const paths = listed.filter((p) => OVERLAY.test(p));
+  return Promise.all(
+    paths.map(async (path) => ({
+      environment: path.split("/")[2] ?? "",
+      features: featuresOf(
+        await api([...RAW, `repos/${repo}/contents/${path}?ref=${mergeBase}`]),
+      ),
+    })),
+  );
+}
 
 /**
  * Attaches the manifest's sides to the diff's manifest entry, and the head text to each environment
