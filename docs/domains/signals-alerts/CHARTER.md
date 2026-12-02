@@ -111,11 +111,12 @@ nothing else from this domain:
   `ExternalDNSSyncErrors` renders, and with `acme-dns01` on,
   `CertificateNotReady` and `CertificateNearExpiry` render, as Grafana-managed
   rules in `kore-platform-alert-rules` on the one path (PR #2026). They are
-  built and follow the contract, but the ADR that decides them,
+  built and follow the contract. The ADR that decides them,
   [ADR 0182](decisions/0182-platform-alerts-for-external-dns-and-certificates-are-grafana-managed-rules.md),
-  is `proposed`, so this domain does not offer them: they are not yet a
-  capability (ADR 0193, Refinements of 2026-11-29). #2543 decides them, with
-  the route of the platform rule file.
+  is accepted (#3079, 2026-12-02), but no live proof is recorded yet, and the
+  route of the platform rule file's seven collector and disk rules is still
+  open under #2543. So this domain does not offer them yet: they are not yet a
+  capability (ADR 0193, Refinements of 2026-11-29).
 
 ## What it does not offer
 
@@ -267,8 +268,9 @@ from Evidence and activation (#1530), Data protection and recovery (#1665) and
 Names and certificates (#1622, #2067). Capabilities found while drafting this
 charter are filed as requests against this domain:
 
-- #2543: decide how platform alerts reach the contact point: accept or reject
-  ADR 0182, and route the platform rule file's collector and disk alerts.
+- #2543: decide how platform alerts reach the contact point: route the platform
+  rule file's collector and disk alerts. ADR 0182 is accepted (#3079), and its
+  live proof is still owed.
 - #2544: offer a way to raise a notify-only alert from an event that is not a
   metric series, on the one path, for #1530 and #1622.
 
@@ -292,6 +294,6 @@ This domain's ADRs, from
 [ADR 0177](decisions/0177-service-alert-rules-are-grafana-managed-rules-over-the-prometheus-datasource.md)
 (`accepted`) and
 [ADR 0182](decisions/0182-platform-alerts-for-external-dns-and-certificates-are-grafana-managed-rules.md)
-(`proposed`). They move into `decisions/` here with #2428. ADR 0051, whose
+(`accepted`). They move into `decisions/` here with #2428. ADR 0051, whose
 tenant alerting half this domain would build, is Telemetry's; ADR 0019 is
 Telemetry's too.
