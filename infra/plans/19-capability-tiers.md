@@ -255,11 +255,34 @@ Edges not followed, which go the owner-item route:
 1. #1516 (wave 0): Alert on node disk and volume fill, notify-only, and expose free disk as a series
 2. #2700 (wave 0): Host and node: kernel reboot playbook with its window (for #1539)
 3. #2701 (wave 0): Factory delivery loop: stop and restart the delivery tick and agent panes around a host reboot (for #1539)
+4. #2948 (wave 0): No code comments, audit: pin ast-grep and add its empty config
+5. #2956 (wave 0): No code comments, suppressions: move oxlint-disable comments
+6. #2957 (wave 0): No code comments, suppressions: move nosemgrep comments
+7. #2958 (wave 0): No code comments, suppressions: fix shellcheck disable and ts-expect-error
+8. #2959 (wave 0): No code comments, suppressions: move action release tags into versions.yaml
+9. #2960 (wave 0): No code comments, suppressions: tests that read comments read data instead
+10. #2961 (wave 0): No code comments, identity check: runner, YAML and JSON
+11. #2965 (wave 0): No code comments, identity check: judge accepts it for cluster-facing no-behaviour-change
+12. #2966 (wave 0): No code comments, strip: strip script
+13. #2949 (wave 1): No code comments, audit: TypeScript and JavaScript comment rules
+14. #2950 (wave 1): No code comments, audit: YAML and JSON comment rules
+15. #2951 (wave 1): No code comments, audit: Kotlin, Bash and Hcl comment rules
+16. #2952 (wave 1): No code comments, audit: line-start comment rules
+17. #2962 (wave 1): No code comments, identity check: TypeScript and JavaScript
+18. #2963 (wave 1): No code comments, identity check: Helm
+19. #2964 (wave 1): No code comments, identity check: Kotlin, shell, HCL and line-start languages
+20. #2953 (wave 2): No code comments, audit: mise run lint:comments task
+21. #2954 (wave 3): No code comments, audit: CI check prints the comment audit
+22. #2955 (wave 3): No code comments, audit: post the audit JSON to the reference issue
+23. #2967 (wave 4): No code comments, strip: remove every comment and enforce in the task
+24. #2968 (wave 5): No code comments, enforce: commit hook runs the comment check
+25. #2969 (wave 5): No code comments, enforce: post-edit hook runs the comment check
+26. #2970 (wave 5): No code comments, enforce: rule text in CONTRIBUTING.md
 
 - Owner items, to the researcher and challenger: #2532
 - Live runs, to the live runner: #1544, #1545, #1559
 - Blocked builds, join the queue when their blocker closes: #1539, #1582
-- Specs and concepts, closed by the building agent: #1511
+- Specs and concepts, closed by the building agent: #1511, #2947
 
 ## Steps
 
@@ -345,6 +368,8 @@ workload-autoscaling also score 26 but are already decided in their domains'
 - [ ] suborg sandbox (Suborgs, Name serving): #2712, #2713, #1673, #1554,
       #1557, #1559, #1582, #1583.
 - [ ] hostname-ownership-audit (Name serving): #1642.
+- [ ] no-code-comments (plan 20, owner 2026-12-01): #2948 to #2970, worked
+      on an API budget; each waits on #2973 (ADR 0204) merging.
 
 ## Next
 
