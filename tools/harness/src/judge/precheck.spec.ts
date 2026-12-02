@@ -8,7 +8,6 @@ import {
   gatherGuardrailChanges,
   hostnameClaims,
   lengthAudit,
-  parsePrView,
   type Checks,
   type PrView,
 } from "./checks.js";
@@ -18,8 +17,8 @@ import { JudgeError } from "./errors.js";
 import { hintsFor, type Hints } from "./hints.js";
 import { withManifestSides } from "./manifest-source.js";
 import { precheck } from "./precheck.js";
-import { readPrDiff } from "./pr-diff.js";
 import { fakeDeps, NO_CLAIMS } from "./precheck-support.js";
+import { readDiff, readPr, run as ghRun } from "./pr-read.js";
 import { assess } from "./verdict.js";
 
 // Every collaborator of the precheck is mocked: its behaviour is the wiring the
@@ -29,7 +28,7 @@ vi.mock("./declaration.js");
 vi.mock("./diff.js");
 vi.mock("./hints.js");
 vi.mock("./manifest-source.js");
-vi.mock("./pr-diff.js");
+vi.mock("./pr-read.js");
 vi.mock("./verdict.js");
 
 const ROOT = "/repo";
@@ -72,10 +71,9 @@ const run = () => precheck(context(), ROOT, REPO, 42, REVIEWERS);
 
 /** A PR that passes every check and whose diff matches its declared pattern. */
 function ready(): void {
-  runner.run.mockResolvedValue({ stdout: "", stderr: "", code: 0 });
-  vi.mocked(parsePrView).mockReturnValue(PR_VIEW);
+  vi.mocked(readPr).mockResolvedValue(PR_VIEW);
   vi.mocked(parseDeclaration).mockReturnValue(DECLARED);
-  vi.mocked(readPrDiff).mockResolvedValue(RAW_DIFF);
+  vi.mocked(readDiff).mockResolvedValue(RAW_DIFF);
   vi.mocked(parseDiff).mockReturnValue(FILES);
   vi.mocked(withManifestSides).mockResolvedValue(FILES);
   vi.mocked(hintsFor).mockReturnValue(HINTS);
@@ -160,9 +158,18 @@ describe("precheck hands each step the PR's own commits and files", () => {
   it("parses the diff read for the PR's own commits", async () => {
     ready();
     await run();
-    expect(readPrDiff).toHaveBeenCalledExactlyOnceWith(
-      runner,
-      expect.objectContaining({ pr: 42, commits: { base: BASE, head: HEAD } }),
+    expect(readPr).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      ROOT,
+      REPO,
+      42,
+    );
+    expect(readDiff).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      ROOT,
+      REPO,
+      42,
+      PR_VIEW,
     );
     expect(parseDiff).toHaveBeenCalledWith(RAW_DIFF);
   });
@@ -179,15 +186,16 @@ describe("precheck hands each step the PR's own commits and files", () => {
     );
   });
 
-  it("gives the manifest reader gh api calls through the same runner, in the repository root", async () => {
+  it("gives the manifest reader gh api calls through the PR reader's runner, in the repository root", async () => {
     ready();
     await run();
     const api = vi.mocked(withManifestSides).mock.calls[0]?.[1];
     await api?.(["api", "repos/corekraft/kore/contents/x"]);
-    expect(runner.run).toHaveBeenLastCalledWith(
-      "gh",
+    expect(ghRun).toHaveBeenLastCalledWith(
+      expect.anything(),
+      ROOT,
       ["api", "repos/corekraft/kore/contents/x"],
-      { cwd: ROOT },
+      42,
     );
   });
 
@@ -224,20 +232,11 @@ describe("precheck carries the inventory changes a diff makes", () => {
 });
 
 describe("precheck names a gh failure instead of reporting a verdict", () => {
-  it("throws a judge error naming the gh call, the PR and its stderr", async () => {
-    runner.run.mockResolvedValue({ stdout: "", stderr: "no auth\n", code: 1 });
-    await expect(run()).rejects.toBeInstanceOf(JudgeError);
-    await expect(run()).rejects.toThrow(
-      "gh pr view failed for PR #42: no auth. Check `gh auth status`",
-    );
-  });
-
-  it("throws when gh returns output that cannot be read as a PR", async () => {
-    runner.run.mockResolvedValue({ stdout: "x", stderr: "", code: 0 });
-    vi.mocked(parsePrView).mockReturnValue(undefined);
-    await expect(run()).rejects.toThrow(
-      "gh returned unreadable output for PR #42.",
-    );
+  it("lets the error of reading the PR through, reading no diff and no check", async () => {
+    vi.mocked(readPr).mockRejectedValue(new JudgeError("no auth"));
+    await expect(run()).rejects.toThrow("no auth");
+    expect(readDiff).not.toHaveBeenCalled();
+    expect(gatherChecks).not.toHaveBeenCalled();
   });
 });
 
