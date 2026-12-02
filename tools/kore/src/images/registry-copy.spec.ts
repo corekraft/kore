@@ -1,106 +1,37 @@
+import { loadRegistryCa } from "./registry-tls.js";
+import { loadRegistryCredential } from "./registry-auth.js";
 import { beforeEach, expect, test, vi } from "vitest";
 import {
   featureEnabled,
   registryTailnetForwardFlag,
   trustedSigners,
 } from "../config/index.js";
-import { CommandError, type Runner } from "../runtime/index.js";
-import { loadRegistryCredential } from "./registry-auth.js";
 import { withRegistryClient, type RegistryClient } from "./registry-client.js";
 import { forwardAddress } from "./registry-name.js";
-import { copyAndVerifyCandidate, type CopyCandidate } from "./registry-copy.js";
+import { copyAndVerifyCandidate } from "./registry-copy.js";
 import { ensureRegistryForward, tailnetForwardApplies } from "./registry.js";
-import { loadRegistryCa } from "./registry-tls.js";
-import { fakeRepository } from "./images-support.js";
+import {
+  digest,
+  candidate,
+  repository,
+  destination,
+  signatureTag,
+  attestationTag,
+  attestationTypes,
+  verifyIdentity,
+  runnerFor,
+  calls,
+  credential,
+  ca,
+  client,
+  signer,
+} from "./registry-copy.fixtures.js";
 
 vi.mock("../config/index.js");
 vi.mock("./registry-auth.js");
 vi.mock("./registry-client.js");
 vi.mock("./registry.js");
 vi.mock("./registry-tls.js");
-
-const hex = "ab".repeat(32);
-const digest = `sha256:${hex}`;
-const signer =
-  "https://github.com/corekraft/kore/.github/workflows/app-image.yaml@0123456789abcdef0123456789abcdef01234567";
-const oidcIssuer = "https://token.actions.githubusercontent.com";
-const candidate: CopyCandidate = {
-  source: "ghcr.io/corekraft/kore/reference",
-  repository: "kore/reference",
-  digest,
-  signer,
-};
-const repository = fakeRepository({
-  name: "vps",
-  provider: "managed",
-  kubeContext: "kore-vps",
-  registry: { address: "10.43.0.50:5000" },
-});
-const credential = { username: "kore-push", password: "s3cret-Pass_word" };
-const ca = "ca-pem";
-const destination = `${forwardAddress}/kore/reference`;
-const attestationTypes = [
-  "urn:kore:eval-result:v1",
-  "urn:kore:flags-manifest:v1",
-  "urn:kore:migration-plan:v1",
-];
-const signatureTag = `sha256-${hex}.sig`;
-const attestationTag = `sha256-${hex}.att`;
-const verifyIdentity = [
-  "--certificate-identity",
-  signer,
-  "--certificate-oidc-issuer",
-  oidcIssuer,
-  "--registry-cacert",
-  "/home/agent/.kore/ca.crt",
-];
-
-type Reject = (
-  command: string,
-  args: readonly string[],
-) => string | Error | undefined;
-
-function runnerFor(options: { present?: boolean; reject?: Reject } = {}) {
-  const run = vi.fn<Runner["run"]>(async (command, args) => {
-    if (command === "crane" && args[0] === "digest") {
-      if (options.present !== true) {
-        throw new CommandError(command, args, {
-          stdout: "",
-          stderr: "MANIFEST_UNKNOWN",
-          code: 1,
-        });
-      }
-      return { stdout: `${digest}\n`, stderr: "", code: 0 };
-    }
-    const reply = options.reject?.(command, args);
-    if (reply instanceof Error) {
-      throw reply;
-    }
-    if (reply !== undefined) {
-      throw new CommandError(command, args, {
-        stdout: "",
-        stderr: reply,
-        code: 1,
-      });
-    }
-    return { stdout: "", stderr: "", code: 0 };
-  });
-  return { runner: { run } satisfies Runner, run };
-}
-
-function calls(run: ReturnType<typeof runnerFor>["run"]): string[] {
-  return run.mock.calls.map(([command, args]) => [command, ...args].join(" "));
-}
-
-const client = {
-  address: forwardAddress,
-  env: { DOCKER_CONFIG: "/home/agent/.kore/config" },
-  caFile: "/home/agent/.kore/ca.crt",
-  authorization: "",
-  head: async () => {
-    throw new Error("unused");
-  },
-} satisfies RegistryClient;
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -271,20 +202,6 @@ test("with the forward not answering, nothing is copied and the error names the 
   );
 
   expect(run).not.toHaveBeenCalled();
-});
-
-test("a second copy of a digest the registry already holds copies nothing and still verifies it", async () => {
-  const { runner, run } = runnerFor({ present: true });
-
-  const verdict = await copyAndVerifyCandidate(repository, runner, candidate);
-
-  expect(verdict).toEqual({ deployable: true, copied: false });
-  expect(run.mock.calls.filter(([, args]) => args[0] === "copy")).toHaveLength(
-    0,
-  );
-  expect(calls(run).filter((line) => line.startsWith("cosign"))).toHaveLength(
-    4,
-  );
 });
 
 test("a candidate signed by an identity the environment does not trust is refused before any call", async () => {

@@ -12,6 +12,7 @@ import { ensureRegistryForward, tailnetForwardApplies } from "./registry.js";
 import { loadRegistryCa } from "./registry-tls.js";
 
 const digestPattern = /^sha256:[0-9a-f]{64}$/;
+const unknownManifestPattern = /MANIFEST_UNKNOWN|manifest unknown/;
 const oidcIssuer = "https://token.actions.githubusercontent.com";
 const attestationTypes = [
   "urn:kore:eval-result:v1",
@@ -92,35 +93,48 @@ async function copyOntoForward(
     credential,
     ca,
     async (client) => {
-      const env = { ...process.env, ...client.env };
+      const env = {
+        ...process.env,
+        ...client.env,
+        SSL_CERT_FILE: client.caFile,
+      };
       const target = `${forwardAddress}/${candidate.repository}`;
       const reference = `${target}@${candidate.digest}`;
-      if (await holdsDigest(runner, reference, candidate.digest, env)) {
-        return { copied: false, ok: true };
-      }
-      const image = await attempt(
-        failures,
-        `copy ${candidate.digest} from ${candidate.source}`,
-        () =>
-          runner.run(
-            "crane",
-            ["copy", `${candidate.source}@${candidate.digest}`, reference],
-            { capture: false, env },
-          ),
-      );
-      if (!image) {
-        return { copied: false, ok: false };
-      }
-      for (const tag of artifactTags(candidate.digest)) {
-        await attempt(failures, `copy ${tag} from ${candidate.source}`, () =>
-          runner.run(
-            "crane",
-            ["copy", `${candidate.source}:${tag}`, `${target}:${tag}`],
-            { capture: false, env },
-          ),
+      const held = await holdsDigest(runner, reference, candidate.digest, env);
+      if (!held) {
+        const image = await attempt(
+          failures,
+          `copy ${candidate.digest} from ${candidate.source}`,
+          () =>
+            runner.run(
+              "crane",
+              ["copy", `${candidate.source}@${candidate.digest}`, reference],
+              { capture: false, env },
+            ),
         );
+        if (!image) {
+          return { copied: false, ok: false };
+        }
       }
-      return { copied: true, ok: true };
+      const present = held ? await listTags(runner, target, env) : [];
+      let copied = !held;
+      for (const tag of artifactTags(candidate.digest)) {
+        if (present.includes(tag)) {
+          continue;
+        }
+        const done = await attempt(
+          failures,
+          `copy ${tag} from ${candidate.source}`,
+          () =>
+            runner.run(
+              "crane",
+              ["copy", `${candidate.source}:${tag}`, `${target}:${tag}`],
+              { capture: false, env },
+            ),
+        );
+        copied ||= done;
+      }
+      return { copied, ok: true };
     },
     forwardAddress,
     { onlyAddress: true },
@@ -182,11 +196,23 @@ async function holdsDigest(
     });
     return stdout.trim() === digest;
   } catch (error) {
-    if (error instanceof CommandError) {
+    if (
+      error instanceof CommandError &&
+      unknownManifestPattern.test(error.result.stderr)
+    ) {
       return false;
     }
     throw error;
   }
+}
+
+async function listTags(
+  runner: Runner,
+  target: string,
+  env: NodeJS.ProcessEnv,
+): Promise<string[]> {
+  const { stdout } = await runner.run("crane", ["ls", target], { env });
+  return stdout.split("\n").map((tag) => tag.trim());
 }
 
 async function attempt(
