@@ -92,6 +92,10 @@ run = "npm --prefix tools/harness run format:check"
 description = "Format files with the pinned prettier: mise run format <files>"
 run = "tools/kore/node_modules/.bin/prettier --write"
 
+[tasks.identity-check]
+description = "Compare parsed values between two commits: mise run identity-check <base> <head>"
+run = "node tools/harness/scripts/identity-check.mjs"
+
 [tasks.test-hooks]
 description = "Check skill links and workflow permissions with the harness hooks, and that the settings deny list is the one the inventory generates. full.yml static-checks runs kb-check --strict, dispatched once per landing by harness queue merge. The hook and eval tests are integration tests (#373), run by test-integration and the integration merge check. Runs the kore barrel-rule test first, so full.yml static-checks covers it until integration tests have their own step (#418)"
 depends = ["test-barrel-rule"]

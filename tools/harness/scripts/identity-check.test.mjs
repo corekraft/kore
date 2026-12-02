@@ -1,0 +1,118 @@
+import assert from "node:assert/strict";
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+
+const script = fileURLToPath(new URL("./identity-check.mjs", import.meta.url));
+
+function compare(t, before, after) {
+  const cwd = mkdtempSync(join(process.cwd(), ".identity-check-test-"));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  const git = (...args) =>
+    execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
+  const commit = (files, message) => {
+    for (const [path, text] of Object.entries(files)) {
+      const target = join(cwd, path);
+      if (text === null) {
+        rmSync(target);
+      } else {
+        mkdirSync(dirname(target), { recursive: true });
+        writeFileSync(target, text);
+      }
+    }
+    git("add", "--all");
+    git(
+      "-c",
+      "user.name=Identity Test",
+      "-c",
+      "user.email=identity@example.invalid",
+      "-c",
+      "commit.gpgSign=false",
+      "-c",
+      "core.hooksPath=.git/no-hooks",
+      "commit",
+      "-qm",
+      message,
+    );
+    return git("rev-parse", "HEAD");
+  };
+  git("init", "-q");
+  const base = commit(before, "base");
+  const head = commit(after, "head");
+  for (const path of Object.keys(after)) {
+    rmSync(join(cwd, path), { force: true });
+  }
+  const { status, stdout, stderr } = spawnSync(
+    process.execPath,
+    [script, base, head],
+    {
+      cwd,
+      encoding: "utf8",
+    },
+  );
+  return { status, stdout, stderr };
+}
+
+test("proves a YAML comment removal from the commits even with no working copy of the file", (t) => {
+  assert.deepEqual(
+    compare(
+      t,
+      { "values.yml": "name: cat # note\n" },
+      { "values.yml": "name: cat\n" },
+    ),
+    {
+      status: 0,
+      stdout: '{"checked":1,"failures":[]}\n',
+      stderr: "",
+    },
+  );
+});
+
+test("reports all changed values across YAML documents and JSON files", (t) => {
+  const result = compare(
+    t,
+    {
+      "config.json": '{"id":9007199254740992}',
+      "values.yaml": "id: a\n---\nid: b\n",
+    },
+    {
+      "config.json": '{"id":9007199254740993}',
+      "values.yaml": "id: a\n---\nid: c\n",
+    },
+  );
+  assert.deepEqual(result, {
+    status: 1,
+    stdout:
+      '{"checked":2,"failures":[{"path":"config.json","reason":"parsed values differ"},{"path":"values.yaml","reason":"parsed values differ"}]}\n',
+    stderr: "",
+  });
+});
+
+test("ignores JSON formatting and mapping order", (t) => {
+  const result = compare(
+    t,
+    { "with space.json": '{"b":[2,3],"a":1}' },
+    { "with space.json": '{\n  "a": 1,\n  "b": [2, 3]\n}\n' },
+  );
+  assert.deepEqual(result, {
+    status: 0,
+    stdout: '{"checked":1,"failures":[]}\n',
+    stderr: "",
+  });
+});
+
+test("refuses to prove identity for an added file or an unsupported changed file", (t) => {
+  const result = compare(
+    t,
+    { "templates/values.yaml": "name: cat # note\n" },
+    { "added.json": "{}", "templates/values.yaml": "name: cat\n" },
+  );
+  assert.deepEqual(result, {
+    status: 1,
+    stdout:
+      '{"checked":2,"failures":[{"path":"added.json","reason":"not a content-only change to an existing regular file"},{"path":"templates/values.yaml","reason":"no identity comparer for this path"}]}\n',
+    stderr: "",
+  });
+});
