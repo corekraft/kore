@@ -6,6 +6,7 @@ import {
   diskChartMaterializer,
   IdentityHelmComparer,
 } from "./identity-helm.ts";
+import { IdentityOtherComparer } from "./identity-other.ts";
 
 function main(args) {
   const {
@@ -21,6 +22,7 @@ function main(args) {
     );
   }
   const report = new IdentityCheck(runIdentityCommand, [
+    new IdentityOtherComparer(runIdentityCommand),
     new IdentityConfigComparer(runIdentityCommand),
     new IdentityHelmComparer(runIdentityCommand, diskChartMaterializer),
   ]).check(base, head, paths);
