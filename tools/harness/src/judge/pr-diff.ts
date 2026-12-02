@@ -24,6 +24,19 @@ function refusedAsTooLarge(input: PrDiffInput, reason: string): JudgeError {
   );
 }
 
+function isCommitsView(
+  value: unknown,
+): value is { baseRefOid: string; headRefOid: string } {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "baseRefOid" in value &&
+    typeof value.baseRefOid === "string" &&
+    "headRefOid" in value &&
+    typeof value.headRefOid === "string"
+  );
+}
+
 async function commitsOf(
   runner: Runner,
   input: PrDiffInput,
@@ -59,13 +72,12 @@ async function commitsOf(
       throw error;
     }
   })();
-  const { baseRefOid, headRefOid } = (parsed ?? {}) as Record<string, unknown>;
-  if (typeof baseRefOid !== "string" || typeof headRefOid !== "string") {
+  if (!isCommitsView(parsed)) {
     throw new JudgeError(
       `gh returned unreadable commits for PR #${input.pr}, so its too-large diff cannot be read locally. ${input.fix}`,
     );
   }
-  return { base: baseRefOid, head: headRefOid };
+  return { base: parsed.baseRefOid, head: parsed.headRefOid };
 }
 
 async function localDiff(runner: Runner, input: PrDiffInput): Promise<string> {
