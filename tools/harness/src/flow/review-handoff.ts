@@ -1,14 +1,9 @@
-// The review hand-off (#2993): the seconds from a pull request's opening to its principles review
-// starting, and from the start to its verdict, so the wait between `pr open` and the verdict can be
-// split. Pure: the events and the window come in. The start is the `review.run` event labelled
-// `started:<head>` that `review run` records when it launches the Reviewer pane.
 import type { LedgerEvent } from "../ledger/index.js";
 import type { Span } from "./intervals.js";
 
 const STARTED = /^started:[0-9a-f]{7,40}$/;
 const VERDICT = /^(?:posted|unchanged):[0-9a-f]{7,40}$/;
 
-/** The count and the nearest-rank p50 and p60 of one interval's seconds; each null when none was read. */
 export interface IntervalFigure {
   count: number;
   p50Seconds: number | null;
@@ -16,15 +11,12 @@ export interface IntervalFigure {
 }
 
 export interface ReviewHandoff {
-  /** From the pull request's opening to the first review start. */
   openToStart: IntervalFigure;
-  /** From the first review start to the first verdict recorded after it. */
   startToVerdict: IntervalFigure;
 }
 
 const at = (event: LedgerEvent): number => Date.parse(event.occurredAt);
 
-/** The nearest-rank percentile of sorted values: the one at rank ceil(q × n); null for none. */
 function percentile(sorted: number[], q: number): number | null {
   const rank = Math.max(Math.ceil(q * sorted.length), 1);
   return sorted[rank - 1] ?? null;
@@ -39,7 +31,6 @@ function figureOf(seconds: number[]): IntervalFigure {
   };
 }
 
-/** The earliest time of a PR's events that pass `keep` and are not before `from`; undefined for none. */
 function earliest(
   events: LedgerEvent[],
   keep: (event: LedgerEvent) => boolean,
@@ -52,7 +43,6 @@ function earliest(
   return times.length === 0 ? undefined : Math.min(...times);
 }
 
-/** The two hand-off intervals over the pull requests that opened inside the window. */
 export function reviewHandoff(
   events: LedgerEvent[],
   window: Span,

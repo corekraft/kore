@@ -20,7 +20,6 @@ export async function reportOpened(
   if (linkWarning !== undefined) {
     deps.stderr(`warning: ${linkWarning}\n`);
   }
-  // Started before evidence runs, so the review runs beside it and CI; a failure to start is a warning only.
   const reviewWarning = await startReviewAtOpen(context, url);
   if (reviewWarning !== undefined) {
     deps.stderr(`warning: ${reviewWarning}\n`);

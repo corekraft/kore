@@ -19,7 +19,6 @@ vi.mock("./pr-link.js", () => ({
   linkPullRequest: vi.fn<(deps: unknown, url: string) => Promise<undefined>>(),
 }));
 
-// The review at open has its own unit spec.
 vi.mock("./pr-open-review.js", () => ({
   startReviewAtOpen: vi.fn<() => Promise<undefined>>(),
 }));

@@ -1,11 +1,9 @@
-// The bottleneck the flow report names: the stage with the most waiting time.
 import type { Tally } from "./tally.js";
 import type { Stage } from "./stage-of.js";
 
 export interface Bottleneck {
   stage: Stage;
   waitingSeconds: number;
-  /** The stage's waiting seconds over all stages' waiting seconds, 0 to 1. */
   share: number;
 }
 
@@ -16,7 +14,6 @@ export function nameBottleneck(
 ): { bottleneck: Bottleneck | null; bottleneckNote: string | null } {
   const stages = [...tally.totals.entries()];
   const totalMs = stages.reduce((sum, [, s]) => sum + s.waitingMs, 0);
-  // Strictly greater, in loop order, so an exact tie names the earlier stage.
   const [stage, worst] = stages.reduce((a, b) =>
     b[1].waitingMs > a[1].waitingMs ? b : a,
   );
