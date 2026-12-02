@@ -66,7 +66,7 @@ _Avoid_: Virtual host, server block
 **ListenerSet**:
 A Gateway API object in a suborg namespace that adds **Listeners** to a
 platform Gateway, which admits it only from a namespace carrying the
-**Shared-gateway label** (ADR 0159, `proposed`).
+**Shared-gateway label** (ADR 0159, accepted).
 _Avoid_: Per-service Gateway, listener patch
 
 **Route**:
@@ -84,32 +84,32 @@ _Avoid_: Service URL, default domain
 **Shared Gateway**:
 The **Platform Gateway** with the platform organization's wildcard listener,
 to which a service's route attaches in place of its own Gateway, behind
-`platform-shared-gateway` (ADR 0133, `proposed`).
+`platform-shared-gateway` (ADR 0133, accepted).
 _Avoid_: Common gateway, platform ingress
 
 **Shared-gateway label**:
 `platform.kore.dev/shared-gateway: "true"` on a namespace the platform owns.
 With `platform-shared-gateway` on, the **Shared Gateway** admits routes only
-from namespaces that carry it (ADR 0134, `proposed`). A preventive layer, not
+from namespaces that carry it (ADR 0134, accepted). A preventive layer, not
 a boundary on its own.
 _Avoid_: Tenant label, gateway selector
 
 **Database listener**:
 The `postgres` listener on the **Shared Gateway**: port 5432, TLS passthrough,
 so each database keeps its own certificate, behind `database-routes`
-(ADR 0136, `proposed`).
+(ADR 0136, accepted).
 _Avoid_: Postgres ingress, database port forward
 
 **Internal Gateway**:
 The Gateway that answers only on the tailnet. Every service is reachable
 through it by default, and every platform name lives behind it. It keeps the
-name `kore-gateway` (ADR 0160, `proposed`).
+name `kore-gateway` (ADR 0160, accepted).
 _Avoid_: Private gateway, tailnet gateway
 
 **External Gateway**:
 The Gateway that answers on the public internet, `kore-gateway-external`. A
 service reaches it only when its record says so, and only for the hostnames it
-claims; it carries HTTPS routes only (ADR 0160, `proposed`).
+claims; it carries HTTPS routes only (ADR 0160, accepted).
 _Avoid_: Public gateway, edge gateway
 
 **Platform name**:
@@ -121,13 +121,13 @@ _Avoid_: System hostname, infrastructure name
 **Internal name**:
 The name every service has under the _internal zone_ of its suborg, which
 is Names and certificates' term: `<service>.<suborg>.<internal domain>`. It
-never reaches public DNS (ADR 0159, `proposed`).
+never reaches public DNS (ADR 0159, accepted).
 _Avoid_: Private name, tailnet name
 
 **Hostname claim**:
 A hostname a service lists in its record so the platform serves it. The first
 claim merged wins and holds the name exclusively until the record or its
-suborg is removed (ADR 0159, `proposed`).
+suborg is removed (ADR 0159, accepted).
 _Avoid_: Hostname request, domain registration
 
 **Reserved name**:

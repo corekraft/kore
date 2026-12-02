@@ -106,7 +106,7 @@ not yet built, and none is listed above:
   the controller, so the vps registry is refilled by digest (shape `impl`).
 
 The first three rest on [ADR 0170](decisions/0170-app-images-are-trusted-by-the-platform-workflow-identity-and-three-attestations.md),
-which is `proposed`. [ADR 0185](decisions/0185-an-application-image-is-bound-to-its-record-by-one-enforce-policy-per-record-over-its-release-digests.md),
+which the owner accepted on #2618 (2026-12-02). [ADR 0185](decisions/0185-an-application-image-is-bound-to-its-record-by-one-enforce-policy-per-record-over-its-release-digests.md),
 also `proposed`, binds an application image to its record by one enforce policy
 per record. Neither is cited as an invariant here. See the open questions.
 
@@ -334,9 +334,9 @@ For the owner and the challenger:
 5. **`registry.address` in each `environment.yaml`** (ADR 0031) is written once per
    environment. Its file's owner is not named here.
 6. **Whether #1565, #1567 and #1568 may start before ADR 0170 is accepted.**
-   ADR 0170 is `proposed`, and it is the trust basis for the admission-by-signer
-   offer the map names. The owner decides whether the build waits for it or the
-   charter names the basis as provisional.
+   ADR 0170 was accepted on 2026-12-02, so its trust basis is decided. What is
+   still open is #1568's flag: it names none, and CAPABILITIES.md keeps it out
+   until it does.
 7. **A new file in `tools/kore/integration/images/` with another prefix.** The
    owns globs list six prefixes, and the owns matcher has no exclusion syntax. A
    new spec file whose name starts with none of them is owned by no domain until
@@ -368,5 +368,4 @@ list, and unowned files:
 
 - Which domain owns `.github/workflows/release.yaml` and the image constraints
   (open questions 2 and 3). The draft claims neither and links both.
-- Whether the filed items wait on ADR 0170 (open question 6).
 - The glob set itself, since the map gives Images no Code line (open question 1).

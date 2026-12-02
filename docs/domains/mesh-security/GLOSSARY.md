@@ -55,7 +55,7 @@ PeerAuthentication `kore-gateway-listener`, so the load balancer's plaintext
 connection reaches the listener while every other port stays in **STRICT
 mode** (ADR 0081, addendum of 2026-11-15). Behind `database-routes`, the
 database listener's port is also PERMISSIVE, which no accepted ADR decides yet
-(ADR 0136 is proposed).
+(ADR 0136 is accepted and names no mesh port).
 _Avoid_: Permissive gateway, mTLS opt-out
 
 **Inbound capture**:
@@ -69,7 +69,8 @@ stops **Inbound capture** for that pod while its outbound traffic stays in the
 mesh. Inbound traffic then reaches the pod with no mutual TLS and no policy
 check. The agentgateway data-plane pods carry it only with
 `agentgateway-data-plane-scrape-bypass` on, so that Prometheus's plaintext
-scrape reaches them (#2118).
+scrape reaches them (#2118). Decided by ADR 0081's refinement of 2026-12-02
+(#2509).
 _Avoid_: Scrape exemption, mesh bypass
 
 **Mesh enrollment audit**:
