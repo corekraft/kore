@@ -3,25 +3,21 @@ import { JudgeError } from "./errors.js";
 
 const TOO_LARGE = /exceeded the maximum number of files|HTTP 406/i;
 
-/** A pull request's diff text, and whether it was read from local git because gh refused it as too large. */
 export interface PrDiff {
   text: string;
   local: boolean;
 }
 
-/** A pull request's diff text, and whether it came from local git because gh refused it as too large. */
 export interface PrDiff {
   text: string;
   local: boolean;
 }
 
-/** The commits a pull request's diff runs between. */
 export interface PrCommits {
   base: string;
   head: string;
 }
 
-/** Which pull request's diff to read, from where, and the fix its errors end with. */
 export interface PrDiffInput {
   root: string;
   repo: string;
@@ -134,10 +130,6 @@ async function localDiff(runner: Runner, input: PrDiffInput): Promise<string> {
   return diff.stdout;
 }
 
-/**
- * A pull request's diff through gh. When gh refuses it as too large (over 300 files), the diff
- * is read from local git between the PR's merge base and head, fetching both commits first.
- */
 export async function readPrDiff(
   runner: Runner,
   input: PrDiffInput,
