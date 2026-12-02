@@ -1,11 +1,19 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ChangedFile } from "./diff.js";
 import { codeLineCount } from "./code-lines.js";
 import { lengthAudit } from "./file-length.js";
 import type { Api } from "./manifest-source.js";
+import { mapLimited } from "./map-limited.js";
 
 // The count is the lint's (code-lines.ts); here it is mocked, so each test states the count it reads.
 vi.mock("./code-lines.js");
+vi.mock("./map-limited.js");
+
+beforeEach(() => {
+  vi.mocked(mapLimited).mockImplementation((items, _limit, step) =>
+    Promise.all(items.map(step)),
+  );
+});
 
 const REPO = "corekraft/kore";
 const HEAD = "abc1234def5678abc1234def5678abc1234def56";
@@ -123,5 +131,22 @@ describe("lengthAudit reads only the files the lint reads, at the head commit", 
     await expect(
       lengthAudit(api, REPO, HEAD, [changed("tools/harness/src/a.ts")]),
     ).rejects.toThrow("gh api failed");
+  });
+});
+
+describe("lengthAudit reads the changed files a few at a time", () => {
+  it("hands the files the lint reads to the limited reader with a limit of 8, so a change of thousands of files spawns no thousand gh processes", async () => {
+    vi.mocked(codeLineCount).mockReturnValue(1);
+    const files = [
+      changed("tools/harness/src/a.ts"),
+      changed("README.md"),
+      changed("tools/harness/src/gone.ts", true),
+    ];
+    await lengthAudit(apiWith({}), REPO, HEAD, files);
+    expect(mapLimited).toHaveBeenCalledExactlyOnceWith(
+      [files[0]],
+      8,
+      expect.any(Function),
+    );
   });
 });
