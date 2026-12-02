@@ -5,6 +5,7 @@ export { JudgeError } from "./errors.js";
 export {
   FULL_JOB,
   FULL_WORKFLOW,
+  gatherChecks,
   reviewCheck,
   type PrComment,
   type PrView,

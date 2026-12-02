@@ -9,13 +9,14 @@ import {
   type MergeQueuePlan,
   type MergeQueueRun,
   type RunStep,
+  type StepOutcome,
   type WriteResult,
 } from "../queue/index.js";
 import type { Command, CommandContext } from "../runtime/index.js";
 import { mergeCommand } from "./judge-merge-commands.js";
 import { QueueError } from "./queue-error.js";
 import { repoName } from "./queue-gh.js";
-import { runFullSuites } from "./queue-merge-full.js";
+import { dispatchFull, runFullSuites } from "./queue-merge-full.js";
 import { readMergeQueue } from "./queue-merge-read.js";
 
 const FAILED = 1;
@@ -112,7 +113,27 @@ async function land(
 }
 
 /**
- * The run's two writes, bound to this checkout and repository. Each pull request's head is the one
+ * A full dispatch for a pull request's planned head, which it must still have. Nothing waits on the
+ * run it makes: the head's green full run is what a later judge approve reads (#2940).
+ */
+async function fullDispatch(
+  context: CommandContext,
+  root: string,
+  repo: string,
+  pr: number,
+  head: string | undefined,
+): Promise<WriteResult> {
+  if (head === undefined) {
+    return {
+      ok: false,
+      error: `PR #${pr} is not in this run's read, so it has no planned head to dispatch for. Rerun \`harness queue merge\`.`,
+    };
+  }
+  return dispatchFull({ context, root, repo }, pr, head);
+}
+
+/**
+ * The run's writes, bound to this checkout and repository. Each pull request's head is the one
  * the plan read, so a land tests exactly the head that was planned.
  */
 function actionsOf(
@@ -123,6 +144,7 @@ function actionsOf(
 ): MergeQueueActions {
   return {
     updateBranch: (pr) => updateBranch(context, root, repo, pr),
+    dispatchFull: (pr) => fullDispatch(context, root, repo, pr, heads.get(pr)),
     land: (pr) => land(context, root, repo, pr, heads.get(pr)),
   };
 }
@@ -130,6 +152,10 @@ function actionsOf(
 /** One step's line: its pull request, its label (the planned action, or what became of it), and why. */
 const lineOf = (step: { pr: number; reason: string }, label: string): string =>
   `#${step.pr} ${label}: ${step.reason}\n`;
+
+/** The label a settled step prints: a full dispatch reads as such, every other outcome as its name. */
+const outcomeLabel = (outcome: StepOutcome): string =>
+  outcome === "full-dispatched" ? "full dispatched" : outcome;
 
 function renderPlan(plan: MergeQueuePlan, json: boolean): string {
   if (json) {
@@ -153,7 +179,9 @@ function renderRun(
       ...(run.failed === undefined ? {} : { failed: run.failed }),
     })}\n`;
   }
-  const lines = run.steps.map((step: RunStep) => lineOf(step, step.outcome));
+  const lines = run.steps.map((step: RunStep) =>
+    lineOf(step, outcomeLabel(step.outcome)),
+  );
   const verdict =
     run.landed === undefined ? "nothing landed" : `landed #${run.landed}`;
   return `${lines.join("")}${verdict}\n`;
@@ -183,7 +211,7 @@ async function queueMerge(context: CommandContext): Promise<number> {
 
 export const queueMergeCommand = {
   summary:
-    "Lands the approved pull requests one at a time, in computed priority order: brings a pull request behind main up to main, and lands the first that is approved, current and proven at its head through judge merge.",
+    "Lands the approved pull requests one at a time, in computed priority order: brings a pull request behind main up to main, dispatches the full job for an unapproved one whose precheck is ready except coverage, and lands the first that is approved, current and proven at its head through judge merge.",
   options: { "dry-run": "boolean" },
   run: (context: CommandContext) => guarded(context, () => queueMerge(context)),
 } satisfies Omit<Command, "help">;

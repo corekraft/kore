@@ -260,11 +260,15 @@ function verdictOf(view: RunView, pr: number, head: string): WriteResult {
   return { ok: true };
 }
 
-async function dispatchAndWait(
+/**
+ * The branch of a pull request, once its head is confirmed to be the planned one: a head that moved
+ * since the plan read it would make a dispatch test another commit, so that is refused.
+ */
+async function branchAt(
   scope: FullScope,
   pr: number,
   head: string,
-): Promise<WriteResult> {
+): Promise<string> {
   const pull = recordOf(
     parsed(
       await gh(
@@ -295,6 +299,15 @@ async function dispatchAndWait(
       `PR #${pr} moved from ${short(head)} to ${short(current)} since the queue planned it, so no full run would test the planned head. Rerun \`harness queue merge\` to plan it again.`,
     );
   }
+  return branch;
+}
+
+async function dispatchAndWait(
+  scope: FullScope,
+  pr: number,
+  head: string,
+): Promise<WriteResult> {
+  const branch = await branchAt(scope, pr, head);
   const existing = await runsOf(scope, branch);
   const reused = await reusableRun(scope, existing, head);
   if (reused !== undefined) {
@@ -318,6 +331,28 @@ export async function runFullSuites(
 ): Promise<WriteResult> {
   try {
     return await dispatchAndWait(scope, pr, head);
+  } catch (error) {
+    if (error instanceof QueueError) {
+      return { ok: false, error: error.message };
+    }
+    throw error;
+  }
+}
+
+/**
+ * Dispatches full.yml's full job for a pull request's planned head and returns as soon as the dispatch
+ * is made (#2940): it waits for no run and lands nothing. It is the step `queue merge` takes for a pull
+ * request whose judge precheck is ready except coverage, so `judge approve` can see a green full run on
+ * that head; a later `queue merge` lands it as it lands any other approved pull request.
+ */
+export async function dispatchFull(
+  scope: FullScope,
+  pr: number,
+  head: string,
+): Promise<WriteResult> {
+  try {
+    await dispatch(scope, await branchAt(scope, pr, head));
+    return { ok: true };
   } catch (error) {
     if (error instanceof QueueError) {
       return { ok: false, error: error.message };

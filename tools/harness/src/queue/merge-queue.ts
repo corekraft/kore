@@ -18,6 +18,13 @@ export interface QueuedPr {
   readonly evidenceHead: string | undefined;
   /** The issue the pull request refers to; undefined when it names none. */
   readonly issue: number | undefined;
+  /**
+   * An unapproved pull request whose judge precheck is ready except coverage: CI, scan, evidence and
+   * principles review pass at the head, and coverage is the one check missing (no full run for it yet).
+   */
+  readonly readyExceptCoverage: boolean;
+  /** A full.yml run for the head is queued or running, so a second dispatch would duplicate it. */
+  readonly fullRunInFlight: boolean;
 }
 
 export interface MergeQueueInput {
@@ -28,7 +35,8 @@ export interface MergeQueueInput {
   readonly ranked: boolean;
 }
 
-export type QueueAction = "merge-main" | "wait-evidence" | "land" | "skip";
+export type QueueAction =
+  "merge-main" | "wait-evidence" | "dispatch-full" | "land" | "skip";
 
 export interface QueueStep {
   readonly pr: number;
@@ -44,11 +52,32 @@ export interface MergeQueuePlan {
 }
 
 const LANDS = "approved, current, and proven at the head";
+const DISPATCH =
+  "judge precheck is ready except coverage: dispatch full.yml's full job for the head";
+const IN_FLIGHT = "full run already in flight for the head: no second dispatch";
+
+/**
+ * What an unapproved pull request gets: a full dispatch when its precheck is ready except coverage
+ * and no run is in flight for its head, so judge approve can see a green full run; otherwise it waits
+ * for approval, as before.
+ */
+function unapprovedActionOf(pr: QueuedPr): {
+  action: QueueAction;
+  reason: string;
+} {
+  if (!pr.readyExceptCoverage) {
+    return { action: "skip", reason: "not approved" };
+  }
+  if (pr.fullRunInFlight) {
+    return { action: "skip", reason: IN_FLIGHT };
+  }
+  return { action: "dispatch-full", reason: DISPATCH };
+}
 
 /** What a pull request needs before it may land, before the one-land-per-step rule applies. */
 function actionOf(pr: QueuedPr): { action: QueueAction; reason: string } {
   if (!pr.approved) {
-    return { action: "skip", reason: "not approved" };
+    return unapprovedActionOf(pr);
   }
   if (pr.behindMain) {
     return {

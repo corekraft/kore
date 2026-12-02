@@ -10,17 +10,19 @@ import type { MergeQueuePlan, QueueStep } from "./merge-queue.js";
 export type WriteResult =
   { readonly ok: true } | { readonly ok: false; readonly error: string };
 
-/** The two writes a run makes; the caller supplies them, so the run is testable with fakes. */
+/** The writes a run makes; the caller supplies them, so the run is testable with fakes. */
 export interface MergeQueueActions {
   /** Merges main into the pull request's head, which moves the head and needs its evidence rerun. */
   updateBranch(pr: number): Promise<WriteResult>;
+  /** Dispatches full.yml's full job for the pull request's head, without waiting for it; lands nothing. */
+  dispatchFull(pr: number): Promise<WriteResult>;
   /** Lands the pull request through `judge merge`, which re-runs the precheck and squash-merges. */
   land(pr: number): Promise<WriteResult>;
 }
 
-/** What became of one planned step: reported without a write, updated, landed, failed, or not run. */
+/** What became of one planned step: reported without a write, updated, full-dispatched, landed, failed, or not run. */
 export type StepOutcome =
-  "reported" | "updated" | "landed" | "failed" | "not-run";
+  "reported" | "updated" | "full-dispatched" | "landed" | "failed" | "not-run";
 
 export interface RunStep extends QueueStep {
   readonly outcome: StepOutcome;
@@ -80,6 +82,13 @@ async function runStep(
 ): Promise<Settled> {
   if (step.action === "merge-main") {
     return settle(await actions.updateBranch(step.pr), "updated", false);
+  }
+  if (step.action === "dispatch-full") {
+    return settle(
+      await actions.dispatchFull(step.pr),
+      "full-dispatched",
+      false,
+    );
   }
   if (step.action === "land") {
     return settle(await actions.land(step.pr), "landed", true);
