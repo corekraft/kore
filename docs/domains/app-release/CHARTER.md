@@ -1,6 +1,6 @@
 ---
 status: active
-summary: App release pipeline delivers each service from git by signed digest through the delivery ApplicationSet. Once ADR 0172 is decided, it also turns a signed candidate into a bump with no human, merges it by checklist, reverts an unhealthy deploy and orders each app's queue; it never builds, signs or admits an image, or decides a flag.
+summary: App release pipeline delivers each service from git by signed digest through the delivery ApplicationSet. Under ADR 0172 (accepted 2026-12-02), it also turns a signed candidate into a bump with no human, merges it by checklist, reverts an unhealthy deploy and orders each app's queue; it never builds, signs or admits an image, or decides a flag.
 last-verified: 2026-11-29
 owns:
   [
@@ -40,14 +40,12 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   It ships behind `platform-argocd-delivery`, on in local from a recorded live
   run (idea 0047) and off on vps.
 
-### Waiting on ADR 0172
+### Built on ADR 0172
 
 The rest of this domain's offer rests on
 [ADR 0172](decisions/0172-the-platform-bumps-the-app-record-and-the-judge-merges-it-dark.md),
-which is `proposed`. These are not yet capabilities: a capability enters
-`CAPABILITIES.md` only once an accepted ADR or a closed decision item decides
-it (ADR 0193, Refinements of 2026-11-29). #2498 asks for that decision, and
-blocks #1575.
+accepted on #2498 (2026-12-02). Its capabilities are listed in
+`CAPABILITIES.md`; the items below are built.
 
 - **The record digest.** A service runs the digest its release file names, and
   the release lock's template digest only when it names none. #1569 built it
@@ -221,10 +219,9 @@ App release pipeline: #2495 (App flags).
 
 ## Open questions
 
-- **Is ADR 0172 accepted?** The owner answered its questions on #1485
-  (2026-11-20), but it is still `proposed`, so the bump pipeline is not yet a
-  capability. #2498 asks the question, including how the bump checklist meets
-  ADR 0187's merge tool.
+- **Is ADR 0172 accepted?** Yes, on #2498 (2026-12-02), so the bump pipeline is
+  a capability. The owner had answered its questions on #1485 (2026-11-20). How
+  the bump checklist meets ADR 0187's merge tool was part of #2498's question.
 - **Which namespace a delivered service runs in.** The ApplicationSet still
   creates `<service>--<environment>`, while ADR 0165 (`accepted`) gives each
   suborg one namespace. #1554 settles it.

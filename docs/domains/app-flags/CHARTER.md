@@ -35,15 +35,13 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   refinement of 2026-11-23; the details (the path, the 30-second re-read, no
   `subPath`) are in
   [ADR 0169](decisions/0169-an-app-declares-its-flags-and-the-platform-holds-their-state.md),
-  which is still `proposed`. It is built by #1571 with the two requests below,
+  which the owner accepted as written on #2493 (2026-12-02). It is built by #1571 with the two requests below,
   behind the `app-delivery` flag.
 - **The flags manifest an app declares.** The parser for an app's `flags.yaml`
   (each flag's name prefixed by its service, default off, owner, safety pattern,
   expiry and rollout) and the expiry warnings that never fail a release are
-  built (`flags-manifest.ts`, `flag-expiry.ts`). They rest on ADR 0169 alone,
-  so they are not yet a capability: a capability enters `CAPABILITIES.md` only
-  once it is decided (ADR 0193, Refinements of 2026-11-29). #2493 decides
-  ADR 0169.
+  built (`flags-manifest.ts`, `flag-expiry.ts`). They rest on ADR 0169, accepted
+  on #2493, and are the capability `app-flag-declaration` in `CAPABILITIES.md`.
 
 ## What it does not offer
 
@@ -144,10 +142,12 @@ and Ship an app from push to flag-on.
 
 ## Open questions
 
-- **Where the state file lives.** ADR 0077's refinement and ADR 0166 put flag
-  state in the app record; ADR 0169, #1571 and the built release schema
-  (`infra/catalog/schemas/service-release.schema.json`) keep it in a separate
-  per-app file. #2493 decides it, and whether ADR 0169 is accepted as written.
+- **Where the state file lives.** Settled by ADR 0169, accepted on #2493 as
+  written: the state is a separate per-app file in git, beside the app record.
+  ADR 0077's refinement and ADR 0166 had put flag state in the app record, and
+  the built release schema
+  (`infra/catalog/schemas/service-release.schema.json`) already keeps it in the
+  per-app file (#1571).
 
 ## Decisions
 

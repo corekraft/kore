@@ -75,8 +75,8 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   ([ADR 0148](decisions/0148-a-flag-manifest-declares-each-flags-kind-environments-and-prerequisites.md))
   and retirement after a flag soak
   ([ADR 0149](decisions/0149-a-feature-flag-retires-after-it-soaks-on-in-every-environment-it-applies-to.md),
-  `harness flag retire`) are built. Both ADRs are `proposed`, so these are not
-  yet capabilities. #2559 decides them.
+  `harness flag retire`) are built. Both ADRs were accepted on #2559 and are
+  capabilities (`flag-manifest`, `flag-retirement`).
 
 ## Activation, by environment
 
@@ -107,7 +107,7 @@ activates a flag in another (ADR 0194, Consequences).
   capability request whose decision revisits that ADR.
 - **An in-cluster activation controller.** This domain does not offer one
   today. A command run by the delivery loop writes the change and the judge
-  merges it (ADR 0174, `proposed`). A controller would come as a filed
+  merges it (ADR 0174, accepted on #2560). A controller would come as a filed
   capability request.
 - **Evidence from series an app pushes.** This domain does not offer it. An app
   flag's evidence is only what the platform produces (ADR 0077, refinement of
@@ -262,9 +262,10 @@ Two more corrections to the context map, which a context map follow-up makes:
 
 Filed while drafting this charter, both against this domain:
 
-- #2559: accept ADRs 0148 and 0149, so the flag manifest and retirement become
-  capabilities.
-- #2560: accept ADR 0174, so the activation window's rules can be invariants.
+- #2559 accepted ADRs 0148 and 0149 (2026-11-30), so the flag manifest and
+  retirement are capabilities.
+- #2560 accepted ADR 0174 (2026-11-30), so the activation window's rules can be
+  invariants.
 
 Requests filed against this domain come from Ship an app from push to flag-on
 (#1534), App flags (the state change), and every domain and cross-domain
@@ -273,7 +274,7 @@ product that turns a flag on.
 ## Open questions
 
 - **The flag soak length.** It is configured as 14 days, the length ADR 0149
-  proposes, and is still the owner's to set (#2559).
+  leaves open, and is still the owner's to set (#2559).
 - **A flag turned off by hand leaves no ledger event,** so retirement fails
   closed on any revert. #2413 (Factory delivery loop) adds a flag-off ledger
   kind, and #2514 decides its facts.

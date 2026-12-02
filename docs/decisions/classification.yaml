@@ -972,4 +972,9 @@
       "home": "platform",
       "why": "A rule for every code and config file in every domain, refining the AGENTS.md live-run rule and ADR 0104.",
     },
+  "0207":
+    {
+      "home": "secrets",
+      "why": "Who owns OpenBao's secret/ mount and Kubernetes auth method, refining ADR 0167 for the secrets domain.",
+    },
 }

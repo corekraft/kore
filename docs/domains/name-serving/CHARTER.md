@@ -130,12 +130,11 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   [ADR 0042](../names-certificates/decisions/0042-organization-domains-by-delegation.md#decision),
   "One owner per hostname".
 
-### Waiting on ADRs 0133, 0134, 0136, 0159 and 0160
+### Built on ADRs 0133, 0134, 0136, 0159 and 0160
 
-The rest of this domain's offer rests on five ADRs that are all `proposed`.
-They are not yet capabilities: a capability enters `CAPABILITIES.md` only once
-an accepted ADR or a closed decision item decides it (ADR 0193, Refinements of
-2026-11-29). #2551 asks for that decision.
+The rest of this domain's offer rests on five ADRs, all accepted on #2551
+(2026-11-30). Their capabilities are listed in `CAPABILITIES.md`; the items
+below are built behind the flags they name.
 
 - **The shared Gateway and its platform wildcard listener**
   ([ADR 0133](decisions/0133-the-platform-owns-the-gateway-its-listeners-and-its-certificate-charts-own-routes-only.md)),
@@ -185,25 +184,25 @@ unless it restates a rule cited beside it.
   [ADR 0042](../names-certificates/decisions/0042-organization-domains-by-delegation.md#decision)).
 - **Admission that fails closed for hostnames while Gatekeeper is down.** Name
   serving does not offer it today; it would come as a filed capability
-  request. Under ADR 0159 (`proposed`) the owner accepted fail-open hostname
+  request. Under ADR 0159 the owner accepted fail-open hostname
   admission on 2026-11-20 as a recorded exception, because the claim check,
   the listener match and the older-listener-wins rule stay closed; #1626
   records it beside AGENTS.md's Fail closed.
 - **A per-client rate limit on the external Gateway.** Name serving does not
   offer it today. #1675 adds it once a live proof shows the proxy sees the real
-  client address (ADR 0160, `proposed`).
+  client address (ADR 0160).
 - **Database, TCP, TLS passthrough or platform names on the external
   Gateway.** Name serving does not offer them today; each would come as a
-  filed capability request. ADR 0160 (`proposed`) keeps the external Gateway
+  filed capability request. ADR 0160 keeps the external Gateway
   to HTTPS routes of services that opt in, and the flag manifest marks
   `database-routes` not applicable to vps.
 - **A platform sign-in for a public service.** Name serving does not offer it
   today; it would come as a filed capability request, against Identity and
-  access. ADR 0160 (`proposed`) keeps Keycloak, Backstage and Argo CD
+  access. ADR 0160 keeps Keycloak, Backstage and Argo CD
   internal-only.
 - **Tuning a Gateway limit from an app record.** Name serving does not offer
   it today; it would come as a filed capability request. Under ADR 0160
-  (`proposed`) the limits live in the overlay and raising one is a platform
+  the limits live in the overlay and raising one is a platform
   change.
 - **Issuing a certificate, answering DNS or writing a public record.** Name
   serving does not offer it today; it would come as a filed capability request
@@ -420,15 +419,13 @@ sandbox, Names serve on vps, and Data services (ADR 0139), per the context map.
 Capabilities found while drafting this charter are filed as requests against
 this domain:
 
-- #2551: decide ADRs 0133, 0134, 0136, 0159 and 0160, so the shared Gateway,
-  the database listener, ListenerSets and claims, and the two Gateways can
-  enter the capability list.
+- #2551 decided ADRs 0133, 0134, 0136, 0159 and 0160 on 2026-11-30, so the
+  shared Gateway, the database listener, ListenerSets and claims, and the two
+  Gateways are capabilities. The owner had settled 0159's and 0160's parked
+  questions on 2026-11-20 (#1626).
 
 ## Open questions
 
-- **Are ADRs 0133, 0134, 0136, 0159 and 0160 accepted?** The owner settled
-  0159's and 0160's parked questions on 2026-11-20 (#1626), and the shared
-  Gateway is on in local, yet all five are `proposed`. #2551 asks.
 - **Does `database-routes` have a recorded local proof?** Idea 0070 records a
   confirmed live run on #1225, but `harness flag progress --environment local`
   reports the flag on with no live run. Evidence and activation owns that
@@ -449,7 +446,7 @@ This domain's ADRs, from
 [ADR 0159](decisions/0159-services-attach-to-the-platform-gateways-through-listener-sets-and-hostname-claims.md)
 and
 [ADR 0160](decisions/0160-vps-has-an-internal-gateway-on-the-tailnet-and-an-external-gateway-on-public-443.md)
-(all `proposed`). They move into `decisions/` here with #2429. ADR 0006, which
+(all `accepted` on #2551, 2026-11-30). They move into `decisions/` here with #2429. ADR 0006, which
 binds the Gateway API with the mesh and identity, stays platform-wide, and ADR
 0042, which decides the default host and one owner per hostname, is Names and
 certificates'.
