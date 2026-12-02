@@ -12,7 +12,8 @@ the plans and ADRs record why. Find them through
   may merge before a live run; live proof gates turning its flag on. Only
   `harness flag activate` turns a flag on, after a recorded live-run
   verification outcome for that flag and environment. A cluster-facing
-  `no-behaviour-change` has no flag, so it needs a live run before merge. When a
+  `no-behaviour-change` has no flag, so it needs a live run before merge, unless a
+  green identity check proves its output identical ([ADR 0204, decision 10](docs/decisions/0204-code-and-config-carry-no-comments.md)). When a
   run does fail, it fails fast and names the cause, never just a timeout.
   _Audited: `flag-activation`; kb-check reports `harness flag audit`._
 - **Desired state lives in the repository.** Catalogs, environment overlays,
@@ -93,7 +94,8 @@ the plans and ADRs record why. Find them through
   a commit.
 - **Live tests are opt-in.** Anything that creates or destroys a cluster runs
   only when requested, never in ordinary runs. A cluster-facing `no-behaviour-change`
-  still needs a live run before merge; any other needs one before its flag turns
+  still needs a live run before merge, unless a green identity check proves its
+  output identical ([ADR 0204, decision 10](docs/decisions/0204-code-and-config-carry-no-comments.md)); any other needs one before its flag turns
   on (see _It just works_).
 - **Coverage only goes up,** measured by the full suites in CI `full`, once per
   landing. _Enforced: `coverage-threshold`._
@@ -103,13 +105,11 @@ the plans and ADRs record why. Find them through
 
 - **Conventional Commits,** lowercase imperative subjects. Enforced on commit.
 - **Typecheck, lint, format, and the unit tests related to the change pass**
-  before anything is committed. CI `check` runs that fast set on each pull
-  request and, until a follow-up removes them, the full suites and kb-check too;
-  the full unit suites and coverage run in CI `full`, once per landing,
+  before anything is committed. CI `check` runs that fast set and the scans on each
+  pull request; the full unit suites and coverage run in CI `full`, once per landing,
   and must be green for the head before it lands: `harness queue merge` dispatches
   it, and `judge merge` refuses a head with no green full run. _Enforced: commit
-  hooks (related tests), stop hook (typecheck), CI `check` (fast set, and until
-  the follow-up the full suites and kb-check), CI `full` (full suites), judge
+  hooks (related tests), stop hook (typecheck), CI `check` (fast set and scans), CI `full` (full suites), judge
   precheck (full run for the head)._
 - **Refs until green.** An issue whose outcome needs a live or nightly run gets
   `Refs #n` in its pull request, never `Closes`; it closes once a green run is

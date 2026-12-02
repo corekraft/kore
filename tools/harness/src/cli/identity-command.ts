@@ -5,8 +5,9 @@ export const runIdentityCommand: IdentityCommand = (
   command,
   args,
   input,
-  options,
+  request,
 ) => {
+  const options = typeof request === "object" ? request : undefined;
   const result = spawnSync(command, args, {
     input,
     encoding: "utf8",
@@ -21,7 +22,9 @@ export const runIdentityCommand: IdentityCommand = (
       result.error && "code" in result.error ? result.error.code : undefined;
     if (code === "ENOENT") {
       throw new Error(
-        `${command} is not installed; run mise install ${command}`,
+        typeof request === "string"
+          ? request
+          : `${command} is not installed; run mise install ${command}`,
       );
     }
     const detail =
@@ -34,5 +37,5 @@ export const runIdentityCommand: IdentityCommand = (
       `${invocation} failed (${detail})${firstLine ? `: ${firstLine}` : ""}`,
     );
   }
-  return options?.output === "stderr" ? result.stderr : result.stdout;
+  return options ? result.stderr : result.stdout;
 };

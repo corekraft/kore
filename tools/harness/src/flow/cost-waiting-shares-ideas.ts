@@ -3,8 +3,6 @@
 // prices) over one week's ceiling, with the span from its first event to its last beside it. A
 // size, not a rate. A model with no plan weight is named, never read as zero.
 
-// oxlint-disable import/max-dependencies -- the shares read the idea rows, their grouping (#2753), the span and the share arithmetic, one module each (#1048)
-
 import type { LedgerEvent } from "../ledger/index.js";
 import type { Span } from "./scope.js";
 import { eventsByIdea } from "./cost-waiting-ideas.js";

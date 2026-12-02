@@ -47,5 +47,13 @@
       "app-flag-reading": { "value": 13, "timeCriticality": "urgent" },
       "in-cluster-ca": { "value": 5, "timeCriticality": "normal" },
       "default-host-certificate": { "value": 13, "timeCriticality": "urgent" },
+      "internal-names-on-the-tailnet":
+        { "value": 5, "timeCriticality": "normal" },
+      "acme-certificates": { "value": 5, "timeCriticality": "normal" },
+      "route-records-by-external-dns":
+        { "value": 5, "timeCriticality": "normal" },
+      "platform-zone-and-fixed-records":
+        { "value": 5, "timeCriticality": "normal" },
+      "run-time-platform-domain": { "value": 5, "timeCriticality": "normal" },
     },
 }

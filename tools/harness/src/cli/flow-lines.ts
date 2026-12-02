@@ -74,6 +74,8 @@ export const reworkLines = (rework: FlowReport["rework"]) =>
 export { sendBackCategoryLines } from "./flow-lines-send-back.js";
 export { costWaitingLines } from "./flow-lines-cost-waiting.js";
 export { finishLines } from "./flow-lines-finish.js";
+export { reviewHandoffLines } from "./flow-lines-review-handoff.js";
+export { reReviewLines } from "./flow-lines-re-review.js";
 export { leadLines, seconds } from "./flow-lines-lead.js";
 
 /**

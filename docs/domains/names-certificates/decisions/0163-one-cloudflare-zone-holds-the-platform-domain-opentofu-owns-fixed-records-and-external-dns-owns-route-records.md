@@ -1,8 +1,8 @@
 ---
-status: proposed
+status: accepted
 summary: The platform domain is one Cloudflare zone imported into a person-applied OpenTofu stack with no backend and no token creation; OpenTofu owns DNSSEC and the fixed records (apex, CAA, an anti-spoofing mail set), external-dns owns route records by a TXT ownership record, every record is IPv4 with a 300-second TTL, the owner makes the tokens by hand, ADR 0042's delegation model is retired for vps, and any other domain is a foreign domain Kore never writes.
-date: 2026-11-20
-last-verified: 2026-11-20
+date: 2026-11-30
+last-verified: 2026-11-30
 ---
 
 # ADR 0163: One Cloudflare zone holds the platform domain; OpenTofu owns fixed records and external-dns owns route records
@@ -10,6 +10,10 @@ last-verified: 2026-11-20
 Source: [#1483](https://github.com/corekraft/kore/issues/1483), decisions 9 and 10 of the owner interview record [#1478](https://github.com/corekraft/kore/issues/1478), and the answerer's reasoning on #1483 (2026-11-20)
 
 Refines: [ADR 0042](0042-organization-domains-by-delegation.md) (delegated zones are retired for vps), [ADR 0141](../../host-node/decisions/0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md) (OpenTofu owns account-level state: this adds DNS beside the tailnet stack)
+
+## Status
+
+Accepted on 2026-11-30 by the owner on [issue #2633](https://github.com/corekraft/kore/issues/2633), as written. Proposed 2026-11-20.
 
 ## Context
 

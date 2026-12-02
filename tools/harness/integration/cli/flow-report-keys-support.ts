@@ -27,6 +27,8 @@ export const KEYS = [
   "waitingOnPerson",
   "evidenceAudit",
   "reviewMisses",
+  "reviewHandoff",
+  "reReviews",
   "costWaiting",
   "tokensPerMergedChange",
   "sendBacksPerMergedChange",

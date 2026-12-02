@@ -9,6 +9,7 @@ kind: harness
 hypothesis-metric: writerArms.overall
 hypothesis-direction: down
 hypothesis-window: 14d
+outcome: inconclusive
 ---
 
 # Idea 0040: Writer-tier window: Haiku against Sonnet on all-in cost per merged change
@@ -213,3 +214,13 @@ Not set. The owner sets the margin before the window opens.
 
 This idea turns no flag on, opens no window, changes no default tier and sets no
 variable that opens the window. Those stay the owner's.
+
+## Outcome
+
+- Result: inconclusive
+- Kind: verification
+- Source: owner-waiver
+- Evidence: https://github.com/corekraft/kore/issues/1020#issuecomment-7335369698
+- Recorded: 2026-12-02
+
+CLOSED BY THE OWNER, NO MARGIN RECORDED: over the Mac ledger's randomized launches at effort high (2026-11-18 to 2026-12-02), Haiku's all-in cost per merged change was $1.648 over 28 changes against Sonnet's $2.206 over 32, a difference of -0.559 with a 95% interval of [-1.052, -0.058]. The guards went the other way: send-backs per merged change were 0.54 against 0.31, and blocked share was 0.30 against 0.10. Owner minutes read 0 in every arm, which looks unmeasured. No deciding margin was recorded before the window opened, only one stratum reached the 5-change minimum, and no randomized launch happened after 2026-11-20. The owner kept Haiku at effort high as the default writer, with Sonnet after repeated send-backs, and closed the window. Written by hand on the owner's instruction, with no follow-up idea.

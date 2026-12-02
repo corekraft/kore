@@ -7,7 +7,7 @@ export type IdentityCommand = (
   command: string,
   args: string[],
   input?: string,
-  options?: IdentityCommandOptions,
+  options?: IdentityCommandOptions | string,
 ) => string;
 
 export interface IdentityChange {

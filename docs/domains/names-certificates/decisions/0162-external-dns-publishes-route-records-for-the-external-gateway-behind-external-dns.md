@@ -1,8 +1,8 @@
 ---
-status: proposed
+status: accepted
 summary: external-dns becomes a pinned, mirrored platform component in its own namespace behind the external-dns flag, off in every overlay; it reads only routes of the external Gateway, filters to the platform domain and the one zone, excludes internal names, keeps a TXT registry, never deletes at first, targets the host's public IPv4 from run-time config and is proven in local with the inmemory provider before the domain exists.
-date: 2026-11-20
-last-verified: 2026-11-20
+date: 2026-11-30
+last-verified: 2026-11-30
 ---
 
 # ADR 0162: external-dns publishes route records for the external Gateway behind external-dns
@@ -10,6 +10,10 @@ last-verified: 2026-11-20
 Source: [#1483](https://github.com/corekraft/kore/issues/1483), decision 10 of the owner interview record [#1478](https://github.com/corekraft/kore/issues/1478), and the answerer's reasoning on #1483 (2026-11-20)
 
 Refines: [ADR 0042](0042-organization-domains-by-delegation.md) (ExternalDNS writes records inside delegated zones), [ADR 0077](../../../decisions/0077-live-proof-gates-activation-not-merge.md) (a new dark flag)
+
+## Status
+
+Accepted on 2026-11-30 by the owner on [issue #2633](https://github.com/corekraft/kore/issues/2633), as written. Proposed 2026-11-20.
 
 ## Context
 

@@ -5,9 +5,11 @@ import type { DecisionRouteSignal } from "../ledger/index.js";
 import { signedBody } from "../sender/index.js";
 import {
   CATEGORY_NAME,
+  checkTarget,
   DECISION_FLAG,
   DecisionError,
   type DecisionTarget,
+  type IssueTarget,
 } from "./decision.js";
 import {
   counterArgumentsOf,
@@ -27,8 +29,10 @@ import { reservedCategory } from "./reserved.js";
 export const ASK_LABEL = "needs-info";
 
 export interface AskInput {
-  /** The idea the question is about, as the pane names it. */
-  readonly idea: string;
+  /** The idea the question is about, as the pane names it; exactly one of idea and issue is given. */
+  readonly idea?: string;
+  /** A plain ticket's issue number, for a ticket that has no idea record. */
+  readonly issue?: string;
   /** The category the asking pane declared. */
   readonly category: string;
   readonly question: string;
@@ -41,22 +45,24 @@ export interface AskPorts {
   readonly env: Readonly<Record<string, string | undefined>>;
   readonly flagOn: () => Promise<boolean>;
   readonly target: (idea: string) => Promise<DecisionTarget>;
+  /** Resolves a plain ticket's issue number to the repository it is in. */
+  readonly issue: (number: string) => Promise<IssueTarget>;
   /** Whether decision-research-first is on; off, the brief's research is not checked and nothing is quoted from it. */
   readonly researchFirstOn: () => Promise<boolean>;
   /** Whether decision-ask-outside-product is on; off, the issue is not read and the question posts as before. */
   readonly outsideProductOn: () => Promise<boolean>;
   /** Reads the target issue's body and each comment's body and URL, which hold a brief and its verdicts. Read only while the check is on. */
-  readonly read: (target: DecisionTarget) => Promise<IssueRead>;
+  readonly read: (target: IssueTarget) => Promise<IssueRead>;
   /** Adds the label to the issue. */
-  readonly label: (target: DecisionTarget, label: string) => Promise<void>;
+  readonly label: (target: IssueTarget, label: string) => Promise<void>;
   /** Posts the comment and returns its URL. */
-  readonly post: (target: DecisionTarget, body: string) => Promise<string>;
+  readonly post: (target: IssueTarget, body: string) => Promise<string>;
   /**
    * Records decision.routed: the idea, the category, the route, the signal, and the issue number
    * and posting pane that let the stall check exempt the pane (#854); never the text.
    */
   readonly record: (event: {
-    idea: string;
+    idea?: string;
     label: string;
     route: "owner";
     signal: DecisionRouteSignal;
@@ -66,7 +72,8 @@ export interface AskPorts {
 }
 
 export interface Asked {
-  readonly idea: string;
+  /** Absent when the question was asked on a plain ticket. */
+  readonly idea?: string;
   readonly category: string;
   readonly issue: string;
   readonly commentUrl: string;
@@ -74,6 +81,7 @@ export interface Asked {
 }
 
 function checked(input: AskInput): void {
+  checkTarget(input);
   if (!CATEGORY_NAME.test(input.category)) {
     throw new DecisionError(
       `--category "${input.category}" is not a category name: use lowercase letters, digits and "-", starting with a letter, such as "naming".`,
@@ -102,7 +110,7 @@ interface BriefQuotes {
  */
 async function briefQuotesFor(
   ports: AskPorts,
-  target: DecisionTarget,
+  target: IssueTarget,
 ): Promise<BriefQuotes> {
   const researchOn = await ports.researchFirstOn();
   const outsideOn = await ports.outsideProductOn();
@@ -171,9 +179,9 @@ function quoteBlock(quote: Quote): string {
 }
 
 /**
- * Posts one reserved question on the idea's issue and records decision.routed to the owner.
- * Refused with nothing posted while the flag is off, for an invalid input, for a consent prompt
- * (a destructive action), for a question the advisor decides, for a brief with no counted
+ * Posts one reserved question on the idea's issue, or a plain ticket's issue, and records decision.routed to the
+ * owner. Refused with nothing posted while the flag is off, for an invalid input (exactly one of idea and issue),
+ * for a consent prompt (a destructive action), for a question the advisor decides, for a brief with no counted
  * outside-product verdict while decision-ask-outside-product is on, for a brief no researcher wrote or whose
  * reversibility lacks its five lines while decision-research-first is on, and when the sender line cannot
  * be written. The label goes on before the comment, so a refused comment leaves no label behind.
@@ -184,7 +192,7 @@ export async function askOwner(
 ): Promise<Asked> {
   if (!(await ports.flagOn())) {
     throw new DecisionError(
-      `The ${DECISION_FLAG} flag is off, so no question is posted. Ask the owner on the idea's issue; it is turned on only with \`harness flag activate ${DECISION_FLAG}\`.`,
+      `The ${DECISION_FLAG} flag is off, so no question is posted. Ask the owner on the issue; it is turned on only with \`harness flag activate ${DECISION_FLAG}\`.`,
     );
   }
   checked(input);
@@ -203,7 +211,10 @@ export async function askOwner(
       `The question is the advisor's, so it is not posted (signal: ${routed.signal}). Record its decision with \`harness decision make\` instead.`,
     );
   }
-  const target = await ports.target(input.idea);
+  const target: IssueTarget & { readonly idea?: string } =
+    (input.issue ?? "").trim() !== ""
+      ? await ports.issue((input.issue ?? "").trim())
+      : await ports.target((input.idea ?? "").trim());
   const brief = await briefQuotesFor(ports, target);
   const signed = signedBody(
     ports.env,
@@ -216,7 +227,7 @@ export async function askOwner(
   await ports.label(target, ASK_LABEL);
   const commentUrl = await ports.post(target, signed.body);
   const recorded = await ports.record({
-    idea: target.idea,
+    ...(target.idea === undefined ? {} : { idea: target.idea }),
     label: input.category,
     route: "owner",
     signal: routed.signal,
@@ -228,7 +239,7 @@ export async function askOwner(
     );
   }
   return {
-    idea: target.idea,
+    ...(target.idea === undefined ? {} : { idea: target.idea }),
     category: input.category,
     issue: `https://github.com/${target.repo}/issues/${target.number}`,
     commentUrl,

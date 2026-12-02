@@ -122,16 +122,19 @@ refusal. A release missing from the lock or the packaging fails closed.
 - **Items:** #1349 and #1354, both closed.
 - **Environments:** none activated; it has no flag.
 
-## Not yet a capability
+## Accepted decisions awaiting capability evidence
 
-These are built or planned, but rest on
+These are built or planned and rest on
 [ADR 0150](decisions/0150-platform-releases-reach-vps-by-a-recorded-rollout-and-roll-back-by-revert.md)
 and
 [ADR 0153](decisions/0153-rollback-goes-through-the-release-owner-and-host-maintenance-never-drains.md),
 and on the platform pod line of
 [ADR 0152](../host-node/decisions/0152-one-node-capacity-is-a-declared-budget-that-quotas-enforce-and-memory-favours-the-cluster.md).
-All three are `proposed`. A capability enters this list only once an accepted
-ADR or a closed decision item decides it; #2526 asks for that decision.
+The owner accepted ADRs 0150 and 0153 and ADR 0152's platform-pod memory
+line on 2026-11-30 in [#2526](https://github.com/corekraft/kore/issues/2526).
+The rest of ADR 0152 remains `proposed`. These entries no longer await an
+owner decision; capability evidence and status recording remain separate,
+as do delivery and flag activation. Acceptance supplies no live proof.
 
 - **A recorded rollout to vps, with drift against the last record.** Built by
   #1497: `harness platform rollout-record` and `harness platform rollout-drift`.

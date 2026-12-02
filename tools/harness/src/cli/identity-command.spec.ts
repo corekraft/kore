@@ -30,6 +30,26 @@ it("names the missing tool and how to install it", () => {
   );
 });
 
+it("names the npm install command when the pinned esbuild binary is missing", () => {
+  vi.mocked(spawnSync).mockReturnValue(
+    processResult({
+      status: null,
+      error: Object.assign(new Error("spawn esbuild ENOENT"), {
+        code: "ENOENT",
+      }),
+    }),
+  );
+  const message = "esbuild is not installed; run npm ci --prefix tools/harness";
+  expect(() =>
+    runIdentityCommand(
+      "tools/harness/node_modules/.bin/esbuild",
+      [],
+      "",
+      message,
+    ),
+  ).toThrow(new Error(message));
+});
+
 it("reports the full failed command and only the first stderr line", () => {
   vi.mocked(spawnSync).mockReturnValue(
     processResult({
