@@ -55,5 +55,15 @@
       "platform-zone-and-fixed-records":
         { "value": 5, "timeCriticality": "normal" },
       "run-time-platform-domain": { "value": 5, "timeCriticality": "normal" },
+      "app-flag-declaration": { "value": 8, "timeCriticality": "normal" },
+      "candidate-bump-pr": { "value": 13, "timeCriticality": "urgent" },
+      "bump-checklist-merge": { "value": 13, "timeCriticality": "urgent" },
+      "bump-revert-rejected-list": { "value": 13, "timeCriticality": "urgent" },
+      "delivery-queue-per-app": { "value": 13, "timeCriticality": "urgent" },
+      "record-digest": { "value": 13, "timeCriticality": "urgent" },
+      "app-flag-state-handed-to-workload":
+        { "value": 13, "timeCriticality": "urgent" },
+      "platform-workflow-signs-app-images":
+        { "value": 13, "timeCriticality": "urgent" },
     },
 }
