@@ -7,6 +7,17 @@ pinned "$repo_root/tools/kore/node_modules/.bin/lint-staged" \
 
 staged="$(git diff --cached --name-only)"
 
+run_on_lines() {
+  lines="$1"
+  shift
+  while IFS= read -r line; do
+    [ -n "$line" ] && set -- "$@" "$line"
+  done <<EOF
+$lines
+EOF
+  "$@"
+}
+
 # Nothing here runs an integration test, whatever is staged (ADR 0098). The skill
 # links and workflow permissions are checked strictly by CI (mise run test-hooks), and
 # the hook tests run in the integration tier, which the merge check runs for a hook change.
@@ -28,9 +39,7 @@ if [ -n "$sast_files" ]; then
     echo "pre-commit: semgrep is missing; run 'mise install'" >&2
     exit 1
   }
-  # shellcheck disable=SC2086
-  (cd "$repo_root" && IFS='
-' && set -f && pinned semgrep scan --metrics=off --disable-version-check --quiet --config infra/policies/semgrep/kore-node.yaml --error $sast_files) || {
+  (cd "$repo_root" && run_on_lines "$sast_files" pinned semgrep scan --metrics=off --disable-version-check --quiet --config infra/policies/semgrep/kore-node.yaml --error) || {
     echo "pre-commit: SAST found a problem in the staged files; run 'mise run scan-sast' and fix it" >&2
     exit 1
   }
@@ -63,9 +72,7 @@ if printf '%s\n' "$staged" |
     }
     ;;
   related)
-    # shellcheck disable=SC2086
-    (cd "$repo_root/tools/kore" && IFS='
-' && set -f && pinned node "$repo_root/tools/kore/.husky/test-lock.mjs" npm run test:related --silent -- $related) || {
+      (cd "$repo_root/tools/kore" && run_on_lines "$related" pinned node "$repo_root/tools/kore/.husky/test-lock.mjs" npm run test:related --silent --) || {
       echo "pre-commit: related unit tests failed; run 'npm run test:related -- <files>' in tools/kore, or 'npm run test:unit' for all, and fix them" >&2
       exit 1
     }
@@ -90,9 +97,7 @@ if printf '%s\n' "$staged" | grep -qE '^tools/harness/'; then
     }
     ;;
   related)
-    # shellcheck disable=SC2086
-    (cd "$repo_root/tools/harness" && IFS='
-' && set -f && pinned node "$repo_root/tools/kore/.husky/test-lock.mjs" npm run test:related --silent -- $related) || {
+      (cd "$repo_root/tools/harness" && run_on_lines "$related" pinned node "$repo_root/tools/kore/.husky/test-lock.mjs" npm run test:related --silent --) || {
       echo "pre-commit: harness related tests failed; run 'npm run test:related -- <files>' in tools/harness, or 'npm run test:unit' for all, and fix them" >&2
       exit 1
     }
