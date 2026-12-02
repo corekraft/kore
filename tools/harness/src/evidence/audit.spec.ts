@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { JudgeError } from "../judge/index.js";
+import { JudgeError } from "../judge/errors.js";
 import { FakeRunner } from "../testing/index.js";
 import {
   evidenceAudits,
@@ -9,6 +9,12 @@ import {
 } from "./audit.js";
 import { digestOf, sectionIn } from "./section.js";
 
+vi.mock("../judge/index.js", async () => ({
+  JudgeError: (await import("../judge/errors.js")).JudgeError,
+}));
+vi.mock("../testing/index.js", async () => ({
+  FakeRunner: (await import("../testing/runner-support.js")).FakeRunner,
+}));
 vi.mock("./section.js", () => ({
   digestOf: vi.fn<(section: string) => string>(),
   sectionIn: vi.fn<(body: string) => string | undefined>(),
