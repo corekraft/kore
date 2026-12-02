@@ -257,8 +257,8 @@ Edges not followed, which go the owner-item route:
 3. #2701 (wave 0): Factory delivery loop: stop and restart the delivery tick and agent panes around a host reboot (for #1539)
 
 - Owner items, to the researcher and challenger: #2532
-- Live runs, to the live runner: #1544, #1545, #1559
-- Blocked builds, join the queue when their blocker closes: #1539, #1582
+- Live runs, to the live runner: #1238, #1544, #1545, #1559
+- Blocked builds, join the queue when their blocker closes: #1539, #1582, #2944 (idea 0107; after #2509, #1238 and #1559)
 - Specs and concepts, closed by the building agent: #1511
 
 ## Steps
@@ -343,7 +343,7 @@ workload-autoscaling also score 26 but are already decided in their domains'
 - [ ] host-maintenance (Host and node): #2532, #2700, #2701, #1500, #1506,
       #1537 to #1539, #1542, #1544, #1545, #1516, #1511.
 - [ ] suborg sandbox (Suborgs, Name serving): #2712, #2713, #1673, #1554,
-      #1557, #1559, #1582, #1583.
+      #1557, #1559, #1582, #1583, #1238, #2944.
 - [ ] hostname-ownership-audit (Name serving): #1642.
 
 ## Next
