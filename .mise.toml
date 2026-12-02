@@ -162,7 +162,7 @@ run = "osv-scanner scan source --config tools/harness/osv-scanner.toml -L tools/
 
 [tasks.scan-sast]
 description = "Run the committed Semgrep rules (infra/policies/semgrep) over source; offline, no telemetry; tests are not scanned"
-run = "semgrep scan --metrics=off --disable-version-check --config infra/policies/semgrep/kore-node.yaml --error --exclude '*.spec.ts' --exclude '*.test.ts' --exclude '*.test.mjs' --exclude node_modules tools/kore/src tools/harness/src apps .claude"
+run = "semgrep scan --metrics=off --disable-version-check --config infra/policies/semgrep/kore-node.yaml --config infra/policies/semgrep/kore-node-listed-files.yaml --error --exclude '*.spec.ts' --exclude '*.test.ts' --exclude '*.test.mjs' --exclude node_modules tools/kore/src tools/harness/src apps .claude"
 
 [tasks.scan-sast-audit]
 description = "Report the audit-mode Semgrep rules (kore-audit.yaml) over the harness; never fails the build"

@@ -93,7 +93,6 @@ function scalarErrors(
     errors.push(`${path} must be one of ${node.enum.join(", ")}`);
   }
   if (typeof value === "string") {
-    // nosemgrep: kore-dynamic-regexp -- the pattern is a schema the repository owns (the chart's Service XRD or the catalog's ServiceRelease schema), never input from outside
     if (node.pattern !== undefined && !new RegExp(node.pattern).test(value)) {
       errors.push(`${path} must match ${node.pattern}${suffix(node)}`);
     }
