@@ -392,7 +392,7 @@ The `owns:` globs above are the claim; the ownership check reads them.
     hold, which is this one. Carve-out: #2740.
   - `readiness-gateway*` sits in the catalog engine's `readiness*` family in
     `tools/kore/src/platform/`. Carve-out: #2741.
-  - `gateway-proxy-budget.yaml` implements ADR 0154 (`proposed`,
+  - `gateway-proxy-budget.yaml` implements ADR 0154 (accepted 2026-12-02,
     platform-wide).
 
 ## Capability requests

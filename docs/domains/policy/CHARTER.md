@@ -110,10 +110,10 @@ The domain is dormant: it has no lane until the owner ranks it or its item
   workload for two replicas, a rolling update of one surge pod with no
   unavailable pod, a memory request equal to its limit and no priority class
   ([ADR 0154](../../decisions/0154-workloads-run-two-replicas-roll-out-one-surge-pod-at-a-time-and-keep-a-disruption-budget.md),
-  proposed; [ADR 0152](../host-node/decisions/0152-one-node-capacity-is-a-declared-budget-that-quotas-enforce-and-memory-favours-the-cluster.md)).
-  ADR 0154 is `proposed`, so the constraint is not a capability until the ADR is
-  decided. Its PodDisruptionBudget rule and its autoscaled-replica rule are
-  #2004, which must land before the constraint can be promoted
+  accepted 2026-12-02; [ADR 0152](../host-node/decisions/0152-one-node-capacity-is-a-declared-budget-that-quotas-enforce-and-memory-favours-the-cluster.md)).
+  ADR 0154 is accepted, so the decision no longer waits. The constraint is not
+  yet a capability: its PodDisruptionBudget rule and its autoscaled-replica rule
+  are #2004, which must land before the constraint can be promoted
   ([ADR 0072](decisions/0072-constraint-promotion-procedure.md#decision)).
   Products once decided: golden-path, name-serving, data-services, host-node and
   policy.
@@ -323,4 +323,4 @@ access' by reading the ADR, and the classification does not split it) and
 [ADR 0072](decisions/0072-constraint-promotion-procedure.md), all
 `accepted`. They move into `decisions/` here with #2438. ADR 0067 is the catalog
 engine's by classification and is cited above. ADR 0154, which binds the workload
-defaults with five domains, is platform-wide and `proposed`.
+defaults with five domains, is platform-wide and accepted on 2026-12-02.
