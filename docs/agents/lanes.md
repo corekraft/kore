@@ -88,7 +88,8 @@ N --json body,comments`).
      `--help`).
    - **Reserved decision** (ADR 0120: destruction, credentials, external
      actions, flag activation, reversing an accepted ADR): use `H decision
-ask`. That labels the issue, and you skip it.
+ask --idea <n>`, or `H decision ask --issue <n>` for a plain ticket with no
+     idea record. That labels the issue, and you skip it.
      2b. **Owner-gated (ready-for-human) prep.** Do every step short of the owner's
      act and post it on the issue: a ready-to-run wizard script for a kore-vps
      apply or proof (the coordinator runs kore-vps proofs, see Coordinator step
@@ -109,16 +110,19 @@ comment first; later advisor or owner comments override the body. Follow
    poll. Then `H session wait <name>` prints its result.
 5. **Review and judge.**
    - Run `H review run <pr>`, then `H judge precheck <pr>`.
+     With the `review-at-open` flag on, `pr open` has already started the review
+     in the background, so `review run` on a head that already has a verdict
+     posts nothing.
    - **Precheck fails:** `H judge send-back <pr> --reason ... --category ...`,
      close the old writer, and relaunch a fresh writer with `--pr <pr>` and the
      same `--idea`.
    - **Precheck passes:** `H session spawn --role judge --name pr<pr>-judge --pr
 <pr> --idea N --brief "Judge PR #<pr> for issue #N. Approve with judge
-approve; do not run judge merge (the kore-judge App token is contents:read
-and cannot merge); the coordinator merges."`, then wait.
-   - **Judge approved:** `hc send kore-lanes "<lane>: merge #<pr>"`. The
-     coordinator runs the merge; wait for its reply (`hc wait kore-lanes`), then
-     continue at step 6.
+approve, then judge merge (the kore-judge App token has contents:write, ADR
+0205)."`, then wait.
+   - **Judge approved and merged:** continue at step 6. If its `judge merge`
+     failed, `hc send kore-lanes "<lane>: merge #<pr>"`; the coordinator runs
+     the merge; wait for its reply (`hc wait kore-lanes`), then continue at step 6.
    - **A PR that conflicts or falls behind main:** `H session send <writer>
 "merge origin/main into your branch (never rebase or force-push), fix
 conflicts, push, run pr check"`.

@@ -159,7 +159,7 @@ export async function runDecisionInbox(
     { repo: input.repo, issue: OWNER_ISSUE, cwd: input.cwd },
     [
       { name: INBOX_BLOCK, content: board.inbox },
-      { name: DIGEST_BLOCK, content: digest.folded },
+      { name: DIGEST_BLOCK, content: digest.folded, shorter: digest.shorter },
     ],
   );
   if (!written.ok) {

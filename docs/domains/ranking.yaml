@@ -52,5 +52,13 @@
       "suborg-delivery-project": { "value": 2, "timeCriticality": "normal" },
       "suborg-delivery": { "value": 13, "timeCriticality": "urgent" },
       "sandbox-teardown": { "value": 2, "timeCriticality": "normal" },
+      "internal-names-on-the-tailnet":
+        { "value": 5, "timeCriticality": "normal" },
+      "acme-certificates": { "value": 5, "timeCriticality": "normal" },
+      "route-records-by-external-dns":
+        { "value": 5, "timeCriticality": "normal" },
+      "platform-zone-and-fixed-records":
+        { "value": 5, "timeCriticality": "normal" },
+      "run-time-platform-domain": { "value": 5, "timeCriticality": "normal" },
     },
 }

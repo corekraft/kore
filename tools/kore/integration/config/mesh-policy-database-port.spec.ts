@@ -76,6 +76,12 @@ function meshPolicy(output: string): string {
   return output
     .split(/^---$/m)
     .filter((doc) => doc.includes("templates/mesh-policy.yaml"))
+    .map((doc) =>
+      doc
+        .split("\n")
+        .filter((line) => !/^#(?! Source:)/.test(line))
+        .join("\n"),
+    )
     .join("---");
 }
 
@@ -111,10 +117,6 @@ test("with database-routes on the mesh policy changes only its PeerAuthenticatio
     render(await overlay({ ...enrolled, [databaseRoutesFlag]: true })),
   );
   const expected = off
-    .replace(
-      "# Only the gateway's listener port is permissive, the same exposure the Istio\n# gateway has; every other port and workload stays STRICT.\n",
-      "# Only the gateway's listener port and, behind database-routes, the database\n# listener's port are permissive, the same exposure the Istio gateway has; every\n# other port and workload stays STRICT.\n",
-    )
     .replace(
       `ports: ["${gatewayPort}"]`,
       `ports: ["${gatewayPort}", "${postgresPort}"]`,

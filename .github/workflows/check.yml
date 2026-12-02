@@ -8,17 +8,7 @@ on:
 permissions:
   contents: read
 
-# On each pull request and each push to main, `fast` typechecks, lints and runs the unit tests related
-# to the files the change touches; `unit-kore`, `unit-harness` and `static-checks` run the full suites,
-# their coverage thresholds and kb-check --strict; and `scan` runs the security and quality scans. The
-# required check `check` is the last job: it needs all four of them, always runs, and fails unless each
-# passed (#2572, #2238). full.yml runs the same three full-suite jobs on a dispatch, once per landing, and
-# the judge reads its coverage. Both workflows run the unit suites and kb-check until the follow-up removes
-# them from this file. This file has no dispatch, so a dispatch never posts a check on a pull request head.
 jobs:
-  # The fast set, required on every pull request through `check`: typecheck, lint and the unit tests
-  # related to the files the change touches. The full suites also run in unit-kore, unit-harness and
-  # static-checks below until the follow-up removes them; full.yml runs them once per landing (AGENTS.md, Changes).
   fast:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -27,11 +17,11 @@ jobs:
     env:
       MISE_TASK_RUN_AUTO_INSTALL: "false"
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
           fetch-depth: 0
-      - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b # v5.2.7
+      - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b
         with:
           install: true
           install_args: node npm opa gator helm promtool opentofu
@@ -54,104 +44,6 @@ jobs:
           fi
           printf '%s\n' "$files" | xargs -d '\n' mise run test-related
 
-  unit-kore:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    permissions:
-      contents: read
-    env:
-      MISE_TASK_RUN_AUTO_INSTALL: "false"
-      KORE_TEST_WORKERS: "4"
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b # v5.2.7
-        with:
-          install: true
-          install_args: node npm
-          cache: true
-      - name: Install CLI dependencies
-        run: npm ci --prefix tools/kore
-      - name: Install harness dependencies
-        run: npm ci --prefix tools/harness
-      - name: Build harness bundle
-        run: mise run harness-build
-      - name: Kore and reference app unit tests
-        run: mise run test-kore
-
-  unit-harness:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    permissions:
-      contents: read
-    env:
-      MISE_TASK_RUN_AUTO_INSTALL: "false"
-      KORE_TEST_WORKERS: "4"
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b # v5.2.7
-        with:
-          install: true
-          install_args: node npm
-          cache: true
-      - name: Install CLI dependencies
-        run: npm ci --prefix tools/kore
-      - name: Install harness dependencies
-        run: npm ci --prefix tools/harness
-      - name: Build harness bundle
-        run: mise run harness-build
-      - name: Harness unit tests
-        run: mise run harness-test
-
-  static-checks:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    permissions:
-      contents: read
-      issues: read
-      pull-requests: read
-    env:
-      MISE_TASK_RUN_AUTO_INSTALL: "false"
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-      - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b # v5.2.7
-        with:
-          install: true
-          install_args: node npm opa gator helm promtool opentofu
-          cache: true
-      - name: Install CLI dependencies
-        run: npm ci --prefix tools/kore
-      - name: Install harness dependencies
-        run: npm ci --prefix tools/harness
-      - name: Build harness bundle
-        run: mise run harness-build
-      - name: Typecheck
-        run: npm --prefix tools/kore run check
-      - name: Harness tests
-        run: mise run test-hooks
-      - name: Harness typecheck and lint
-        run: mise run harness-check
-      - name: Policy tests
-        run: mise run test-opa
-      - name: Gatekeeper policy tests
-        run: mise run test-gatekeeper
-      - name: Test Prometheus rules
-        run: mise run test-promtool
-      - name: Validate catalogs
-        run: mise run validate
-      - name: Validate OpenTofu stacks
-        run: mise run validate-tofu
-      - name: Knowledge base
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: mise run kb-check -- --strict
-
   scan:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -160,14 +52,14 @@ jobs:
     env:
       MISE_TASK_RUN_AUTO_INSTALL: "false"
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
           fetch-depth: 0
-      - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b # v5.2.7
+      - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b
         with:
           install: true
-          install_args: trufflehog osv-scanner semgrep actionlint zizmor hadolint
+          install_args: trufflehog osv-scanner semgrep actionlint zizmor hadolint ast-grep
           cache: true
       - name: Security and quality scans
         env:
@@ -177,7 +69,7 @@ jobs:
 
   # The required check: an always-run aggregator. It fails unless every job above it passed.
   check:
-    needs: [fast, unit-kore, unit-harness, static-checks]
+    needs: [fast, scan]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

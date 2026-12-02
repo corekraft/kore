@@ -22,9 +22,18 @@
       "semgrep": "1.182.1",
       "actionlint": "1.7.12",
       "zizmor": "1.31.1",
+      "ast-grep": "0.51.3",
       "hadolint": "2.15.1",
       "gradle": "9.9.1",
       "docker": "29.7.2"
+    },
+  "actions":
+    {
+      "actions/checkout": "v7.0.1",
+      "actions/download-artifact": "v7.0.0",
+      "actions/upload-artifact": "v7.0.2",
+      "googleapis/release-please-action": "v5.0.0",
+      "jdx/mise-action": "v5.2.7"
     },
   "providers": { "hashicorp/null": "3.2.4" },
   "kubernetes": "1.37.2",

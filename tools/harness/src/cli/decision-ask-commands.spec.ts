@@ -32,6 +32,12 @@ const ASKED: Asked = {
   commentUrl: "https://github.com/corekraft/kore/issues/878#c2",
   signal: "reserved-category",
 };
+const ASKED_ISSUE: Asked = {
+  category: "credentials",
+  issue: "https://github.com/corekraft/kore/issues/2054",
+  commentUrl: "https://github.com/corekraft/kore/issues/2054#c1",
+  signal: "reserved-category",
+};
 const PORTS = { sentinel: "ports" } as unknown as AskPorts;
 
 function fakeDeps() {
@@ -105,17 +111,57 @@ describe("decision ask", () => {
     expect(deps.stdout).toHaveBeenCalledWith(`${JSON.stringify(ASKED)}\n`);
   });
 
-  it("names the usage and exits 2 when --idea is missing, asking nobody", async () => {
+  it("names the usage and exits 2 when neither --idea nor --issue is given, asking nobody", async () => {
     const { ctx, deps } = context({ ...FLAGS, idea: "" });
 
     expect(await ask?.run(ctx)).toBe(2);
 
     expect(askOwner).not.toHaveBeenCalled();
     expect(deps.stderr).toHaveBeenCalledWith(
-      expect.stringContaining("Missing --idea; run `harness decision ask"),
+      "Missing --idea or --issue; run `harness decision ask (--idea <number or slug> | --issue <number>) --category <name> (--question <text> | --question-file <path>) (--action <text> | --action-file <path>) [--ledger]`.\n",
+    );
+  });
+});
+
+describe("decision ask on a plain ticket (--issue)", () => {
+  it("asks the owner on a plain ticket from --issue, with no idea in the question, and says where it was posted", async () => {
+    vi.mocked(askOwner).mockResolvedValue(ASKED_ISSUE);
+    const { ctx, deps } = context({
+      issue: "2054",
+      category: "credentials",
+      question: "Which token?",
+      action: "Store it in the overlay.",
+    });
+
+    expect(await ask?.run(ctx)).toBe(0);
+
+    expect(askOwner).toHaveBeenCalledWith(PORTS, {
+      issue: "2054",
+      category: "credentials",
+      question: "Which token?",
+      action: "Store it in the overlay.",
+    });
+    expect(deps.stdout).toHaveBeenCalledWith(
+      "Asked the owner about the issue at https://github.com/corekraft/kore/issues/2054: https://github.com/corekraft/kore/issues/2054#c1\n",
     );
   });
 
+  it("prints the plain ticket's asked question as one JSON object under --json", async () => {
+    vi.mocked(askOwner).mockResolvedValue(ASKED_ISSUE);
+    const { ctx, deps } = context(
+      { issue: "2054", category: "credentials", question: "Q", action: "A" },
+      true,
+    );
+
+    await ask?.run(ctx);
+
+    expect(deps.stdout).toHaveBeenCalledWith(
+      `${JSON.stringify(ASKED_ISSUE)}\n`,
+    );
+  });
+});
+
+describe("decision ask refusals", () => {
   it("prints a refusal, and exits 1, when the question is not the owner's to answer", async () => {
     vi.mocked(askOwner).mockRejectedValue(
       new DecisionError("The question is the advisor's, so it is not posted."),

@@ -1,7 +1,7 @@
 ---
 status: active
-summary: Accepted 2026-12-01. Work the open backlog in five tiers ranked from docs/domains/ranking.yaml (value times two when urgent), labelled tier:0 to tier:4 on GitHub; every other open ticket is paused, and plan 18's lanes are on hold until the tiers clear.
-last-verified: 2026-12-01
+summary: Accepted 2026-12-01. Work the open backlog in tiers ranked from docs/domains/ranking.yaml (value times two when urgent), labelled tier:0 to tier:4 on GitHub, then the backlog tiers tier:5 to tier:10 added 2026-12-02; every other open ticket is paused, and plan 18's lanes are on hold until the tiers clear.
+last-verified: 2026-12-02
 ---
 
 # Capability Tiers Plan
@@ -33,7 +33,7 @@ The owner agreed the tiering on 2026-12-01.
 ## The Rules
 
 - **Labels are the plan's state.** Each tier ticket carries exactly one of
-  `tier:0` to `tier:4`. Every other open ticket carries `paused`, except #1923,
+  `tier:0` to `tier:10`. Every other open ticket carries `paused`, except #1923,
   the owner's decision inbox. A tier ticket carries neither `paused` nor
   `horizon:then`; the relabel removed them on 2026-12-01.
 - **The queue is the order.** Take the first open item of the highest tier's
@@ -133,6 +133,8 @@ Edges not followed, which go the owner-item route:
 5. #2633 (wave 0): decision: accept ADRs 0132, 0135, 0157, 0158, 0161, 0162, 0163 and 0164, so Names and certificates' DNS, ACME and domain capabilities are decided
 6. #2611 (wave 0): Record the owner's answer (option A) in ADR 0155, then close #2610, #1652 and #2220 as its duplicates and re-point #1652's blocked-by edge on #2534 to #2611
 7. #2756 (wave 0): Build the owner's answer (option 1, measure input and output tokens) in the reserved matcher
+8. #2780 (wave 0): Owner steps gating #2676 guard tickets; both guardrail requests approved on #2913 (2026-12-02)
+9. #2916 (wave 1): Remove the `role-read-only` row once #2780's enforce step lands
 
 - Owner items, to the researcher and challenger: #2771, #2913
 - Specs and concepts, closed by the building agent: #1479, #1480, #1484, #1485, #1486
@@ -257,9 +259,77 @@ Edges not followed, which go the owner-item route:
 3. #2701 (wave 0): Factory delivery loop: stop and restart the delivery tick and agent panes around a host reboot (for #1539)
 
 - Owner items, to the researcher and challenger: #2532
-- Live runs, to the live runner: #1544, #1545, #1559
-- Blocked builds, join the queue when their blocker closes: #1539, #1582
+- Live runs, to the live runner: #1238, #1544, #1545, #1559
+- Blocked builds, join the queue when their blocker closes: #1539, #1582, #2944 (idea 0107; after #2509, #1238 and #1559), #1240 (a suborgs-domain ownership ADR; after #2595 and #1233)
 - Specs and concepts, closed by the building agent: #1511
+
+### Backlog Tiers 5 to 10
+
+Added 2026-12-02 on the owner's instruction, from a triage of the 141 open
+tickets that had no tier. They follow tier 4 in the same way: take the first
+open item of the highest tier. A tier's blocked items join its queue when
+their blocker closes.
+
+#### Tier 5 queue: merge path and local reliability (unscored)
+
+1. #2049: judge precheck refuses an existing off flag
+2. #2050: judge merge does not require being up to date with main
+3. #2656: a stale harness bundle on kore-agents refuses approved pull requests
+4. #2484: precheck cannot read a diff over 300 files
+5. #2088: principles-review panes stop without a report
+6. #2052: kore local up leaves flag-off resources behind
+7. #1701: print failing pod logs before a platform rollback
+8. #2877: rewrite an open pull request's summary through the tool
+9. Owner-approved activation chains: #2215 then #2217; #2273 then #2274; #2275 then #2276
+
+- Not agent work: #1988 (needs-info), #2182 (ready-for-human)
+- Live runs, to the live runner: #2037
+
+#### Tier 6 queue: ship-an-app extensions (score 26)
+
+1. #2622: BFF sign-in ADR (docs only)
+2. #2004: PodDisruptionBudget and replica audit
+3. #1158 and #1159, then #1160, then #1161 (SLO rules; #1158 decides where they live, per ADR 0177)
+4. #1237, then #1243, then #1245 (Blackbox probes)
+5. #1152, then #1154 and #1155, then #1153, then #1156 (SBOM and scan; osv-scanner first, after #1568 and ADR 0170, per #1146)
+6. #2621: static frontend outside the cluster
+7. #2023: goal check records an outcome
+
+- Owner items, to the researcher and challenger: #2620
+- Live runs, to the live runner: #1162, #1244, #1157
+- Specs and concepts, closed by the building agent: #1149, #1150, #1230
+
+#### Tier 7 queue: rebuild the box (score 8)
+
+1. #1953, then #2122, then #1541 (rollback refusal)
+2. #1597, then #1600, then #1602 (pod sizing)
+
+- Live runs, to the live runner: #2527
+
+#### Tier 8 queue: names on vps (score 5)
+
+1. #2145
+2. #2746
+
+- Blocked builds: #1358 (held while platform-portal is off)
+
+#### Tier 9 queue: factory throughput and hygiene (unscored)
+
+1. #2674: cut agent waiting time
+2. #2675: navigation friction from the retro
+3. Retro fixes: #2108, #2101, #2102, #2107, #2104, #2106
+4. #1187, #2738, #2841, only if measured
+
+- Owner items, to the researcher and challenger: #2668 (remove the tick), #2615, #2522, #2105, #2021, #1021, #804, #994
+- Specs and concepts, closed by the building agent: #998, #615, #626, #818
+
+#### Tier 10 queue: suborg sandbox, OpenFGA (score 2)
+
+1. #1138, then #1139, then #1140
+2. #1141, then #1142
+
+- Live runs, to the live runner: #1143 (needs a per-tenant Keycloak, not built)
+- Specs and concepts, closed by the building agent: #1130
 
 ## Steps
 
@@ -343,7 +413,7 @@ workload-autoscaling also score 26 but are already decided in their domains'
 - [ ] host-maintenance (Host and node): #2532, #2700, #2701, #1500, #1506,
       #1537 to #1539, #1542, #1544, #1545, #1516, #1511.
 - [ ] suborg sandbox (Suborgs, Name serving): #2712, #2713, #1673, #1554,
-      #1557, #1559, #1582, #1583.
+      #1557, #1559, #1582, #1583, #1238, #2944, #1240.
 - [ ] hostname-ownership-audit (Name serving): #1642.
 
 ## Next

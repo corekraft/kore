@@ -117,7 +117,11 @@ describe("runDecisionInbox writes the inbox and the folded digest through the bl
       { repo: REPO, issue: 1923, cwd: CWD },
       [
         { name: "decision-inbox", content: "INBOX TEXT" },
-        { name: "two-way-digest", content: "<details>DIGEST TEXT</details>" },
+        {
+          name: "two-way-digest",
+          content: "<details>DIGEST TEXT</details>",
+          shorter: [],
+        },
       ],
     );
     expect(outcome).toEqual({
@@ -130,6 +134,27 @@ describe("runDecisionInbox writes the inbox and the folded digest through the bl
         written: true,
       },
     });
+  });
+
+  it("hands the digest's shorter texts to the block writer with the digest block, so an oversized body can shorten the digest", async () => {
+    vi.mocked(windowDigest).mockResolvedValue(
+      digestOf("DIGEST TEXT", ["SHORT ONE", "SHORT TWO"]),
+    );
+
+    await runDecisionInbox(runner, input());
+
+    expect(writeIssueBlocks).toHaveBeenCalledWith(
+      runner,
+      { repo: REPO, issue: 1923, cwd: CWD },
+      [
+        { name: "decision-inbox", content: "INBOX TEXT" },
+        {
+          name: "two-way-digest",
+          content: "<details>DIGEST TEXT</details>",
+          shorter: ["SHORT ONE", "SHORT TWO"],
+        },
+      ],
+    );
   });
 
   it("returns the block writer's refusal and reports nothing written", async () => {

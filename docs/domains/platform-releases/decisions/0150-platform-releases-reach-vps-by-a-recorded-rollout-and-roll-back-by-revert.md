@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 summary: A platform release reaches vps through a judge-merged pull request that admits its signer and a recorded rollout run from kore-agents at its tag, never scheduled in v1; a rollback is a git revert and a rollout, never helm rollback, and a flag turned off is not a rollback until its leftover release is explicitly uninstalled.
 date: 2026-11-20
 last-verified: 2026-11-20
@@ -30,6 +30,8 @@ The platform's charts, controllers and images change on every release. On vps no
 - Every change to production's platform is a recorded event with the tag and lock digests, so drift is a comparison, not a guess.
 - A CRD-changing upgrade cannot be undone; its proof is the local run and its safeguard is the review.
 
-## Open owner decisions
+## Owner acceptance — 2026-11-30
 
-- **How stale vps may be.** An orchestrator notice, not a block, when vps lags the latest release by more than 30 days or by any release whose notes carry a security fix. The figure and the trigger are proposals; the record has no lag limit.
+The owner accepted this ADR in [issue #2526](https://github.com/corekraft/kore/issues/2526).
+
+- **How stale vps may be — decided.** A notice only, not a block, when vps lags the latest release by more than 30 days or by any release whose notes carry a security fix.

@@ -1,8 +1,8 @@
 ---
-status: proposed
+status: accepted
 summary: The bought platform domain never enters the public repository; one run-time variable overrides the vps overlay's placeholder inside platformPlan, the host's public and tailnet addresses and the zone id are run-time values too, a mutation refuses while the placeholder is in force and a flag that needs the real domain is on, and a leak guard starts in audit mode.
-date: 2026-11-20
-last-verified: 2026-11-20
+date: 2026-11-30
+last-verified: 2026-11-30
 ---
 
 # ADR 0164: The platform domain is a run-time value and the repository holds a placeholder
@@ -10,6 +10,10 @@ last-verified: 2026-11-20
 Source: [#1483](https://github.com/corekraft/kore/issues/1483), decision 10 of the owner interview record [#1478](https://github.com/corekraft/kore/issues/1478), and the answerer's reasoning on #1483 (2026-11-20)
 
 Refines: [ADR 0042](0042-organization-domains-by-delegation.md) (the platform domain is one per-environment field), [ADR 0142](../../host-node/decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md) (the vps overlay's `kore.internal`)
+
+## Status
+
+Accepted on 2026-11-30 by the owner on [issue #2633](https://github.com/corekraft/kore/issues/2633), as written. Proposed 2026-11-20.
 
 ## Context
 

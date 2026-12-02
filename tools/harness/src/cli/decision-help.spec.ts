@@ -68,10 +68,22 @@ describe("the decision help records", () => {
       "action-file",
       "category",
       "idea",
+      "issue",
       "ledger",
       "question",
       "question-file",
     ]);
+  });
+});
+
+describe("the ask record takes --idea or --issue, one of them", () => {
+  it("says the usage exit is for neither flag, and names --issue beside --idea", () => {
+    const usage = help.askHelp.exits.find((exit) => exit.code === 2);
+    expect(usage?.meaning).toContain("neither --idea nor --issue");
+  });
+
+  it("says --issue is a plain ticket's issue number, given in place of --idea", () => {
+    expect(help.askHelp.flags["issue"]).toContain("plain ticket");
   });
 });
 

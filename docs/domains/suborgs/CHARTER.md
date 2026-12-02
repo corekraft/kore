@@ -92,12 +92,12 @@ Decided by accepted ADRs, each with its capability id:
   Built behind `suborg-network-policy`.
 
 Decided only in [ADR 0165](decisions/0165-a-suborg-is-the-namespace-quota-and-trust-boundary-of-its-services.md),
-which is `accepted`, so none of these is a capability yet: a capability
-enters `CAPABILITIES.md` only once it is decided (ADR 0193, Refinements of
-2026-11-29). #2595 asks for the decision. Much of it is built behind
-`suborg-tenancy` and its dependent flags, all off in every overlay, and
-[CAPABILITIES.md](CAPABILITIES.md#not-yet-a-capability) lists each with its
-items.
+which is `accepted` (2026-11-30, #2595), the six suborg layout capabilities
+are decided and listed in [CAPABILITIES.md](CAPABILITIES.md). Declared egress
+is not yet a capability: ADR 0165 defers it to its own ADR (#1583). Much of
+it is built behind `suborg-tenancy` and its dependent flags, all off in every
+overlay, and [CAPABILITIES.md](CAPABILITIES.md#not-yet-a-capability) lists
+what is still not a capability.
 
 - **Suborg records.** A suborg is an `Organization` one level below the
   tenant root `platform`, written as `infra/environments/<env>/organizations/<suborg>.json`.
@@ -312,8 +312,8 @@ Suborg tenancy asks:
 
 Filed while drafting this charter:
 
-- #2595 (`shape:decision`): accept ADR 0165, so the suborg capabilities are
-  decided.
+- #2595 (`shape:decision`): accepted ADR 0165 (2026-11-30), so the six
+  suborg layout capabilities are decided.
 
 Requests filed against this domain come from Name serving (#1634, the
 `sandbox` field of #1673) and A suborg is a safe sandbox.
