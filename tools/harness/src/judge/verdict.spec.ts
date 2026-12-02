@@ -25,7 +25,7 @@ describe("assess: a hint that contradicts the pattern fails it", () => {
     ).toMatchObject({
       patternMatches: false,
       patternMismatch:
-        "feature-flagged, but the diff adds no flag that is off in an environment overlay",
+        "feature-flagged, but the diff adds no flag that is off in an environment overlay, and reads no declared flag that is off in every overlay",
     });
   });
 

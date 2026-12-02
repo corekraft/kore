@@ -20,7 +20,7 @@ const MISMATCH: Record<Pattern, (hints: Hints) => string | undefined> = {
   "feature-flagged": (h) =>
     h["flagPresentAndOff"] === true
       ? undefined
-      : "feature-flagged, but the diff adds no flag that is off in an environment overlay",
+      : "feature-flagged, but the diff adds no flag that is off in an environment overlay, and reads no declared flag that is off in every overlay",
   "dark-launched": (h) => {
     if (h["flagOnlyInLocal"] === true) {
       return undefined;

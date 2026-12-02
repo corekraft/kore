@@ -21,32 +21,48 @@ import {
 } from "./declaration.js";
 import { parseDiff, type ChangedFile } from "./diff.js";
 import { hintsFor, type Hints } from "./hints.js";
-import { withManifestSides, type Api } from "./manifest-source.js";
+import {
+  baseOverlays,
+  withManifestSides,
+  type Api,
+} from "./manifest-source.js";
 import { apiFor, gh, readDiff, readPr } from "./pr-read.js";
 import { assess } from "./verdict.js";
 
 export interface Report {
   pr: number;
   ok: boolean;
+  /** The head commit the verdict covers; the merge tool merges only this one. */
   head?: string;
+  /** The logins whose principles-review verdicts this report trusted. */
   reviewers: string[];
   pattern: Pattern | undefined;
   idea: string | undefined;
   declaration: { ok: boolean; reason?: string };
   checks?: Checks;
+  /** Each checklist item with the mode it read; present once the modes were applied. */
   checklist?: ItemVerdict[];
+  /** The audit items that did not pass: shown here, never a reason to send the change back. */
   audited?: ItemVerdict[];
   hints?: Hints;
   patternMatches?: boolean;
   patternMismatch?: string;
   clusterFacing?: boolean;
   unverified?: string[];
+  /** Present only when the diff touches the guardrail inventory: each `rule:from>to` change that needs an activation. */
   guardrailChanges?: string[];
+  /** Present only when a changed file is over a limit: the audit items, shown here and never a reason the check fails. */
   audits?: AuditFinding[];
+  /** Present once the change evidence was read: its findings, none when it holds (ADR 0195). */
   evidence?: AuditFinding[];
+  /** Present only when the PR changes a claim input: its claims against main, and each refusal that fails the check. */
   hostnames?: HostnameClaimReport;
 }
 
+/**
+ * The changes the diff makes, as report fields: the guardrail inventory changes (nothing when it is
+ * left alone) and the audit items of the changed files (nothing when no file is over a limit).
+ */
 async function diffChanges(
   api: Api,
   repo: string,
@@ -72,6 +88,7 @@ async function diffChanges(
   };
 }
 
+/** Ready for the judge: the pattern matches, every check passes and no hostname claim is refused. */
 const readyOf = (
   verdict: { patternMatches: boolean },
   checks: Checks,
@@ -81,6 +98,7 @@ const readyOf = (
   Object.values(checks).every((c) => c.result === "pass") &&
   hostnames.refusals.length === 0;
 
+/** The PR's hostname claims, read against main's current commit (the base the PR names). */
 const claimsOf = (read: {
   context: CommandContext;
   api: Api;
@@ -99,6 +117,7 @@ const claimsOf = (read: {
     files: read.files,
   });
 
+// Only a contract that names its expand step, and whose diff fails its pattern, reads it.
 const readExpandStep = (read: {
   context: CommandContext;
   root: string;
@@ -135,6 +154,20 @@ const invalidReport = (
   declaration: { ok: false, reason },
 });
 
+const overlaysFor = (
+  pattern: Pattern,
+  api: Api,
+  repo: string,
+  view: { baseSha: string; headSha: string },
+) =>
+  pattern === "feature-flagged"
+    ? baseOverlays(api, repo, view.baseSha, view.headSha)
+    : Promise.resolve([]);
+
+/**
+ * Reports whether a PR is ready for the judge. The declaration is checked first;
+ * an invalid one fails before the diff or any check result is read.
+ */
 export async function precheck(
   context: CommandContext,
   root: string,
@@ -159,7 +192,8 @@ export async function precheck(
     view.baseSha,
     view.headSha,
   );
-  const hints = hintsFor(declaration.pattern, files);
+  const overlays = await overlaysFor(declaration.pattern, api, repo, view);
+  const hints = hintsFor(declaration.pattern, files, overlays);
   const unavailable: string[] = [];
   const proven = await readIdentity(
     { runner, root, pattern: declaration.pattern },
@@ -203,6 +237,7 @@ export async function precheck(
   };
 }
 
+/** The hostname claim lines of a PR that touches one: each refusal, or that the claims hold against main. */
 const hostnameLines = (report: Report): string[] => {
   if (report.hostnames === undefined) {
     return [];
