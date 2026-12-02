@@ -26,8 +26,7 @@
       "platform-shared-gateway": { "value": 5, "timeCriticality": "normal" },
       "database-passthrough-listener":
         { "value": 2, "timeCriticality": "normal" },
-      "service-listener-sets": { "value": 5, "timeCriticality": "normal" },
-      "vps-external-gateway": { "value": 2, "timeCriticality": "normal" },
+      "service-listener-sets": { "value": 13, "timeCriticality": "urgent" },
       "dns-token-rotation-rolls-external-dns":
         { "value": 5, "timeCriticality": "normal" },
       "openbao-static-seal": { "value": 8, "timeCriticality": "normal" },
@@ -65,7 +64,7 @@
       "platform-zone-and-fixed-records":
         { "value": 5, "timeCriticality": "normal" },
       "run-time-platform-domain": { "value": 5, "timeCriticality": "normal" },
-      "app-flag-declaration": { "value": 8, "timeCriticality": "normal" },
+      "app-flag-declaration": { "value": 13, "timeCriticality": "urgent" },
       "candidate-bump-pr": { "value": 13, "timeCriticality": "urgent" },
       "bump-checklist-merge": { "value": 13, "timeCriticality": "urgent" },
       "bump-revert-rejected-list": { "value": 13, "timeCriticality": "urgent" },

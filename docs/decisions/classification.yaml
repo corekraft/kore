@@ -977,4 +977,9 @@
       "home": "factory",
       "why": "The reserved matcher's credentials entry, refining the closed list of ADR 0120.",
     },
+  "0207":
+    {
+      "home": "secrets",
+      "why": "Who owns OpenBao's secret/ mount and Kubernetes auth method, refining ADR 0167 for the secrets domain.",
+    },
 }
