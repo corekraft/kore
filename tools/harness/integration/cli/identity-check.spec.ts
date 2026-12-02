@@ -18,7 +18,9 @@ function compare(
   after: Files,
   paths: string[] = [],
 ) {
-  const cwd = mkdtempSync(join(process.cwd(), ".identity-check-test-"));
+  const scratch = join(process.cwd(), ".kore");
+  mkdirSync(scratch, { recursive: true });
+  const cwd = mkdtempSync(join(scratch, "identity-check-test-"));
   t.onTestFinished(() => rmSync(cwd, { recursive: true, force: true }));
   const git = (...args: string[]) =>
     execFileSync("git", args, {
@@ -59,7 +61,7 @@ function compare(
     [script, base, head, "--json", "--", ...paths],
     {
       cwd,
-      env: cleanGitEnv(),
+      env: { ...cleanGitEnv(), TMPDIR: cwd },
       encoding: "utf8",
     },
   );
@@ -155,21 +157,77 @@ describe.each([
   });
 });
 
-test("rejects removing a comment that changes esbuild output", (t) => {
-  assert.deepEqual(
-    compare(
-      t,
-      { "sample.js": "/* @__PURE__ */ effect();" },
-      { "sample.js": "effect();" },
-    ),
-    {
-      status: 1,
-      stdout:
-        '{"files":[{"path":"sample.js","result":"different","language":"javascript","reason":"esbuild output differs"}]}\n',
-      stderr: "",
-    },
-  );
-});
+test.for([
+  ["argument list", "sample.ts", "typescript", "consume(1, /* note */ 2);"],
+  ["array", "sample.js", "javascript", "export const xs = [/* note */ 1];"],
+  [
+    "object literal",
+    "sample.ts",
+    "typescript",
+    "export const x = {/* note */ value: /* @__PURE__ */ effect()};",
+  ],
+  [
+    "JSX",
+    "sample.tsx",
+    "typescript",
+    "export const x = <span>{/* note */}{1}</span>;",
+  ],
+] as const)(
+  "proves a comment removal inside %s",
+  ([_position, path, language, source], t) => {
+    assert.deepEqual(
+      compare(
+        t,
+        { [path]: source },
+        {
+          [path]: source.replace("{/* note */}", "").replace("/* note */", ""),
+        },
+      ),
+      {
+        status: 0,
+        stdout: `${JSON.stringify({ files: [{ path, result: "identical", language }] })}\n`,
+        stderr: "",
+      },
+    );
+  },
+);
+
+test.for([
+  ["unused pure call", "/* @__PURE__ */ effect();", "effect();"],
+  [
+    "used pure call",
+    "export const x = [/* note */ /* @__PURE__ */ effect()];",
+    "export const x = [effect()];",
+  ],
+  [
+    "side-effect-free function",
+    "/* @__NO_SIDE_EFFECTS__ */ export function f() {}",
+    "export function f() {}",
+  ],
+  [
+    "mangleable key",
+    "export const x = /* @__KEY__ */ 'key';",
+    "export const x = 'key';",
+  ],
+  [
+    "comment-like string",
+    "export const x = '/* a */';",
+    "export const x = '/* b */';",
+  ],
+] as const)(
+  "rejects removing an annotation or changing data: %s",
+  ([_case, before, after], t) => {
+    assert.deepEqual(
+      compare(t, { "sample.js": before }, { "sample.js": after }),
+      {
+        status: 1,
+        stdout:
+          '{"files":[{"path":"sample.js","result":"different","language":"javascript","reason":"esbuild output differs"}]}\n',
+        stderr: "",
+      },
+    );
+  },
+);
 
 test("ignores JSON formatting and mapping order", (t) => {
   const result = compare(
