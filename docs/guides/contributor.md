@@ -47,7 +47,7 @@ see [The harness bundle](#the-harness-bundle).
    typecheck, lint and related tests by hand, without a commit, use
    `mise run test-related <files>`; it runs every step and reports each failure. The
    full suites with coverage thresholds run in `full.yml`, which `harness queue
-merge` dispatches once per landing for the head, and `check.yml` runs the same unit suites and kb-check --strict too until a follow-up removes them from it; the `main` ruleset requires
+merge` dispatches once per landing for the head, and `check.yml` runs only the fast set and the scans, so the full suites and kb-check --strict run only in `full.yml`; the `main` ruleset requires
    `check` before merge (changes to that ruleset go through
    `harness ruleset sync`, previewed first and confirmed once the operator
    agrees (`harness ruleset sync --help` names the steps); a changed rule starts in the `main-candidate` ruleset, ADR 0090); run them locally with `mise run test`. The
