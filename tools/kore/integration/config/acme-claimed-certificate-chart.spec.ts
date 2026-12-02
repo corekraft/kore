@@ -32,6 +32,8 @@ const claimed = [
   "--set",
   "externalCertificates.issuer=letsencrypt-staging",
 ];
+const flagOn = ["--set", "features.service-listener-sets=true"];
+const flagOff = ["--set", "features.service-listener-sets=false"];
 
 async function render(namespace: string | undefined, ...set: string[]) {
   const root = await findRoot();
@@ -56,7 +58,7 @@ const certificateFor = (stdout: string, host: string) =>
   certificates(stdout).filter((doc) => doc.includes(`- "${host}"`));
 
 test("each claimed foreign name gets one Certificate of its own, named for the service and the name, with the HTTP-01 solver label and the given issuer", async () => {
-  const rendered = await render(suborg, ...claimed);
+  const rendered = await render(suborg, ...claimed, ...flagOn);
   assert.deepEqual(certificateFor(rendered, "pay.example.net"), [
     `apiVersion: cert-manager.io/v1
 kind: Certificate
@@ -77,7 +79,7 @@ spec:
 });
 
 test("a Certificate names only its own claimed name, never a wildcard, and carries no namespace, so it lands in the release namespace", async () => {
-  const rendered = await render(suborg, ...claimed);
+  const rendered = await render(suborg, ...claimed, ...flagOn);
   for (const document of certificates(rendered)) {
     assert.equal(document.includes("*"), false);
     assert.equal(document.includes("namespace:"), false);
@@ -87,8 +89,15 @@ test("a Certificate names only its own claimed name, never a wildcard, and carri
 });
 
 test("with names but no issuer, no Certificate renders", async () => {
-  const rendered = await render(suborg, ...namesSet);
+  const rendered = await render(suborg, ...namesSet, ...flagOn);
   expect(certificates(rendered)).toEqual([]);
+});
+
+test("with service-listener-sets off, claimed names and an issuer render no Certificate", async () => {
+  const absent = await render(suborg, ...claimed);
+  expect(certificates(absent)).toEqual([]);
+  const off = await render(suborg, ...claimed, ...flagOff);
+  expect(certificates(off)).toEqual([]);
 });
 
 test("with the values absent, the render is byte-identical to main's default render", async () => {
