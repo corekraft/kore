@@ -86,7 +86,11 @@ test("check.yml runs the fast set and the scans only", () => {
     /^ {10}printf '%s\\n' "\$files" \| xargs -d '\\n' mise run test-related$/m,
   );
   const runs = [...text.matchAll(/^\s+run: ([^|].*)$/gm)].map((m) => m[1]);
-  assert.deepEqual(runs, [...installSteps, "mise run scan"]);
+  assert.deepEqual(runs, [
+    ...installSteps,
+    "mise run lint:comments",
+    "mise run scan",
+  ]);
 });
 
 test("full.yml is dispatch-only, so a pull request or a push never runs the full suites", () => {
@@ -103,7 +107,7 @@ test("mise installs only the tools the checks need", () => {
   const text = check();
   assert.match(
     text,
-    /install_args: node npm opa gator helm promtool opentofu$/m,
+    /install_args: node npm opa gator helm promtool opentofu ast-grep$/m,
   );
   assert.match(
     text,
