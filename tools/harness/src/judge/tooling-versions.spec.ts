@@ -30,8 +30,15 @@ describe("isTooling: infra/catalog/versions.yaml, judged on the parsed file", ()
     expect(isTooling(changedFile(base, after))).toBe(false);
   });
 
-  it("is not tooling when a key outside tools is added", () => {
-    const after = { ...base, actions: { ...base.actions, setup: "v5" } };
+  it("is tooling when an actions key is added or changed", () => {
+    const added = { ...base, actions: { ...base.actions, setup: "v5" } };
+    const changed = { ...base, actions: { checkout: "v5" } };
+    expect(isTooling(changedFile(base, added))).toBe(true);
+    expect(isTooling(changedFile(base, changed))).toBe(true);
+  });
+
+  it("is not tooling when a key outside tools and actions is added", () => {
+    const after = { ...base, other: { a: "1" } };
     expect(isTooling(changedFile(base, after))).toBe(false);
   });
 
@@ -39,6 +46,7 @@ describe("isTooling: infra/catalog/versions.yaml, judged on the parsed file", ()
     const after = {
       tools: { ...base.tools, "ast-grep": "0.40.0" },
       actions: { checkout: "v5" },
+      other: 1,
     };
     expect(isTooling(changedFile(base, after))).toBe(false);
   });

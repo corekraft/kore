@@ -66,21 +66,34 @@ function manifestIsTooling(file: ChangedFile): boolean {
   );
 }
 
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 function parseObject(text: string): Record<string, unknown> | undefined {
   try {
     const parsed: unknown = JSON.parse(text);
-    return typeof parsed === "object" &&
-      parsed !== null &&
-      !Array.isArray(parsed)
-      ? (parsed as Record<string, unknown>)
-      : undefined;
+    return isPlainObject(parsed) ? parsed : undefined;
   } catch {
     return undefined;
   }
 }
 
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
+function onlyAdds(before: unknown, after: unknown): boolean {
+  return (
+    isPlainObject(before) &&
+    isPlainObject(after) &&
+    Object.keys(before).every(
+      (key) => key in after && isDeepStrictEqual(before[key], after[key]),
+    )
+  );
+}
+
+function actionsAreTooling(before: unknown, after: unknown): boolean {
+  if (before === undefined) {
+    return after === undefined || isPlainObject(after);
+  }
+  return isPlainObject(before) && isPlainObject(after);
 }
 
 function versionsIsTooling(file: ChangedFile): boolean {
@@ -93,16 +106,12 @@ function versionsIsTooling(file: ChangedFile): boolean {
   if (was === undefined || now === undefined) {
     return false;
   }
-  const { tools: wasTools, ...wasRest } = was;
-  const { tools: nowTools, ...nowRest } = now;
+  const { tools: wasTools, actions: wasActions, ...wasRest } = was;
+  const { tools: nowTools, actions: nowActions, ...nowRest } = now;
   return (
     isDeepStrictEqual(wasRest, nowRest) &&
-    isPlainObject(wasTools) &&
-    isPlainObject(nowTools) &&
-    Object.keys(wasTools).every(
-      (key) =>
-        key in nowTools && isDeepStrictEqual(wasTools[key], nowTools[key]),
-    )
+    onlyAdds(wasTools, nowTools) &&
+    actionsAreTooling(wasActions, nowActions)
   );
 }
 
