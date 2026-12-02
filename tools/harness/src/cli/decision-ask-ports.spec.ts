@@ -4,7 +4,7 @@ import {
   decisionFlagOn,
   decisionResearchFirstOn,
 } from "../decision/index.js";
-import { IdeaRepository, issueTarget } from "../idea/index.js";
+import { IdeaRepository, issueTarget, numberedIssue } from "../idea/index.js";
 import type { Runner } from "../runtime/index.js";
 import { contextWith, fakeLedger } from "./command-support.js";
 import { askPorts } from "./decision-ask-ports.js";
@@ -24,6 +24,7 @@ vi.mock("../idea/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../idea/index.js")>()),
   IdeaRepository: vi.fn(),
   issueTarget: vi.fn(),
+  numberedIssue: vi.fn(),
 }));
 vi.mock("./decision-ask-read.js");
 
@@ -118,6 +119,24 @@ describe("askPorts brief and target", () => {
       ROOT,
       expect.objectContaining({ number: "0008", issue: "878" }),
     );
+  });
+});
+
+describe("askPorts plain ticket", () => {
+  it("resolves a plain ticket's issue number through numberedIssue under the runner and the checkout root", async () => {
+    vi.mocked(numberedIssue).mockResolvedValue({
+      number: "2054",
+      repo: "corekraft/kore",
+    });
+    const { runner } = runnerReplying({ code: 0, stdout: "", stderr: "" });
+    const { ports } = portsWith(runner);
+
+    expect(await ports.issue("2054")).toEqual({
+      number: "2054",
+      repo: "corekraft/kore",
+    });
+    expect(numberedIssue).toHaveBeenCalledWith(runner, ROOT, "2054");
+    expect(IdeaRepository).not.toHaveBeenCalled();
   });
 });
 
@@ -217,6 +236,29 @@ describe("askPorts record", () => {
     await ports.record(EVENT);
 
     expect(write.mock.calls[0]?.[0]).not.toHaveProperty("pane");
+  });
+
+  it("records a plain ticket's route by its number, with no idea key", async () => {
+    const { runner } = runnerReplying({ code: 0, stdout: "", stderr: "" });
+    const { ports, write } = portsWith(runner);
+    const ticket = {
+      label: "needs-info",
+      route: "owner" as const,
+      signal: "reserved-category" as const,
+      number: 2054,
+    };
+
+    expect(await ports.record(ticket)).toEqual({ ok: true });
+    expect(write).toHaveBeenCalledWith({
+      source: "claude",
+      kind: "decision.routed",
+      occurredAt: "2026-11-30T10:00:00.000Z",
+      label: "needs-info",
+      route: "owner",
+      signal: "reserved-category",
+      number: 2054,
+    });
+    expect(write.mock.calls[0]?.[0]).not.toHaveProperty("idea");
   });
 
   it("writes the pane when the event names one", async () => {

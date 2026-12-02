@@ -1115,7 +1115,7 @@ The patterns there are a backstop for a fail-closed router, not the boundary, an
 changing the list is itself a reserved decision.
 
 `decision ask` (`harness decision ask --help` names its options) posts a
-reserved question on the idea's issue, under the sender line, with the `needs-info`
+reserved question on the idea's issue, or a plain ticket's issue with `--issue`, under the sender line, with the `needs-info`
 label, and records `decision.routed` to the owner ([ADR 0120](../domains/factory/decisions/0120-recommended-decisions-go-to-an-advisor-reserved-decisions-to-the-owner.md)).
 The question and the action stay out of the ledger. It posts only a question the
 owner decides: one whose category is reserved, whose question or action matches the

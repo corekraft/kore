@@ -107,7 +107,7 @@ async function readBody(runner: Runner, target: BlockTarget): Promise<Read> {
 
 /**
  * Replaces the named blocks of an issue body and checks the result by reading the body back.
- * Refused with nothing written when a marker is missing or the body would pass GitHub's limit even with its shorter texts;
+ * Refused with nothing written when a marker is missing or the body would pass GitHub's limit;
  * a read-back mismatch is retried once, then fails naming its cause.
  */
 export async function writeIssueBlocks(
