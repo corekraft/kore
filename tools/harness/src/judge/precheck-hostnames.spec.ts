@@ -13,7 +13,7 @@ import {
 import { parseDeclaration, type Declaration } from "./declaration.js";
 import { parseDiff } from "./diff.js";
 import { hintsFor, type Hints } from "./hints.js";
-import { withManifestSides } from "./manifest-source.js";
+import { flagSources, withManifestSides } from "./manifest-source.js";
 import { precheck, summary } from "./precheck.js";
 import { fakeDeps } from "./precheck-support.js";
 import { assess } from "./verdict.js";
@@ -66,6 +66,7 @@ function ready(): void {
   } as Declaration);
   vi.mocked(parseDiff).mockReturnValue([]);
   vi.mocked(withManifestSides).mockResolvedValue([]);
+  vi.mocked(flagSources).mockResolvedValue({ overlays: [], constants: [] });
   vi.mocked(hintsFor).mockReturnValue({} as Hints);
   vi.mocked(gatherChecks).mockResolvedValue(PASSING);
   vi.mocked(lengthAudit).mockResolvedValue([]);

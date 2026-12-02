@@ -1,5 +1,6 @@
 import type { ChangedFile } from "./diff.js";
-import type { BaseOverlay } from "./hints.js";
+import { JudgeError } from "./errors.js";
+import type { BaseOverlay, FlagConstant } from "./hints.js";
 import { MANIFEST, VERSIONS } from "./tooling.js";
 
 /** Runs one `gh api` call with these arguments and returns its stdout. */
@@ -73,6 +74,41 @@ function featuresOf(text: string): Record<string, unknown> | null {
 const lines = (text: string): string[] =>
   text.split("\n").filter((line) => line.length > 0);
 
+const FEATURES = "tools/kore/src/config/features.ts";
+
+const EXPORTED_STRING =
+  /^export const ([A-Za-z_$][\w$]*)\s*(?::\s*string\s*)?=\s*(["'`])([^"'`\n]*)\2/gm;
+
+function flagConstants(text: string): FlagConstant[] {
+  return [...text.matchAll(EXPORTED_STRING)].flatMap((m) =>
+    m[1] === undefined || m[3] === undefined
+      ? []
+      : [{ name: m[1], flag: m[3] }],
+  );
+}
+
+export async function baseFlagConstants(
+  api: Api,
+  repo: string,
+  baseSha: string,
+  headSha: string,
+): Promise<FlagConstant[]> {
+  const mergeBase = await mergeBaseOf(api, repo, baseSha, headSha);
+  try {
+    return flagConstants(
+      await api([
+        ...RAW,
+        `repos/${repo}/contents/${FEATURES}?ref=${mergeBase}`,
+      ]),
+    );
+  } catch (error) {
+    if (error instanceof JudgeError) {
+      return [];
+    }
+    throw error;
+  }
+}
+
 export async function baseOverlays(
   api: Api,
   repo: string,
@@ -109,6 +145,24 @@ export async function baseOverlays(
       ),
     })),
   );
+}
+
+export interface FlagSources {
+  overlays: BaseOverlay[];
+  constants: FlagConstant[];
+}
+
+export async function flagSources(
+  api: Api,
+  repo: string,
+  baseSha: string,
+  headSha: string,
+): Promise<FlagSources> {
+  const [overlays, constants] = await Promise.all([
+    baseOverlays(api, repo, baseSha, headSha),
+    baseFlagConstants(api, repo, baseSha, headSha),
+  ]);
+  return { overlays, constants };
 }
 
 /**
