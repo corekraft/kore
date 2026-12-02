@@ -81,9 +81,20 @@ it("reads the committed diff in the requested worktree and records the head with
   run
     .mockResolvedValueOnce({ stdout: `${head}\n`, stderr: "", code: 0 })
     .mockResolvedValueOnce({ stdout: "DIFF\n", stderr: "", code: 0 });
-  record.mockResolvedValue({ ok: true } as Awaited<
-    ReturnType<Ledger["record"]>
-  >);
+  record.mockResolvedValue({
+    ok: true,
+    event: {
+      schema: 1,
+      id: "branch-review-event",
+      source: "claude",
+      kind: "review.run",
+      occurredAt: NOW,
+      recordedAt: NOW,
+      label: `branch:${head}`,
+      stage: "review",
+      findings: 0,
+    },
+  });
   const ports = await branchReviewPorts(context, "HEAD", "/repo/writer");
   expect(await ports.snapshot()).toEqual({ head, diff: "DIFF" });
   expect(run.mock.calls).toEqual([

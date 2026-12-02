@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { BranchReview } from "./review-branch.js";
+import { BranchReview, type BranchReviewPorts } from "./review-branch.js";
 import { readVerdict } from "./review-verdict-read.js";
 vi.mock("./review-verdict-read.js", () => ({ readVerdict: vi.fn(() => []) }));
 const ports = () => ({
@@ -8,7 +8,7 @@ const ports = () => ({
     diff: "diff --git a/x b/x",
   })),
   spawn: vi.fn(),
-  wait: vi.fn(async () => ({ outcome: "done" as const })),
+  wait: vi.fn<BranchReviewPorts["wait"]>(async () => ({ outcome: "done" })),
   read: vi.fn(async () => "VERDICT: none\nEND VERDICT"),
   close: vi.fn(),
   record: vi.fn(),
@@ -40,7 +40,7 @@ it("returns findings without posting them", async () => {
 });
 it("closes a blocked reviewer without recording a clean verdict", async () => {
   const io = ports();
-  io.wait.mockResolvedValueOnce({ outcome: "blocked" } as never);
+  io.wait.mockResolvedValueOnce({ outcome: "blocked" });
   await expect(new BranchReview(io).run()).rejects.toThrow("blocked");
   expect(io.close).toHaveBeenCalledWith("branch-aaaaaaaaaaaa-reviewer");
   expect(io.record).not.toHaveBeenCalled();

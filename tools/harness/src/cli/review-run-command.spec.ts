@@ -14,7 +14,6 @@ import { branchReviewPorts, sessionReviewPorts } from "./review-run-io.js";
 vi.mock("../judge/index.js", async (original) => ({
   ...(await original<typeof import("../judge/index.js")>()),
   ReviewRun: vi.fn<(ports: ReviewPorts) => unknown>(),
-  BranchReview: vi.fn(),
 }));
 vi.mock("../sender/index.js", () => ({
   senderFrom:
@@ -74,9 +73,7 @@ it("prints a branch verdict as JSON without using PR ports", async () => {
   delete context.operand;
   context.options = { branch: "HEAD" };
   const result = { head: "a".repeat(40), verdict: "none", findings: [] };
-  vi.mocked(BranchReview).mockImplementation(function () {
-    return { run: async () => result };
-  } as never);
+  vi.spyOn(BranchReview.prototype, "run").mockResolvedValue(result);
   expect(await reviewRunRun(context)).toBe(0);
   expect(branchReviewPorts).toHaveBeenCalledWith(context, "HEAD", undefined);
   expect(sessionReviewPorts).not.toHaveBeenCalled();
