@@ -13,7 +13,7 @@ the plans and ADRs record why. Find them through
   `harness flag activate` turns a flag on, after a recorded live-run
   verification outcome for that flag and environment. A cluster-facing
   `no-behaviour-change` has no flag, so it needs a live run before merge, unless a
-  green identity check proves its output identical (ADR 0204). When a
+  green identity check proves its output identical ([ADR 0204, decision 10](docs/decisions/0204-code-and-config-carry-no-comments.md)). When a
   run does fail, it fails fast and names the cause, never just a timeout.
   _Audited: `flag-activation`; kb-check reports `harness flag audit`._
 - **Desired state lives in the repository.** Catalogs, environment overlays,
