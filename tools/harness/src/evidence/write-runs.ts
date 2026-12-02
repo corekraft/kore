@@ -33,7 +33,7 @@ async function runAtHead(runner: Runner, input: RunsInput): Promise<Run[]> {
       runner,
       dir,
       input.pr,
-      input.head,
+      { label: "head", commit: input.head },
       touchedPackages(input.paths),
     );
     return await runCommands(runner, dir, input.commands);

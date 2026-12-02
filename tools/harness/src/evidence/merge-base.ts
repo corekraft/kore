@@ -96,7 +96,7 @@ export async function runAtMergeBase(
       runner,
       dir,
       site.pr,
-      head,
+      { label: "merge base", commit: mergeBase },
       touchedPackages(plan.paths),
     );
     if (plan.setup.length > 0) {

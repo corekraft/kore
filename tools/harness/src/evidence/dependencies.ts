@@ -12,11 +12,16 @@ export function touchedPackages(
   );
 }
 
+export interface CheckoutAt {
+  label: "head" | "merge base";
+  commit: string;
+}
+
 export async function installDependencies(
   runner: Runner,
   dir: string,
   pr: number,
-  head: string,
+  checkout: CheckoutAt,
   packages: readonly string[],
 ): Promise<void> {
   for (const pkg of packages) {
@@ -27,7 +32,7 @@ export async function installDependencies(
     );
     if (done.code !== 0) {
       throw new JudgeError(
-        `Cannot install the ${pkg} dependencies in the checkout of PR #${pr}'s head ${head.slice(0, 12)}: npm ci exited ${done.code}: ${done.stderr.trim() || "no output"}. Commands in that package cannot run without them, so none ran; check that ${pkg}/package-lock.json matches its package.json and the npm registry is reachable, then rerun harness pr evidence.`,
+        `Cannot install the ${pkg} dependencies in the checkout of PR #${pr}'s ${checkout.label} ${checkout.commit.slice(0, 12)}: npm ci exited ${done.code}: ${done.stderr.trim() || "no output"}. Commands in that package cannot run without them, so none ran; check that ${pkg}/package-lock.json matches its package.json and the npm registry is reachable, then rerun harness pr evidence.`,
       );
     }
   }

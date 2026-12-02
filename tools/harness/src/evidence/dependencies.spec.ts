@@ -41,7 +41,13 @@ describe("installDependencies installs each package's dependencies from its lock
   it("runs npm ci for the package in the checkout, without lifecycle scripts, preferring the cache", async () => {
     const runner = new FakeRunner();
 
-    await installDependencies(runner, DIR, 2201, HEAD, ["tools/kore"]);
+    await installDependencies(
+      runner,
+      DIR,
+      2201,
+      { label: "head", commit: HEAD },
+      ["tools/kore"],
+    );
 
     expect(runner.calls).toEqual([
       {
@@ -61,7 +67,13 @@ describe("installDependencies installs each package's dependencies from its lock
   it("installs nothing when no package is given", async () => {
     const runner = new FakeRunner();
 
-    await installDependencies(runner, DIR, 2201, HEAD, []);
+    await installDependencies(
+      runner,
+      DIR,
+      2201,
+      { label: "head", commit: HEAD },
+      [],
+    );
 
     expect(runner.calls).toEqual([]);
   });
@@ -77,7 +89,7 @@ describe("installDependencies stops at a failed install and names its cause", ()
     ]);
 
     await expect(
-      installDependencies(runner, DIR, 2201, HEAD, [
+      installDependencies(runner, DIR, 2201, { label: "head", commit: HEAD }, [
         "tools/kore",
         "tools/harness",
       ]),
@@ -94,9 +106,13 @@ describe("installDependencies stops at a failed install and names its cause", ()
       },
     ]);
 
-    const failure = await installDependencies(runner, DIR, 2201, HEAD, [
-      "tools/kore",
-    ])
+    const failure = await installDependencies(
+      runner,
+      DIR,
+      2201,
+      { label: "head", commit: HEAD },
+      ["tools/kore"],
+    )
       .then(() => undefined)
       .catch((error: unknown) => error);
 
@@ -114,9 +130,13 @@ describe("installDependencies stops at a failed install and names its cause", ()
       },
     ]);
 
-    const failure = await installDependencies(runner, DIR, 2201, HEAD, [
-      "tools/harness",
-    ])
+    const failure = await installDependencies(
+      runner,
+      DIR,
+      2201,
+      { label: "head", commit: HEAD },
+      ["tools/harness"],
+    )
       .then(() => undefined)
       .catch((error: unknown) => error);
 

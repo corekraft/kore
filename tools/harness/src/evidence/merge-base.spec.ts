@@ -183,9 +183,37 @@ describe("runAtMergeBase installs the dependencies the PR's paths touch, as the 
     const runner = new FakeRunner([git("diff", { stdout: "" })]);
     await runAtMergeBase(runner, SITE, HEAD, MERGE_BASE, TEST_ONLY);
     expect(touchedPackages).toHaveBeenCalledWith(PATHS);
-    expect(installDependencies).toHaveBeenCalledWith(runner, DIR, 2195, HEAD, [
-      "tools/harness",
+    expect(installDependencies).toHaveBeenCalledWith(
+      runner,
+      DIR,
+      2195,
+      { label: "merge base", commit: MERGE_BASE },
+      ["tools/harness"],
+    );
+  });
+
+  it("names the merge base, not the head, when an install fails in the merge-base checkout", async () => {
+    const actual =
+      await vi.importActual<typeof import("./dependencies.js")>(
+        "./dependencies.js",
+      );
+    vi.mocked(installDependencies).mockImplementation(
+      actual.installDependencies,
+    );
+    vi.mocked(touchedPackages).mockReturnValue(["tools/harness"]);
+    const runner = new FakeRunner([
+      git("diff", { stdout: "" }),
+      {
+        match: (command) => command === "npm",
+        result: { code: 1, stderr: "npm ERR! ERESOLVE\n" },
+      },
     ]);
+    await expect(
+      runAtMergeBase(runner, SITE, HEAD, MERGE_BASE, TEST_ONLY),
+    ).rejects.toThrow(
+      "Cannot install the tools/harness dependencies in the checkout of PR #2195's merge base 111122223333: npm ci exited 1: npm ERR! ERESOLVE. Commands in that package cannot run without them, so none ran; check that tools/harness/package-lock.json matches its package.json and the npm registry is reachable, then rerun harness pr evidence.",
+    );
+    expect(runCommands).not.toHaveBeenCalled();
   });
 
   it("installs after the test files are applied, and before the setup and the tests run", async () => {
