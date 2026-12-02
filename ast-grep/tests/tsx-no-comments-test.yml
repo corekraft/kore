@@ -1,0 +1,19 @@
+id: tsx-no-comments
+valid:
+  - const a = "// not a comment";
+  - const b = '/* not a comment */';
+  - const c = `// ${1} /* not a comment */`;
+  - const d = /\/\/ x/;
+  - |
+    #!/usr/bin/env node
+    const e = 1;
+invalid:
+  - const f = 1; // trailing
+  - |
+    /* block */
+    const g = 1;
+  - |
+    /** doc */
+    export const h = 1;
+  - |
+    const i = `${1 /* inside template */}`;
