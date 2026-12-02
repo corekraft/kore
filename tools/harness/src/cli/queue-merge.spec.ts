@@ -18,8 +18,7 @@ import { readMergeQueue } from "./queue-merge-read.js";
 // The reads, the planner, the run and judge merge are each another unit's (ADR 0098): this spec
 // fixes what each returns and checks what the command asks of each, and that every write goes
 // through the run's two actions. Nothing here touches GitHub or merges anything.
-vi.mock("../queue/index.js", async (importOriginal) => ({
-  ...(await importOriginal<Record<string, unknown>>()),
+vi.mock("../queue/index.js", () => ({
   planMergeQueue: vi.fn(),
   runMergeQueue: vi.fn(),
 }));
