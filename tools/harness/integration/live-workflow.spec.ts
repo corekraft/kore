@@ -74,7 +74,7 @@ it("pins every action to the same commit SHA the nightly uses", () => {
   expect(uses.length).toBeGreaterThan(0);
   for (const use of uses) {
     expect(use).toMatch(/^[\w.-]+\/[\w.-]+@[0-9a-f]{40}$/);
-    expect(nightly).toContain(`uses: ${use} #`);
+    expect(nightly).toContain(`uses: ${use}\n`);
   }
 });
 
@@ -115,6 +115,6 @@ it("runs the nightly.sh step under pipefail, so a failed suite fails the job des
 
 it("installs tools with the mise cache off", () => {
   const step =
-    /uses: jdx\/mise-action@\S+ # \S+\n((?: {8}.*\n)+)/.exec(live)?.[1] ?? "";
+    /uses: jdx\/mise-action@\S+\n((?: {8}.*\n)+)/.exec(live)?.[1] ?? "";
   expect(step).toMatch(/^ {10}cache: false$/m);
 });
