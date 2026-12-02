@@ -3,7 +3,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { test, type TestContext } from "vitest";
+import { describe, test, type TestContext } from "vitest";
 import { cleanGitEnv } from "../../src/testing/index.js";
 
 const script = fileURLToPath(
@@ -115,6 +115,60 @@ test("checks only the requested literal paths and their results set the exit cod
       '{"files":[{"path":"a[1].json","result":"identical","language":"json"}]}\n',
     stderr: "",
   });
+});
+
+describe.each([
+  ["ts", "typescript", "export const value: number = 1;"],
+  ["mts", "typescript", "export const value: number = 1;"],
+  ["cts", "typescript", "export const value: number = 1;"],
+  ["tsx", "typescript", "export const value = <span>{1}</span>;"],
+  ["js", "javascript", "export const value = 1;"],
+  ["mjs", "javascript", "export const value = 1;"],
+  ["cjs", "javascript", "exports.value = 1;"],
+])("checks emitted code for .%s", (extension, language, source) => {
+  test("proves an ordinary or legal comment removal", (t) => {
+    const path = `sample.${extension}`;
+    assert.deepEqual(
+      compare(
+        t,
+        { [path]: `/*! note */\n${source} // note\n` },
+        { [path]: source },
+      ),
+      {
+        status: 0,
+        stdout: `${JSON.stringify({ files: [{ path, result: "identical", language }] })}\n`,
+        stderr: "",
+      },
+    );
+  });
+
+  test("rejects a one-character change to emitted code", (t) => {
+    const path = `sample.${extension}`;
+    assert.deepEqual(
+      compare(t, { [path]: source }, { [path]: source.replace("1", "2") }),
+      {
+        status: 1,
+        stdout: `${JSON.stringify({ files: [{ path, result: "different", language, reason: "esbuild output differs" }] })}\n`,
+        stderr: "",
+      },
+    );
+  });
+});
+
+test("rejects removing a comment that changes esbuild output", (t) => {
+  assert.deepEqual(
+    compare(
+      t,
+      { "sample.js": "/* @__PURE__ */ effect();" },
+      { "sample.js": "effect();" },
+    ),
+    {
+      status: 1,
+      stdout:
+        '{"files":[{"path":"sample.js","result":"different","language":"javascript","reason":"esbuild output differs"}]}\n',
+      stderr: "",
+    },
+  );
 });
 
 test("ignores JSON formatting and mapping order", (t) => {

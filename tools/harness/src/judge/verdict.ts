@@ -1,5 +1,6 @@
 import type { ChangedFile } from "./diff.js";
 import type { Pattern } from "./declaration.js";
+import { NONE_PROVEN, type ProvenPaths } from "./identity.js";
 import { clusterFacing, type FlagChange, type Hints } from "./hints.js";
 
 // Defined beside the image exemption in hints.ts, which it must not import from here (no cycle); re-exported for callers.
@@ -50,28 +51,65 @@ const UNVERIFIED: Record<Pattern, string[]> = {
   "expand-contract": ["compatibility of both steps not verified"],
 };
 
+const pathsLeft = (hints: Hints, proven: ProvenPaths): string[] =>
+  ((hints["behaviouralPaths"] as string[] | undefined) ?? []).filter(
+    (path) => !proven.has(path),
+  );
+
+function afterIdentity(
+  pattern: Pattern,
+  hints: Hints,
+  proven: ProvenPaths,
+): Hints {
+  if (pattern !== "no-behaviour-change" || proven.size === 0) {
+    return hints;
+  }
+  const left = pathsLeft(hints, proven);
+  return {
+    ...hints,
+    behaviouralPaths: left,
+    noBehaviouralDiff: left.length === 0,
+  };
+}
+
 /**
  * Compares the hints to the declared pattern, and lists what remains to be verified.
  * `expandProven` is set only when the precheck has proven a contract's expand step; it
- * excuses a removing diff of expand-contract and nothing else.
+ * excuses a removing diff of expand-contract and nothing else. `identityProven` holds the
+ * paths whose parsed or compiled output is identical between base and head; for
+ * no-behaviour-change each is no longer behavioural, and a diff left with no unproven
+ * cluster-facing path needs no live run.
  */
 export function assess(
   pattern: Pattern,
   hints: Hints,
   files: readonly ChangedFile[],
   expandProven = false,
+  identityProven: ProvenPaths = NONE_PROVEN,
 ): Assessment {
   const excused = expandProven && pattern === "expand-contract";
-  const mismatch = excused ? undefined : MISMATCH[pattern](hints);
-  const cluster = clusterFacing(files);
+  const effective = afterIdentity(pattern, hints, identityProven);
+  const mismatch = excused ? undefined : MISMATCH[pattern](effective);
+  const unproven =
+    pattern === "no-behaviour-change"
+      ? files.filter((f) => !identityProven.has(f.path))
+      : files;
+  const cluster = clusterFacing(unproven);
   const live =
     pattern === "no-behaviour-change"
       ? "cluster-facing: live run required before merge"
       : "cluster-facing: live proof required before the flag turns on";
+  const equivalenceProven =
+    pattern === "no-behaviour-change" &&
+    pathsLeft(hints, NONE_PROVEN).length > 0 &&
+    pathsLeft(hints, identityProven).length === 0;
   return {
     patternMatches: mismatch === undefined,
     ...(mismatch === undefined ? {} : { patternMismatch: mismatch }),
     clusterFacing: cluster,
-    unverified: [...UNVERIFIED[pattern], ...(cluster ? [live] : [])],
+    unverified: [
+      ...(equivalenceProven ? [] : UNVERIFIED[pattern]),
+      ...(cluster ? [live] : []),
+    ],
   };
 }
