@@ -1,7 +1,7 @@
 ---
 status: active
 summary: The capabilities Evidence and activation offers, each with its status written by harness capability status from its evidence, its flag, the products it serves and its items, with activation reported for local and kore-vps apart.
-last-verified: 2026-11-29
+last-verified: 2026-12-02
 capabilities:
   [
     {
@@ -67,7 +67,29 @@ capabilities:
       flag: app-delivery,
       products: [evidence-activation, ship-an-app, app-flags],
       items: [1524, 1530, 1562, 1566],
-      decided-by: [77],
+      decided-by: [77, 173, 174],
+      environments: {},
+    },
+    {
+      id: flag-manifest,
+      title: "One manifest declares every flag's kind, environments and prerequisites, and validation refuses a flag it does not declare",
+      status: decided,
+      flag: none,
+      flag-reason: "A read and validation over the manifest: it turns no flag on and changes no cluster behaviour by itself, so no flag guards it",
+      products: [evidence-activation],
+      items: [1676, 2055],
+      decided-by: [148],
+      environments: {},
+    },
+    {
+      id: flag-retirement,
+      title: "A feature flag that has soaked on in every environment it applies to retires in one contract-step pull request, written by harness flag retire",
+      status: decided,
+      flag: none,
+      flag-reason: "Developer tooling: flag retire writes the removal of a flag that is already on everywhere, and the contract-step pull request it prints is the change that deletes the flag",
+      products: [evidence-activation],
+      items: [1502],
+      decided-by: [149],
       environments: {},
     },
   ]
@@ -170,8 +192,7 @@ changes the flag's state as a git change the judge merges.
   [ADR 0174](decisions/0174-the-platform-turns-an-app-flag-on-from-evidence-it-collected-itself.md)
   and who acts in
   [ADR 0173](decisions/0173-the-platform-turns-an-app-flag-on-under-a-controlled-rollout.md),
-  both `proposed`; #2560 and #2270 decide them, and `decided-by` names them
-  once they are accepted.
+  both accepted by the owner on 2026-11-30 (#2560 and #2270).
 - **Flag:** `app-delivery`, the flag that holds the app delivery machinery
   (ADR 0173), declared in `infra/catalog/flags.yaml`.
 - **Products:** this domain; Ship an app from push to flag-on, which proves it
@@ -185,17 +206,32 @@ changes the flag's state as a git change the judge merges.
 - **Environments:** none activated. `app-delivery` is off in local and in
   kore-vps.
 
-## Not yet a capability
+## flag-manifest
 
-These are built but rest on `proposed` ADRs, so they enter this list once
-#2559 decides them (ADR 0193, Refinements of 2026-11-29: no decided evidence,
-no status):
+One manifest, `infra/catalog/flags.yaml`, declares each flag's kind (feature,
+environment or harness), the environments it applies to, the flags it requires
+and where it does not apply. Validation refuses a flag it does not declare.
 
-- **The flag manifest.** `infra/catalog/flags.yaml` declares every flag's kind,
-  the environments it applies to, the flags it requires and where it does not
-  apply, and validation refuses a flag it does not declare
-  ([ADR 0148](decisions/0148-a-flag-manifest-declares-each-flags-kind-environments-and-prerequisites.md)).
-- **Flag retirement.** `harness flag retire` removes a feature flag that has
-  soaked on in every environment it applies to, and lists what remains for the
-  writer to delete
-  ([ADR 0149](decisions/0149-a-feature-flag-retires-after-it-soaks-on-in-every-environment-it-applies-to.md)).
+- **Decided by**
+  [ADR 0148](decisions/0148-a-flag-manifest-declares-each-flags-kind-environments-and-prerequisites.md)
+  (accepted on #2559, 2026-11-30, with its refinements of #1676 and #2055).
+- **Flag:** none. It is a read and validation over the manifest.
+- **Products:** this domain.
+- **Items:** #1676 and #2055, both closed.
+- **Environments:** none; it activates nothing.
+
+## flag-retirement
+
+`harness flag retire` removes a feature flag that is on in every environment it
+applies to, after its soak, and prints each remaining reference for the writer
+to delete in one contract-step pull request.
+
+- **Decided by**
+  [ADR 0149](decisions/0149-a-feature-flag-retires-after-it-soaks-on-in-every-environment-it-applies-to.md)
+  (accepted on #2559, 2026-11-30, with its refinement of 2026-11-28).
+- **Flag:** none. It is developer tooling, and the pull request it prints is
+  the change that deletes a flag already on everywhere.
+- **Products:** this domain.
+- **Items:** #1502, built in PR #2093.
+- **Environments:** none retired. The soak length (`retireSoakDays`) and the
+  flag-off gap stay open owner decisions.

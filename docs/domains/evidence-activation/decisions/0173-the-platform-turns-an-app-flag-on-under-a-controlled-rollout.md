@@ -1,8 +1,8 @@
 ---
-status: proposed
+status: accepted
 summary: The platform, not the owner or a decider, turns an app flag on when the criteria its manifest pre-registered hold over the rollout's soak window and the exposure is a controlled rollout (flag, canary or dark launch), recording an outcome; this revises ADR 0120's reserved list and the AGENTS.md flag rule for platform-owned app flags only, and `harness flag activate` stays the rule for the platform's own flags.
-date: 2026-11-20
-last-verified: 2026-11-20
+date: 2026-11-30
+last-verified: 2026-12-02
 ---
 
 # ADR 0173: The platform turns an app flag on under a controlled rollout
@@ -10,6 +10,10 @@ last-verified: 2026-11-20
 Source: [#1485](https://github.com/corekraft/kore/issues/1485), decision 15 of the owner interview record [#1478](https://github.com/corekraft/kore/issues/1478), and the owner's answer on #1485 (2026-11-20): "the platform may turn an app flag on when it meets its criteria, as long as the exposure is a controlled rollout (feature flag, canary or dark launch), since something has to be on to produce the data"
 
 Refines: [ADR 0077](../../../decisions/0077-live-proof-gates-activation-not-merge.md) (live proof gates activation)
+
+## Status
+
+Accepted on 2026-11-30 by the owner, as recorded on [issue #2270](https://github.com/corekraft/kore/issues/2270) and relayed on [issue #2560](https://github.com/corekraft/kore/issues/2560) with ADR 0174, and confirmed again on 2026-12-02. Proposed 2026-11-20.
 
 Revises: [ADR 0120](../../factory/decisions/0120-recommended-decisions-go-to-an-advisor-reserved-decisions-to-the-owner.md) (its reserved list names "turning a flag on"), and the AGENTS.md rule that only `harness flag activate` turns a flag on
 
