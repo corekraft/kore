@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  BranchReview,
   ReviewRun,
   type ReviewPorts,
   type ReviewRunResult,
@@ -8,7 +9,7 @@ import type { CommandContext } from "../runtime/index.js";
 import { senderFrom, type Sender } from "../sender/index.js";
 import { failed, prNumber } from "./judge-shared.js";
 import { reviewRunRun } from "./review-run-command.js";
-import { sessionReviewPorts } from "./review-run-io.js";
+import { branchReviewPorts, sessionReviewPorts } from "./review-run-io.js";
 
 vi.mock("../judge/index.js", async (original) => ({
   ...(await original<typeof import("../judge/index.js")>()),
@@ -28,6 +29,7 @@ vi.mock("./judge-shared.js", () => ({
   failed: vi.fn<(context: CommandContext, error: unknown) => number>(),
 }));
 vi.mock("./review-run-io.js", () => ({
+  branchReviewPorts: vi.fn(),
   sessionReviewPorts:
     vi.fn<(context: CommandContext) => Promise<ReviewPorts>>(),
 }));
@@ -64,6 +66,18 @@ beforeEach(() => {
   vi.mocked(ReviewRun).mockImplementation(function () {
     return { run };
   } as never);
+});
+
+it("prints a branch verdict as JSON without using PR ports", async () => {
+  const context = contextOf(true);
+  delete context.operand;
+  context.options = { branch: "HEAD" };
+  const result = { head: "a".repeat(40), verdict: "none", findings: [] };
+  vi.spyOn(BranchReview.prototype, "run").mockResolvedValue(result);
+  expect(await reviewRunRun(context)).toBe(0);
+  expect(branchReviewPorts).toHaveBeenCalledWith(context, "HEAD", undefined);
+  expect(sessionReviewPorts).not.toHaveBeenCalled();
+  expect(stdout).toHaveBeenCalledWith(`${JSON.stringify(result)}\n`);
 });
 
 describe("review run reviews the PR and prints what it posted", () => {
