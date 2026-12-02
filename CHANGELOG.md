@@ -1,5 +1,49 @@
 # Changelog
 
+## [0.42.0](https://github.com/corekraft/kore/compare/v0.41.0...v0.42.0) (2026-12-02)
+
+
+### Features
+
+* add helm identity check ([#2994](https://github.com/corekraft/kore/issues/2994)) ([6183c6f](https://github.com/corekraft/kore/commit/6183c6f3d856cd117188c51cfb988e6df6cb237a))
+* add yaml and json identity check ([#2982](https://github.com/corekraft/kore/issues/2982)) ([3639d2c](https://github.com/corekraft/kore/commit/3639d2c2f20af32bf50467934a3bb9facb1edfe0))
+* **harness:** count ast-grep, semgrep config and added tool pins as tooling ([#2988](https://github.com/corekraft/kore/issues/2988)) ([3f4d9a8](https://github.com/corekraft/kore/commit/3f4d9a8849f4c9dfebc8b9f5e0cc364a1cf3062c))
+* **harness:** decision ask takes a plain ticket with --issue ([#3007](https://github.com/corekraft/kore/issues/3007)) ([d036b64](https://github.com/corekraft/kore/commit/d036b64802886f0076a7ad0d2dc627d068a29aca))
+* **harness:** review branches before opening pull requests ([#2996](https://github.com/corekraft/kore/issues/2996)) ([9c3f4c6](https://github.com/corekraft/kore/commit/9c3f4c6541b6976d332cf243d70c1a251921133d))
+* **harness:** start the principles review at pr open behind review-at-open ([#3000](https://github.com/corekraft/kore/issues/3000)) ([5f43f42](https://github.com/corekraft/kore/commit/5f43f42301e8d544e9d1de1ec5fe4f45c7b1c24e))
+* **harness:** turn poll-schedule on in local ([#3014](https://github.com/corekraft/kore/issues/3014)) ([4506db7](https://github.com/corekraft/kore/commit/4506db7197c4abb7a94eb9041e35bd635c79bf0a)), closes [#3010](https://github.com/corekraft/kore/issues/3010)
+* **tooling:** add ast-grep comment rules for typescript and javascript ([#2986](https://github.com/corekraft/kore/issues/2986)) ([2806988](https://github.com/corekraft/kore/commit/280698807ab84d9e0fa752fd1131991955d5000f))
+* **tooling:** add ast-grep kotlin, bash and hcl comment rules ([#2987](https://github.com/corekraft/kore/issues/2987)) ([6ad2966](https://github.com/corekraft/kore/commit/6ad2966fd4ae129fe9d81527ff2110fcb84549e3))
+* **tooling:** add ast-grep yaml and json comment rules ([#2985](https://github.com/corekraft/kore/issues/2985)) ([c96e2a6](https://github.com/corekraft/kore/commit/c96e2a6c6571113455f71d48067a705928e94095))
+* **tooling:** detect line-start comments ([#2990](https://github.com/corekraft/kore/issues/2990)) ([779a9b5](https://github.com/corekraft/kore/commit/779a9b51d7cd3a9a727c9a243def383394db54a3))
+
+
+### Bug fixes
+
+* **backstage:** bump tar to 8.0.2 past GHSA-7c32-79xj-j3jp ([#2976](https://github.com/corekraft/kore/issues/2976)) ([9805b32](https://github.com/corekraft/kore/commit/9805b322a33f192e32c804153824dd4948905916)), closes [#2936](https://github.com/corekraft/kore/issues/2936)
+* **harness:** attach before and after sides for the versions catalog ([#2992](https://github.com/corekraft/kore/issues/2992)) ([ca3aeaf](https://github.com/corekraft/kore/commit/ca3aeaf4152b006badd9dc94ea179f341885539c))
+* **harness:** give the judge token contents write so judge merge can land ([#3009](https://github.com/corekraft/kore/issues/3009)) ([e447ae2](https://github.com/corekraft/kore/commit/e447ae2ce6f4304cc50e24ea11c21ac3ef5ca664))
+* **judge:** count an image's manifest and lockfile as no behaviour change ([#2941](https://github.com/corekraft/kore/issues/2941)) ([a66218a](https://github.com/corekraft/kore/commit/a66218a8ba325bad5181485a47469f5c470a5d00))
+* **queue:** a failed full dispatch is reported on its pull request and the run goes on ([#2972](https://github.com/corekraft/kore/issues/2972)) ([1426e55](https://github.com/corekraft/kore/commit/1426e553f64fb3b54fbbcfd77ff75a5a75fe7e2b))
+* **queue:** dispatch full for a pull request ready except coverage ([#2943](https://github.com/corekraft/kore/issues/2943)) ([76eb111](https://github.com/corekraft/kore/commit/76eb111f603d6bd3ec61581b2eecdcbfc9a927af))
+* remove shellcheck disable and ts-expect-error suppressions ([#2980](https://github.com/corekraft/kore/issues/2980)) ([d1cc196](https://github.com/corekraft/kore/commit/d1cc196a880310e8cab4cc343d1123fc9030c562))
+* tdd skill ([cd1e1a1](https://github.com/corekraft/kore/commit/cd1e1a173b72027308ccc65fd95b49791e81a6a3))
+
+
+### Refactoring
+
+* move action release tags into versions.yaml ([#2989](https://github.com/corekraft/kore/issues/2989)) ([b0992b2](https://github.com/corekraft/kore/commit/b0992b2d30780103f959fa2c2efa17c50aab187c))
+
+
+### Documentation
+
+* drop closed [#1171](https://github.com/corekraft/kore/issues/1171) from the product label exempt list ([#3005](https://github.com/corekraft/kore/issues/3005)) ([bea7b65](https://github.com/corekraft/kore/commit/bea7b65d2e45c73b72dd5f68c1e9d74f0d8efe48))
+* **ideas:** record ideas 0091 and 0050 as retired with the orchestrator tick ([#2945](https://github.com/corekraft/kore/issues/2945)) ([741e34a](https://github.com/corekraft/kore/commit/741e34a9f03015001d5c4bbc4ea39227ea247266))
+* **names-certificates:** accept ADRs 0132, 0135, 0157, 0158, 0161 to 0164 ([#2998](https://github.com/corekraft/kore/issues/2998)) ([ba78eb2](https://github.com/corekraft/kore/commit/ba78eb2643ae48cfa0f69bb2975f64aef064cd2d))
+* record ADR 0204 and plan 20, code and config carry no comments ([#2973](https://github.com/corekraft/kore/issues/2973)) ([55d92fa](https://github.com/corekraft/kore/commit/55d92fa785e547b9fe3484e1895eb64cdc7782ae))
+* record idea 0107 for a suborg mesh default-deny and queue [#2944](https://github.com/corekraft/kore/issues/2944) in tier 4 ([#3003](https://github.com/corekraft/kore/issues/3003)) ([ca81986](https://github.com/corekraft/kore/commit/ca81986784fed253f787d6546153b1f6a7287dd6))
+* record the owner's acceptance of adrs 0150, 0153 and 0152's platform pod line ([#3002](https://github.com/corekraft/kore/issues/3002)) ([20cf867](https://github.com/corekraft/kore/commit/20cf86749881478599f38aab3cf8120bd1fdbcda))
+
 ## [0.41.0](https://github.com/corekraft/kore/compare/v0.40.0...v0.41.0) (2026-12-01)
 
 
