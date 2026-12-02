@@ -24,6 +24,45 @@ const ATTEMPTS = 2;
 
 type Read = { readonly body: string } | { readonly error: string };
 
+type Fitted =
+  | { readonly body: string; readonly chosen: readonly IssueBlock[] }
+  | { readonly over: number }
+  | { readonly error: string };
+
+function stepsOf(blocks: readonly IssueBlock[]): IssueBlock[][] {
+  const steps = Math.max(
+    0,
+    ...blocks.map((block) => block.shorter?.length ?? 0),
+  );
+  return Array.from({ length: steps + 1 }, (_, step) =>
+    blocks.map((block) => {
+      const shorter = block.shorter ?? [];
+      if (step === 0 || shorter.length === 0) {
+        return block;
+      }
+      return {
+        name: block.name,
+        content: shorter[Math.min(step, shorter.length) - 1] ?? block.content,
+      };
+    }),
+  );
+}
+
+function fitBody(body: string, blocks: readonly IssueBlock[]): Fitted {
+  let over = 0;
+  for (const step of stepsOf(blocks)) {
+    const next = spliceBlocks(body, step);
+    if ("error" in next) {
+      return next;
+    }
+    if (next.body.length <= ISSUE_BODY_LIMIT) {
+      return { body: next.body, chosen: step };
+    }
+    over = next.body.length;
+  }
+  return { over };
+}
+
 function bodyOf(stdout: string): string | undefined {
   let parsed: unknown;
   try {
@@ -68,7 +107,7 @@ async function readBody(runner: Runner, target: BlockTarget): Promise<Read> {
 
 /**
  * Replaces the named blocks of an issue body and checks the result by reading the body back.
- * Refused with nothing written when a marker is missing or the body would pass GitHub's limit;
+ * Refused with nothing written when a marker is missing or the body would pass GitHub's limit even with its shorter texts;
  * a read-back mismatch is retried once, then fails naming its cause.
  */
 export async function writeIssueBlocks(
@@ -85,16 +124,17 @@ export async function writeIssueBlocks(
     if ("error" in before) {
       return { ok: false, error: before.error };
     }
-    const next = spliceBlocks(before.body, blocks);
-    if ("error" in next) {
-      return { ok: false, error: next.error };
+    const fitted = fitBody(before.body, blocks);
+    if ("error" in fitted) {
+      return { ok: false, error: fitted.error };
     }
-    if (next.body.length > ISSUE_BODY_LIMIT) {
+    if ("over" in fitted) {
       return {
         ok: false,
-        error: `The body for issue #${target.issue} would be ${next.body.length} characters, over GitHub's ${ISSUE_BODY_LIMIT}-character limit, so nothing was written. Shorten the block; nothing was truncated.`,
+        error: `The body for issue #${target.issue} would be ${fitted.over} characters, over GitHub's ${ISSUE_BODY_LIMIT}-character limit even with its shortened blocks, so nothing was written. Shorten the block that does not shrink further, then rerun.`,
       };
     }
+    const { body, chosen } = fitted;
     const written = await runner.run(
       "gh",
       [
@@ -106,7 +146,7 @@ export async function writeIssueBlocks(
         "--body-file",
         "-",
       ],
-      { cwd: target.cwd, input: next.body },
+      { cwd: target.cwd, input: body },
     );
     if (written.code !== 0) {
       return {
@@ -118,7 +158,7 @@ export async function writeIssueBlocks(
     if ("error" in after) {
       return { ok: false, error: after.error };
     }
-    const mismatch = blockMismatch(before.body, after.body, blocks);
+    const mismatch = blockMismatch(before.body, after.body, chosen);
     if (mismatch === undefined) {
       return { ok: true, body: after.body };
     }
