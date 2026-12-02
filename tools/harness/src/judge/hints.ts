@@ -24,10 +24,12 @@ const CLUSTER = /^(apps|infra|catalog)\/|(^|\/)charts?\//;
 
 /** Whether the diff touches what runs in a cluster: apps, infra, catalog or chart files, on either side of a rename. */
 export function clusterFacing(files: readonly ChangedFile[]): boolean {
-  return files.some((f) =>
-    [f.path, f.previousPath].some(
-      (p) => CLUSTER.test(p) && !NOT_BEHAVIOUR.test(p),
-    ),
+  return files.some(
+    (f) =>
+      !isTooling(f) &&
+      [f.path, f.previousPath].some(
+        (p) => CLUSTER.test(p) && !NOT_BEHAVIOUR.test(p),
+      ),
   );
 }
 
