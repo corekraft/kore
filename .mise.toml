@@ -54,7 +54,7 @@ description = "Run the tools/kore unit tests with their coverage threshold, then
 run = "npm --prefix tools/kore test && npm --prefix apps/reference test"
 
 [tasks.test-related]
-description = "Typecheck, lint and run only the unit tests related to the files given, through the commit hook's related-tests script: mise run test-related <files>. Starts no cluster or integration run"
+description = "Typecheck, lint and run only the unit tests related to the files given, through the commit hook's related-tests script: mise run test-related <files>. Starts no cluster or integration run. The full suites and kb-check run only in full.yml, once per landing"
 run = "node tools/kore/.husky/test-related.mjs"
 
 [tasks.test-integration]

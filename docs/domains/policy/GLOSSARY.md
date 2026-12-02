@@ -89,7 +89,7 @@ _Avoid_: Allowlist, skip, waiver
 **Workload defaults**:
 The shared constraint `KoreWorkloadDefaults`, which checks an app workload for two
 replicas, a one-surge rolling update, a memory request equal to its limit and no
-priority class. It rests on ADR 0154, which is proposed (flag
+priority class. It rests on ADR 0154, which was accepted on 2026-12-02 (flag
 `workload-defaults-admission`).
 _Avoid_: Pod defaults, workload policy
 

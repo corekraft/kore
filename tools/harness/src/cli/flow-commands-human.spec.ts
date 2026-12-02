@@ -43,6 +43,8 @@ const EMPTY_HUMAN_TEXT = [
   "Reviews that found a violation: no recorded reviews in this range",
   "Review hand-off, open to review start: no recorded review starts in this range",
   "Review hand-off, review start to verdict: no recorded review starts in this range",
+  "Re-review finding rate, delta reviews: no re-review with a verdict in this range",
+  "Re-review finding rate, full reviews: no re-review with a verdict in this range",
   "Friction: none",
   "Finish detection: no results with a pane in this range",
   "Finish lag in minutes, detected and late: no finish with a lag",

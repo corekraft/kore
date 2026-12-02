@@ -97,6 +97,7 @@
       "poll-schedule": true,
       "hook-server": true,
       "review-at-open": false,
+      "review-delta": true,
       "golden-path-signin": true,
       "golden-path-template-admission": false,
       "golden-path-signin-after-portal": true,

@@ -1,4 +1,3 @@
-// oxlint-disable import/max-dependencies -- bootstrapping one component orders every prerequisite step before its release, and each step is its own module
 import type { Component, Repository } from "../config/index.js";
 import {
   applyChartCredential,

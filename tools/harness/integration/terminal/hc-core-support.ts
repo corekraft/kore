@@ -19,7 +19,7 @@ const CANNOT_START = 127;
 
 /** Both hc specs print this as their skip title. It runs on hosts with hc, not on CI, which has none. */
 export const SKIP_REASON =
-  "SKIPPED, NOT RUN: hc is not on PATH, so the hc integration gate did not run on this host; it runs on hosts with the pinned hc 0.1.21 (docs/operations/hc-pin.md)";
+  "SKIPPED, NOT RUN: hc is not on PATH, so the hc integration gate did not run on this host; it runs on hosts with the pinned hc 0.1.23 (docs/operations/hc-pin.md)";
 
 /** Why this tier cannot run here, or undefined when hc is on PATH. */
 export async function hcMissingReason(): Promise<string | undefined> {

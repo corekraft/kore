@@ -95,9 +95,11 @@ overlay, so nothing here runs until a live proof turns a flag on.
   policy cannot tell a create from an overwrite of an existing key.
 - **Freshness.** The job writes the newest success into a ConfigMap, and the
   `backups` row, the contract check, the destroy check and the rollout check read
-  it without decrypting. A backup is restorable when its manifest matches the
-  object in the target, it is under 24 hours old, and a restore drill has passed in
-  the last 30 days. A stale or interim record never passes a gate.
+  it without decrypting. A backup is restorable when its manifest's digest and size
+  agree with the digest and size the job recorded for the object it uploaded, it
+  is under 24 hours old, and a restore drill has passed in the append-only drill
+  evidence younger than 30 days. The rule reads the freshness record and the
+  drill evidence only, never the target object (ADR 0155). A stale or interim record never passes a gate.
 - **Restore.** Only from the controller, with `kore data restore --environment vps --from <object>`
   (**planned**). It refuses a non-empty database without `--overwrite-data --yes`,
   and it refuses a major-version mismatch before it decrypts.
