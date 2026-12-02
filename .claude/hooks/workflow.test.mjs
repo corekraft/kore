@@ -16,9 +16,12 @@ import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const workflows = join(root, ".github", "workflows");
+const actionTags = JSON.parse(
+  readFileSync(join(root, "infra", "catalog", "versions.yaml"), "utf8"),
+).actions;
 const check = () => readFileSync(join(workflows, "check.yml"), "utf8");
 
-test("every third-party action is pinned by full commit SHA with a release tag comment", () => {
+test("every third-party action is pinned by full commit SHA, with its release tag in versions.yaml and no comment on the line", () => {
   const files = readdirSync(workflows).filter((f) => /\.ya?ml$/.test(f));
   assert.ok(files.length > 0);
   for (const file of files) {
@@ -26,11 +29,9 @@ test("every third-party action is pinned by full commit SHA with a release tag c
       .split("\n")
       .filter((line) => /^\s*-?\s*uses:/.test(line));
     for (const line of uses) {
-      assert.match(
-        line,
-        /uses: [^@\s]+@[0-9a-f]{40} # v\d+\.\d+\.\d+\s*$/,
-        `${file}: ${line.trim()}`,
-      );
+      const match = line.match(/uses: ([^@\s]+)@[0-9a-f]{40}\s*$/);
+      assert.ok(match, `${file}: ${line.trim()}`);
+      assert.match(actionTags[match[1]] ?? "", /^v\d+\.\d+\.\d+$/, match[1]);
     }
   }
 });
@@ -187,10 +188,7 @@ test("the release workflow runs on main pushes, version tags, and dispatch only"
 
 test("release-please is pinned, reads its config files, and tags vX.Y.Z", () => {
   const job = jobText("release-please");
-  assert.match(
-    job,
-    /uses: googleapis\/release-please-action@[0-9a-f]{40} # v\d+\.\d+\.\d+/,
-  );
+  assert.match(job, /uses: googleapis\/release-please-action@[0-9a-f]{40}$/m);
   assert.match(job, /config-file: release-please-config\.json/);
   assert.match(job, /manifest-file: \.release-please-manifest\.json/);
   assert.match(job, /if: github\.ref == 'refs\/heads\/main'/);
@@ -288,7 +286,7 @@ test("the release workflow names the registry once and emits an image lock", () 
   assert.match(text, /apps\/reference/);
   assert.match(text, /version: 1|"version":\s*1|version:1/);
   assert.match(text, /authorizedSigners/);
-  assert.match(text, /upload-artifact@[0-9a-f]{40} # v\d+\.\d+\.\d+/);
+  assert.match(text, /upload-artifact@[0-9a-f]{40}$/m);
   assert.doesNotMatch(text, /secrets\.(?!GITHUB_TOKEN)/);
 });
 
@@ -426,7 +424,7 @@ test("the mirror job emits a versioned platform image lock artifact beside the a
   ]) {
     assert.match(job, new RegExp(`\\b${field}\\b`), field);
   }
-  assert.match(job, /upload-artifact@[0-9a-f]{40} # v\d+\.\d+\.\d+/);
+  assert.match(job, /upload-artifact@[0-9a-f]{40}$/m);
   assert.match(job, /name: platform-images\.lock\.json/);
   assert.match(job, /if-no-files-found: error/);
   assert.doesNotMatch(job, /secrets\.(?!GITHUB_TOKEN)/);
@@ -454,7 +452,7 @@ test("the platform image lock is attached to the GitHub release by a job that ho
   assert.match(job, /^ {4}if: github\.ref_type == 'tag'$/m);
   assert.match(job, /^ {6}contents: write$/m);
   assert.doesNotMatch(job, /id-token|packages:|actions: write|pull-requests/);
-  assert.match(job, /download-artifact@[0-9a-f]{40} # v\d+\.\d+\.\d+/);
+  assert.match(job, /download-artifact@[0-9a-f]{40}$/m);
   assert.match(job, /name: platform-images\.lock\.json/);
   assert.match(job, /gh release upload "\$TAG" platform-images\.lock\.json/);
   // A rerun may repeat an identical upload, never replace a published lock.
@@ -499,7 +497,7 @@ test("the failure-issue job checks out only main, without credentials, and reads
   const job = nightlyFailureJob();
   const uses = job.match(/^ {6}- uses: .+$/gm) ?? [];
   assert.deepEqual(uses, [
-    "      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1",
+    "      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
   ]);
   assert.match(job, /^ {10}persist-credentials: false$/m);
   assert.doesNotMatch(job, /^ {10}ref:/m);
