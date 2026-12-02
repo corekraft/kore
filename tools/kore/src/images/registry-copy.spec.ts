@@ -105,11 +105,13 @@ beforeEach(() => {
   vi.mocked(ensureRegistryForward).mockResolvedValue(undefined);
   vi.mocked(loadRegistryCredential).mockResolvedValue(credential);
   vi.mocked(loadRegistryCa).mockResolvedValue(ca);
-  vi.mocked(withRegistryClient).mockImplementation(((
-    _credential: unknown,
-    _ca: unknown,
-    action: (client: RegistryClient) => Promise<unknown>,
-  ) => action(client)) as typeof withRegistryClient);
+  vi.mocked(withRegistryClient).mockImplementation(
+    async <T>(
+      _credential: unknown,
+      _ca: unknown,
+      action: (client: RegistryClient) => Promise<T>,
+    ) => action(client),
+  );
 });
 
 test("a candidate is copied by digest with its signature and attestation tags, then its signature and each attestation are verified on the forward", async () => {
