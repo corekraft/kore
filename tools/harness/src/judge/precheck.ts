@@ -7,7 +7,6 @@ import {
   gatherGuardrailChanges,
   hostnameClaims,
   lengthAudit,
-  parsePrView,
   readIdentity,
   type AuditFinding,
   type Checks,
@@ -21,87 +20,45 @@ import {
   type Pattern,
 } from "./declaration.js";
 import { parseDiff, type ChangedFile } from "./diff.js";
-import { JudgeError } from "./errors.js";
 import { hintsFor, type Hints } from "./hints.js";
 import { withManifestSides, type Api } from "./manifest-source.js";
+import { apiFor, gh, readDiff, readPr } from "./pr-read.js";
 import { assess } from "./verdict.js";
 
 export interface Report {
   pr: number;
   ok: boolean;
+  /** The head commit the verdict covers; the merge tool merges only this one. */
   head?: string;
+  /** The logins whose principles-review verdicts this report trusted. */
   reviewers: string[];
   pattern: Pattern | undefined;
   idea: string | undefined;
   declaration: { ok: boolean; reason?: string };
   checks?: Checks;
+  /** Each checklist item with the mode it read; present once the modes were applied. */
   checklist?: ItemVerdict[];
+  /** The audit items that did not pass: shown here, never a reason to send the change back. */
   audited?: ItemVerdict[];
   hints?: Hints;
   patternMatches?: boolean;
   patternMismatch?: string;
   clusterFacing?: boolean;
   unverified?: string[];
+  /** Present only when the diff touches the guardrail inventory: each `rule:from>to` change that needs an activation. */
   guardrailChanges?: string[];
+  /** Present only when a changed file is over a limit: the audit items, shown here and never a reason the check fails. */
   audits?: AuditFinding[];
+  /** Present once the change evidence was read: its findings, none when it holds (ADR 0195). */
   evidence?: AuditFinding[];
+  /** Present only when the PR changes a claim input: its claims against main, and each refusal that fails the check. */
   hostnames?: HostnameClaimReport;
 }
 
-const FIX =
-  "Check `gh auth status` and the PR number, then rerun `harness judge precheck <pr>`.";
-
-async function run(
-  { deps }: CommandContext,
-  root: string,
-  args: readonly string[],
-  pr: number,
-): Promise<string> {
-  const done = await deps.runner.run("gh", args, { cwd: root });
-  if (done.code !== 0) {
-    throw new JudgeError(
-      `gh ${args.slice(0, 2).join(" ")} failed for PR #${pr}: ${done.stderr.trim()}. ${FIX}`,
-    );
-  }
-  return done.stdout;
-}
-
-async function gh(
-  context: CommandContext,
-  root: string,
-  repo: string,
-  args: readonly string[],
-  pr: number,
-): Promise<string> {
-  return run(context, root, [...args, "--repo", repo], pr);
-}
-
-export async function readPr(
-  context: CommandContext,
-  root: string,
-  repo: string,
-  pr: number,
-): Promise<PrView> {
-  const out = await gh(
-    context,
-    root,
-    repo,
-    [
-      "pr",
-      "view",
-      String(pr),
-      "--json",
-      "baseRefOid,body,comments,commits,headRefOid,statusCheckRollup",
-    ],
-    pr,
-  );
-  const view = parsePrView(out);
-  if (view === undefined) {
-    throw new JudgeError(`gh returned unreadable output for PR #${pr}. ${FIX}`);
-  }
-  return view;
-}
-
+/**
+ * The changes the diff makes, as report fields: the guardrail inventory changes (nothing when it is
+ * left alone) and the audit items of the changed files (nothing when no file is over a limit).
+ */
 async function diffChanges(
   api: Api,
   repo: string,
@@ -127,6 +84,7 @@ async function diffChanges(
   };
 }
 
+/** Ready for the judge: the pattern matches, every check passes and no hostname claim is refused. */
 const readyOf = (
   verdict: { patternMatches: boolean },
   checks: Checks,
@@ -136,6 +94,7 @@ const readyOf = (
   Object.values(checks).every((c) => c.result === "pass") &&
   hostnames.refusals.length === 0;
 
+/** The PR's hostname claims, read against main's current commit (the base the PR names). */
 const claimsOf = (read: {
   context: CommandContext;
   api: Api;
@@ -154,6 +113,7 @@ const claimsOf = (read: {
     files: read.files,
   });
 
+// Only a contract that names its expand step, and whose diff fails its pattern, reads it.
 const readExpandStep = (read: {
   context: CommandContext;
   root: string;
@@ -190,6 +150,10 @@ const invalidReport = (
   declaration: { ok: false, reason },
 });
 
+/**
+ * Reports whether a PR is ready for the judge. The declaration is checked first;
+ * an invalid one fails before the diff or any check result is read.
+ */
 export async function precheck(
   context: CommandContext,
   root: string,
@@ -202,13 +166,13 @@ export async function precheck(
   if (!declaration.ok) {
     return invalidReport(pr, reviewers, declaration.reason);
   }
-  const diff = await gh(context, root, repo, ["pr", "diff", String(pr)], pr);
   const { runner } = context.deps;
+  const read = await readDiff(context, root, repo, pr, view);
   const target = { repo, pr };
   const gathered = await gatherChecks(runner, root, target, view, reviewers);
-  const api: Api = (args) => run(context, root, args, pr);
+  const api: Api = apiFor(context, root, repo, pr, read.local);
   const files = await withManifestSides(
-    parseDiff(diff),
+    parseDiff(read.text),
     api,
     repo,
     view.baseSha,
@@ -258,6 +222,7 @@ export async function precheck(
   };
 }
 
+/** The hostname claim lines of a PR that touches one: each refusal, or that the claims hold against main. */
 const hostnameLines = (report: Report): string[] => {
   if (report.hostnames === undefined) {
     return [];
