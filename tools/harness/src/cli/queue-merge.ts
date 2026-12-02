@@ -1,7 +1,8 @@
 // `queue merge [--dry-run]`: lands the approved pull requests one at a time, in computed priority
 // order. A pull request behind main is brought up to main; the first one approved, current and
 // proven at its head lands through `judge merge`, the same command a judge runs. Reads GitHub, bd and
-// the ranking; --dry-run changes nothing, and a failed write stops the run and names the pull request.
+// the ranking; --dry-run changes nothing. A failed branch update or land stops the run and names the
+// pull request; a failed full dispatch is reported on its line and the run goes on.
 import {
   planMergeQueue,
   runMergeQueue,

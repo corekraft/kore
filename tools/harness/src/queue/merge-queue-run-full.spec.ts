@@ -7,7 +7,8 @@ import {
 } from "./merge-queue-run.js";
 
 // The actions are the only effects: each is a fake here. These cases pin the full-dispatch step: it
-// makes one write, settles as a full dispatch, lands nothing, and a failed dispatch stops the run.
+// makes one write, settles as a full dispatch, lands nothing, and a failed dispatch is reported on its
+// line while the run goes on.
 
 const DISPATCH: QueueStep = {
   pr: 3,
