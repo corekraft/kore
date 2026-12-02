@@ -228,7 +228,7 @@ async function proofOf(
     { pr: input.pr, root: input.root },
     head,
     mergeBase,
-    tests,
+    { setup: input.commands, tests },
   );
 }
 

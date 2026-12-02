@@ -1,10 +1,50 @@
 import { describe, expect, it } from "vitest";
-import { testFilesOf, verdictOf } from "./proof.js";
+import { missingCommandOf, testFilesOf, verdictOf } from "./proof.js";
 
 const run = (code: number, output: string) => ({
   command: "npx vitest run a.spec.ts",
   code,
   output,
+});
+
+describe("verdictOf says a named test that could not run at the merge base never proves the change", () => {
+  it("says a command not found, exit 127, could not run, so it does not prove the change", () => {
+    expect(
+      verdictOf(run(127, "bash: line 2: vitest: command not found\n")),
+    ).toBe("not-run");
+  });
+
+  it("says a command that cannot be executed, exit 126, could not run", () => {
+    expect(
+      verdictOf(run(126, "bash: line 2: ./bin/check: Permission denied\n")),
+    ).toBe("not-run");
+  });
+
+  it("says a failure that prints command not found could not run, whatever its exit code", () => {
+    expect(verdictOf(run(1, "sh: 1: vitest: command not found\n"))).toBe(
+      "not-run",
+    );
+  });
+
+  it("says a failure that also asserts on a value proves the change, even beside a command not found", () => {
+    expect(
+      verdictOf(
+        run(
+          1,
+          "sh: 1: helper: command not found\n\nAssertionError: expected 1 to be 2\n",
+        ),
+      ),
+    ).toBe("proves");
+  });
+
+  it("names the command that was not found, and the test's own command when none is named", () => {
+    expect(
+      missingCommandOf(run(127, "bash: line 2: vitest: command not found\n")),
+    ).toBe("vitest");
+    expect(missingCommandOf(run(126, "Permission denied\n"))).toBe(
+      "npx vitest run a.spec.ts",
+    );
+  });
 });
 
 describe("testFilesOf keeps only the test files a change touches", () => {

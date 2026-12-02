@@ -1,0 +1,15 @@
+{
+  ".claude/evals/history.jsonl": "JSON Lines data with no comment syntax",
+  ".claude/evals/principles-review/actionable-errors.diff": "patch, content Kore does not author",
+  ".claude/evals/principles-review/clean.diff": "patch, content Kore does not author",
+  ".claude/evals/principles-review/domain-boundaries.diff": "patch, content Kore does not author",
+  ".claude/evals/principles-review/just-works.diff": "patch, content Kore does not author",
+  ".claude/evals/principles-review/one-owner.diff": "patch, content Kore does not author",
+  ".claude/evals/principles-review/provider-neutral.diff": "patch, content Kore does not author",
+  ".claude/evals/principles-review/test-behavior.diff": "patch, content Kore does not author",
+  "ast-grep/rules/.gitkeep": "empty placeholder file",
+  "docs/vision.html": "HTML document outside the plan 20 scope table",
+  "tools/harness/integration/fixtures/retro/alpha.jsonl": "JSON Lines data with no comment syntax",
+  "tools/harness/integration/fixtures/retro/bravo.jsonl": "JSON Lines data with no comment syntax",
+  "tools/harness/integration/fixtures/retro/charlie.jsonl": "JSON Lines data with no comment syntax"
+}
