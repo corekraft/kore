@@ -2,14 +2,17 @@ import { expect, it, vi } from "vitest";
 import { IdentityConfigComparer } from "./identity-config.js";
 
 it.each([
-  ["chart/values.yaml", true],
-  ["config.yml", true],
-  ["config.json", true],
-  ["chart/templates/config.yaml", false],
-  ["script.sh", false],
-])("routes %s only if it is plain YAML or JSON", (path, matches) => {
-  expect(new IdentityConfigComparer(vi.fn()).matches(path)).toBe(matches);
-});
+  ["chart/values.yaml", "yaml"],
+  ["config.yml", "yaml"],
+  ["config.json", "json"],
+  ["chart/templates/config.yaml", null],
+  ["script.sh", null],
+])(
+  "reports the language of %s only if it is plain YAML or JSON",
+  (path, language) => {
+    expect(new IdentityConfigComparer(vi.fn()).language(path)).toBe(language);
+  },
+);
 
 it.each([
   ['{"name":"cat"}\n', null],

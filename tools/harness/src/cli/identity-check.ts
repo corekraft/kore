@@ -17,8 +17,15 @@ export interface IdentityContext {
 }
 
 export interface IdentityComparer {
-  matches(path: string): boolean;
+  language(path: string): string | null;
   compare(change: IdentityChange, context: IdentityContext): string | null;
+}
+
+interface IdentityFileResult {
+  path: string;
+  result: "identical" | "different" | "unsupported";
+  language: string | null;
+  reason?: string;
 }
 
 export class IdentityCheck {
@@ -33,7 +40,8 @@ export class IdentityCheck {
   check(
     baseRef: string,
     headRef: string,
-  ): { checked: number; failures: { path: string; reason: string }[] } {
+    paths: readonly string[] = [],
+  ): { files: IdentityFileResult[] } {
     const base = this.commit(baseRef);
     const head = this.commit(headRef);
     const fields = this.git(
@@ -54,7 +62,8 @@ export class IdentityCheck {
       head,
       readBlob: (id: string) => this.git("cat-file", "blob", id),
     };
-    const failures = [];
+    const selected = new Set(paths);
+    const files: IdentityFileResult[] = [];
     for (let i = 0; i < fields.length; i += 2) {
       const [record, path] = [fields[i], fields[i + 1]];
       const [beforeMode, afterMode, before, after, status] =
@@ -62,37 +71,55 @@ export class IdentityCheck {
       if (path === undefined || before === undefined || after === undefined) {
         throw new Error("git diff returned a malformed file change");
       }
-      const reason =
+      if (selected.size !== 0 && !selected.has(path)) {
+        continue;
+      }
+      const contentOnly =
         status === "M" &&
         beforeMode === afterMode &&
-        (afterMode === "100644" || afterMode === "100755")
-          ? this.compare({ path, before, after }, context)
-          : "not a content-only change to an existing regular file";
-      if (reason !== null) {
-        failures.push({ path, reason });
-      }
+        (afterMode === "100644" || afterMode === "100755");
+      files.push(this.compare({ path, before, after }, context, contentOnly));
     }
-    return { checked: fields.length / 2, failures };
+    return { files };
   }
 
   private compare(
     change: IdentityChange,
     context: IdentityContext,
-  ): string | null {
-    const comparer = this.comparers.find((candidate) =>
-      candidate.matches(change.path),
-    );
-    if (!comparer) {
-      return "no identity comparer for this path";
-    }
-    try {
-      return comparer.compare(change, context);
-    } catch (error) {
-      if (!(error instanceof Error)) {
-        throw error;
+    contentOnly: boolean,
+  ): IdentityFileResult {
+    const { path } = change;
+    for (const comparer of this.comparers) {
+      const language = comparer.language(path);
+      if (language === null) {
+        continue;
       }
-      return error.message;
+      if (!contentOnly) {
+        return {
+          path,
+          result: "different",
+          language,
+          reason: "not a content-only change to an existing regular file",
+        };
+      }
+      try {
+        const reason = comparer.compare(change, context);
+        return reason === null
+          ? { path, result: "identical", language }
+          : { path, result: "different", language, reason };
+      } catch (error) {
+        if (!(error instanceof Error)) {
+          throw error;
+        }
+        return { path, result: "unsupported", language, reason: error.message };
+      }
     }
+    return {
+      path,
+      result: "unsupported",
+      language: null,
+      reason: "no identity comparer for this path",
+    };
   }
 
   private commit(ref: string): string {

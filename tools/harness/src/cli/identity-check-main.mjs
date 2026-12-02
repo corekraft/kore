@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process";
+import { parseArgs } from "node:util";
 import { IdentityCheck } from "./identity-check.ts";
 import { IdentityConfigComparer } from "./identity-config.ts";
 
@@ -16,15 +17,24 @@ function run(command, args, input) {
   return result.stdout;
 }
 
-function main([base, head, ...extra]) {
-  if (base === undefined || head === undefined || extra.length > 0) {
-    throw new Error("Usage: mise run identity-check <base> <head>");
+function main(args) {
+  const {
+    positionals: [base, head, ...paths],
+  } = parseArgs({
+    args,
+    options: { json: { type: "boolean" } },
+    allowPositionals: true,
+  });
+  if (base === undefined || head === undefined) {
+    throw new Error(
+      "Usage: mise run identity-check -- [--json] <base> <head> [--] [<path>...]",
+    );
   }
-  const result = new IdentityCheck(run, [
+  const report = new IdentityCheck(run, [
     new IdentityConfigComparer(run),
-  ]).check(base, head);
-  console.log(JSON.stringify(result));
-  return result.failures.length === 0 ? 0 : 1;
+  ]).check(base, head, paths);
+  console.log(JSON.stringify(report));
+  return report.files.every(({ result }) => result === "identical") ? 0 : 1;
 }
 
 try {

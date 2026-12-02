@@ -12,7 +12,12 @@ const script = fileURLToPath(
 
 type Files = Readonly<Record<string, string>>;
 
-function compare(t: TestContext, before: Files, after: Files) {
+function compare(
+  t: TestContext,
+  before: Files,
+  after: Files,
+  paths: string[] = [],
+) {
   const cwd = mkdtempSync(join(process.cwd(), ".identity-check-test-"));
   t.onTestFinished(() => rmSync(cwd, { recursive: true, force: true }));
   const git = (...args: string[]) =>
@@ -51,7 +56,7 @@ function compare(t: TestContext, before: Files, after: Files) {
   }
   const { status, stdout, stderr } = spawnSync(
     process.execPath,
-    [script, base, head],
+    [script, base, head, "--json", "--", ...paths],
     {
       cwd,
       env: cleanGitEnv(),
@@ -70,7 +75,8 @@ test("proves a YAML comment removal from the commits even with no working copy o
     ),
     {
       status: 0,
-      stdout: '{"checked":1,"failures":[]}\n',
+      stdout:
+        '{"files":[{"path":"values.yml","result":"identical","language":"yaml"}]}\n',
       stderr: "",
     },
   );
@@ -91,7 +97,22 @@ test("reports all changed values across YAML documents and JSON files", (t) => {
   assert.deepEqual(result, {
     status: 1,
     stdout:
-      '{"checked":2,"failures":[{"path":"config.json","reason":"parsed values differ"},{"path":"values.yaml","reason":"parsed values differ"}]}\n',
+      '{"files":[{"path":"config.json","result":"different","language":"json","reason":"parsed values differ"},{"path":"values.yaml","result":"different","language":"yaml","reason":"parsed values differ"}]}\n',
+    stderr: "",
+  });
+});
+
+test("checks only the requested literal paths and their results set the exit code", (t) => {
+  const result = compare(
+    t,
+    { "a[1].json": '{"n":1}', "a1.json": '{"n":1}', "script.sh": "true\n" },
+    { "a[1].json": '{ "n": 1 }', "a1.json": '{"n":2}', "script.sh": "false\n" },
+    ["a[1].json"],
+  );
+  assert.deepEqual(result, {
+    status: 0,
+    stdout:
+      '{"files":[{"path":"a[1].json","result":"identical","language":"json"}]}\n',
     stderr: "",
   });
 });
@@ -104,7 +125,8 @@ test("ignores JSON formatting and mapping order", (t) => {
   );
   assert.deepEqual(result, {
     status: 0,
-    stdout: '{"checked":1,"failures":[]}\n',
+    stdout:
+      '{"files":[{"path":"with space.json","result":"identical","language":"json"}]}\n',
     stderr: "",
   });
 });
@@ -118,7 +140,7 @@ test("refuses to prove identity for an added file or an unsupported changed file
   assert.deepEqual(result, {
     status: 1,
     stdout:
-      '{"checked":2,"failures":[{"path":"added.json","reason":"not a content-only change to an existing regular file"},{"path":"templates/values.yaml","reason":"no identity comparer for this path"}]}\n',
+      '{"files":[{"path":"added.json","result":"different","language":"json","reason":"not a content-only change to an existing regular file"},{"path":"templates/values.yaml","result":"unsupported","language":null,"reason":"no identity comparer for this path"}]}\n',
     stderr: "",
   });
 });

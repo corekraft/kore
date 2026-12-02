@@ -93,7 +93,7 @@ description = "Format files with the pinned prettier: mise run format <files>"
 run = "tools/kore/node_modules/.bin/prettier --write"
 
 [tasks.identity-check]
-description = "Compare parsed values between two commits: mise run identity-check <base> <head>"
+description = "Report per-file identity as JSON: mise run identity-check -- [--json] <base> <head> [<repo-relative path>...]"
 run = "node tools/harness/src/cli/identity-check-main.mjs"
 
 [tasks.test-hooks]

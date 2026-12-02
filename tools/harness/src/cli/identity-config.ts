@@ -13,11 +13,15 @@ export class IdentityConfigComparer implements IdentityComparer {
     this.run = run;
   }
 
-  matches(path: string): boolean {
-    return (
-      !path.split("/").includes("templates") &&
-      [".yaml", ".yml", ".json"].includes(extname(path))
-    );
+  language(path: string): "yaml" | "json" | null {
+    if (path.split("/").includes("templates")) {
+      return null;
+    }
+    const extension = extname(path);
+    if (extension === ".json") {
+      return "json";
+    }
+    return extension === ".yaml" || extension === ".yml" ? "yaml" : null;
   }
 
   compare(

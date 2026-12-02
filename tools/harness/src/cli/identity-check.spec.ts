@@ -18,7 +18,9 @@ it("checks both committed blobs with the matching comparer and reports every unp
     )
     .mockReturnValueOnce("name: cat # note\n")
     .mockReturnValueOnce("name: cat\n");
-  const matches = vi.fn((path: string) => path.endsWith(".yml"));
+  const language = vi.fn((path: string) =>
+    path.endsWith(".yml") ? "yaml" : null,
+  );
   const compare = vi.fn<IdentityComparer["compare"]>(
     (_change, { readBlob }) => {
       expect(readBlob(before)).toBe("name: cat # note\n");
@@ -27,13 +29,20 @@ it("checks both committed blobs with the matching comparer and reports every unp
     },
   );
   expect(
-    new IdentityCheck(run, [{ matches, compare }]).check("base", "head"),
+    new IdentityCheck(run, [{ language, compare }]).check("base", "head"),
   ).toEqual({
-    checked: 3,
-    failures: [
-      { path: "changed.sh", reason: "no identity comparer for this path" },
+    files: [
+      { path: "some path.yml", result: "identical", language: "yaml" },
+      {
+        path: "changed.sh",
+        result: "unsupported",
+        language: null,
+        reason: "no identity comparer for this path",
+      },
       {
         path: "added.yml",
+        result: "different",
+        language: "yaml",
         reason: "not a content-only change to an existing regular file",
       },
     ],
@@ -64,14 +73,43 @@ it("keeps checking after a comparer reports a difference or cannot parse a file"
       throw new Error("parse failed");
     })
     .mockReturnValueOnce("parsed values differ");
-  const matches = vi.fn().mockReturnValue(true);
+  const language = vi.fn().mockReturnValue("yaml");
   expect(
-    new IdentityCheck(run, [{ matches, compare }]).check("base", "head"),
+    new IdentityCheck(run, [{ language, compare }]).check("base", "head"),
   ).toEqual({
-    checked: 2,
-    failures: [
-      { path: "bad.yml", reason: "parse failed" },
-      { path: "changed.yml", reason: "parsed values differ" },
+    files: [
+      {
+        path: "bad.yml",
+        result: "unsupported",
+        language: "yaml",
+        reason: "parse failed",
+      },
+      {
+        path: "changed.yml",
+        result: "different",
+        language: "yaml",
+        reason: "parsed values differ",
+      },
     ],
   });
+});
+
+it("filters changed paths literally before invoking any comparer", () => {
+  const run = vi
+    .fn()
+    .mockReturnValueOnce(base)
+    .mockReturnValueOnce(head)
+    .mockReturnValueOnce(
+      `:100644 100644 ${before} ${after} M\0a[1].json\0:100644 100644 ${before} ${after} M\0a1.json\0`,
+    );
+  const compare = vi.fn().mockReturnValue(null);
+  const language = vi.fn().mockReturnValue("json");
+  expect(
+    new IdentityCheck(run, [{ language, compare }]).check("base", "head", [
+      "a[1].json",
+    ]),
+  ).toEqual({
+    files: [{ path: "a[1].json", result: "identical", language: "json" }],
+  });
+  expect(language.mock.calls).toEqual([["a[1].json"]]);
 });
