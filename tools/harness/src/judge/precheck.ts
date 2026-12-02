@@ -21,7 +21,11 @@ import {
 } from "./declaration.js";
 import { parseDiff, type ChangedFile } from "./diff.js";
 import { hintsFor, type Hints } from "./hints.js";
-import { withManifestSides, type Api } from "./manifest-source.js";
+import {
+  baseOverlays,
+  withManifestSides,
+  type Api,
+} from "./manifest-source.js";
 import { apiFor, gh, readDiff, readPr } from "./pr-read.js";
 import { assess } from "./verdict.js";
 
@@ -150,6 +154,16 @@ const invalidReport = (
   declaration: { ok: false, reason },
 });
 
+const overlaysFor = (
+  pattern: Pattern,
+  api: Api,
+  repo: string,
+  view: { baseSha: string; headSha: string },
+) =>
+  pattern === "feature-flagged"
+    ? baseOverlays(api, repo, view.baseSha, view.headSha)
+    : Promise.resolve([]);
+
 /**
  * Reports whether a PR is ready for the judge. The declaration is checked first;
  * an invalid one fails before the diff or any check result is read.
@@ -178,7 +192,8 @@ export async function precheck(
     view.baseSha,
     view.headSha,
   );
-  const hints = hintsFor(declaration.pattern, files);
+  const overlays = await overlaysFor(declaration.pattern, api, repo, view);
+  const hints = hintsFor(declaration.pattern, files, overlays);
   const unavailable: string[] = [];
   const proven = await readIdentity(
     { runner, root, pattern: declaration.pattern },
