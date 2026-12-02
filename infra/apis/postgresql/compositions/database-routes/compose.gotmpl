@@ -82,6 +82,11 @@ spec:
 {{- end }}
 {{- $routeReady := and (eq (dig "status" "" $accepted) "True") (eq (dig "status" "" $resolved) "True") }}
 ---
+# The database's name on the shared Gateway: a TLS passthrough route in the
+# database's own namespace, so the Gateway picks the backend by the name the
+# client sends and the database keeps its own certificate. The backend is the
+# read-write Service beside it; a backend names no namespace, so the route never
+# reaches another namespace and needs no ReferenceGrant (ADR 0139).
 apiVersion: gateway.networking.k8s.io/v1
 kind: TLSRoute
 metadata:

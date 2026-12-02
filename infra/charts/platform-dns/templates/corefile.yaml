@@ -6,6 +6,9 @@ metadata:
   namespace: {{ .Release.Namespace }}
   labels: {app.kubernetes.io/name: platform-dns, app.kubernetes.io/managed-by: Helm}
 data:
+  # One zone and nothing else: no forwarder, so the server never leaves the
+  # cluster. A name in the zone answers the loopback address; an IPv6 query gets
+  # an empty NOERROR answer so a resolver falls back to IPv4 without delay.
   Corefile: |
     {{ $zone }}:1053 {
         template IN A {{ $zone }} {
