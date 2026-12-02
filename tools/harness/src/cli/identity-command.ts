@@ -1,0 +1,35 @@
+import { spawnSync } from "node:child_process";
+import type { IdentityCommand } from "./identity-check.js";
+
+export const runIdentityCommand: IdentityCommand = (
+  command,
+  args,
+  input,
+  missingCommandMessage,
+) => {
+  const result = spawnSync(command, args, {
+    input,
+    encoding: "utf8",
+    maxBuffer: 64 * 1024 * 1024,
+  });
+  if (result.status !== 0) {
+    const code =
+      result.error && "code" in result.error ? result.error.code : undefined;
+    if (code === "ENOENT") {
+      throw new Error(
+        missingCommandMessage ??
+          `${command} is not installed; run mise install ${command}`,
+      );
+    }
+    const detail =
+      typeof code === "string"
+        ? code
+        : (result.signal ?? `exit ${result.status}`);
+    const firstLine = result.stderr?.split(/\r?\n/, 1)[0]?.trim();
+    const invocation = [command, ...args].join(" ");
+    throw new Error(
+      `${invocation} failed (${detail})${firstLine ? `: ${firstLine}` : ""}`,
+    );
+  }
+  return result.stdout;
+};

@@ -23,6 +23,7 @@ export const NOW = new Date("2026-11-30T12:00:00Z");
 export const DIGEST: TwoWayDigest = {
   text: "Two-way digest since 2026-11-22: total 0; defaulted 0; unasked merged 0; overturned or reverted 0\nNothing defaulted or merged unasked in this window.",
   folded: "<details>",
+  shorter: [],
   model: {
     since: SINCE,
     total: 0,

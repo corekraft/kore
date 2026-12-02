@@ -1,8 +1,8 @@
 ---
-status: proposed
+status: accepted
 summary: A hostname under a domain the platform does not own is allowed only on the external Gateway and is served once an ACME HTTP-01 challenge through that Gateway has passed; external names use HTTP-01, internal names use DNS-01 wildcards per suborg, issuers start on staging and move to production by a recorded outcome, the ClusterIssuers carry no email, and the in-cluster CA stays only for vps before the domain exists.
-date: 2026-11-20
-last-verified: 2026-11-20
+date: 2026-11-30
+last-verified: 2026-11-30
 ---
 
 # ADR 0157: A name under another domain is served after an HTTP-01 proof, and certificates come from ACME
@@ -10,6 +10,10 @@ last-verified: 2026-11-20
 Source: [issue #1482](https://github.com/corekraft/kore/issues/1482), under the platform v1 interview record [#1478](https://github.com/corekraft/kore/issues/1478) (decision 9 and 10 and the naming section).
 
 Refines: [ADR 0042](0042-organization-domains-by-delegation.md) (no TXT path; hosts outside a delegated zone are unsupported; "adding them needs a new ADR") and [ADR 0142](../../host-node/decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md) ("No ACME issuer is used"; the in-cluster CA as the issuer every shared chart defaults to).
+
+## Status
+
+Accepted on 2026-11-30 by the owner on [issue #2633](https://github.com/corekraft/kore/issues/2633), as written. Proposed 2026-11-20.
 
 ## Context
 

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { linkPullRequest } from "./pr-link.js";
 import { evidenceAfterOpen } from "./pr-open-evidence.js";
+import { startReviewAtOpen } from "./pr-open-review.js";
 import { reportOpened } from "./pr-open-report.js";
 import { fixture, URL, WRITER_ENV } from "./pr-open-support.js";
 
@@ -11,7 +12,13 @@ vi.mock("./pr-open-evidence.js", () => ({
   evidenceAfterOpen: vi.fn<() => Promise<string[]>>(),
 }));
 
+vi.mock("./pr-open-review.js", () => ({
+  startReviewAtOpen: vi.fn<() => Promise<string | undefined>>(),
+}));
+
 beforeEach(() => {
+  vi.mocked(startReviewAtOpen).mockReset();
+  vi.mocked(startReviewAtOpen).mockResolvedValue(undefined);
   vi.mocked(linkPullRequest).mockReset();
   vi.mocked(linkPullRequest).mockResolvedValue(undefined);
   vi.mocked(evidenceAfterOpen).mockReset();
@@ -68,5 +75,30 @@ describe("pr open's report links the PR, runs evidence, then prints the URL", ()
     expect(f.stdout).toHaveBeenCalledWith(
       `${JSON.stringify({ url: URL, warnings: [] })}\n`,
     );
+  });
+});
+
+describe("pr open starts the review at open for the PR it opened (#2993)", () => {
+  it("starts the review for the PR's URL before evidence runs, so it runs beside it", async () => {
+    const f = fixture({}, false, WRITER_ENV);
+    await reportOpened(f.context, URL, [], "none", []);
+    expect(startReviewAtOpen).toHaveBeenCalledExactlyOnceWith(f.context, URL);
+    const started =
+      vi.mocked(startReviewAtOpen).mock.invocationCallOrder[0] ?? 0;
+    const evidenced =
+      vi.mocked(evidenceAfterOpen).mock.invocationCallOrder[0] ?? 0;
+    expect(started).toBeLessThan(evidenced);
+  });
+
+  it("prints the reason a review did not start as a warning, still prints the URL and never fails", async () => {
+    vi.mocked(startReviewAtOpen).mockResolvedValue(
+      "the review of PR #9 did not start: boom. Start it with `harness review run 9`.",
+    );
+    const f = fixture({}, false, WRITER_ENV);
+    await reportOpened(f.context, URL, [], "none", []);
+    expect(f.stderr).toHaveBeenCalledWith(
+      "warning: the review of PR #9 did not start: boom. Start it with `harness review run 9`.\n",
+    );
+    expect(f.stdout).toHaveBeenCalledWith(`${URL}\n`);
   });
 });

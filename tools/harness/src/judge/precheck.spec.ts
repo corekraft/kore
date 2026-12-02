@@ -210,6 +210,8 @@ describe("precheck hands each step the PR's own commits and files", () => {
       "feature-flagged",
       HINTS,
       FILES,
+      false,
+      undefined,
     );
   });
 });
@@ -300,6 +302,7 @@ describe("precheck reads a contract's expand step only when its diff needs one",
       HINTS,
       FILES,
       true,
+      undefined,
     );
   });
 

@@ -71,6 +71,7 @@ export interface TwoWayDigest {
   readonly text: string;
   /** The same text inside a collapsed section, for the owner's inbox block. */
   readonly folded: string;
+  readonly shorter: readonly string[];
   readonly model: DigestModel;
 }
 
@@ -167,28 +168,33 @@ export function renderTwoWayDigest(input: {
   const fallLines =
     input.falls.length === 0 ? [NO_FALLS] : input.falls.map(fallLineOf);
   const sections = [...fallLines, ...items.map(lineOf)];
+  const header = `Two-way digest since ${since}: total ${items.length}; defaulted ${defaulted}; unasked merged ${unaskedMerged}; overturned or reverted ${marked}`;
   // The header and the counts are never cut, so the falls and items share the rest of the cap.
   const room = DIGEST_LINE_CAP - 1 - countLines.length;
   const fits = sections.length <= room;
-  const kept = fits ? sections.length : room - 1;
+  const kept = fits ? sections.length : Math.max(0, room - 1);
 
-  const lines = [
-    `Two-way digest since ${since}: total ${items.length}; defaulted ${defaulted}; unasked merged ${unaskedMerged}; overturned or reverted ${marked}`,
-    ...countLines,
-    ...sections.slice(0, kept),
-  ];
-  if (!fits) {
-    lines.push(
-      `${sections.length - kept} more not shown; list them all with: ${command}`,
-    );
-  }
+  const textKeeping = (keep: number): string => {
+    const lines = [header, ...countLines, ...sections.slice(0, keep)];
+    if (keep < sections.length) {
+      lines.push(
+        `${sections.length - keep} more not shown; list them all with: ${command}`,
+      );
+    }
+    return lines.join("\n");
+  };
+  const folded = (text: string): string =>
+    `<details>\n<summary>Two-way digest since ${since}</summary>\n\n${text}\n\n</details>`;
   // The falls section is the first lines kept; the items are what remains of them.
   const shown = kept - Math.min(fallLines.length, kept);
 
-  const text = lines.join("\n");
+  const text = textKeeping(kept);
   return {
     text,
-    folded: `<details>\n<summary>Two-way digest since ${since}</summary>\n\n${text}\n\n</details>`,
+    folded: folded(text),
+    shorter: Array.from({ length: kept }, (_, index) =>
+      folded(textKeeping(kept - 1 - index)),
+    ),
     model: {
       since,
       total: items.length,

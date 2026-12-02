@@ -115,10 +115,14 @@ export function fakeDigest(
   };
 }
 
-export function digestOf(text: string): TwoWayDigest {
+export function digestOf(
+  text: string,
+  shorter: readonly string[] = [],
+): TwoWayDigest {
   return {
     text,
     folded: `<details>${text}</details>`,
+    shorter,
     model: {
       since: SINCE,
       total: 0,
