@@ -9,12 +9,10 @@ import { skillAudit } from "../skill/index.js";
 import { rankingCoverage } from "../plan/index.js";
 import { kbCheck } from "./kb-check.js";
 
-const FlagErrorStub = vi.hoisted(() => class extends Error {});
-
 vi.mock("../adr/index.js", () => ({ adrPathByNumber: vi.fn() }));
 vi.mock("../capability/index.js", () => ({ capabilityCheck: vi.fn() }));
-vi.mock("../flag/index.js", () => ({
-  FlagError: FlagErrorStub,
+vi.mock("../flag/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../flag/index.js")>()),
   unprovenFlags: vi.fn(),
   unprovenLine: vi.fn(),
 }));
