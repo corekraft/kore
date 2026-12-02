@@ -5,7 +5,6 @@ import {
   externalGatewayFlag,
   featureEnabled,
   platformPortalFlag,
-  serviceListenerSetsFlag,
 } from "./features.js";
 import { platformPlan } from "./platform-domain.js";
 import type { Environment } from "./types.js";
@@ -196,8 +195,7 @@ export async function loadForeignNames(
 ): Promise<string[]> {
   if (
     !featureEnabled(environment, acmeDns01Flag) ||
-    !featureEnabled(environment, externalGatewayFlag) ||
-    featureEnabled(environment, serviceListenerSetsFlag)
+    !featureEnabled(environment, externalGatewayFlag)
   ) {
     return [];
   }
