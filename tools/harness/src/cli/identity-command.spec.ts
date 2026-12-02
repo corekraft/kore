@@ -30,6 +30,26 @@ it("names the missing tool and how to install it", () => {
   );
 });
 
+it("names the npm install command when the pinned esbuild binary is missing", () => {
+  vi.mocked(spawnSync).mockReturnValue(
+    processResult({
+      status: null,
+      error: Object.assign(new Error("spawn esbuild ENOENT"), {
+        code: "ENOENT",
+      }),
+    }),
+  );
+  const message = "esbuild is not installed; run npm ci --prefix tools/harness";
+  expect(() =>
+    runIdentityCommand(
+      "tools/harness/node_modules/.bin/esbuild",
+      [],
+      "",
+      message,
+    ),
+  ).toThrow(new Error(message));
+});
+
 it("reports the full failed command and only the first stderr line", () => {
   vi.mocked(spawnSync).mockReturnValue(
     processResult({
@@ -54,6 +74,42 @@ it("names the signal and command even when there is no stderr", () => {
   expect(() => runIdentityCommand("yq", ["-o=json", "-"])).toThrow(
     new Error("yq -o=json - failed (SIGTERM)"),
   );
+});
+
+it.each([1, 8])(
+  "returns ast-grep diagnostics after query exit %d",
+  (status) => {
+    const stderr = "Debug CST:\nprogram (0,0)-(0,4)\n";
+    vi.mocked(spawnSync).mockReturnValue(processResult({ status, stderr }));
+    expect(
+      runIdentityCommand(
+        "ast-grep",
+        ["run", "--pattern=true", "--debug-query=cst"],
+        "",
+        {
+          output: "stderr",
+          acceptExitCodes: [1, 8],
+        },
+      ),
+    ).toBe(stderr);
+  },
+);
+
+it("does not echo committed source from ast-grep arguments if launch fails", () => {
+  vi.mocked(spawnSync).mockReturnValue(
+    processResult({
+      status: null,
+      error: Object.assign(new Error("spawn ast-grep E2BIG"), {
+        code: "E2BIG",
+      }),
+    }),
+  );
+  expect(() =>
+    runIdentityCommand("ast-grep", ["--pattern=source from commit"], "", {
+      output: "stderr",
+      acceptExitCodes: [1, 8],
+    }),
+  ).toThrow(new Error("ast-grep failed (E2BIG)"));
 });
 
 it("streams the input and returns stdout without reformatting it", () => {

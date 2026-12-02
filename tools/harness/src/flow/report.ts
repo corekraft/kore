@@ -1,4 +1,3 @@
-// oxlint-disable import/max-dependencies -- the report reads every figure's module, and the pane figures add the source split (#1782)
 import type { Kind, LedgerEvent } from "../ledger/index.js";
 import { roleResolver, stageResolver, type Stage } from "./stage-of.js";
 import {
@@ -43,6 +42,7 @@ import {
   type MergedChangeFigures,
 } from "./idea-metrics.js";
 import { reviewHandoff } from "./review-handoff.js";
+import { reReviewRates } from "./re-review-rates.js";
 import { nameBottleneck, type Bottleneck } from "./bottleneck.js";
 import { sourceFigures, type TerminalFigures } from "./source-figures.js";
 import {
@@ -54,7 +54,7 @@ import {
   type ScopeOptions,
 } from "./scope.js";
 
-export const REPORT_VERSION = 43;
+export const REPORT_VERSION = 44;
 
 export type { StageTotals, Toil } from "./tally.js";
 export type { Scope, ScopeOptions } from "./scope.js";
@@ -91,6 +91,7 @@ export interface FlowReport
   /** Passed reviews later sent back for a rule break, and reviews that found a violation, each with the trailing days before it (#851). */
   reviewMisses: ReviewMisses;
   reviewHandoff: ReturnType<typeof reviewHandoff>;
+  reReviews: ReturnType<typeof reReviewRates>;
   /** Launches per role by where the tier came from, with launches from before it was recorded as unknown. */
   tierShares: ReturnType<typeof tierShares>;
   /** Spawns in range that named no idea, and how many gave a --no-idea reason; not friction. */
@@ -305,6 +306,7 @@ export function buildReport(
     ...questionFigures(named, window, asOf),
     reviewMisses: reviewMisses(named, window, { asOf }),
     reviewHandoff: reviewHandoff(events, window),
+    reReviews: reReviewRates(events, window),
     ...mergedChangeFigures(named, window, options),
     tierShares: tierShares(named, window),
     unstampedSpawns: unstampedSpawns(named, window),

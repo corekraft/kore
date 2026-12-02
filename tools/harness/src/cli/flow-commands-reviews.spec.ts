@@ -98,3 +98,41 @@ describe("flow report: review hand-off (#2993)", () => {
     expect(json.reviewHandoff).toEqual(HANDOFF);
   });
 });
+
+const RE_REVIEWS = {
+  delta: { reviews: 4, withFindings: 1, rate: 0.25 },
+  full: { reviews: 5, withFindings: 2, rate: 0.4 },
+};
+
+describe("flow report: re-review finding rate by delta and full (#3018)", () => {
+  it("prints the delta and full re-review finding rates in the text report", async () => {
+    const { context, stdout } = contextOf();
+    ledgerOf();
+    vi.mocked(buildReport).mockReturnValue(
+      emptyReport({ reReviews: RE_REVIEWS }),
+    );
+
+    await run(context);
+    const text = vi.mocked(stdout).mock.calls[0]?.[0];
+
+    expect(text).toContain(
+      "Re-review finding rate, delta reviews: 1 of 4 re-reviews found violations, 25%\n",
+    );
+    expect(text).toContain(
+      "Re-review finding rate, full reviews: 2 of 5 re-reviews found violations, 40%\n",
+    );
+  });
+
+  it("shows the two rates in --json as reReviews", async () => {
+    const { context, stdout } = contextOf({}, true);
+    ledgerOf();
+    vi.mocked(buildReport).mockReturnValue(
+      emptyReport({ reReviews: RE_REVIEWS }),
+    );
+
+    await run(context);
+    const json = JSON.parse(String(vi.mocked(stdout).mock.calls[0]?.[0]));
+
+    expect(json.reReviews).toEqual(RE_REVIEWS);
+  });
+});

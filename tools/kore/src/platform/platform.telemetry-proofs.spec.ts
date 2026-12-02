@@ -6,7 +6,7 @@ import { loadRepository } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 import { platformStatus } from "./status.js";
 
-type Json = Record<string, any>; // oxlint-disable-line typescript/no-explicit-any
+type Json = Record<string, any>;
 
 const gateway = "infra/observability/collector/values.yaml";
 const backends = ["prometheus", "loki", "tempo", "grafana"];

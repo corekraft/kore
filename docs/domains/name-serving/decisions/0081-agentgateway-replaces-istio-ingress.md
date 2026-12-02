@@ -2,7 +2,7 @@
 status: accepted
 summary: agentgateway replaces Istio as the Gateway API implementation for ingress; Istio ambient ztunnel stays for workload identity and mTLS; the resource saving is measured afterwards as an outcome.
 date: 2026-11-11
-last-verified: 2026-11-11
+last-verified: 2026-12-02
 ---
 
 # ADR 0081: agentgateway replaces Istio ingress
@@ -82,3 +82,23 @@ mTLS, the namespace default, `default-deny` and `gateway-allow-https` are
 untouched. Both resources render only for the agentgateway class with the flag
 on. The identity chain (ADR 0066) is re-proven by the #208 suites, which this
 change does not claim to pass.
+
+Refinement, 2026-12-02 (#2509, #2118; refines the addendum of 2026-11-15): the
+agentgateway data plane may bypass ambient inbound capture, behind its own flag
+`agentgateway-data-plane-scrape-bypass` (off in every committed overlay). The
+bypass covers only the agentgateway data-plane pods that the 2026-11-15 addendum
+enrolled. It touches no other pod, and not `kore-system`. It renders only for the
+agentgateway class and only with both `agentgateway-data-plane-metrics` and
+`agentgateway-data-plane-scrape-bypass` on; with either off, nothing it renders
+changes. The pod then carries `ambient.istio.io/bypass-inbound-capture: "true"`,
+so Prometheus's plaintext scrape of port 15020 reaches `/metrics` (idea 0096,
+confirmed in local on 2026-11-28).
+
+The trade-off: ztunnel stops capturing those pods' inbound traffic, so the STRICT
+`PeerAuthentication` and the `default-deny` policy in `kore-system`, and the
+listener-only PERMISSIVE rule, no longer gate the data plane's inbound. For these
+pods only, this sets aside the 2026-11-15 addendum's statement that `default-deny`
+is untouched. Outbound stays captured, so the gateway's mTLS and identity toward
+upstream workloads are unchanged. Before the flag turns on outside `local`, the
+in-mesh callers of the gateway are listed and checked, because the gateway's
+inbound is no longer gated by the mesh policies those callers pass today.

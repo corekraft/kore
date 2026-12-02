@@ -56,7 +56,7 @@ export async function spawnedOf(
       value: { ...named, outcome: "would-spawn", remove: removedOf(action) },
     };
   }
-  const researcher = researcherPortOf(deps.runner, target.cwd);
+  const researcher = researcherPortOf(deps.runner, target.cwd, deps.fs);
   const done = await applyAnswer(deps.runner, target, action, researcher);
   if (!done.ok) {
     return { error: done.error };

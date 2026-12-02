@@ -8,6 +8,7 @@ const SPAWN_FLAGS = [
   "effort",
   "name",
   "brief",
+  "brief-file",
   "no-wait",
   "worktree",
   "branch",

@@ -107,8 +107,8 @@ a JDK AOT cache trained at build time with no secret present.
 ## workload-autoscaling
 
 metrics-server is a catalog release, and the workload chart gives each
-Deployment a CPU HorizontalPodAutoscaler of at least two replicas and a
-PodDisruptionBudget, leaving the replica count to the autoscaler.
+Deployment a CPU HorizontalPodAutoscaler of at least two replicas, leaving the
+replica count to the autoscaler.
 
 - **Decided by** [ADR 0047](decisions/0047-autoscaling-metrics-server-then-keda.md)
   (accepted).
@@ -162,7 +162,7 @@ Refinements of 2026-11-29):
 - **The golden-path sign-in** (`golden-path-signin`, on in local, idea 0080).
   #2622 records it as an ADR.
 - **The safety defaults** (`golden-path-safety-defaults`): rest on ADR 0154,
-  still `proposed`.
+  accepted 2026-12-02.
 - **The service identity** (`golden-path-service-identity`, #1551): no ADR.
 - **The migration hook** and the shadow migration hook Database change safety
   requests (#2506): rest on ADR 0171, still `proposed`; Database change safety

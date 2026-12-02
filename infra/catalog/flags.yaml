@@ -371,6 +371,11 @@
         "applies": ["local"]
       },
       {
+        "name": "decision-llm-size-release",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      {
         "name": "decision-ask-outside-product",
         "kind": "harness",
         "applies": ["local"]
@@ -420,6 +425,7 @@
       },
       { "name": "poll-schedule", "kind": "harness", "applies": ["local"] },
       { "name": "hook-server", "kind": "harness", "applies": ["local"] },
-      { "name": "review-at-open", "kind": "harness", "applies": ["local"] }
+      { "name": "review-at-open", "kind": "harness", "applies": ["local"] },
+      { "name": "review-delta", "kind": "harness", "applies": ["local"] }
     ]
 }

@@ -4,10 +4,12 @@ import type { Ledger } from "../ledger/index.js";
 import type { CommandContext, Runner } from "../runtime/index.js";
 import type { Terminals } from "../terminal/index.js";
 import {
+  briefArgs,
   endOnHc,
   terminalsFor,
   type SessionRegistry,
 } from "../session/index.js";
+import { reviewDeltaOn } from "./review-delta-flag.js";
 import { openJudgeLedger } from "./judge-shared.js";
 import { ghReviewIo, type ReviewIo } from "./review-gh.js";
 import { branchReviewPorts, sessionReviewPorts } from "./review-run-io.js";
@@ -19,10 +21,22 @@ vi.mock("../judge/index.js", () => {
 vi.mock("./review-gh.js", () => ({
   ghReviewIo: vi.fn<(context: CommandContext) => Promise<ReviewIo>>(),
 }));
+vi.mock("./review-delta-flag.js", () => ({
+  reviewDeltaOn: vi.fn<(context: CommandContext) => Promise<boolean>>(),
+}));
 vi.mock("./judge-shared.js", () => ({
   openJudgeLedger: vi.fn<(context: CommandContext) => Promise<Ledger>>(),
 }));
 vi.mock("../session/index.js", () => ({
+  briefArgs:
+    vi.fn<
+      (
+        fs: unknown,
+        root: string,
+        name: string,
+        brief: string,
+      ) => Promise<string[]>
+    >(),
   terminalsFor: vi.fn<(deps: unknown) => Terminals>(),
   endOnHc:
     vi.fn<
@@ -65,6 +79,7 @@ beforeEach(() => {
   vi.mocked(ghReviewIo).mockResolvedValue(io as unknown as ReviewIo);
   vi.mocked(openJudgeLedger).mockResolvedValue({ record } as unknown as Ledger);
   vi.mocked(terminalsFor).mockReturnValue(terminals);
+  vi.mocked(briefArgs).mockResolvedValue(["--brief", "BRIEF"]);
   openRegistry.mockResolvedValue(registry);
   context = {
     deps: {
@@ -285,5 +300,15 @@ describe("the review run ports read an hc Reviewer's verdict from its wait, neve
       ["skills/bin/harness.mjs", "session", "wait", "pr42-reviewer", "--json"],
       { cwd: ROOT },
     );
+  });
+});
+
+describe("the review run port reads the review-delta flag through reviewDeltaOn", () => {
+  it("answers what reviewDeltaOn answers for its context", async () => {
+    vi.mocked(reviewDeltaOn).mockResolvedValue(true);
+    expect(await (await sessionReviewPorts(context)).deltaOn()).toBe(true);
+    expect(reviewDeltaOn).toHaveBeenCalledWith(context);
+    vi.mocked(reviewDeltaOn).mockResolvedValue(false);
+    expect(await (await sessionReviewPorts(context)).deltaOn()).toBe(false);
   });
 });

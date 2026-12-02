@@ -106,7 +106,12 @@ async function legacyRun(
   idea: string,
   outcome: Measured | undefined,
 ): Promise<RunResult> {
-  const harness = new HarnessCli(deps.runner, root, await paneEndsFor(deps));
+  const harness = new HarnessCli(
+    deps.runner,
+    root,
+    deps.fs,
+    await paneEndsFor(deps),
+  );
   return new IdeaRun(harness, retroHook(deps, root, harness)).run(
     idea,
     outcome,

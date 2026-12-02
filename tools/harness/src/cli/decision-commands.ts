@@ -3,6 +3,7 @@
 import {
   DecisionError,
   decisionFlagOn,
+  decisionLlmSizeReleaseOn,
   makeDecision,
   type DecisionPorts,
 } from "../decision/index.js";
@@ -43,6 +44,7 @@ function ports(context: CommandContext, root: string, ledger: Ledger) {
   const result: DecisionPorts = {
     env: deps.env,
     flagOn: () => decisionFlagOn(deps.fs, root),
+    llmSizeReleaseOn: () => decisionLlmSizeReleaseOn(deps.fs, root),
     async issue(number) {
       return numberedIssue(deps.runner, root, number);
     },

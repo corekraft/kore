@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { applyAnswer, type AnswerSpawn } from "../decision/index.js";
-import type { CliDeps, Runner } from "../runtime/index.js";
+import type { CliDeps, FileSystem, Runner } from "../runtime/index.js";
 import type { SessionRecord, SessionRegistry } from "../session/index.js";
 import { researcherPortOf } from "./decision-answer-researcher.js";
 import { spawnedOf } from "./decision-answer-spawned.js";
@@ -26,7 +26,8 @@ vi.mock("../session/index.js", () => ({
 
 const TARGET = { repo: "corekraft/kore", cwd: "/repo" };
 const RUNNER: Runner = { run: vi.fn() };
-const DEPS = { runner: RUNNER } as unknown as CliDeps;
+const FS = { writeFile: vi.fn() } as unknown as FileSystem;
+const DEPS = { runner: RUNNER, fs: FS } as unknown as CliDeps;
 const RESEARCHER = { spawn: vi.fn() };
 const SPAWN: AnswerSpawn = {
   outcome: "spawn",
@@ -82,7 +83,7 @@ describe("spawnedOf starts the reply's researcher once through applyAnswer, and 
 
     const result = await spawnedOf(DEPS, TARGET, false, SPAWN);
 
-    expect(researcherPortOf).toHaveBeenCalledWith(RUNNER, "/repo");
+    expect(researcherPortOf).toHaveBeenCalledWith(RUNNER, "/repo", FS);
     expect(applyAnswer).toHaveBeenCalledTimes(1);
     expect(applyAnswer).toHaveBeenCalledWith(RUNNER, TARGET, SPAWN, RESEARCHER);
     expect(result).toEqual({

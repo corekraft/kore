@@ -6,7 +6,13 @@ import {
 } from "../judge/index.js";
 import type { Ledger } from "../ledger/index.js";
 import type { CommandContext, RunResult } from "../runtime/index.js";
-import { endOnHc, SessionRegistry, terminalsFor } from "../session/index.js";
+import {
+  briefArgs,
+  endOnHc,
+  SessionRegistry,
+  terminalsFor,
+} from "../session/index.js";
+import { reviewDeltaOn } from "./review-delta-flag.js";
 import { openJudgeLedger } from "./judge-shared.js";
 import { ghReviewIo } from "./review-gh.js";
 import { settledReads } from "./review-settled.js";
@@ -122,6 +128,7 @@ export async function sessionReviewPorts(
     tool("node", [HARNESS, ...args], `harness ${args.slice(0, 2).join(" ")}`);
   return {
     view: (pr): Promise<PrView> => gh.view(pr),
+    deltaOn: () => reviewDeltaOn(context),
     comment: (pr, body) => gh.comment(pr, body),
     spawn: async (name, brief) => {
       await harness(
@@ -131,8 +138,7 @@ export async function sessionReviewPorts(
         ROLE,
         "--name",
         name,
-        "--brief",
-        brief,
+        ...(await briefArgs(deps.fs, root, name, brief)),
         "--no-wait",
       );
     },
