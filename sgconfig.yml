@@ -1,6 +1,5 @@
 ruleDirs:
   - ast-grep/rules
-<<<<<<< HEAD
 testConfigs:
   - testDir: ast-grep/tests
 languageGlobs:
@@ -10,5 +9,3 @@ languageGlobs:
     - "**/post-checkout"
     - "**/post-merge"
     - "**/pre-commit"
-=======
->>>>>>> origin/main
