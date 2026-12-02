@@ -6,15 +6,12 @@ import {
   gatherChecks,
   hostnameClaims,
   lengthAudit,
+  readIdentity,
   parsePrView,
   type Checks,
   type PrView,
 } from "./checks.js";
-import {
-  identityCheckGreen,
-  parseDeclaration,
-  type Declaration,
-} from "./declaration.js";
+import { parseDeclaration, type Declaration } from "./declaration.js";
 import { parseDiff } from "./diff.js";
 import { hintsFor, type Hints } from "./hints.js";
 import { withManifestSides } from "./manifest-source.js";
@@ -38,7 +35,6 @@ const PASSING: Checks = {
   coverage: { result: "pass" },
   principlesReview: { result: "pass" },
 };
-
 const runner = { run: vi.fn<Runner["run"]>() };
 const context = (): CommandContext => ({
   json: false,
@@ -51,7 +47,7 @@ function ready(): void {
   runner.run.mockResolvedValue({ stdout: "", stderr: "", code: 0 });
   vi.mocked(parsePrView).mockReturnValue({
     baseSha: BASE,
-    body: "Safety pattern: feature-flagged",
+    body: "Safety pattern: no-behaviour-change",
     comments: [],
     headCommittedAt: undefined,
     headSha: HEAD,
@@ -59,7 +55,7 @@ function ready(): void {
   } as PrView);
   vi.mocked(parseDeclaration).mockReturnValue({
     ok: true,
-    pattern: "feature-flagged",
+    pattern: "no-behaviour-change",
     idea: "#10",
     expandStep: undefined,
   } as Declaration);
@@ -82,20 +78,24 @@ function ready(): void {
   });
 }
 
-describe("precheck tells the verdict whether Evidence names a green identity check", () => {
-  it.each([false, true])("passes %s from the PR body", async (green) => {
+describe("precheck gives the verdict the paths the identity check proved", () => {
+  it("runs the identity check between the PR's base and head and hands its proven paths to assess", async () => {
     ready();
-    vi.mocked(identityCheckGreen).mockReturnValue(green);
+    const proven = new Set(["apps/a.yaml"]);
+    vi.mocked(readIdentity).mockResolvedValue(proven);
     await run();
-    expect(identityCheckGreen).toHaveBeenCalledWith(
-      "Safety pattern: feature-flagged",
+    expect(readIdentity).toHaveBeenCalledWith(
+      expect.anything(),
+      "/repo",
+      { base: BASE, head: HEAD, pattern: "no-behaviour-change" },
+      [],
     );
     expect(assess).toHaveBeenCalledExactlyOnceWith(
-      "feature-flagged",
+      "no-behaviour-change",
       {},
       [],
       false,
-      green,
+      proven,
     );
   });
 });

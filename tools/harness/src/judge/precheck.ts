@@ -8,6 +8,7 @@ import {
   hostnameClaims,
   lengthAudit,
   parsePrView,
+  readIdentity,
   type AuditFinding,
   type Checks,
   type HostnameClaimReport,
@@ -15,7 +16,6 @@ import {
   type PrView,
 } from "./checks.js";
 import {
-  identityCheckGreen,
   parseDeclaration,
   type Declaration,
   type Pattern,
@@ -239,14 +239,14 @@ export async function precheck(
     view.headSha,
   );
   const hints = hintsFor(declaration.pattern, files);
+  const proven = await readIdentity(
+    context.deps.runner,
+    root,
+    { base: view.baseSha, head: view.headSha, pattern: declaration.pattern },
+    files,
+  );
   const verdictFor = (expandProven: boolean) =>
-    assess(
-      declaration.pattern,
-      hints,
-      files,
-      expandProven,
-      identityCheckGreen(view.body),
-    );
+    assess(declaration.pattern, hints, files, expandProven, proven);
   const unproven = verdictFor(false);
   const hostnames = await claimsOf({ context, api, root, repo, view, files });
   const expand = unproven.patternMatches
