@@ -72,21 +72,21 @@ jobs:
           fi
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
       - name: Check out the platform at the commit the caller pinned
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: corekraft/kore
           ref: ${{ steps.platform.outputs.sha }}
           path: platform
           persist-credentials: false
       - name: Check out the application at the caller's commit
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           path: app
           # kore eval diffs the candidate against its base, so it needs the history.
           fetch-depth: 0
           persist-credentials: false
       - name: Install the platform's pinned tools
-        uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b # v5.2.7
+        uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b
         with:
           working_directory: platform
           install: true
