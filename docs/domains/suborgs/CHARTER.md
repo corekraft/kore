@@ -92,7 +92,7 @@ Decided by accepted ADRs, each with its capability id:
   Built behind `suborg-network-policy`.
 
 Decided only in [ADR 0165](decisions/0165-a-suborg-is-the-namespace-quota-and-trust-boundary-of-its-services.md),
-which is still `proposed`, so none of these is a capability yet: a capability
+which is `accepted`, so none of these is a capability yet: a capability
 enters `CAPABILITIES.md` only once it is decided (ADR 0193, Refinements of
 2026-11-29). #2595 asks for the decision. Much of it is built behind
 `suborg-tenancy` and its dependent flags, all off in every overlay, and
@@ -345,4 +345,4 @@ This domain's ADRs, from
 [ADR 0115](decisions/0115-scope-the-organization-and-service-platform-apis-to-the-cluster.md)
 (`accepted`), and
 [ADR 0165](decisions/0165-a-suborg-is-the-namespace-quota-and-trust-boundary-of-its-services.md)
-(`proposed`). They move into `decisions/` here with #2434.
+(`accepted`). They move into `decisions/` here with #2434.
