@@ -15,6 +15,11 @@ export interface BaseOverlay {
   features: Record<string, unknown> | null;
 }
 
+export interface FlagConstant {
+  name: string;
+  flag: string;
+}
+
 const OVERLAY = /^infra\/environments\/([^/]+)\/environment\.yaml$/;
 const ENTRY = /"?([\w.-]+)"?\s*:\s*(true|false)\b/g;
 const INLINE = /^\s*"?features"?\s*:\s*\{(.*)\}\s*,?\s*$/;
@@ -148,9 +153,14 @@ const testSupport = (f: ChangedFile) =>
 
 const quoted = (name: string) => [`"${name}"`, `'${name}'`, `\`${name}\``];
 
+const IDENTIFIER = /[\w$]+/g;
+
+const identifiersIn = (line: string): string[] => line.match(IDENTIFIER) ?? [];
+
 function existingFlags(
   files: readonly ChangedFile[],
   overlays: readonly BaseOverlay[],
+  constants: readonly FlagConstant[],
 ): string[] {
   const edited = files.some((f) =>
     [f.path, f.previousPath].some((p) => OVERLAY.test(p)),
@@ -171,9 +181,15 @@ function existingFlags(
   const source = files
     .filter((f) => !allQuiet(f) && !testSupport(f))
     .flatMap((f) => f.added);
-  const read = [...values.keys()].filter((name) =>
-    source.some((line) => quoted(name).some((q) => line.includes(q))),
-  );
+  const usesFlag = (name: string) => {
+    const names = constants.filter((c) => c.flag === name).map((c) => c.name);
+    return source.some(
+      (line) =>
+        quoted(name).some((q) => line.includes(q)) ||
+        identifiersIn(line).some((id) => names.includes(id)),
+    );
+  };
+  const read = [...values.keys()].filter(usesFlag);
   return read.length > 0 &&
     read.every((name) => values.get(name)?.every((v) => v === false))
     ? read
@@ -182,7 +198,11 @@ function existingFlags(
 
 const BUILDERS: Record<
   Pattern,
-  (files: readonly ChangedFile[], overlays: readonly BaseOverlay[]) => Hints
+  (
+    files: readonly ChangedFile[],
+    overlays: readonly BaseOverlay[],
+    constants: readonly FlagConstant[],
+  ) => Hints
 > = {
   "no-behaviour-change": (files) => {
     const toolingPaths = files.filter(isTooling).map(named);
@@ -196,12 +216,12 @@ const BUILDERS: Record<
       noBehaviouralDiff: behaviouralPaths.length === 0,
     };
   },
-  "feature-flagged": (files, overlays) => {
+  "feature-flagged": (files, overlays, constants) => {
     const flags = flagChanges(files);
     if (flags.length > 0) {
       return { flags, flagPresentAndOff: flags.every((f) => !f.value) };
     }
-    const read = existingFlags(files, overlays);
+    const read = existingFlags(files, overlays, constants);
     return read.length > 0
       ? { flags, flagPresentAndOff: true, existingFlags: read }
       : { flags, flagPresentAndOff: false };
@@ -235,6 +255,7 @@ export function hintsFor(
   pattern: Pattern,
   files: readonly ChangedFile[],
   overlays: readonly BaseOverlay[] = [],
+  constants: readonly FlagConstant[] = [],
 ): Hints {
-  return BUILDERS[pattern](files, overlays);
+  return BUILDERS[pattern](files, overlays, constants);
 }

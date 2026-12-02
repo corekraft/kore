@@ -1,7 +1,9 @@
 import type { ChangedFile } from "./diff.js";
-import type { BaseOverlay } from "./hints.js";
+import type { BaseOverlay, FlagConstant } from "./hints.js";
+import { fileAt } from "./hostname-claims-tree.js";
 import { MANIFEST, VERSIONS } from "./tooling.js";
 
+/** Runs one `gh api` call with these arguments and returns its stdout. */
 export type Api = (args: readonly string[]) => Promise<string>;
 
 export interface ManifestSides {
@@ -11,6 +13,7 @@ export interface ManifestSides {
 
 const RAW = ["api", "-H", "Accept: application/vnd.github.raw"] as const;
 
+/** The manifest at the merge base of the PR and at its head, read whole so a section header is never missing. */
 export async function manifestSides(
   api: Api,
   repo: string,
@@ -71,6 +74,30 @@ function featuresOf(text: string): Record<string, unknown> | null {
 const lines = (text: string): string[] =>
   text.split("\n").filter((line) => line.length > 0);
 
+const FEATURES = "tools/kore/src/config/features.ts";
+
+const EXPORTED_STRING =
+  /^export const ([A-Za-z_$][\w$]*)\s*(?::\s*string\s*)?=\s*(["'`])([^"'`\n]*)\2/gm;
+
+function flagConstants(text: string): FlagConstant[] {
+  return [...text.matchAll(EXPORTED_STRING)].flatMap((m) =>
+    m[1] === undefined || m[3] === undefined
+      ? []
+      : [{ name: m[1], flag: m[3] }],
+  );
+}
+
+export async function baseFlagConstants(
+  api: Api,
+  repo: string,
+  baseSha: string,
+  headSha: string,
+): Promise<FlagConstant[]> {
+  const mergeBase = await mergeBaseOf(api, repo, baseSha, headSha);
+  const text = await fileAt(api, repo, FEATURES, mergeBase);
+  return text === undefined ? [] : flagConstants(text);
+}
+
 export async function baseOverlays(
   api: Api,
   repo: string,
@@ -109,6 +136,29 @@ export async function baseOverlays(
   );
 }
 
+export interface FlagSources {
+  overlays: BaseOverlay[];
+  constants: FlagConstant[];
+}
+
+export async function flagSources(
+  api: Api,
+  repo: string,
+  baseSha: string,
+  headSha: string,
+): Promise<FlagSources> {
+  const [overlays, constants] = await Promise.all([
+    baseOverlays(api, repo, baseSha, headSha),
+    baseFlagConstants(api, repo, baseSha, headSha),
+  ]);
+  return { overlays, constants };
+}
+
+/**
+ * Attaches the manifest's sides to the diff's manifest entry, and the head text to each environment
+ * overlay, whose hunk can start inside `features` with its opening line out of view. A deleted file has
+ * no head text, so it is left bare.
+ */
 export async function withManifestSides(
   files: readonly ChangedFile[],
   api: Api,

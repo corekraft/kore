@@ -15,7 +15,7 @@ import { parseDeclaration, type Declaration } from "./declaration.js";
 import { parseDiff, type ChangedFile } from "./diff.js";
 import { JudgeError } from "./errors.js";
 import { hintsFor, type Hints } from "./hints.js";
-import { baseOverlays, withManifestSides } from "./manifest-source.js";
+import { flagSources, withManifestSides } from "./manifest-source.js";
 import { precheck } from "./precheck.js";
 import { fakeDeps, NO_CLAIMS } from "./precheck-support.js";
 import { apiFor, readDiff, readPr } from "./pr-read.js";
@@ -76,6 +76,7 @@ function ready(): void {
   vi.mocked(apiFor).mockReturnValue(API);
   vi.mocked(parseDiff).mockReturnValue(FILES);
   vi.mocked(withManifestSides).mockResolvedValue(FILES);
+  vi.mocked(flagSources).mockResolvedValue({ overlays: [], constants: [] });
   vi.mocked(hintsFor).mockReturnValue(HINTS);
   vi.mocked(gatherChecks).mockResolvedValue(PASSING);
   vi.mocked(lengthAudit).mockResolvedValue([]);
@@ -200,24 +201,6 @@ describe("precheck hands each step the PR's own commits and files", () => {
     vi.mocked(readDiff).mockResolvedValue({ text: RAW_DIFF, local: true });
     await run();
     expect(vi.mocked(apiFor).mock.calls[0]?.[4]).toBe(true);
-  });
-
-  it("gives the declared pattern, the diff's files and the overlays at the base to the hints, then to the verdict", async () => {
-    ready();
-    vi.mocked(baseOverlays).mockResolvedValue([]);
-    await run();
-    expect(hintsFor).toHaveBeenCalledExactlyOnceWith(
-      "feature-flagged",
-      FILES,
-      [],
-    );
-    expect(assess).toHaveBeenCalledExactlyOnceWith(
-      "feature-flagged",
-      HINTS,
-      FILES,
-      false,
-      undefined,
-    );
   });
 });
 

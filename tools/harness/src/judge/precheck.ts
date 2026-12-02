@@ -22,9 +22,10 @@ import {
 import { parseDiff, type ChangedFile } from "./diff.js";
 import { hintsFor, type Hints } from "./hints.js";
 import {
-  baseOverlays,
+  flagSources,
   withManifestSides,
   type Api,
+  type FlagSources,
 } from "./manifest-source.js";
 import { apiFor, gh, readDiff, readPr } from "./pr-read.js";
 import { assess } from "./verdict.js";
@@ -139,15 +140,26 @@ const invalidReport = (
   declaration: { ok: false, reason },
 });
 
-const overlaysFor = (
+const sourcesFor = (
   pattern: Pattern,
   api: Api,
   repo: string,
   view: { baseSha: string; headSha: string },
-) =>
+): Promise<FlagSources> =>
   pattern === "feature-flagged"
-    ? baseOverlays(api, repo, view.baseSha, view.headSha)
-    : Promise.resolve([]);
+    ? flagSources(api, repo, view.baseSha, view.headSha)
+    : Promise.resolve({ overlays: [], constants: [] });
+
+const hintsFrom = async (
+  pattern: Pattern,
+  api: Api,
+  repo: string,
+  view: { baseSha: string; headSha: string },
+  files: readonly ChangedFile[],
+): Promise<Hints> => {
+  const { overlays, constants } = await sourcesFor(pattern, api, repo, view);
+  return hintsFor(pattern, files, overlays, constants);
+};
 
 export async function precheck(
   context: CommandContext,
@@ -173,8 +185,7 @@ export async function precheck(
     view.baseSha,
     view.headSha,
   );
-  const overlays = await overlaysFor(declaration.pattern, api, repo, view);
-  const hints = hintsFor(declaration.pattern, files, overlays);
+  const hints = await hintsFrom(declaration.pattern, api, repo, view, files);
   const unavailable: string[] = [];
   const proven = await readIdentity(
     { runner, root, pattern: declaration.pattern },
