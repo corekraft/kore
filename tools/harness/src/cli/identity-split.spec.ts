@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { IdentityContext, IdentityEntry } from "./identity-check.js";
-import { ChartLinkError } from "./identity-helm.js";
+import { ChartLinkError, exitedWithFailure } from "./identity-helm.js";
 import { IdentityChartSplit, type ChartFixtures } from "./identity-split.js";
 
 const base = "a".repeat(40);
@@ -65,6 +65,9 @@ function helm(trees: { base: Tree; head: Tree }) {
   );
 }
 
+const unrenderable = (error: unknown) =>
+  exitedWithFailure(error) || error instanceof ChartLinkError;
+
 function prover(trees: { base: Tree; head: Tree }) {
   const renderChart = helm(trees);
   const context: IdentityContext = {
@@ -72,7 +75,7 @@ function prover(trees: { base: Tree; head: Tree }) {
     head,
     readBlob: () => "",
   };
-  const split = new IdentityChartSplit({ renderChart }, FIXTURES);
+  const split = new IdentityChartSplit({ renderChart }, FIXTURES, unrenderable);
   return { renderChart, context, split };
 }
 
@@ -164,7 +167,11 @@ describe("IdentityChartSplit refuses a change it cannot place in one chart", () 
       base: chart({ "templates/ingress.yaml": "same\n" }),
       head: chart({ "templates/ingress.yaml": "same\n" }),
     });
-    const split = new IdentityChartSplit({ renderChart }, new Map());
+    const split = new IdentityChartSplit(
+      { renderChart },
+      new Map(),
+      unrenderable,
+    );
     const context: IdentityContext = { base, head, readBlob: () => "" };
     expect(
       split.proven([entry(`${CHART}templates/ingress.yaml`, "M")], context)
@@ -212,7 +219,11 @@ describe("IdentityChartSplit fails closed on helm errors and unsupported entries
         exitStatus: 1,
       });
     });
-    const split = new IdentityChartSplit({ renderChart }, FIXTURES);
+    const split = new IdentityChartSplit(
+      { renderChart },
+      FIXTURES,
+      unrenderable,
+    );
     const context: IdentityContext = { base, head, readBlob: () => "" };
     expect(
       split.proven([entry(`${CHART}templates/ingress.yaml`, "M")], context)
@@ -224,7 +235,11 @@ describe("IdentityChartSplit fails closed on helm errors and unsupported entries
     const renderChart = vi.fn(() => {
       throw new TypeError("Cannot read properties of undefined");
     });
-    const split = new IdentityChartSplit({ renderChart }, FIXTURES);
+    const split = new IdentityChartSplit(
+      { renderChart },
+      FIXTURES,
+      unrenderable,
+    );
     const context: IdentityContext = { base, head, readBlob: () => "" };
     expect(() =>
       split.proven([entry(`${CHART}templates/ingress.yaml`, "M")], context),
@@ -235,7 +250,11 @@ describe("IdentityChartSplit fails closed on helm errors and unsupported entries
     const renderChart = vi.fn(() => {
       throw new ChartLinkError("infra/charts/app/values.yaml is a link");
     });
-    const split = new IdentityChartSplit({ renderChart }, FIXTURES);
+    const split = new IdentityChartSplit(
+      { renderChart },
+      FIXTURES,
+      unrenderable,
+    );
     const context: IdentityContext = { base, head, readBlob: () => "" };
     expect(
       split.proven([entry(`${CHART}templates/ingress.yaml`, "M")], context)

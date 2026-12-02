@@ -3,7 +3,9 @@ import { IdentityCheck } from "./identity-check.ts";
 import { runIdentityCommand } from "./identity-command.ts";
 import { IdentityConfigComparer } from "./identity-config.ts";
 import {
+  ChartLinkError,
   diskChartMaterializer,
+  exitedWithFailure,
   IdentityHelmComparer,
 } from "./identity-helm.ts";
 import { IdentityOtherComparer } from "./identity-other.ts";
@@ -27,6 +29,10 @@ export function checkIdentity(base, head, paths) {
         `${import.meta.dirname}/../../node_modules/.bin/esbuild`,
       ),
     ],
-    new IdentityChartSplit(helm, CHART_FIXTURES),
+    new IdentityChartSplit(
+      helm,
+      CHART_FIXTURES,
+      (error) => exitedWithFailure(error) || error instanceof ChartLinkError,
+    ),
   ).check(base, head, paths);
 }

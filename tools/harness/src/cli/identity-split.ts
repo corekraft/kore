@@ -3,7 +3,6 @@ import type {
   IdentityEntry,
   IdentitySplit,
 } from "./identity-check.js";
-import { ChartLinkError, exitedWithFailure } from "./identity-helm.js";
 
 export type ChartFixtures = ReadonlyMap<string, readonly (readonly string[])[]>;
 
@@ -24,10 +23,16 @@ const SOURCE_HEADER = /^# Source: .*\n/gmu;
 export class IdentityChartSplit implements IdentitySplit {
   private readonly renderer: ChartRenderer;
   private readonly fixtures: ChartFixtures;
+  private readonly unrenderable: (error: unknown) => boolean;
 
-  constructor(renderer: ChartRenderer, fixtures: ChartFixtures) {
+  constructor(
+    renderer: ChartRenderer,
+    fixtures: ChartFixtures,
+    unrenderable: (error: unknown) => boolean,
+  ) {
     this.renderer = renderer;
     this.fixtures = fixtures;
+    this.unrenderable = unrenderable;
   }
 
   proven(
@@ -50,7 +55,7 @@ export class IdentityChartSplit implements IdentitySplit {
       );
       return identical ? new Set(entries.map((entry) => entry.path)) : NONE;
     } catch (error) {
-      if (exitedWithFailure(error) || error instanceof ChartLinkError) {
+      if (this.unrenderable(error)) {
         return NONE;
       }
       throw error;
