@@ -18,6 +18,7 @@ import { JudgeError } from "./errors.js";
 import { hintsFor, type Hints } from "./hints.js";
 import { withManifestSides } from "./manifest-source.js";
 import { precheck } from "./precheck.js";
+import { readPrDiff } from "./pr-diff.js";
 import { fakeDeps, NO_CLAIMS } from "./precheck-support.js";
 import { assess } from "./verdict.js";
 
@@ -28,6 +29,7 @@ vi.mock("./declaration.js");
 vi.mock("./diff.js");
 vi.mock("./hints.js");
 vi.mock("./manifest-source.js");
+vi.mock("./pr-diff.js");
 vi.mock("./verdict.js");
 
 const ROOT = "/repo";
@@ -35,16 +37,7 @@ const REPO = "corekraft/kore";
 const BASE = "base0000";
 const HEAD = "abc1234def5678abc1234def5678abc1234def56";
 const REVIEWERS = ["reviewer-bot"];
-const VIEW_ARGS = [
-  "pr",
-  "view",
-  "42",
-  "--json",
-  "baseRefOid,body,comments,commits,headRefOid,statusCheckRollup",
-  "--repo",
-  REPO,
-];
-const DIFF_ARGS = ["pr", "diff", "42", "--repo", REPO];
+const RAW_DIFF = "diff --git a/a.ts b/a.ts\n";
 
 const PR_VIEW: PrView = {
   baseSha: BASE,
@@ -82,6 +75,7 @@ function ready(): void {
   runner.run.mockResolvedValue({ stdout: "", stderr: "", code: 0 });
   vi.mocked(parsePrView).mockReturnValue(PR_VIEW);
   vi.mocked(parseDeclaration).mockReturnValue(DECLARED);
+  vi.mocked(readPrDiff).mockResolvedValue(RAW_DIFF);
   vi.mocked(parseDiff).mockReturnValue(FILES);
   vi.mocked(withManifestSides).mockResolvedValue(FILES);
   vi.mocked(hintsFor).mockReturnValue(HINTS);
@@ -115,15 +109,6 @@ describe("precheck stops at a PR whose declaration is invalid", () => {
     expect(parseDiff).not.toHaveBeenCalled();
     expect(gatherChecks).not.toHaveBeenCalled();
     expect(assess).not.toHaveBeenCalled();
-  });
-
-  it("reads the PR through gh for the named repository, and only that", async () => {
-    ready();
-    vi.mocked(parseDeclaration).mockReturnValue({ ok: false, reason: "x" });
-    await run();
-    expect(runner.run).toHaveBeenCalledExactlyOnceWith("gh", VIEW_ARGS, {
-      cwd: ROOT,
-    });
   });
 });
 
@@ -172,10 +157,14 @@ describe("precheck is ready only when the pattern matches and every check passes
 });
 
 describe("precheck hands each step the PR's own commits and files", () => {
-  it("reads the diff through gh for the same repository", async () => {
+  it("parses the diff read for the PR's own commits", async () => {
     ready();
     await run();
-    expect(runner.run).toHaveBeenCalledWith("gh", DIFF_ARGS, { cwd: ROOT });
+    expect(readPrDiff).toHaveBeenCalledExactlyOnceWith(
+      runner,
+      expect.objectContaining({ pr: 42, commits: { base: BASE, head: HEAD } }),
+    );
+    expect(parseDiff).toHaveBeenCalledWith(RAW_DIFF);
   });
 
   it("reads the manifest sides between the PR's own base and head", async () => {

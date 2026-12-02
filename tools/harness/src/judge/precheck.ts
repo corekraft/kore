@@ -7,7 +7,6 @@ import {
   gatherGuardrailChanges,
   hostnameClaims,
   lengthAudit,
-  parsePrView,
   readIdentity,
   type AuditFinding,
   type Checks,
@@ -21,9 +20,9 @@ import {
   type Pattern,
 } from "./declaration.js";
 import { parseDiff, type ChangedFile } from "./diff.js";
-import { JudgeError } from "./errors.js";
 import { hintsFor, type Hints } from "./hints.js";
 import { withManifestSides, type Api } from "./manifest-source.js";
+import { gh, readDiff, readPr, run } from "./pr-read.js";
 import { assess } from "./verdict.js";
 
 export interface Report {
@@ -54,61 +53,6 @@ export interface Report {
   evidence?: AuditFinding[];
   /** Present only when the PR changes a claim input: its claims against main, and each refusal that fails the check. */
   hostnames?: HostnameClaimReport;
-}
-
-const FIX =
-  "Check `gh auth status` and the PR number, then rerun `harness judge precheck <pr>`.";
-
-async function run(
-  { deps }: CommandContext,
-  root: string,
-  args: readonly string[],
-  pr: number,
-): Promise<string> {
-  const done = await deps.runner.run("gh", args, { cwd: root });
-  if (done.code !== 0) {
-    throw new JudgeError(
-      `gh ${args.slice(0, 2).join(" ")} failed for PR #${pr}: ${done.stderr.trim()}. ${FIX}`,
-    );
-  }
-  return done.stdout;
-}
-
-async function gh(
-  context: CommandContext,
-  root: string,
-  repo: string,
-  args: readonly string[],
-  pr: number,
-): Promise<string> {
-  // The repository is named, never taken from the working directory or GH_REPO.
-  return run(context, root, [...args, "--repo", repo], pr);
-}
-
-export async function readPr(
-  context: CommandContext,
-  root: string,
-  repo: string,
-  pr: number,
-): Promise<PrView> {
-  const out = await gh(
-    context,
-    root,
-    repo,
-    [
-      "pr",
-      "view",
-      String(pr),
-      "--json",
-      "baseRefOid,body,comments,commits,headRefOid,statusCheckRollup",
-    ],
-    pr,
-  );
-  const view = parsePrView(out);
-  if (view === undefined) {
-    throw new JudgeError(`gh returned unreadable output for PR #${pr}. ${FIX}`);
-  }
-  return view;
 }
 
 /**
@@ -222,8 +166,8 @@ export async function precheck(
   if (!declaration.ok) {
     return invalidReport(pr, reviewers, declaration.reason);
   }
-  const diff = await gh(context, root, repo, ["pr", "diff", String(pr)], pr);
   const { runner } = context.deps;
+  const diff = await readDiff(context, root, repo, pr, view);
   const target = { repo, pr };
   const gathered = await gatherChecks(runner, root, target, view, reviewers);
   const api: Api = (args) => run(context, root, args, pr);

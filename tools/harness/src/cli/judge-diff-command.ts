@@ -1,4 +1,9 @@
-import { diffStat, JudgeError, selectDiff } from "../judge/index.js";
+import {
+  diffStat,
+  JudgeError,
+  readPrDiff,
+  selectDiff,
+} from "../judge/index.js";
 import type { Command, CommandContext, CommandHelp } from "../runtime/index.js";
 import { failed, prNumber, repoOf } from "./judge-shared.js";
 
@@ -23,18 +28,14 @@ async function runDiff(context: CommandContext): Promise<number> {
     const pr = prNumber(context.operand, DIFF_USAGE);
     const root = await deps.root();
     const repo = await repoOf(context);
-    const done = await deps.runner.run(
-      "gh",
-      ["pr", "diff", String(pr), "--repo", repo],
-      { cwd: root },
-    );
-    if (done.code !== 0) {
-      throw new JudgeError(
-        `gh pr diff failed for PR #${pr}: ${done.stderr.trim()}. Check \`gh auth status\` and the PR number, then rerun \`harness judge diff ${pr}\`.`,
-      );
-    }
+    const raw = await readPrDiff(deps.runner, {
+      root,
+      repo,
+      pr,
+      fix: `Check \`gh auth status\` and the PR number, then rerun \`harness judge diff ${pr}\`.`,
+    });
     const globs = globsOf(context);
-    const files = diffStat(done.stdout, globs);
+    const files = diffStat(raw, globs);
     if (globs.length > 0 && files.length === 0) {
       throw new JudgeError(
         `No file in PR #${pr} matches ${globs.join(", ")}. Run \`harness judge diff ${pr} --stat\` to list the changed files, then pass a glob that matches one.`,
@@ -47,7 +48,7 @@ async function runDiff(context: CommandContext): Promise<number> {
           : `${files.map((f) => `${f.path} | +${f.added} -${f.removed}\n`).join("")}${files.length} files changed\n`,
       );
     } else {
-      const diff = selectDiff(done.stdout, globs);
+      const diff = selectDiff(raw, globs);
       deps.stdout(json ? `${JSON.stringify({ pr, files, diff })}\n` : diff);
     }
     return 0;

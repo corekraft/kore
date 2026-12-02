@@ -1,0 +1,110 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { CommandContext, Runner } from "../runtime/index.js";
+import { parsePrView, type PrView } from "./checks.js";
+import { JudgeError } from "./errors.js";
+import { readPrDiff } from "./pr-diff.js";
+import { fakeDeps } from "./precheck-support.js";
+import { gh, readDiff, readPr, run } from "./pr-read.js";
+
+vi.mock("./checks.js");
+vi.mock("./pr-diff.js");
+
+const ROOT = "/repo";
+const REPO = "corekraft/kore";
+const FIX =
+  "Check `gh auth status` and the PR number, then rerun `harness judge precheck <pr>`.";
+const VIEW: PrView = {
+  baseSha: "base0000",
+  body: "",
+  comments: [],
+  headCommittedAt: undefined,
+  headSha: "head1111",
+  rollup: [],
+};
+
+const runner = { run: vi.fn<Runner["run"]>() };
+const context = (): CommandContext => ({
+  json: false,
+  options: {},
+  deps: fakeDeps(runner),
+});
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  runner.run.mockResolvedValue({ stdout: "out", stderr: "", code: 0 });
+});
+
+describe("run reads one gh answer for a PR", () => {
+  it("returns gh's output", async () => {
+    expect(await run(context(), ROOT, ["pr", "view", "42"], 42)).toBe("out");
+    expect(runner.run).toHaveBeenCalledExactlyOnceWith(
+      "gh",
+      ["pr", "view", "42"],
+      { cwd: ROOT },
+    );
+  });
+
+  it("fails naming the gh step, its reason and the fix", async () => {
+    runner.run.mockResolvedValue({ stdout: "", stderr: "nope\n", code: 1 });
+    await expect(
+      run(context(), ROOT, ["pr", "view", "42"], 42),
+    ).rejects.toThrow(
+      new JudgeError(`gh pr view failed for PR #42: nope. ${FIX}`),
+    );
+  });
+});
+
+describe("gh names the repository on every call", () => {
+  it("appends --repo to the arguments", async () => {
+    await gh(context(), ROOT, REPO, ["pr", "view", "42"], 42);
+    expect(runner.run).toHaveBeenCalledExactlyOnceWith(
+      "gh",
+      ["pr", "view", "42", "--repo", REPO],
+      { cwd: ROOT },
+    );
+  });
+});
+
+describe("readPr reads a PR's view through gh", () => {
+  it("asks for the fields the precheck reads, for the named repository, and returns the parsed view", async () => {
+    vi.mocked(parsePrView).mockReturnValue(VIEW);
+
+    expect(await readPr(context(), ROOT, REPO, 42)).toBe(VIEW);
+    expect(runner.run).toHaveBeenCalledExactlyOnceWith(
+      "gh",
+      [
+        "pr",
+        "view",
+        "42",
+        "--json",
+        "baseRefOid,body,comments,commits,headRefOid,statusCheckRollup",
+        "--repo",
+        REPO,
+      ],
+      { cwd: ROOT },
+    );
+    expect(parsePrView).toHaveBeenCalledWith("out");
+  });
+
+  it("fails naming the PR when gh's output cannot be read", async () => {
+    vi.mocked(parsePrView).mockReturnValue(undefined);
+    await expect(readPr(context(), ROOT, REPO, 42)).rejects.toThrow(
+      `gh returned unreadable output for PR #42. ${FIX}`,
+    );
+  });
+});
+
+describe("readDiff reads a PR's diff with the PR's own commits", () => {
+  it("hands the diff reader the runner, the repository and both commits, so a diff gh refuses as too large is read from local git", async () => {
+    vi.mocked(readPrDiff).mockResolvedValue("DIFF");
+
+    expect(await readDiff(context(), ROOT, REPO, 42, VIEW)).toBe("DIFF");
+    expect(readPrDiff).toHaveBeenCalledExactlyOnceWith(runner, {
+      root: ROOT,
+      repo: REPO,
+      pr: 42,
+      fix: FIX,
+      commits: { base: "base0000", head: "head1111" },
+    });
+  });
+});

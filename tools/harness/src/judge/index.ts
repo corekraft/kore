@@ -21,7 +21,7 @@ export { cliBuilt, KORE_CLI } from "./hostname-claims-validate.js";
 export type { ChangedFile } from "./diff.js";
 export type { AuditFinding } from "./file-length.js";
 export { renderPrBody, type PrBody, type PrBodyInput } from "./pr-body.js";
-export { precheck, readPr, summary, type Report } from "./precheck.js";
+export { precheck, summary, type Report } from "./precheck.js";
 export {
   authorCheck,
   type AuthorCategory,
@@ -43,3 +43,5 @@ export { BranchReview, type BranchReviewPorts } from "./review-branch.js";
 export { hasSentBack, sendBackBody } from "./send-back.js";
 export { reviewersFor, type ReviewerSources } from "./reviewers.js";
 export { diffStat, selectDiff, type FileStat } from "./diff-select.js";
+export { readPr } from "./pr-read.js";
+export { readPrDiff, type PrCommits, type PrDiffInput } from "./pr-diff.js";

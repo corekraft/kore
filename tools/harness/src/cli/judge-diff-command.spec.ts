@@ -1,12 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { diffStat, selectDiff } from "../judge/index.js";
+import {
+  JudgeError,
+  diffStat,
+  readPrDiff,
+  selectDiff,
+} from "../judge/index.js";
 import { failed, prNumber, repoOf } from "./judge-shared.js";
 import { diffCommands } from "./judge-diff-command.js";
-import { contextOf, OK, REPO, ROOT } from "./judge-command-support.js";
+import { contextOf, REPO, ROOT } from "./judge-command-support.js";
 
 vi.mock("../judge/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../judge/index.js")>()),
   diffStat: vi.fn(),
+  readPrDiff: vi.fn(),
   selectDiff: vi.fn(),
 }));
 vi.mock("./judge-shared.js", async (importOriginal) => ({
@@ -28,10 +34,10 @@ const messageContaining = (text: string): Error =>
     message: expect.stringContaining(text),
   }) as Error;
 
-/** A context whose gh answers `gh pr diff` with the raw diff. */
+/** A context whose PR diff reader answers with the raw diff. */
 function setup(options: Record<string, string | boolean> = {}, json = false) {
   const made = contextOf("42", options, json);
-  made.run.mockResolvedValue({ ...OK, stdout: RAW });
+  vi.mocked(readPrDiff).mockResolvedValue(RAW);
   return made;
 }
 
@@ -44,13 +50,17 @@ beforeEach(() => {
 });
 
 describe("harness judge diff", () => {
-  it("reads the PR diff through gh only, and prints the selected files' diff", async () => {
+  it("reads the PR diff through the shared reader, which falls back to local git for a too-large diff, and prints the selected files' diff", async () => {
     const { context, run, stdout } = setup({ path: "src/**" });
 
     expect(await diffCommands.diff?.run(context)).toBe(0);
-    expect(run.mock.calls).toEqual([
-      ["gh", ["pr", "diff", "42", "--repo", REPO], { cwd: ROOT }],
-    ]);
+    expect(readPrDiff).toHaveBeenCalledExactlyOnceWith(context.deps.runner, {
+      root: ROOT,
+      repo: REPO,
+      pr: 42,
+      fix: "Check `gh auth status` and the PR number, then rerun `harness judge diff 42`.",
+    });
+    expect(run).not.toHaveBeenCalled();
     expect(selectDiff).toHaveBeenCalledWith(RAW, ["src/**"]);
     expect(stdout).toHaveBeenCalledWith("SELECTED");
   });
@@ -101,9 +111,9 @@ describe("harness judge diff", () => {
     expect(stderr).not.toHaveBeenCalled();
   });
 
-  it("fails naming the step when gh cannot read the diff", async () => {
-    const { context, run, stdout } = setup();
-    run.mockResolvedValue({ code: 1, stdout: "", stderr: "not found\n" });
+  it("fails naming the step when the diff cannot be read", async () => {
+    const { context, stdout } = setup();
+    vi.mocked(readPrDiff).mockRejectedValue(new JudgeError("not found"));
 
     expect(await diffCommands.diff?.run(context)).toBe(1);
     expect(stdout).not.toHaveBeenCalled();

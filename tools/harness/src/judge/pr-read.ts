@@ -1,0 +1,74 @@
+import type { CommandContext } from "../runtime/index.js";
+import { parsePrView, type PrView } from "./checks.js";
+import { JudgeError } from "./errors.js";
+import { readPrDiff } from "./pr-diff.js";
+
+const FIX =
+  "Check `gh auth status` and the PR number, then rerun `harness judge precheck <pr>`.";
+
+export async function run(
+  { deps }: CommandContext,
+  root: string,
+  args: readonly string[],
+  pr: number,
+): Promise<string> {
+  const done = await deps.runner.run("gh", args, { cwd: root });
+  if (done.code !== 0) {
+    throw new JudgeError(
+      `gh ${args.slice(0, 2).join(" ")} failed for PR #${pr}: ${done.stderr.trim()}. ${FIX}`,
+    );
+  }
+  return done.stdout;
+}
+
+export async function gh(
+  context: CommandContext,
+  root: string,
+  repo: string,
+  args: readonly string[],
+  pr: number,
+): Promise<string> {
+  return run(context, root, [...args, "--repo", repo], pr);
+}
+
+export async function readPr(
+  context: CommandContext,
+  root: string,
+  repo: string,
+  pr: number,
+): Promise<PrView> {
+  const out = await gh(
+    context,
+    root,
+    repo,
+    [
+      "pr",
+      "view",
+      String(pr),
+      "--json",
+      "baseRefOid,body,comments,commits,headRefOid,statusCheckRollup",
+    ],
+    pr,
+  );
+  const view = parsePrView(out);
+  if (view === undefined) {
+    throw new JudgeError(`gh returned unreadable output for PR #${pr}. ${FIX}`);
+  }
+  return view;
+}
+
+export function readDiff(
+  context: CommandContext,
+  root: string,
+  repo: string,
+  pr: number,
+  view: PrView,
+): Promise<string> {
+  return readPrDiff(context.deps.runner, {
+    root,
+    repo,
+    pr,
+    fix: FIX,
+    commits: { base: view.baseSha, head: view.headSha },
+  });
+}
