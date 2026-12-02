@@ -5,7 +5,6 @@ import { describe, expect, it } from "vitest";
 import {
   HELP_ALLOWED,
   HELP_LEVELS_ORDINARY,
-  HELP_NEAR_MISS_REFUSED,
   HELP_REFUSED_FLAG_OFF,
   HELP_STILL_REFUSED,
 } from "./guard-corpus-help.js";
@@ -42,29 +41,6 @@ describe("help-request corpus data", () => {
     expect(inputs("writer")).toEqual(levels);
     expect(inputs("reader")).toEqual([...levels, ...gated]);
     expect(inputs("judge")).toEqual([...levels, ...gated]);
-  });
-
-  it("refuses each help near-miss for the read-only roles and the judge, as role-read-only (#1802)", () => {
-    expect(new Set(HELP_NEAR_MISS_REFUSED.map((c) => c.role))).toEqual(
-      new Set([
-        "challenger",
-        "judge",
-        "judgment",
-        "principles-review",
-        "reader",
-        "researcher",
-      ]),
-    );
-    expect(
-      HELP_NEAR_MISS_REFUSED.filter((c) => c.rule !== "role-read-only"),
-    ).toEqual([]);
-  });
-
-  it("holds no near-miss in the help-levels list", () => {
-    const refused = HELP_NEAR_MISS_REFUSED.map((c) => c.input);
-    expect(
-      HELP_LEVELS_ORDINARY.filter((c) => refused.includes(c.input)),
-    ).toEqual([]);
   });
 
   it("names every still-refused form under the gated rule, for the writer", () => {

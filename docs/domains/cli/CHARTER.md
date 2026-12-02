@@ -76,7 +76,7 @@ Each offer below that an accepted ADR decides is a capability in
   JSON-compatible YAML with Node's own JSON parser, and it composes k3d, Helm,
   kubectl, OpenTofu and the controllers without taking over what any of them
   reconciles
-  ([ADR 0001](../../decisions/0001-kore-typescript-cli.md#decision),
+  ([ADR 0001](decisions/0001-kore-typescript-cli.md#decision),
   [ADR 0002](../../decisions/0002-tool-responsibility-boundaries.md#decision)).
 - **The portability check** (`portability-check`). `kore validate` renders each
   application chart with an environment's values and flags a provider name (k3d,
@@ -84,18 +84,18 @@ Each offer below that an accepted ADR decides is a capability in
   specifics stay in the environment overlay
   ([ADR 0012](../../decisions/0012-environment-overlays-hold-provider-specifics.md#decision),
   refined by
-  [ADR 0021](../../decisions/0021-render-redaction-and-portability-rendering.md#decision);
+  [ADR 0021](../catalog-engine/decisions/0021-render-redaction-and-portability-rendering.md#decision);
   built by #313).
 - **The rollout-feasibility check** (`rollout-feasibility-check`). An opt-in
   spec renders every chart component with the environment's values and flags a
   workload whose peak pod count cannot fit the overlay's declared node count
   while its pods need their own node, and a disruption budget that covers every
   replica
-  ([ADR 0036](../../decisions/0036-rollout-feasibility-and-container-smoke.md#decision)).
+  ([ADR 0036](decisions/0036-rollout-feasibility-and-container-smoke.md#decision)).
 - **The container smoke check** (`container-smoke-check`). An opt-in spec runs
   each container of a kore-owned local chart under docker by digest, read-only,
   and requires it to stay up with no bind error or fatal log line
-  ([ADR 0036](../../decisions/0036-rollout-feasibility-and-container-smoke.md#decision)).
+  ([ADR 0036](decisions/0036-rollout-feasibility-and-container-smoke.md#decision)).
 
 Built, and grounded in AGENTS.md rules and plans rather than an accepted ADR,
 so not yet a capability (ADR 0193, Refinements of 2026-11-29): #2522 asks for
@@ -133,10 +133,10 @@ the decision that records them. Each is listed in
 - **A runtime dependency.** The CLI does not take one today: a parser, a
   framework or a client library would be an architectural decision, recorded as
   an ADR ([AGENTS.md](../../../AGENTS.md#code), Minimal dependencies;
-  [ADR 0001](../../decisions/0001-kore-typescript-cli.md#consequences)).
+  [ADR 0001](decisions/0001-kore-typescript-cli.md#consequences)).
 - **YAML outside the JSON-compatible subset.** Not offered today; it needs a
   parser dependency and a change to the schema contract
-  ([ADR 0001](../../decisions/0001-kore-typescript-cli.md#consequences);
+  ([ADR 0001](decisions/0001-kore-typescript-cli.md#consequences);
   [AGENTS.md](../../../AGENTS.md#safety), Validate before touching a cluster).
 - **Its own reconciliation.** The CLI does not reconcile what Helm, OpenTofu,
   k3d or a controller owns; it calls them and waits on their readiness
@@ -168,22 +168,22 @@ the decision that records them. Each is listed in
   rule it is; this domain owns only running the checks before a mutation.
 - **Catalog engine** owns what `platform up` and `status` converge and report,
   rendering and its redaction
-  ([ADR 0021](../../decisions/0021-render-redaction-and-portability-rendering.md#decision)),
+  ([ADR 0021](../catalog-engine/decisions/0021-render-redaction-and-portability-rendering.md#decision)),
   and waiting for the API server
-  ([ADR 0065](../../decisions/0065-restart-readiness-and-transient-kubectl-retry.md#decision)).
+  ([ADR 0065](../catalog-engine/decisions/0065-restart-readiness-and-transient-kubectl-retry.md#decision)).
   The bounded retry of transient kubectl mutations that ADR 0065 decides runs in
   this domain's runner (`runtime/retry*`); the decision stays the engine's and
   this charter links it.
 - **Local environment** owns `kore local` and the host locks and lease
   (`runtime/host-*`); a cluster shared by worktrees shares this domain's
   environment lock
-  ([ADR 0094](../../decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md#decision)).
+  ([ADR 0094](../local-environment/decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md#decision)).
   It also owns the rules behind doctor's k3d tool and k3d-cluster checks; this
   domain only reports them read-only, each with its fix. It is the one product
   that names `cli` in Who asks whom.
 - **Host and node** owns each overlay's declared `nodeCount`, the one node's
   capacity budget
-  ([ADR 0152](../../decisions/0152-one-node-capacity-is-a-declared-budget-that-quotas-enforce-and-memory-favours-the-cluster.md#decision));
+  ([ADR 0152](../host-node/decisions/0152-one-node-capacity-is-a-declared-budget-that-quotas-enforce-and-memory-favours-the-cluster.md#decision));
   the rollout-feasibility check reads that count and never sets it.
 - **The golden-path workload's** flag-on feasibility check
   (`goldenPathFeasibility`, platform-wide
@@ -207,16 +207,16 @@ the decision that records them. Each is listed in
 
 - **Coordinate, never reimplement.** The CLI composes upstream tools and never
   takes over their reconciliation
-  ([ADR 0001](../../decisions/0001-kore-typescript-cli.md#decision),
+  ([ADR 0001](decisions/0001-kore-typescript-cli.md#decision),
   [ADR 0002](../../decisions/0002-tool-responsibility-boundaries.md#decision);
   [AGENTS.md](../../../AGENTS.md#platform), Desired state lives in the
   repository).
 - **The Node standard library only.** No runtime dependency
   ([AGENTS.md](../../../AGENTS.md#code), Minimal dependencies;
-  [ADR 0001](../../decisions/0001-kore-typescript-cli.md#decision)).
+  [ADR 0001](decisions/0001-kore-typescript-cli.md#decision)).
 - **Config parses as JSON.** Catalogs, overlays and records are JSON-compatible
   YAML, read with the built-in parser
-  ([ADR 0001](../../decisions/0001-kore-typescript-cli.md#decision);
+  ([ADR 0001](decisions/0001-kore-typescript-cli.md#decision);
   [AGENTS.md](../../../AGENTS.md#safety), Validate before touching a cluster).
 - **Validate before touching a cluster.** Every command validates the
   repository's configuration before it runs, so a failure is deterministic and
@@ -258,7 +258,7 @@ the decision that records them. Each is listed in
   ([AGENTS.md](../../../AGENTS.md#code), Structured output).
 - **Opt-in checks stay opt-in.** The rollout-feasibility and container smoke
   specs need helm, yq or docker and run only when asked, never in ordinary test
-  runs ([ADR 0036](../../decisions/0036-rollout-feasibility-and-container-smoke.md#decision)).
+  runs ([ADR 0036](decisions/0036-rollout-feasibility-and-container-smoke.md#decision)).
 
 ## Owned code
 
@@ -289,7 +289,7 @@ start from the context map's Code line for `cli`.
   straddles, an audit warning: the context map names both as code domains that
   serve many domains.
 - `tools/kore/src/platform/rollout-feasibility*` and `container-smoke*`: the
-  two checks [ADR 0036](../../decisions/0036-rollout-feasibility-and-container-smoke.md)
+  two checks [ADR 0036](decisions/0036-rollout-feasibility-and-container-smoke.md)
   decides, whose home is this domain. Their opt-in specs,
   `integration/platform/rollout-upstream.spec.ts` and
   `container-smoke.docker.spec.ts`, come with them.
@@ -320,12 +320,12 @@ accepted ADR covers yet.
 
 This domain's ADRs, from
 [`docs/decisions/classification.yaml`](../../decisions/classification.yaml):
-[ADR 0001](../../decisions/0001-kore-typescript-cli.md) and
-[ADR 0036](../../decisions/0036-rollout-feasibility-and-container-smoke.md),
+[ADR 0001](decisions/0001-kore-typescript-cli.md) and
+[ADR 0036](decisions/0036-rollout-feasibility-and-container-smoke.md),
 both `accepted`. They move into `decisions/` here with #2426. It also leans on
 [ADR 0002](../../decisions/0002-tool-responsibility-boundaries.md) and
 [ADR 0012](../../decisions/0012-environment-overlays-hold-provider-specifics.md)
 (platform-wide), and on
-[ADR 0021](../../decisions/0021-render-redaction-and-portability-rendering.md)
-and [ADR 0065](../../decisions/0065-restart-readiness-and-transient-kubectl-retry.md)
+[ADR 0021](../catalog-engine/decisions/0021-render-redaction-and-portability-rendering.md)
+and [ADR 0065](../catalog-engine/decisions/0065-restart-readiness-and-transient-kubectl-retry.md)
 (the catalog engine's).

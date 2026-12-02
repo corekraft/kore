@@ -42,6 +42,8 @@ export {
 } from "./owner-decision-wait.js";
 export type { LeadTime } from "./idea-metrics.js";
 export type { ReviewMisses } from "./review-misses.js";
+export type { ReviewHandoff } from "./review-handoff.js";
+export type { ReReviewRate, ReReviewRates } from "./re-review-rates.js";
 export type { SetupLabel, Stretch } from "./main-session-setups.js";
 export type { SplitFigures, SplitSpan } from "./date-split.js";
 export type { CategoryCounts } from "./send-back-categories.js";
@@ -111,8 +113,10 @@ export {
 export {
   STARTING_POSITION,
   ladderClimbs,
+  ladderFalls,
   type FactsObservation,
   type LadderClimbs,
+  type LadderFall,
   type LadderWeek,
   type RungCount,
   type RungHistory,
@@ -129,3 +133,23 @@ export {
   type Reopen,
   type Revert,
 } from "./ladder-report.js";
+export {
+  revertedChanges,
+  type MainCommit,
+  type MergedPull,
+  type RevertedChange,
+} from "./reverted-changes.js";
+export {
+  defaultShare,
+  type ClosedDecision,
+  type DefaultEvent,
+  type DefaultShare,
+  type DefaultShareInput,
+  type DefaultWeek,
+} from "./default-share.js";
+export {
+  twoWayDoorShare,
+  type MergedChange,
+  type TwoWayDoorShare,
+  type TwoWayWeek,
+} from "./two-way-door-share.js";

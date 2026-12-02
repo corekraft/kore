@@ -18,6 +18,8 @@ const pr = (number: number, overrides: Partial<QueuedPr> = {}): QueuedPr => ({
   behindMain: false,
   evidenceHead: HEAD,
   issue: number + 100,
+  readyExceptCoverage: false,
+  fullRunInFlight: false,
   ...overrides,
 });
 

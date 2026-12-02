@@ -18,9 +18,13 @@ export interface Attribution {
   noRoleShare: number | null;
 }
 
-/** What the measure asks of an event: the stage it claims, and whether its session has a role. */
+/**
+ * What the measure asks of an event: the time its idea's pull request merged, read
+ * once per idea; the stage it claims, given that time; and whether its session has a role.
+ */
 export interface AttributionChecks {
-  hasStage: (event: LedgerEvent, own: LedgerEvent[]) => boolean;
+  mergedAt: (own: LedgerEvent[]) => number | undefined;
+  hasStage: (event: LedgerEvent, mergedAt: number | undefined) => boolean;
   hasRole: (event: LedgerEvent) => boolean;
 }
 
@@ -37,7 +41,7 @@ export function measureAttribution(
   orphans: LedgerEvent[],
   window: Span,
   landed: number | undefined,
-  { hasStage, hasRole }: AttributionChecks,
+  { mergedAt, hasStage, hasRole }: AttributionChecks,
 ): Attribution {
   if (landed === undefined) {
     return {
@@ -58,6 +62,8 @@ export function measureAttribution(
   let sessionEvents = 0;
   let noRole = 0;
   for (const own of groups) {
+    // Read once per idea: a merge time that scanned the idea's events per event is quadratic (#2695).
+    const merged = mergedAt(own);
     for (const event of own.filter(counted)) {
       sessionEvents += 1;
       if (!hasRole(event)) {
@@ -65,7 +71,7 @@ export function measureAttribution(
         continue;
       }
       withIdea += 1;
-      withIdeaAndStage += hasStage(event, own) ? 1 : 0;
+      withIdeaAndStage += hasStage(event, merged) ? 1 : 0;
     }
   }
   let roleOrphans = 0;

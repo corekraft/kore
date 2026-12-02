@@ -1,8 +1,9 @@
 // The products domain's commands (plan 18 Step 4, ADR 0193). `products apply` gives each
 // open issue in the product table one product-<slug> label (#2283); `products check`
-// audits that every open issue carries exactly one (#2284). The table, the planner, the
-// audit and the gh calls live in the products domain; these files read the flags, print
-// the result and map a refusal to exit 1.
+// audits that every open issue carries exactly one (#2284); `products pr-paths` audits
+// that a pull request's changed paths stay inside its product (#2286). The table, the
+// planner, the audits and the gh calls live in the products domain; these files read the
+// flags, print the result and map a refusal to exit 1.
 
 import { join } from "node:path";
 import {
@@ -15,6 +16,7 @@ import {
 } from "../products/index.js";
 import type { Command, CommandContext } from "../runtime/index.js";
 import { checkCommand } from "./products-check-command.js";
+import { prPathsCommand } from "./products-pr-paths-command.js";
 import { applyHelp } from "./products-help.js";
 import { guardRefusals, repoOf } from "./products-support.js";
 
@@ -101,7 +103,7 @@ async function runApply(context: CommandContext): Promise<number> {
   return 0;
 }
 
-/** The products domain's commands: `products apply` (labels) and `products check` (the audit). */
+/** The products domain's commands: `products apply` (labels), `products check` (the label audit) and `products pr-paths` (the pull-request audit). */
 export const productCommands = {
   apply: {
     summary:
@@ -111,4 +113,5 @@ export const productCommands = {
     run: (context: CommandContext) => guardRefusals(context, runApply),
   },
   check: checkCommand,
+  "pr-paths": prPathsCommand,
 } satisfies Record<string, Command>;

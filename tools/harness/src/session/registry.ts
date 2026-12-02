@@ -43,6 +43,11 @@ export interface SessionRecord {
   starting?: boolean;
   /** The sequence number of the last report wait consumed. */
   reportSeq?: number;
+  /**
+   * The seq of the report already in the checkout under this session's name when it was spawned. A wait
+   * settles only on a report above it, so a leftover report of an earlier session of the same name never settles this one.
+   */
+  reportBaseline?: number;
   model: string;
   role: string;
   effort: string;
@@ -68,6 +73,18 @@ export interface SessionRecords {
 
 const STATE_DIR = ".kore/state/sessions";
 
+/**
+ * The remedy for an open record. A record with a real hc terminal names that terminal's kill and remove only for the
+ * session whose terminal spawned it, since the next spawn frees the name once hc no longer finds it; any other caller
+ * picks another name, because closing a terminal it did not spawn is not its to do. A record with no terminal has
+ * nothing to end, so it stays open (#2797).
+ */
+function remedy(name: string, terminal: string | undefined): string {
+  return terminal === undefined
+    ? "it has no terminal to end, so its record stays open; pick another name."
+    : `if your terminal spawned it, run \`session wait ${name}\`, then \`hc kill ${terminal}\` then \`hc rm ${terminal}\`, and the next spawn frees the name; otherwise pick another name.`;
+}
+
 /** The optional fields a record may carry, when present, have the type the harness writes. */
 function optionalFieldsTyped(record: Record<string, unknown>): boolean {
   return (
@@ -77,6 +94,8 @@ function optionalFieldsTyped(record: Record<string, unknown>): boolean {
     (record.terminal === undefined || typeof record.terminal === "string") &&
     (record.idea === undefined || typeof record.idea === "string") &&
     (record.reportSeq === undefined || typeof record.reportSeq === "number") &&
+    (record.reportBaseline === undefined ||
+      typeof record.reportBaseline === "number") &&
     (record.starting === undefined || typeof record.starting === "boolean") &&
     (record.closeEventAt === undefined ||
       typeof record.closeEventAt === "string")
@@ -230,17 +249,12 @@ export class SessionRegistry {
     );
   }
 
-  /** Removes the record file of `name`; nothing else is touched. Used by `session close --force-record` only. */
-  async remove(name: string): Promise<void> {
-    await this.fs.remove(this.file(name));
-  }
-
   /** Why `name` cannot be spawned again: its record exists and is not closed. Undefined when free. */
   async unavailable(name: string): Promise<string | undefined> {
     const existing = await this.read(name);
     return existing === undefined || existing.closedAt !== undefined
       ? undefined
-      : `A session record for ${name} (terminal ${existing.terminal ?? "none"}) already exists and is not closed; run \`session wait ${name}\` then \`session close ${name}\`, or pick another name.`;
+      : `A session record for ${name} (terminal ${existing.terminal ?? "none"}) already exists and is not closed; ${remedy(name, existing.terminal)}`;
   }
 
   /** Records a new session; refuses to replace one that is not closed, even under a race. */

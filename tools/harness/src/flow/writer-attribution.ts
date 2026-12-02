@@ -15,15 +15,17 @@
 import type { LedgerEvent } from "../ledger/index.js";
 import { time } from "./github-waits.js";
 import { inWindow, type Span } from "./scope.js";
-import { tokenStageResolver, type Stage } from "./stage-of.js";
+import { tokenStageResolver } from "./stage-of.js";
 import { median } from "./wip.js";
 import {
   NO_COUNTS,
   priceCounts,
-  spendBefore,
+  readingsOf,
+  spendFromReadings,
   subCounts,
   type Counts,
   type PriceTable,
+  type Reading,
   type SessionSpend,
 } from "./writer-dollars.js";
 import {
@@ -151,29 +153,30 @@ function mergesBefore(
   return { count, last };
 }
 
-/** The spend up to a time, read once per time (the readings at or before `at`). */
-function spendReader(
-  events: LedgerEvent[],
-  stageOf: (e: LedgerEvent) => Stage,
-) {
-  const snapshots = new Map<number, Map<string, SessionSpend>>();
-  return (at: number) => {
-    const seen = snapshots.get(at);
-    if (seen !== undefined) {
-      return seen;
+/**
+ * The spend of one session up to a time, answered from that session's readings alone (#2765): the
+ * readings are grouped by session once, so a query never rescans the whole ledger.
+ */
+function sessionSpendReader(readings: readonly Reading[]) {
+  const bySession = new Map<string, Reading[]>();
+  for (const reading of readings) {
+    const own = bySession.get(reading.key);
+    if (own === undefined) {
+      bySession.set(reading.key, [reading]);
+    } else {
+      own.push(reading);
     }
-    const read = spendBefore(events, at + 1, stageOf);
-    snapshots.set(at, read);
-    return read;
-  };
+  }
+  return (session: string, at: number): SessionSpend | undefined =>
+    spendFromReadings(bySession.get(session) ?? [], at + 1).get(session);
 }
 
-/** What each merged change is read against: the links, the launches, the price table and the spend at a time. */
+/** What each merged change is read against: the links, the launches, the price table and a session's spend at a time. */
 interface ChangeContext {
   linked: Map<number, string>;
   launches: PricedLaunch[];
   prices: PriceTable;
-  spendAt: (at: number) => Map<string, SessionSpend>;
+  spendAt: (session: string, at: number) => SessionSpend | undefined;
   count: Map<string, number>;
   last: Map<string, number>;
 }
@@ -197,18 +200,22 @@ function changesIn(
         writer = 0;
         for (const session of group) {
           const life = dollarsOf(
-            spendAt(last.get(session) ?? m.at).get(session),
+            spendAt(session, last.get(session) ?? m.at),
             prices,
           );
           writer += life.dollars / (count.get(session) ?? 1);
-          unpriced.push(...life.unpriced);
+          for (const model of life.unpriced) {
+            unpriced.push(model);
+          }
         }
       }
       const reviewer = dollarsOf(
-        spendAt(m.at).get(`pr${m.number}-reviewer`),
+        spendAt(`pr${m.number}-reviewer`, m.at),
         prices,
       );
-      unpriced.push(...reviewer.unpriced);
+      for (const model of reviewer.unpriced) {
+        unpriced.push(model);
+      }
       return {
         number: m.number,
         tier: agent === undefined ? undefined : tierOfLinked(launches, agent),
@@ -238,7 +245,9 @@ function judgeIn(
     );
     const judged = priceModels(grown, prices);
     judge += judged.dollars;
-    judgeUnpriced.push(...judged.unpriced);
+    for (const model of judged.unpriced) {
+      judgeUnpriced.push(model);
+    }
   }
   return { judge, judgeUnpriced: unique(judgeUnpriced) };
 }
@@ -260,9 +269,11 @@ export function writerDollarsIn(
       ? [{ number: e.number, at: time(e) }]
       : [],
   );
-  const spendAt = spendReader(events, stageOf);
-  const start = spendBefore(events, span[0], stageOf);
-  const end = spendBefore(events, span[1], stageOf);
+  // The token.split readings are read once here, however many merged changes the span holds (#2765).
+  const readings = readingsOf(events, stageOf);
+  const spendAt = sessionSpendReader(readings);
+  const start = spendFromReadings(readings, span[0]);
+  const end = spendFromReadings(readings, span[1]);
   const { count, last } = mergesBefore(merges, span, linked, launches);
 
   const writers = new Set(

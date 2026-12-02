@@ -2,32 +2,34 @@
 // corpus (guard-corpus.ts) keeps its own role lists on purpose and is checked AGAINST this registry
 // by roleCoverage in guard-corpus.spec.ts: that check fails in CI when a registry role has no corpus
 // case or a corpus case names a role the registry lacks.
+//
+// The factory's roles (idea 0090) each sit in a group here; their definitions live in .claude/agents.
+// Since #2806 (G2) the guard bounds a read-only role only by checkProtected: its definition disallows
+// the file tools (#2847), and its shell and REPL are no longer checked. The groups below still name the roles,
+// for that protected check.
 
-// The researcher and the challenger (#2368) write a decision brief and test one. Each posts through
-// `harness decision post` (#2251, #2252), the one posting command the guard allows them (guard-role.ts).
-/** Roles that read and report and never write a file. */
+/** Roles that read and report and never write a file, by their definitions: the delivery loop's, then the factory's. */
 export const READ_ONLY_ROLES = [
   "reader",
   "principles-review",
   "judgment",
   "researcher",
   "challenger",
+  "advisor",
+  "answerer",
+  "orchestrator",
+  "griller",
+  "ticket-review",
+  "evidence-freshness",
+  "release-gate",
+  "goal-check",
 ];
 
-/** Roles the harness spawns in a pane for one notice, with no allowlist of its own. */
-export const SPAWNED_ROLES = [
-  "reader",
-  "principles-review",
-  "judgment",
-  "researcher",
-  "challenger",
-];
-
-/** Delivery roles that read and report: they may run the harness and gh/git queries but change no file. */
+/** Delivery roles that report: the judge. Its shell takes the writer's checks (#2859); the flag marks only its session report, read outside the quoted body. */
 export const REPORTING_ROLES = ["judge"];
 
 /** Every guard role, once, in the order the guard reads them. */
 export const GUARD_ROLES = [...READ_ONLY_ROLES, ...REPORTING_ROLES, "writer"];
 
-/** Delivery roles: the reporting roles and the writer, which alone may change files in its worktree. */
+/** Delivery roles: the reporting roles and the writer. Both are bounded to their own worktree for every file change. */
 export const DELIVERY_ROLES = new Set<string>([...REPORTING_ROLES, "writer"]);

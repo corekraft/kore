@@ -16,9 +16,12 @@ import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const workflows = join(root, ".github", "workflows");
+const actionTags = JSON.parse(
+  readFileSync(join(root, "infra", "catalog", "versions.yaml"), "utf8"),
+).actions;
 const check = () => readFileSync(join(workflows, "check.yml"), "utf8");
 
-test("every third-party action is pinned by full commit SHA with a release tag comment", () => {
+test("every third-party action is pinned by full commit SHA, with its release tag in versions.yaml and no comment on the line", () => {
   const files = readdirSync(workflows).filter((f) => /\.ya?ml$/.test(f));
   assert.ok(files.length > 0);
   for (const file of files) {
@@ -26,11 +29,9 @@ test("every third-party action is pinned by full commit SHA with a release tag c
       .split("\n")
       .filter((line) => /^\s*-?\s*uses:/.test(line));
     for (const line of uses) {
-      assert.match(
-        line,
-        /uses: [^@\s]+@[0-9a-f]{40} # v\d+\.\d+\.\d+\s*$/,
-        `${file}: ${line.trim()}`,
-      );
+      const match = line.match(/uses: ([^@\s]+)@[0-9a-f]{40}\s*$/);
+      assert.ok(match, `${file}: ${line.trim()}`);
+      assert.match(actionTags[match[1]] ?? "", /^v\d+\.\d+\.\d+$/, match[1]);
     }
   }
 });
@@ -43,26 +44,29 @@ test("the workflow runs on pull requests and pushes to main only", () => {
   );
 });
 
-test("the workflow is read-only and uses no secrets", () => {
-  const text = check();
-  assert.match(text, /^permissions:\n {2}contents: read\n/m);
-  assert.doesNotMatch(text, /secrets\./);
+test("the workflows are read-only and use no secrets", () => {
+  for (const text of [check(), full()]) {
+    assert.match(text, /^permissions:\n {2}contents: read\n/m);
+    assert.doesNotMatch(text, /secrets\./);
+  }
 });
 
-test("the workflow runs every check the commit and stop hooks run, in order", () => {
-  // One-line steps only: the `check` aggregator's `run: |` script is not a check.
-  const runs = [...check().matchAll(/^\s+run: ([^|].*)$/gm)].map((m) => m[1]);
-  const setup = [
-    "npm ci --prefix tools/kore",
-    "npm ci --prefix tools/harness",
-    "mise run harness-build",
-  ];
+const full = () => readFileSync(join(workflows, "full.yml"), "utf8");
+const installSteps = [
+  "npm ci --prefix tools/kore",
+  "npm ci --prefix tools/harness",
+  "mise run harness-build",
+];
+
+test("full.yml runs every full-suite check the commit and stop hooks run, in order", () => {
+  // One-line steps only: the `full` gate's `run: |` script is not a check.
+  const runs = [...full().matchAll(/^\s+run: ([^|].*)$/gm)].map((m) => m[1]);
   assert.deepEqual(runs, [
-    ...setup,
+    ...installSteps,
     "mise run test-kore",
-    ...setup,
+    ...installSteps,
     "mise run harness-test",
-    ...setup,
+    ...installSteps,
     "npm --prefix tools/kore run check",
     "mise run test-hooks",
     "mise run harness-check",
@@ -72,41 +76,72 @@ test("the workflow runs every check the commit and stop hooks run, in order", ()
     "mise run validate",
     "mise run validate-tofu",
     "mise run kb-check -- --strict",
+  ]);
+});
+
+test("check.yml runs the fast set and the scans only", () => {
+  const text = check();
+  assert.match(
+    text,
+    /^ {10}printf '%s\\n' "\$files" \| xargs -d '\\n' mise run test-related$/m,
+  );
+  const runs = [...text.matchAll(/^\s+run: ([^|].*)$/gm)].map((m) => m[1]);
+  assert.deepEqual(runs, [
+    ...installSteps,
+    "mise run lint:comments",
     "mise run scan",
   ]);
+});
+
+test("full.yml is dispatch-only, so a pull request or a push never runs the full suites", () => {
+  assert.match(full(), /^on:\n {2}workflow_dispatch:\n/m);
+  assert.doesNotMatch(full(), /^ {2}(?:push|pull_request|schedule):/m);
+});
+
+test("check needs fast and scan, and check.yml has no dispatch trigger, so a dispatch never posts a check", () => {
+  assert.match(check(), /^ {4}needs: \[fast, scan\]$/m);
+  assert.doesNotMatch(check(), /workflow_dispatch/);
 });
 
 test("mise installs only the tools the checks need", () => {
   const text = check();
   assert.match(
     text,
-    /install_args: node npm opa gator helm promtool opentofu$/m,
+    /install_args: node npm opa gator helm promtool opentofu ast-grep$/m,
   );
   assert.match(
     text,
-    /install_args: trufflehog osv-scanner semgrep actionlint zizmor hadolint$/m,
+    /install_args: trufflehog osv-scanner semgrep actionlint zizmor hadolint ast-grep$/m,
   );
 });
 
-test("the workflow never calls a model", () => {
-  assert.doesNotMatch(check(), /\bclaude\b|eval-harness|ANTHROPIC/i);
+test("the workflows never call a model", () => {
+  for (const text of [check(), full()]) {
+    assert.doesNotMatch(text, /\bclaude\b|eval-harness|ANTHROPIC/i);
+  }
 });
 
 test("mise tasks cannot install tools beyond the ones each job installed", () => {
-  const jobs = check()
-    .split(/^ {2}(?=[\w-]+:\n)/m)
-    .filter((job) => job.includes("jdx/mise-action@"));
-  assert.equal(jobs.length, 4);
-  for (const job of jobs) {
-    assert.match(
-      job,
-      /^ {4}env:\n(?: {6}.+\n)*? {6}MISE_TASK_RUN_AUTO_INSTALL: "false"\n/m,
-    );
+  for (const [text, count] of [
+    [check(), 2],
+    [full(), 3],
+  ]) {
+    const jobs = text
+      .split(/^ {2}(?=[\w-]+:\n)/m)
+      .filter((job) => job.includes("jdx/mise-action@"));
+    assert.equal(jobs.length, count);
+    for (const job of jobs) {
+      assert.match(
+        job,
+        /^ {4}env:\n(?: {6}.+\n)*? {6}MISE_TASK_RUN_AUTO_INSTALL: "false"\n/m,
+      );
+    }
   }
 });
 
 test("checkout fetches full history, so kb-check's stale-document dates are real", () => {
   assert.match(check(), /^\s+fetch-depth: 0\s*$/m);
+  assert.match(full(), /^\s+fetch-depth: 0\s*$/m);
 });
 
 const release = () => readFileSync(join(workflows, "release.yaml"), "utf8");
@@ -137,10 +172,7 @@ test("the release workflow runs on main pushes, version tags, and dispatch only"
 
 test("release-please is pinned, reads its config files, and tags vX.Y.Z", () => {
   const job = jobText("release-please");
-  assert.match(
-    job,
-    /uses: googleapis\/release-please-action@[0-9a-f]{40} # v\d+\.\d+\.\d+/,
-  );
+  assert.match(job, /uses: googleapis\/release-please-action@[0-9a-f]{40}$/m);
   assert.match(job, /config-file: release-please-config\.json/);
   assert.match(job, /manifest-file: \.release-please-manifest\.json/);
   assert.match(job, /if: github\.ref == 'refs\/heads\/main'/);
@@ -238,7 +270,7 @@ test("the release workflow names the registry once and emits an image lock", () 
   assert.match(text, /apps\/reference/);
   assert.match(text, /version: 1|"version":\s*1|version:1/);
   assert.match(text, /authorizedSigners/);
-  assert.match(text, /upload-artifact@[0-9a-f]{40} # v\d+\.\d+\.\d+/);
+  assert.match(text, /upload-artifact@[0-9a-f]{40}$/m);
   assert.doesNotMatch(text, /secrets\.(?!GITHUB_TOKEN)/);
 });
 
@@ -376,7 +408,7 @@ test("the mirror job emits a versioned platform image lock artifact beside the a
   ]) {
     assert.match(job, new RegExp(`\\b${field}\\b`), field);
   }
-  assert.match(job, /upload-artifact@[0-9a-f]{40} # v\d+\.\d+\.\d+/);
+  assert.match(job, /upload-artifact@[0-9a-f]{40}$/m);
   assert.match(job, /name: platform-images\.lock\.json/);
   assert.match(job, /if-no-files-found: error/);
   assert.doesNotMatch(job, /secrets\.(?!GITHUB_TOKEN)/);
@@ -404,7 +436,7 @@ test("the platform image lock is attached to the GitHub release by a job that ho
   assert.match(job, /^ {4}if: github\.ref_type == 'tag'$/m);
   assert.match(job, /^ {6}contents: write$/m);
   assert.doesNotMatch(job, /id-token|packages:|actions: write|pull-requests/);
-  assert.match(job, /download-artifact@[0-9a-f]{40} # v\d+\.\d+\.\d+/);
+  assert.match(job, /download-artifact@[0-9a-f]{40}$/m);
   assert.match(job, /name: platform-images\.lock\.json/);
   assert.match(job, /gh release upload "\$TAG" platform-images\.lock\.json/);
   // A rerun may repeat an identical upload, never replace a published lock.
@@ -449,7 +481,7 @@ test("the failure-issue job checks out only main, without credentials, and reads
   const job = nightlyFailureJob();
   const uses = job.match(/^ {6}- uses: .+$/gm) ?? [];
   assert.deepEqual(uses, [
-    "      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1",
+    "      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
   ]);
   assert.match(job, /^ {10}persist-credentials: false$/m);
   assert.doesNotMatch(job, /^ {10}ref:/m);
@@ -759,4 +791,30 @@ test("the failure-issue job runs for a scheduled or dispatched run on main, and 
   assert.equal(gateRuns("workflow_dispatch", "refs/heads/feature"), false);
   assert.equal(gateRuns("schedule", "refs/heads/feature"), false);
   assert.equal(gateRuns("push", "refs/heads/main"), false);
+});
+
+// #2282: kb-check reads the open issues and pull requests its capability status checks, with the workflow's own token, read-only.
+test("static-checks reads issues and pull requests, and only the knowledge-base step holds the workflow token", () => {
+  const job =
+    readFileSync(join(workflows, "full.yml"), "utf8")
+      .split("\n  static-checks:\n")[1]
+      ?.split("\n  full:\n")[0] ?? "";
+  assert.match(
+    job,
+    /\n    permissions:\n      contents: read\n      issues: read\n      pull-requests: read\n/,
+  );
+  const step =
+    job
+      .split("      - name: Knowledge base\n")[1]
+      ?.split("\n      - name:")[0] ?? "";
+  assert.match(
+    step,
+    /^        env:\n          GH_TOKEN: \$\{\{ github\.token \}\}\n/,
+  );
+  assert.equal(
+    job.match(/GH_TOKEN/g)?.length,
+    1,
+    "only the Knowledge base step takes GH_TOKEN",
+  );
+  assert.match(job, /persist-credentials: false/);
 });

@@ -97,7 +97,7 @@ describe("harness hook kb-check", () => {
     });
     await run(["hook", "kb-check"], h.deps);
     expect(
-      h.runner.calls.some((call) => call.args.includes("--format=%cs")),
+      h.runner.calls.some((call) => call.args.includes("--format=%x00%cs")),
     ).toBe(true);
   });
 
@@ -170,10 +170,19 @@ describe("harness hook kb-check core.bare", () => {
   });
 });
 
+/** The classification list for the two ADRs these trees hold: 0155 stays at the root, 0150 is identity's. */
+const CLASSIFIED = {
+  "docs/decisions/classification.yaml": JSON.stringify({
+    "0150": { home: "identity", why: "Sessions belong to identity." },
+    "0155": { home: "platform", why: "Stays at the root." },
+  }),
+};
+
 describe("harness hook kb-check, bare ADR markers", () => {
-  it("resolves a bare ADR number in either decision folder, and reports one that names no ADR", async () => {
+  it("resolves a bare ADR number at its classified home, and reports one that names no ADR", async () => {
     const tree = {
       ...CLEAN,
+      ...CLASSIFIED,
       "docs/index.md": [
         "# Index",
         "",
@@ -206,7 +215,7 @@ describe("harness hook kb-check, bare ADR markers", () => {
 });
 
 describe("harness hook kb-check, decided-by ADRs", () => {
-  it("resolves each decided-by ADR in either decision folder, and reports one that names no ADR at the capabilities line", async () => {
+  it("resolves each decided-by ADR at its classified home, and reports one that names no ADR at the capabilities line", async () => {
     const capabilities = [
       "---",
       "status: accepted",
@@ -222,6 +231,7 @@ describe("harness hook kb-check, decided-by ADRs", () => {
     ].join("\n");
     const tree = {
       ...CLEAN,
+      ...CLASSIFIED,
       "docs/decisions/0155-a.md": `${adrFrontmatter}# ADR 0155: A\n`,
       "docs/domains/identity/decisions/0150-b.md": `${adrFrontmatter}# ADR 0150: B\n`,
       "docs/domains/knowledge/CAPABILITIES.md": capabilities,

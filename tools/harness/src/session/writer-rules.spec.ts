@@ -34,7 +34,7 @@ const STANDING_RULES: Record<string, string> = {
   "report only once, at the finish":
     "Report only once, when you finish, with the report command your brief gives.",
   "run only the related tests locally":
-    "Locally run only the related tests and typecheck; the full suites run in CI `check` (AGENTS.md, Changes).",
+    "Locally run only the related tests and typecheck; the full suites run in `full.yml`, which `harness queue merge` dispatches once per landing (AGENTS.md, Changes).",
   "never merge, only the judge merges":
     "You never merge: only the judge merges, through its merge tool, after re-running the precheck.",
 };

@@ -1,6 +1,6 @@
 ---
 status: active
-summary: App release pipeline delivers each service from git by signed digest through the delivery ApplicationSet. Once ADR 0172 is decided, it also turns a signed candidate into a bump with no human, merges it by checklist, reverts an unhealthy deploy and orders each app's queue; it never builds, signs or admits an image, or decides a flag.
+summary: App release pipeline delivers each service from git by signed digest through the delivery ApplicationSet. Under ADR 0172 (accepted 2026-12-02), it also turns a signed candidate into a bump with no human, merges it by checklist, reverts an unhealthy deploy and orders each app's queue; it never builds, signs or admits an image, or decides a flag.
 last-verified: 2026-11-29
 owns:
   [
@@ -35,19 +35,17 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   (capability `service-delivery-by-digest`). The delivery ApplicationSet
   generates one Argo CD Application per registered service, and each deploys its
   workload by digest, never by tag. Decided by
-  [ADR 0043](../../decisions/0043-platform-configuration-through-argo-cd.md) and
-  [ADR 0111](../../decisions/0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md).
+  [ADR 0043](../portal/decisions/0043-platform-configuration-through-argo-cd.md) and
+  [ADR 0111](../portal/decisions/0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md).
   It ships behind `platform-argocd-delivery`, on in local from a recorded live
   run (idea 0047) and off on vps.
 
-### Waiting on ADR 0172
+### Built on ADR 0172
 
 The rest of this domain's offer rests on
 [ADR 0172](decisions/0172-the-platform-bumps-the-app-record-and-the-judge-merges-it-dark.md),
-which is `proposed`. These are not yet capabilities: a capability enters
-`CAPABILITIES.md` only once an accepted ADR or a closed decision item decides
-it (ADR 0193, Refinements of 2026-11-29). #2498 asks for that decision, and
-blocks #1575.
+accepted on #2498 (2026-12-02). Its capabilities are listed in
+`CAPABILITIES.md`; the items below are built.
 
 - **The record digest.** A service runs the digest its release file names, and
   the release lock's template digest only when it names none. #1569 built it
@@ -108,7 +106,7 @@ request, unless it restates a rule cited beside it.
 - **Images** signs and attests each candidate (#1565), trusts the platform
   workflow by exact SHA subject (#1568, which blocks #1575) and owns the vps
   registry and its tailnet forward
-  ([ADR 0143](../../decisions/0143-the-controller-reaches-a-managed-registry-through-a-forward-over-the-tailnet.md)).
+  ([ADR 0143](../images/decisions/0143-the-controller-reaches-a-managed-registry-through-a-forward-over-the-tailnet.md)).
   Images also refills the registry on a rebuild (#1661), and copies and verifies
   each candidate this domain bumps (#2502, a request from this domain).
 - **App flags** holds each app's flag state (#1571), and has asked this domain
@@ -130,7 +128,7 @@ request, unless it restates a rule cited beside it.
   the ApplicationSet (#1242).
 - **Factory delivery loop** owns the merge tool and the `kore-judge` identity a
   bump merges through
-  ([ADR 0187](../../decisions/0187-a-deterministic-merge-tool-merges-on-the-principles-review-verdict.md)).
+  ([ADR 0187](../factory/decisions/0187-a-deterministic-merge-tool-merges-on-the-principles-review-verdict.md)).
 - **Ship an app from push to flag-on** proves the whole path end to end (#1580
   in local, #1581 on vps).
 
@@ -139,12 +137,12 @@ request, unless it restates a rule cited beside it.
 - **Deploy by signed digest.** Every delivered workload runs a signed digest,
   never a tag, and image admission still decides what runs
   ([AGENTS.md](../../../AGENTS.md#platform), Deploy what was verified;
-  [ADR 0111](../../decisions/0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md#decision)).
+  [ADR 0111](../portal/decisions/0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md#decision)).
 - **A release is a change in git.** A deploy is a merged change to this
   repository and Argo CD applies it; Kore never reconciles a delivered workload
   itself
   ([AGENTS.md](../../../AGENTS.md#platform), Desired state lives in the
-  repository; [ADR 0043](../../decisions/0043-platform-configuration-through-argo-cd.md)).
+  repository; [ADR 0043](../portal/decisions/0043-platform-configuration-through-argo-cd.md)).
 - **One owner of a delivered workload.** Argo CD owns it, so nothing installs,
   upgrades or rolls it back through Helm
   ([AGENTS.md](../../../AGENTS.md#platform), One owner per resource).
@@ -155,9 +153,9 @@ request, unless it restates a rule cited beside it.
   [ADR 0077](../../decisions/0077-live-proof-gates-activation-not-merge.md#decision)).
 - **A merge goes through the judge's path.** A delivery pull request merges only
   through the judge
-  ([ADR 0109](../../decisions/0109-the-judge-approves-a-pull-request-through-its-own-tool-before-it-merges.md),
+  ([ADR 0109](../factory/decisions/0109-the-judge-approves-a-pull-request-through-its-own-tool-before-it-merges.md),
   and
-  [ADR 0187](../../decisions/0187-a-deterministic-merge-tool-merges-on-the-principles-review-verdict.md)'s
+  [ADR 0187](../factory/decisions/0187-a-deterministic-merge-tool-merges-on-the-principles-review-verdict.md)'s
   merge tool once `factory-merge` is on), never by a raw `gh pr merge`.
 - **Validated before any render.** A release file is schema-checked before
   anything renders or reaches a cluster, and a bad digest is refused, naming the
@@ -221,12 +219,11 @@ App release pipeline: #2495 (App flags).
 
 ## Open questions
 
-- **Is ADR 0172 accepted?** The owner answered its questions on #1485
-  (2026-11-20), but it is still `proposed`, so the bump pipeline is not yet a
-  capability. #2498 asks the question, including how the bump checklist meets
-  ADR 0187's merge tool.
+- **Is ADR 0172 accepted?** Yes, on #2498 (2026-12-02), so the bump pipeline is
+  a capability. The owner had answered its questions on #1485 (2026-11-20). How
+  the bump checklist meets ADR 0187's merge tool was part of #2498's question.
 - **Which namespace a delivered service runs in.** The ApplicationSet still
-  creates `<service>--<environment>`, while ADR 0165 (`proposed`) gives each
+  creates `<service>--<environment>`, while ADR 0165 (`accepted`) gives each
   suborg one namespace. #1554 settles it.
 
 ## Decisions

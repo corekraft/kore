@@ -11,6 +11,20 @@ import * as twoWayDigest from "./two-way-digest-render.js";
 import * as inboxRender from "./inbox-render.js";
 import * as twoWayCheck from "./two-way-check.js";
 import * as defaultRule from "./default-rule.js";
+import * as defaultFlag from "./default-flag.js";
+import * as defaultRun from "./default.js";
+import * as twoWayFlag from "./two-way-flag.js";
+import * as researchFirstFlag from "./research-first-flag.js";
+import * as supersedesFlag from "./supersedes-flag.js";
+import * as freeTextReadbackFlag from "./free-text-readback-flag.js";
+import * as twoWayRoute from "./two-way-route.js";
+import * as verdictRouteRecord from "./verdict-route-record.js";
+import * as answer from "./answer.js";
+import * as answerApply from "./answer-apply.js";
+import * as answerLabels from "./answer-labels.js";
+import * as answerReject from "./answer-reject.js";
+import * as answerRoute from "./answer-route.js";
+import * as approveAll from "./approve-all.js";
 
 vi.mock("./decision.js", () => ({
   CATEGORY_NAME: /^x$/,
@@ -31,6 +45,8 @@ vi.mock("./classify.js", () => ({
 vi.mock("./ask.js");
 vi.mock("./brief.js");
 vi.mock("./default-rule.js");
+vi.mock("./default-flag.js");
+vi.mock("./default.js");
 vi.mock("./inbox-render.js");
 vi.mock("./issue-blocks.js");
 vi.mock("./issue-blocks-write.js");
@@ -39,42 +55,95 @@ vi.mock("./owner-queue.js");
 vi.mock("./post.js");
 vi.mock("./two-way-check.js");
 vi.mock("./two-way-digest-render.js");
+vi.mock("./research-first-flag.js");
+vi.mock("./supersedes-flag.js");
+vi.mock("./free-text-readback-flag.js");
+vi.mock("./two-way-flag.js");
+vi.mock("./two-way-route.js");
+vi.mock("./verdict-route-record.js");
+vi.mock("./answer-apply.js");
+vi.mock("./answer-route.js");
+vi.mock("./answer.js");
+vi.mock("./approve-all.js");
+
+const PUBLIC_NAMES = [
+  "ANSWER_COMMAND",
+  "ASK_LABEL",
+  "ASK_OUTSIDE_FLAG",
+  "BRIEF_LABEL",
+  "DECISION_FLAG",
+  "DEFAULT_FLAG",
+  "DEFAULT_PERIOD_HOURS",
+  "DIGEST_BLOCK",
+  "DIGEST_LINE_CAP",
+  "DecisionError",
+  "INBOX_BLOCK",
+  "ONE_WAY_WAIT_LABEL",
+  "PAUSED_DECISION_LABEL",
+  "READING_COMMAND",
+  "READY_LABEL",
+  "RESERVED_CATEGORIES",
+  "TRIAGE_LABEL",
+  "applyAnswer",
+  "approveAllsOf",
+  "approvedInputOf",
+  "askOutsideProductOn",
+  "askOwner",
+  "bodyAt",
+  "briefDigest",
+  "checkRoute",
+  "classify",
+  "decideAnswer",
+  "decideDefault",
+  "decisionDefaultOn",
+  "decisionFlagOn",
+  "decisionFreeTextReadbackOn",
+  "decisionInboxCounterOn",
+  "decisionInboxRecheckOn",
+  "decisionLlmSizeReleaseOn",
+  "decisionResearchFirstOn",
+  "decisionRoute",
+  "decisionSupersedesOn",
+  "decisionTwoWayCheckOn",
+  "defaultDecisions",
+  "editPageOf",
+  "heldLines",
+  "listedDecisionsOf",
+  "makeDecision",
+  "matchedBy",
+  "openOwnerQuestions",
+  "ownerApproved",
+  "parseBrief",
+  "parseVerdict",
+  "parseVerdictInput",
+  "parseWriterMarker",
+  "postBrief",
+  "postReading",
+  "postVerdict",
+  "recordVerdictRoute",
+  "renderBrief",
+  "renderInbox",
+  "renderTwoWayDigest",
+  "renderVerdict",
+  "renderWriterMarker",
+  "repliedSince",
+  "reservedCategory",
+  "runDecisionInbox",
+  "spliceBlocks",
+  "targetsOf",
+  "twoWayDigestFalls",
+  "twoWayDigestItems",
+  "twoWayOf",
+  "writeIssueBlocks",
+];
 
 describe("the decision barrel", () => {
   it("exposes the domain's public names, and no file's internals", () => {
-    expect(Object.keys(barrel).sort()).toEqual([
-      "ASK_LABEL",
-      "BRIEF_LABEL",
-      "DECISION_FLAG",
-      "DEFAULT_PERIOD_HOURS",
-      "DIGEST_LINE_CAP",
-      "DecisionError",
-      "RESERVED_CATEGORIES",
-      "askOwner",
-      "briefDigest",
-      "checkRoute",
-      "classify",
-      "decideDefault",
-      "decisionFlagOn",
-      "makeDecision",
-      "openOwnerQuestions",
-      "parseBrief",
-      "parseVerdict",
-      "parseVerdictInput",
-      "parseWriterMarker",
-      "postBrief",
-      "postVerdict",
-      "renderBrief",
-      "renderInbox",
-      "renderTwoWayDigest",
-      "renderVerdict",
-      "renderWriterMarker",
-      "reservedCategory",
-      "spliceBlocks",
-      "writeIssueBlocks",
-    ]);
+    expect(Object.keys(barrel).sort()).toEqual(PUBLIC_NAMES);
   });
+});
 
+describe("the decision barrel's re-exports", () => {
   it("re-exports each unit's own names, not copies", () => {
     expect(barrel.makeDecision).toBe(decision.makeDecision);
     expect(barrel.DecisionError).toBe(decision.DecisionError);
@@ -90,6 +159,35 @@ describe("the decision barrel", () => {
     expect(barrel.renderInbox).toBe(inboxRender.renderInbox);
     expect(barrel.checkRoute).toBe(twoWayCheck.checkRoute);
     expect(barrel.decideDefault).toBe(defaultRule.decideDefault);
+    expect(barrel.decisionRoute).toBe(twoWayRoute.decisionRoute);
+    expect(barrel.decisionTwoWayCheckOn).toBe(twoWayFlag.decisionTwoWayCheckOn);
+    expect(barrel.decisionResearchFirstOn).toBe(
+      researchFirstFlag.decisionResearchFirstOn,
+    );
+    expect(barrel.decisionSupersedesOn).toBe(
+      supersedesFlag.decisionSupersedesOn,
+    );
+    expect(barrel.decisionFreeTextReadbackOn).toBe(
+      freeTextReadbackFlag.decisionFreeTextReadbackOn,
+    );
+    expect(barrel.decisionDefaultOn).toBe(defaultFlag.decisionDefaultOn);
+    expect(barrel.defaultDecisions).toBe(defaultRun.defaultDecisions);
+    expect(barrel.recordVerdictRoute).toBe(
+      verdictRouteRecord.recordVerdictRoute,
+    );
     expect(barrel.DEFAULT_PERIOD_HOURS).toBe(defaultRule.DEFAULT_PERIOD_HOURS);
+    expect(barrel.decideAnswer).toBe(answer.decideAnswer);
+    expect(barrel.applyAnswer).toBe(answerApply.applyAnswer);
+    expect(barrel.twoWayOf).toBe(answerRoute.twoWayOf);
+    expect(barrel.ANSWER_COMMAND).toBe(answer.ANSWER_COMMAND);
+    expect(barrel.ONE_WAY_WAIT_LABEL).toBe(answerLabels.ONE_WAY_WAIT_LABEL);
+    expect(barrel.PAUSED_DECISION_LABEL).toBe(
+      answerLabels.PAUSED_DECISION_LABEL,
+    );
+    expect(barrel.TRIAGE_LABEL).toBe(answerReject.TRIAGE_LABEL);
+    expect(barrel.READY_LABEL).toBe(answerReject.READY_LABEL);
+    expect(barrel.approveAllsOf).toBe(approveAll.approveAllsOf);
+    expect(barrel.bodyAt).toBe(approveAll.bodyAt);
+    expect(barrel.targetsOf).toBe(approveAll.targetsOf);
   });
 });

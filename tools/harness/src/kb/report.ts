@@ -10,7 +10,7 @@ import type { Finding } from "./markdown.js";
 import { staleDocuments, type HistoryDeps } from "./stale.js";
 
 export interface KbDeps extends HistoryDeps {
-  /** The path of the ADR a bare `ADR: NNNN` marker or a capability's decided-by names, in either decision folder; rejects when the number names no single ADR. */
+  /** The path of the ADR a bare `ADR: NNNN` marker or a capability's decided-by names, in the folder its classification gives; rejects when the number names no single ADR. */
   adrPath(number: string): Promise<string>;
   /** The skill audit: its report text, and whether a skill is over budget or invalid. */
   audit?(): Promise<{ text: string; failing: boolean }>;
@@ -20,7 +20,19 @@ export interface KbDeps extends HistoryDeps {
   repositoryProblems?(): Promise<string[]>;
   /** The product ranking checked against the charters (#2613): each single-product capability without its ranking entry is a finding. */
   rankingProblems?(): Promise<Finding[]>;
+  /** The capability status checked against its evidence (#2282): findings and full lines each count as a finding; warnings print and never fail --strict. */
+  capabilityProblems?(): Promise<{
+    findings: Finding[];
+    lines: string[];
+    warnings: Finding[];
+  }>;
 }
+
+/** The capability findings not already printed by the knowledge checks: a document problem both checks report prints once. */
+const notAlready = (known: Finding[], extra: Finding[]): Finding[] => {
+  const printed = new Set(known.map(format));
+  return extra.filter((item) => !printed.has(format(item)));
+};
 
 /** One finding as `file:line: message; fix`. */
 export function format(problem: Finding): string {
@@ -88,21 +100,34 @@ async function printProblems(
   // is a load cycle.
   const { adrMarkerFindings } = await import("./adr-markers.js");
   const { decidedByFindings } = await import("./decided-by-check.js");
-  const problems = [
+  const capability = (await deps.capabilityProblems?.()) ?? {
+    findings: [],
+    lines: [],
+    warnings: [],
+  };
+  const known = [
     ...findings(deps),
     ...(await adrMarkerFindings(deps, (number) => deps.adrPath(number))),
     ...(await decidedByFindings(deps, (number) => deps.adrPath(number))),
     ...((await deps.rankingProblems?.()) ?? []),
   ];
+  const problems = [...known, ...notAlready(known, capability.findings)];
   for (const problem of problems) {
     log(format(problem));
   }
-  const repository = (await deps.repositoryProblems?.()) ?? [];
+  const repository = [
+    ...((await deps.repositoryProblems?.()) ?? []),
+    ...capability.lines,
+  ];
   for (const line of repository) {
     log(line);
   }
   const { warnings, details } = domainWarnings(deps);
-  for (const warning of [...warnings, ...(listDetails ? details : [])]) {
+  for (const warning of [
+    ...capability.warnings,
+    ...warnings,
+    ...(listDetails ? details : []),
+  ]) {
     log(`warning: ${format(warning)}`);
   }
   return { total: problems.length + repository.length, warnings };

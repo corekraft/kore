@@ -1,17 +1,18 @@
-// The status of each ADR the capabilities list in decided-by. The kb parser reads only the numbers, so the status run resolves each one itself through the ADR lookup, in either decision folder, and reads its status from the ADR's front matter (ADR 0193, #2281).
+// The status of each ADR the capabilities list in decided-by. The kb parser reads only the numbers, so the status run resolves each one itself through the ADR lookup, in the folder its classification gives, and reads its status from the ADR's front matter (ADR 0193, #2281).
 // ADR: 0193
 
 import {
   AdrDuplicateError,
+  AdrHomeError,
   AdrNotFoundError,
   adrPathByNumber,
 } from "../adr/index.js";
 import type { Capability, Finding } from "../kb/index.js";
 import type { FileSystem } from "../runtime/index.js";
 
-/** What the lookup reads: the decision folders' listings through the file system, and each ADR's text through the tree. */
+/** What the lookup reads: the classification list and the decision folders' listings through the file system, and each ADR's text through the tree. */
 export interface AdrDeps {
-  fs: Pick<FileSystem, "isDirectory" | "readdir">;
+  fs: Pick<FileSystem, "exists" | "isDirectory" | "readFile" | "readdir">;
   root: string;
   read: (path: string) => string | null;
 }
@@ -85,6 +86,16 @@ async function lookUp(
         `ADR ${number}, which is in more than one file: ${error.paths.join(", ")}`,
         FIX_DUPLICATE,
       );
+    }
+    if (error instanceof AdrHomeError) {
+      return {
+        problem: {
+          file: capability.file,
+          line: capability.line,
+          message: `capability ${capability.id} decided-by: ${error.problem}`,
+          fix: error.fix,
+        },
+      };
     }
     throw error;
   }

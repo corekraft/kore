@@ -21,6 +21,7 @@ import {
 const READS = [
   "gh pr view",
   "gh pr diff",
+  "gh run list",
   "gh run view",
   "gh pr view",
   `gh api ${statusesPath()}`,

@@ -1,0 +1,21 @@
+id: yaml-comment
+valid:
+  - "key: value"
+  - 'key: "a # b"'
+  - "key: 'a # b'"
+  - "key: a#b"
+  - |
+    script: |
+      # not a comment
+      echo hi
+  - |
+    script: >-
+      # folded text
+      more
+invalid:
+  - "# whole line"
+  - "key: value # trailing"
+  - |
+    list:
+      # inside a mapping
+      - a

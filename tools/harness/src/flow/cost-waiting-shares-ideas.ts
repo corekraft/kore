@@ -5,6 +5,7 @@
 
 import type { LedgerEvent } from "../ledger/index.js";
 import type { Span } from "./scope.js";
+import { eventsByIdea } from "./cost-waiting-ideas.js";
 import { ideasWithWritingIn } from "./cost-waiting-ideas-writing.js";
 import { levelOf, readingOf, type ShareUnit } from "./cost-waiting-shares.js";
 import { ideaSpanSeconds } from "./cost-waiting-shares-span.js";
@@ -20,13 +21,14 @@ export function ideaSharesIn(
 ): IdeaShares {
   const planned = { ...options, prices: planPricesOf(events) };
   const ceiling = options.weeklyTokenCeiling;
+  const byIdea = eventsByIdea(events);
   const units = ideasWithWritingIn(events, window, planned).ideas.map(
     (row) => ({
       idea: row.idea,
       unit: {
         plan: row.dollars ?? 0,
         unweighted: row.unpricedModels ?? [],
-        spanSeconds: ideaSpanSeconds(events, row.idea),
+        spanSeconds: ideaSpanSeconds(byIdea.get(row.idea) ?? []),
       } satisfies ShareUnit,
     }),
   );

@@ -1,7 +1,7 @@
 # Cloudflare platform zone stack
 
 The platform domain's one Cloudflare zone
-([ADR 0163](../../../../docs/decisions/0163-one-cloudflare-zone-holds-the-platform-domain-opentofu-owns-fixed-records-and-external-dns-owns-route-records.md)):
+([ADR 0163](../../../../docs/domains/names-certificates/decisions/0163-one-cloudflare-zone-holds-the-platform-domain-opentofu-owns-fixed-records-and-external-dns-owns-route-records.md)):
 OpenTofu owns the zone's DNSSEC setting and its fixed records, the apex, CAA
 and the anti-spoofing mail set. external-dns owns the route records beside
 them, and never edits a record without its TXT ownership record, so these fixed
@@ -11,7 +11,7 @@ writes.
 The domain is registered in the Cloudflare dashboard, which creates the zone.
 The stack imports that zone; it never creates one. The repository uses
 `example.com` throughout, and the real values live only in the owner's run-time
-file ([ADR 0164](../../../../docs/decisions/0164-the-platform-domain-is-a-run-time-value-and-the-repository-holds-a-placeholder.md)).
+file ([ADR 0164](../../../../docs/domains/names-certificates/decisions/0164-the-platform-domain-is-a-run-time-value-and-the-repository-holds-a-placeholder.md)).
 
 ## What a person does
 

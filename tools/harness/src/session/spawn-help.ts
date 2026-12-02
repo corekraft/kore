@@ -14,7 +14,9 @@ export const spawnHelp: CommandHelp = {
       "The effort level the session runs at, overriding the role's definition; omitted, the definition supplies it. While the window is open, every eligible writer runs at the window effort whatever effort it names here: KORE_WRITER_EXPERIMENT_EFFORT, one of low, medium, high, xhigh or max, required while KORE_WRITER_EXPERIMENT_START is a UTC date and ignored while it is unset. The main session names no effort for a writer then.",
     name: "The session's name, in the words of its subject such as image-trust-reader: lowercase letters, digits, - and _, at most 32 characters. A name with a letter, ordinal or step number as a segment is refused.",
     brief:
-      "The brief the session receives as its first prompt, passed as claude's own first-prompt argument, or to a file when it is longer than 128 KiB. A researcher or challenger's brief is written to its file under the main checkout's .kore/brief, and its pane is sent one line that names the file, once its model is verified, so a drifted pane never gets it.",
+      "The brief the session receives as its first prompt, passed as claude's own first-prompt argument, or to a file when it is longer than 128 KiB. A researcher or challenger's brief is written to its file under the main checkout's .kore/brief, and its pane is sent one line that names the file, once its model is verified, so a drifted pane never gets it. Give one of --brief or --brief-file, not both.",
+    "brief-file":
+      "The path of a file whose whole content is the brief, for a brief too long to pass as an argument, such as a diff a caller writes under .kore/brief. An empty or unreadable file is refused before any terminal starts. Give one of --brief or --brief-file, not both.",
     "no-wait":
       "Accepted for compatibility: a session on hc never waits, so this changes nothing. Collect the result with session wait.",
     worktree:
@@ -47,6 +49,12 @@ export const spawnHelp: CommandHelp = {
     },
     {
       command:
+        "harness session spawn --role principles-review --name pr1795-reviewer --brief-file .kore/brief/pr1795-reviewer.task.md --no-wait",
+      shows:
+        "the brief is the file's whole content, for a brief too long to pass as --brief; the command exits 0 as the same spawn with --brief would",
+    },
+    {
+      command:
         'harness session spawn --role writer --name issue-1795-help --idea 1795 --brief "Work issue 1795"',
       shows:
         "the writer has no --worktree, so the command exits 2 before any terminal starts",
@@ -66,7 +74,7 @@ export const spawnHelp: CommandHelp = {
     {
       code: 2,
       meaning:
-        "a usage error, refused before any terminal starts: a missing --role, --name or --brief, an invalid name, idea, reason, pr, group or timeout, a writer without --worktree, --branch without --worktree, --idea with --no-idea, a role with no agent definition, a model or effort the definition does not supply, or a misconfigured writer experiment window",
+        "a usage error, refused before any terminal starts: a missing --role, --name, or --brief or --brief-file, --brief with --brief-file, an unreadable or empty --brief-file, an invalid name, idea, reason, pr, group or timeout, a writer without --worktree, --branch without --worktree, --idea with --no-idea, a role with no agent definition, a model or effort the definition does not supply, or a misconfigured writer experiment window",
     },
   ],
   effects: {
@@ -74,5 +82,5 @@ export const spawnHelp: CommandHelp = {
     detail:
       "writes the session record in the main checkout before the terminal starts, starts one hc terminal and the ledger watch, records the launch, and creates a worktree when asked. A researcher or challenger's pane is held and its brief sent with hc send after the model check; a stopped pane's record is closed as blocked. It appends ledger events: session.launch, a session.labelled per issue label for a writer with --idea, spawn.unstamped when a writer, judge or principles-review names no idea or any role gives --no-idea, and a host-sample. With --worktree it creates a git worktree and branch under .claude/worktrees. The role's token is made inside the terminal by session exec, from the identity store, never on argv or disk.",
   },
-  seeAlso: ["session wait", "session tier", "session check", "session close"],
+  seeAlso: ["session wait", "session tier", "session check", "session prune"],
 };

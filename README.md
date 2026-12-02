@@ -35,7 +35,7 @@ The registry location is one per-environment variable, `registry.address` in
 remote: a hostname such as `registry.example.internal`). Kore derives the
 registry Service pin, the image policy glob, and every push, sign, and deploy
 reference from it, so changing it there moves everything
-([ADR 0031](docs/decisions/0031-registry-address-platform-variable.md)).
+([ADR 0031](docs/domains/images/decisions/0031-registry-address-platform-variable.md)).
 
 The platform's names are one per-environment field too, `platform` in
 `environment.yaml`: `domain` (local: `kore.internal`) and `organizationId`
@@ -59,7 +59,7 @@ test's hostname, which both use the literal `platform`, so changing it moves the
 derived hosts and not those two. A values file or chart default that repeated the
 domain would be a second owner, so none do; a service host is
 `<service>.<organizationId>.<domain>`
-([ADR 0042](docs/decisions/0042-organization-domains-by-delegation.md)). A
+([ADR 0042](docs/domains/names-certificates/decisions/0042-organization-domains-by-delegation.md)). A
 check renders the platform Gateway and the routes attached to it and fails when
 a route host has no listener hostname that serves it.
 
@@ -86,7 +86,7 @@ class, the render is unchanged.
 The `registry-tag-pruning` flag, off in every overlay, lets `kore local up`
 delete per-run image tags older than seven days from the local registry and
 collect garbage; it turns on registry delete support in the `oci-registry` chart
-([ADR 0094](docs/decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md)).
+([ADR 0094](docs/domains/local-environment/decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md)).
 
 A Helm or local-chart catalog component may set `featureFlag: <name>` to be
 gated by one of these flags; validation rejects it on a manifest component. Validation fails, naming the component, when the environment does not
@@ -115,34 +115,34 @@ refuses while retained data exists. Add `--purge-data` as well to purge that
 retained data. `platform up` remains available when you want only platform
 reconciliation. The local Gateway needs no tunnel: the k3d load balancer
 maps host port 443 to it, bound to the loopback address `127.0.0.1` only, so
-nothing on the network reaches it ([ADR 0131](docs/decisions/0131-k3d-publishes-host-ports-on-the-loopback-address.md)).
+nothing on the network reaches it ([ADR 0131](docs/domains/local-environment/decisions/0131-k3d-publishes-host-ports-on-the-loopback-address.md)).
 Status, validate, and render are read-only. Mutations require an explicit
 environment and use the configured kube context, never the current kubectl
 context. Direct destruction requires `--yes`; retained claims additionally
 require `--purge-data`. `local down --prune` destroys without purging; `local down --prune --purge-data` opts into both.
 
 `kore app up` deploys only an image that release automation signed (`--image-lock <release images.lock.json>`);
-a source build runs through `kore local up` ([ADR 0063](docs/decisions/0063-lifecycle-resume-and-release-only-app-up.md)).
+a source build runs through `kore local up` ([ADR 0063](docs/domains/catalog-engine/decisions/0063-lifecycle-resume-and-release-only-app-up.md)).
 
 `kore app up <name> --environment <name>` is refused, before anything is verified
 or applied, until the application admission gate is open for the repository's
-platform generation ([ADR 0054](docs/decisions/0054-application-admission-gate-closed-at-foundation.md)).
+platform generation ([ADR 0054](docs/domains/policy/decisions/0054-application-admission-gate-closed-at-foundation.md)).
 `kore platform up` closes the gate first and opens it only after every component is
 ready in that run, and the running platform images pass the image inventory
-([ADR 0056](docs/decisions/0056-platform-image-inventory.md): `audit` locally, `enforce`
+([ADR 0056](docs/domains/images/decisions/0056-platform-image-inventory.md): `audit` locally, `enforce`
 in managed environments); `platform status` reports both. The refusal names the gate's state and
 the remedy. The readiness manifest `infra/catalog/readiness.yaml` lists every
 prerequisite the gate waits for, and each open or close records evidence in the
 ConfigMap `kore-system/kore-platform-readiness`
-([ADR 0067](docs/decisions/0067-platform-readiness-manifest-and-evidence.md)).
+([ADR 0067](docs/domains/catalog-engine/decisions/0067-platform-readiness-manifest-and-evidence.md)).
 `kore platform gate-check --environment <name>` re-evaluates the manifest and closes
 the gate, never opens it, when a prerequisite is unhealthy; running workloads are untouched.
 
 `platform status` also lists cluster CRDs that no catalog component owns, or more than one,
 as degraded; this is an audit and never fails `platform up`
-([ADR 0057](docs/decisions/0057-runtime-crd-ownership.md)). CRDs in a group the
+([ADR 0057](docs/domains/catalog-engine/decisions/0057-runtime-crd-ownership.md)). CRDs in a group the
 environment declares in `providerOwnedCRDGroups` (k3s's own on k3d) count as
-provider-owned ([ADR 0088](docs/decisions/0088-provider-owned-crd-groups.md)).
+provider-owned ([ADR 0088](docs/domains/catalog-engine/decisions/0088-provider-owned-crd-groups.md)).
 
 `kore app down <name> --environment <name>` uninstalls only the workload release
 (rerunning it is safe) and keeps the application's resources release and data.
@@ -159,7 +159,7 @@ before that binding is refused until it is recreated (ADR 0131).
 While `platform-dns` is off, `kore.internal` resolves through the hosts entry you
 already have; kore writes none.
 The k3d load balancer maps host port `443` to the Gateway Service's node port
-(30443), so no tunnel process is needed ([ADR 0085](docs/decisions/0085-k3d-gateway-answers-through-a-node-port.md)).
+(30443), so no tunnel process is needed ([ADR 0085](docs/domains/local-environment/decisions/0085-k3d-gateway-answers-through-a-node-port.md)).
 `platform up` waits for the Gateway Service to publish the configured node
 port before it reports the Gateway ready.
 
@@ -173,7 +173,7 @@ turning the flag on for a cluster created without them fails the drift check
 with the recreate instruction (`kore local down --prune`, then `kore local up`).
 The `kore-dns` namespace is exempt from image enrollment so the DNS answers
 before anything else
-([ADR 0132](docs/decisions/0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md)).
+([ADR 0132](docs/domains/names-certificates/decisions/0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md)).
 
 For the local profile, the focused cluster lifecycle commands are:
 
@@ -192,7 +192,7 @@ rebuildable cache on `kore-standard`, so it never blocks a destroy.
 ### Leaving Minikube
 
 Earlier versions ran the local environment on Minikube
-([ADR 0076](docs/decisions/0076-k3d-replaces-minikube.md)). Kore no longer
+([ADR 0076](docs/domains/local-environment/decisions/0076-k3d-replaces-minikube.md)). Kore no longer
 supports it, and there is no migration: existing Minikube data is abandoned.
 An overlay with `provider: minikube` is rejected at validation. Delete the old
 profile once, by hand, when you no longer need it (Kore never does this for
@@ -224,7 +224,7 @@ profile only when such an export still matches its manifest.
 digest, decrypts through `age --identity` (or `SOPS_AGE_KEY_FILE`; Kore never
 reads the key), and refuses a database that already holds tables unless
 `--overwrite-data --yes` replaces it. See
-[ADR 0029](docs/decisions/0029-local-export-and-restore.md).
+[ADR 0029](docs/domains/data-protection/decisions/0029-local-export-and-restore.md).
 
 ### Rotating registry credentials
 
@@ -240,7 +240,7 @@ The command replaces both passwords and every enrolled namespace's
 (the proxy accepts the old and new read identity until the pull Secrets are
 replaced), then waits until the proxy refuses the old passwords. It takes a few
 minutes, prints no secret, and is safe to rerun after a failure. See
-[ADR 0055](docs/decisions/0055-registry-credential-rotation.md).
+[ADR 0055](docs/domains/images/decisions/0055-registry-credential-rotation.md).
 
 ### Swapping the local signing key
 
@@ -291,13 +291,13 @@ Human output prints each as a `warning:` line on stderr, and `--json` adds a
 `warnings` array (omitted when empty). Warnings never change the exit status.
 An environment overlay sets `exemptionCheck` to `audit` or `enforce`
 (optional; unset reads as `audit`, as with `imageInventory`,
-[ADR 0056](docs/decisions/0056-platform-image-inventory.md)); `local` stays on
+[ADR 0056](docs/domains/images/decisions/0056-platform-image-inventory.md)); `local` stays on
 `audit`. The field is accepted and validated now; the exemption check that
 consumes it is a later ticket under #613.
 `kore validate --environment managed-example --platform-image-lock <file>`
 additionally checks a release's `platform-images.lock.json` (attached to the
 GitHub release as an asset) against the committed overlay and image policy
-([ADR 0044](docs/decisions/0044-managed-platform-images-from-the-mirror.md)).
+([ADR 0044](docs/domains/images/decisions/0044-managed-platform-images-from-the-mirror.md)).
 `kore validate --environment <name>` also checks each app record in
 `infra/environments/<name>/services/`: the spec file `<service>.json` against the
 Service schema of the platform-apis chart (read with `yq`, at the pinned
@@ -336,7 +336,7 @@ and add the tag's subject
 to the managed environment's `trust.subjects`; patterns are rejected. Protect `v*`
 tags with a repository ruleset first: the workflow cannot configure that, and an
 unprotected tag push mints a trusted signature. See
-[ADR 0028](docs/decisions/0028-image-trust-authority.md).
+[ADR 0028](docs/domains/images/decisions/0028-image-trust-authority.md).
 
 ## Scans
 
@@ -349,7 +349,7 @@ except the audit-mode Semgrep rules in `infra/policies/semgrep/kore-audit.yaml`
 (`mise run scan-sast-audit`), which report and never fail.
 The scans cover both npm packages, `tools/kore` and `tools/harness`. CI builds
 `skills/bin/harness.mjs` (`mise run harness-build`); it is never committed
-([ADR 0092](docs/decisions/0092-the-harness-bundle-is-a-build-output-not-a-committed-file.md)).
+([ADR 0092](docs/domains/factory/decisions/0092-the-harness-bundle-is-a-build-output-not-a-committed-file.md)).
 See [ADR 0030](docs/decisions/0030-security-and-quality-scans.md).
 
 ## Commands
@@ -365,6 +365,8 @@ Run `kore --help` for every flag; the usage text in `tools/kore/src/cli/usage.ts
 is the source of truth.
 
 `kore local fetch-lock --output <file> [--commit <sha>]` is read-only: it writes the main chart lock of a commit (default: the checkout's HEAD) from its `charts-main` artifact, which is kept 30 days, to the path you name, so a local proof can pass it to `--platform-chart-lock`. It names the cause and the fix when the artifact has expired or is missing, or when `gh` is not signed in. `--require-fresh-lock` still gates the proof. A managed environment refuses this lock: `platform up` takes only the `platform-charts.lock.json` attached to a release.
+
+`kore platform render --offline` may take the same `--platform-chart-lock` and `--platform-template-lock` as `platform up`. With neither, the render is unchanged, so `harness proof rehearse` still works without them; a given lock is composed as `platform up` composes it. Making the locks required is a later contract step.
 
 | Command         | Does                                                                                                                                                                                                                                                                                                                                                           |
 | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

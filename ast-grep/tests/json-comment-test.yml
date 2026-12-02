@@ -1,0 +1,11 @@
+id: json-comment
+valid:
+  - '{"a": 1}'
+  - '{"a": "# b", "c": "// d", "e": "/* f */"}'
+invalid:
+  - |
+    {
+      // line
+      "a": 1
+    }
+  - '{"a": 1 /* block */}'

@@ -3,6 +3,8 @@ interface SkillArea {
   skill: string;
   /** Exact files or directory prefixes (ending in a slash). */
   paths: readonly string[];
+  /** A pattern for the paths a prefix cannot name, such as each domain's decisions folder. */
+  pattern?: RegExp;
 }
 
 /** The path-to-skill table; it lives here, not in the writer definition. */
@@ -18,12 +20,19 @@ const AREAS: readonly SkillArea[] = [
       "infra/charts/",
     ],
   },
-  { skill: "write-adr", paths: ["docs/decisions/"] },
+  {
+    skill: "write-adr",
+    paths: ["docs/decisions/"],
+    pattern: /^docs\/domains\/[a-z0-9-]+\/decisions\//,
+  },
 ];
 
 function covers(area: SkillArea, path: string): boolean {
-  return area.paths.some((entry) =>
-    entry.endsWith("/") ? path.startsWith(entry) : path === entry,
+  return (
+    area.paths.some((entry) =>
+      entry.endsWith("/") ? path.startsWith(entry) : path === entry,
+    ) ||
+    (area.pattern?.test(path) ?? false)
   );
 }
 

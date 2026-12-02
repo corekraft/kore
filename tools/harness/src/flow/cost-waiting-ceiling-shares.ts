@@ -6,6 +6,7 @@
 
 import type { LedgerEvent } from "../ledger/index.js";
 import type { Span } from "./scope.js";
+import { maxOf } from "./fold.js";
 import { time } from "./github-waits.js";
 import { agentSharesIn } from "./cost-waiting-shares-agents.js";
 import { ideaSharesIn } from "./cost-waiting-shares-ideas.js";
@@ -26,7 +27,7 @@ function trailingWeek(
 ): Span {
   const end = Number.isFinite(window[1])
     ? window[1]
-    : (asOf?.getTime() ?? Math.max(...events.map(time)));
+    : (asOf?.getTime() ?? maxOf(events.map(time)));
   return [end - RATE_DAYS * DAY_MS, end];
 }
 

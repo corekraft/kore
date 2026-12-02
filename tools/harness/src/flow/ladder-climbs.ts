@@ -44,10 +44,26 @@ export interface LadderClimbs {
   weeks: LadderWeek[];
 }
 
-/** One change of rung after the starting position, booked to a week and a product. */
+/** A rung a capability held after the starting position and lost: when, and in which product's falls it sums. */
+export interface LadderFall {
+  capability: string;
+  /** The capability's first listed product, the one its falls sum under. */
+  product: string;
+  /** The rung lost. */
+  rung: CapabilityStatus;
+  /** When the rung was lost. */
+  at: Date;
+}
+
+/** One change of rung after the starting position, booked to a week and a product, with the places it moved between (-1 for none). */
 interface Move {
   week: string;
   product: string;
+  capability: string;
+  /** When the rung changed, in ms since the epoch. */
+  at: number;
+  from: number;
+  to: number;
   climbs: number;
   falls: number;
 }
@@ -58,7 +74,7 @@ function placeOf(rung: CapabilityStatus | undefined): number {
 }
 
 /** The Monday, in UTC, that starts the week of a time, as yyyy-mm-dd. */
-function weekOf(time: number): string {
+export function weekOf(time: number): string {
   const date = new Date(time);
   const sinceMonday = (date.getUTCDay() + 6) % 7;
   const monday = new Date(
@@ -128,6 +144,10 @@ function movesOf(history: RungHistory): Move[] {
       moves.push({
         week: weekOf(time),
         product,
+        capability: history.capability,
+        at: time,
+        from: place,
+        to: next,
         climbs: Math.max(next - place, 0),
         falls: Math.max(place - next, 0),
       });
@@ -164,6 +184,40 @@ function byProductOf(
       totalOf(moves.filter((move) => move.product === product)),
     ]),
   );
+}
+
+/** The falls of one move: one per rung lost, each at the time of the move; a climb has none. */
+function fallsOf(move: Move): LadderFall[] {
+  return RUNGS.slice(move.to + 1, move.from + 1).map((rung) => ({
+    capability: move.capability,
+    product: move.product,
+    rung,
+    at: new Date(move.at),
+  }));
+}
+
+/** Oldest first, then by capability, then by rung in ladder order, so a tie reads the same every time. */
+function fallOrder(a: LadderFall, b: LadderFall): number {
+  return (
+    a.at.getTime() - b.at.getTime() ||
+    textOrder(a.capability, b.capability) ||
+    placeOf(a.rung) - placeOf(b.rung)
+  );
+}
+
+/** A plain text order that reads the same on every machine. */
+function textOrder(a: string, b: string): number {
+  if (a === b) {
+    return 0;
+  }
+  return a < b ? -1 : 1;
+}
+
+/**
+ * The falls across the capabilities' histories, one entry per rung lost: a drop of two rungs gives two entries, both at the time of the drop, so their count is the falls total ladderClimbs reports. Oldest first, then by capability.
+ */
+export function ladderFalls(histories: readonly RungHistory[]): LadderFall[] {
+  return histories.flatMap(movesOf).flatMap(fallsOf).sort(fallOrder);
 }
 
 /**

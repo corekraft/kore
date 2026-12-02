@@ -14,6 +14,10 @@ import {
   type CarrierResult,
 } from "./migration-carrier.js";
 import { patternFailures, safetyTrailer } from "./safety-pattern.js";
+import {
+  plaintextFailures,
+  type PlaintextScanInput,
+} from "./plaintext-scan.js";
 
 const CHECKS = [
   "flags-manifest",
@@ -21,6 +25,8 @@ const CHECKS = [
   "version-reuse",
   "flag-expiry",
 ];
+/** The check the plaintext scan adds to the checks an eval result lists, only when it runs. */
+const PLAINTEXT_CHECK = "app-repository-plaintext-scan";
 
 export interface EvalInput {
   version: string;
@@ -31,6 +37,11 @@ export interface EvalInput {
   carriesPlan?: boolean | undefined;
   /** The N-1 inputs; the carrier needs them when the release adds a migration. */
   n1?: CarrierInput["n1"];
+  /**
+   * Present only when the app-repository-plaintext-scan flag is on (--plaintext-scan); absent, the
+   * scan does not run and the eval is the one it was before the flag existed.
+   */
+  plaintextScan?: PlaintextScanInput | undefined;
 }
 
 export interface EvalAttestations {
@@ -79,11 +90,16 @@ export async function evaluateApp(
     retiredFlags: retiredFlagNames(base, flags.manifest),
     n1: input.n1,
   });
+  const plaintext =
+    input.plaintextScan === undefined
+      ? []
+      : await plaintextFailures(source, input.plaintextScan);
   const failures = [
     ...candidate.failures,
     ...flags.failures,
     ...patternFailures({ pattern, changedPaths, newFlags }),
     ...migrations.failures,
+    ...plaintext,
   ];
   const warnings = [
     ...candidate.warnings,
@@ -112,6 +128,7 @@ export async function evaluateApp(
       warnings,
       expired: expiredFlags(manifest.flags, input.today),
       plan: migrations.plan,
+      scanned: input.plaintextScan !== undefined,
     }),
   };
 }
@@ -173,6 +190,8 @@ interface AttestInput {
   warnings: string[];
   expired: string[];
   plan: CarrierResult["plan"];
+  /** True when the plaintext scan ran, so the eval result names its check. */
+  scanned: boolean;
 }
 
 function attestationsFor(input: AttestInput): EvalAttestations {
@@ -185,7 +204,7 @@ function attestationsFor(input: AttestInput): EvalAttestations {
         verdict: "pass",
         version: input.version,
         safetyPattern: input.pattern,
-        checks: CHECKS,
+        checks: input.scanned ? [...CHECKS, PLAINTEXT_CHECK] : CHECKS,
         warnings: input.warnings,
         expiredFlags: input.expired,
       },

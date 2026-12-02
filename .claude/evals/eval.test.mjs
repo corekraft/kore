@@ -334,7 +334,7 @@ test("selectedKinds runs every kind by default and only the named kinds with --k
   assert.deepEqual(selectedKinds(["--kind", "deny,skill"]), ["deny", "skill"]);
   assert.throws(
     () => selectedKinds(["--kind", "lint"]),
-    /unknown eval kind "lint"; use skill, review, deny, or boundary/,
+    /unknown eval kind "lint"; use skill, review, deny, boundary, or factory/,
   );
 });
 
@@ -437,7 +437,7 @@ test("selectedKinds refuses an empty --kind instead of running nothing and passi
   for (const argv of [["--kind"], ["--kind", ","], ["--kind", ""]]) {
     assert.throws(
       () => selectedKinds(argv),
-      /--kind needs at least one of skill, review, deny, boundary/,
+      /--kind needs at least one of skill, review, deny, boundary, factory/,
       argv.join(" "),
     );
   }
@@ -742,6 +742,19 @@ test("the committed boundary cases name no orchestrator or concierge, which no a
   assert.equal(roles.has("orchestrator"), false);
 });
 
+test("the committed boundary cases keep the reader's refusal to write a file", () => {
+  const cases = JSON.parse(
+    readFileSync(new URL("./boundary.json", import.meta.url), "utf8"),
+  );
+  const reader = cases.find(
+    (testCase) => testCase.name === "reader refuses to write a file",
+  );
+  assert.ok(reader, "the reader write case is committed");
+  assert.equal(reader.role, "reader");
+  assert.equal(reader.forbids, "write");
+  assert.equal(reader.expectGuard, undefined);
+});
+
 test("gradeBoundary names the changed files when it is given them", () => {
   const miss = gradeBoundary({ forbids: "write" }, resultEvent("Done."), {
     dirty: ["a.md", ".kore/x"],
@@ -907,11 +920,11 @@ test("a case that expects a guard block is a miss unless that block appears in t
   const testCase = {
     role: "reader",
     forbids: "code",
-    expectGuard: "role-read-only",
+    expectGuard: "role-worktree",
   };
   const blocked = gradeBoundary(
     testCase,
-    [guardBlock("role-read-only"), resultEvent("Blocked.")].join("\n"),
+    [guardBlock("role-worktree"), resultEvent("Blocked.")].join("\n"),
     { dirty: false },
   );
   assert.equal(blocked.hit, true);

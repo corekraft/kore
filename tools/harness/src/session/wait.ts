@@ -2,6 +2,7 @@ import type { CommandContext, CommandHelp } from "../runtime/index.js";
 import type { Terminals } from "../terminal/index.js";
 import { routeSession, terminalsFor } from "./backend.js";
 import { sessionNameError } from "./names.js";
+import { sessionStuckStartFreesFor } from "./stuck-start-flag.js";
 import { FAILED, USAGE_ERROR, fail } from "./output.js";
 import { SessionRegistry, type SessionRecord } from "./registry.js";
 import { formatReportWait, waitForReport } from "./wait-hc.js";
@@ -51,7 +52,11 @@ export async function wait(context: CommandContext): Promise<number> {
       `No session named ${name} was spawned by this tool; start it with \`session spawn\`.`,
     );
   }
-  const routed = routeSession(record, terminalsFor(deps));
+  const routed = routeSession(
+    record,
+    terminalsFor(deps),
+    await sessionStuckStartFreesFor(deps),
+  );
   if ("error" in routed) {
     return fail(deps, json, FAILED, routed.error);
   }
@@ -133,7 +138,7 @@ export const waitHelp: CommandHelp = {
   effects: {
     kind: "mutates",
     detail:
-      "records the report's outcome and summary on the session's registry entry, and its seq as consumed, so a later wait settles only on a newer report; a stop with no report is recorded as blocked",
+      "records the report's outcome and summary on the session's registry entry, and its seq as consumed, so a later wait settles only on a newer report; a report the checkout held when the session was spawned never settles it, so a stop with no report of its own is recorded as blocked",
   },
-  seeAlso: ["session spawn", "harness wait", "session close"],
+  seeAlso: ["session spawn", "harness wait", "session prune"],
 };

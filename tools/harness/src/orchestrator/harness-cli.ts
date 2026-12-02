@@ -1,6 +1,13 @@
 import type { SendBackCategory } from "../ledger/index.js";
 import type { QueueItem } from "../queue/index.js";
-import type { Runner } from "../runtime/index.js";
+import type { Clock, FileSystem, Runner } from "../runtime/index.js";
+import {
+  briefArgs,
+  endOnHc,
+  settleEnded,
+  type SessionRegistry,
+} from "../session/index.js";
+import type { Terminals } from "../terminal/index.js";
 import type { RetroPane, RetroReport } from "./retro-launch.js";
 import type {
   Delivery,
@@ -16,11 +23,24 @@ export class HarnessCliError extends Error {}
 
 const HARNESS = "skills/bin/harness.mjs";
 
+/**
+ * What a HarnessCli ends its panes with: the session registry and hc's terminals that endOnHc reads and kills
+ * through, the stderr a pane it leaves alone is reported on, and the clock settleEnded stamps closedAt with.
+ */
+export interface PaneEnds {
+  registry: SessionRegistry;
+  terminals: Terminals;
+  stderr: (text: string) => void;
+  clock: Clock;
+}
+
 /** The Harness port over the real tools: every call is one `harness` or `gh` command through the runner. */
 export class HarnessCli implements Harness {
   constructor(
     protected readonly runner: Runner,
     private readonly root: string,
+    protected readonly fs: FileSystem,
+    private readonly ends: PaneEnds,
   ) {}
 
   async queue(): Promise<QueueItem[]> {
@@ -36,8 +56,7 @@ export class HarnessCli implements Harness {
       launch.role,
       "--name",
       launch.name,
-      "--brief",
-      launch.brief,
+      ...(await briefArgs(this.fs, this.root, launch.name, launch.brief)),
       "--idea",
       String(launch.issue),
       "--no-wait",
@@ -53,8 +72,26 @@ export class HarnessCli implements Harness {
     return waited.outcome;
   }
 
+  /**
+   * Ends the pane through hc, once its wait has returned: kills its terminal when live, then removes it. When this
+   * process ended it (or it was already gone), its record is marked closed so a tick reads it as closed. A pane
+   * this process did not spawn is left alone and its record is not marked closed. No ledger event is written
+   * (endOnHc and settleEnded, #2787).
+   */
   async close(name: string): Promise<void> {
-    await this.harness("session", "close", name);
+    const ended = await endOnHc(
+      this.ends.terminals,
+      this.ends.registry,
+      name,
+      this.ends.stderr,
+    );
+    if (typeof ended === "object") {
+      throw new HarnessCliError(`${ended.error}. Fix that, then rerun.`);
+    }
+    if (ended === "left") {
+      return;
+    }
+    await settleEnded(this.ends.registry, this.ends.clock, name);
   }
 
   async delivery(issue: number): Promise<Delivery> {
@@ -201,8 +238,7 @@ export class HarnessCli implements Harness {
       pane.role,
       "--name",
       pane.name,
-      "--brief",
-      pane.brief,
+      ...(await briefArgs(this.fs, this.root, pane.name, pane.brief)),
       "--model",
       pane.model,
       "--effort",

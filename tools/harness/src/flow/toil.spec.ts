@@ -169,6 +169,33 @@ describe("chargeToil stopping", () => {
   it("charges no stopping when no tool ever ran", () => {
     expect(charge(startedLife(), event("pane.closed"), 90, 0)).toEqual([]);
   });
+
+  it("charges the gap from the last tool to a terminal's pane.finished as stopping (#2785)", () => {
+    const life = startedLife();
+    charge(
+      life,
+      event("tool.end", { tool: "Bash", outcome: "success" }),
+      20,
+      10,
+    );
+    expect(
+      charge(life, event("pane.finished", { source: "terminal" }), 90, 0),
+    ).toEqual([["stopping", 7]]);
+    expect(uncovered).toHaveBeenCalledWith([20, 90], []);
+  });
+
+  it("charges no stopping at a herdr pane.finished, which is not a close (#2785)", () => {
+    const life = startedLife();
+    charge(
+      life,
+      event("tool.end", { tool: "Bash", outcome: "success" }),
+      20,
+      10,
+    );
+    expect(
+      charge(life, event("pane.finished", { source: "herdr" }), 90, 0),
+    ).toEqual([]);
+  });
 });
 
 describe("chargeToil gaps", () => {

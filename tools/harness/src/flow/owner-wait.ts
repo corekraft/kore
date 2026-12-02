@@ -32,7 +32,12 @@ export function waitingOnPerson(
   for (const event of events) {
     const actor = actorOf(event);
     if (actor !== undefined) {
-      byActor.set(actor, [...(byActor.get(actor) ?? []), event]);
+      const list = byActor.get(actor);
+      if (list) {
+        list.push(event);
+      } else {
+        byActor.set(actor, [event]);
+      }
     }
   }
   const questions = events.filter(

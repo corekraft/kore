@@ -4,6 +4,7 @@ import { ideaSharesIn } from "./cost-waiting-shares-ideas.js";
 import { agentSharesIn } from "./cost-waiting-shares-agents.js";
 import { mergedSharesIn } from "./cost-waiting-shares-merged.js";
 import { ceilingSharesIn } from "./cost-waiting-ceiling-shares.js";
+import { maxOf } from "./fold.js";
 import type { MergedChangeFigure } from "./cost-waiting-types.js";
 
 // Everything outside the unit is mocked: each level's shares. The event time is mocked too: an
@@ -14,6 +15,17 @@ vi.mock("./cost-waiting-shares-ideas.js", () => ({ ideaSharesIn: vi.fn() }));
 vi.mock("./github-waits.js", () => ({
   time: (event: LedgerEvent) => Number(event.occurredAt),
 }));
+// The real fold is spread-free; this double folds the same way, so the site's result is what it passes in.
+const fold = vi.hoisted(() => ({
+  greatest: (values: Iterable<number>) => {
+    let m = -Infinity;
+    for (const v of values) {
+      m = Math.max(m, v);
+    }
+    return m;
+  },
+}));
+vi.mock("./fold.js", () => ({ maxOf: vi.fn(fold.greatest) }));
 
 const DAY = 86_400_000;
 const AGENTS = { label: "agents" } as never;
@@ -27,6 +39,19 @@ beforeEach(() => {
   vi.mocked(agentSharesIn).mockReturnValue(AGENTS);
   vi.mocked(mergedSharesIn).mockReturnValue(MERGED);
   vi.mocked(ideaSharesIn).mockReturnValue(IDEAS);
+});
+
+describe("the shares of the weekly ceiling: the latest event through maxOf", () => {
+  it("ends the 7 days at what maxOf returns for the events' times when the window and as-of have no end, never spreading them", () => {
+    vi.mocked(maxOf).mockReturnValueOnce(30 * DAY);
+    const events = [at(10 * DAY), at(20 * DAY), at(DAY)];
+    ceilingSharesIn(events, [0, Infinity], { prices: {}, minimum: 2 }, CHANGES);
+    expect(maxOf).toHaveBeenCalledWith([10 * DAY, 20 * DAY, DAY]);
+    expect(agentSharesIn).toHaveBeenCalledWith(events, [23 * DAY, 30 * DAY], {
+      prices: {},
+      minimum: 2,
+    });
+  });
 });
 
 describe("the shares of the weekly ceiling at each level", () => {

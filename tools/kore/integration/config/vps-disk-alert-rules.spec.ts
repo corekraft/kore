@@ -11,7 +11,7 @@ import { findRoot } from "../../src/config/index.js";
 
 const run = promisify(execFile);
 
-type Json = Record<string, any>; // oxlint-disable-line typescript/no-explicit-any
+type Json = Record<string, any>;
 
 /** The flag that puts the disk rules, their free-space series and their ConfigMap in the render. */
 const diskOn = "features.prometheus-disk-alerts=true";

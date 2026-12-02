@@ -1,4 +1,5 @@
 import type { LedgerEvent } from "../ledger/index.js";
+import { minOf } from "./fold.js";
 import { time } from "./github-waits.js";
 
 /**
@@ -36,5 +37,5 @@ export function stampLanded(events: LedgerEvent[]): number | undefined {
   const stamped = events
     .filter((e) => e.source === "claude" && e.agent !== undefined)
     .map(time);
-  return stamped.length === 0 ? undefined : Math.min(...stamped);
+  return stamped.length === 0 ? undefined : minOf(stamped);
 }

@@ -23,7 +23,7 @@ const RECORD: SessionRecord = {
 const FILE = `${STATE}/image-trust-writer.json`;
 const CLOSED = { ...RECORD, closedAt: "2026-01-02T03:06:00.000Z" };
 const OPEN_REASON =
-  "A session record for image-trust-writer (terminal none) already exists and is not closed; run `session wait image-trust-writer` then `session close image-trust-writer`, or pick another name.";
+  "A session record for image-trust-writer (terminal none) already exists and is not closed; it has no terminal to end, so its record stays open; pick another name.";
 
 /** Opens the registry the way a command does, over the fake deps. */
 async function openWith(deps: FakeDeps): Promise<SessionRegistry> {
@@ -350,6 +350,10 @@ describe("SessionRegistry.read refuses a record whose fields are the wrong type"
     ["a terminal that is not a string", { ...HC_RECORD, terminal: 7 }],
     ["an idea that is not a string", { ...HC_RECORD, idea: 338 }],
     ["a reportSeq that is not a number", { ...HC_RECORD, reportSeq: "3" }],
+    [
+      "a reportBaseline that is not a number",
+      { ...HC_RECORD, reportBaseline: "3" },
+    ],
     ["a closeEventAt that is not a string", { ...HC_RECORD, closeEventAt: 5 }],
   ])("refuses %s", async (_, record) => {
     await expect(readText(JSON.stringify(record))).rejects.toThrow(

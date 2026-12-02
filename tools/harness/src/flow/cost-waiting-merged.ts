@@ -3,7 +3,6 @@
 // writer launch to merge, and its wait from opening to merge (the open-PR span of the GitHub waits).
 
 import type { LedgerEvent } from "../ledger/index.js";
-import { firstTime } from "./github-waits.js";
 import type { Span } from "./scope.js";
 import { round, summaryOf, tokenPricesOf } from "./cost-waiting-support.js";
 import {
@@ -28,9 +27,49 @@ export function allInOf(
   return (change.writer ?? 0) + change.reviewer + shared;
 }
 
+/** The earliest time of each key the events name: the first occurrence a per-key scan would find. */
+interface FirstTimes {
+  merged: Map<number, number>;
+  opened: Map<number, number>;
+  launched: Map<string, number>;
+}
+
+function keepEarliest<K>(
+  index: Map<K, number>,
+  key: K | undefined,
+  at: number,
+): void {
+  if (key === undefined) {
+    return;
+  }
+  const seen = index.get(key);
+  if (seen === undefined || at < seen) {
+    index.set(key, at);
+  }
+}
+
+/** Each pull request's first merge and first opening, and each agent's first launch, in one pass. */
+function firstTimesOf(events: LedgerEvent[]): FirstTimes {
+  const first: FirstTimes = {
+    merged: new Map(),
+    opened: new Map(),
+    launched: new Map(),
+  };
+  for (const e of events) {
+    if (e.kind === "pr.merged") {
+      keepEarliest(first.merged, e.number, Date.parse(e.occurredAt));
+    } else if (e.kind === "pr.opened") {
+      keepEarliest(first.opened, e.number, Date.parse(e.occurredAt));
+    } else if (e.kind === "session.launch") {
+      keepEarliest(first.launched, e.agent, Date.parse(e.occurredAt));
+    }
+  }
+  return first;
+}
+
 /** One merged change's row: its all-in dollars and tokens, and its seconds from launch and from opening to merge. */
 function changeRow(
-  events: LedgerEvent[],
+  first: FirstTimes,
   change: MergedChangeDollars,
   dollars: WriterDollars,
   tokens: WriterDollars,
@@ -40,21 +79,10 @@ function changeRow(
   const number = change.number;
   const joined = change.writer !== undefined;
   const tokenChange = tokens.changes.find((c) => c.number === number);
-  const mergedAt = firstTime(
-    events,
-    (e) => e.kind === "pr.merged" && e.number === number,
-  );
-  const openedAt = firstTime(
-    events,
-    (e) => e.kind === "pr.opened" && e.number === number,
-  );
+  const mergedAt = first.merged.get(number);
+  const openedAt = first.opened.get(number);
   const launchedAt =
-    agent === undefined
-      ? undefined
-      : firstTime(
-          events,
-          (e) => e.kind === "session.launch" && e.agent === agent,
-        );
+    agent === undefined ? undefined : first.launched.get(agent);
   return {
     number,
     joined,
@@ -86,12 +114,13 @@ export function mergedChangesIn(
   const dollars = writerDollarsIn(events, window, options.prices);
   const tokens = writerDollarsIn(events, window, tokenPricesOf(events));
   const linked = linkedAgents(events);
+  const first = firstTimesOf(events);
   const sharedModels = [
     ...dollars.shared.judgeUnpriced,
     ...dollars.shared.orchestrateUnpriced,
   ];
   const changes = dollars.changes.map((change) =>
-    changeRow(events, change, dollars, tokens, {
+    changeRow(first, change, dollars, tokens, {
       agent: linked.get(change.number),
       sharedUnpriced: sharedModels.length > 0,
     }),

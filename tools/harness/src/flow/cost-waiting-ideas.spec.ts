@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { LedgerEvent } from "../ledger/index.js";
 import { ideaRowsIn } from "./cost-waiting-ideas.js";
 import { cumulativeOf } from "./cost-waiting-support.js";
+import { minOf } from "./fold.js";
 
 vi.mock("./cost-waiting-support.js", () => ({
   cumulativeOf: vi.fn(),
@@ -27,6 +28,17 @@ vi.mock("./writing-spend.js", () => ({
     unpriced: [...new Set([...a.unpriced, ...b.unpriced])].sort(),
   }),
 }));
+// The real fold is spread-free; this double folds the same way, so the site's result is what it passes in.
+const fold = vi.hoisted(() => ({
+  least: (values: Iterable<number>) => {
+    let m = Infinity;
+    for (const v of values) {
+      m = Math.min(m, v);
+    }
+    return m;
+  },
+}));
+vi.mock("./fold.js", () => ({ minOf: vi.fn(fold.least) }));
 vi.mock("./github-waits.js", () => ({
   time: (event: LedgerEvent) => Date.parse(event.occurredAt),
   firstTime: (events: LedgerEvent[], match: (e: LedgerEvent) => boolean) =>
@@ -260,5 +272,56 @@ describe("idea rows: what writing does not make an idea (#1093)", () => {
     expect(rows).toEqual([
       expect.objectContaining({ idea: "#7", tokens: 1000, dollars: 2.5 }),
     ]);
+  });
+});
+
+describe("idea rows: the first event through minOf", () => {
+  it("takes an idea's first event through minOf, never spreading its events, and measures the lead time from what it returns", () => {
+    vi.mocked(cumulativeOf).mockReturnValue({
+      tokens: 0,
+      dollars: 0,
+      unpriced: [],
+    });
+    vi.mocked(minOf).mockReturnValueOnce(Date.parse(at(30)));
+    const own = [
+      event("7", "token.split", 5),
+      event("7", "session.launch", 0),
+      event("7", "issue.closed", 60),
+    ];
+    const [row] = ideaRowsIn(own, [0, Infinity], OPTIONS);
+    expect(minOf).toHaveBeenCalledWith(
+      [5, 0, 60].map((minute) => Date.parse(at(minute))),
+    );
+    expect(row?.leadTimeSeconds).toBe(1800);
+  });
+});
+
+describe("idea rows: events grouped by idea once (#2753)", () => {
+  beforeEach(() => {
+    vi.mocked(cumulativeOf).mockReturnValue({
+      tokens: 0,
+      dollars: 0,
+      unpriced: [],
+    });
+  });
+
+  it("reads each event's idea a fixed number of times, not once per idea, so the rows grow with the events", () => {
+    let reads = 0;
+    const events: LedgerEvent[] = [];
+    for (let idea = 1; idea <= 60; idea++) {
+      for (let minute = 0; minute < 5; minute++) {
+        const stamped = event(String(idea), "token.split", minute);
+        Object.defineProperty(stamped, "idea", {
+          enumerable: true,
+          get: () => {
+            reads++;
+            return String(idea);
+          },
+        });
+        events.push(stamped);
+      }
+    }
+    ideaRowsIn(events, [0, Infinity], OPTIONS);
+    expect(reads).toBeLessThanOrEqual(events.length * 4);
   });
 });

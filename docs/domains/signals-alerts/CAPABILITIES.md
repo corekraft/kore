@@ -1,6 +1,6 @@
 ---
 status: active
-summary: The capabilities Signals and alerts offers, each with its status written by harness capability status from its evidence, its flag, the products it serves and its items; the external-dns and certificate alerts wait on #2543's decision, and alerts from events that are not series on #2544's.
+summary: The capabilities Signals and alerts offers, each with its status written by harness capability status from its evidence, its flag, the products it serves and its items; the external-dns and certificate alerts wait on a live proof and #2543's route for the platform rule file, and alerts from events that are not series on #2544's.
 last-verified: 2026-11-29
 capabilities:
   [
@@ -75,12 +75,12 @@ address set, Grafana's alerting sidecar loads every ConfigMap labelled
 another domain renders to put an alert on it.
 
 - **Decided by**
-  [ADR 0114](../../decisions/0114-give-the-platform-organization-default-dashboards-notify-only-alerts-and-default-retention.md)
+  [ADR 0114](decisions/0114-give-the-platform-organization-default-dashboards-notify-only-alerts-and-default-retention.md)
   (accepted), which gives the platform notify-only alerts;
-  [ADR 0128](../../decisions/0128-forward-fired-service-alerts-from-the-metrics-store-to-grafana-s-alert-manager.md)
+  [ADR 0128](decisions/0128-forward-fired-service-alerts-from-the-metrics-store-to-grafana-s-alert-manager.md)
   (accepted), which keeps one contact point in Grafana and names the
   notify-only label; and
-  [ADR 0177](../../decisions/0177-service-alert-rules-are-grafana-managed-rules-over-the-prometheus-datasource.md)
+  [ADR 0177](decisions/0177-service-alert-rules-are-grafana-managed-rules-over-the-prometheus-datasource.md)
   (accepted), which makes Grafana evaluate the routed rules.
 - **Flag:** `platform-portal`, declared in `infra/catalog/flags.yaml` and owned
   by Operator portal and GitOps, plus an address set at run time. It is on in
@@ -143,7 +143,7 @@ holds `KoreCollectorDown`, `KoreCollectorQueueNearCapacity`,
 `KoreCollectorExporterFailure`, over the OpenTelemetry Collector's own metrics.
 Prometheus evaluates them.
 
-- **Decided by** [ADR 0019](../../decisions/0019-telemetry-pipeline-wiring.md)
+- **Decided by** [ADR 0019](../telemetry/decisions/0019-telemetry-pipeline-wiring.md)
   (accepted), which put the rules in a plain rule file and kept Alertmanager
   disabled until routing was designed, and ADR 0114 (accepted), whose operator
   alerts come from the platform rule files.
@@ -159,8 +159,10 @@ Prometheus evaluates them.
 - **External-dns and certificate alerts.** `ExternalDNSSyncErrors` under
   `external-dns`, and `CertificateNotReady` and `CertificateNearExpiry` under
   `acme-dns01`, render as Grafana-managed rules in `kore-platform-alert-rules`
-  (PR #2026). They are built, but ADR 0182 is `proposed`, so they enter this
-  list once #2543 decides them.
+  (PR #2026). They are built. ADR 0182 is accepted (#3079, 2026-12-02), but no
+  live proof is recorded, and the route of the seven collector and disk rules
+  is still open under #2543. They enter this list once a live proof is
+  recorded; they are not proven or live today.
 - **An alert raised from an event that is not a series.** #2544 decides how,
   for #1530 and #1622.
 - **SLO burn-rate alerts** (#1158 to #1162) and the **probe-failure alert**

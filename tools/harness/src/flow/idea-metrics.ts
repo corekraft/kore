@@ -42,6 +42,7 @@ import {
   type QualifierWarnings,
   type ReworkMetrics,
 } from "./friction.js";
+import { maxOf, minOf } from "./fold.js";
 import { firstTime, time } from "./github-waits.js";
 import { retroProposalsDropped } from "./retro-dropped.js";
 import { inWindow, type Span } from "./scope.js";
@@ -67,7 +68,7 @@ export function leadTime(
   for (const [idea, own] of byIdea) {
     const outcome = firstClosed(own);
     if (outcome !== undefined && inWindow(window, outcome)) {
-      const first = Math.min(...own.map(time));
+      const first = minOf(own.map(time));
       ideas.push({ idea, seconds: (outcome - first) / 1000 });
     }
   }
@@ -78,7 +79,7 @@ export function leadTime(
   return {
     ideas,
     medianSeconds: median(seconds),
-    maxSeconds: seconds.length === 0 ? null : Math.max(...seconds),
+    maxSeconds: seconds.length === 0 ? null : maxOf(seconds),
   };
 }
 

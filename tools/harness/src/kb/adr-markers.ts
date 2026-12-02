@@ -1,8 +1,12 @@
-// The bare `ADR: NNNN` code marker: its number resolves through the ADR lookup in either decision folder (ADR 0193 Refinements).
+// The bare `ADR: NNNN` code marker: its number resolves through the ADR lookup at its classified home (ADR 0193 Refinements).
 // ADR: 0193
 // Docs: infra/plans/4-knowledge.md#step-3-knowledge-health-check
 
-import { AdrDuplicateError, AdrNotFoundError } from "../adr/index.js";
+import {
+  AdrDuplicateError,
+  AdrHomeError,
+  AdrNotFoundError,
+} from "../adr/index.js";
 import {
   MARKER,
   bareAdr,
@@ -42,6 +46,9 @@ function lookupProblem(
       "renumber one so each ADR number names one file",
     );
   }
+  if (error instanceof AdrHomeError) {
+    return finding(file, line, error.problem, error.fix);
+  }
   throw error;
 }
 
@@ -75,7 +82,7 @@ async function markerProblem(
 
 /**
  * The bare `ADR: NNNN` markers in code: each number resolves through `adrPath`
- * to one ADR in either decision folder, and a `#anchor` is checked in the ADR
+ * to one ADR at its classified home, and a `#anchor` is checked in the ADR
  * it resolves to. Async because the lookup reads the filesystem; findings()
  * leaves these markers to this check.
  */

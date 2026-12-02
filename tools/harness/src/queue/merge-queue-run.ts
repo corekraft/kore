@@ -10,20 +10,24 @@ import type { MergeQueuePlan, QueueStep } from "./merge-queue.js";
 export type WriteResult =
   { readonly ok: true } | { readonly ok: false; readonly error: string };
 
-/** The two writes a run makes; the caller supplies them, so the run is testable with fakes. */
+/** The writes a run makes; the caller supplies them, so the run is testable with fakes. */
 export interface MergeQueueActions {
   /** Merges main into the pull request's head, which moves the head and needs its evidence rerun. */
   updateBranch(pr: number): Promise<WriteResult>;
+  /** Dispatches full.yml's full job for the pull request's head, without waiting for it; lands nothing. */
+  dispatchFull(pr: number): Promise<WriteResult>;
   /** Lands the pull request through `judge merge`, which re-runs the precheck and squash-merges. */
   land(pr: number): Promise<WriteResult>;
 }
 
-/** What became of one planned step: reported without a write, updated, landed, failed, or not run. */
+/** What became of one planned step: reported without a write, updated, full-dispatched, landed, failed, or not run. */
 export type StepOutcome =
-  "reported" | "updated" | "landed" | "failed" | "not-run";
+  "reported" | "updated" | "full-dispatched" | "landed" | "failed" | "not-run";
 
 export interface RunStep extends QueueStep {
   readonly outcome: StepOutcome;
+  /** The error a failed step's write reported, named for the operator; absent for any other outcome. */
+  readonly error?: string;
 }
 
 export interface MergeQueueRun {
@@ -43,7 +47,9 @@ interface Settled {
 }
 
 /**
- * Walks the plan. A failed write stops the run and names its pull request; so does the landing, the
+ * Walks the plan. A failed full dispatch is reported on its pull request and the run goes on, as a
+ * skip does: it lands nothing, so the next pull request in order still gets its step (#2971). A
+ * failed branch update or land stops the run and names its pull request; so does the landing, the
  * only land a plan makes, after which the remaining steps wait for the next run.
  */
 export async function runMergeQueue(
@@ -59,12 +65,16 @@ export async function runMergeQueue(
       continue;
     }
     const settled = await runStep(planned, actions);
-    if (settled.error !== undefined) {
+    if (settled.error !== undefined && planned.action !== "dispatch-full") {
       failed = { pr: planned.pr, error: settled.error };
     } else if (settled.landed) {
       landed = planned.pr;
     }
-    steps.push({ ...planned, outcome: settled.outcome });
+    steps.push({
+      ...planned,
+      outcome: settled.outcome,
+      ...(settled.error === undefined ? {} : { error: settled.error }),
+    });
   }
   return {
     steps,
@@ -80,6 +90,13 @@ async function runStep(
 ): Promise<Settled> {
   if (step.action === "merge-main") {
     return settle(await actions.updateBranch(step.pr), "updated", false);
+  }
+  if (step.action === "dispatch-full") {
+    return settle(
+      await actions.dispatchFull(step.pr),
+      "full-dispatched",
+      false,
+    );
   }
   if (step.action === "land") {
     return settle(await actions.land(step.pr), "landed", true);

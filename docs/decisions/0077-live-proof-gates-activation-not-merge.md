@@ -1,5 +1,6 @@
 ---
 status: accepted
+scope: platform
 summary: Live proof of a cluster-facing change gates turning it on in an environment, not merging it, except for changes declared no-behaviour-change.
 date: 2026-11-11
 last-verified: 2026-11-23
@@ -75,7 +76,7 @@ the environment's `features:` map.
 
 ## Refinement 2026-11-23: an app flag is proven by platform evidence
 
-Source: [GitHub issue #1532](https://github.com/corekraft/kore/issues/1532), under [#1510](https://github.com/corekraft/kore/issues/1510) and [#1486](https://github.com/corekraft/kore/issues/1486); [ADR 0174](0174-the-platform-turns-an-app-flag-on-from-evidence-it-collected-itself.md) sets the evidence.
+Source: [GitHub issue #1532](https://github.com/corekraft/kore/issues/1532), under [#1510](https://github.com/corekraft/kore/issues/1510) and [#1486](https://github.com/corekraft/kore/issues/1486); [ADR 0174](../domains/evidence-activation/decisions/0174-the-platform-turns-an-app-flag-on-from-evidence-it-collected-itself.md) sets the evidence.
 
 An app flag is not a `features:` entry in an overlay. Its state is a map in the
 app's record in git, which Argo renders into a file the app mounts. Reading the

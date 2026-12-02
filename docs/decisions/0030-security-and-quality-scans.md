@@ -1,5 +1,6 @@
 ---
 status: accepted
+scope: platform
 summary: Repository scans run through pinned mise tools - TruffleHog (secrets), OSV-Scanner (npm lockfiles), Semgrep with committed rules (SAST), actionlint and zizmor (workflows), hadolint (Dockerfiles) - gated in CI at any finding, with narrow inline ignores only.
 date: 2026-11-08
 last-verified: 2026-11-08

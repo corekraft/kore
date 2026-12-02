@@ -26,6 +26,7 @@ export function adrFile(n: string, slug: string): string {
   return [
     "---",
     "status: accepted",
+    "scope: platform",
     "summary: Existing.",
     "date: 2026-01-01",
     "last-verified: 2026-01-01",
@@ -47,6 +48,9 @@ export class MemoryFs implements FileSystem {
       throw new Error(`path outside the repository root: ${path}`);
     }
     return path.slice(ROOT.length + 1);
+  }
+  async *readLines(path: string): AsyncIterable<string> {
+    yield* (await this.readFile(path)).split("\n");
   }
   readFile(path: string): Promise<string> {
     const text = this.files.get(this.rel(path));
@@ -122,10 +126,27 @@ export class MemoryFs implements FileSystem {
   }
 }
 
+/**
+ * The classification list for the fixture's ADRs and the ones its tests create:
+ * `adr new` writes 0004 and the supersede tests name 0009. All are platform-wide,
+ * so each resolves at docs/decisions (ADR 0193).
+ */
+const CLASSIFICATION = JSON.stringify(
+  {
+    "0001": { home: "platform", why: "Stays at the root." },
+    "0003": { home: "platform", why: "Stays at the root." },
+    "0004": { home: "platform", why: "Stays at the root." },
+    "0009": { home: "platform", why: "Stays at the root." },
+  },
+  null,
+  2,
+);
+
 export function fixture(extra: Record<string, string> = {}) {
   const fs = new MemoryFs(
     new Map([
       ["docs/index.md", INDEX],
+      ["docs/decisions/classification.yaml", CLASSIFICATION],
       ["docs/decisions/0001-first.md", adrFile("0001", "first")],
       ["docs/decisions/0003-third.md", adrFile("0003", "third")],
       [

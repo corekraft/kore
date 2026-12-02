@@ -76,7 +76,7 @@ Each frontend release is an image built from a pinned static-server base with
 the build inside it, signed and deployed by digest, and served by the Gateway
 at `/` on its service's host, beside its BFF at `/api`.
 
-- **Decided by** [ADR 0045](../../decisions/0045-static-frontends-as-signed-images.md)
+- **Decided by** [ADR 0045](decisions/0045-static-frontends-as-signed-images.md)
   (accepted).
 - **Flag:** none. It is older than flags: the template and its chart predate
   [ADR 0077](../../decisions/0077-live-proof-gates-activation-not-merge.md).
@@ -92,8 +92,8 @@ The Kotlin BFF template builds with Jib onto the pinned OL9 GraalVM JDK base,
 runs as a JVM with the OpenTelemetry Java agent, and starts from Spring AOT and
 a JDK AOT cache trained at build time with no secret present.
 
-- **Decided by** [ADR 0046](../../decisions/0046-bff-jvm-with-agent-and-aot-cache.md)
-  and [ADR 0144](../../decisions/0144-run-the-kotlin-bff-on-the-ol9-graalvm-base-so-it-starts-on-x86-64-v2-hosts.md),
+- **Decided by** [ADR 0046](decisions/0046-bff-jvm-with-agent-and-aot-cache.md)
+  and [ADR 0144](decisions/0144-run-the-kotlin-bff-on-the-ol9-graalvm-base-so-it-starts-on-x86-64-v2-hosts.md),
   which moves the base to OL9 (both accepted).
 - **Flag:** none. The template image is published as a dark launch; a
   deployment reads its digest only through a lock bump, a separate
@@ -107,10 +107,10 @@ a JDK AOT cache trained at build time with no secret present.
 ## workload-autoscaling
 
 metrics-server is a catalog release, and the workload chart gives each
-Deployment a CPU HorizontalPodAutoscaler of at least two replicas and a
-PodDisruptionBudget, leaving the replica count to the autoscaler.
+Deployment a CPU HorizontalPodAutoscaler of at least two replicas, leaving the
+replica count to the autoscaler.
 
-- **Decided by** [ADR 0047](../../decisions/0047-autoscaling-metrics-server-then-keda.md)
+- **Decided by** [ADR 0047](decisions/0047-autoscaling-metrics-server-then-keda.md)
   (accepted).
 - **Flag:** `autoscaling-defaults`, on in local.
 - **Products:** Golden-path app kit; Ship an app from push to flag-on.
@@ -127,7 +127,7 @@ runs as one pod with no autoscaler (#1837). This capability keeps the session
 in a shared store so the signed-in BFF scales as ADR 0047 decides every BFF
 does.
 
-- **Decided by** [ADR 0047](../../decisions/0047-autoscaling-metrics-server-then-keda.md)
+- **Decided by** [ADR 0047](decisions/0047-autoscaling-metrics-server-then-keda.md)
   (accepted): BFFs scale horizontally with at least two replicas. #1841 records
   the store it chooses in its own ADR.
 - **Flag:** `golden-path-signin`, which #1841 ships behind.
@@ -162,7 +162,7 @@ Refinements of 2026-11-29):
 - **The golden-path sign-in** (`golden-path-signin`, on in local, idea 0080).
   #2622 records it as an ADR.
 - **The safety defaults** (`golden-path-safety-defaults`): rest on ADR 0154,
-  still `proposed`.
+  accepted 2026-12-02.
 - **The service identity** (`golden-path-service-identity`, #1551): no ADR.
 - **The migration hook** and the shadow migration hook Database change safety
   requests (#2506): rest on ADR 0171, still `proposed`; Database change safety

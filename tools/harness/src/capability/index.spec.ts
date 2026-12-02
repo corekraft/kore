@@ -16,6 +16,7 @@ vi.mock("./tree.js", () => ({ repositoryTree: vi.fn() }));
 describe("capability barrel", () => {
   it("exposes exactly the status run, the evidence source, the repository tree and the decided-by ADR resolver", () => {
     expect(Object.keys(capability).sort()).toEqual([
+      "capabilityCheck",
       "capabilityStatus",
       "decidedByStatuses",
       "evidenceSource",

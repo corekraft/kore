@@ -947,4 +947,39 @@
       "home": "factory",
       "why": "Sets how CI's secret scan reads a pull request's commits (factory item #1978); refines platform's 0030 without a repository-wide rule.",
     },
+  "0198":
+    {
+      "home": "factory",
+      "why": "Factory roles start from their own definitions behind the factory-roles flag; refines 0078 (role panes) for the factory alone.",
+    },
+  "0199":
+    {
+      "home": "factory",
+      "why": "The judge precheck treats the .codex/skills links as developer tooling.",
+    },
+  "0200":
+    {
+      "home": "platform",
+      "why": "Refines 0098 and 0106 for every package: a unit spec file's budget scales with the vitest worker count, the package run budget stays.",
+    },
+  "0201":
+    {
+      "home": "factory",
+      "why": "The judge precheck treats the full workflow as developer tooling.",
+    },
+  "0204":
+    {
+      "home": "platform",
+      "why": "A rule for every code and config file in every domain, refining the AGENTS.md live-run rule and ADR 0104.",
+    },
+  "0206":
+    {
+      "home": "factory",
+      "why": "The reserved matcher's credentials entry, refining the closed list of ADR 0120.",
+    },
+  "0207":
+    {
+      "home": "secrets",
+      "why": "Who owns OpenBao's secret/ mount and Kubernetes auth method, refining ADR 0167 for the secrets domain.",
+    },
 }

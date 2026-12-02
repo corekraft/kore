@@ -2,7 +2,14 @@ export { PATTERNS, parseDeclaration, type Pattern } from "./declaration.js";
 export { applyChecklist, modesFrom, type ItemModes } from "./checklist.js";
 export type { ItemVerdict } from "./checks.js";
 export { JudgeError } from "./errors.js";
-export { reviewCheck, type PrComment, type PrView } from "./checks.js";
+export {
+  FULL_JOB,
+  FULL_WORKFLOW,
+  gatherChecks,
+  reviewCheck,
+  type PrComment,
+  type PrView,
+} from "./checks.js";
 export { auditDeclaration, type Audit } from "./declaration-audit.js";
 export { harnessFreshness, type Freshness } from "./freshness.js";
 export {
@@ -32,6 +39,7 @@ export {
   type ReviewRunResult,
 } from "./review-run.js";
 export { reviewerBrief } from "./review-run.js";
+export { BranchReview, type BranchReviewPorts } from "./review-branch.js";
 export { hasSentBack, sendBackBody } from "./send-back.js";
 export { reviewersFor, type ReviewerSources } from "./reviewers.js";
 export { diffStat, selectDiff, type FileStat } from "./diff-select.js";

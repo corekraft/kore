@@ -17,6 +17,7 @@ export type FakeFileSystem = { [K in keyof FileSystem]: Mock<FileSystem[K]> };
 
 export function fakeFileSystem(): FakeFileSystem {
   return {
+    readLines: vi.fn<FileSystem["readLines"]>(),
     readFile: vi.fn<FileSystem["readFile"]>(),
     writeFile: vi.fn<FileSystem["writeFile"]>(),
     createFile: vi.fn<FileSystem["createFile"]>(),
@@ -93,6 +94,16 @@ export function fakeDeps(): FakeDeps {
     stdout: vi.fn<CliDeps["stdout"]>(),
     stderr: vi.fn<CliDeps["stderr"]>(),
   };
+}
+
+/**
+ * The fake deps for a start, whose clock never fires on its own: a start waits on its run, and only a spec that
+ * fires the timer it is given (#2874) moves past the start timeout. The default fake sleep resolves at once.
+ */
+export function hungClockDeps(): FakeDeps {
+  const deps = fakeDeps();
+  deps.clock.sleep.mockReturnValue(new Promise<void>(() => undefined));
+  return deps;
 }
 
 /** A command context over the fake deps; a spec overrides only what it reads. */

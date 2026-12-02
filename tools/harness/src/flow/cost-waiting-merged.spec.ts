@@ -1,8 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { LedgerEvent } from "../ledger/index.js";
 import { mergedChangesIn } from "./cost-waiting-merged.js";
+import { firstTime } from "./github-waits.js";
 import { linkedAgents } from "./writer-join.js";
-import { writerDollarsIn, type WriterDollars } from "./writer-attribution.js";
+import {
+  type MergedChangeDollars,
+  writerDollarsIn,
+  type WriterDollars,
+} from "./writer-attribution.js";
 
 vi.mock("./writer-attribution.js", () => ({ writerDollarsIn: vi.fn() }));
 vi.mock("./writer-join.js", () => ({ linkedAgents: vi.fn() }));
@@ -12,11 +17,13 @@ vi.mock("./cost-waiting-support.js", async (importOriginal) => ({
 }));
 vi.mock("./github-waits.js", () => ({
   time: (event: LedgerEvent) => Date.parse(event.occurredAt),
-  firstTime: (events: LedgerEvent[], match: (e: LedgerEvent) => boolean) =>
-    events
-      .filter(match)
-      .map((e) => Date.parse(e.occurredAt))
-      .sort((a, b) => a - b)[0],
+  firstTime: vi.fn(
+    (events: LedgerEvent[], match: (e: LedgerEvent) => boolean) =>
+      events
+        .filter(match)
+        .map((e) => Date.parse(e.occurredAt))
+        .sort((a, b) => a - b)[0],
+  ),
 }));
 
 const MINUTE = 60_000;
@@ -180,5 +187,95 @@ describe("an unpriced model is named, never read as zero", () => {
 
     expect(merged.status).toBe("insufficient prices");
     expect(merged.models).toEqual(["zeta"]);
+  });
+});
+
+const numbersOf = (count: number) =>
+  Array.from({ length: count }, (_, i) => 100 + i);
+
+/** Every change joined by its own writer: launched at minute 0, opened at 5, merged at 30. */
+const eventsOf = (count: number): LedgerEvent[] =>
+  numbersOf(count).flatMap((number) => [
+    ledger({
+      kind: "session.launch",
+      agent: `writer-${number}`,
+      occurredAt: at(0),
+    }),
+    ledger({ kind: "pr.opened", number, occurredAt: at(5) }),
+    ledger({ kind: "pr.merged", number, occurredAt: at(30) }),
+  ]);
+
+/** Reads the merged changes of `events` with `count` joined changes, each written by `writer-<number>`. */
+const readMerged = (events: LedgerEvent[], count: number) => {
+  const row = (number: number): MergedChangeDollars => ({
+    number,
+    tier: "haiku",
+    writer: 7,
+    reviewer: 1,
+    unpriced: [],
+  });
+  vi.mocked(linkedAgents).mockReturnValue(
+    new Map(numbersOf(count).map((n): [number, string] => [n, `writer-${n}`])),
+  );
+  const dollars = { ...attributed(7, 1), changes: numbersOf(count).map(row) };
+  vi.mocked(writerDollarsIn)
+    .mockReset()
+    .mockReturnValueOnce(dollars)
+    .mockReturnValueOnce(dollars);
+  return mergedChangesIn(events, WINDOW, OPTIONS);
+};
+
+describe("the first times come from one pass over the events, not a scan per change", () => {
+  /** How many first-time scans reading `count` joined merged changes made. */
+  const scansFor = (count: number): number => {
+    vi.mocked(firstTime).mockClear();
+    readMerged(eventsOf(count), count);
+    return vi.mocked(firstTime).mock.calls.length;
+  };
+
+  it("makes the same number of first-time scans however many merged changes it reads", () => {
+    expect(scansFor(6)).toBe(scansFor(1));
+  });
+
+  it("reads each of six changes' launch-to-merge and open-to-merge seconds from its own events", () => {
+    const merged = readMerged(eventsOf(6), 6);
+
+    expect(merged.changes).toEqual(
+      numbersOf(6).map((number) =>
+        expect.objectContaining({
+          number,
+          joined: true,
+          launchToMergeSeconds: 1800,
+          waitSeconds: 1500,
+        }),
+      ),
+    );
+  });
+
+  it("takes each key's earliest merge, open and launch, whatever order the events come in", () => {
+    const merged = readMerged(
+      [
+        ledger({ kind: "pr.merged", number: 100, occurredAt: at(40) }),
+        ledger({ kind: "pr.merged", number: 100, occurredAt: at(30) }),
+        ledger({ kind: "pr.opened", number: 100, occurredAt: at(9) }),
+        ledger({ kind: "pr.opened", number: 100, occurredAt: at(5) }),
+        ledger({
+          kind: "session.launch",
+          agent: "writer-100",
+          occurredAt: at(2),
+        }),
+        ledger({
+          kind: "session.launch",
+          agent: "writer-100",
+          occurredAt: at(0),
+        }),
+      ],
+      1,
+    );
+
+    expect(merged.changes[0]).toMatchObject({
+      launchToMergeSeconds: 1800,
+      waitSeconds: 1500,
+    });
   });
 });

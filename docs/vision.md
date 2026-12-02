@@ -23,17 +23,17 @@ Markdown file is the source; update both together.
 
 ## The Board
 
-| Pillar                                           | What it means                                                                                                                                                                                                            | Builds on                                                                                                                                                                                                            |
-| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **One home for every app**                       | Nothing is a one-off: services follow one contract, and the platform components outside it are a listed, recorded set.                                                                                                   | [Plan 1](../infra/plans/1-initialize.md), [ADR 0002](decisions/0002-tool-responsibility-boundaries.md)                                                                                                               |
-| **Static frontends, small backends**             | Frontends are static builds hosted anywhere static. Each one gets a small, stateless backend for frontend (BFF) that holds its secrets and scales horizontally.                                                          | [ADR 0009](decisions/0009-encrypted-secrets-through-external-secrets.md), [ADR 0006](decisions/0006-istio-ambient-gateway-api.md)                                                                                    |
-| **Organizations are tenants**                    | An organization is one tenant. It can hold sub-organizations (an umbrella of companies), and each one hosts its own services under its own domains.                                                                      | New: tenancy API                                                                                                                                                                                                     |
-| **Every dependency, scoped to the organization** | Object storage, a durable message bus, document, relational, and key-value stores are claims against platform APIs, isolated by organization.                                                                            | [ADR 0008](decisions/0008-crossplane-postgresql-platform-api.md), [ADR 0003](decisions/0003-separate-claims-and-retain-data.md)                                                                                      |
-| **A developer portal out of the box**            | Every tenant gets its own Backstage, Argo CD, and Keycloak (the platform Keycloak first, tenant Keycloaks later), wired to the tenancy model: each organization sees its own catalog and delivers its services from git. | New: portal, GitOps delivery                                                                                                                                                                                         |
-| **Business and developer platform**              | Business users manage companies, members, domains, and usage. Developers ship, observe, and operate services. Both views read the same model.                                                                            | New: human identity, usage                                                                                                                                                                                           |
-| **Observed from the first request**              | Logs, metrics, and traces from every service, data store, and platform component reach org-scoped backends with no setup. Dashboards and alerts come with each service.                                                  | [ADR 0010](decisions/0010-opentelemetry-collector-ingestion.md), [ADR 0019](decisions/0019-telemetry-pipeline-wiring.md)                                                                                             |
-| **Secure and verified by default**               | Signed digests only, mesh identity, mutual TLS, policy, and encrypted secrets come with every service. A tenant cannot opt out.                                                                                          | [ADR 0005](decisions/0005-release-automation-signed-image-trust.md), [ADR 0007](decisions/0007-workload-identity-and-layered-authorization.md), [ADR 0017](decisions/0017-gatekeeper-policy-families-audit-first.md) |
-| **Provider-neutral, local first**                | A service moves from the local k3d cluster to a managed cloud by changing environment configuration, never service code.                                                                                                 | [ADR 0012](decisions/0012-environment-overlays-hold-provider-specifics.md)                                                                                                                                           |
+| Pillar                                           | What it means                                                                                                                                                                                                            | Builds on                                                                                                                                                                                                                                                           |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **One home for every app**                       | Nothing is a one-off: services follow one contract, and the platform components outside it are a listed, recorded set.                                                                                                   | [Plan 1](../infra/plans/1-initialize.md), [ADR 0002](decisions/0002-tool-responsibility-boundaries.md)                                                                                                                                                              |
+| **Static frontends, small backends**             | Frontends are static builds hosted anywhere static. Each one gets a small, stateless backend for frontend (BFF) that holds its secrets and scales horizontally.                                                          | [ADR 0009](domains/secrets/decisions/0009-encrypted-secrets-through-external-secrets.md), [ADR 0006](decisions/0006-istio-ambient-gateway-api.md)                                                                                                                   |
+| **Organizations are tenants**                    | An organization is one tenant. It can hold sub-organizations (an umbrella of companies), and each one hosts its own services under its own domains.                                                                      | New: tenancy API                                                                                                                                                                                                                                                    |
+| **Every dependency, scoped to the organization** | Object storage, a durable message bus, document, relational, and key-value stores are claims against platform APIs, isolated by organization.                                                                            | [ADR 0008](domains/data-services/decisions/0008-crossplane-postgresql-platform-api.md), [ADR 0003](decisions/0003-separate-claims-and-retain-data.md)                                                                                                               |
+| **A developer portal out of the box**            | Every tenant gets its own Backstage, Argo CD, and Keycloak (the platform Keycloak first, tenant Keycloaks later), wired to the tenancy model: each organization sees its own catalog and delivers its services from git. | New: portal, GitOps delivery                                                                                                                                                                                                                                        |
+| **Business and developer platform**              | Business users manage companies, members, domains, and usage. Developers ship, observe, and operate services. Both views read the same model.                                                                            | New: human identity, usage                                                                                                                                                                                                                                          |
+| **Observed from the first request**              | Logs, metrics, and traces from every service, data store, and platform component reach org-scoped backends with no setup. Dashboards and alerts come with each service.                                                  | [ADR 0010](domains/telemetry/decisions/0010-opentelemetry-collector-ingestion.md), [ADR 0019](domains/telemetry/decisions/0019-telemetry-pipeline-wiring.md)                                                                                                        |
+| **Secure and verified by default**               | Signed digests only, mesh identity, mutual TLS, policy, and encrypted secrets come with every service. A tenant cannot opt out.                                                                                          | [ADR 0005](domains/images/decisions/0005-release-automation-signed-image-trust.md), [ADR 0007](domains/identity/decisions/0007-workload-identity-and-layered-authorization.md), [ADR 0017](domains/policy/decisions/0017-gatekeeper-policy-families-audit-first.md) |
+| **Provider-neutral, local first**                | A service moves from the local k3d cluster to a managed cloud by changing environment configuration, never service code.                                                                                                 | [ADR 0012](decisions/0012-environment-overlays-hold-provider-specifics.md)                                                                                                                                                                                          |
 
 ## Who It Serves
 
@@ -71,11 +71,11 @@ Rules the model keeps:
 - **The tenant root is the isolation boundary.** Tenants share one cluster and
   are isolated per service environment namespace by mesh, network policy,
   quotas, and admission
-  ([ADR 0037](decisions/0037-tenant-isolation-by-namespace.md)).
+  ([ADR 0037](domains/suborgs/decisions/0037-tenant-isolation-by-namespace.md)).
 - **Sharing is an owner's grant.** Within a tenant, a service is shared only
   when its owner grants it, and a parent can block grants in its subtree. Only
   an operator grants across tenants
-  ([ADR 0039](decisions/0039-service-sharing-by-owner-grant.md)).
+  ([ADR 0039](domains/suborgs/decisions/0039-service-sharing-by-owner-grant.md)).
 - **Policy flows down and only tightens.** A sub-organization inherits members,
   quotas, allowed domains, and policy from its parent, and can narrow them but
   never widen them.
@@ -87,18 +87,18 @@ Rules the model keeps:
   environment gets its own namespace with a tenant label and an organization
   label, and the controller resolves ancestry from the model, so reorganizing
   companies never means moving workloads
-  ([ADR 0038](decisions/0038-organization-hierarchy-depth-and-labels.md)).
+  ([ADR 0038](domains/suborgs/decisions/0038-organization-hierarchy-depth-and-labels.md)).
 
 How it maps onto what Kore already does:
 
-| Concept      | Platform API (proposed)                                                                                            | Composes into                                                                                                                                                                                                                                                              |
-| ------------ | ------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Organization | `Organization.platform.kore.dev`, with a `parent` field and its domains                                            | RBAC groups, ResourceQuota and LimitRange defaults, delegated zones, a default zone, and a service base, Gatekeeper parameters                                                                                                                                             |
-| Service      | `Service.platform.kore.dev`, owned by one organization, with its hostnames                                         | A namespace per environment with ambient enrollment and image admission ([ADR 0025](decisions/0025-application-namespace-ambient-enrollment.md), [ADR 0032](decisions/0032-application-namespace-image-admission.md)); routes, certificates, and DNS records for its hosts |
-| Capability   | Data claims such as `PostgreSQLInstance`, and the other [data services](#data-services-scoped-to-the-organization) | Unchanged: services claim capabilities, and environments choose the implementation                                                                                                                                                                                         |
+| Concept      | Platform API (proposed)                                                                                            | Composes into                                                                                                                                                                                                                                                                                                   |
+| ------------ | ------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Organization | `Organization.platform.kore.dev`, with a `parent` field and its domains                                            | RBAC groups, ResourceQuota and LimitRange defaults, delegated zones, a default zone, and a service base, Gatekeeper parameters                                                                                                                                                                                  |
+| Service      | `Service.platform.kore.dev`, owned by one organization, with its hostnames                                         | A namespace per environment with ambient enrollment and image admission ([ADR 0025](domains/mesh-security/decisions/0025-application-namespace-ambient-enrollment.md), [ADR 0032](domains/images/decisions/0032-application-namespace-image-admission.md)); routes, certificates, and DNS records for its hosts |
+| Capability   | Data claims such as `PostgreSQLInstance`, and the other [data services](#data-services-scoped-to-the-organization) | Unchanged: services claim capabilities, and environments choose the implementation                                                                                                                                                                                                                              |
 
 These follow the pattern of the PostgreSQL API ([ADR
-0008](decisions/0008-crossplane-postgresql-platform-api.md)): a portable
+0008](domains/data-services/decisions/0008-crossplane-postgresql-platform-api.md)): a portable
 Crossplane API that controllers reconcile. Kore coordinates it and never
 reconciles it itself.
 
@@ -106,7 +106,7 @@ reconciles it itself.
 
 Organizations bring their own domains by delegating a zone to the platform's
 DNS, and services are subdomains inside those zones
-([ADR 0042](decisions/0042-organization-domains-by-delegation.md)). With
+([ADR 0042](domains/names-certificates/decisions/0042-organization-domains-by-delegation.md)). With
 `apps.example.com` delegated and chosen as the service base, a service named
 `auth` is served at `auth.apps.example.com`.
 
@@ -158,12 +158,12 @@ Upstream controllers deliver it, and Kore coordinates them:
   accepts them ([ADR 0006](decisions/0006-istio-ambient-gateway-api.md)).
 - **Certificates.** cert-manager issues certificates for each zone, including
   DNS-01 wildcards, and locally from the local issuer
-  ([ADR 0013](decisions/0013-local-tls-before-gateway.md)). A wildcard such as
+  ([ADR 0013](domains/names-certificates/decisions/0013-local-tls-before-gateway.md)). A wildcard such as
   `*.apps.example.com` covers one label only, so `api.auth.apps.example.com`
   needs its own certificate.
 - **Ownership policy.** A Gatekeeper constraint checks every hostname against
   the organization's zones, starting in audit mode
-  ([ADR 0017](decisions/0017-gatekeeper-policy-families-audit-first.md)).
+  ([ADR 0017](domains/policy/decisions/0017-gatekeeper-policy-families-audit-first.md)).
 
 ## The Golden Path: Frontend, BFF, Data
 
@@ -187,7 +187,7 @@ graph LR
   built from a pinned static-server base with the build inside it, signed and
   deployed by digest. GitHub Pages or object storage is a per-service escape
   hatch whose files sit outside signature admission
-  ([ADR 0045](decisions/0045-static-frontends-as-signed-images.md)).
+  ([ADR 0045](domains/golden-path/decisions/0045-static-frontends-as-signed-images.md)).
 - **Same site as its BFF.** The browser should reach the frontend and its BFF
   on one site, for example `auth.apps.example.com` and
   `auth.apps.example.com/api` through the Gateway, or
@@ -224,7 +224,7 @@ graph LR
   digest written to a file that the sign and deploy-by-digest steps use
   directly. `kore` runs the template's Jib task instead of a Docker build for
   these services, which refines
-  [ADR 0015](decisions/0015-local-signed-image-delivery.md). The base image is
+  [ADR 0015](domains/images/decisions/0015-local-signed-image-delivery.md). The base image is
   pinned by digest.
 - **The OpenTelemetry Java agent is baked in.** Jib adds the agent jar to the
   image and starts the JVM with `-javaagent`, so instrumentation is part of the
@@ -235,7 +235,7 @@ graph LR
   application once as a training run, with the same JDK, flags, and agent and
   no secrets, and bakes the resulting JDK AOT cache into the image beside
   Spring's ahead-of-time processing, so every pod starts from it
-  ([ADR 0046](decisions/0046-bff-jvm-with-agent-and-aot-cache.md)).
+  ([ADR 0046](domains/golden-path/decisions/0046-bff-jvm-with-agent-and-aot-cache.md)).
 - **Native image is an exception.** The agent cannot run inside a GraalVM
   native image, so a native build, with the OpenTelemetry Spring Boot starter
   instead, is allowed only as a recorded exception.
@@ -248,7 +248,7 @@ graph LR
   with at least two replicas and a disruption budget, and leaves the replica
   count out so Helm and Argo CD never fight it. KEDA follows for request-rate
   scaling; BFFs do not scale to zero
-  ([ADR 0047](decisions/0047-autoscaling-metrics-server-then-keda.md)).
+  ([ADR 0047](domains/golden-path/decisions/0047-autoscaling-metrics-server-then-keda.md)).
 
 ### Data and Capabilities
 
@@ -263,9 +263,9 @@ Every dependency a service needs is a claim against a platform API, owned by
 the service and scoped to its organization. The service receives a connection
 Secret and speaks the standard protocol; the environment picks the
 implementation, as the PostgreSQL API already does
-([ADR 0008](decisions/0008-crossplane-postgresql-platform-api.md)). The local
+([ADR 0008](domains/data-services/decisions/0008-crossplane-postgresql-platform-api.md)). The local
 implementations are decided in
-[ADR 0049](decisions/0049-data-store-implementations.md).
+[ADR 0049](domains/data-services/decisions/0049-data-store-implementations.md).
 
 | Capability          | Contract the app sees                     | Local implementation                                    | Managed substitutes                                        | Default tenancy                                               |
 | ------------------- | ----------------------------------------- | ------------------------------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------------- |
@@ -290,10 +290,10 @@ Rules every data service keeps:
   prefix ACLs and quotas or bucket policies. A tenant root can get its own
   Kafka cluster or object store when its administrators request it and an
   operator approves
-  ([ADR 0048](decisions/0048-data-service-tenancy-tiers.md)).
+  ([ADR 0048](domains/data-services/decisions/0048-data-service-tenancy-tiers.md)).
 - **Retained and recoverable.** Data is retained by default, and each
   capability gets export and restore, as PostgreSQL has
-  ([ADR 0029](decisions/0029-local-export-and-restore.md)).
+  ([ADR 0029](domains/data-protection/decisions/0029-local-export-and-restore.md)).
 - **Open source locally.** The MongoDB server is licensed under the SSPL and
   Redis under RSALv2, SSPL, or AGPLv3, so the local implementations are open
   implementations of the same protocols, FerretDB and Valkey, and no image
@@ -305,8 +305,8 @@ Rules every data service keeps:
 Telemetry is part of the platform, not a step each team adds. Plan 2 Step 11
 installs the pipeline: services send OTLP to the Collector, which exports to
 Prometheus, Loki, and Tempo, with Grafana in front
-([ADR 0010](decisions/0010-opentelemetry-collector-ingestion.md),
-[ADR 0019](decisions/0019-telemetry-pipeline-wiring.md)). The vision makes it
+([ADR 0010](domains/telemetry/decisions/0010-opentelemetry-collector-ingestion.md),
+[ADR 0019](domains/telemetry/decisions/0019-telemetry-pipeline-wiring.md)). The vision makes it
 automatic for every service and scopes it to the organization.
 
 What a service gets without writing any instrumentation:
@@ -335,13 +335,13 @@ What a service gets without writing any instrumentation:
   Prometheus is read through a label-enforcing proxy, and Mimir replaces it
   when a tenant needs its own metric retention or limits. Within a tenant,
   dashboards are foldered per organization
-  ([ADR 0050](decisions/0050-tenant-telemetry-isolation.md)).
+  ([ADR 0050](domains/telemetry/decisions/0050-tenant-telemetry-isolation.md)).
 - **Dashboards and alerts come with each service.** Every service gets a
   dashboard for request rate, errors, latency, saturation, replicas, and its
   data claims, plus default alerts. Tenant alerts run in the tenant's Grafana
   with contact points from the `Organization` resource; Alertmanager serves
   only platform alerts
-  ([ADR 0051](decisions/0051-telemetry-retention-and-alerting.md)).
+  ([ADR 0051](domains/telemetry/decisions/0051-telemetry-retention-and-alerting.md)).
 - **Bounded per tenant.** Cardinality stays bounded by the attribute allowlist
   in ADR 0019. Logs keep 14 days and traces 7 days by default, overridable per
   tenant with ingestion limits; metrics keep one platform retention until
@@ -353,7 +353,7 @@ What a service gets without writing any instrumentation:
 ### Forensic Archive
 
 Beside the hot tier, every log record and every span is kept as evidence
-([ADR 0053](decisions/0053-forensic-telemetry-archive.md)).
+([ADR 0053](domains/telemetry/decisions/0053-forensic-telemetry-archive.md)).
 
 | Tier     | Holds                                                               | Kept for                           | Searched by                                |
 | -------- | ------------------------------------------------------------------- | ---------------------------------- | ------------------------------------------ |
@@ -385,9 +385,9 @@ Beside the hot tier, every log record and every span is kept as evidence
 
 Every tenant root gets its own Backstage and its own Argo CD, composed by the
 `Organization` API, and the platform organization gets a pair for operators
-([ADR 0041](decisions/0041-backstage-and-argo-cd-per-tenant.md)). Each tenant
+([ADR 0041](domains/portal/decisions/0041-backstage-and-argo-cd-per-tenant.md)). Each tenant
 root also gets its own Keycloak, whose groups mirror the organization tree
-([ADR 0040](decisions/0040-keycloak-human-identity.md)). The platform
+([ADR 0040](domains/identity/decisions/0040-keycloak-human-identity.md)). The platform
 organization's Keycloak arrives in Next, so the portal has a sign-in from the
 start; per-tenant Keycloaks arrive later, with Then. Organizations use Kore
 through them without a terminal, and each user sees only their own
@@ -427,7 +427,7 @@ organizations.
   of resources it may create, with RBAC keyed to the organization's group.
 - **Still deploys only what was verified.** Argo CD syncs digest references,
   and image admission still rejects anything not signed by release automation
-  ([ADR 0005](decisions/0005-release-automation-signed-image-trust.md)).
+  ([ADR 0005](domains/images/decisions/0005-release-automation-signed-image-trust.md)).
 - **Owns tenant workloads.** Each tenant's Argo CD owns its tenant services'
   workload releases, refining ADR 0002 and ADR 0011 for tenant workloads.
 - **The platform Argo CD owns platform configuration.** `kore` keeps installing
@@ -436,7 +436,7 @@ organizations.
   configuration-phase release except the image policy, as Helm charts served
   from the platform registry over OCI, and its health gates application
   admission
-  ([ADR 0043](decisions/0043-platform-configuration-through-argo-cd.md)).
+  ([ADR 0043](domains/portal/decisions/0043-platform-configuration-through-argo-cd.md)).
 
 ### What Each View Shows
 
@@ -469,34 +469,34 @@ Principles for the portal:
 
 What exists or is in flight today, and what the vision adds.
 
-| Capability                                                                                                                 | Status                                                                               |
-| -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| Networking, TLS, Gateway API                                                                                               | In [Plan 2](../infra/plans/2-implementation.md), Step 8                              |
-| Workload identity, mTLS, authorization                                                                                     | In Plan 2, Step 9                                                                    |
-| Signed image trust and registry                                                                                            | In Plan 2, Step 7                                                                    |
-| Encrypted secrets via External Secrets                                                                                     | In Plan 2, Step 8                                                                    |
-| PostgreSQL platform API with retention                                                                                     | In Plan 2, Step 10                                                                   |
-| Logs, metrics, traces via OpenTelemetry                                                                                    | In Plan 2, Step 11                                                                   |
-| Org-scoped telemetry: organization attributes, per-org queries, retention                                                  | New                                                                                  |
-| Default dashboards and alerts per service, routed to the organization                                                      | New                                                                                  |
-| Forensic telemetry archive: Quickwit on the object store, fed through Kafka                                                | New                                                                                  |
-| Tenancy API (`Organization`, `Service`)                                                                                    | New                                                                                  |
-| Quotas and per-organization limits                                                                                         | New                                                                                  |
-| Golden-path templates (static frontend, Kotlin BFF built with Jib)                                                         | New                                                                                  |
-| Static frontend hosting contract                                                                                           | New                                                                                  |
-| Horizontal autoscaling: metrics-server and HPA defaults, then KEDA                                                         | New                                                                                  |
-| Human identity and single sign-on: a Keycloak per tenant with groups per organization                                      | New                                                                                  |
-| Developer portal: a Backstage per tenant with Kore plugins                                                                 | New                                                                                  |
-| GitOps delivery of tenant services: an Argo CD per tenant                                                                  | New, deferred in [Plan 1](../infra/plans/1-initialize.md#deferred-tooling) until now |
-| Platform configuration through the platform Argo CD                                                                        | New                                                                                  |
-| Object storage (S3 API)                                                                                                    | New                                                                                  |
-| Durable message bus (Kafka)                                                                                                | New, deferred in Plan 1 until now                                                    |
-| Document store (MongoDB protocol)                                                                                          | New                                                                                  |
-| Key-value store (Redis protocol)                                                                                           | New                                                                                  |
-| Organization scoping and quotas for every data service                                                                     | New                                                                                  |
-| Organization domains, service hostnames, and DNS automation                                                                | New                                                                                  |
-| Usage metering per organization with OpenCost, for visibility ([ADR 0052](decisions/0052-usage-metering-with-opencost.md)) | New                                                                                  |
-| Multi-cluster mesh and management                                                                                          | Deferred in Plan 1                                                                   |
+| Capability                                                                                                                                   | Status                                                                               |
+| -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| Networking, TLS, Gateway API                                                                                                                 | In [Plan 2](../infra/plans/2-implementation.md), Step 8                              |
+| Workload identity, mTLS, authorization                                                                                                       | In Plan 2, Step 9                                                                    |
+| Signed image trust and registry                                                                                                              | In Plan 2, Step 7                                                                    |
+| Encrypted secrets via External Secrets                                                                                                       | In Plan 2, Step 8                                                                    |
+| PostgreSQL platform API with retention                                                                                                       | In Plan 2, Step 10                                                                   |
+| Logs, metrics, traces via OpenTelemetry                                                                                                      | In Plan 2, Step 11                                                                   |
+| Org-scoped telemetry: organization attributes, per-org queries, retention                                                                    | New                                                                                  |
+| Default dashboards and alerts per service, routed to the organization                                                                        | New                                                                                  |
+| Forensic telemetry archive: Quickwit on the object store, fed through Kafka                                                                  | New                                                                                  |
+| Tenancy API (`Organization`, `Service`)                                                                                                      | New                                                                                  |
+| Quotas and per-organization limits                                                                                                           | New                                                                                  |
+| Golden-path templates (static frontend, Kotlin BFF built with Jib)                                                                           | New                                                                                  |
+| Static frontend hosting contract                                                                                                             | New                                                                                  |
+| Horizontal autoscaling: metrics-server and HPA defaults, then KEDA                                                                           | New                                                                                  |
+| Human identity and single sign-on: a Keycloak per tenant with groups per organization                                                        | New                                                                                  |
+| Developer portal: a Backstage per tenant with Kore plugins                                                                                   | New                                                                                  |
+| GitOps delivery of tenant services: an Argo CD per tenant                                                                                    | New, deferred in [Plan 1](../infra/plans/1-initialize.md#deferred-tooling) until now |
+| Platform configuration through the platform Argo CD                                                                                          | New                                                                                  |
+| Object storage (S3 API)                                                                                                                      | New                                                                                  |
+| Durable message bus (Kafka)                                                                                                                  | New, deferred in Plan 1 until now                                                    |
+| Document store (MongoDB protocol)                                                                                                            | New                                                                                  |
+| Key-value store (Redis protocol)                                                                                                             | New                                                                                  |
+| Organization scoping and quotas for every data service                                                                                       | New                                                                                  |
+| Organization domains, service hostnames, and DNS automation                                                                                  | New                                                                                  |
+| Usage metering per organization with OpenCost, for visibility ([ADR 0052](domains/telemetry/decisions/0052-usage-metering-with-opencost.md)) | New                                                                                  |
+| Multi-cluster mesh and management                                                                                                            | Deferred in Plan 1                                                                   |
 
 ## Horizons
 
@@ -531,9 +531,9 @@ What exists or is in flight today, and what the vision adds.
   Docker VM over two clean runs, is about 5.9 GiB of memory used, leaving 50.7%
   of the VM free at the median (50.4% at peak); no threshold is set
   ([plan 2](../infra/plans/2-implementation.md)). If a horizon exceeds it, the platform organization's component ADRs
-  ([0111](decisions/0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md),
-  [0113](decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md),
-  [0043](decisions/0043-platform-configuration-through-argo-cd.md)) are
+  ([0111](domains/portal/decisions/0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md),
+  [0113](domains/identity/decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md),
+  [0043](domains/portal/decisions/0043-platform-configuration-through-argo-cd.md)) are
   revisited.
 - On the golden-path service, a browser test finds no access or refresh token
   readable by script: local and session storage, non-HttpOnly cookies,
@@ -567,58 +567,58 @@ numbers stay stable so earlier references still resolve.
 
 1. **Isolation tier.** Decided (ADR 0037): one shared cluster, a namespace per service
    environment, no Capsule, and vCluster as a later dedicated tier
-   ([ADR 0037](decisions/0037-tenant-isolation-by-namespace.md)).
+   ([ADR 0037](domains/suborgs/decisions/0037-tenant-isolation-by-namespace.md)).
 2. **Hierarchy depth.** Decided (ADR 0038): at most four levels below the tenant root,
    with tenant and organization labels on namespaces
-   ([ADR 0038](decisions/0038-organization-hierarchy-depth-and-labels.md)).
+   ([ADR 0038](domains/suborgs/decisions/0038-organization-hierarchy-depth-and-labels.md)).
 3. **Sharing.** Decided (ADR 0039): owner grants within a tenant, parents can block, and
    only operators grant across tenants
-   ([ADR 0039](decisions/0039-service-sharing-by-owner-grant.md)).
+   ([ADR 0039](domains/suborgs/decisions/0039-service-sharing-by-owner-grant.md)).
 4. **Argo CD for platform components.** Decided (ADR 0043): `kore` keeps the early phases,
    and the platform Argo CD owns the configuration phase except the image
-   policy ([ADR 0043](decisions/0043-platform-configuration-through-argo-cd.md)).
+   policy ([ADR 0043](domains/portal/decisions/0043-platform-configuration-through-argo-cd.md)).
 5. **Human identity.** Chosen, proposed (ADR 0040): a Keycloak per tenant root with one realm and
    nested groups per sub-organization, owned by the `Organization` API
-   ([ADR 0040](decisions/0040-keycloak-human-identity.md)).
+   ([ADR 0040](domains/identity/decisions/0040-keycloak-human-identity.md)).
 6. **Backstage tenancy.** Chosen, proposed (ADR 0041): one Backstage and one namespace-scoped Argo
    CD per tenant root, scoped inside by organization
-   ([ADR 0041](decisions/0041-backstage-and-argo-cd-per-tenant.md)).
+   ([ADR 0041](domains/portal/decisions/0041-backstage-and-argo-cd-per-tenant.md)).
 7. **Default static host.** Decided (ADR 0045): in the cluster as a signed image, with
    GitHub Pages or object storage as a per-service escape hatch
-   ([ADR 0045](decisions/0045-static-frontends-as-signed-images.md)).
+   ([ADR 0045](domains/golden-path/decisions/0045-static-frontends-as-signed-images.md)).
 8. **BFF runtime.** Decided (ADR 0046): always the JVM with the Java agent, started from a
    build-time AOT cache; native image only by exception
-   ([ADR 0046](decisions/0046-bff-jvm-with-agent-and-aot-cache.md)).
+   ([ADR 0046](domains/golden-path/decisions/0046-bff-jvm-with-agent-and-aot-cache.md)).
 9. **Autoscaling source.** Decided (ADR 0047): metrics-server first, as a catalog Helm
    release, with autoscaling defaults in chart values; KEDA after
-   ([ADR 0047](decisions/0047-autoscaling-metrics-server-then-keda.md)).
+   ([ADR 0047](domains/golden-path/decisions/0047-autoscaling-metrics-server-then-keda.md)).
 10. **Usage and cost.** Chosen, proposed (ADR 0052): OpenCost and platform counters meter usage
     per organization for visibility, rolled up the tree; enforcement stays
     with quotas and there is no billing
-    ([ADR 0052](decisions/0052-usage-metering-with-opencost.md)).
+    ([ADR 0052](domains/telemetry/decisions/0052-usage-metering-with-opencost.md)).
 11. **Domain verification and DNS.** Decided (ADR 0042): organizations at any level
     delegate zones under any TLD, services are subdomains inside them, and
     ExternalDNS writes the records
-    ([ADR 0042](decisions/0042-organization-domains-by-delegation.md)).
+    ([ADR 0042](domains/names-certificates/decisions/0042-organization-domains-by-delegation.md)).
 12. **Platform default domain.** Decided (ADR 0042): every organization gets one default
     zone under a per-environment platform domain, still to be chosen
-    ([ADR 0042](decisions/0042-organization-domains-by-delegation.md)).
+    ([ADR 0042](domains/names-certificates/decisions/0042-organization-domains-by-delegation.md)).
 13. **Data isolation tiers.** Chosen, proposed (ADR 0048): per-claim instances for PostgreSQL,
     document, and key-value stores; shared, partitioned Kafka and object store;
     dedicated stores per tenant root on request and operator approval
-    ([ADR 0048](decisions/0048-data-service-tenancy-tiers.md)).
+    ([ADR 0048](domains/data-services/decisions/0048-data-service-tenancy-tiers.md)).
 14. **Data store implementations.** Chosen, proposed (ADR 0049): SeaweedFS, Strimzi, FerretDB on
     CloudNativePG, and Valkey, with no Bitnami images
-    ([ADR 0049](decisions/0049-data-store-implementations.md)).
+    ([ADR 0049](domains/data-services/decisions/0049-data-store-implementations.md)).
 15. **Telemetry isolation.** Chosen, proposed (ADR 0050): shared backends, a Grafana per tenant,
     Loki and Tempo multi-tenant, a label-enforcing proxy for Prometheus, and
     Mimir later
-    ([ADR 0050](decisions/0050-tenant-telemetry-isolation.md)).
+    ([ADR 0050](domains/telemetry/decisions/0050-tenant-telemetry-isolation.md)).
 16. **Telemetry retention and alert routing.** Chosen, proposed (ADR 0051): 14 days of logs and 7
     of traces by default with per-tenant overrides, tenant alerts in the
     tenant's Grafana, and Alertmanager for platform alerts only
-    ([ADR 0051](decisions/0051-telemetry-retention-and-alerting.md)).
+    ([ADR 0051](domains/telemetry/decisions/0051-telemetry-retention-and-alerting.md)).
 17. **Forensic telemetry.** Chosen, proposed (ADR 0053): every log record and span kept unsampled
     in a Quickwit archive on the object store, fed through Kafka, write-once
     with signed batch digests
-    ([ADR 0053](decisions/0053-forensic-telemetry-archive.md)).
+    ([ADR 0053](domains/telemetry/decisions/0053-forensic-telemetry-archive.md)).

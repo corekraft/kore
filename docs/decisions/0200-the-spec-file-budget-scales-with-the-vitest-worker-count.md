@@ -1,0 +1,42 @@
+---
+status: accepted
+scope: platform
+summary: The per-file spec budget is one second at two workers and grows in proportion above that, so four workers get two seconds; the package budget stays as ADR 0106 sets it.
+date: 2026-11-30
+last-verified: 2026-11-30
+---
+
+# ADR 0200: The spec file budget scales with the vitest worker count
+
+Source: [`infra/plans/14-test-tiers.md` § Step 1](../../infra/plans/14-test-tiers.md#step-1-foundations)
+
+Refines: ADR 0098, ADR 0106
+
+## Context
+
+ADR 0098 set a unit spec file's budget at one second and ADR 0106 set the
+package run's at two minutes, both stated for two vitest workers. CI runs four
+workers on four-core runners (#2584). With more workers, each spec file's
+import and collection takes longer, so a file that passes at two workers
+failed the one-second budget at four, though its tests were unchanged.
+
+## Decision
+
+A unit spec file's budget is one second at two workers or fewer, and in
+proportion to the worker count above that: the base budget times the workers
+divided by two, floored at the base. Four workers give two seconds. The hook
+reads the worker count from the run's report and names the budget it applied,
+with this ADR.
+
+The 100 ms per-test budget and the package's two-minute run budget (ADR 0106)
+do not scale with the worker count.
+
+## Consequences
+
+- A spec file's budget depends on the worker count its run used, so the same
+  file can pass at four workers and fail at two. A report with no worker count
+  is judged at two.
+- The per-test budget stays at 100 ms, so a slow test still fails at any
+  worker count.
+- The package run budget does not grow with workers. A runner whose package
+  run exceeds two minutes fails the check and must speed up or split its specs.

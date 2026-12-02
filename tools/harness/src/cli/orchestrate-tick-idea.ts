@@ -7,6 +7,7 @@ import {
   type RunResult,
 } from "../orchestrator/index.js";
 import type { CliDeps, CommandContext } from "../runtime/index.js";
+import { paneEndsFor } from "./pane-ends.js";
 import { retroHook } from "./orchestrate-retro.js";
 
 const FAILED = 1;
@@ -99,13 +100,18 @@ export async function runIdea(
   }
 }
 
-function legacyRun(
+async function legacyRun(
   deps: CliDeps,
   root: string,
   idea: string,
   outcome: Measured | undefined,
 ): Promise<RunResult> {
-  const harness = new HarnessCli(deps.runner, root);
+  const harness = new HarnessCli(
+    deps.runner,
+    root,
+    deps.fs,
+    await paneEndsFor(deps),
+  );
   return new IdeaRun(harness, retroHook(deps, root, harness)).run(
     idea,
     outcome,

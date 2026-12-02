@@ -2,296 +2,102 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   APPROVAL_REFUSAL,
   carriesApproval,
+  formatSender,
   senderFrom,
   withoutSender,
   type Sender,
 } from "../sender/index.js";
-import { parseBrief, type DecisionBrief } from "./brief.js";
-import { DecisionError } from "./decision.js";
-import { renderBrief, type Writer } from "./markers.js";
-import { BRIEF_LABEL, postBrief, type BriefPorts } from "./post.js";
+import { modelOf } from "./post-brief.js";
+import { postReading, type ReadingPorts } from "./post.js";
 
-// postBrief is the unit: the sender reader, the approval check, the brief parser and the marker
-// renderer are mocked, so each test asserts what postBrief does with their results (ADR 0098).
+// postReading is the unit: the sender reader, the approval check, the model reader and the sender formatter are
+// mocked, so each test asserts what postReading does with their results (ADR 0098). The verdict is tested in
+// post-verdict.spec.ts; the constants and the DecisionError class are real.
 
 vi.mock("../sender/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../sender/index.js")>()),
   carriesApproval: vi.fn(),
+  formatSender: vi.fn(),
   senderFrom: vi.fn(),
   withoutSender: vi.fn(),
 }));
-vi.mock("./brief.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./brief.js")>()),
-  parseBrief: vi.fn(),
-}));
+vi.mock("./post-brief.js", () => ({ modelOf: vi.fn() }));
 vi.mock("./markers.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./markers.js")>()),
-  renderBrief: vi.fn(),
+  briefDigest: vi.fn(),
+  parseWriterMarker: vi.fn(),
 }));
+vi.mock("./verdict-once.js", () => ({ postOnce: vi.fn() }));
+vi.mock("./verdict-rerun.js", () => ({ postOrResume: vi.fn() }));
+vi.mock("./verdict-input.js", () => ({ parseVerdictInput: vi.fn() }));
 
-const ENV = {
-  KORE_ROLE: "researcher",
-  KORE_AGENT: "decide-2251",
-  KORE_MODEL: "claude-haiku-5-5",
-};
-const ISSUE_URL = "https://github.com/corekraft/kore/issues/2600";
-const BODY = "### Question\n\nWhich store holds the backups?";
 const SENDER: Sender = {
-  command: "decision post brief",
-  session: { role: "researcher", name: "decide-2251" },
+  command: "decision post reading",
+  session: { role: "researcher", name: "decide-2777" },
 };
-const WRITER: Writer = {
-  role: "researcher",
-  session: "decide-2251",
-  model: "claude-haiku-5-5",
-};
-const RENDERED = "RENDERED BRIEF BODY";
-const BRIEF: DecisionBrief = {
-  question: "Which store holds the backups?",
-  category: "architecture",
-  options: ["A: the object store, costs more", "B: the local disk, costs less"],
-  evidence: ["#2246"],
-  recommendation: "Option A, because the restore drill needs it.",
-  tests: {
-    flagOrNoChange: true,
-    revertable: false,
-    noExternalEffect: true,
-    destroysNothing: false,
-  },
-  reversibility: "A flag, behind which the store is read but not written.",
-  unblocks: [101, 102],
-  default: { kind: "dated", option: "B", date: "2026-12-10" },
-};
+const ENV = { KORE_MODEL: "claude-haiku-5-5" };
 
-function portsFor(env: Readonly<Record<string, string | undefined>> = ENV) {
-  const file = vi.fn<BriefPorts["file"]>(() =>
-    Promise.resolve({ number: 2600, url: ISSUE_URL }),
-  );
-  const record = vi.fn<BriefPorts["record"]>(() =>
-    Promise.resolve({ ok: true as const }),
-  );
-  const ports: BriefPorts = { env, file, record };
-  return { ports, file, record };
+function portsFor(): ReadingPorts & { comment: ReturnType<typeof vi.fn> } {
+  return {
+    env: ENV,
+    comment: vi.fn(() =>
+      Promise.resolve("https://github.com/o/r/issues/2259#c1"),
+    ),
+    marker: vi.fn(() => "MARKER"),
+  };
 }
 
 beforeEach(() => {
-  vi.mocked(parseBrief).mockReturnValue({ brief: BRIEF });
   vi.mocked(carriesApproval).mockReturnValue(false);
   vi.mocked(senderFrom).mockReturnValue(SENDER);
+  vi.mocked(formatSender).mockReturnValue("SENDER LINE");
   vi.mocked(withoutSender).mockImplementation((body) => body);
-  vi.mocked(renderBrief).mockReturnValue(RENDERED);
+  vi.mocked(modelOf).mockReturnValue("claude-haiku-5-5");
 });
 
-describe("postBrief: a complete brief is filed", () => {
-  it("files it as a shape:decision issue titled with the question", async () => {
-    const { ports, file } = portsFor();
+describe("postReading: a reading is posted as one sender-lined comment", () => {
+  it("posts the sender line, the model marker and the reading as one comment, and returns its URL", async () => {
+    const ports = portsFor();
 
-    await postBrief(ports, BODY);
-
-    expect(BRIEF_LABEL).toBe("shape:decision");
-    expect(file).toHaveBeenCalledWith({
-      title: "Decision: Which store holds the backups?",
-      label: "shape:decision",
-      body: RENDERED,
+    expect(await postReading(ports, "the reading")).toEqual({
+      url: "https://github.com/o/r/issues/2259#c1",
     });
-  });
-
-  it("titles the issue with the question on one line, trimmed", async () => {
-    vi.mocked(parseBrief).mockReturnValue({
-      brief: { ...BRIEF, question: "  Which store\nholds the backups?  " },
-    });
-    const { ports, file } = portsFor();
-
-    await postBrief(ports, BODY);
-
-    expect(file.mock.calls[0]?.[0].title).toBe(
-      "Decision: Which store holds the backups?",
+    expect(ports.comment).toHaveBeenCalledWith(
+      "SENDER LINE\nMARKER\nthe reading",
     );
-  });
-
-  it("renders the body from the sender, the writer and the text without its sender line", async () => {
-    vi.mocked(withoutSender).mockReturnValue("the brief text\n");
-    const { ports, file } = portsFor();
-
-    await postBrief(ports, BODY);
-
-    expect(withoutSender).toHaveBeenCalledWith(BODY);
-    expect(renderBrief).toHaveBeenCalledWith(SENDER, WRITER, "the brief text");
-    expect(file.mock.calls[0]?.[0].body).toBe(RENDERED);
-  });
-
-  it("reads CRLF line endings as LF before it strips the sender line", async () => {
-    const { ports } = portsFor();
-
-    await postBrief(ports, "line one\r\nline two");
-
-    expect(withoutSender).toHaveBeenCalledWith("line one\nline two");
   });
 });
 
-describe("postBrief: what it reads, and checks, before it files", () => {
-  it("reads the sender from the spawn environment, as the decision post brief command", async () => {
-    const { ports } = portsFor();
+describe("postReading: refusals post nothing", () => {
+  it("refuses an empty reading, saying to write it on stdin, with no comment", async () => {
+    const ports = portsFor();
+    vi.mocked(withoutSender).mockReturnValue("   ");
 
-    await postBrief(ports, BODY);
-
-    expect(senderFrom).toHaveBeenCalledWith(ENV, "decision post brief");
-  });
-
-  it("hands the body to the brief parser", async () => {
-    const { ports } = portsFor();
-
-    await postBrief(ports, BODY);
-
-    expect(parseBrief).toHaveBeenCalledWith(BODY);
-  });
-
-  it("checks the body for guardrail approval syntax", async () => {
-    const { ports } = portsFor();
-
-    await postBrief(ports, BODY);
-
-    expect(carriesApproval).toHaveBeenCalledWith(BODY);
-  });
-});
-
-describe("postBrief: what it records and returns", () => {
-  it("records decision.brief-posted with the issue, its category, and the role, session and model", async () => {
-    const { ports, record } = portsFor();
-
-    await postBrief(ports, BODY);
-
-    expect(record).toHaveBeenCalledWith({
-      number: 2600,
-      label: "architecture",
-      role: "researcher",
-      session: "decide-2251",
-      writerModel: "claude-haiku-5-5",
-    });
-  });
-
-  it("takes the writer's model from the environment's KORE_MODEL, not from the body", async () => {
-    const { ports } = portsFor({ ...ENV, KORE_MODEL: "claude-opus-5-1" });
-
-    await postBrief(ports, BODY);
-
-    expect(renderBrief).toHaveBeenCalledWith(
-      SENDER,
-      {
-        role: "researcher",
-        session: "decide-2251",
-        model: "claude-opus-5-1",
-      },
-      expect.any(String),
+    await expect(postReading(ports, "   ")).rejects.toThrow(
+      "The reading is empty, so nothing is posted. Write the reading on stdin, then rerun.",
     );
+    expect(ports.comment).not.toHaveBeenCalled();
   });
 
-  it("returns the new issue's number and URL, with the category and title", async () => {
-    const { ports } = portsFor();
-
-    expect(await postBrief(ports, BODY)).toEqual({
-      number: 2600,
-      url: ISSUE_URL,
-      category: "architecture",
-      title: "Decision: Which store holds the backups?",
-    });
-  });
-});
-
-describe("postBrief: an incomplete brief files and records nothing", () => {
-  it("refuses an incomplete brief, naming the missing field, with no GitHub write", async () => {
-    vi.mocked(parseBrief).mockReturnValue({
-      missing: [{ field: "question", reason: "the question is empty." }],
-    });
-    const { ports, file, record } = portsFor();
-
-    await expect(postBrief(ports, BODY)).rejects.toThrow(
-      /Question: the question is empty\./,
-    );
-    expect(file).not.toHaveBeenCalled();
-    expect(record).not.toHaveBeenCalled();
-  });
-
-  it("names every missing field in one refusal, not only the first", async () => {
-    vi.mocked(parseBrief).mockReturnValue({
-      missing: [
-        { field: "question", reason: "the question is empty." },
-        { field: "unblocks", reason: "list the issue numbers." },
-      ],
-    });
-    const { ports, file } = portsFor();
-
-    await expect(postBrief(ports, BODY)).rejects.toThrow(
-      /- Question: the question is empty\.\n- Unblocks: list the issue numbers\./,
-    );
-    expect(file).not.toHaveBeenCalled();
-  });
-});
-
-describe("postBrief: a session that cannot be named files and records nothing", () => {
-  it("refuses the sender the environment could not name, with the reader's own message", async () => {
-    vi.mocked(senderFrom).mockReturnValue({
-      error: "KORE_AGENT is not set, so the session has no name.",
-    });
-    const { ports, file } = portsFor();
-
-    await expect(postBrief(ports, BODY)).rejects.toThrow(
-      new DecisionError("KORE_AGENT is not set, so the session has no name."),
-    );
-    expect(file).not.toHaveBeenCalled();
-  });
-
-  it("refuses a sender with no session, since the brief could not name who wrote it", async () => {
-    vi.mocked(senderFrom).mockReturnValue({ command: "decision post brief" });
-    const { ports, file } = portsFor();
-
-    await expect(postBrief(ports, BODY)).rejects.toThrow(
-      /harness session spawn/,
-    );
-    expect(file).not.toHaveBeenCalled();
-  });
-
-  it("refuses a session with no recorded model, and names how to spawn one", async () => {
-    const { ports, file } = portsFor({
-      KORE_ROLE: "researcher",
-      KORE_AGENT: "decide-2251",
-    });
-
-    await expect(postBrief(ports, BODY)).rejects.toThrow(
-      /KORE_MODEL is not set[\s\S]*harness session spawn/,
-    );
-    expect(file).not.toHaveBeenCalled();
-  });
-
-  it("refuses a model name the marker cannot carry", async () => {
-    const { ports, file } = portsFor({
-      ...ENV,
-      KORE_MODEL: "Claude Haiku 5.5",
-    });
-
-    await expect(postBrief(ports, BODY)).rejects.toThrow(
-      /KORE_MODEL "Claude Haiku 5\.5" is not a model name/,
-    );
-    expect(file).not.toHaveBeenCalled();
-  });
-
-  it("refuses a body that carries guardrail approval syntax, with the reader's refusal", async () => {
+  it("refuses a body that carries guardrail approval syntax, with the reader's refusal and no comment", async () => {
+    const ports = portsFor();
     vi.mocked(carriesApproval).mockReturnValue(true);
-    const { ports, file } = portsFor();
 
-    await expect(postBrief(ports, BODY)).rejects.toThrow(APPROVAL_REFUSAL);
-    expect(file).not.toHaveBeenCalled();
+    await expect(postReading(ports, "approve")).rejects.toThrow(
+      APPROVAL_REFUSAL,
+    );
+    expect(ports.comment).not.toHaveBeenCalled();
   });
 
-  it("says the issue was filed but not recorded, with its URL, and not to file it again", async () => {
-    const { ports, file, record } = portsFor();
-    record.mockResolvedValueOnce({ ok: false, message: "the ledger is full." });
+  it("refuses a session that cannot be named, with the reader's own message and no comment", async () => {
+    const ports = portsFor();
+    vi.mocked(senderFrom).mockReturnValue({
+      error: "KORE_ROLE is not set, so the sender cannot be named.",
+    });
 
-    await expect(postBrief(ports, BODY)).rejects.toThrow(
-      new RegExp(
-        `${ISSUE_URL}[\\s\\S]*not recorded[\\s\\S]*Do not file it again`,
-      ),
+    await expect(postReading(ports, "the reading")).rejects.toThrow(
+      "KORE_ROLE is not set, so the sender cannot be named.",
     );
-    expect(file).toHaveBeenCalledTimes(1);
+    expect(ports.comment).not.toHaveBeenCalled();
   });
 });

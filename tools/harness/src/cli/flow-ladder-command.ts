@@ -1,17 +1,26 @@
-// The `flow ladder` command: each capability's rung as of now, its climbs and falls per week, overall and per product, the mismatches between its hand-written status and its rung, and the problems that keep an item off every rung. Read-only; it writes nothing. It sits beside `flow constraint`, which it leaves alone.
+// The `flow ladder` command: each capability's rung as of now, its climbs and falls per week, overall and per product, the declared two-way door share by week of merge (#2187), the mismatches between its hand-written status and its rung, and the problems that keep an item off every rung. Read-only; it writes nothing. It sits beside `flow constraint`, which it leaves alone.
 import {
   STARTING_POSITION,
   ladderReport,
+  twoWayDoorShare,
+  type DefaultShare,
   type FirstLive,
   type LadderCapability,
   type LadderReport,
   type LadderWeek,
   type RungCount,
+  type TwoWayDoorShare,
 } from "../flow/index.js";
 import type { Finding } from "../kb/index.js";
 import type { Command, CommandContext } from "../runtime/index.js";
 import { ladderHelp } from "./flow-ladder-help.js";
 import { readLadder } from "./flow-ladder-facts.js";
+import { REVERTS_FROM, readTwoWayDoors } from "./flow-ladder-two-way.js";
+import { twoWayLines } from "./flow-ladder-two-way-print.js";
+import {
+  defaultShareLines,
+  readDefaultShare,
+} from "./flow-ladder-default-share.js";
 
 /** One capability as printed: the rung it reaches now, and whether its status matches it. */
 interface PrintedCapability {
@@ -45,6 +54,10 @@ interface Printed {
   problems: PrintedProblem[];
   /** The time to first live capability of ship-an-app: the whole days from the merge of #2130, with no target. */
   firstLive: FirstLive;
+  /** The share of merged changes that declared a two-way door, by week of merge; declared from each PR body, never a checker's verdict. */
+  twoWayDoors: TwoWayDoorShare;
+  /** The share of decisions closed by default, by week of the default, with the reverted and the audit would-defaults counted apart (#2189). */
+  defaultShare: DefaultShare;
   /** What the counts do not measure. Always stated, so a zero is never read as none happened. */
   notMeasured: string[];
   /** Ledger lines that were not valid events and were left out. */
@@ -53,7 +66,16 @@ interface Printed {
 
 const NOT_MEASURED = [
   "falls from a flag turned off: the ledger has no flag-off event, so a flag turned off by hand is not counted as a fall",
+  `reverts that landed before ${REVERTS_FROM}: main's commits are read from then, so a revert of a two-way door before it is not counted`,
 ];
+
+/** Measured only with decision-supersedes on, where a superseding decision reverts its default (#2777); off, it is stated. */
+const SUPERSEDING_NOT_MEASURED =
+  "superseding decisions: a default that a later decision supersedes is not counted as reverted, since the supersedes link is not read until #2777";
+
+/** The not-measured lines: main's, with the superseding line while decision-supersedes is off. */
+const notMeasuredOf = (supersedes: boolean): string[] =>
+  supersedes ? NOT_MEASURED : [...NOT_MEASURED, SUPERSEDING_NOT_MEASURED];
 
 const capabilityOf = (capability: LadderCapability): PrintedCapability => ({
   id: capability.id,
@@ -76,6 +98,11 @@ function printedOf(
   asOf: Date,
   findings: readonly Finding[],
   skippedLines: number,
+  shares: {
+    twoWayDoors: TwoWayDoorShare;
+    defaultShare: DefaultShare;
+    supersedes: boolean;
+  },
 ): Printed {
   const capabilities = report.capabilities.map(capabilityOf);
   return {
@@ -97,7 +124,9 @@ function printedOf(
       })),
     ],
     firstLive: report.firstLive,
-    notMeasured: NOT_MEASURED,
+    twoWayDoors: shares.twoWayDoors,
+    defaultShare: shares.defaultShare,
+    notMeasured: notMeasuredOf(shares.supersedes),
     skippedLines,
   };
 }
@@ -127,7 +156,7 @@ function weekLine(week: LadderWeek): string {
 }
 
 /** The human report: the capabilities, the climbs and falls apart, the weeks, the mismatches, the problems, then what is not measured. */
-function text(printed: Printed): string {
+function text(printed: Printed, supersedes: boolean): string {
   const { climbs } = printed;
   const lines = [
     `Capability ladder as of ${printed.asOf}; climbs count from the rungs held at ${printed.startingPosition}`,
@@ -142,6 +171,8 @@ function text(printed: Printed): string {
     ...(climbs.weeks.length === 0
       ? ["Weeks: no rung moved after the starting position"]
       : ["Weeks:", ...climbs.weeks.map(weekLine)]),
+    ...twoWayLines(printed.twoWayDoors),
+    ...defaultShareLines(printed.defaultShare, supersedes),
     ...(printed.mismatches.length === 0
       ? ["Mismatches: none"]
       : [
@@ -174,7 +205,7 @@ function text(printed: Printed): string {
 export const ladder: Command = {
   help: ladderHelp,
   summary:
-    "print each capability's rung, its climbs and falls per week overall and per product, and the mismatches and problems; writes nothing",
+    "print each capability's rung, its climbs and falls per week overall and per product, the declared two-way door share and the default share by week, and the mismatches and problems; writes nothing",
   options: {
     ledger: "string",
     "chart-lock": "string",
@@ -205,8 +236,25 @@ export const ladder: Command = {
       },
       asOf,
     );
-    const printed = printedOf(report, asOf, read.problems, read.skipped);
-    deps.stdout(json ? `${JSON.stringify(printed)}\n` : text(printed));
+    const two = await readTwoWayDoors(context);
+    if ("error" in two) {
+      return fail(two.error, 1);
+    }
+    const twoWayDoors = twoWayDoorShare(two.changes, two.commits, REVERTS_FROM);
+    const defaults = await readDefaultShare(context);
+    if ("error" in defaults) {
+      return fail(defaults.error, 1);
+    }
+    const printed = printedOf(report, asOf, read.problems, read.skipped, {
+      twoWayDoors,
+      defaultShare: defaults.share,
+      supersedes: defaults.supersedes,
+    });
+    deps.stdout(
+      json
+        ? `${JSON.stringify(printed)}\n`
+        : text(printed, defaults.supersedes),
+    );
     return 0;
   },
 };

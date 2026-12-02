@@ -1,5 +1,6 @@
 ---
 status: accepted
+scope: platform
 summary: A unit test exercises one class or function with every behaving dependency mocked; integration tests of real domains run only in CI and gate the release tag; cluster suites are renamed live tests.
 date: 2026-11-12
 last-verified: 2026-11-12
@@ -9,7 +10,9 @@ last-verified: 2026-11-12
 
 Source: [`infra/plans/14-test-tiers.md` § Purpose](../../infra/plans/14-test-tiers.md#purpose)
 
-> Refined by [ADR 0106](0106-the-package-unit-run-budget-is-2-minutes.md): a package's whole unit run has 120 s, not 20 s.
+> Refined by [ADR 0106](0106-the-package-unit-run-budget-is-2-minutes.md): a package's whole unit run has 120 s (200 s for tools/harness, #2238), not 20 s.
+>
+> Refined by [ADR 0200](0200-the-spec-file-budget-scales-with-the-vitest-worker-count.md): a spec file's budget scales with the vitest worker count, from 1 s at two workers.
 
 ## Context
 
@@ -45,14 +48,14 @@ feature work until it is gone.
 - **The cluster suites are renamed live tests,** which frees the word
   "integration" for the tier above.
 - **Gates.** The commit hook runs the unit tests related to the staged files.
-  CI `check` runs the full unit suite. Integration tests never gate a commit.
+  CI `full` (full.yml) runs the full unit suite, once per landing. Integration tests never gate a commit.
   They gate a merge only for a change to `.claude/hooks` or
   `tools/kore/.husky`, because every checkout runs those from the working
   tree. They run nightly while domains convert and after every merge once all
   have, and a failing run stops the release tag. They can be run locally by
   an explicit command.
 - **Budget.** A unit test takes under 100 ms, a unit spec file under 1 s, and
-  a package's full unit run under 120 s (raised from 20 s by ADR 0106). The budget fails the run for a
+  a package's full unit run under 120 s (raised from 20 s by ADR 0106; 200 s for tools/harness, #2238). The budget fails the run for a
   converted source file from the day it converts; no audit period.
 - **Coverage thresholds are measured on the unit run alone.**
 

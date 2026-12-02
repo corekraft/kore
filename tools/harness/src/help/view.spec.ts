@@ -1,5 +1,5 @@
 import { stubHelp } from "../testing/index.js";
-import { describe, expect, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
 import type { Command, CommandHelp } from "../runtime/index.js";
 import type { DomainGuide, RootGuide } from "./guide.js";
 import { commandView, domainView, rootView } from "./view.js";
@@ -10,8 +10,8 @@ const rootGuide: RootGuide = {
   what: "The harness runs the delivery loop.",
   flows: [
     {
-      name: "spawn, wait, close",
-      steps: ["session spawn", "session wait", "session close"],
+      name: "spawn, wait, prune",
+      steps: ["session spawn", "session wait", "session prune"],
     },
   ],
   deeper: "Run harness <domain> --help.",
@@ -40,8 +40,8 @@ describe("the root view", () => {
       ],
       flows: [
         {
-          name: "spawn, wait, close",
-          steps: ["session spawn", "session wait", "session close"],
+          name: "spawn, wait, prune",
+          steps: ["session spawn", "session wait", "session prune"],
         },
       ],
       deeper: "Run harness <domain> --help.",
@@ -183,8 +183,9 @@ describe("the command view", () => {
 
 describe("the help record", () => {
   it("is required on every command: a command with none is a compile error", () => {
-    // @ts-expect-error help is required on Command, so a command with no help record does not compile
-    const bare: Command = { summary: "tick one open item", run: none };
-    expect(bare.summary).toBe("tick one open item");
+    expectTypeOf<{
+      summary: string;
+      run: typeof none;
+    }>().not.toExtend<Command>();
   });
 });

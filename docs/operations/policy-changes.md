@@ -1,12 +1,12 @@
 # Policy Change Review, Promotion, Rollback, and Exemptions
 
 Two policy systems act on a cluster: Gatekeeper constraints
-([ADR 0017](../decisions/0017-gatekeeper-policy-families-audit-first.md)) and the
+([ADR 0017](../domains/policy/decisions/0017-gatekeeper-policy-families-audit-first.md)) and the
 OPA authorizer bundle behind Istio
-([ADR 0014](../decisions/0014-native-identity-before-opa.md),
-[ADR 0018](../decisions/0018-opa-bundle-chart-single-source.md)); image
+([ADR 0014](../domains/identity/decisions/0014-native-identity-before-opa.md),
+[ADR 0018](../domains/identity/decisions/0018-opa-bundle-chart-single-source.md)); image
 admission is a third, owned by Sigstore Policy Controller
-([ADR 0032](../decisions/0032-application-namespace-image-admission.md)).
+([ADR 0032](../domains/images/decisions/0032-application-namespace-image-admission.md)).
 Commands are written as `kore ...` (see the [operator guide](../guides/operator.md)).
 
 ## Review
@@ -37,7 +37,7 @@ describes the workflow.
 Every Gatekeeper constraint ships with `enforcementAction: dryrun`. Promote one
 constraint at a time (a pull request per constraint). The commands edit the
 repository only; they never touch a cluster
-([ADR 0072](../decisions/0072-constraint-promotion-procedure.md)).
+([ADR 0072](../domains/policy/decisions/0072-constraint-promotion-procedure.md)).
 
 1. **Audit.** Read the constraint's audit on the live cluster and record it:
 
@@ -63,7 +63,7 @@ repository only; they never touch a cluster
 
 Image admission follows the same order with a different lever: `trust.mode:
 warn` admits with a warning, `enforce` denies
-([ADR 0032](../decisions/0032-application-namespace-image-admission.md)).
+([ADR 0032](../domains/images/decisions/0032-application-namespace-image-admission.md)).
 Local is on `enforce`; a new policy starts on `warn`.
 
 The offline tests prove refusal with violations, with stale or missing

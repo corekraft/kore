@@ -13,7 +13,7 @@ This constraint makes that gap visible before any such claim is admitted.
 It is behind the feature flag `pvc-ownership-admission`, which is `false` in
 every overlay. With the flag off nothing is installed. It ships in **dryrun**:
 it reports violations and refuses nothing. Promotion to enforce follows
-[ADR 0072](../decisions/0072-constraint-promotion-procedure.md) and the
+[ADR 0072](../domains/policy/decisions/0072-constraint-promotion-procedure.md) and the
 promotion steps below.
 
 ## Where it applies

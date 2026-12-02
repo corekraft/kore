@@ -1,6 +1,19 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeDeps } from "./deps-support.js";
 import { agentsJson, parseAgentEntry, readRoleAgent } from "./exec-agent.js";
+import { definitionPath } from "./role-source.js";
+
+vi.mock("./role-source.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./role-source.js")>()),
+  definitionPath: vi.fn(),
+}));
+
+beforeEach(() => {
+  // Every role reads .claude/agents.
+  vi.mocked(definitionPath).mockImplementation(
+    (role) => `.claude/agents/${role}.md`,
+  );
+});
 
 const MAIN = "/repo";
 const WRITER = `---
@@ -87,12 +100,12 @@ describe("readRoleAgent: the role's definition from the main checkout", () => {
       Object.assign(new Error("no such file"), { code: "ENOENT" }),
     );
 
-    const result = await readRoleAgent(deps, MAIN, "reader");
+    const result = await readRoleAgent(deps, MAIN, "judge");
 
     expect(result).toStrictEqual({
       ok: false,
       message:
-        "The reader role has no agent definition: /repo/.claude/agents/reader.md was not found in the main checkout /repo. Add it there, then rerun. Nothing was started.\n",
+        "The judge role has no agent definition: /repo/.claude/agents/judge.md was not found in the main checkout /repo. Add it there, then rerun. Nothing was started.\n",
     });
   });
 

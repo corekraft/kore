@@ -3,6 +3,7 @@ import type { TerminalError, Terminals } from "../terminal/index.js";
 import { hcMessage, routeSession, terminalsFor } from "./backend.js";
 import { FAILED, USAGE_ERROR, fail } from "./output.js";
 import { SessionRegistry, type SessionRecord } from "./registry.js";
+import { sessionStuckStartFreesFor } from "./stuck-start-flag.js";
 import {
   STDIN,
   USAGE,
@@ -85,7 +86,11 @@ async function openRecord(
       error: `No open session record matches terminal ${self}. session report writes only for a session that session spawn started; nothing was written.`,
     };
   }
-  const routed = routeSession(record, terminals);
+  const routed = routeSession(
+    record,
+    terminals,
+    await sessionStuckStartFreesFor(deps),
+  );
   if ("error" in routed) {
     return { error: routed.error };
   }
@@ -250,5 +255,5 @@ export const reportHelp: CommandHelp = {
     detail:
       "Writes .kore/report/<session>.json in the session's checkout, then sends one notice line to the parent when it is an agent terminal.",
   },
-  seeAlso: ["session wait", "session close"],
+  seeAlso: ["session wait", "session prune"],
 };

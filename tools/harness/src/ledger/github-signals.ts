@@ -29,8 +29,8 @@ interface SignalsDeps {
 }
 
 /**
- * Appends ci.main, ci.nightly, main.revert, owner.action and advisor.overturned
- * events that the ledger does not hold. Ids come from GitHub's own run, commit,
+ * Appends ci.main, ci.nightly, main.revert, owner.action, advisor.overturned,
+ * decision.overturned and evidence.verdict events that the ledger does not hold. Ids come from GitHub's own run, commit,
  * comment, event and review ids, so re-polling appends nothing. `since` bounds
  * what is fetched, but never later than a day before the latest recorded
  * signal. A run or commit listing that cannot reach back that far fails the
@@ -64,10 +64,23 @@ export async function pollSignals(
   }
 }
 
+/**
+ * The decisions the overturns pass reads: each decision.made, and each decision.defaulted a default
+ * recorded when it closed its decision. An audit's would-default closed nothing, so it is left out.
+ */
+async function decidedEvents(ledger: Ledger) {
+  const made = await ledger.list({ kind: "decision.made" });
+  const defaulted = await ledger.list({ kind: "decision.defaulted" });
+  return [
+    ...made.events,
+    ...defaulted.events.filter((e) => e.wouldDefault !== true),
+  ];
+}
+
 async function poll(deps: SignalsDeps): Promise<GithubPollResult> {
   const { events: known } = await deps.ledger.list({ source: "github" });
   // The decisions name the issues to read: a decision may be older than the window.
-  const decided = await deps.ledger.list({ kind: "decision.made" });
+  const decided = await decidedEvents(deps.ledger);
   const cursor = await readPollCursor(deps.fs, deps.ledger.path);
   const have = new Set(known.map((e) => e.id));
   const windowed = await readWindowed(
@@ -89,7 +102,7 @@ async function poll(deps: SignalsDeps): Promise<GithubPollResult> {
     deps.budget?.runner("overturns") ?? deps.runner,
     deps.repo,
     deps.owner,
-    decisionIssues(decided.events),
+    decisionIssues(decided),
     cursor.overturns,
   );
   if (typeof windowed === "string") {

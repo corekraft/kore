@@ -94,7 +94,9 @@ describe("makeDecision", () => {
     await expect(refusal).rejects.toThrow(
       /matches the reserved category "destruction".*belongs to the owner/s,
     );
-    expect(reservedCategory).toHaveBeenCalledWith(INPUT.question);
+    expect(reservedCategory).toHaveBeenCalledWith(INPUT.question, {
+      llmSizeRelease: false,
+    });
     expect(p.post).not.toHaveBeenCalled();
     expect(p.record).not.toHaveBeenCalled();
   });
@@ -309,7 +311,7 @@ async function refusalMessage(refusal: Promise<unknown>): Promise<string> {
   return error.message;
 }
 
-describe("makeDecision refusals on a plain ticket point to the owner on that issue, never to decision ask", () => {
+describe("makeDecision refusals on a plain ticket point the owner to decision ask --issue, never to --idea", () => {
   it("refuses a reserved question on --issue, naming the issue for the owner and not decision ask, posting and recording nothing", async () => {
     vi.mocked(reservedCategory).mockReturnValue("destruction");
     const p = ports();
@@ -317,9 +319,9 @@ describe("makeDecision refusals on a plain ticket point to the owner on that iss
     const message = await refusalMessage(makeDecision(p, ISSUE_INPUT));
 
     expect(message).toMatch(
-      /matches the reserved category "destruction".*ask the owner on issue #1435/s,
+      /matches the reserved category "destruction".*put the question to the owner with `harness decision ask --issue 1435`/s,
     );
-    expect(message).not.toMatch(/decision ask/);
+    expect(message).not.toMatch(/takes only --idea/);
     expect(p.post).not.toHaveBeenCalled();
     expect(p.record).not.toHaveBeenCalled();
   });
@@ -335,9 +337,9 @@ describe("makeDecision refusals on a plain ticket point to the owner on that iss
     );
 
     expect(message).toMatch(
-      /category "credentials" is reserved.*ask the owner on issue #1435/s,
+      /category "credentials" is reserved.*put the question to the owner with `harness decision ask --issue 1435`/s,
     );
-    expect(message).not.toMatch(/decision ask/);
+    expect(message).not.toMatch(/takes only --idea/);
     expect(p.post).not.toHaveBeenCalled();
     expect(p.record).not.toHaveBeenCalled();
   });

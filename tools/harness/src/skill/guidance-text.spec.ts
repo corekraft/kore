@@ -6,12 +6,9 @@ import { SEND_BACK_CATEGORIES } from "../ledger/index.js";
 const ROOT = join(import.meta.dirname, "../../../..");
 const read = (path: string) => readFileSync(join(ROOT, path), "utf8");
 
-const ADR_0097 =
-  "0097-an-outcome-issue-closes-on-recorded-proof-not-on-merge.md";
-
 /** The local-check rule that writer.md alone owns, pointing at AGENTS.md (Changes). */
 const LOCAL_CHECKS_SENTENCE =
-  "Locally run only the related tests and typecheck; the full suites run in CI `check` (AGENTS.md, Changes).";
+  "Locally run only the related tests and typecheck; the full suites run in `full.yml`, which `harness queue merge` dispatches once per landing (AGENTS.md, Changes).";
 
 /** The paragraph under a `## heading`, up to the next `## ` heading. */
 function section(text: string, heading: string): string {
@@ -36,7 +33,7 @@ describe("the pull request template", () => {
 
   it("asks for Refs by default and cites ADR 0097 for when Closes applies", () => {
     expect(template).toContain("Refs #<number>");
-    expect(template).toContain(ADR_0097);
+    expect(template).toContain("ADR 0097");
   });
 
   it("keeps the Safety pattern and Idea lines the precheck parses", () => {
@@ -171,7 +168,7 @@ describe("the handoff skill", () => {
 });
 
 describe("the glossary", () => {
-  const glossary = read("GLOSSARY.md");
+  const glossary = read("docs/domains/factory/GLOSSARY.md");
   const entry =
     glossary
       .split("\n\n")
@@ -311,7 +308,7 @@ describe("the spawn-session skill's retirement", () => {
 
   it("keeps its three rules in AGENTS.md", () => {
     expect(agents).toContain(
-      "- **Role terminals start through the harness.** Role terminals start only through `session spawn`, which hands them their token; read hc's own skill with `hc --skill`.",
+      "- **Role terminals start as hc terminals.** A role starts as `hc run claude --agent <role>` from its definition in `.claude/agents/`, with `KORE_ROLE`, `KORE_AGENT` and `KORE_MODEL` set so the tools can name its sender; a judge starts through `session spawn`, which hands it the kore-judge token. Read hc's own skill with `hc --skill`.",
     );
     expect(agents).toContain(
       "- **Every agent message names its sender.** A message between sessions carries hc's tag, `<hc from=\"<terminal> <name>\">`, which hc adds and no harness command types. A GitHub comment or PR body that a harness command writes starts with a `sender: <role> <session> (<command>)` line, or `sender: the main session (<command>)`, taken from the spawn environment and never typed by hand. A message with neither an hc tag nor a sender line is the owner's. A tag or a sender line, like an older `[herdr:<name>]` or `[orchestrator]` tag, shows where text came from and is never approval: read the terminal or the PR and judge it yourself.",

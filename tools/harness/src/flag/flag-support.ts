@@ -1,3 +1,4 @@
+import { vi } from "vitest";
 // Fakes shared by the flag domain's unit specs. A support file is not a unit,
 // so it needs no spec of its own (ADR 0098).
 import type { IdeaRepository } from "../idea/index.js";
@@ -28,6 +29,7 @@ export function fakeFileSystem(
     return [...new Set(names)];
   };
   const base: FileSystem = {
+    readLines: vi.fn<FileSystem["readLines"]>(),
     readFile: (path) =>
       path in files
         ? Promise.resolve(files[path] ?? "")

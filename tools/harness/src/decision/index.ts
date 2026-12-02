@@ -5,10 +5,20 @@ export {
   type DecisionInput,
   type DecisionPorts,
   type DecisionTarget,
+  type IssueTarget,
   type Made,
 } from "./decision.js";
 export { decisionFlagOn } from "./flag.js";
+export { decisionTwoWayCheckOn } from "./two-way-flag.js";
+export { decisionResearchFirstOn } from "./research-first-flag.js";
+export { decisionSupersedesOn } from "./supersedes-flag.js";
+export { decisionLlmSizeReleaseOn } from "./llm-size-release-flag.js";
+export { decisionInboxCounterOn } from "./inbox-counter-flag.js";
+export { decisionInboxRecheckOn } from "./inbox-recheck-flag.js";
+export { heldLines, type HeldBrief } from "./inbox-recheck.js";
+export { decisionFreeTextReadbackOn } from "./free-text-readback-flag.js";
 export { classify } from "./classify.js";
+export { matchedBy } from "./matcher.js";
 export {
   DEFAULT_PERIOD_HOURS,
   decideDefault,
@@ -16,12 +26,30 @@ export {
   type DefaultOutcome,
   type OwnerComment,
 } from "./default-rule.js";
+export { DEFAULT_FLAG, decisionDefaultOn } from "./default-flag.js";
+export type { AuditFlag } from "./default-comment.js";
+export {
+  defaultDecisions,
+  type DefaultAction,
+  type DefaultLedger,
+  type DefaultPorts,
+  type DefaultResult,
+  type DefaultRun,
+  type DefaultTarget,
+  type DueDecision,
+} from "./default.js";
 export {
   checkRoute,
   type Route,
   type RouteDecision,
   type RouteInput,
 } from "./two-way-check.js";
+export { decisionRoute, type GatedRoute } from "./two-way-route.js";
+export {
+  recordVerdictRoute,
+  type PostedRoute,
+  type RoutePorts,
+} from "./verdict-route-record.js";
 export { RESERVED_CATEGORIES, reservedCategory } from "./reserved.js";
 export {
   ASK_LABEL,
@@ -30,6 +58,12 @@ export {
   type AskInput,
   type AskPorts,
 } from "./ask.js";
+export {
+  ASK_OUTSIDE_FLAG,
+  askOutsideProductOn,
+  type BriefComment,
+  type IssueRead,
+} from "./ask-outside.js";
 export { openOwnerQuestions, type OwnerQuestion } from "./owner-queue.js";
 export {
   parseBrief,
@@ -43,13 +77,26 @@ export {
 export {
   BRIEF_LABEL,
   postBrief,
-  postVerdict,
+  type BriefOptions,
   type BriefPorts,
+  type FiledBrief,
   type PostedBrief,
-  type PostedVerdict,
+} from "./post-brief.js";
+export {
+  READING_COMMAND,
+  postReading,
+  postVerdict,
+  type PostedReading,
+  type ReadingPorts,
   type VerdictOptions,
-  type VerdictPorts,
 } from "./post.js";
+export {
+  type IssueComment,
+  type PostedVerdict,
+  type RecordedPort,
+  type VerdictEventKind,
+  type VerdictPorts,
+} from "./verdict-ports.js";
 export {
   parseVerdictInput,
   type VerdictDoor,
@@ -64,12 +111,24 @@ export {
   DIGEST_LINE_CAP,
   renderTwoWayDigest,
   type DigestCount,
+  type DigestFall,
   type DigestItem,
   type DigestKind,
   type DigestMark,
   type DigestModel,
   type TwoWayDigest,
 } from "./two-way-digest-render.js";
+export {
+  ownerApproved,
+  twoWayDigestFalls,
+  twoWayDigestItems,
+  type DigestComment,
+  type DigestDefault,
+  type DigestFallInput,
+  type DigestPull,
+  type DigestReview,
+  type TwoWayDigestInput,
+} from "./two-way-digest.js";
 export { spliceBlocks, type IssueBlock } from "./issue-blocks.js";
 export {
   writeIssueBlocks,
@@ -87,3 +146,46 @@ export {
   type Verdict,
   type Writer,
 } from "./markers.js";
+export {
+  ANSWER_COMMAND,
+  decideAnswer,
+  type AnswerAction,
+  type AnswerClose,
+  type AnswerComment,
+  type AnswerInput,
+  type AnswerTarget,
+  type ApplyResult,
+} from "./answer.js";
+export { applyAnswer } from "./answer-apply.js";
+export { twoWayOf } from "./answer-route.js";
+export type { AnswerReject } from "./answer-reject.js";
+export { READY_LABEL, TRIAGE_LABEL } from "./answer-reject.js";
+export type { AnswerLabels } from "./answer-hold.js";
+export type { AnswerSpawn } from "./answer-reading.js";
+export type { ResearcherPort, ResearcherStart } from "./answer-researcher.js";
+export {
+  ONE_WAY_WAIT_LABEL,
+  PAUSED_DECISION_LABEL,
+  type DecisionLabel,
+} from "./answer-labels.js";
+export {
+  DIGEST_BLOCK,
+  INBOX_BLOCK,
+  runDecisionInbox,
+  type DecisionInboxInput,
+  type InboxOutcome,
+  type InboxRun,
+} from "./inbox.js";
+export type { DigestSource } from "./inbox-digest.js";
+export {
+  approvedInputOf,
+  approveAllsOf,
+  bodyAt,
+  editPageOf,
+  listedDecisionsOf,
+  repliedSince,
+  targetsOf,
+  type ApproveAll,
+  type BodyEdit,
+  type EditPage,
+} from "./approve-all.js";

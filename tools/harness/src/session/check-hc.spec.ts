@@ -1,4 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+vi.mock("./stuck-start-flag.js", () => ({
+  sessionStuckStartFreesFor: vi.fn(async () => false),
+}));
 import type { CliDeps } from "../runtime/index.js";
 import {
   FakeTerminals,
@@ -8,8 +11,13 @@ import {
 import { hcMessage } from "./backend.js";
 import { checkOnHc } from "./check-hc.js";
 import { fakeDeps, type FakeDeps } from "./deps-support.js";
-import type { SessionRecords, SessionRegistry } from "./registry.js";
+import type {
+  SessionRecord,
+  SessionRecords,
+  SessionRegistry,
+} from "./registry.js";
 import { reportDirOf } from "./report-file.js";
+import { isSessionClosed } from "./session-closed.js";
 
 vi.mock("./backend.js", () => ({
   hcMessage: vi.fn((error: TerminalError) => error.error.message),
@@ -17,6 +25,7 @@ vi.mock("./backend.js", () => ({
 vi.mock("./report-file.js", () => ({
   reportDirOf: vi.fn((cwd: string) => `${cwd}/.kore/report`),
 }));
+vi.mock("./session-closed.js", () => ({ isSessionClosed: vi.fn() }));
 
 const MAIN = "/main";
 let deps: FakeDeps;
@@ -74,6 +83,9 @@ beforeEach(() => {
     records: [],
     unreadable: [],
   } satisfies SessionRecords);
+  vi.mocked(isSessionClosed).mockImplementation(
+    async (record) => record.closedAt !== undefined,
+  );
 });
 
 describe("checkOnHc reports an agent terminal that session spawn did not start", () => {
@@ -175,6 +187,42 @@ describe("checkOnHc reports a report file with no open record", () => {
     expect(result).toMatchObject({
       orphanReports: [
         { file: "/work/writer/.kore/report/lost.json", name: "lost" },
+      ],
+    });
+  });
+});
+
+describe("checkOnHc counts a record whose hc terminal finished as closed", () => {
+  it("reports its report as an orphan, and asks the terminal for it", async () => {
+    const terminals = await world();
+    reports["/main/.kore/report"] = ["finished-writer.json"];
+    const finished: SessionRecord = {
+      name: "finished-writer",
+      paneId: "",
+      model: "claude-sonnet-5-5",
+      role: "writer",
+      effort: "high",
+      createdAt: "2026-01-02T03:00:00.000Z",
+      backend: "hc",
+      terminal: "t2",
+    };
+    all.mockResolvedValue({ records: [finished], unreadable: [] });
+    vi.mocked(isSessionClosed).mockResolvedValue(true);
+
+    const result = await checkOnHc(deps, terminals, registry, MAIN);
+
+    expect(isSessionClosed).toHaveBeenCalledWith(
+      finished,
+      terminals,
+      deps.clock,
+      false,
+    );
+    expect(result).toMatchObject({
+      orphanReports: [
+        {
+          file: "/main/.kore/report/finished-writer.json",
+          name: "finished-writer",
+        },
       ],
     });
   });

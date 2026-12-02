@@ -67,19 +67,19 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   `static-frontend-image`). The static frontend template builds into a pinned
   static-server image, signed and deployed by digest like any workload, served
   at `/` on the service's host with its BFF at `/api`, so both share one origin
-  ([ADR 0045](../../decisions/0045-static-frontends-as-signed-images.md)).
+  ([ADR 0045](decisions/0045-static-frontends-as-signed-images.md)).
 - **A Kotlin BFF that starts fast with tracing built in** (capability
   `kotlin-bff-runtime`). The Kotlin BFF template builds with Jib onto the
   pinned OL9 GraalVM JDK base, runs as a JVM with the OpenTelemetry Java agent,
   and starts from Spring AOT and a JDK AOT cache trained at build time with no
   secret present
-  ([ADR 0046](../../decisions/0046-bff-jvm-with-agent-and-aot-cache.md),
-  [ADR 0144](../../decisions/0144-run-the-kotlin-bff-on-the-ol9-graalvm-base-so-it-starts-on-x86-64-v2-hosts.md)).
+  ([ADR 0046](decisions/0046-bff-jvm-with-agent-and-aot-cache.md),
+  [ADR 0144](decisions/0144-run-the-kotlin-bff-on-the-ol9-graalvm-base-so-it-starts-on-x86-64-v2-hosts.md)).
 - **Autoscaling defaults** (capability `workload-autoscaling`). metrics-server
   is a catalog release, and the workload chart gives each Deployment a CPU
-  HorizontalPodAutoscaler of at least two replicas and a PodDisruptionBudget,
+  HorizontalPodAutoscaler of at least two replicas,
   with no replica count of its own, behind `autoscaling-defaults`
-  ([ADR 0047](../../decisions/0047-autoscaling-metrics-server-then-keda.md)).
+  ([ADR 0047](decisions/0047-autoscaling-metrics-server-then-keda.md)).
 - **A signed-in BFF that scales** (capability `signed-in-bff-scales`, #1841).
   While sign-in is on, the BFF runs as one pod because its session is in
   memory (#1837); a shared session store brings it back under the autoscaler.
@@ -87,9 +87,10 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   `app-flag-reading`). The workload chart mounts the service's flag state at
   `/etc/kore/flags` (#2494), the BFF reads it (#1572) and the frontend reads it
   through its BFF (#1573), behind `app-delivery`.
-- **Built but not yet a capability**, since no accepted ADR decides it yet:
+- **Built but not yet a capability**:
   the golden-path sign-in behind `golden-path-signin` (#2622 records it), the
-  safety defaults behind `golden-path-safety-defaults` (ADR 0154, `proposed`),
+  safety defaults behind `golden-path-safety-defaults` (ADR 0154, accepted
+  2026-12-02; they include the PodDisruptionBudget),
   the per-service ServiceAccount behind `golden-path-service-identity` (#1551),
   and the migration hook the chart renders for Database change safety (ADR
   0171, `proposed`; #2506 adds the shadow hook). See
@@ -106,12 +107,12 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   #2621.
 - **Scale to zero.** BFFs keep their minimum replicas, so no request fails on
   a cold pod; this restates
-  [ADR 0047](../../decisions/0047-autoscaling-metrics-server-then-keda.md#decision)
+  [ADR 0047](decisions/0047-autoscaling-metrics-server-then-keda.md#decision)
   ("No scale to zero by default").
 - **A native-image BFF on the golden path.** A service may build one only as a
   recorded exception, with the OpenTelemetry Spring Boot starter in place of
   the agent; this restates
-  [ADR 0046](../../decisions/0046-bff-jvm-with-agent-and-aot-cache.md#decision).
+  [ADR 0046](decisions/0046-bff-jvm-with-agent-and-aot-cache.md#decision).
 - **A BFF endpoint and its contract tests.** The kit does not offer them
   today; they would come as the filed capability requests #1144 (a first
   endpoint and its OpenAPI file) and #1145 (Microcks contract tests), both
@@ -138,7 +139,7 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   0113); the kit's BFF uses it. The Backstage sign-in check
   (`signin-check.live.spec.ts`, ADR 0113) stays Identity's.
 - **Telemetry** owns the pipeline the BFF's agent sends to
-  ([ADR 0046](../../decisions/0046-bff-jvm-with-agent-and-aot-cache.md));
+  ([ADR 0046](decisions/0046-bff-jvm-with-agent-and-aot-cache.md));
   the kit owns the agent in the image.
 - **Data services** owns the database a BFF claims (ADR 0024).
 - **Ship an app from push to flag-on** proves the kit end to end (#1580 in
@@ -149,27 +150,27 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
 - **The BFF's replica count has one owner.** While autoscaling is on, the
   chart leaves the replica count out and the HorizontalPodAutoscaler alone
   sets it, so Helm and Argo CD never fight it
-  ([ADR 0047](../../decisions/0047-autoscaling-metrics-server-then-keda.md#decision);
+  ([ADR 0047](decisions/0047-autoscaling-metrics-server-then-keda.md#decision);
   [AGENTS.md](../../../AGENTS.md#platform), One owner per resource).
 - **One metrics-server.** An environment whose provider already runs one
   disables the catalog release in its overlay
-  ([ADR 0047](../../decisions/0047-autoscaling-metrics-server-then-keda.md#decision)).
+  ([ADR 0047](decisions/0047-autoscaling-metrics-server-then-keda.md#decision)).
 - **At least two BFF replicas when autoscaling, and never zero**
-  ([ADR 0047](../../decisions/0047-autoscaling-metrics-server-then-keda.md#decision)).
+  ([ADR 0047](decisions/0047-autoscaling-metrics-server-then-keda.md#decision)).
 - **Every BFF carries the OpenTelemetry agent,** pinned by version and
   checksum, and runs as a JVM
-  ([ADR 0046](../../decisions/0046-bff-jvm-with-agent-and-aot-cache.md#decision)).
+  ([ADR 0046](decisions/0046-bff-jvm-with-agent-and-aot-cache.md#decision)).
 - **No secret reaches the AOT cache.** The training run has no secret, so the
   cache holds none
-  ([ADR 0046](../../decisions/0046-bff-jvm-with-agent-and-aot-cache.md#consequences);
+  ([ADR 0046](decisions/0046-bff-jvm-with-agent-and-aot-cache.md#consequences);
   [AGENTS.md](../../../AGENTS.md#platform), Secrets never touch disk or git in
   plaintext).
 - **Frontends and BFFs deploy by signed digest,** never by tag
-  ([ADR 0045](../../decisions/0045-static-frontends-as-signed-images.md#decision);
+  ([ADR 0045](decisions/0045-static-frontends-as-signed-images.md#decision);
   [AGENTS.md](../../../AGENTS.md#platform), Deploy what was verified).
 - **Pinned bases.** The static-server and the OL9 GraalVM JDK bases are pinned
   by digest
-  ([ADR 0144](../../decisions/0144-run-the-kotlin-bff-on-the-ol9-graalvm-base-so-it-starts-on-x86-64-v2-hosts.md#decision);
+  ([ADR 0144](decisions/0144-run-the-kotlin-bff-on-the-ol9-graalvm-base-so-it-starts-on-x86-64-v2-hosts.md#decision);
   [AGENTS.md](../../../AGENTS.md#platform), Pin everything).
 - **Provider-neutral.** The templates and the workload know nothing of k3d or
   a cloud; environments carry provider specifics
@@ -198,7 +199,7 @@ The `owns:` globs above are the claim; the ownership check reads them.
   `tools/kore/src/testing/`), as the context map places them.
 - The rollout drill `golden-path-rollout*`, which checks that a golden-path
   Deployment rolls out under the safety defaults this chart renders (ADR 0154,
-  still `proposed`).
+  accepted 2026-12-02).
 - `tools/*/integration/contracts/golden-path/**`: the contract tests this
   domain writes as a requester
   ([ADR 0192](../../decisions/0192-work-is-shaped-as-decision-contract-flagged-implementation-live-proof-and-activation.md)).
@@ -230,8 +231,8 @@ charter.
 
 This domain's ADRs, from
 [`docs/decisions/classification.yaml`](../../decisions/classification.yaml):
-[ADR 0045](../../decisions/0045-static-frontends-as-signed-images.md),
-[ADR 0046](../../decisions/0046-bff-jvm-with-agent-and-aot-cache.md),
-[ADR 0047](../../decisions/0047-autoscaling-metrics-server-then-keda.md) and
-[ADR 0144](../../decisions/0144-run-the-kotlin-bff-on-the-ol9-graalvm-base-so-it-starts-on-x86-64-v2-hosts.md),
+[ADR 0045](decisions/0045-static-frontends-as-signed-images.md),
+[ADR 0046](decisions/0046-bff-jvm-with-agent-and-aot-cache.md),
+[ADR 0047](decisions/0047-autoscaling-metrics-server-then-keda.md) and
+[ADR 0144](decisions/0144-run-the-kotlin-bff-on-the-ol9-graalvm-base-so-it-starts-on-x86-64-v2-hosts.md),
 all `accepted`. They move into `decisions/` here with #2435.

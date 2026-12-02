@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CliDeps, FileSystem } from "../runtime/index.js";
 import {
   parseDefinition,
@@ -7,8 +7,20 @@ import {
   resolveTier,
   undefinedRoleError,
 } from "./agent-definition.js";
+import { definitionPath } from "./role-source.js";
 
 vi.mock("node:path");
+vi.mock("./role-source.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./role-source.js")>()),
+  definitionPath: vi.fn(),
+}));
+
+beforeEach(() => {
+  // Every role reads .claude/agents.
+  vi.mocked(definitionPath).mockImplementation(
+    (role) => `.claude/agents/${role}.md`,
+  );
+});
 
 const WRITER = "/repo/.claude/agents/writer.md";
 const DEFINITION = [
@@ -52,6 +64,17 @@ describe("parseDefinition reads the launch settings from the frontmatter", () =>
     });
   });
 
+  it("reads disallowedTools, splitting and trimming the list the way tools is read", () => {
+    expect(
+      parseDefinition(
+        "---\ntools: Read, Grep\ndisallowedTools: Edit, Write ,NotebookEdit\n---",
+      ),
+    ).toEqual({
+      tools: ["Read", "Grep"],
+      disallowedTools: ["Edit", "Write", "NotebookEdit"],
+    });
+  });
+
   it("strips one matching pair of quotes around a value", () => {
     const quoted = "---\nmodel: \"claude-sonnet-5-5\"\neffort: 'low'\n---";
     expect(parseDefinition(quoted)).toEqual({
@@ -87,7 +110,7 @@ describe("readTier reads a role's definition from the agents directory", () => {
       effort: "high",
       tools: ["Read", "Edit", "Bash"],
     });
-    expect(join).toHaveBeenCalledWith("/repo", ".claude/agents", "writer.md");
+    expect(join).toHaveBeenCalledWith("/repo", ".claude/agents/writer.md");
     expect(readFile).toHaveBeenCalledWith(WRITER);
   });
 

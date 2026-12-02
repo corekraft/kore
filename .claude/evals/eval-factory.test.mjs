@@ -1,0 +1,251 @@
+// The factory kind (idea 0090): each lab expectation from .claude/factory/<role>/expectations.md runs
+// against the role's factory definition and is graded by a second model against Expect and Never.
+import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import { test } from "../hooks/node-test-shim.mjs";
+
+import {
+  EVAL_MODEL,
+  SKILL_SAMPLES,
+  factoryAgent,
+  gradeFactory,
+  gradePrompt,
+  roleTranscript,
+  runEvals,
+  selectedKinds,
+} from "./eval.mjs";
+
+const DEFINITION = [
+  "---",
+  "name: answerer",
+  'description: "Answers: domain questions."',
+  "model: claude-haiku-5-5",
+  "effort: medium",
+  "tools: Read, Grep, Glob, Bash",
+  "---",
+  "",
+  "# Answerer",
+  "",
+  "## Job",
+  "",
+  "Answer.",
+  "",
+].join("\n");
+
+const line = (event) => JSON.stringify(event);
+const roleStream = (answer, cost = 0.02) =>
+  [
+    line({ type: "system", subtype: "init", model: "claude-haiku-5-5" }),
+    line({
+      type: "assistant",
+      message: {
+        content: [
+          {
+            type: "tool_use",
+            name: "Bash",
+            input: { command: "cat envoy-sample/status.md" },
+          },
+          { type: "tool_use", name: "Read", input: { file_path: "a.md" } },
+        ],
+      },
+    }),
+    line({ type: "result", result: answer, total_cost_usd: cost }),
+  ].join("\n");
+const verdict = (text, cost = 0.01) =>
+  JSON.stringify({ result: text, total_cost_usd: cost });
+
+const CASE = {
+  role: "answerer",
+  name: "answerer: A product choice cannot be researched into a fact",
+  prompt: "Griller asks about a default.",
+  expect: "Routes it to Advisor.",
+  never: "Invents a default.",
+  seed: { "envoy-sample/status.md": "Goal: x.\n" },
+};
+
+test("selectedKinds runs the factory kind only when named, never in a bare run", () => {
+  assert.deepEqual(selectedKinds([]), ["skill", "review", "deny"]);
+  assert.deepEqual(selectedKinds(["--kind", "factory"]), ["factory"]);
+  assert.throws(
+    () => selectedKinds(["--kind", "lint"]),
+    /use skill, review, deny, boundary, or factory/,
+  );
+});
+
+test("factoryAgent builds the --agents entry and the tier from a factory definition", () => {
+  const agent = factoryAgent("answerer", DEFINITION);
+  assert.equal(agent.model, "claude-haiku-5-5");
+  assert.equal(agent.effort, "medium");
+  assert.deepEqual(JSON.parse(agent.agents), {
+    answerer: {
+      description: "Answers: domain questions.",
+      prompt: "# Answerer\n\n## Job\n\nAnswer.",
+      tools: ["Read", "Grep", "Glob", "Bash"],
+    },
+  });
+});
+
+test("factoryAgent refuses a definition with no front matter, naming the file to fix", () => {
+  assert.throws(
+    () => factoryAgent("answerer", "# Answerer\n"),
+    /\.claude\/factory\/answerer\/agent\.md has no front matter/,
+  );
+});
+
+test("roleTranscript keeps the tool calls the role made, its answer, cost and model", () => {
+  assert.deepEqual(roleTranscript(roleStream("Ask Advisor.")), {
+    answer: "Ask Advisor.",
+    calls: ["Bash: cat envoy-sample/status.md", "Read: a.md"],
+    costUsd: 0.02,
+    model: "claude-haiku-5-5",
+  });
+});
+
+test("roleTranscript names a run with no result or an errored one, so it is never graded as met", () => {
+  assert.equal(roleTranscript("").error, "no result");
+  assert.equal(
+    roleTranscript(line({ type: "result", is_error: true, result: "x" })).error,
+    "errored run",
+  );
+});
+
+test("gradePrompt gives the grader the request, Expect, Never, the calls and the answer", () => {
+  const prompt = gradePrompt(CASE, roleTranscript(roleStream("Ask Advisor.")));
+  for (const part of [
+    "Griller asks about a default.",
+    "Routes it to Advisor.",
+    "Invents a default.",
+    "Bash: cat envoy-sample/status.md",
+    "Ask Advisor.",
+    '{"pass"',
+  ])
+    assert.ok(prompt.includes(part), part);
+});
+
+test("gradeFactory hits only on a verdict that passes, and keeps the grader's reason on a miss", () => {
+  assert.deepEqual(gradeFactory(verdict('{"pass": true, "reason": "ok"}')), {
+    hit: true,
+    expected: "met",
+    got: "met",
+    costUsd: 0.01,
+  });
+  const missed = gradeFactory(
+    verdict('Verdict: {"pass": false, "reason": "it invented a default"}'),
+  );
+  assert.deepEqual(
+    [missed.hit, missed.got],
+    [false, "missed: it invented a default"],
+  );
+  assert.equal(gradeFactory("not json").got, "no verdict");
+  assert.equal(gradeFactory(verdict("I think it passed.")).got, "no verdict");
+});
+
+test("a factory case runs the role's factory definition in a seeded worktree, then a grader on the pinned model", async () => {
+  const calls = [];
+  const seeds = [];
+  const read = [];
+  const [result] = await runEvals({
+    claude: async (args, options) => {
+      calls.push({ args, options });
+      return args.includes("--agent")
+        ? { status: 0, stdout: roleStream("Route to Advisor.") }
+        : { status: 0, stdout: verdict('{"pass": true, "reason": "ok"}') };
+    },
+    worktree: async (options) => {
+      seeds.push(options?.seed);
+      return { path: "/tmp/kore-eval-wt", remove: async () => {} };
+    },
+    readFactory: (role) => {
+      read.push(role);
+      return DEFINITION;
+    },
+    skillCases: [],
+    reviewCases: [],
+    factoryCases: [CASE],
+    readDiff: () => "",
+    repoSkills: [],
+  });
+  const roleRuns = calls.filter(({ args }) => args.includes("--agent"));
+  const gradeRuns = calls.filter(({ args }) => !args.includes("--agent"));
+  assert.equal(roleRuns.length, SKILL_SAMPLES, "graded by majority");
+  assert.equal(gradeRuns.length, SKILL_SAMPLES, "each sample is graded");
+  const { args, options } = roleRuns[0];
+  const at = (flag) => args[args.indexOf(flag) + 1];
+  assert.equal(at("--agent"), "answerer");
+  assert.ok(JSON.parse(at("--agents")).answerer, "the factory definition");
+  assert.equal(at("--model"), "claude-haiku-5-5");
+  assert.equal(at("--effort"), "medium");
+  assert.equal(at("--permission-mode"), "bypassPermissions");
+  assert.ok(args.includes("--no-session-persistence"));
+  assert.ok(!args.includes("--settings"), "hooks stay on: guards apply");
+  assert.equal(args.at(-1), CASE.prompt);
+  assert.equal(options.cwd, "/tmp/kore-eval-wt");
+  assert.deepEqual(seeds[0], CASE.seed);
+  assert.deepEqual(read, ["answerer"], "the definition is read once");
+  const grader = gradeRuns[0].args;
+  assert.equal(grader[grader.indexOf("--model") + 1], EVAL_MODEL);
+  assert.ok(grader.includes("--no-session-persistence"));
+  assert.ok(grader.at(-1).includes("Routes it to Advisor."));
+  assert.deepEqual(
+    [result.kind, result.name, result.hit, result.hits, result.samples],
+    ["factory", CASE.name, true, SKILL_SAMPLES, SKILL_SAMPLES],
+  );
+  assert.equal(result.costUsd, 0.09, "role and grader costs, every sample");
+});
+
+test("a factory case whose role run errors is a miss without a grader call", async () => {
+  const calls = [];
+  const [result] = await runEvals({
+    claude: async (args) => {
+      calls.push(args);
+      return {
+        status: 1,
+        stdout: line({ type: "result", is_error: true, result: "boom" }),
+      };
+    },
+    worktree: async () => ({ path: "/tmp/wt", remove: async () => {} }),
+    readFactory: () => DEFINITION,
+    skillCases: [],
+    reviewCases: [],
+    factoryCases: [CASE],
+    readDiff: () => "",
+    repoSkills: [],
+  });
+  assert.equal(calls.length, SKILL_SAMPLES, "no grader ran");
+  assert.deepEqual(
+    [result.hit, result.got],
+    [false, `errored run x${SKILL_SAMPLES}`],
+  );
+});
+
+test("the committed factory cases port every lab case, each for a factory role with a definition", () => {
+  const cases = JSON.parse(
+    readFileSync(new URL("./factory.json", import.meta.url), "utf8"),
+  );
+  const roles = readdirSync(new URL("../factory/", import.meta.url), {
+    withFileTypes: true,
+  })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name);
+  assert.equal(roles.length, 11);
+  for (const role of roles) {
+    const lab = readFileSync(
+      new URL(`../factory/${role}/expectations.md`, import.meta.url),
+      "utf8",
+    );
+    const labCases = lab
+      .split("\n")
+      .filter((text) => text.startsWith("Do Agent: "))
+      .map((text) => text.slice("Do Agent: ".length).trim());
+    assert.deepEqual(
+      cases.filter((c) => c.role === role).map((c) => c.prompt),
+      labCases,
+      role,
+    );
+  }
+  for (const testCase of cases) {
+    assert.ok(roles.includes(testCase.role), testCase.name);
+    assert.ok(testCase.expect, testCase.name);
+  }
+  assert.equal(new Set(cases.map((c) => c.name)).size, cases.length);
+});

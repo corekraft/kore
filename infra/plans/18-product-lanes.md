@@ -648,7 +648,8 @@ No step here needs a live run; every check runs locally.
       `flag-reason`, and `environments` is a flow map from environment name to
       its activation evidence (ADR 0193 Refinements, 2026-11-29; parser in
       #2343, #2278); the status command merged in #2374 (#2281); the check that `CAPABILITIES.md`
-      matches it is a follow-up under Checks below (#2282, open).
+      matches it is #2282, delivered by #2909: kb-check compares each status with the
+      status command, its CI token and no-ledger rules are ADR 0193's 2026-12-01 refinement.
 - [x] Every open issue carries exactly one `product-<slug>` label, applied by
       script from the context map, then by the domain researcher. Ideas and
       paused items are labelled; specs and plan rollups are exempt.
@@ -673,7 +674,7 @@ No step here needs a live run; every check runs locally.
       straddling code domains (#2366, #2279); a capability's missing flag or
       products and a term defined twice in one glossary are reported (#2490,
       #2280), and the open-issue product label audit merged (#2475, #2284);
-      `CAPABILITIES.md` matching the status command is #2282, pull requests
+      `CAPABILITIES.md` matching the status command is #2282, delivered by #2909, pull requests
       touching paths outside their product #2286, and surfacing malformed
       charter and capability front matter #2370.
 
@@ -685,7 +686,7 @@ moves each domain's ADRs into `docs/domains/<domain>/decisions/`. There are
 and the harness `adr` domain, flag verdict code, `write-adr` and four agent
 definitions hard-code `docs/decisions`, so the move is expand, move, contract.
 Each move rewrites many files, so the steps form one chain of `edge:hot-file`
-links and run one at a time; a conflicting move pull request is regenerated
+links and run one batch at a time; a conflicting move pull request is regenerated
 from main by its script, never rebased by hand, and lands through
 `harness judge merge` until the merge queue exists.
 
@@ -710,12 +711,20 @@ from main by its script, never rebased by hand, and lands through
       ADR number maps to a domain or to platform (#2372, #2314); the
       move chain is filed as #2421 to #2445 (the tracer is App flags, #2421;
       Factory delivery loop goes last, #2445), and #2314 is still open.
-- [ ] **Move,** one domain at a time, by an idempotent script, after that
-      domain's charter merges: `git mv` the ADRs, rewrite every Markdown link,
-      regenerate `docs/index.md`. The tracer is the domain with the fewest
-      ADRs and links; the largest goes last. The script fails on an ADR missing
-      from the list, and a check fails on any link that no longer resolves. The move script merged (#2565, #2315);
-      the per-domain moves are #2421 to #2445, and the tracer, App flags, moved its ADR into its domain and split its terms (#2600, #2421), followed by App release pipeline (#2626, #2422).
+- [ ] **Move,** in batches of up to five domains per pull request, each domain
+      by an idempotent script (`harness adr move <slug>`), after that domain's
+      charter merges: `git mv` the ADRs, rewrite every Markdown link, regenerate
+      `docs/index.md`. A second run of the script changes nothing. The batch
+      order is the chain order, the tracer first and the largest last. The
+      script fails on an ADR missing from the list, and a check fails on any link
+      that no longer resolves. This batching is the owner's decision of
+      2026-11-30. The move script merged (#2565, #2315); the tracer, App flags,
+      moved its ADR into its domain and split its terms (#2600, #2421), followed by
+      App release pipeline (#2626, #2422). The batch of Database change safety,
+      Mesh and network security, Kore CLI and Platform releases is one pull
+      request for #2423, #2424, #2426 and #2427. The batch of Signals and
+      alerts, Name serving, Evidence and activation and Data protection and
+      recovery is one pull request for #2428, #2429, #2430 and #2431.
 - [ ] The root `GLOSSARY.md` becomes the context map's term index; domain
       terms move to their domain glossary. A term with one meaning used by
       several domains is defined once as a shared term; one with different
@@ -750,7 +759,7 @@ from main by its script, never rebased by hand, and lands through
 - [ ] The flow limits are enforced, and landing goes through a merge queue. Flow
       limits reported by `lanes-ready` in audit merged (#2492, #2228); the merge queue
       planner merged (#2540, #2229); `queue merge` lands approved pull requests one at a time through `judge merge` (#2550, #2230). The limits are still reported in audit; enforcing them is a guardrail mode change that needs the owner (see Graph and running decisions), so the box stays open.
-- [ ] The CI `check` runs fast on each pull request (typecheck, lint, related tests) and the full suites and coverage once per landing, dispatched by `queue merge` for the head commit (owner, 2026-11-28, PR #2237; #2238).
+- [ ] The CI `check` runs fast on each pull request (typecheck, lint, related tests), and `full.yml` runs the full suites and coverage once per landing, dispatched by `queue merge` for the head commit (owner, 2026-11-28, PR #2237; #2238).
 - [ ] Live proofs move to kore-vps, rehearsed locally first, top cross-domain products first,
       two or three flags per bring-up. The off-render comparison and rehearsal
       record merged (#2350, #2209); the `proof rehearse` command merged (#2480, #2210). `proof rehearse` renders without a
@@ -855,12 +864,11 @@ that needs no kore-vps run. The owner's only touch is the last item.
 - "Outcome" keeps its glossary meaning, the observed result that closes an
   idea. A ranked end-to-end result is a cross-domain product, never an
   outcome (owner, 2026-11-28, from the graph grilling).
-- The CI `check` stays a required check: it is the one gate that runs the
-  full suites and coverage on the head commit independently of the author,
-  which the two-way-door test needs. It runs less often instead: a fast
-  required check (typecheck and related tests) on each pull request, and the
-  full suites and coverage once per landing in the merge queue (owner,
-  2026-11-28, from the graph grilling).
+- The CI `check` stays a required check and runs less instead: a fast set
+  (typecheck and related tests) on each pull request. The full suites and
+  coverage run in `full.yml`, once per landing in the merge queue, which keeps
+  the gate on the head commit independent of the author, as the two-way-door
+  test needs (owner, 2026-11-28, from the graph grilling).
 - The end of the chain is focused: proof slots and activation go to the top
   one or two cross-domain products first.
 - Live proofs run on kore-vps.
@@ -943,7 +951,7 @@ grounding, is the graph grilling record.
   item in the owner-items inbox, the owner ranks the five cross-domain products
   and capabilities, capabilities inherit their product's value unless
   overridden, and a harness command writes the file only from the owner's
-  untagged reply. It never defaults on silence. The first ranking file was written from the owner's decision relayed on #2226 rather than an untagged reply on #1923 (#2601); see Step 6. A capability that serves exactly one ranked product is pre-filled with that product's rank, so a new charter capability of that kind needs its entry in `docs/domains/ranking.yaml` in the same PR: `kb-check --strict`, which CI `check` runs, fails the charter PR without it (#2613). An owner's override sets a different value on that entry, and the check never fails an override; the release gate's spec still reads each such entry as its product's rank.
+  untagged reply. It never defaults on silence. The first ranking file was written from the owner's decision relayed on #2226 rather than an untagged reply on #1923 (#2601); see Step 6. A capability that serves exactly one ranked product is pre-filled with that product's rank, so a new charter capability of that kind needs its entry in `docs/domains/ranking.yaml` in the same PR: `kb-check --strict`, which full.yml static-checks runs, dispatched once per landing by harness queue merge, fails the charter PR without it (#2613). An owner's override sets a different value on that entry, and the check never fails an override; the release gate's spec still reads each such entry as its product's rank.
 - **Computed priority** is the sum of value × time-criticality over every
   ranked cross-domain product or capability an item transitively unblocks,
   divided by its own size, which is 1 for every ticket. `lanes-ready` sorts by
@@ -982,6 +990,10 @@ grounding, is the graph grilling record.
   host change after the shadow diff.
 
 ## Next
+
+**On hold (2026-12-01).** The owner put the lanes on hold for
+[plan 19](19-capability-tiers.md), which works the backlog by capability tier;
+every ticket outside a tier is paused. Resume once plan 19 is done.
 
 **Accepted (2026-11-28).** The owner merged #2130 and accepted ADRs 0190 to 0195. Each topic was grilled into a spec with tickets for the plan 18 lanes on
 kore-agents: measure (Steps 1 and 7, #2156), graph (Steps 3 and 6, #2154),

@@ -198,6 +198,8 @@ export function deps(
       fs: nodeFileSystem,
       clock: { now: () => new Date(RECORDED_AT) },
       root: () => Promise.resolve(root),
+      // The run keeps session state in the main checkout; the temp repo is not a git checkout, so KORE_ROOT names it.
+      env: { KORE_ROOT: root },
       stdout: (t: string) => stdout.push(t),
       stderr: (t: string) => stderr.push(t),
     } as unknown as CliDeps,

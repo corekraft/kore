@@ -10,16 +10,15 @@ The terms this domain defines. A term every domain uses with one meaning is a
 shared term in the [context map](../context-map.md#shared-terms). From it this
 domain uses the flag terms (feature flag, flag manifest, proof run), the
 delivery loop's safety pattern and outcome, and the app model's service and
-app record. No term here is listed under the context map's
-[Terms with two meanings](../context-map.md#terms-with-two-meanings).
+app record. Three of its terms are listed under the context map's
+[Terms with two meanings](../context-map.md#terms-with-two-meanings): **Freshness
+record**, **Drill-only identity** and **Manifest**.
 
 **Restorable backup** is defined here, and every other domain reads it from
 here. Database change safety's contract release gate is one of them
-([its glossary](../database-change/GLOSSARY.md)). The root
-[glossary](../../../GLOSSARY.md#backup-and-recovery) holds the same meaning
-until #2431 moves this domain's terms here. **Protection class** and
-**Recovery hold** stay in the root glossary: ADR 0156 is platform-wide, and
-Rebuild the box, a cross-domain product, has no glossary of its own.
+([its glossary](../database-change/GLOSSARY.md)). **Protection class**,
+**Recovery kit** and **Recovery hold** are defined here too, and the root
+glossary's index points to them.
 
 **Retained data**:
 Data whose claim has `retentionPolicy: Retain`, so it outlives the claim:
@@ -54,7 +53,7 @@ _Avoid_: SLA, backup policy
 On vps, one scheduled or on-demand encrypted dump of a backed-up database or
 an OpenBao snapshot, written write-only to the **Backup target** under
 `<environment>/<namespace>/<cluster>/<database>/<UTC timestamp>.dump.age`
-with its **Manifest** (ADR 0155, proposed). Locally, the **Export** stands in
+with its **Manifest** (ADR 0155, accepted). Locally, the **Export** stands in
 for it.
 _Avoid_: Snapshot (for a database), archive
 
@@ -93,13 +92,15 @@ _Avoid_: Backup status, last backup
 
 **Restorable backup**:
 A database's newest **Backup** when all three hold: its **Manifest**'s digest
-and size match the object in the target, it is under 24 hours old, and the
-mechanism has a passing **Restore drill** in the **Drill evidence** from the
-last 30 days. It is one rule, read from the **Freshness record** and the
-**Drill evidence** without decrypting. A contract release (Database change
-safety's gate, #1579), a vps destroy and a
-rollout that changes a database or OpenBao each need one. It is ADR 0155's
-draft, decided by #1652.
+and size agree with the digest and size the job recorded in the **Freshness
+record** for the object it uploaded (job-attested, never read back from the
+target), it is under 24 hours
+old, and the mechanism has a passing **Restore drill** in the **Drill evidence**
+younger than 30 days. It is one rule, read from the **Freshness record** and the
+**Drill evidence** without decrypting and without any target read. A contract
+release (Database change safety's gate, #1579), a vps destroy and a rollout that
+changes a database or OpenBao each need one. The owner approved it on #2611
+(2026-11-30), and ADR 0155 accepts it on 2026-12-02.
 _Avoid_: Fresh backup, valid backup, verified backup
 
 **Restore drill**:
@@ -112,7 +113,8 @@ _Avoid_: Backup test, recovery test
 **Drill evidence**:
 The append-only record of each restore drill and weekly canary restore: its
 source, time, database and result. It is written only by its owning command
-and read by the **Restorable backup** rule (#2535).
+and read by the **Restorable backup** rule (#2535), which needs a passing
+drill younger than 30 days and never reads the target object.
 _Avoid_: Drill log, test results
 
 **Canary database**:
@@ -137,8 +139,8 @@ _Avoid_: Backup key, escrow key
 **Scratch clone**:
 A copy of a live database, dumped from the primary straight into a scratch
 database and never stored, so nothing in the cluster decrypts a **Backup**.
-Database change safety's shadow run may use it (#1657); whether it does, or
-restores the latest backup instead, is open under #2505.
+Database change safety's shadow run uses it (#1657), as ADR 0171's refinement
+of 2026-12-02 (#2505) decides; it does not restore the latest backup.
 _Avoid_: Shadow restore, backup restore
 
 **Final backup**:
@@ -146,3 +148,17 @@ The on-demand **Backup** taken before any removal of data on vps, such as
 `--purge-data`. Its location is printed, and it is never deleted; it ages out
 by retention.
 _Avoid_: Last backup, pre-delete snapshot
+
+## Protection and recovery
+
+**Protection class**:
+How a thing on the box comes back after the box is lost: rebuilt from git, rebuilt from elsewhere, regenerated, or backed up. Each thing on the box has exactly one.
+_Avoid_: Backup tier, recovery tier
+
+**Recovery kit**:
+The keys and credentials the owner holds off the box and off the controller so that every backup stays readable and the box can be rebuilt. The repository lists where each is held, never a value.
+_Avoid_: Key backup, escrow
+
+**Recovery hold**:
+The state of a rebuilt environment in which no application is synced until its databases are restored. It is lifted by the restore, never by the application.
+_Avoid_: Maintenance mode, freeze

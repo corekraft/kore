@@ -18,6 +18,7 @@ export function fakeFileSystem() {
   const readFile = vi.fn<FileSystem["readFile"]>();
   const writeFile = vi.fn<FileSystem["writeFile"]>();
   const fs: FileSystem = {
+    readLines: vi.fn<FileSystem["readLines"]>(),
     readFile,
     writeFile,
     createFile: vi.fn<FileSystem["createFile"]>(),

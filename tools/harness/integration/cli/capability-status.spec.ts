@@ -6,7 +6,6 @@ import { findProof } from "../../src/flag/index.js";
 import type { CliDeps, Runner, RunResult } from "../../src/runtime/index.js";
 import { run } from "../../src/cli/index.js";
 import { MemoryFileSystem } from "../../src/testing/index.js";
-// oxlint-disable-next-line no-restricted-imports -- the cli barrel exports only run, and this spec mocks the ledger opener the status command calls (#2281)
 import { openLedger } from "../../src/cli/ledger-commands.js";
 
 vi.mock("../../src/flag/index.js", async (importOriginal) => ({
@@ -42,6 +41,8 @@ const DOCUMENT = [
 const FILES: Record<string, string> = {
   "docs/decisions/0193-each-domain.md":
     "---\nstatus: accepted\nsummary: x\n---\n\n# ADR 0193\n",
+  "docs/decisions/classification.yaml":
+    '{"0193": {"home": "platform", "why": "Each domain keeps its own ADRs."}}',
   "infra/catalog/flags.yaml":
     '{"flags":[{"name":"kb.health","kind":"feature","applies":["local","vps"]}]}',
   [CAPABILITIES]: DOCUMENT,
@@ -239,6 +240,8 @@ describe("decided-by ADRs through the command table", () => {
     const { "docs/decisions/0193-each-domain.md": adr, ...rest } = FILES;
     const files = {
       ...rest,
+      "docs/decisions/classification.yaml":
+        '{"0193": {"home": "knowledge", "why": "Each domain keeps its own ADRs."}}',
       "docs/domains/knowledge/decisions/0193-each-domain.md": adr ?? "",
     };
     const { deps, out } = depsOf(files, runnerOf(files));

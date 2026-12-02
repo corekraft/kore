@@ -2,7 +2,7 @@
 // ADR: 0193
 
 import { FlowError, parseFlow, type Flow } from "../kb/index.js";
-import { AdrError } from "./adr.js";
+import { AdrError } from "./layout.js";
 
 /**
  * The list's path from the repository root. Its format, the one contract its

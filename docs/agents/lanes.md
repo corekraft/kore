@@ -88,7 +88,8 @@ N --json body,comments`).
      `--help`).
    - **Reserved decision** (ADR 0120: destruction, credentials, external
      actions, flag activation, reversing an accepted ADR): use `H decision
-ask`. That labels the issue, and you skip it.
+ask --idea <n>`, or `H decision ask --issue <n>` for a plain ticket with no
+     idea record. That labels the issue, and you skip it.
      2b. **Owner-gated (ready-for-human) prep.** Do every step short of the owner's
      act and post it on the issue: a ready-to-run wizard script for a kore-vps
      apply or proof (the coordinator runs kore-vps proofs, see Coordinator step
@@ -109,22 +110,26 @@ comment first; later advisor or owner comments override the body. Follow
    poll. Then `H session wait <name>` prints its result.
 5. **Review and judge.**
    - Run `H review run <pr>`, then `H judge precheck <pr>`.
+     With the `review-at-open` flag on, `pr open` has already started the review
+     in the background, so `review run` on a head that already has a verdict
+     posts nothing. With the `review-delta` flag on, a re-review after a send-back
+     is briefed with the last verdict and only the change since it.
    - **Precheck fails:** `H judge send-back <pr> --reason ... --category ...`,
      close the old writer, and relaunch a fresh writer with `--pr <pr>` and the
      same `--idea`.
    - **Precheck passes:** `H session spawn --role judge --name pr<pr>-judge --pr
 <pr> --idea N --brief "Judge PR #<pr> for issue #N. Approve with judge
-approve; do not run judge merge (the kore-judge App token is contents:read
-and cannot merge); the coordinator merges."`, then wait.
-   - **Judge approved:** `hc send kore-lanes "<lane>: merge #<pr>"`. The
-     coordinator runs the merge; wait for its reply (`hc wait kore-lanes`), then
-     continue at step 6.
+approve, then judge merge (the kore-judge App token has contents:write, ADR
+0205)."`, then wait.
+   - **Judge approved and merged:** continue at step 6. If its `judge merge`
+     failed, `hc send kore-lanes "<lane>: merge #<pr>"`; the coordinator runs
+     the merge; wait for its reply (`hc wait kore-lanes`), then continue at step 6.
    - **A PR that conflicts or falls behind main:** `H session send <writer>
 "merge origin/main into your branch (never rebase or force-push), fix
 conflicts, push, run pr check"`.
    - **Third send-back:** stop the ticket, comment why on the issue, and tell the
      coordinator.
-6. **After the merge.** Close your panes (`H session close <name>`). Then:
+6. **After the merge.** End your panes: `hc kill <terminal>`, then `hc rm <terminal>`, with the terminal from `hc ls --label kore-session=<name>`. Then:
    - **Unit proof is enough** (no flag to prove live, no host): close the issue
      with a comment citing the PR.
    - **Needs a local live run:** add the `live-proof` label, leave it open, and
@@ -240,8 +245,23 @@ writer --worktree --model claude-sonnet-5-5 --idea N --name live-proof-N
    The "Needs the owner" list retires, and the current items stay inside
    `lanes-status` until each is filed as a decision. The former "Lane run: owner
    items" issue is closed and is not written to again.
-6. **Docker.** After every 3 live runs, run `kore local stop` (data kept) before
+6. **Decisions.** After step 5's write to #1923, run the three decision commands
+   from the main checkout, in this order, each with no flags: `H decision answer`,
+   then `H decision inbox`, then `H decision default` (read each command's
+   `--help` for its flags before you change how it runs). Append each command's
+   output to the coordinator's lane log, and name that log's path at the head of
+   the block. The path is kept on kore-agents; this repository does not hold it.
+   - **A command fails** (exit 1): log the command name, its exit code and the
+     message it printed, which is its cause. Then the loop continues with the next
+     command, then step 7 and the rest of the pass. One failure never stops it.
+   - **`decision default` audits until the owner activates
+     `decision-default-on-silence`.** With that flag or `decision-two-way-check`
+     off, it posts one sender-lined comment per due decision, records
+     `decision.defaulted` with the audit flag, and closes and relabels nothing.
+     Only `harness flag activate` turns a flag on, after the owner's act; the
+     coordinator never does.
+7. **Docker.** After every 3 live runs, run `kore local stop` (data kept) before
    the next one.
-7. **End.** When all ten lanes have reported DONE and no `live-proof` ticket is
+8. **End.** When all ten lanes have reported DONE and no `live-proof` ticket is
    runnable: post the final summary in the `lanes-status` block of #1923, close
    your own panes, and stop.

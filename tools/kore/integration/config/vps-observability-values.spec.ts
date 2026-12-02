@@ -8,7 +8,7 @@ import { componentValues, loadRepository } from "../../src/config/index.js";
 // ADR: 0128
 // Issue: #1513 (vps observability stack: scrape, rules, Loki, Grafana datasources, retention)
 
-type Json = Record<string, any>; // oxlint-disable-line typescript/no-explicit-any
+type Json = Record<string, any>;
 
 const isMap = (value: unknown): value is Json =>
   typeof value === "object" && value !== null && !Array.isArray(value);

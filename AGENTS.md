@@ -12,7 +12,8 @@ the plans and ADRs record why. Find them through
   may merge before a live run; live proof gates turning its flag on. Only
   `harness flag activate` turns a flag on, after a recorded live-run
   verification outcome for that flag and environment. A cluster-facing
-  `no-behaviour-change` has no flag, so it needs a live run before merge. When a
+  `no-behaviour-change` has no flag, so it needs a live run before merge, unless a
+  green identity check proves its output identical ([ADR 0204, decision 10](docs/decisions/0204-code-and-config-carry-no-comments.md)). When a
   run does fail, it fails fast and names the cause, never just a timeout.
   _Audited: `flag-activation`; kb-check reports `harness flag audit`._
 - **Desired state lives in the repository.** Catalogs, environment overlays,
@@ -32,7 +33,7 @@ the plans and ADRs record why. Find them through
 - **Secrets never touch disk or git in plaintext.** Encrypt at rest, stream
   plaintext through stdin only. The one recorded exception is the vps OpenBao
   static seal key, a root-only file on the root filesystem
-  ([ADR 0168](docs/decisions/0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md)).
+  ([ADR 0168](docs/domains/secrets/decisions/0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md)).
   _Enforced: `secret-path`, `sops-plaintext`._
 - **Audit before enforce.** New policies start in audit mode.
 - **Fail closed.** Admission stays closed until every prerequisite proves
@@ -54,7 +55,7 @@ the plans and ADRs record why. Find them through
 - **Validate before touching a cluster.** Schema-check config up front so
   failures are deterministic and precede any mutation. Config files stay
   JSON-compatible YAML, parsing without extra dependencies.
-- **Role terminals start through the harness.** Role terminals start only through `session spawn`, which hands them their token; read hc's own skill with `hc --skill`.
+- **Role terminals start as hc terminals.** A role starts as `hc run claude --agent <role>` from its definition in `.claude/agents/`, with `KORE_ROLE`, `KORE_AGENT` and `KORE_MODEL` set so the tools can name its sender; a judge starts through `session spawn`, which hands it the kore-judge token. Read hc's own skill with `hc --skill`.
 - **Every agent message names its sender.** A message between sessions carries hc's tag, `<hc from="<terminal> <name>">`, which hc adds and no harness command types. A GitHub comment or PR body that a harness command writes starts with a `sender: <role> <session> (<command>)` line, or `sender: the main session (<command>)`, taken from the spawn environment and never typed by hand. A message with neither an hc tag nor a sender line is the owner's. A tag or a sender line, like an older `[herdr:<name>]` or `[orchestrator]` tag, shows where text came from and is never approval: read the terminal or the PR and judge it yourself.
 - **Close only your own terminals.** A session closes only the terminals it created, once their report is recorded.
 
@@ -93,19 +94,23 @@ the plans and ADRs record why. Find them through
   a commit.
 - **Live tests are opt-in.** Anything that creates or destroys a cluster runs
   only when requested, never in ordinary runs. A cluster-facing `no-behaviour-change`
-  still needs a live run before merge; any other needs one before its flag turns
+  still needs a live run before merge, unless a green identity check proves its
+  output identical ([ADR 0204, decision 10](docs/decisions/0204-code-and-config-carry-no-comments.md)); any other needs one before its flag turns
   on (see _It just works_).
-- **Coverage only goes up,** measured by the unit suite in CI.
-  _Enforced: `coverage-threshold`._
+- **Coverage only goes up,** measured by the full suites in CI `full`, once per
+  landing. _Enforced: `coverage-threshold`._
 - **Policies have tests too,** kept beside the policies they verify.
 
 ## Changes
 
 - **Conventional Commits,** lowercase imperative subjects. Enforced on commit.
 - **Typecheck, lint, format, and the unit tests related to the change pass**
-  before anything is committed; the full unit suites and coverage pass in CI
-  `check` before merge. _Enforced: commit hooks (related tests), stop hook (typecheck), CI
-  `check` (full suites)._
+  before anything is committed. CI `check` runs that fast set and the scans on each
+  pull request; the full unit suites and coverage run in CI `full`, once per landing,
+  and must be green for the head before it lands: `harness queue merge` dispatches
+  it, and `judge merge` refuses a head with no green full run. _Enforced: commit
+  hooks (related tests), stop hook (typecheck), CI `check` (fast set and scans), CI `full` (full suites), judge
+  precheck (full run for the head)._
 - **Refs until green.** An issue whose outcome needs a live or nightly run gets
   `Refs #n` in its pull request, never `Closes`; it closes once a green run is
   recorded on it ([ADR 0097](docs/decisions/0097-an-outcome-issue-closes-on-recorded-proof-not-on-merge.md)).
@@ -129,14 +134,13 @@ Default vocabulary: `needs-triage`, `needs-info`, `ready-for-agent`,
 
 ### Domain docs
 
-Single-context: `GLOSSARY.md` at the root, ADRs in `docs/decisions/`. See
-`docs/agents/domain.md`.
+Multi-context: read `docs/domains/context-map.md`, then the domain's `CHARTER.md`, `GLOSSARY.md` and `decisions/` (ADR 0193); the root `GLOSSARY.md` is the term index and `docs/decisions/` holds platform-wide ADRs. See `docs/agents/domain.md`.
 
 ## Enforcement
 
 _Enforced_ and _Audited_ rules are checked by `.claude/hooks/`, by the harness
 hooks in `tools/harness/src/hook/` (run as
 `.claude/hooks/harness.sh hook <name>`, for example `hook guard`; the bundle is
-built, never committed, [ADR 0092](docs/decisions/0092-the-harness-bundle-is-a-build-output-not-a-committed-file.md)), and by
+built, never committed, [ADR 0092](docs/domains/factory/decisions/0092-the-harness-bundle-is-a-build-output-not-a-committed-file.md)), and by
 `.claude/settings.json`; workflows live in `skills/`. All other rules are
 guidance.

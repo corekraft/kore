@@ -1,8 +1,9 @@
 ---
 status: accepted
+scope: platform
 summary: A pull request shows its change run, a diagram of what changed and the proofs of its guarantee, made by a local tool for the head commit and bound to it by a commit status and a digest; the judge refuses one without it, starting in audit, and this evidence is what lets a two-way door merge without the owner.
 date: 2026-11-28
-last-verified: 2026-11-28
+last-verified: 2026-11-30
 ---
 
 # ADR 0195: Every pull request carries evidence tied to its head commit
@@ -31,8 +32,9 @@ readiness, and a self-report is not proof.
   contract shows a byte-identical render; an implementation its tests and a
   run with the flag on, as rendered output or an integration test, never a
   cluster; a live proof its recorded outcome on kore-vps; a decision its
-  brief. A docs-only change shows a `kb-check` run and states its diagram
-  skip unless it changes a structure or a flow. This does not lift AGENTS.md's
+  brief. A docs-only change states its diagram skip unless it changes a
+  structure or a flow; full.yml static-checks runs its `kb-check --strict`, dispatched once per landing by harness queue merge (refined
+  2026-11-30, below). This does not lift AGENTS.md's
   rule that a cluster-facing no-behaviour-change needs a live run before
   merge; that run goes to kore-vps.
 - **A tool made it, locally, for the head commit,** never paid CI and never
@@ -52,7 +54,7 @@ readiness, and a self-report is not proof.
   does not match its profile. That check, `judge-evidence`, and the guard
   hook both land in audit. Each turns to enforce only through
   `guardrail request` and a person's approval, as
-  [ADR 0080](0080-guardrails-change-freely-activate-with-approval.md)
+  [ADR 0080](../domains/factory/decisions/0080-guardrails-change-freely-activate-with-approval.md)
   requires, after 20 consecutive audited pull requests whose every would-be
   refusal the advisor confirmed as real.
 
@@ -72,3 +74,16 @@ readiness, and a self-report is not proof.
   an image into a pull request body from a tool.
 - The owner sees the two enforcement approvals as one batch in the decision
   inbox.
+
+## Refinement, 2026-11-30: kb-check runs in CI only
+
+A docs-only change no longer needs a local `kb-check` run in its Run part.
+Each writer ran `kb-check --strict` by hand before `pr open`, taking about
+one CPU for three minutes each, and that was the heaviest load on
+kore-agents with two lanes running; writers queued behind one another's
+runs. full.yml static-checks runs `mise run kb-check -- --strict`, dispatched
+once per landing by harness queue merge, which lands only on a green full run,
+so the local run checked nothing the merge gate does not. `pr evidence` still
+needs a `--run`, and the judge reads full.yml's full job, which needs
+static-checks, for the kb-check result. The cost is later feedback: a writer
+learns of a kb-check finding after the push.

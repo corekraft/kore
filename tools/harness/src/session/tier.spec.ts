@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { resolveTier } from "./agent-definition.js";
+import { resolveTier, undefinedRoleError } from "./agent-definition.js";
 import { contextOf, fakeDeps } from "./deps-support.js";
 import { USAGE_ERROR, fail } from "./output.js";
 import { tier } from "./tier.js";
@@ -101,5 +101,28 @@ describe("tier", () => {
 
     expect(deps.runner.run).not.toHaveBeenCalled();
     expect(deps.fs.writeFile).not.toHaveBeenCalled();
+  });
+});
+
+describe("tier: an undefined role", () => {
+  it("leaves an undefined role to resolveTier's refusal, which names the file to create", async () => {
+    const deps = fakeDeps();
+    const refusal =
+      "Role ghost has no agent definition: .claude/agents/ghost.md was not found in the main checkout /repo. Add it there, then rerun. Nothing was started.";
+    vi.mocked(undefinedRoleError).mockResolvedValue(
+      "Role ghost has no agent definition, so no session starts.",
+    );
+    vi.mocked(resolveTier).mockResolvedValue({ error: refusal });
+
+    const code = await tier(contextOf(deps, { operand: "ghost" }));
+
+    expect(code).toBe(USAGE_ERROR);
+    expect(undefinedRoleError).not.toHaveBeenCalled();
+    expect(fail).toHaveBeenCalledExactlyOnceWith(
+      deps,
+      false,
+      USAGE_ERROR,
+      refusal,
+    );
   });
 });

@@ -10,12 +10,14 @@ import {
 import type { FakeDeps, FakeRepository } from "./idea-support.js";
 import { recordFixture } from "./idea-support.js";
 import { IdeaError } from "./record.js";
+import { attachGuard } from "./guard.js";
 import { attachTier, tierFromFlags } from "./tier.js";
 
 vi.mock("../flow/index.js", () => ({ flowMetricNames: vi.fn(() => []) }));
 vi.mock("./repository.js");
 vi.mock("./sync.js");
 vi.mock("./tier.js");
+vi.mock("./guard.js", () => ({ attachGuard: vi.fn() }));
 vi.mock("./record.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./record.js")>()),
   harnessHypothesis: vi.fn(),
@@ -29,6 +31,7 @@ const TIER = { fields: ["model"], guardMetric: "g" };
 beforeEach(() => {
   ({ deps, repo } = prepareCommands());
   vi.mocked(attachTier).mockImplementation((harness) => harness);
+  vi.mocked(attachGuard).mockImplementation((harness) => harness);
 });
 
 describe("harness idea new for a tier idea", () => {

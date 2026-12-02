@@ -68,9 +68,63 @@ describe("the decision help records", () => {
       "action-file",
       "category",
       "idea",
+      "issue",
       "ledger",
       "question",
       "question-file",
     ]);
+  });
+});
+
+describe("the ask record takes --idea or --issue, one of them", () => {
+  it("says the usage exit is for neither flag, and names --issue beside --idea", () => {
+    const usage = help.askHelp.exits.find((exit) => exit.code === 2);
+    expect(usage?.meaning).toContain("neither --idea nor --issue");
+  });
+
+  it("says --issue is a plain ticket's issue number, given in place of --idea", () => {
+    expect(help.askHelp.flags["issue"]).toContain("plain ticket");
+  });
+});
+
+describe("the ask record's outside-product text", () => {
+  it("says the outside-product check refuses a brief with no counted verdict, and that it is off by default", () => {
+    expect(help.askHelp.purpose).toContain(
+      "While decision-ask-outside-product is also on in the local overlay (off by default), a brief issue with no counted outside-product verdict is refused the same way, naming decision post verdict --outside-product;",
+    );
+  });
+
+  it("says the question quotes each counter-argument under its verdict heading, with its text quoted line by line", () => {
+    expect(help.askHelp.purpose).toContain(
+      "a brief with one is asked with its counter-arguments quoted under the question: the outside-product verdict's first, then the in-product verdict's when it differs. Each quote opens with `Strongest counter-argument from the <outside-product|in-product> verdict (challenger session <session>, <verdict comment URL>):` and gives its text line by line, each line after `> `, a blank line as a bare `>`.",
+    );
+  });
+
+  it("names the outside-product refusal under exit 1, with nothing posted", () => {
+    const refusal = help.askHelp.exits.find((exit) => exit.code === 1);
+    expect(refusal?.meaning).toContain(
+      "a brief has no counted outside-product verdict while decision-ask-outside-product is on",
+    );
+  });
+});
+
+describe("the ask record's research-first text", () => {
+  it("says the research check refuses a brief no researcher wrote or whose reversibility lacks a line, and that it is off by default", () => {
+    expect(help.askHelp.purpose).toContain(
+      "While decision-research-first is also on in the local overlay (off by default), a brief issue that no researcher wrote, or whose reversibility section lacks one of its five lines (flag, split, staged, alternative, first step), is refused the same way, sending it back to the researcher and naming what is missing;",
+    );
+  });
+
+  it("says a researched brief's question quotes its five tried lines under What was tried, each line after `> `", () => {
+    expect(help.askHelp.purpose).toContain(
+      "a brief with them is asked with the five lines quoted under `What was tried to make it reversible (researcher session <session>):`, each line after `> `, above any counter-argument.",
+    );
+  });
+
+  it("names the research refusal under exit 1, with nothing posted", () => {
+    const refusal = help.askHelp.exits.find((exit) => exit.code === 1);
+    expect(refusal?.meaning).toContain(
+      "a brief no researcher wrote or whose reversibility lacks a line while decision-research-first is on",
+    );
   });
 });

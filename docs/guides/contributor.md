@@ -46,8 +46,9 @@ see [The harness bundle](#the-harness-bundle).
    specs that name its directory (`tools/kore/.husky/related-tests.mjs`). To run the same
    typecheck, lint and related tests by hand, without a commit, use
    `mise run test-related <files>`; it runs every step and reports each failure. The
-   full suites with coverage thresholds run in CI `check`, which the `main`
-   ruleset requires before merge (changes to that ruleset go through
+   full suites with coverage thresholds run in `full.yml`, which `harness queue
+merge` dispatches once per landing for the head, and `check.yml` runs only the fast set and the scans, so the full suites and kb-check --strict run only in `full.yml`; the `main` ruleset requires
+   `check` before merge (changes to that ruleset go through
    `harness ruleset sync`, previewed first and confirmed once the operator
    agrees (`harness ruleset sync --help` names the steps); a changed rule starts in the `main-candidate` ruleset, ADR 0090); run them locally with `mise run test`. The
    Stop hook only typechecks.
@@ -63,10 +64,17 @@ see [The harness bundle](#the-harness-bundle).
 
    Unit runs are capped so a busy host stays usable. Both packages' vitest
    configs read `tools/kore/.husky/test-workers.mjs`, run the threads pool
-   (`pool: "threads"`), and start two workers on any host, CI included.
+   (`pool: "threads"`), and start two workers on any host by default.
    `KORE_TEST_WORKERS` (a positive whole number exported in the shell)
    overrides it on a local host, for example for a run that wants more
-   workers than a live cluster on the same host leaves room for (#405). The
+   workers than a live cluster on the same host leaves room for (#405). CI's
+   two unit jobs in `full.yml` set it to four (a dispatch of `full.yml` takes a
+   `test_workers` input of 2, 3 or 4 to measure another count). The
+   test-budget hook scales the one-second spec file budget with the workers a
+   run used: one second at two or fewer, two seconds at four, in proportion
+   between (ADR 0200, #2584). The 100 ms test budget and the package
+   budget do not scale: 120 s for each package, 200 s for tools/harness
+   (ADR 0106, #2238). The
    hook runs its tests under a host-wide semaphore
    (`tools/kore/.husky/test-lock.mjs`, `test-slot-<n>.lock` files in
    `.kore/state` of the main checkout). Its size comes from
@@ -88,7 +96,7 @@ see [The harness bundle](#the-harness-bundle).
    at tree <hash>" and runs nothing; a changed tree is a different
    hash, and a different related-test list is a different step, so those run. A
    tree git cannot read just runs the tests. The typecheck and scans still run,
-   and CI `check` still runs the full suites. A
+   and `full.yml`, dispatched once per landing, still runs the full suites. A
    live `kore local up` or live spec run holds the exclusive host lease (`~/.kore/locks/host-lease.lock`, ADR
    0094): `session spawn` refuses a new writer while it is held, and a hook test
    run beside it prints `audit: host lease held by pid N` and appends to
@@ -217,7 +225,7 @@ importOriginal()), fn: vi.fn() }))`.
   memory only, so the runner needs no stored credential; the job summary records
   duration and peak memory. Its run conclusion is the status on main. It runs on the hosted `ubuntu-latest` runner and needs GNU
   `timeout` (`gtimeout` from coreutils on macOS); a self-hosted runner is the
-  fallback ([ADR 0093](../decisions/0093-the-nightly-live-proof-runs-on-a-hosted-linux-runner-under-bounded-timeouts.md)).
+  fallback ([ADR 0093](../domains/local-environment/decisions/0093-the-nightly-live-proof-runs-on-a-hosted-linux-runner-under-bounded-timeouts.md)).
   `ProcessRunner` kills a command past its timeout (helm mutations get twice
   their timeout plus a margin) and names it; kubectl reads carry
   `--request-timeout`.
@@ -241,7 +249,7 @@ importOriginal()), fn: vi.fn() }))`.
 ## The harness bundle
 
 `skills/bin/harness.mjs` is generated from `tools/harness/src` and is not
-committed ([ADR 0092](../decisions/0092-the-harness-bundle-is-a-build-output-not-a-committed-file.md)),
+committed ([ADR 0092](../domains/factory/decisions/0092-the-harness-bundle-is-a-build-output-not-a-committed-file.md)),
 so harness PRs conflict only when a source file does. Hooks run it through
 `.claude/hooks/harness.sh`.
 
@@ -254,6 +262,10 @@ so harness PRs conflict only when a source file does. Hooks run it through
 - A worktree made by hand with `git worktree add` runs no git hook. Run
   `npm ci --prefix tools/kore`, `npm ci --prefix tools/harness` and
   `mise run harness-build` in it; `session spawn` does this itself for a worktree (`harness session spawn --help` names its options).
+- A brief longer than 100 KiB cannot go on the command line: `--brief` with a
+  200 000-byte brief fails with `spawn E2BIG`. Write it to a file under
+  `.kore/brief/` and pass `session spawn --brief-file <path>`, which reads the
+  whole file as the brief (`harness session spawn --help` names the option).
 - A branch that committed a rebuilt bundle hits a one-time modify/delete
   conflict when it rebases onto the change that stopped tracking it. Resolve it
   with `git rm --cached skills/bin/harness.mjs`, then `git rebase --continue`.
@@ -270,12 +282,12 @@ Dark launch means on only in `local`.
    `node skills/bin/harness.mjs outcome record`, with the idea, the verification kind, the live-run source, the result, the flag, its environment, the evidence and a summary (`harness outcome record --help` names each option).
    When the owner has waived the live run in a GitHub comment, record the waiver
    instead, with the owner-waiver source and the comment as evidence (verification
-   only, [ADR 0127](../decisions/0127-an-owner-waiver-recorded-in-an-outcome-counts-as-proof-for-a-flag.md));
+   only, [ADR 0127](../domains/evidence-activation/decisions/0127-an-owner-waiver-recorded-in-an-outcome-counts-as-proof-for-a-flag.md));
    a waiver never stands in for the live run a cluster-facing
    `no-behaviour-change` needs before merge, and a production environment such
    as vps does not accept one ([ADR 0147](../decisions/0147-vps-v1-is-every-applicable-flag-proven-live-one-per-run-from-release-locks.md)): only a live run turns a flag on there.
    A proof that ran on a main chart lock also names the main lock and each
-   handed-over chart with its version and digest, copied from that lock (`harness outcome record --help` gives the form; [ADR 0138](../decisions/0138-publish-signed-configuration-charts-from-main-for-local-proofs.md)).
+   handed-over chart with its version and digest, copied from that lock (`harness outcome record --help` gives the form; [ADR 0138](../domains/platform-releases/decisions/0138-publish-signed-configuration-charts-from-main-for-local-proofs.md)).
 3. `node skills/bin/harness.mjs flag activate <name>` for one environment, which `harness flag activate --help` names, edits
    the overlay only when that confirmed outcome exists, and records a
    `flag.activated` ledger event. Without proof it refuses and changes nothing.
@@ -294,7 +306,7 @@ Dark launch means on only in `local`.
    (`node skills/bin/harness.mjs flag retire <name>`, which `harness flag retire --help`
    names): the command refuses until then, removes the flag from the overlays and the
    manifest, records a `flag.retired` event, and prints each reference to delete
-   ([ADR 0149](../decisions/0149-a-feature-flag-retires-after-it-soaks-on-in-every-environment-it-applies-to.md)).
+   ([ADR 0149](../domains/evidence-activation/decisions/0149-a-feature-flag-retires-after-it-soaks-on-in-every-environment-it-applies-to.md)).
 
 ## Evaluating a harness idea
 
@@ -359,7 +371,7 @@ than the scan counted, it is `insufficient`. The terminal reading of both is `in
 terminal reads and no raw terminal sends, and the ledger records no terminal read. Merged-change figures, tokens and the other figures are not split. A
 terminal's finish is noticed almost at once and its stall is a blocked or error event, so compare each source
 with its own history. The `terminal` key is not a hypothesis metric until an idea names one. Report version 41
-added `terminal`.
+added `terminal`, and version 42 `evidenceAudit`.
 
 `tierShares` in the JSON form (report version 9) gives, per role, the launches by
 `tierSource`, with launches from before it was recorded as their own `unknown`
@@ -377,7 +389,7 @@ deviation). Fewer than three baseline samples give `insufficient history`. A
 reading a host could not give is left out of the figures, and a range with no
 samples says so (`samples` 0, no levels).
 
-The advisor's figures ([ADR 0120](../decisions/0120-recommended-decisions-go-to-an-advisor-reserved-decisions-to-the-owner.md),
+The advisor's figures ([ADR 0120](../domains/factory/decisions/0120-recommended-decisions-go-to-an-advisor-reserved-decisions-to-the-owner.md),
 #862) read `decision.made`, `decision.routed` and `advisor.overturned` events.
 `advisorQuality` in the JSON form gives the decisions made and overturned in the range,
 `perMade` (overturned over made, to four places, `null` when none was made), the
@@ -1097,7 +1109,7 @@ the writer named it (ADR 0126). An idea of `none`, or no idea, writes no `Idea:`
 line and records `none`, so a bug fix or a docs change needs no idea. The tool
 renders the `Idea:` line, never the writer by hand.
 
-`decision make` (`harness decision make --help` names its options) is the advisor's tool, given the idea or, for a plain ticket with no idea record, the issue ([ADR 0120](../decisions/0120-recommended-decisions-go-to-an-advisor-reserved-decisions-to-the-owner.md)).
+`decision make` (`harness decision make --help` names its options) is the advisor's tool, given the idea or, for a plain ticket with no idea record, the issue ([ADR 0120](../domains/factory/decisions/0120-recommended-decisions-go-to-an-advisor-reserved-decisions-to-the-owner.md)).
 It posts the decision on the idea's issue (or the plain ticket's issue) and records
 `decision.made` with the idea (or the issue number) and the category only; the question and the reasoning stay on the issue. It
 does nothing while the `decision-advisor` flag is off in the local overlay, and it
@@ -1107,8 +1119,8 @@ The patterns there are a backstop for a fail-closed router, not the boundary, an
 changing the list is itself a reserved decision.
 
 `decision ask` (`harness decision ask --help` names its options) posts a
-reserved question on the idea's issue, under the sender line, with the `needs-info`
-label, and records `decision.routed` to the owner ([ADR 0120](../decisions/0120-recommended-decisions-go-to-an-advisor-reserved-decisions-to-the-owner.md)).
+reserved question on the idea's issue, or a plain ticket's issue with `--issue`, under the sender line, with the `needs-info`
+label, and records `decision.routed` to the owner ([ADR 0120](../domains/factory/decisions/0120-recommended-decisions-go-to-an-advisor-reserved-decisions-to-the-owner.md)).
 The question and the action stay out of the ledger. It posts only a question the
 owner decides: one whose category is reserved, whose question or action matches the
 reserved list or the guard's secret-path pattern, that names the advisor's own files,
@@ -1118,9 +1130,25 @@ It refuses, with nothing posted, a question the advisor decides (use `decision m
 and a consent prompt: an action that matches the destruction list stays inline with
 its gate and is never routed. It is refused while the `decision-advisor` flag is off.
 
-`decision post brief` (`harness decision post brief --help` gives its form) files a decision brief read from stdin as a `shape:decision` issue, titled `Decision:` and the question. The brief parser checks it first: an incomplete brief is refused, naming each missing field, with nothing filed. The sender line and the writer marker that names the model are read from the spawn environment (`KORE_ROLE`, `KORE_AGENT` and `KORE_MODEL`, which `session exec` stamps), never from the text. It records `decision.brief-posted` with the issue number, the category and the writer's role, session and model ([ADR 0191](../decisions/0191-product-scope-and-architecture-reach-the-owner-as-researched-challenged-briefs.md)).
+The `decision-ask-outside-product` flag is read from the local overlay, and it is off by default. With it off, the question posts as before: the brief is not read and nothing is quoted. With it on, `decision ask` reads the brief's issue and refuses a brief issue with no counted outside-product verdict, posting nothing and naming `decision post verdict --outside-product`. A brief with one is asked with its counter-arguments quoted under the question: the outside-product verdict's first, then the in-product verdict's when it differs. Each quote opens with `Strongest counter-argument from the <outside-product|in-product> verdict (challenger session <session>, <verdict comment URL>):` and gives its text line by line, each line after `> `, a blank line as a bare `>`.
 
-`decision post verdict --issue <n>` (`harness decision post verdict --help` gives its form) posts a challenger's verdict on brief `<n>`, read from stdin, as a comment on that issue under the sender line and the challenger's recorded model. The stdin carries the route (`two-way` or `one-way`), the four two-way-door tests as checkboxes (all ticked for a two-way route), the strongest counter-argument and the escalation (`yes` or `no`). `--outside-product` records that the challenger tested the brief from outside the product. The verdict carries the brief's digest. It is refused, with nothing posted, when the brief carries no writer marker, when the verdict's model equals the brief's, when the verdict comes from the brief author's session, or when the sender is not a challenger. It records `decision.verdict` with the door, the two flags and the challenger's role, session and model.
+The `decision-research-first` flag is read from the local overlay, and it is off by default. With it off, `decision ask` does not check the brief's research, and the question posts as before. With it on, `decision ask` reads the brief's issue and refuses, with nothing labelled or posted, a brief that no researcher wrote (its writer marker names another role) or whose reversibility section lacks one of its five lines (`flag`, `split`, `staged`, `alternative`, `first step`). The refusal says `send it back to the researcher:` and names each missing field, then says to rerun the ask. A researched brief's question quotes its five lines under `What was tried to make it reversible (researcher session <session>):`, each line after `> `, above any counter-argument. An issue with no writer marker is no brief, so the check passes it.
+
+`decision post brief` (`harness decision post brief --help` gives its form) files a decision brief read from stdin as a `shape:decision` issue, titled `Decision:` and the question. The brief parser checks it first: an incomplete brief is refused, naming each missing field, with nothing filed. With `decision-research-first` on in the local overlay (off by default), the reversibility section must also carry five lines, `- flag:`, `- split:`, `- staged:`, `- alternative:` and `- first step:`, each saying what was tried and why it did not make the decision two-way; a brief missing one is refused, and the refusal names the missing lines. With it on, only a researcher session posts a brief: a brief from a session whose role is not researcher is refused, the refusal names that role and says to post the brief from a researcher spawned with `harness session spawn`, and nothing is filed or recorded. The sender line and the writer marker that names the model are read from the spawn environment (`KORE_ROLE`, `KORE_AGENT` and `KORE_MODEL`, which `session exec` stamps), never from the text. It records `decision.brief-posted` with the issue number, the category and the writer's role, session and model ([ADR 0191](../decisions/0191-product-scope-and-architecture-reach-the-owner-as-researched-challenged-briefs.md)). A brief that replaces an earlier decision names that decision on the command line, with `--supersedes <n>`, and only while the `decision-supersedes` flag is on in the local overlay (off by default); with it off, the command refuses `--supersedes`, naming the flag, and files nothing. `harness decision post brief --help` gives the form. With the flag on, the earlier issue must be labelled `shape:decision`, and GitHub must be able to read it, or nothing is filed. After `decision.brief-posted`, the command records `decision.superseded` with both issue numbers, so `flow ladder` counts a default on the earlier decision as reverted, in its week of default, once (#2777). With the flag off, `flow ladder` reads no `decision.superseded` and keeps its not-measured line that says superseding decisions are not counted. If `decision.superseded` is not recorded, rerun the same brief with the same `--supersedes`: the command finds the brief already filed and records only the missing event, so the brief is never filed twice.
+
+`decision two-way-digest --since <date> [--json]` (`harness decision two-way-digest --help` gives its form) lists, from 00:00 UTC of that day, every two-way decision that defaulted (a `decision.defaulted` event that was not an audit-mode would-default) and every pull request merged without the owner's approval. An approval is an `APPROVED` review by the owner's login, or a bare `approve` comment by it, both before the merge; a comment that carries a sender line never counts. The text prints the counts first, then a Falls section: every rung the capability ladder reports lost from that day on, each on its own line with its date, capability, product and the rung lost, or one line that says there are no falls in the period. Falls sit beside the counts and are never netted against any climb or other figure. Then each item line shows its pattern (the pull request's declared safety pattern, or `two-way` for a default), its product, and its evidence: for a pull request, the link to its `## Evidence` section (`https://github.com/<repo>/pull/<n>#evidence`) when the `kore/evidence` commit status on its merged head is `success`, else `none recorded`. A default has no evidence. The digest reads that status once per unasked merge, through a read-only `gh api` call; a refused read stops the digest with exit 1 and names the pull request. Under `--json` an unasked merge with no link carries an `evidenceReason` that says why. An overturn or a revert is marked on its line. Falls and items share the 50 lines the text shows; a rest line names this command for what is not shown. Under `--json` the one object carries the same counts, `falls` (every fall of the window, oldest first) and `items` (every item, not only the ones the text shows). The digest is read-only and writes nothing. A window whose merged pull requests or whose commits on main reach what one listing reads (1000 each) is refused rather than cut short; pass a later `--since`. A capability ladder that cannot be read refuses the digest with exit 1, and its message says what to fix. It is the plan 18 two-way digest (#2261), rendered by the renderer that #2250 merged.
+
+`decision answer [--dry-run] [--json]` (`harness decision answer --help` gives its form) acts on the owner's latest untagged reply on each open `shape:decision` issue. An `approve` closes the decision on its recommendation, or, when a reading on the issue names an option, on that option; an `option <X>` closes it on that option, when the brief names it. X is the letter an option opens with: an Options line that opens `(b)` or `B:`, bold or bulleted, is option `b`, and a refusal lists the options by letter. Only the lettered lines are options when any has a letter, so prose after the list is none; a brief whose lines carry no letter names each option by the label before its first colon. A reply that names an option the brief does not have is refused, and exits 1 with that decision left open while the others are still answered. So is a reading that names no option, or one the brief does not have, when an approve or a two-way free-text reply would close on it: nothing closes, and the refusal lists the brief's options. The close posts one comment under the sender line first, naming the outcome, the open issues it transitively unblocks, and the ones now directly ready, then closes the issue. A `reject` closes the decision as not planned: its comment names the open issues that transitively wait on it as affected, not unblocked, and the ones that wait on it directly as sent to triage. Each direct dependent gets one notice naming the rejected decision, the `needs-triage` label, and the `ready-for-agent` label removed, so the researcher re-plans it and no writer builds on the rejected decision; a notice, label or removal already on the dependent is not repeated. A `hold` makes the decision a one-way wait: it gets the `decision:one-way-wait` label and a comment under the sender line saying it will not take its default, and it stays open. A `question` pauses the decision's default: it gets the `decision:paused` label, with no comment, and the owner's next reply that is not a question and is not refused removes that label. Free text closes nothing by itself: a reading a session posts after it (`decision post reading`) closes a two-way decision on the option it names, and a one-way decision waits for an untagged approve that follows the reading. With `decision-free-text-readback` on in the local overlay (off by default), a free-text reply with no reading after it starts one researcher (`session spawn --role researcher`, not waited for), once per reply, to read it back; the researcher posts its reading with `decision post reading`, and `--dry-run` names the spawn and starts nothing. On a paused decision the spawn lifts the pause first, since the owner's reply is not a question. A rerun finds that researcher by its session name in the session registry: whether its session is open or has closed, the rerun reports the researcher already spawned, starts none, and goes on to the next decision; a closed one that posted no reading is named as closed without one, so the lead can act. A spawn that fails exits 1 and names the rerun. Approve-all closes nothing either, and with `decision-free-text-readback` off free text is reported as not handled yet, as on main. A one-way reading waits and closes nothing. The report lists any pause the reply lifts. Which decisions are two-way is read from the local overlay's `decision-two-way-check` flag, off by default, so every decision is one-way until it is turned on. The reading rules and the researcher spawn act only with `decision-free-text-readback` on: with it off, the default, an approve closes on the recommendation, and free text with a reading or with no reading is not handled yet, as on main, whatever `decision-two-way-check` says. A malformed `decision-free-text-readback` flag exits 1 as a malformed `decision-two-way-check` flag does. A malformed overlay exits 1 before anything is closed or labelled. Only `decision answer` sets these two labels, which it creates on first use with the description `tools/harness/src/decision/answer-labels.ts` gives them. The inbox reads them: a decision that carries either label lists as one-way (`decision inbox`, #2262), and `decision default` (#2264) is the other reader to come. A comment a session wrote, which carries a sender line, is never the owner's reply. An answer already on the issue closes it with no new comment, so a rerun posts nothing twice, unless the owner has replied since that answer: that reply is read afresh, so a reopened decision the owner holds stays open. A failed step stops the run before the close and names the rerun. `--dry-run` decides and prints each answer as it would act, and writes nothing: an approve, option or reject prints a `would-close` line with the comment it would post, a hold or question prints a `Would label #N` line naming the labels it would add and remove (a hold with the comment it would post), and `--json` gives the labels a hold or question would add and remove under `add` and `remove`. It exits 0 when no reply is refused and every gh step succeeds, and 1 when a reply is refused or a gh step fails: a failed step stops the run there, and rerunning finishes the rest without posting anything twice. It is the plan 18 answer (#2256, with reject from #2257 and hold and question from #2258); free text is its own ticket (#2259).
+
+`decision approve-all [--dry-run] [--json]` (`harness decision approve-all --help` gives its form) resolves each untagged `approve all` on the owner-items issue (#1923) to the decisions the decision inbox listed when that reply was written, and approves each one still open (plan 18, #2260). The inbox block is read as the issue body stood at the reply's time, through the body's edit history (GitHub's `userContentEdits`, every page): the body at that time is the `diff` of the latest edit made at or before the reply, since a diff is the whole body after its edit (the lead read #1923's history with `gh api graphql`: its newest edit's diff equals the issue body). An approve all with no such edit, or whose edit holds no diff, is reported and skipped. So a decision the inbox gained after the reply is never touched, and a listed decision no longer open is skipped. An approve is the owner's `approve` at the reply's time, so the decision's own answer rules close it: one sender-lined comment naming what it unblocks and what is now ready, then the close as completed. A reply the owner made on a decision after the `approve all` stands, and that decision is left open. A tagged `approve all` (a comment that carries a sender line) does nothing, and a rerun posts nothing twice, since a decision already closed is skipped. `--dry-run` decides and prints the approvals and writes nothing. An approve all whose body or inbox cannot be read at its time is reported with the next step and skipped, and the others are still resolved; a decision a later approve all in the same run would reach is not read or closed again, since the run drops it from the open set once it closes it. A decision whose answer is refused is reported with its reason and left open, and does not fail the run, so a rerun finishes the rest. It exits 1 when the newest untagged `approve all` cannot be read at its time (the edit history does not hold the body as it stood then, or that body had no decision-inbox block), naming the fresh `approve all` to post, or when a read or close fails and stops the run; a rerun finishes the rest. The kore-agents tick runs it once it is wired (#2266).
+
+`decision inbox [--dry-run] [--json]` (`harness decision inbox --help` gives its form) writes the open owner decisions and the two-way digest into the owner-items issue (#1923), in two marked blocks, through one block write (plan 18, #2262). It reads the open `shape:decision` issues and routes each one: a decision that carries a one-way wait or a pause lists as one-way, and an incomplete brief lists with the fields it lacks. Each line counts what the decision would unblock. The digest block is the two-way digest of a window that starts at the owner's last untagged comment on #1923 and reaches at least seven days back, read through the same reads `decision two-way-digest` makes. The block writer keeps the text outside the two blocks, and it refuses, with nothing written, when a marker is missing. When the body would be oversized, it first shortens the two-way digest to its counts and newest lines, with a pointer to `decision two-way-digest` for the rest, and it refuses, with nothing written, only when the inbox block alone is too big. The command posts no comment, so it sends no notification. `--dry-run` renders and prints both blocks and writes nothing. `--json` prints one object: `dryRun`, `written`, `since` (the window's first day), `inbox` (the inbox block's text) and `digest` (the digest's model). With the local overlay's `decision-inbox-recheck` flag on, the object also carries `held`; with the flag off it has no `held` key, so the object is main's. The flag is off by default (#2232). With the local overlay's `decision-inbox-counter` flag on (off by default, #2636), each row gets a line under it: the strongest counter-argument on the brief's current digest (the newest verdict's), its challenger kind (in-product or outside-product) and the verdict comment's link, or `Counter-argument: no challenger verdict yet`; an incomplete row always says so. With the `decision-inbox-recheck` flag on, the inbox first reads main's head and checks each open brief's `## Resume` state against it: a brief checked against an older main is held back, not listed, and `held` names it with its researcher (the session named on its Resume comment, or a note that none is named) and both commits. The text output prints the held briefs under the inbox, each saying the researcher re-checks it against main and runs the `plan resume write` command for it (`harness plan resume write --help` gives its form) to bring it back. A brief with no Resume comment is listed as before. It exits 1, with nothing written, when a read fails, the local overlay's `decision-two-way-check` or `decision-inbox-recheck` flag is malformed, a brief's Resume state cannot be read, or the run refuses.
+
+`decision default [--dry-run] [--json]` (`harness decision default --help` gives its form) takes the default on silence for each due two-way decision (plan 18, #2264). It reads the open `shape:decision` issues that carry a readable brief; a brief that cannot be read is listed as skipped, never defaulted. It acts only when the local overlay turns on both `decision-default-on-silence` and `decision-two-way-check`. With either off it audits: it posts a sender-lined comment on each due decision saying what it would default, records `decision.defaulted` with the audit flag, and closes and relabels nothing, and its output says which flag is off. With both on it posts the sender-lined comment naming the default and the issues it unblocks, records `decision.defaulted`, then closes the decision; a decision whose re-check fails gets `decision:one-way-wait` and a comment saying why. It never activates a flag, merges a pull request or dispatches a workflow. A malformed overlay refuses with exit 1. `--dry-run` decides and prints each line, writes nothing, and ends by saying so. `--json` prints one object: `dryRun`, `mode` (`act` or `audit`), `reason` (why it audits, or null), `decisions` (each with `issue`, `action`, `reasons` and any `error`) and `skipped`. It exits 1 when a read or a step fails; a rerun finishes the decision without posting anything twice. Nothing runs it on a schedule yet: that wiring is #2266.
+
+`decision post verdict --issue <n>` (`harness decision post verdict --help` gives its form) posts a challenger's verdict on brief `<n>`, read from stdin, as a comment on that issue under the sender line and the challenger's recorded model. The stdin carries the route (`two-way` or `one-way`), the four two-way-door tests as checkboxes (all ticked for a two-way route), the strongest counter-argument and the escalation (`yes` or `no`). `--outside-product` records that the challenger tested the brief from outside the product. The verdict carries the brief's digest. It is refused, with nothing posted, when the brief carries no writer marker, when the verdict's model equals the brief's, when the verdict comes from the brief author's session, or when the sender is not a challenger. It records `decision.verdict` with the door, the two flags and the challenger's role, session and model. It reads the `decision-two-way-check` flag from the local overlay first, and refuses, with nothing posted, when that overlay is malformed. With the flag off, which is the default, the verdict is posted and recorded as above: no route is checked, no comment on the issue is read, nothing is resumed, and `--json` prints the number and URL. With it on, `decision.verdict` also names the brief's digest, and once the verdict is on record the brief's route is checked against the verdicts on record and `decision.route-checked` records the check's door beside the challenger's, under the challenger's session and the digest; the check is an audit and changes no route. Rerunning the same verdict (the same session, brief digest and text) with the flag on posts nothing: it records only the `decision.verdict` or `decision.route-checked` event a failed run left out, prints that the verdict was already posted, and `--json` adds `"reused": true`. A different verdict from the same session on the same digest is refused.
+
+`decision post reading --issue <n>` (`harness decision post --help` gives its form) posts a reading on decision `<n>`, read from stdin, as one comment on that issue. The comment carries the sender line, `decision post reading`, and a model marker that names the writing session and its recorded model, both read from the spawn environment and never from the text; a sender line typed into the reading is dropped. It is refused, with nothing posted, when the reading is empty, when its body carries a guardrail approval line, when `KORE_ROLE` is not set, or when `KORE_MODEL` is missing or not a model name. It writes no ledger event, and `--json` prints the number and URL.
 
 `harness status` lists the open reserved questions after the idea counts, blocking
 first. A tick writes `decision.blocking` to mark an idea whose question blocks it; the
@@ -1138,7 +1166,7 @@ label to a harness idea's issue when it creates or edits it, with the flag on, a
 removes one. The tick takes the items in that order; it starts a plain ticket only with the
 `tick-ticket-queue` flag on (see `orchestrate tick`). A ticket labelled `live-proof` is not worked as a plain ticket: with the `tick-live-proofs` flag on too, the tick starts one `live-proof-<issue>` pane for the first such ticket, one at a time on the host. A held host lease or a running live-proof pane starts none and is reported as held (`live-run`, `live-proof`). The pane records a verification outcome and a comment, and never activates a flag.
 
-`orchestrate tick`, scoped to an idea when given (`harness orchestrate tick --help` names the option) ([ADR 0121](../decisions/0121-the-orchestrator-is-a-tick-with-judgment-panes.md))
+`orchestrate tick`, scoped to an idea when given (`harness orchestrate tick --help` names the option) ([ADR 0121](../domains/factory/decisions/0121-the-orchestrator-is-a-tick-with-judgment-panes.md))
 is one pass over the queue that advances each approved idea by at most one step,
 then exits, and calls no model. It does nothing, and exits 0, while the
 `orchestrator-tick` flag is off in the local overlay. It runs under a
@@ -1361,6 +1389,15 @@ to be activated on kore-vps, with its live date. While none is live it prints th
 so far, still open. The figure sets no target and has no pass or fail, and a capability
 once live stays counted. `--json` carries it as `firstLive`.
 
+It also prints the two-way door share by week of merge: the share of merged changes
+whose PR body declares a two-way safety pattern (no-behaviour-change, feature-flagged,
+dark-launched or expand-contract), read the way the judge reads the body. The figure is
+declared, never a checker's verdict, and reads as "no merged change declares a two-way
+door yet" until one does. A two-way door that a commit on main reverts counts against
+its merge week, however late the revert lands; reverts are read from main's commits
+since 2026-11-08. `--json` carries it as `twoWayDoors`, with `declaredTwoWayShare` and
+the declared, merged and reverted counts per week.
+
 `--json` prints the same figures as one object, with a null rung for a capability
 that reaches none. `--ledger <file>` reads a ledger other than the shared one in the
 main checkout. `--chart-lock <platform-charts.lock.json>` names the release lock, so a
@@ -1372,6 +1409,8 @@ A limit is printed every time, so a bare zero is never shown:
 - A fall is booked only for a revert on main of a listed item's pull request. Falls
   from a reopened issue or from a flag turned off are not measured, because the ledger
   has no `issue.reopened` or flag-off event.
+- A revert of a two-way door that landed before 2026-11-08 is not counted, because main's
+  commits are read from then.
 
 A capability reaches decided from the day an ADR it lists in `decided-by` is accepted,
 read from that ADR's `date:`. A listed number that names no single ADR counts for
@@ -1469,6 +1508,14 @@ guard-metric: rework.sendBacksPerIdea
 cost metric other than tokens per idea falling, a guard other than judge
 send-backs, and a `tier-change` field beyond `model` or `effort`.
 
+Any other harness idea may declare a `guard-metric` too (#2406): a flow report
+metric, other than its hypothesis metric, that must not worsen. `harness
+evaluate` measures it over the same windows and prints its figures after the
+hypothesis metric's in the outcome summary; the hypothesis metric alone decides
+the result. `kb-check` refuses a guard on an idea that is not `kind: harness`,
+one that is not a flow report metric, and one that is the hypothesis metric. An
+idea with no `guard-metric` reads and evaluates as before.
+
 `harness approve` classes a tier idea as reversible only when the declared
 change is a frontmatter edit of `model` or `effort` and send-backs have a
 trailing average to compare against; a change touching anything else is left
@@ -1563,6 +1610,20 @@ verdict that passes with the evidence missing is also an
 `evidence.would-pass-missing` event; a rerun at the same head writes neither
 again. A failed evidence read is an `evidence-unreadable` reason, never an
 error that stops the judge. `pr check` shows the same findings as audit items.
+
+The advisor judges each would-refuse real or false with `harness decision make`
+under the `evidence-verdict` category: the question names the pull request and
+head of one `evidence.would-refuse` event, and the decision starts with `REAL:`
+or `FALSE:`. `ledger poll-github` reads those comments on each decided issue and
+records an `evidence.verdict` event with the pull request, the head and `real` or
+`false`, never the text (#2406). `evidenceAudit` in the flow report's JSON form,
+and one line of its text, gives the would-refuse events in the range,
+`falseRefusals` and `realRefusals` among them, and `unjudged`: a would-refuse is
+paired with the latest verdict on the same pull request and head (an
+abbreviated head matches), and one with no verdict is unjudged, never false.
+`wouldPassMissing` counts the `evidence.would-pass-missing` events in the range.
+They are judge-evidence's primary metric, `evidenceAudit.falseRefusals`, and its
+guard metric, `evidenceAudit.wouldPassMissing`.
 
 ## Guard replay
 

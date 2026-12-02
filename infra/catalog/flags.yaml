@@ -18,6 +18,11 @@
         "applies": ["local", "vps", "managed-example"]
       },
       {
+        "name": "app-repository-plaintext-scan",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"]
+      },
+      {
         "name": "gateway-rollback-order",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]
@@ -360,6 +365,56 @@
       { "name": "signed-main-sends", "kind": "harness", "applies": ["local"] },
       { "name": "main-session-wait", "kind": "harness", "applies": ["local"] },
       { "name": "decision-advisor", "kind": "harness", "applies": ["local"] },
+      {
+        "name": "decision-two-way-check",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      {
+        "name": "decision-llm-size-release",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      {
+        "name": "decision-ask-outside-product",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      {
+        "name": "decision-default-on-silence",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      {
+        "name": "decision-research-first",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      {
+        "name": "decision-supersedes",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      {
+        "name": "session-stuck-start-frees",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      {
+        "name": "decision-inbox-recheck",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      {
+        "name": "decision-inbox-counter",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      {
+        "name": "decision-free-text-readback",
+        "kind": "harness",
+        "applies": ["local"]
+      },
       { "name": "role-tokens", "kind": "harness", "applies": ["local"] },
       { "name": "owner-writer", "kind": "harness", "applies": ["local"] },
       { "name": "tick-self-update", "kind": "harness", "applies": ["local"] },
@@ -369,6 +424,8 @@
         "applies": ["local"]
       },
       { "name": "poll-schedule", "kind": "harness", "applies": ["local"] },
-      { "name": "hook-server", "kind": "harness", "applies": ["local"] }
+      { "name": "hook-server", "kind": "harness", "applies": ["local"] },
+      { "name": "review-at-open", "kind": "harness", "applies": ["local"] },
+      { "name": "review-delta", "kind": "harness", "applies": ["local"] }
     ]
 }

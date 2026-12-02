@@ -4,8 +4,8 @@ A PostgreSQL claim can be reached from the host by name, on port 5432, with the
 database's own certificate checked against the local CA. This guide is the
 client side. It applies only while the `database-routes` flag is on, and that
 flag is off in every environment today: until a recorded live run turns it on
-for an environment ([ADR 0136](../decisions/0136-the-shared-gateway-serves-database-routes-on-a-loopback-5432-passthrough-listener-behind-database-routes.md),
-[ADR 0137](../decisions/0137-the-postgresql-composition-becomes-a-chart-that-takes-database-routes-behind-database-routes.md)),
+for an environment ([ADR 0136](../domains/name-serving/decisions/0136-the-shared-gateway-serves-database-routes-on-a-loopback-5432-passthrough-listener-behind-database-routes.md),
+[ADR 0137](../domains/data-services/decisions/0137-the-postgresql-composition-becomes-a-chart-that-takes-database-routes-behind-database-routes.md)),
 the commands below do not reach a database.
 
 ## The name
@@ -27,7 +27,7 @@ For a Postgres 17 or 18 database the composition emits a TLS route in the
 database's own namespace. It attaches to the Gateway's `postgres` listener, names
 the host above, and sends the connection to the database's `-rw` Service in the
 same namespace; the Gateway never terminates the TLS, so the database's own
-certificate is the one you verify ([ADR 0139](../decisions/0139-each-database-gets-a-tls-route-in-its-own-namespace-for-postgres-17-and-18-behind-database-routes.md)).
+certificate is the one you verify ([ADR 0139](../domains/data-services/decisions/0139-each-database-gets-a-tls-route-in-its-own-namespace-for-postgres-17-and-18-behind-database-routes.md)).
 While `platform-shared-gateway` is on, the Gateway admits the route only from a
 namespace labelled `platform.kore.dev/shared-gateway: "true"`, which `kore app up`
 adds to an application namespace. A Postgres 16 database gets no route.

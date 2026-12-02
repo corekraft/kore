@@ -51,6 +51,7 @@ function report(overrides: Partial<StatusReport> = {}): StatusReport {
         current: "built",
         computed: "built",
         changed: false,
+        flagNamed: true,
       },
       {
         id: "kb-links",
@@ -60,6 +61,7 @@ function report(overrides: Partial<StatusReport> = {}): StatusReport {
         current: "decided",
         computed: "built",
         changed: true,
+        flagNamed: true,
       },
     ],
     written: [],

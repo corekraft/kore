@@ -22,6 +22,16 @@ const STATE_AFTER: Record<string, State> = {
   "session.stop": "closed",
 };
 
+/** The state an event leaves its session in; a terminal's pane.finished closes it too (#2785), a herdr one leaves no state. */
+function stateOf(event: LedgerEvent): State | undefined {
+  if (event.kind === "pane.finished" && event.source === "terminal") {
+    return "closed";
+  }
+  return Object.hasOwn(STATE_AFTER, event.kind)
+    ? STATE_AFTER[event.kind]
+    : undefined;
+}
+
 const LIFE_STARTS = new Set(["pane.spawned", "session.start"]);
 
 export interface SessionSeconds {
@@ -40,7 +50,7 @@ function chargeSession(items: LedgerEvent[], window: Span): SessionSeconds {
       }
       closed = false;
     }
-    const state = STATE_AFTER[event.kind];
+    const state = stateOf(event);
     const next = items[i + 1];
     if (state === "closed") {
       closed = true;
@@ -63,8 +73,13 @@ export function secondsBySession(
   const byKey = new Map<string, LedgerEvent[]>();
   for (const event of events) {
     const key = keyOf(event);
-    if (key !== undefined && Object.hasOwn(STATE_AFTER, event.kind)) {
-      byKey.set(key, [...(byKey.get(key) ?? []), event]);
+    if (key !== undefined && stateOf(event) !== undefined) {
+      const list = byKey.get(key);
+      if (list) {
+        list.push(event);
+      } else {
+        byKey.set(key, [event]);
+      }
     }
   }
   return new Map(

@@ -129,7 +129,7 @@ For Minikube, provisioning the environment substrate means preparing the local
 environment before creating the cluster. For a cloud environment, it may include
 networking, identity, and other dependencies required by a managed cluster.
 
-Decided in [ADR 0004: Gate application admission on complete, fail-closed bootstrap](../../docs/decisions/0004-fail-closed-application-admission-gate.md).
+Decided in [ADR 0004: Gate application admission on complete, fail-closed bootstrap](../../docs/domains/policy/decisions/0004-fail-closed-application-admission-gate.md).
 
 ### Infrastructure Installation Phases
 
@@ -152,7 +152,7 @@ Infrastructure is installed in dependency-aware phases:
    to enforcement, and audits all running platform workloads for internal,
    digest-qualified, authorized signatures.
 
-Completion and gate rules: decided in [ADR 0004: Gate application admission on complete, fail-closed bootstrap](../../docs/decisions/0004-fail-closed-application-admission-gate.md).
+Completion and gate rules: decided in [ADR 0004: Gate application admission on complete, fail-closed bootstrap](../../docs/domains/policy/decisions/0004-fail-closed-application-admission-gate.md).
 
 ## Application Lifecycle
 
@@ -206,7 +206,7 @@ Every mutating command must:
 - Identify the failed component without requiring undocumented manual patching.
 - Support non-interactive execution in CI.
 
-Application mutation commands also check the admission gate; decided in [ADR 0004: Gate application admission on complete, fail-closed bootstrap](../../docs/decisions/0004-fail-closed-application-admission-gate.md).
+Application mutation commands also check the admission gate; decided in [ADR 0004: Gate application admission on complete, fail-closed bootstrap](../../docs/domains/policy/decisions/0004-fail-closed-application-admission-gate.md).
 
 Destructive commands follow [ADR 0003: Separate claims from workloads and retain data by default](../../docs/decisions/0003-separate-claims-and-retain-data.md).
 
@@ -316,15 +316,15 @@ Istio instead of Envoy Gateway: decided in [ADR 0006: Use Istio ambient as the G
 
 ### Platform API and PostgreSQL
 
-Decided in [ADR 0008: Expose PostgreSQL as a namespaced Crossplane platform API](../../docs/decisions/0008-crossplane-postgresql-platform-api.md).
+Decided in [ADR 0008: Expose PostgreSQL as a namespaced Crossplane platform API](../../docs/domains/data-services/decisions/0008-crossplane-postgresql-platform-api.md).
 
 ### Workload Identity and Authorization
 
-Decided in [ADR 0007: Derive identity from ServiceAccounts and layer authorization](../../docs/decisions/0007-workload-identity-and-layered-authorization.md).
+Decided in [ADR 0007: Derive identity from ServiceAccounts and layer authorization](../../docs/domains/identity/decisions/0007-workload-identity-and-layered-authorization.md).
 
 ### Image Provenance and Registry Trust
 
-Decided in [ADR 0005: Trust images by release-automation signature, not by registry](../../docs/decisions/0005-release-automation-signed-image-trust.md).
+Decided in [ADR 0005: Trust images by release-automation signature, not by registry](../../docs/domains/images/decisions/0005-release-automation-signed-image-trust.md).
 
 ### Networking and Certificates
 
@@ -332,7 +332,7 @@ Decided in [ADR 0006: Use Istio ambient as the Gateway API implementation](../..
 
 ### Secrets
 
-Decided in [ADR 0009: Deliver secrets through External Secrets from encrypted sources](../../docs/decisions/0009-encrypted-secrets-through-external-secrets.md).
+Decided in [ADR 0009: Deliver secrets through External Secrets from encrypted sources](../../docs/domains/secrets/decisions/0009-encrypted-secrets-through-external-secrets.md).
 
 ### Storage and Retention
 
@@ -340,7 +340,7 @@ Decided in [ADR 0003: Separate claims from workloads and retain data by default]
 
 ### Observability
 
-Decided in [ADR 0010: Make the OpenTelemetry Collector the only telemetry ingress](../../docs/decisions/0010-opentelemetry-collector-ingestion.md).
+Decided in [ADR 0010: Make the OpenTelemetry Collector the only telemetry ingress](../../docs/domains/telemetry/decisions/0010-opentelemetry-collector-ingestion.md).
 
 ## Repository and Release Topology
 
@@ -405,7 +405,7 @@ it does not hide component lists or versions inside imperative scripts.
 The layout follows these ownership rules:
 
 - `infra/catalog` is the source of truth for releases and versions; see
-  [ADR 0011](../../docs/decisions/0011-catalog-owned-releases-and-versions.md).
+  [ADR 0011](../../docs/domains/catalog-engine/decisions/0011-catalog-owned-releases-and-versions.md).
 - `infra/environments` holds common defaults and per-environment inputs; see
   [ADR 0012](../../docs/decisions/0012-environment-overlays-hold-provider-specifics.md).
 - `infra/tofu/modules` contains reusable infrastructure modules, while
@@ -459,7 +459,7 @@ Each application adds exactly two releases; decided in [ADR 0003: Separate claim
 
 ### Resource Ownership
 
-Decided in [ADR 0011: Declare releases, ownership, and versions in the catalog](../../docs/decisions/0011-catalog-owned-releases-and-versions.md).
+Decided in [ADR 0011: Declare releases, ownership, and versions in the catalog](../../docs/domains/catalog-engine/decisions/0011-catalog-owned-releases-and-versions.md).
 
 ### Release Dependency Graph
 
@@ -549,7 +549,7 @@ Decided in [ADR 0012: Keep provider specifics in environment overlays](../../doc
 
 ### Version Catalog
 
-Decided in [ADR 0011: Declare releases, ownership, and versions in the catalog](../../docs/decisions/0011-catalog-owned-releases-and-versions.md).
+Decided in [ADR 0011: Declare releases, ownership, and versions in the catalog](../../docs/domains/catalog-engine/decisions/0011-catalog-owned-releases-and-versions.md).
 
 ### Topology Acceptance Criteria
 

@@ -253,7 +253,7 @@ describe("profileOf picks the docs-only profile when every changed path is docum
   });
 });
 
-describe("missingPartsOf requires a kb-check Run of a docs profile, and a diagram only for a structure or flow change", () => {
+describe("missingPartsOf requires no local kb-check Run of a docs profile, and a diagram only for a structure or flow change", () => {
   const docs = {
     name: "docs",
     from: "docs-only paths",
@@ -267,16 +267,15 @@ describe("missingPartsOf requires a kb-check Run of a docs profile, and a diagra
     proof: "none",
   } as const;
 
-  it("refuses a docs profile whose --run names no kb-check, and says which flag supplies it", () => {
-    const reasons = missingPartsOf(docs, {
-      diagram: false,
-      tests: [],
-      commands: ["npm test"],
-      body: IMPL,
-    });
-    expect(reasons).toHaveLength(1);
-    expect(reasons[0]).toMatch(/kb-check Run/);
-    expect(reasons[0]).toMatch(/--run '<kb-check command>'/);
+  it("requires nothing of a docs profile whose --run names no kb-check, as full.yml runs kb-check --strict, dispatched once per landing by harness queue merge", () => {
+    expect(
+      missingPartsOf(docs, {
+        diagram: false,
+        tests: [],
+        commands: ["git diff --stat origin/main...HEAD"],
+        body: IMPL,
+      }),
+    ).toEqual([]);
   });
 
   it("requires nothing of a docs profile whose --run names kb-check, and no diagram or test", () => {

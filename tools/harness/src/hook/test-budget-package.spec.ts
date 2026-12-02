@@ -8,7 +8,9 @@ import { describe, expect, it, vi } from "vitest";
 import { hookCommand } from "./io.js";
 import { isListed, readLists } from "./test-budget.js";
 import {
+  ROOT,
   SRC,
+  callHandler,
   depsOf,
   one,
   runHook,
@@ -30,7 +32,8 @@ const run = (
   specs: Spec[],
   options: Record<string, string | boolean> = {},
   runMs?: number,
-) => runHook(handler, world, specs, options, runMs);
+) =>
+  runHook(handler, world, specs, options, runMs === undefined ? {} : { runMs });
 
 describe("harness hook test-budget: package run", () => {
   const slowRun: Spec[] = [
@@ -64,6 +67,51 @@ describe("harness hook test-budget: package run", () => {
     const { code, err } = await run(world, slowRun, {}, 121_300);
     expect(code).toBe(0);
     expect(err).toBe("");
+  });
+});
+
+describe("harness hook test-budget: the harness package's own limit", () => {
+  const HARNESS_SRC = `${ROOT}/tools/harness/src`;
+
+  /** A tools/harness unit run of the given length: one spec file, and no list names a file. */
+  async function runHarness(runMs: number) {
+    const report = JSON.stringify({
+      runMs,
+      files: [
+        {
+          name: `${HARNESS_SRC}/hook/io.spec.ts`,
+          ms: 1,
+          tests: [{ name: "a", ms: 1 }],
+        },
+      ],
+    });
+    const { deps } = depsOf({
+      files: {
+        [`${HARNESS_SRC}/`]: "",
+        [`${HARNESS_SRC}/hook/`]: "",
+        [`${HARNESS_SRC}/hook/io.spec.ts`]: "",
+        [`${ROOT}/report.json`]: report,
+      },
+    });
+    const result = await callHandler(handler, deps, {
+      package: "tools/harness",
+      report: `${ROOT}/report.json`,
+    });
+    return { code: result.code ?? 0, err: result.stderr ?? "" };
+  }
+
+  it("passes a harness run of 150 seconds, which the 120 second limit of the other packages would fail", async () => {
+    const { code, err } = await runHarness(150_000);
+    expect(code).toBe(0);
+    expect(err).toBe("");
+  });
+
+  it("fails a harness run over 200 seconds once every list is empty", async () => {
+    const { code, err } = await runHarness(201_300);
+    expect(code).toBe(1);
+    expect(err).toBe(
+      "test-budget: the tools/harness unit run took 201300 ms, 1300 ms over the 200000 ms package budget, startup and global setup included; the slowest specs are printed above, so speed those up or split them (ADR 0098)\n",
+    );
   });
 });
 

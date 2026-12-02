@@ -48,6 +48,10 @@ it("lists the known rules first in their list order, then any rule the list does
   expect(keys).toEqual([...KNOWN_GUARD_RULES, "zzz-new"]);
 });
 
+it("names unquoted-heredoc-tag at zero from an empty ledger, the audit row for the unquoted heredoc tag refusal (#2913)", () => {
+  expect(guardBlocksByRule(EVENTS, WINDOW)["unquoted-heredoc-tag"]).toBe(0);
+});
+
 it("names only hook-enforced guard rules: no deny rule and no judge checklist item", () => {
   expect(KNOWN_GUARD_RULES).not.toContain("deny-cluster-delete");
   expect(KNOWN_GUARD_RULES).not.toContain("judge-ci");

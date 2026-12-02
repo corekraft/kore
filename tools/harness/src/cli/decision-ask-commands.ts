@@ -1,16 +1,12 @@
-// `decision ask`: a pane's reserved question. It posts the question on the idea's issue under the
-// sender line with the needs-info label, and records decision.routed to the owner, behind the
-// decision-advisor flag (ADR 0120). A consent prompt is refused here and never routed.
-import {
-  askOwner,
-  DecisionError,
-  decisionFlagOn,
-  type AskPorts,
-} from "../decision/index.js";
+// `decision ask`: a pane's reserved question. It posts the question on the idea's issue, or a plain
+// ticket's issue with --issue, under the sender line with the needs-info label, and records
+// decision.routed to the owner, behind the decision-advisor flag (ADR 0120). A consent prompt is
+// refused here and never routed.
+import { askOwner, DecisionError } from "../decision/index.js";
 import { FlagError } from "../flag/index.js";
-import { IdeaError, IdeaRepository, issueTarget } from "../idea/index.js";
-import type { Ledger } from "../ledger/index.js";
+import { IdeaError } from "../idea/index.js";
 import type { Command, CommandContext } from "../runtime/index.js";
+import { askPorts } from "./decision-ask-ports.js";
 import { openLedger } from "./ledger-commands.js";
 import { readTextOption } from "./text-option.js";
 import * as help from "./decision-help.js";
@@ -20,7 +16,7 @@ const USAGE = 2;
 
 /** The `harness decision ask` form, quoted in the usage error. */
 const FORM =
-  "harness decision ask --idea <number or slug> --category <name> (--question <text> | --question-file <path>) (--action <text> | --action-file <path>) [--ledger]";
+  "harness decision ask (--idea <number or slug> | --issue <number>) --category <name> (--question <text> | --question-file <path>) (--action <text> | --action-file <path>) [--ledger]";
 
 function text(options: CommandContext["options"], key: string): string {
   const value = options[key];
@@ -51,67 +47,12 @@ function fail({ json, deps }: CommandContext, message: string, code: number) {
   return code;
 }
 
-function ports(context: CommandContext, root: string, ledger: Ledger) {
-  const { deps } = context;
-  const result: AskPorts = {
-    env: deps.env,
-    flagOn: () => decisionFlagOn(deps.fs, root),
-    async target(ref) {
-      const record = await new IdeaRepository(deps.fs, deps.clock, root).get(
-        ref,
-      );
-      const at = await issueTarget(deps.runner, root, record);
-      return { idea: record.number, ...at };
-    },
-    async label({ number, repo }, label) {
-      const done = await deps.runner.run(
-        "gh",
-        ["issue", "edit", number, "--repo", repo, "--add-label", label],
-        { cwd: root },
-      );
-      if (done.code !== 0) {
-        throw new DecisionError(
-          `gh issue edit failed for issue #${number}: ${done.stderr.trim()}. Check \`gh auth status\`, then rerun the same command.`,
-        );
-      }
-    },
-    async post({ number, repo }, body) {
-      const done = await deps.runner.run(
-        "gh",
-        ["issue", "comment", number, "--repo", repo, "--body", body],
-        { cwd: root },
-      );
-      if (done.code !== 0) {
-        throw new DecisionError(
-          `gh issue comment failed for issue #${number}: ${done.stderr.trim()}. Check \`gh auth status\`, then rerun the same command.`,
-        );
-      }
-      return done.stdout.trim();
-    },
-    async record(event) {
-      const written = await ledger.record({
-        source: "claude",
-        kind: "decision.routed",
-        occurredAt: deps.clock.now().toISOString(),
-        idea: event.idea,
-        label: event.label,
-        route: event.route,
-        signal: event.signal,
-        number: event.number,
-        ...(event.pane === undefined ? {} : { pane: event.pane }),
-      });
-      return written.ok
-        ? { ok: true }
-        : { ok: false, message: written.message };
-    },
-  };
-  return result;
-}
-
 const ask: Command = {
-  summary: "post a reserved question to the owner on the idea's issue",
+  summary:
+    "post a reserved question to the owner on an idea's issue, or a plain ticket's with --issue",
   options: {
     idea: "string",
+    issue: "string",
     category: "string",
     question: "string",
     "question-file": "string",
@@ -122,8 +63,14 @@ const ask: Command = {
   help: help.askHelp,
   async run(context) {
     const { options, deps, json } = context;
-    if (text(options, "idea") === "") {
-      return fail(context, `Missing --idea; run \`${FORM}\`.`, USAGE);
+    const idea = text(options, "idea");
+    const issue = text(options, "issue");
+    if (idea === "" && issue === "") {
+      return fail(
+        context,
+        `Missing --idea or --issue; run \`${FORM}\`.`,
+        USAGE,
+      );
     }
     try {
       const question = await askedText(context, "question");
@@ -140,9 +87,10 @@ const ask: Command = {
         return fail(context, opened.error, FAILED);
       }
       const asked = await askOwner(
-        ports(context, await deps.root(), opened.ledger),
+        askPorts(context, await deps.root(), opened.ledger),
         {
-          idea: text(options, "idea"),
+          ...(idea === "" ? {} : { idea }),
+          ...(issue === "" ? {} : { issue }),
           category: text(options, "category"),
           question: question.text,
           action: action.text,
@@ -151,7 +99,7 @@ const ask: Command = {
       deps.stdout(
         json
           ? `${JSON.stringify(asked)}\n`
-          : `Asked the owner about idea ${asked.idea}: ${asked.commentUrl}\n`,
+          : `Asked the owner about ${asked.idea === undefined ? `the issue at ${asked.issue}` : `idea ${asked.idea}`}: ${asked.commentUrl}\n`,
       );
       return 0;
     } catch (error) {

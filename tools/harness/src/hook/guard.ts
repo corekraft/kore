@@ -128,6 +128,7 @@ export async function guard(
   // The writer token budget (idea 0088) stops a writer past its handoff point; a rule's own block stands.
   const verdict = await withWriterBudget(
     await evaluate(payload, {
+      // The role the hc terminal's session record names; the payload's agent type otherwise.
       ...(await terminalRoleFacts(deps)),
       root,
       cwd: callDirectory(call, root),

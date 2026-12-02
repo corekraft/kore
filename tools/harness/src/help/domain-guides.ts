@@ -11,18 +11,19 @@ export const domainGuides: Record<DomainName, DomainGuide> = {
   plan: {
     purpose:
       "Reads and edits the plan files under infra/plans: the active plan, its open items and its single Next: line. It also checks a feature's work graph (ADR 0192) before its issues are filed.",
-    flow: "Run plan active to list the plans, plan next to set the Next: line, plan next --clear to remove it, plan tick to tick an open item, and plan graph-check <parent> to check a feature's work graph, or plan graph-check --from <file> to check a draft before anything is filed. Run plan ranking-ask --ranking <file> to post the product ranking to the owner's inbox (#1923) for an approve; it never defaults on silence. Run plan ranking-record --ranking <file> to write the ranking file from the owner's untagged reply to that item; silence, a tagged reply or an agent's reply writes nothing.",
+    flow: "Run plan active to list the plans, plan next to set the Next: line, plan next --clear to remove it, plan tick to tick an open item, and plan graph-check <parent> to check a feature's work graph, or plan graph-check --from <file> to check a draft before anything is filed. Run plan ranking-ask --ranking <file> to post the product ranking to the owner's inbox (#1923) for an approve; it never defaults on silence. Run plan ranking-record --ranking <file> to write the ranking file from the owner's untagged reply to that item; silence, a tagged reply or an agent's reply writes nothing. Run plan resume --issue <n> with write or read as its operand: write takes the resume state of parked work on stdin and keeps it as the one Resume comment on the issue, checked against main; read prints that comment and reports re-check needed when main has moved on from it (#2231).",
     seeAlso: [
       "plan active",
       "plan graph-check",
       "plan ranking-ask",
       "plan ranking-record",
+      "plan resume",
     ],
   },
   adr: {
     purpose:
       "Creates, supersedes and moves architecture decision records under docs/decisions and each domain's decisions folder, and keeps their index.",
-    flow: "Run adr new to write the next numbered record and its index entry, adr show to print the path of a record from its number wherever it lives, adr supersede when a newer record replaces an older one, and adr move to move one domain's records into its folder with every link rewritten.",
+    flow: "Run adr new to write the next numbered record and its index entry (with --domain, into the domain's folder once its charter is on origin/main), adr show to print the path of a record from its number wherever it lives, adr supersede when a newer record replaces an older one, and adr move to move one domain's records into its folder with every link rewritten.",
   },
   guardrail: {
     purpose:
@@ -38,7 +39,7 @@ export const domainGuides: Record<DomainName, DomainGuide> = {
   session: {
     purpose:
       "Starts, waits for, messages and closes the Claude sessions that run as hc terminals, checks the agent terminals, and reports a role's tier.",
-    flow: "Run session spawn, then session wait for its name to collect its report, and session close once the report is recorded.",
+    flow: "Run session spawn, then session wait for its name to collect its report; once the report is recorded, end the pane with hc kill and then hc rm on its terminal, and run session prune --apply once its pull request is merged to remove the worktree.",
     seeAlso: ["harness wait"],
   },
   skill: {
@@ -154,8 +155,8 @@ export const domainGuides: Record<DomainName, DomainGuide> = {
   },
   products: {
     purpose:
-      "Gives each open issue named in the product table of docs/domains/context-map.md exactly one product-<slug> label (plan 18 Step 4, ADR 0193), so each product lane sees its whole backlog. Audits that every open issue carries exactly one such label, excluding the containers the context map's exempt list names (#2284).",
-    flow: "Run products apply --repo <owner/name> --dry-run to read the labels it would create and the issue edits it would make, then products apply to make them; a rerun changes nothing once the labels are in place, and --override <issue>=<slug> re-applies a researcher's correction. Run products check --repo <owner/name> to list each open issue without exactly one product label; it reports and exits 0.",
-    seeAlso: ["lanes sync"],
+      "Gives each open issue named in the product table of docs/domains/context-map.md exactly one product-<slug> label (plan 18 Step 4, ADR 0193), so each product lane sees its whole backlog. Audits that every open issue carries exactly one such label, excluding the containers the context map's exempt list names (#2284), and, with pr-paths, that a pull request's changed paths stay inside the product its linked issue names (#2286).",
+    flow: "Run products apply --repo <owner/name> --dry-run to read the labels it would create and the issue edits it would make, then products apply to make them; a rerun changes nothing once the labels are in place, and --override <issue>=<slug> re-applies a researcher's correction. Run products check --repo <owner/name> to list each open issue without exactly one product label; it reports and exits 0. Run products pr-paths <pr> --repo <owner/name> to audit one pull request's changed paths against the product its linked issue names; it reports each path outside that product and exits 0.",
+    seeAlso: ["lanes sync", "products pr-paths"],
   },
 };

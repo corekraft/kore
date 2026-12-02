@@ -9,6 +9,7 @@ Usage:
   kore platform bootstrap|up|gate-check|stop|destroy --environment <name> [--yes] [--purge-data] [--force] [--platform-chart-lock <platform-charts.lock.json>] [--platform-template-lock <template-images.lock.json>]   (the locks are read only by "up", and only while platform-argocd-delivery is on, when it is required: kore checks it against the catalog before touching the cluster, composes the kore-config-delivery chart values from the chart lock, the kore-golden-path-delivery values from the template lock, the checked-out commit and the environment, and gives Argo CD the registry's read credential through stdin; with release-recovery-argocd-refusal on, a canceled upgrade of a release Argo CD owns is refused, naming its git revert, because helm rollback never runs under Argo CD; off, it rolls back as before; a managed environment refuses any lock the release did not sign, a main chart lock for one, with or without the flag; "up" for vps first runs a read-only preflight that names every missing prerequisite at once, the sops recipient and its creation rule, the release chart and image locks, tailnet reachability of the kube context, and a host with no vps-check diff, and changes nothing when one is missing)
   kore platform uninstall <component> --environment <name> [--yes] [--purge-data]   (uninstalls the Helm release of a component whose featureFlag is off, in the environment's configured context; without --yes it removes nothing and names what it would remove; retained data in its namespace needs --purge-data, and a namespace shared with another component is refused; it never prunes and never touches another release)
   kore platform status|render [--environment <name>] [--output <directory>] [--json] [--offline]   (a component gated off by its catalog featureFlag reports gated-off; --offline renders without a cluster: no kubectl call, and manifest components are skipped)
+  kore platform render --offline [--platform-chart-lock <platform-charts.lock.json>] [--platform-template-lock <template-images.lock.json>]   (optional: with neither lock the render is unchanged; a given lock is composed the way platform up composes it, and a refused lock stops the render before anything is written; a platform with platform-argocd-delivery on needs both to render its delivery releases, and its next step makes them required)
   kore app up <name> --environment <name> [--image-lock <release images.lock.json>]
   kore app down <name> --environment <name> [--json]
   kore app status <name> [--environment <name>] [--json]   (reports degraded when the registry or verifier is down)
@@ -32,7 +33,7 @@ Usage:
   kore ops upgrade-check|crd-check [--from <release-tag>] [--environment local] [--json]
   kore policy record <constraint> --environment <name> --audit <file|-> [--json]
   kore policy promote|rollback <constraint> --environment <name> [--json]
-  kore eval <dir> --base <ref> --version <semver>+<sha> --digest sha256:<hex> [--published <file>] [--today <YYYY-MM-DD>] [--carries-plan --n1-apply <exe> --n1-previous-suite <exe>]   (runs the deterministic evals on one application repository and prints a JSON report; exits 1 on a failing verdict; see "eval" below)
+  kore eval <dir> --base <ref> --version <semver>+<sha> --digest sha256:<hex> [--published <file>] [--today <YYYY-MM-DD>] [--carries-plan --n1-apply <exe> --n1-previous-suite <exe>] [--plaintext-scan]   (runs the deterministic evals on one application repository and prints a JSON report; exits 1 on a failing verdict; see "eval" below)
   kore app-images <dir>   (read-only: validates the application's VERSION file, one semver such as 1.2.3, and its images.json, a non-empty list of {name, context, dockerfile, carriesPlan} whose paths stay inside the app and exist, with exactly one carrier when migrations/ exists and at most one otherwise; prints the plan as JSON and exits 1 naming every problem, so the platform's reusable workflow builds only what is declared)
 
 "cluster destroy" refuses while data labeled platform.kore.dev/retention=Retain
@@ -170,6 +171,13 @@ DATABASE_URL set to the scratch database URL, which is read from
 KORE_EVAL_SCRATCH_DATABASE_URL, never from argv, and is redacted from every
 failure. The caller provisions and drops the scratch database; the eval creates
 and destroys nothing. Missing N-1 inputs fail the release and name the three.
+
+With --plaintext-scan the eval scans every tracked file for a plaintext secret
+value, encrypted or not, since an application repository holds none (ADR 0167).
+TruffleHog 3.99.7, pinned and on PATH, finds literal tokens, and a detector
+finds private-key headers and SOPS documents. Each finding fails the candidate
+with the form <path>:<line>: <rule>, and no value is ever printed. The scan runs only with
+the flag, which is off, so an eval without --plaintext-scan is unchanged.
 
 The report is JSON: verdict (pass or fail), failures, warnings, and on a pass
 only attestations, three in-toto v1 statements whose subject is the image digest

@@ -8,6 +8,8 @@ describe("the evidence barrel exposes the cluster check and the writer", () => {
       "CLUSTER_TOOLS",
       "MISSING_ITEM",
       "evidenceAudits",
+      "evidenceLinkOf",
+      "evidenceStatusOf",
       "judgeEvidence",
       "reachesCluster",
       "runCommands",

@@ -59,15 +59,15 @@ release, never replacing a different one. That lock is the release chart lock,
 the only chart lock activation reads.
 
 - **Decided by**
-  [ADR 0044](../../decisions/0044-managed-platform-images-from-the-mirror.md)'s
+  [ADR 0044](../images/decisions/0044-managed-platform-images-from-the-mirror.md)'s
   amendment (accepted), "the configuration-phase charts are published by digest
   at release", and
-  [ADR 0138](../../decisions/0138-publish-signed-configuration-charts-from-main-for-local-proofs.md)
+  [ADR 0138](decisions/0138-publish-signed-configuration-charts-from-main-for-local-proofs.md)
   (accepted): "The release chart lock is the one attached to the release."
 - **Flag:** none. The job runs in the release workflow and changes nothing in a
   cluster by itself; the judge precheck treats that workflow as developer
   tooling
-  ([ADR 0105](../../decisions/0105-the-judge-precheck-treats-the-release-workflow-as-developer-tooling.md)).
+  ([ADR 0105](../factory/decisions/0105-the-judge-precheck-treats-the-release-workflow-as-developer-tooling.md)).
 - **Products:** Platform releases itself; Evidence and activation, whose
   activation reads this lock; Operator portal and GitOps, whose Argo CD renders
   each delivered chart by its digest.
@@ -85,7 +85,7 @@ attached to a release. `kore local` fetches that artifact for a commit
 proof in minutes, not after a release.
 
 - **Decided by**
-  [ADR 0138](../../decisions/0138-publish-signed-configuration-charts-from-main-for-local-proofs.md)
+  [ADR 0138](decisions/0138-publish-signed-configuration-charts-from-main-for-local-proofs.md)
   (accepted).
 - **Flag:** none. ADR 0138 adds no flag: no kore code checks a chart signer, so
   a flag for the second identity would gate nothing.
@@ -110,10 +110,10 @@ by default; `--require-fresh-lock`, which a proof passes, makes the drift a
 refusal. A release missing from the lock or the packaging fails closed.
 
 - **Decided by**
-  [ADR 0043](../../decisions/0043-platform-configuration-through-argo-cd.md)'s
+  [ADR 0043](../portal/decisions/0043-platform-configuration-through-argo-cd.md)'s
   lock-drift amendment (accepted, #1349, #1354, #1355), and kept as the gate a
   main lock passes by
-  [ADR 0138](../../decisions/0138-publish-signed-configuration-charts-from-main-for-local-proofs.md)
+  [ADR 0138](decisions/0138-publish-signed-configuration-charts-from-main-for-local-proofs.md)
   (accepted): "`--require-fresh-lock` stays the gate".
 - **Flag:** none. It only reads, and it runs before any cluster work.
 - **Products:** Platform releases itself; Local environment, whose `kore local`
@@ -122,16 +122,19 @@ refusal. A release missing from the lock or the packaging fails closed.
 - **Items:** #1349 and #1354, both closed.
 - **Environments:** none activated; it has no flag.
 
-## Not yet a capability
+## Accepted decisions awaiting capability evidence
 
-These are built or planned, but rest on
-[ADR 0150](../../decisions/0150-platform-releases-reach-vps-by-a-recorded-rollout-and-roll-back-by-revert.md)
+These are built or planned and rest on
+[ADR 0150](decisions/0150-platform-releases-reach-vps-by-a-recorded-rollout-and-roll-back-by-revert.md)
 and
-[ADR 0153](../../decisions/0153-rollback-goes-through-the-release-owner-and-host-maintenance-never-drains.md),
+[ADR 0153](decisions/0153-rollback-goes-through-the-release-owner-and-host-maintenance-never-drains.md),
 and on the platform pod line of
-[ADR 0152](../../decisions/0152-one-node-capacity-is-a-declared-budget-that-quotas-enforce-and-memory-favours-the-cluster.md).
-All three are `proposed`. A capability enters this list only once an accepted
-ADR or a closed decision item decides it; #2526 asks for that decision.
+[ADR 0152](../host-node/decisions/0152-one-node-capacity-is-a-declared-budget-that-quotas-enforce-and-memory-favours-the-cluster.md).
+The owner accepted ADRs 0150 and 0153 and ADR 0152's platform-pod memory
+line on 2026-11-30 in [#2526](https://github.com/corekraft/kore/issues/2526).
+The rest of ADR 0152 remains `proposed`. These entries no longer await an
+owner decision; capability evidence and status recording remain separate,
+as do delivery and flag activation. Acceptance supplies no live proof.
 
 - **A recorded rollout to vps, with drift against the last record.** Built by
   #1497: `harness platform rollout-record` and `harness platform rollout-drift`.

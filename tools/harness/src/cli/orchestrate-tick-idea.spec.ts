@@ -6,10 +6,12 @@ import {
   tickFlagOn,
 } from "../orchestrator/index.js";
 import { retroHook } from "./orchestrate-retro.js";
+import { paneEndsFor } from "./pane-ends.js";
 import { runIdea } from "./orchestrate-tick-idea.js";
 import type { CommandContext } from "../runtime/index.js";
 
 vi.mock("./orchestrate-retro.js", () => ({ retroHook: vi.fn() }));
+vi.mock("./pane-ends.js", () => ({ paneEndsFor: vi.fn() }));
 vi.mock("../orchestrator/index.js", () => ({
   HarnessCli: vi.fn(),
   IdeaRun: vi.fn(),
@@ -20,6 +22,7 @@ vi.mock("../orchestrator/index.js", () => ({
 const run = vi.fn();
 const onTicks = vi.fn();
 const ROOT = "root-dir";
+const ENDS = { registry: {}, terminals: {}, stderr: vi.fn() } as never;
 const OUTCOME = {
   kind: "verification",
   source: "comparison",
@@ -95,13 +98,19 @@ describe("orchestrate tick --idea --loop with the orchestrator-tick flag on", ()
 describe("orchestrate tick --idea --loop with the orchestrator-tick flag off", () => {
   beforeEach(() => {
     vi.mocked(tickFlagOn).mockResolvedValue(false);
+    vi.mocked(paneEndsFor).mockResolvedValue(ENDS);
   });
 
   it("runs the idea with the given outcome through the harness tools and says how it ended, starting no tick", async () => {
     const { context, out } = setup({ idea: "0042", ...OUTCOME });
 
     expect(await idea(context)).toBe(0);
-    expect(HarnessCli).toHaveBeenCalledWith(context.deps.runner, ROOT);
+    expect(HarnessCli).toHaveBeenCalledWith(
+      context.deps.runner,
+      ROOT,
+      context.deps.fs,
+      ENDS,
+    );
     expect(run).toHaveBeenCalledWith("0042", OUTCOME);
     expect(onTicks).not.toHaveBeenCalled();
     expect(out.join("")).toBe("Idea 0042: outcome-recorded after 2 rounds.\n");

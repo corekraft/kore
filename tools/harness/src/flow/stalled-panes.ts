@@ -54,24 +54,67 @@ function lastTokensBySession(
   return last;
 }
 
-/** Whether a session printed a RESULT, or its pane did, after `since` and by `silentAt`. */
+/** The events the per-session checks read, grouped once so no check scans the whole list (#2773). */
+interface Grouped {
+  /** session.result events, by session. */
+  results: Map<string, LedgerEvent[]>;
+  /** Every event that names a pane, by pane, in ledger order. */
+  byPane: Map<string, LedgerEvent[]>;
+  /** owner.replied events. They name no pane, and the open-question check matches them by issue. */
+  replies: LedgerEvent[];
+}
+
+function groupEvents(events: readonly LedgerEvent[]): Grouped {
+  const grouped: Grouped = {
+    results: new Map(),
+    byPane: new Map(),
+    replies: [],
+  };
+  for (const e of events) {
+    if (e.kind === "session.result" && e.session !== undefined) {
+      addTo(grouped.results, e.session, e);
+    }
+    if (e.pane !== undefined) {
+      addTo(grouped.byPane, e.pane, e);
+    }
+    if (e.kind === "owner.replied") {
+      grouped.replies.push(e);
+    }
+  }
+  return grouped;
+}
+
+function addTo(
+  groups: Map<string, LedgerEvent[]>,
+  key: string,
+  event: LedgerEvent,
+): void {
+  const group = groups.get(key);
+  if (group === undefined) {
+    groups.set(key, [event]);
+  } else {
+    group.push(event);
+  }
+}
+
+/**
+ * Whether a session printed a RESULT, or its pane did, after `since` and by `silentAt`.
+ * `results` are the session's own session.result events; `paneEvents` are its pane's.
+ */
 function answeredSince(
-  events: readonly LedgerEvent[],
-  session: string,
-  pane: string | undefined,
+  results: readonly LedgerEvent[],
+  paneEvents: readonly LedgerEvent[],
   since: number,
   silentAt: number,
 ): boolean {
-  return events.some((e) => {
+  const within = (e: LedgerEvent): boolean => {
     const at = time(e);
-    if (at <= since || at > silentAt) {
-      return false;
-    }
-    return (
-      (e.kind === "session.result" && e.session === session) ||
-      (e.kind === "pane.finished" && pane !== undefined && e.pane === pane)
-    );
-  });
+    return at > since && at <= silentAt;
+  };
+  return (
+    results.some(within) ||
+    paneEvents.some((e) => e.kind === "pane.finished" && within(e))
+  );
 }
 
 /**
@@ -90,6 +133,7 @@ export function stalledPanes(
   let silentSessions = 0;
   let backgroundExcluded = 0;
   let questionExcluded = 0;
+  const grouped = groupEvents(events);
   for (const [session, tokens] of lastTokensBySession(
     events,
     window,
@@ -97,15 +141,25 @@ export function stalledPanes(
   )) {
     const since = time(tokens);
     const pane = tokens.pane;
+    const paneEvents =
+      pane === undefined ? [] : (grouped.byPane.get(pane) ?? []);
     if (
       silentAt - since <= SILENCE_SECONDS * 1000 ||
-      answeredSince(events, session, pane, since, silentAt)
+      answeredSince(
+        grouped.results.get(session) ?? [],
+        paneEvents,
+        since,
+        silentAt,
+      )
     ) {
       continue;
     }
-    if (pane !== undefined && hasOpenBackground(events, pane, silentAt)) {
+    if (pane !== undefined && hasOpenBackground(paneEvents, pane, silentAt)) {
       backgroundExcluded += 1;
-    } else if (pane !== undefined && hasOpenQuestion(events, pane, silentAt)) {
+    } else if (
+      pane !== undefined &&
+      hasOpenQuestion([...paneEvents, ...grouped.replies], pane, silentAt)
+    ) {
       questionExcluded += 1;
     } else {
       silentSessions += 1;

@@ -1,48 +1,29 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { signedBody } from "../sender/index.js";
-import { DecisionError, type DecisionTarget } from "./decision.js";
-import { askOwner, ASK_LABEL, type AskPorts } from "./ask.js";
+import { ASK_LABEL, askOwner } from "./ask.js";
+import {
+  ENV,
+  INPUT,
+  COMMENT,
+  ISSUE_TARGET,
+  TARGET,
+  ports,
+} from "./ask-support.js";
+import { counterArgumentsOf, outsideProductRefusal } from "./ask-outside.js";
 import { classify } from "./classify.js";
 import { reservedCategory } from "./reserved.js";
 
-vi.mock("../sender/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../sender/index.js")>()),
-  signedBody: vi.fn(),
+vi.mock("../sender/index.js", () => ({ signedBody: vi.fn() }));
+vi.mock("./decision.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./decision.js")>()),
+  makeDecision: vi.fn(),
 }));
-vi.mock("./reserved.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./reserved.js")>()),
-  reservedCategory: vi.fn(),
+vi.mock("./reserved.js", () => ({ reservedCategory: vi.fn() }));
+vi.mock("./classify.js", () => ({ classify: vi.fn() }));
+vi.mock("./ask-outside.js", () => ({
+  outsideProductRefusal: vi.fn(),
+  counterArgumentsOf: vi.fn(),
 }));
-vi.mock("./classify.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./classify.js")>()),
-  classify: vi.fn(),
-}));
-
-const ENV = { KORE_ROLE: "writer", KORE_AGENT: "writer-x" };
-const INPUT = {
-  idea: "0008",
-  category: "credentials",
-  question: "Which token should the digest use?",
-  action: "Store the new token in the local overlay.",
-};
-const TARGET: DecisionTarget = {
-  idea: "0008",
-  number: "878",
-  repo: "corekraft/kore",
-};
-const COMMENT = "https://github.com/corekraft/kore/issues/878#c2";
-
-function ports(overrides: Partial<AskPorts> = {}): AskPorts {
-  return {
-    env: ENV,
-    flagOn: vi.fn(() => Promise.resolve(true)),
-    target: vi.fn(() => Promise.resolve(TARGET)),
-    label: vi.fn(() => Promise.resolve()),
-    post: vi.fn(() => Promise.resolve(COMMENT)),
-    record: vi.fn(() => Promise.resolve({ ok: true as const })),
-    ...overrides,
-  };
-}
 
 beforeEach(() => {
   vi.mocked(reservedCategory).mockReturnValue(undefined);
@@ -51,6 +32,8 @@ beforeEach(() => {
     signal: "reserved-category",
   });
   vi.mocked(signedBody).mockReturnValue({ body: "SIGNED QUESTION" });
+  vi.mocked(outsideProductRefusal).mockReturnValue(undefined);
+  vi.mocked(counterArgumentsOf).mockReturnValue([]);
 });
 
 describe("askOwner", () => {
@@ -100,6 +83,87 @@ describe("askOwner", () => {
     });
     expect(vi.mocked(p.record).mock.calls[0]?.[0]).not.toHaveProperty("pane");
   });
+});
+
+describe("askOwner targets an idea or a plain ticket", () => {
+  it("resolves an idea's target through target, never through the plain ticket lookup", async () => {
+    const p = ports();
+
+    await askOwner(p, INPUT);
+
+    expect(p.target).toHaveBeenCalledWith("0008");
+    expect(p.issue).not.toHaveBeenCalled();
+  });
+
+  it("asks on a plain ticket (--issue) the same as on an idea: the ticket's issue is labelled, posted on and recorded by number, with no idea", async () => {
+    const p = ports();
+
+    const asked = await askOwner(p, {
+      category: "credentials",
+      question: "Which token should the digest use?",
+      action: "Store the new token in the local overlay.",
+      issue: "2054",
+    });
+
+    expect(p.target).not.toHaveBeenCalled();
+    expect(p.issue).toHaveBeenCalledWith("2054");
+    expect(p.label).toHaveBeenCalledWith(ISSUE_TARGET, "needs-info");
+    expect(p.post).toHaveBeenCalledWith(ISSUE_TARGET, "SIGNED QUESTION");
+    expect(p.record).toHaveBeenCalledWith({
+      label: "credentials",
+      route: "owner",
+      signal: "reserved-category",
+      number: 2054,
+    });
+    expect(vi.mocked(p.record).mock.calls[0]?.[0]).not.toHaveProperty("idea");
+    expect(asked).toEqual({
+      category: "credentials",
+      issue: "https://github.com/corekraft/kore/issues/2054",
+      commentUrl: COMMENT,
+      signal: "reserved-category",
+    });
+    expect(asked).not.toHaveProperty("idea");
+  });
+
+  it("classifies a plain ticket's question with the same input as an idea's, so a credentials question still goes to the owner", async () => {
+    await askOwner(ports(), {
+      category: "credentials",
+      question: "Which token should the digest use?",
+      action: "Store the new token in the local overlay.",
+      issue: "2054",
+    });
+
+    expect(classify).toHaveBeenCalledWith({
+      category: "credentials",
+      question: "Which token should the digest use?",
+      action: "Store the new token in the local overlay.",
+    });
+  });
+});
+
+describe("askOwner refuses before anything is posted", () => {
+  it("refuses both --idea and --issue, or a non-numeric --issue, posting and recording nothing", async () => {
+    const p = ports();
+
+    await expect(askOwner(p, { ...INPUT, issue: "2054" })).rejects.toThrow(
+      /Give exactly one of --idea and --issue/,
+    );
+    await expect(
+      askOwner(p, { category: "scope", question: "Q", action: "A" }),
+    ).rejects.toThrow(/Give exactly one of --idea and --issue/);
+    await expect(
+      askOwner(p, {
+        category: "scope",
+        question: "Q",
+        action: "A",
+        issue: "#2054",
+      }),
+    ).rejects.toThrow(/is not an issue number/);
+
+    expect(p.label).not.toHaveBeenCalled();
+    expect(p.post).not.toHaveBeenCalled();
+    expect(p.record).not.toHaveBeenCalled();
+  });
 
   it("does nothing while the decision-advisor flag is off", async () => {
     const p = ports({ flagOn: vi.fn(() => Promise.resolve(false)) });
@@ -127,55 +191,5 @@ describe("askOwner", () => {
     expect(p.label).not.toHaveBeenCalled();
     expect(p.post).not.toHaveBeenCalled();
     expect(p.record).not.toHaveBeenCalled();
-  });
-});
-
-describe("askOwner refusals", () => {
-  it("refuses a question the advisor decides, posting nothing, so it goes to decision make", async () => {
-    vi.mocked(classify).mockReturnValue({ route: "advisor", signal: "agreed" });
-    const p = ports();
-
-    await expect(askOwner(p, INPUT)).rejects.toThrow(
-      /is the advisor's, so it is not posted/,
-    );
-
-    expect(p.label).not.toHaveBeenCalled();
-    expect(p.post).not.toHaveBeenCalled();
-    expect(p.record).not.toHaveBeenCalled();
-  });
-
-  it("refuses an empty question, and a category name that is not one", async () => {
-    const p = ports();
-
-    await expect(askOwner(p, { ...INPUT, question: "  " })).rejects.toThrow(
-      DecisionError,
-    );
-    await expect(
-      askOwner(p, { ...INPUT, category: "Bad Name" }),
-    ).rejects.toThrow(DecisionError);
-
-    expect(p.post).not.toHaveBeenCalled();
-  });
-
-  it("refuses with nothing posted when the sender line cannot be written", async () => {
-    vi.mocked(signedBody).mockReturnValue({ error: "no role on this pane." });
-    const p = ports();
-
-    await expect(askOwner(p, INPUT)).rejects.toThrow("no role on this pane.");
-
-    expect(p.post).not.toHaveBeenCalled();
-    expect(p.record).not.toHaveBeenCalled();
-  });
-
-  it("names the posted comment and says not to ask again when the ledger rejects decision.routed", async () => {
-    const p = ports({
-      record: vi.fn(() =>
-        Promise.resolve({ ok: false as const, message: "bad time." }),
-      ),
-    });
-
-    await expect(askOwner(p, INPUT)).rejects.toThrow(
-      `The question was posted at ${COMMENT}, but its route was not recorded: bad time. Do not ask the owner again.`,
-    );
   });
 });

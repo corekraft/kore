@@ -41,6 +41,7 @@ export function fakeRunner(): FakeRunner {
 }
 
 export interface FakeFileSystem {
+  readLines: Mock<FileSystem["readLines"]>;
   readFile: Mock<FileSystem["readFile"]>;
   writeFile: Mock<FileSystem["writeFile"]>;
   createFile: Mock<FileSystem["createFile"]>;
@@ -58,6 +59,7 @@ export interface FakeFileSystem {
 
 export function fakeFileSystem(): FakeFileSystem {
   return {
+    readLines: vi.fn<FileSystem["readLines"]>(),
     readFile: vi.fn<FileSystem["readFile"]>(),
     writeFile: vi.fn<FileSystem["writeFile"]>(),
     createFile: vi.fn<FileSystem["createFile"]>(),

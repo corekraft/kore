@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { time } from "./github-waits.js";
 import { reviewMisses } from "./review-misses.js";
+import { reviewHandoff } from "./review-handoff.js";
+import { reReviewRates } from "./re-review-rates.js";
 import { buildReport } from "./report.js";
 import { inWindow, scopeOf, windowOf } from "./scope.js";
 import { newLife } from "./toil.js";
@@ -17,6 +19,8 @@ import {
 
 vi.mock("./github-waits.js");
 vi.mock("./review-misses.js");
+vi.mock("./review-handoff.js");
+vi.mock("./re-review-rates.js");
 vi.mock("./scope.js");
 vi.mock("./select.js");
 vi.mock("./tally.js");
@@ -56,9 +60,37 @@ describe("buildReport review misses (#851)", () => {
     expect(reviewMisses).toHaveBeenCalledWith(named, WINDOW, { asOf: ASOF });
   });
 
-  it("versions the report to 41, the current version, with the review figures in it", () => {
+  it("reports the review hand-off over every ledger event and the window (#2993)", () => {
+    fakeTally();
+    const figure = {
+      openToStart: { count: 1, p50Seconds: 30, p60Seconds: 30 },
+      startToVerdict: { count: 1, p50Seconds: 60, p60Seconds: 60 },
+    };
+    vi.mocked(reviewHandoff).mockReturnValue(figure);
+    const events = [ev(1, "pr.opened")];
+    cover(new Map());
+
+    expect(run(events).reviewHandoff).toBe(figure);
+    expect(reviewHandoff).toHaveBeenCalledWith(events, WINDOW);
+  });
+
+  it("reports the re-review finding rate by delta and full over every ledger event and the window (#3018)", () => {
+    fakeTally();
+    const figure = {
+      delta: { reviews: 1, withFindings: 0, rate: 0 },
+      full: { reviews: 0, withFindings: 0, rate: null },
+    };
+    vi.mocked(reReviewRates).mockReturnValue(figure);
+    const events = [ev(1, "review.run")];
+    cover(new Map());
+
+    expect(run(events).reReviews).toBe(figure);
+    expect(reReviewRates).toHaveBeenCalledWith(events, WINDOW);
+  });
+
+  it("versions the report to 44, the current version, with the review figures in it", () => {
     fakeTally();
     const report = buildReport([], { asOf: ASOF, minCompletedIdeas: 1 });
-    expect(report.version).toBe(41);
+    expect(report.version).toBe(44);
   });
 });

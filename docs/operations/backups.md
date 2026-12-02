@@ -1,9 +1,9 @@
 # Backups and Recovery Point Objective
 
 How retained data is protected and how Kore tells you when the protection is stale
-([ADR 0074](../decisions/0074-backup-freshness-row.md),
-[ADR 0029](../decisions/0029-local-export-and-restore.md),
-[ADR 0070](../decisions/0070-recovery-objectives-and-offline-ops-checks.md)).
+([ADR 0074](../domains/data-protection/decisions/0074-backup-freshness-row.md),
+[ADR 0029](../domains/data-protection/decisions/0029-local-export-and-restore.md),
+[ADR 0070](../domains/data-protection/decisions/0070-recovery-objectives-and-offline-ops-checks.md)).
 
 ## Target
 
@@ -51,7 +51,7 @@ and ADR 0029. The restore time objective is measured by the opt-in spec
 ## vps
 
 **Planned.** The vps environment will back up its retained data on a schedule
-([ADR 0155](../decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md),
+([ADR 0155](../domains/data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md),
 with the rebuild in [ADR 0156](../decisions/0156-the-box-is-rebuilt-from-git-ghcr-and-backups-under-a-recovery-hold.md)).
 The backup job is not built yet. The controller's credential apply and prune are
 built dark behind `database-backups`, and both backup flags are off in every
@@ -95,9 +95,11 @@ overlay, so nothing here runs until a live proof turns a flag on.
   policy cannot tell a create from an overwrite of an existing key.
 - **Freshness.** The job writes the newest success into a ConfigMap, and the
   `backups` row, the contract check, the destroy check and the rollout check read
-  it without decrypting. A backup is restorable when its manifest matches the
-  object in the target, it is under 24 hours old, and a restore drill has passed in
-  the last 30 days. A stale or interim record never passes a gate.
+  it without decrypting. A backup is restorable when its manifest's digest and size
+  agree with the digest and size the job recorded for the object it uploaded, it
+  is under 24 hours old, and a restore drill has passed in the append-only drill
+  evidence younger than 30 days. The rule reads the freshness record and the
+  drill evidence only, never the target object (ADR 0155). A stale or interim record never passes a gate.
 - **Restore.** Only from the controller, with `kore data restore --environment vps --from <object>`
   (**planned**). It refuses a non-empty database without `--overwrite-data --yes`,
   and it refuses a major-version mismatch before it decrypts.

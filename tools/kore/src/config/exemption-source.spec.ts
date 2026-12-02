@@ -6,9 +6,12 @@ import { FileExemptionSource } from "./exemption-source.js";
 vi.mock("node:fs/promises", () => ({ readdir: vi.fn(), readFile: vi.fn() }));
 
 const files = new Map<string, string>();
+/** Folders and the names each holds; a folder not set here does not exist. */
+const folders = new Map<string, string[]>();
 
 beforeEach(() => {
   files.clear();
+  folders.clear();
   vi.mocked(readFile).mockImplementation(async (path) => {
     const text = files.get(path as string);
     if (text === undefined) {
@@ -16,7 +19,24 @@ beforeEach(() => {
     }
     return text;
   });
+  vi.mocked(readdir).mockImplementation((async (path: string) => {
+    const names = folders.get(path);
+    if (names === undefined) {
+      throw Object.assign(new Error("ENOENT"), { code: "ENOENT" });
+    }
+    return names;
+  }) as never);
 });
+
+/** The classification list: ADR 0017 is platform, 0025 mesh-security, 0066 policy; trailing commas as Prettier writes them. */
+const classification = [
+  "{",
+  '  "0017": { "home": "platform", "why": "Root." },',
+  '  "0025": { "home": "mesh-security", "why": "Mesh.", },',
+  '  "0066": { "home": "policy", "why": "Policy.", },',
+  "}",
+  "",
+].join("\n");
 
 test("reads each constraint's kind, name and exempt namespaces, flow or block style", async () => {
   vi.mocked(readdir).mockResolvedValue(["a.yaml", "b.yaml", "c.txt"] as never);
@@ -61,15 +81,67 @@ test("reads the listed exemptions from the catalog file", async () => {
   expect(await new FileExemptionSource("/r").listed()).toEqual([entry]);
 });
 
-test("reports an ADR's status from its front matter, and undefined when no ADR has the number", async () => {
-  vi.mocked(readdir).mockResolvedValue(["0066-opa.md", "0067-x.md"] as never);
+test("reads an ADR in its classified home: a platform ADR in docs/decisions, a domain's in docs/domains/<slug>/decisions", async () => {
+  files.set("/r/docs/decisions/classification.yaml", classification);
+  folders.set("/r/docs/decisions", ["0017-root.md", "classification.yaml"]);
+  folders.set("/r/docs/domains", ["mesh-security"]);
+  folders.set("/r/docs/domains/mesh-security/decisions", ["0025-x.md"]);
+  files.set("/r/docs/decisions/0017-root.md", "---\nstatus: accepted\n---\n");
   files.set(
-    "/r/docs/decisions/0066-opa.md",
-    "---\nstatus: accepted\nsummary: s\n---\n# ADR\n",
+    "/r/docs/domains/mesh-security/decisions/0025-x.md",
+    "---\nstatus: superseded\n---\n",
   );
   const source = new FileExemptionSource("/r");
-  expect(await source.adrStatus(66)).toBe("accepted");
-  expect(await source.adrStatus(5)).toBeUndefined();
+  expect(await source.adrStatus(17)).toBe("accepted");
+  expect(await source.adrStatus(25)).toBe("superseded");
+});
+
+test("an ADR classified to a domain whose folder has no file is undefined, as a missing ADR", async () => {
+  files.set("/r/docs/decisions/classification.yaml", classification);
+  folders.set("/r/docs/decisions", ["classification.yaml"]);
+  expect(await new FileExemptionSource("/r").adrStatus(66)).toBeUndefined();
+  expect(await new FileExemptionSource("/r").adrStatus(5)).toBeUndefined();
+});
+
+test("moved.md is not read: an ADR it lists is undefined when its file is not in its classified home", async () => {
+  files.set("/r/docs/decisions/classification.yaml", classification);
+  folders.set("/r/docs/decisions", ["moved.md", "classification.yaml"]);
+  files.set(
+    "/r/docs/decisions/moved.md",
+    "- ADR 0025 (mesh-security): [`docs/domains/mesh-security/decisions/0025-x.md`](../domains/mesh-security/decisions/0025-x.md)\n",
+  );
+  const source = new FileExemptionSource("/r");
+  expect(await source.adrStatus(25)).toBeUndefined();
+  expect(vi.mocked(readFile)).not.toHaveBeenCalledWith(
+    "/r/docs/decisions/moved.md",
+    "utf8",
+  );
+});
+
+test("an ADR file outside its classified home is refused, naming the file, its home folder and the fix", async () => {
+  files.set("/r/docs/decisions/classification.yaml", classification);
+  folders.set("/r/docs/decisions", ["0025-x.md", "classification.yaml"]);
+  await expect(new FileExemptionSource("/r").adrStatus(25)).rejects.toThrow(
+    "exemption check: ADR 0025 is in docs/decisions/0025-x.md, but docs/decisions/classification.yaml gives it home mesh-security, whose folder is docs/domains/mesh-security/decisions; run harness adr move mesh-security, which moves it there, then retry",
+  );
+});
+
+test("an ADR file in another domain's folder is refused, naming the fix as a git mv into its home", async () => {
+  files.set("/r/docs/decisions/classification.yaml", classification);
+  folders.set("/r/docs/decisions", ["classification.yaml"]);
+  folders.set("/r/docs/domains", ["policy", "mesh-security"]);
+  folders.set("/r/docs/domains/mesh-security/decisions", ["0066-x.md"]);
+  await expect(new FileExemptionSource("/r").adrStatus(66)).rejects.toThrow(
+    "exemption check: ADR 0066 is in docs/domains/mesh-security/decisions/0066-x.md, but docs/decisions/classification.yaml gives it home policy, whose folder is docs/domains/policy/decisions; move it into that folder with git mv, then retry",
+  );
+});
+
+test("an ADR file with no classification entry is refused, naming the file and the fix", async () => {
+  files.set("/r/docs/decisions/classification.yaml", classification);
+  folders.set("/r/docs/decisions", ["0099-new.md", "classification.yaml"]);
+  await expect(new FileExemptionSource("/r").adrStatus(99)).rejects.toThrow(
+    "exemption check: ADR 0099 is in docs/decisions/0099-new.md, but docs/decisions/classification.yaml has no entry for it; add its number with its home domain or platform (write-adr skill), then retry",
+  );
 });
 
 test("application namespaces are the directories under apps/", async () => {
@@ -119,7 +191,11 @@ test.each([
     "infra/policies/gatekeeper/constraints",
     (s: FileExemptionSource) => s.constraints(),
   ],
-  ["adrStatus", "docs/decisions", (s: FileExemptionSource) => s.adrStatus(66)],
+  [
+    "adrStatus",
+    "docs/decisions/classification.yaml",
+    (s: FileExemptionSource) => s.adrStatus(66),
+  ],
   [
     "applicationNamespaces",
     "apps",

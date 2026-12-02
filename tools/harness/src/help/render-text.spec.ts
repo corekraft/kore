@@ -11,8 +11,8 @@ const root: RootView = {
   ],
   flows: [
     {
-      name: "spawn, wait, close",
-      steps: ["session spawn", "session wait", "session close"],
+      name: "spawn, wait, prune",
+      steps: ["session spawn", "session wait", "session prune"],
     },
   ],
   deeper: "Run harness <domain> --help.",
@@ -77,10 +77,10 @@ Domains:
   status  One read-only report.
 
 Common flows:
-  spawn, wait, close:
+  spawn, wait, prune:
     harness session spawn
     harness session wait
-    harness session close
+    harness session prune
 
 Going deeper:
   Run harness <domain> --help.

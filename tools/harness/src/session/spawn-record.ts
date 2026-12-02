@@ -2,7 +2,20 @@ import { join } from "node:path";
 import { DEFAULT_LEDGER, Ledger, type TierOrigin } from "../ledger/index.js";
 import { mainRoot, type CliDeps } from "../runtime/index.js";
 import type { SessionRecord } from "./registry.js";
+import { readReport, reportPath } from "./report-file.js";
 import { issueLabels } from "./spawn-labels.js";
+
+/**
+ * The seq of the report `cwd` already holds under `name`, or undefined when it holds none. A session of that
+ * name starts from this baseline, so a report a leftover of an earlier session wrote never settles its wait.
+ */
+export async function reportBaselineOf(
+  fs: CliDeps["fs"],
+  cwd: string,
+  name: string,
+): Promise<number | undefined> {
+  return (await readReport(fs, reportPath(cwd, name)))?.seq;
+}
 
 /** Appends a session.launch event for the session. Best effort: a ledger problem never fails the spawn. */
 export async function recordLaunch(

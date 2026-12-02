@@ -56,7 +56,12 @@ function readingsBy(
       e.agent !== undefined &&
       names.has(e.agent)
     ) {
-      readings.set(e.agent, [...(readings.get(e.agent) ?? []), e]);
+      const list = readings.get(e.agent);
+      if (list) {
+        list.push(e);
+      } else {
+        readings.set(e.agent, [e]);
+      }
     }
   }
   return readings;

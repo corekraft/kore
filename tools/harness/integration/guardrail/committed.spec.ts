@@ -80,11 +80,15 @@ describe("the committed inventory", () => {
     // ruleset's is `harness ruleset sync` and a checklist item's is the judge; none is a block() call.
     // A rule whose owner is a command, not a guard hook (ADR 0147's vps-flag-proof, in flag audit
     // --vps), is enforced by that command and has no block() call either.
+    // An audit row whose refusal the guard still emits under another rule's id (#2913): unquotedTag in
+    // guard-heredoc-tag.ts emits role-read-only until the owner approves enforce (#2914), so its row names no block() call.
+    const EMITTED_UNDER_OTHER_RULE = ["unquoted-heredoc-tag"];
     const coded = inventory.guardrails.filter(
       (g) =>
         g.deny === undefined &&
         g.kind !== "ruleset" &&
         g.kind !== "checklist" &&
+        !EMITTED_UNDER_OTHER_RULE.includes(g.rule) &&
         g.owner.startsWith("tools/harness/src/hook/"),
     );
     expect(coded.map((g) => g.rule).sort(byName)).toEqual(
@@ -103,6 +107,8 @@ describe("the committed inventory", () => {
       "flag-activation",
       // New in plan 18 (#2228, Flow limits): a report rule in audit until a person activates it.
       "flow-limits",
+      // New in plan 18 Step 3 (#2200, #2455): a report rule in audit until a person activates it.
+      "graph-check-whole",
       "idea-issue-body",
       "idea-issue-close",
       "idea-outcome",
@@ -114,6 +120,8 @@ describe("the committed inventory", () => {
       // New in #1620 (ADR 0164): audit until a person activates it.
       "platform-domain-leak",
       "role-hc-raw",
+      // New in #2913 (plan 2676, step S1): inert until the owner approves enforce (#2914, ADR 0080).
+      "unquoted-heredoc-tag",
       // New in idea 0088 (#1988): a writer past the handoff point warns until a person activates it.
       "writer-token-budget",
     ]);

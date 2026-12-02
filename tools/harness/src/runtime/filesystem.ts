@@ -1,3 +1,4 @@
+import { createReadStream } from "node:fs";
 import {
   appendFile,
   glob,
@@ -10,6 +11,7 @@ import {
   stat,
   writeFile,
 } from "node:fs/promises";
+import { createInterface } from "node:readline";
 import { dirname } from "node:path";
 
 /** Directories a glob walk never enters: dependency trees and version control. */
@@ -17,6 +19,11 @@ const GLOB_EXCLUDE = ["**/node_modules", "**/.git"];
 
 export interface FileSystem {
   readFile(path: string): Promise<string>;
+  /**
+   * The file's lines, one at a time as the caller asks for each, so the whole file is
+   * never held in memory. Rejects with the reader's error on the first read, e.g. ENOENT.
+   */
+  readLines(path: string): AsyncIterable<string>;
   /** Creates missing parent directories. */
   writeFile(path: string, content: string): Promise<void>;
   /** Creates missing parent directories; rejects with code EEXIST when the file already exists. */
@@ -49,6 +56,14 @@ export interface FileSystem {
 
 export const nodeFileSystem: FileSystem = {
   readFile: (path) => readFile(path, "utf8"),
+  async *readLines(path) {
+    const input = createReadStream(path, { encoding: "utf8" });
+    try {
+      yield* createInterface({ input, crlfDelay: Infinity });
+    } finally {
+      input.destroy();
+    }
+  },
   async writeFile(path, content) {
     await mkdir(dirname(path), { recursive: true });
     await writeFile(path, content);

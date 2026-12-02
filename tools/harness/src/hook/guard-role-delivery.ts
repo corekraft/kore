@@ -1,26 +1,14 @@
-// Role bounds for the delivery roles (ADR 0078): the judge changes no
-// file, only the writer does and only inside its own worktree, and the only merge is the
+// Role bounds for the delivery roles (ADR 0078): a file tool changes a file
+// only inside the role's own worktree (the judge's included, #2810), and the only merge is the
 // judge's `harness judge merge`, which re-runs the precheck first (plan 11 Step 5). A
 // session with no role, such as the person's, is not bound here and keeps `gh pr merge`.
-// The judge runs under the shared read allowlist in guard-role-allow.ts,
-// so a write form nobody listed is refused by default. The owner approved enforcing these
-// guards on #190 and #191 (2026-11-12), so every rule blocks.
+// The judge's shell takes the writer's checks, with no read allowlist (#2859): a write or a cd
+// that leaves the worktree is refused, and so is a merge, a push to main or a route past the ruleset.
+// Only the judge's session report is read outside its quoted body, as the reporting role's is (#2835).
+// The owner approved enforcing these guards on #190 and #191 (2026-11-12), so every rule blocks.
 import { isAbsolute, relative, resolve } from "node:path";
-import {
-  harnessAllowed,
-  notifiesFinish,
-  notRead,
-  sendsToPane,
-  setsEnvironment,
-  useNotify,
-  SUBSTITUTION,
-  wrapsCommands,
-  HARNESS,
-  readOnly,
-  writes,
-  WRITE_TOOLS,
-} from "./guard-role-writes.js";
-import { harnessHelp, readMayRun } from "./guard-role-allow.js";
+import { HARNESS, writes, WRITE_TOOLS } from "./guard-role-writes.js";
+import { reportShell, unquotedReport } from "./guard-role-allow.js";
 import {
   mergesPr,
   runsJudgeTool,
@@ -41,7 +29,7 @@ const noMerge = (role: string, what: string): Finding =>
 const outsideWorktree = (what: string, root: string): Finding =>
   block(
     "role-worktree",
-    `${what} reaches outside this worktree (${root}), and a writer works only in the worktree it was launched in. ` +
+    `${what} reaches outside this worktree (${root}), and a delivery role works only in the worktree it was launched in. ` +
       "Instead, make the change inside the worktree, or report that it needs another piece of work.",
   );
 
@@ -83,6 +71,7 @@ const JUDGE_HARNESS = [
   "judge merge",
   "judge send-back",
   "session notify",
+  "session report",
 ];
 
 /** The harness commands each delivery role may run; any other role gets the reads. */
@@ -91,28 +80,6 @@ const HARNESS_BY_ROLE: Record<string, readonly string[]> = {
 };
 const harnessFor = (role: string): readonly string[] =>
   HARNESS_BY_ROLE[role] ?? READS;
-
-/** What a reporting role's shell may run: the shared read allowlist with the role's harness commands. Anything else is refused. */
-function reportingMayRun(role: string, segment: readonly string[]): boolean {
-  return readMayRun(segment, harnessFor(role));
-}
-
-/** A harness command the role may not run: it writes, or it is not on the role's list. */
-function harnessRefused(role: string, segment: readonly string[]): boolean {
-  const { name, args } = commandOf(segment);
-  if (name !== "node" || !(args[0] ?? "").endsWith("harness.mjs")) {
-    return false;
-  }
-  if (harnessHelp(name, args)) {
-    return false;
-  }
-  if (args[1] === "session" && args[2] === "notify") {
-    return !notifiesFinish(segment);
-  }
-  return !(
-    HARNESS.test(args[0] ?? "") && harnessAllowed(name, args, harnessFor(role))
-  );
-}
 
 const SCRATCH = ["/tmp/", "/private/tmp/", "/var/folders/", "/dev/"];
 /**
@@ -196,16 +163,12 @@ function leavesWorktree(
   return undefined;
 }
 
-/** The finding for a segment a reporting role may not run: raw pane input is pointed at `session notify`. */
-function refused(segment: readonly string[]): Finding {
-  const what = `\`${segment.join(" ")}\``;
-  if (sendsToPane(segment)) {
-    return useNotify(what);
-  }
-  return writes(segment) ? readOnly(what) : notRead(what);
-}
-
-/** `reporting` is the role's kind from the registry: a reporting role reads and never changes a file. */
+/**
+ * `reporting` is the role's kind from the registry. A reporting role's session report is read outside its quoted body
+ * (#2835), and its unquoted report is refused with the quoted form to retype (#2736). Every role's shell then takes the
+ * writer's checks (#2859): no read allowlist, so the judge's `harness idea new` and its substitutions pass, and a
+ * write, cd or `git -C` that leaves the worktree is refused.
+ */
 export function checkDeliveryBash(
   role: string,
   reporting: boolean,
@@ -213,17 +176,22 @@ export function checkDeliveryBash(
   root: string,
   cwd: string = root,
 ): Finding {
-  const segments = splitSegments(command);
+  const hint = reporting
+    ? unquotedReport(command, harnessFor(role))
+    : undefined;
+  if (hint !== undefined) {
+    return hint;
+  }
+  const shell = reporting ? reportShell(command) : command;
+  const segments = splitSegments(shell);
   // A command substituted into another still runs, so the merge checks read it too.
-  const merging = withSubstitutions(command).find(
+  const merging = withSubstitutions(shell).find(
     (s) =>
       mergesPr(s) ||
       pushesToMain(s) ||
       takesRoute(s) ||
-      // Only the writer has the full shell; the read-only roles' allowlist refuses these anyway.
-      (!reporting && takesWriterRoute(s)) ||
-      // A reporting role never pushes at all (read-only below), so only the writer needs the branch read.
-      (!reporting && pushesByTracking(s, root)),
+      takesWriterRoute(s) ||
+      pushesByTracking(s, root),
   );
   if (merging !== undefined) {
     return noMerge(role, `\`${merging.join(" ")}\``);
@@ -232,32 +200,9 @@ export function checkDeliveryBash(
   if (judging !== undefined && role !== "judge") {
     return noMerge(role, `\`${judging.join(" ")}\``);
   }
-  if (reporting) {
-    if (SUBSTITUTION.test(command)) {
-      return notRead("A command or process substitution");
-    }
-    const wrapping = segments.find(wrapsCommands);
-    if (wrapping !== undefined) {
-      return notRead(
-        `\`${wrapping.join(" ")}\`, which wraps or launches other commands,`,
-      );
-    }
-    // A variable such as KORE_ROOT moves where the harness writes, past its allowlist.
-    const prefixed = segments.find(setsEnvironment);
-    if (prefixed !== undefined) {
-      return notRead(
-        `\`${prefixed.join(" ")}\`, which sets an environment variable or changes shell state,`,
-      );
-    }
-    const changing = segments.find(
-      (s) =>
-        writes(s) ||
-        runsInline(s) ||
-        harnessRefused(role, s) ||
-        !reportingMayRun(role, s),
-    );
-    return changing === undefined ? null : refused(changing);
-  }
+  // A reporting role's raw pane send (`herdr pane send-text`, `send-keys`) is no longer refused here, as role-read-only
+  // was (#2770 e, #2676 G7b), and the writer's path refuses none either. role-hc-raw
+  // covers raw hc input only (decision on #2859). Do not re-add the refusal.
   const leaving = leavesWorktree(segments, root, cwd);
   return leaving === undefined
     ? null
@@ -284,9 +229,7 @@ export function checkDelivery(
   if (!WRITE_TOOLS.has(tool)) {
     return null;
   }
-  if (reporting) {
-    return readOnly(tool);
-  }
+  // Every delivery role's file tools take the writer's path: inside the worktree is allowed, outside is refused (#2810).
   const path = input["file_path"] ?? input["notebook_path"];
   return typeof path === "string" && outside(root, path)
     ? outsideWorktree(tool, root)

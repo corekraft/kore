@@ -73,6 +73,7 @@ export function fakeFileSystem(files: Record<string, string> = {}) {
   const isDirectory = (path: string) =>
     [...store.keys()].some((key) => key.startsWith(`${path}/`));
   return {
+    readLines: vi.fn<FileSystem["readLines"]>(),
     readFile: vi.fn<FileSystem["readFile"]>((path) => {
       const text = store.get(path);
       return text === undefined

@@ -22,6 +22,10 @@ export class MemoryFileSystem implements FileSystem {
     return path;
   }
 
+  async *readLines(path: string): AsyncIterable<string> {
+    yield* (await this.readFile(path)).split("\n");
+  }
+
   readFile(path: string): Promise<string> {
     const text = this.files.get(this.checked(path));
     return text === undefined

@@ -26,7 +26,6 @@ export function platformDomainOf(env: Env): string | undefined {
 
 /** The domain as a pattern: a literal match, bounded so that a longer name does not count. */
 const pattern = (domain: string): RegExp =>
-  // nosemgrep: kore-dynamic-regexp -- the value is escaped, and it comes from the machine's own environment
   new RegExp(
     `(?<![a-z0-9-])${domain.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![a-z0-9-])`,
     "i",

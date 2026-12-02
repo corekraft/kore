@@ -1,4 +1,4 @@
-// The read-only command allowlist the reader and judge share:
+// The read-only command allowlist the reader shares:
 // read utilities, read-only git and gh verbs, find without its writing actions, and the
 // harness commands each role names. Anything not listed here is refused, so a form the
 // blocklist never thought of (`awk system()`, `find -exec`, `git -c alias`) cannot write.
@@ -13,6 +13,9 @@ import {
   harnessAllowed,
 } from "./guard-role-writes.js";
 import { commandOf } from "./guard-shell.js";
+import { shellOutsideBodies, unquotedOpener } from "./guard-heredoc.js";
+import { unquotedTag } from "./guard-heredoc-tag.js";
+import { type Finding } from "./guard-verdict.js";
 
 const PR_READS = ["view", "list", "status", "checks"];
 const ISSUE_READS = ["view", "list", "status"];
@@ -248,7 +251,7 @@ const otherReadMayRun = (
   (name === "sed" && sedMayRun(args)) ||
   (name === "awk" && awkMayRun(args));
 
-/** What a read-only role's shell may run (the reader and judge share it): read utilities, queries and allowlisted harness commands; find may not delete, execute or write. */
+/** What a read-only role's shell may run (the reader shares it): read utilities, queries and allowlisted harness commands; find may not delete, execute or write. */
 export function readMayRun(
   segment: readonly string[],
   harness: readonly string[],
@@ -280,4 +283,27 @@ export function readMayRun(
   return (
     !sendsToPane(args) && otherReadMayRun(segment, name, args, harness, hc)
   );
+}
+
+/**
+ * The refusal for a session report or decision post, which a reporting role runs with its heredoc tag unquoted (#2736), when
+ * the role's harness list names that command; undefined otherwise. The shell expands an unquoted body, so the refusal names
+ * the quoted form to retype.
+ */
+export function unquotedReport(
+  command: string,
+  harness: readonly string[],
+): Finding | undefined {
+  const opener = unquotedOpener(command);
+  return opener !== undefined && harness.includes(opener.harness)
+    ? unquotedTag(opener.command, opener.tag)
+    : undefined;
+}
+
+/**
+ * The shell a reporting role's checks read (#2835): a session report or decision post with its heredoc tag quoted has a body
+ * that is data, so the shell is the command outside that body. Any other command is read whole.
+ */
+export function reportShell(command: string): string {
+  return shellOutsideBodies(command);
 }

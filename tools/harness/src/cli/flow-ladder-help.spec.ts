@@ -35,6 +35,15 @@ describe("the flow ladder help record (#2179)", () => {
     expect(ladderHelp.effects.detail).toContain("writes nothing");
   });
 
+  it("says a superseded decision reverts a default only while decision-supersedes is on, and that the flag is off by default (#2777)", () => {
+    expect(ladderHelp.purpose).toContain(
+      "while decision-supersedes is on in the local overlay (off by default), when a decision.superseded naming its issue follows it",
+    );
+    expect(ladderHelp.purpose).toContain(
+      "with the flag off, a superseding decision is not counted and the not-measured list says so;",
+    );
+  });
+
   it("says decided comes from closed decision items or an accepted decided-by ADR, counted from the ADR's date", () => {
     expect(ladderHelp.purpose).toContain(
       "decided when its decision items are all closed, or an ADR it lists in decided-by is accepted, from the date the ADR gives",

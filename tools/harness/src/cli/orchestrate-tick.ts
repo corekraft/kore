@@ -1,4 +1,3 @@
-// oxlint-disable import/max-dependencies -- the tick entry point wires every tick port
 import { hostname } from "node:os";
 import { join, resolve } from "node:path";
 import { DEFAULT_LEDGER, Ledger } from "../ledger/index.js";
@@ -43,6 +42,7 @@ import {
   type CommandContext,
 } from "../runtime/index.js";
 import { hostLeaseRefusal, spawnLoadRefusal } from "../session/index.js";
+import { paneEndsFor } from "./pane-ends.js";
 import { hcAttended, hcReconcile } from "./orchestrate-tick-hc.js";
 import { installTickJob } from "./orchestrate-tick-install.js";
 import { hasOutcomeFlags, runIdea } from "./orchestrate-tick-idea.js";
@@ -89,12 +89,18 @@ function boundGate(deps: CliDeps, main: string): PassGate {
   };
 }
 
-function tickCliFor(deps: CliDeps, root: string, main: string) {
-  return new TickCli(deps.runner, root, deps.fs, {
-    sessions: join(main, SESSIONS),
-    plans: join(main, PLANS_DIRECTORY),
-    checkout: main,
-  });
+async function tickCliFor(deps: CliDeps, root: string, main: string) {
+  return new TickCli(
+    deps.runner,
+    root,
+    deps.fs,
+    {
+      sessions: join(main, SESSIONS),
+      plans: join(main, PLANS_DIRECTORY),
+      checkout: main,
+    },
+    await paneEndsFor(deps),
+  );
 }
 
 /** The tick, the lease it runs under and the tools it drives, wired to the machine's real files. */
@@ -104,7 +110,7 @@ async function build(
   outcomes: ReadonlyMap<string, Measured>,
 ): Promise<{ tick: Pick<Tick, "pass">; lease: TickLease; cli: TickCli }> {
   const main = (await mainRoot(deps)) ?? root;
-  const cli = tickCliFor(deps, root, main);
+  const cli = await tickCliFor(deps, root, main);
   const lease = new TickLease(
     new FileLeaseStore(deps.fs, join(hostLocksDirectory(deps.env), LEASE_FILE)),
     () => deps.clock.now(),

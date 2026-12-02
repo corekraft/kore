@@ -23,6 +23,10 @@ export function hasMatchUnder(
 export class MemoryFileSystem implements FileSystem {
   readonly files = new Map<string, string>();
 
+  async *readLines(path: string): AsyncIterable<string> {
+    yield* (await this.readFile(path)).split("\n");
+  }
+
   readFile(path: string): Promise<string> {
     const content = this.files.get(path);
     return content === undefined

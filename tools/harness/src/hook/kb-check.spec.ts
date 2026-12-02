@@ -1,30 +1,24 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  unprovenFlags,
-  unprovenLine,
-  FlagError,
-  type UnprovenFlag,
-} from "../flag/index.js";
+import type { UnprovenFlag } from "../flag/index.js";
 import type { CliDeps, RunResult, Runner } from "../runtime/index.js";
 import { CommandError } from "../runtime/index.js";
 import { adrPathByNumber } from "../adr/index.js";
+import { FlagError, unprovenFlags, unprovenLine } from "../flag/index.js";
 import { run, type KbDeps } from "../kb/index.js";
 import { skillAudit } from "../skill/index.js";
 import { rankingCoverage } from "../plan/index.js";
 import { kbCheck } from "./kb-check.js";
 
-vi.mock("../adr/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../adr/index.js")>()),
-  adrPathByNumber: vi.fn(),
-}));
+vi.mock("../adr/index.js", () => ({ adrPathByNumber: vi.fn() }));
+vi.mock("../capability/index.js", () => ({ capabilityCheck: vi.fn() }));
 vi.mock("../flag/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../flag/index.js")>()),
   unprovenFlags: vi.fn(),
   unprovenLine: vi.fn(),
 }));
-vi.mock("../kb/index.js");
-vi.mock("../skill/index.js");
-vi.mock("../plan/index.js");
+vi.mock("../kb/index.js", () => ({ run: vi.fn() }));
+vi.mock("../skill/index.js", () => ({ skillAudit: vi.fn() }));
+vi.mock("../plan/index.js", () => ({ rankingCoverage: vi.fn() }));
 
 const ROOT = "/repo";
 const FS = { readFile: vi.fn<(path: string) => Promise<string>>() };
@@ -189,32 +183,41 @@ describe("kbCheck: the files it reads", () => {
   });
 });
 
+const HISTORY_ARGS = [
+  "-c",
+  "core.quotePath=false",
+  "log",
+  "--format=%x00%cs",
+  "--name-only",
+];
+
 describe("kbCheck: the commit date of a file", () => {
-  it("returns the date of the last commit that touched the file", async () => {
-    gitAnswers({ "ls-files": ok(), log: ok("2026-01-02\n") });
+  it("returns the date of the newest commit that touched the file, from one git log of the whole history", async () => {
+    gitAnswers({
+      "ls-files": ok(),
+      "-c": ok("\x002026-01-05\n\nb.md\n\x002026-01-02\n\na.md\nb.md\n"),
+    });
     await kbCheck(false, deps);
 
     expect(await kbDepsOf().commitDate("a.md")).toBe("2026-01-02");
-    expect(git.mock.calls).toContainEqual([
-      "git",
-      ["log", "-1", "--format=%cs", "--", "a.md"],
-      { cwd: ROOT },
-    ]);
+    expect(await kbDepsOf().commitDate("b.md")).toBe("2026-01-05");
+    const logs = git.mock.calls.filter(([, args]) => args[0] === "-c");
+    expect(logs).toEqual([["git", HISTORY_ARGS, { cwd: ROOT }]]);
   });
 
   it("returns null when git has no commit for the file", async () => {
-    gitAnswers({ "ls-files": ok(), log: ok("\n") });
+    gitAnswers({ "ls-files": ok(), "-c": ok("\x002026-01-02\n\na.md\n") });
     await kbCheck(false, deps);
 
     expect(await kbDepsOf().commitDate("new.md")).toBeNull();
   });
 
   it("rejects with git's own reason when git log fails, rather than inventing a date", async () => {
-    gitAnswers({ "ls-files": ok(), log: ok("", 128, "fatal: bad\n") });
+    gitAnswers({ "ls-files": ok(), "-c": ok("", 128, "fatal: bad\n") });
     await kbCheck(false, deps);
 
     await expect(kbDepsOf().commitDate("a.md")).rejects.toThrow(
-      new CommandError("git log -1 --format=%cs -- a.md failed: fatal: bad"),
+      new CommandError(`git ${HISTORY_ARGS.join(" ")} failed: fatal: bad`),
     );
   });
 });

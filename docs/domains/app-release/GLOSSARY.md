@@ -46,10 +46,13 @@ candidate, verify it, have Images copy it into the vps registry, open a
 **Bump checklist**, then watch the deploy.
 _Avoid_: Pipeline run, CD job
 
+## Bumps and the delivery queue
+
 **Bump**:
 The platform's pull request that points one app record at a candidate's digest.
 It changes only the digests and attestation references of that record, and
-never a flag state.
+never a flag state. A newer candidate supersedes a queued one
+([ADR 0172](decisions/0172-the-platform-bumps-the-app-record-and-the-judge-merges-it-dark.md)).
 _Avoid_: Deploy, promotion
 
 **Bump checklist**:
@@ -85,3 +88,15 @@ The one queue per app that orders its **Bumps**, flag state changes and
 a flag turned on waits while a bump is in flight or being watched. Not the merge
 queue, which orders pull requests into main.
 _Avoid_: Merge queue, release train
+
+## App repository and spec file
+
+**App repository**:
+The repository an application's source lives in, outside the Kore repository. It holds source, a build file and the application's declarations, never manifests.
+_Avoid_: App repo mirror, source mirror
+
+- [App record](../context-map.md#app-model): shared (context map)
+
+**Spec file**:
+The half of an app record that says what a service is and may do: its suborg, repository, components, resources, grants, hostnames and gateway.
+_Avoid_: Service definition

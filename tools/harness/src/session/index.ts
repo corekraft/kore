@@ -1,5 +1,5 @@
-// oxlint-disable import/max-dependencies -- the session domain is one command per module, so its barrel imports each of them
 import type { Command } from "../runtime/index.js";
+export { briefArgs } from "./brief-argv.js";
 export { buildBrief } from "./brief.js";
 export { FOLLOW_UP_PREFIX } from "./follow-up-prefix.js";
 export { parseTimeout } from "./wait.js";
@@ -23,11 +23,13 @@ export {
 } from "./registry.js";
 export { recordsOfTerminal, type TerminalRecords } from "./terminal-record.js";
 export { hcMessage, terminalsFor } from "./backend.js";
+export { endOnHc, settleEnded, type EndOutcome } from "./end-on-hc.js";
 export { startLedgerWatch } from "./spawn-hc-watch.js";
 export { readReport, reportPath } from "./report-file.js";
 import { check, checkHelp } from "./check.js";
-import { close, closeHelp } from "./close.js";
 import { execCommand } from "./exec.js";
+import { prune } from "./prune.js";
+import { pruneHelp } from "./prune-help.js";
 import { report, reportHelp } from "./report.js";
 import { send, sendHelp } from "./send.js";
 import { spawnHc } from "./spawn-hc.js";
@@ -44,6 +46,7 @@ const spawnCommand: Command = {
     effort: "string",
     name: "string",
     brief: "string",
+    "brief-file": "string",
     "no-wait": "boolean",
     worktree: "boolean",
     branch: "string",
@@ -96,13 +99,13 @@ const checkCommand: Command = {
   run: check,
 };
 
-const closeCommand: Command = {
+const pruneCommand: Command = {
   summary:
-    "close a spawned session: kill its terminal from the parent terminal once its result is recorded; --force-record removes a record whose terminal is not live in hc; --remove-worktree also removes the worktree and branch once their pull request is merged",
+    "list each git worktree with the verdict a prune would give it, would remove or kept with its reason; an optional worktree name limits it to that one; --apply removes each merged clean agent worktree and deletes its branch, recording each first",
   operand: "name",
-  options: { "remove-worktree": "boolean", "force-record": "boolean" },
-  help: closeHelp,
-  run: close,
+  options: { apply: "boolean" },
+  help: pruneHelp,
+  run: prune,
 };
 
 const tierCommand: Command = {
@@ -120,7 +123,7 @@ export const session: Record<string, Command> = {
   report: reportCommand,
   send: sendCommand,
   check: checkCommand,
-  close: closeCommand,
+  prune: pruneCommand,
   tier: tierCommand,
   exec: execCommand,
 };

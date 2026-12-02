@@ -128,15 +128,24 @@ describe("the decision brief issue form", () => {
 });
 
 describe("the decision terms in the glossary", () => {
-  const glossary = read("GLOSSARY.md");
+  // The shared decision terms are defined once, in the context map; the roles stay in the factory glossary.
+  const contextMap = read("docs/domains/context-map.md");
+  const glossary = read("docs/domains/factory/GLOSSARY.md");
 
   it.each([
-    "Decision brief",
-    "Two-way door",
-    "One-way door",
-    "Researcher",
-    "Challenger",
-  ])("defines %s", (term) => {
-    expect(glossary).toContain(`**${term}**:`);
+    ["Decision brief", contextMap],
+    ["Two-way door", contextMap],
+    ["One-way door", contextMap],
+    ["Researcher", glossary],
+    ["Challenger", glossary],
+  ])("defines %s", (term, text) => {
+    expect(text).toContain(`**${term}**:`);
   });
+
+  it.each(["Decision brief", "Two-way door", "One-way door"])(
+    "does not define %s again in the factory glossary",
+    (term) => {
+      expect(glossary).not.toContain(`**${term}**:`);
+    },
+  );
 });

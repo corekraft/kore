@@ -10,6 +10,7 @@ describe("skillsForPaths", () => {
     ["infra/catalog/components.yaml", "pin-upgrade"],
     ["infra/charts/kore-rbac/Chart.yaml", "pin-upgrade"],
     ["docs/decisions/0101-x.md", "write-adr"],
+    ["docs/domains/factory/decisions/0101-x.md", "write-adr"],
   ])("maps %s to %s, as the writer.md table did", (path, skill) => {
     expect(skillsForPaths([path])).toEqual([skill]);
   });
@@ -20,6 +21,10 @@ describe("skillsForPaths", () => {
 
   it("returns no skill for a path no area covers", () => {
     expect(skillsForPaths(["README.md"])).toEqual([]);
+  });
+
+  it("returns no write-adr skill for a domain charter, which is not an ADR", () => {
+    expect(skillsForPaths(["docs/domains/factory/CHARTER.md"])).toEqual([]);
   });
 
   it("lists every skill when paths come from two areas, once each, in table order", () => {

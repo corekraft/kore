@@ -3,7 +3,7 @@ import type { CommandHelp } from "../runtime/index.js";
 /** The help record of `queue merge`; the queue domain's table reads it from queue-help.ts. */
 export const queueMergeHelp: CommandHelp = {
   purpose:
-    "Lands the approved pull requests one at a time, in computed priority order. Each open pull request is ordered by its issue's priority (the same order lanes-ready uses). A pull request behind main is brought up to main with gh pr update-branch, a merge commit and never a rebase, and its head then needs its evidence rerun and a new approval. The first pull request approved on its head, with a passing kore/evidence status there, lands through judge merge, the one land a judge runs. Only one land per run; a failed write stops the run and names the pull request and its error. It is not GitHub's merge queue: no ruleset changes and no paid CI re-run.",
+    "Lands the approved pull requests one at a time, in computed priority order. Each open pull request is ordered by its issue's priority (the same order lanes-ready uses). A pull request behind main is brought up to main with gh pr update-branch, a merge commit and never a rebase, and its head then needs its evidence rerun and a new approval. An unapproved pull request whose judge precheck is ready except coverage (CI, scan, evidence and principles review pass on its head, and no full run exists for it yet) gets one dispatch of full.yml's full job for that head, so judge approve can see a green full run there; the run dispatches it and waits for nothing, and lands nothing for it. The first pull request approved on its head, with a passing kore/evidence status there, is the one to land: before it lands, the full suites run on its head, as full.yml's full job dispatched for that head, and the land waits for that run and is refused unless its full job is green for that head. It then lands through judge merge, the one land a judge runs. Only one land per run. A full dispatch that fails is reported on its pull request's line as failed: its error, and the run goes on to the next pull request, as a skip does; a branch whose workflow file predates the workflow_dispatch trigger is named as needing update-branch. A failed branch update or land stops the run and names the pull request and its error. It is not GitHub's merge queue: no ruleset changes.",
   when: "When approved pull requests are waiting to land. The coordinator runs it from the main checkout, never a judge pane, which cannot merge through the queue; with --dry-run first, to see the steps without changing anything.",
   whenNot:
     "To land one pull request by hand, the judge runs judge merge <pr>. To see a lane's ready work, use queue lanes-ready.",
@@ -25,25 +25,25 @@ export const queueMergeHelp: CommandHelp = {
     {
       command: "harness queue merge",
       shows:
-        "the pull requests behind main brought up to main, then the one that landed through judge merge, or the pull request the run stopped at and its error",
+        "the pull requests behind main brought up to main, the full job dispatched for each unapproved pull request that is ready except coverage (full dispatched), then the one that landed through judge merge, or the pull request the run stopped at and its error",
     },
   ],
   exits: [
     {
       code: 0,
       meaning:
-        "the run finished: the plan was printed (dry run), or every write it made succeeded, whether or not a pull request landed",
+        "the run finished: the plan was printed (dry run), or every write that stops a run succeeded, whether or not a pull request landed; a failed full dispatch is reported on its line and does not change the exit code",
     },
     {
       code: 1,
       meaning:
-        "refused: GitHub, bd or the ranking could not be read, or a write failed, a branch update or a judge merge refusal; stderr names the pull request and the error",
+        "refused: GitHub, bd or the ranking could not be read, or a write failed: a branch update, the full suites for the head (no run, a red full job, another head, or still running at the bound), or a judge merge refusal; stderr names the pull request and the error",
     },
   ],
   effects: {
     kind: "mutates",
     detail:
-      "without --dry-run: runs gh pr update-branch for each approved pull request behind main, until the run lands one or a write fails, and lands at most one pull request through judge merge, which re-runs the precheck, appends its events to the ledger and squash-merges; with --dry-run it reads GitHub, bd and the ranking and writes nothing",
+      "without --dry-run: runs gh pr update-branch for each approved pull request behind main, until the run lands one or a write fails; dispatches full.yml's full job with gh workflow run for each unapproved pull request that is ready except coverage and has no full run in flight for its head, without waiting for it; before the one land, dispatches full.yml's full job for that head with gh workflow run and waits for it, refusing unless that run's full job is green on the head; then lands at most one pull request through judge merge, which re-runs the precheck, appends its events to the ledger and squash-merges; with --dry-run it reads GitHub, bd and the ranking and writes nothing",
   },
   seeAlso: ["judge merge", "queue lanes-ready", "judge precheck"],
 };

@@ -43,13 +43,13 @@ In Next, only the platform organization exists.
 - Tenant repositories, namespaced tenant APIs, trust roots, secret stores and
   quotas.
 - Tenant alert routing and per-tenant retention overrides
-  ([ADR 0051](../../docs/decisions/0051-telemetry-retention-and-alerting.md)).
+  ([ADR 0051](../../docs/domains/telemetry/decisions/0051-telemetry-retention-and-alerting.md)).
 
 **Left to Later:** the 15-minute template check, from a Backstage template to a
 working HTTPS address.
 
 KEDA request-rate scaling follows the autoscaling defaults
-([ADR 0047](../../docs/decisions/0047-autoscaling-metrics-server-then-keda.md))
+([ADR 0047](../../docs/domains/golden-path/decisions/0047-autoscaling-metrics-server-then-keda.md))
 and is not part of Next.
 
 ## Parked Owner Questions
@@ -66,7 +66,7 @@ and is not part of Next.
   with `platform-portal` on and an address set, `kore platform up` provisions
   one email contact point and a root policy. No address is written in the
   repository. The wiring that carries fired alerts to the contact point is
-  built behind `platform-portal` ([ADR 0128](../../docs/decisions/0128-forward-fired-service-alerts-from-the-metrics-store-to-grafana-s-alert-manager.md),
+  built behind `platform-portal` ([ADR 0128](../../docs/domains/signals-alerts/decisions/0128-forward-fired-service-alerts-from-the-metrics-store-to-grafana-s-alert-manager.md),
   #1117); what remains is the live delivery proof.
 - **Footprint breach (blocks Step 1, only if it happens).** Decided 2026-11-17
   (owner, [#1107](https://github.com/corekraft/kore/issues/1107)): a footprint
@@ -80,9 +80,9 @@ and is not part of Next.
   2. Retry once with agent panes paused, recording the pause and any limit
      change on the ticket.
   3. Only after that second breach, open the revisit of
-     [ADR 0111](../../docs/decisions/0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md),
-     [ADR 0113](../../docs/decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md) and
-     [ADR 0043](../../docs/decisions/0043-platform-configuration-through-argo-cd.md),
+     [ADR 0111](../../docs/domains/portal/decisions/0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md),
+     [ADR 0113](../../docs/domains/identity/decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md) and
+     [ADR 0043](../../docs/domains/portal/decisions/0043-platform-configuration-through-argo-cd.md),
      which stay `proposed` meanwhile. A cloud runner is a separate decision.
      This replaces the 2026-11-14 threshold, which was set from the plan 2
      baseline; the revisit list is the three Next ADRs above.
@@ -96,7 +96,7 @@ and is not part of Next.
      which refuses on the same drift (without it `local up` only warns).
      `--require-fresh-lock` stays the gate for either lock. A local proof may
      pass a main chart lock (decided in
-     [ADR 0138](../../docs/decisions/0138-publish-signed-configuration-charts-from-main-for-local-proofs.md)):
+     [ADR 0138](../../docs/domains/platform-releases/decisions/0138-publish-signed-configuration-charts-from-main-for-local-proofs.md)):
      it counts for activation only when the outcome's recorded chart digests
      equal the release chart lock's, and a flag still turns on only after a
      release.
@@ -123,17 +123,17 @@ changes no cluster resource.
 
 - [x] **Split ADR 0041 first.** Write a new ADR through write-adr for the Next
       part of
-      [ADR 0041](../../docs/decisions/0041-backstage-and-argo-cd-per-tenant.md),
+      [ADR 0041](../../docs/domains/portal/decisions/0041-backstage-and-argo-cd-per-tenant.md),
       and have ADR 0041 keep the rest, as #609 did for 0040 and 0051. Nothing in
       0041 belongs to Now. The Next part is
-      [ADR 0111](../../docs/decisions/0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md);
+      [ADR 0111](../../docs/domains/portal/decisions/0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md);
       0041 keeps the Then part.
 - [x] **Check the footprint** (estimate recorded, measured baseline recorded
       in [plan 2](2-implementation.md)). Weigh each component-adding ADR against the
       recorded Now baseline (#614): the platform Keycloak of
-      [ADR 0113](../../docs/decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md), the
+      [ADR 0113](../../docs/domains/identity/decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md), the
       platform Backstage of ADR 0111, and the platform Argo CD of
-      [ADR 0043](../../docs/decisions/0043-platform-configuration-through-argo-cd.md).
+      [ADR 0043](../../docs/domains/portal/decisions/0043-platform-configuration-through-argo-cd.md).
       Record the result in this plan. A breach is revisited while the ADR is
       still `proposed`.
 
@@ -141,9 +141,9 @@ changes no cluster resource.
       estimate, not a measurement: no breach is found and no pass is claimed.
       - **The additions are unsized.** No chart, values file or catalog entry
         exists yet for the platform Keycloak
-        ([ADR 0113](../../docs/decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md)), the
+        ([ADR 0113](../../docs/domains/identity/decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md)), the
         platform Backstage or Argo CD
-        ([ADR 0111](../../docs/decisions/0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md)),
+        ([ADR 0111](../../docs/domains/portal/decisions/0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md)),
         so their requests and limits are unknown. A Keycloak figure of 1 to
         1.25 GiB is an unverified assumption.
       - **The Now components' declared requests** total 470m CPU and 1184Mi:
@@ -164,8 +164,8 @@ changes no cluster resource.
 
 - [x] **Accept the Next ADRs** through write-adr: 0037, 0038, 0042 (the default
       zone), 0043, 0045, 0046, 0047, and the Next ADRs split out of 0040 and 0051
-      ([ADR 0113](../../docs/decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md),
-      [ADR 0114](../../docs/decisions/0114-give-the-platform-organization-default-dashboards-notify-only-alerts-and-default-retention.md)),
+      ([ADR 0113](../../docs/domains/identity/decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md),
+      [ADR 0114](../../docs/domains/signals-alerts/decisions/0114-give-the-platform-organization-default-dashboards-notify-only-alerts-and-default-retention.md)),
       and the new Next ADR from the first item (ADR 0111). Accept nothing
       outside Next. #609 marked the Next clauses in place; ADR 0113 and 0114
       split them out as ADR 0111 did for 0041, and 0040 and 0051 stay
@@ -188,13 +188,13 @@ dark launched. With the flag off the render adds nothing to a cluster.
 
 - [x] Define `Organization` and `Service` as Crossplane platform APIs for the
       platform organization only, following the PostgreSQL API's layout
-      ([ADR 0008](../../docs/decisions/0008-crossplane-postgresql-platform-api.md)).
+      ([ADR 0008](../../docs/domains/data-services/decisions/0008-crossplane-postgresql-platform-api.md)).
 - [x] Compose a namespace per service environment with tenant and organization
       labels
-      ([ADR 0037](../../docs/decisions/0037-tenant-isolation-by-namespace.md),
-      [ADR 0038](../../docs/decisions/0038-organization-hierarchy-depth-and-labels.md)).
+      ([ADR 0037](../../docs/domains/suborgs/decisions/0037-tenant-isolation-by-namespace.md),
+      [ADR 0038](../../docs/domains/suborgs/decisions/0038-organization-hierarchy-depth-and-labels.md)).
 - [x] Give each `Service` a default host in the organization's default zone
-      ([ADR 0042](../../docs/decisions/0042-organization-domains-by-delegation.md)).
+      ([ADR 0042](../../docs/domains/names-certificates/decisions/0042-organization-domains-by-delegation.md)).
 - [x] Validate both kinds in `kore validate` before any mutation, and report
       their status through `kore status`.
 
@@ -211,7 +211,7 @@ Safety pattern: `feature-flagged` (`autoscaling-defaults`, off in `local`).
 ### Work
 
 - [x] Install metrics-server as a catalog Helm release, pinned and mirrored
-      ([ADR 0047](../../docs/decisions/0047-autoscaling-metrics-server-then-keda.md)).
+      ([ADR 0047](../../docs/domains/golden-path/decisions/0047-autoscaling-metrics-server-then-keda.md)).
 - [x] Add a CPU HorizontalPodAutoscaler to the workload chart from chart values,
       with no replica count, at least two replicas, and a PodDisruptionBudget.
 - [x] Prove a BFF scales 1→N under load and back, with no request failing
@@ -233,11 +233,11 @@ existing reference app keeps working until a service moves to them.
 
 - [x] Build a static frontend template into a signed image served from a pinned
       static-server image
-      ([ADR 0045](../../docs/decisions/0045-static-frontends-as-signed-images.md)).
+      ([ADR 0045](../../docs/domains/golden-path/decisions/0045-static-frontends-as-signed-images.md)).
 - [x] Build a Kotlin BFF template with Jib on the GraalVM JDK, with the
       OpenTelemetry Java agent and a JDK AOT cache from a build-time training
       run
-      ([ADR 0046](../../docs/decisions/0046-bff-jvm-with-agent-and-aot-cache.md)).
+      ([ADR 0046](../../docs/domains/golden-path/decisions/0046-bff-jvm-with-agent-and-aot-cache.md)).
 - [x] Add the unit-level assertion on the template's cookie and response
       settings that the vision's token test names: every session cookie
       host-only, `HttpOnly`, `Secure` and `SameSite`.
@@ -261,7 +261,7 @@ owners.
 - [x] Install the platform organization's Argo CD in the core phase, and hand
       the configuration-phase releases except the image policy to it as Helm
       charts from the platform OCI registry
-      ([ADR 0043](../../docs/decisions/0043-platform-configuration-through-argo-cd.md)).
+      ([ADR 0043](../../docs/domains/portal/decisions/0043-platform-configuration-through-argo-cd.md)).
 - [x] Gate application admission on its health, failing closed and naming the
       cause.
 - [x] Deliver the golden-path BFF and static frontend from git by digest with
@@ -285,7 +285,7 @@ ready.
 ### Decisions
 
 - Application runtime images are distroless and builder stages can be anything
-  ([ADR 0116](../../docs/decisions/0116-application-runtime-images-are-distroless-builder-stages-can-be-anything.md),
+  ([ADR 0116](../../docs/domains/images/decisions/0116-application-runtime-images-are-distroless-builder-stages-can-be-anything.md),
   #696).
 - The Backstage image source lives in `images/backstage`, not `apps/`, because
   it is a platform component that `kore` installs, not an application (#695).
@@ -298,7 +298,7 @@ ready.
 
 - [x] Install the Keycloak operator and the platform organization's Keycloak,
       with one realm and groups mirroring the organization
-      ([ADR 0040](../../docs/decisions/0040-keycloak-human-identity.md)). Pin
+      ([ADR 0040](../../docs/domains/identity/decisions/0040-keycloak-human-identity.md)). Pin
       and evaluate the Crossplane Keycloak provider first.
 
       - 2026-11-22 owner approved on the recorded live proof of [#1111](https://github.com/corekraft/kore/issues/1111) run j on main `cdb6be38` (idea 0072, confirmed): provider-keycloak Installed and Healthy under Gatekeeper, Realm `platform` and Groups `platform` and `platform-operators` Synced and Ready, no OOMKilled pod.
@@ -316,7 +316,7 @@ ready.
       rollout.
 - [x] Provision each delivered service's default dashboard and notify-only
       alerts in Grafana
-      ([ADR 0051](../../docs/decisions/0051-telemetry-retention-and-alerting.md)),
+      ([ADR 0051](../../docs/domains/telemetry/decisions/0051-telemetry-retention-and-alerting.md)),
       with the platform alert destination. The destination is settled and
       supplied at run time (#709, Parked Owner Questions) and the wiring that
       carries fired alerts to it is built (ADR 0128, #1117); the live delivery

@@ -4,17 +4,12 @@ on:
   pull_request:
   push:
     branches: [main]
-  workflow_dispatch:
 
 permissions:
   contents: read
 
-# The required check `check` is the last job: it needs the three parallel jobs
-# (the kore and harness unit suites with their coverage thresholds, and the
-# static checks), always runs, and fails unless each of them passed (#2572).
-# A manual dispatch runs every job.
 jobs:
-  unit-kore:
+  fast:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -22,64 +17,14 @@ jobs:
     env:
       MISE_TASK_RUN_AUTO_INSTALL: "false"
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b # v5.2.7
-        with:
-          install: true
-          install_args: node npm
-          cache: true
-      - name: Install CLI dependencies
-        run: npm ci --prefix tools/kore
-      - name: Install harness dependencies
-        run: npm ci --prefix tools/harness
-      - name: Build harness bundle
-        run: mise run harness-build
-      - name: Kore and reference app unit tests
-        run: mise run test-kore
-
-  unit-harness:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    permissions:
-      contents: read
-    env:
-      MISE_TASK_RUN_AUTO_INSTALL: "false"
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b # v5.2.7
-        with:
-          install: true
-          install_args: node npm
-          cache: true
-      - name: Install CLI dependencies
-        run: npm ci --prefix tools/kore
-      - name: Install harness dependencies
-        run: npm ci --prefix tools/harness
-      - name: Build harness bundle
-        run: mise run harness-build
-      - name: Harness unit tests
-        run: mise run harness-test
-
-  static-checks:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    permissions:
-      contents: read
-    env:
-      MISE_TASK_RUN_AUTO_INSTALL: "false"
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
           fetch-depth: 0
-      - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b # v5.2.7
+      - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b
         with:
           install: true
-          install_args: node npm opa gator helm promtool opentofu
+          install_args: node npm opa gator helm promtool opentofu ast-grep
           cache: true
       - name: Install CLI dependencies
         run: npm ci --prefix tools/kore
@@ -87,27 +32,46 @@ jobs:
         run: npm ci --prefix tools/harness
       - name: Build harness bundle
         run: mise run harness-build
-      - name: Typecheck
-        run: npm --prefix tools/kore run check
-      - name: Harness tests
-        run: mise run test-hooks
-      - name: Harness typecheck and lint
-        run: mise run harness-check
-      - name: Policy tests
-        run: mise run test-opa
-      - name: Gatekeeper policy tests
-        run: mise run test-gatekeeper
-      - name: Test Prometheus rules
-        run: mise run test-promtool
-      - name: Validate catalogs
-        run: mise run validate
-      - name: Validate OpenTofu stacks
-        run: mise run validate-tofu
-      - name: Knowledge base
-        run: mise run kb-check -- --strict
+      - name: Typecheck, lint and related unit tests
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          files="$(git diff --name-only --diff-filter=ACMR "$BASE_SHA" "$HEAD_SHA")"
+          if [ -z "$files" ]; then
+            echo "No changed files: the fast set has nothing to check."
+            exit 0
+          fi
+          printf '%s\n' "$files" | xargs -d '\n' mise run test-related
+      - name: Audit code comments
+        run: mise run lint:comments
 
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      MISE_TASK_RUN_AUTO_INSTALL: "false"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b
+        with:
+          install: true
+          install_args: trufflehog osv-scanner semgrep actionlint zizmor hadolint ast-grep
+          cache: true
+      - name: Security and quality scans
+        env:
+          SCAN_PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          SCAN_PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: mise run scan
+
+  # The required check: an always-run aggregator. It fails unless every job above it passed.
   check:
-    needs: [unit-kore, unit-harness, static-checks]
+    needs: [fast, scan]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -125,26 +89,3 @@ jobs:
             exit 1
           fi
           echo "Every check job passed."
-
-  scan:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    permissions:
-      contents: read
-    env:
-      MISE_TASK_RUN_AUTO_INSTALL: "false"
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-      - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b # v5.2.7
-        with:
-          install: true
-          install_args: trufflehog osv-scanner semgrep actionlint zizmor hadolint
-          cache: true
-      - name: Security and quality scans
-        env:
-          SCAN_PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          SCAN_PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: mise run scan

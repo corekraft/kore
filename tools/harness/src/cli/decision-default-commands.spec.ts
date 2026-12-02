@@ -1,0 +1,145 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  decisionDefaultOn,
+  decisionTwoWayCheckOn,
+  defaultDecisions,
+} from "../decision/index.js";
+import { FlagError } from "../flag/index.js";
+import {
+  arrangeDefaults,
+  AUDIT_CHECK_OFF,
+  AUDIT_OFF,
+  command,
+  context,
+  DUE,
+  ENV,
+  PORT,
+  REPO,
+  ROOT,
+  RUNNER,
+} from "./decision-default-support.js";
+import { readDueDecisions } from "./decision-default-reads.js";
+
+// The command is the unit: the flags, the ledger, the reads, the ports and the default run are mocked, so each
+// test asserts what the command reads and hands the run, and what it prints or refuses. The run's own writes
+// are its own spec's (decision/default.spec.ts). Only FlagError, an error class, is real. The other specs of
+// decision default split out the dry run, the skipped list and the refusals (#2836).
+
+vi.mock("../decision/index.js", () => ({
+  decisionDefaultOn: vi.fn(),
+  decisionTwoWayCheckOn: vi.fn(),
+  defaultDecisions: vi.fn(),
+}));
+vi.mock("../flag/index.js", async (importOriginal) => ({
+  FlagError: (await importOriginal<typeof import("../flag/index.js")>())
+    .FlagError,
+}));
+vi.mock("./decision-default-help.js", () => ({ decisionDefaultHelp: {} }));
+vi.mock("./decision-default-ports.js", () => ({
+  dryRunnerOf: vi.fn(),
+  ledgerPortOf: vi.fn(),
+}));
+vi.mock("./decision-default-reads.js", () => ({
+  readDueDecisions: vi.fn(),
+  repoOf: vi.fn(),
+}));
+vi.mock("./ledger-commands.js", () => ({ openLedger: vi.fn() }));
+vi.mock("./poll-helpers.js", () => ({ ownerLogin: vi.fn() }));
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  arrangeDefaults();
+});
+
+describe("decision default acts only when decision-default-on-silence and decision-two-way-check are both on", () => {
+  it("audits, and says why, when decision-default-on-silence is off", async () => {
+    const { ctx, deps } = context();
+
+    expect(await command()?.run(ctx)).toBe(0);
+
+    expect(deps.stdout).toHaveBeenCalledWith(AUDIT_OFF);
+    expect(defaultDecisions).toHaveBeenCalledWith(
+      { runner: RUNNER, target: { repo: REPO, cwd: ROOT }, ledger: PORT },
+      {
+        defaultOn: false,
+        off: "decision-default-on-silence",
+        twoWayOn: true,
+        env: ENV,
+      },
+      DUE,
+    );
+  });
+
+  it("audits with the default acting off, and says why, when decision-default-on-silence is on but decision-two-way-check is off", async () => {
+    vi.mocked(decisionDefaultOn).mockResolvedValue(true);
+    vi.mocked(decisionTwoWayCheckOn).mockResolvedValue(false);
+    const { ctx, deps } = context();
+
+    await command()?.run(ctx);
+
+    expect(deps.stdout).toHaveBeenCalledWith(AUDIT_CHECK_OFF);
+    expect(defaultDecisions).toHaveBeenCalledWith(
+      expect.anything(),
+      {
+        defaultOn: false,
+        off: "decision-two-way-check",
+        twoWayOn: false,
+        env: ENV,
+      },
+      DUE,
+    );
+  });
+
+  it("acts, and prints no mode line, when both flags are on", async () => {
+    vi.mocked(decisionDefaultOn).mockResolvedValue(true);
+    vi.mocked(defaultDecisions).mockResolvedValue([
+      { issue: 7, action: "defaulted", reasons: ["the recommendation stands"] },
+    ]);
+    const { ctx, deps } = context();
+
+    expect(await command()?.run(ctx)).toBe(0);
+
+    expect(defaultDecisions).toHaveBeenCalledWith(
+      expect.anything(),
+      { defaultOn: true, twoWayOn: true, env: ENV },
+      DUE,
+    );
+    expect(deps.stdout).toHaveBeenCalledExactlyOnceWith(
+      "#7 defaulted: the recommendation stands\n",
+    );
+  });
+});
+
+describe("a malformed overlay refuses with exit 1 and runs nothing", () => {
+  it("refuses with the flag's message when decision-default-on-silence cannot be read", async () => {
+    vi.mocked(decisionDefaultOn).mockRejectedValue(
+      new FlagError("local overlay is malformed"),
+    );
+    const { ctx, deps } = context();
+
+    expect(await command()?.run(ctx)).toBe(1);
+
+    expect(deps.stderr).toHaveBeenCalledWith("local overlay is malformed\n");
+    expect(readDueDecisions).not.toHaveBeenCalled();
+    expect(defaultDecisions).not.toHaveBeenCalled();
+  });
+
+  it("refuses with the flag's message when decision-two-way-check cannot be read", async () => {
+    vi.mocked(decisionTwoWayCheckOn).mockRejectedValue(
+      new FlagError("local overlay is malformed"),
+    );
+    const { ctx, deps } = context();
+
+    expect(await command()?.run(ctx)).toBe(1);
+
+    expect(deps.stderr).toHaveBeenCalledWith("local overlay is malformed\n");
+    expect(defaultDecisions).not.toHaveBeenCalled();
+  });
+
+  it("rethrows an error that is not a flag error", async () => {
+    vi.mocked(decisionDefaultOn).mockRejectedValue(new Error("disk gone"));
+    const { ctx } = context();
+
+    await expect(command()?.run(ctx)).rejects.toThrow("disk gone");
+  });
+});

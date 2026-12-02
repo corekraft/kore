@@ -29,6 +29,7 @@ export const KNOWN_GUARD_RULES: readonly string[] = [
   "secret-path",
   "sops-plaintext",
   "unquoted-glob",
+  "unquoted-heredoc-tag",
 ];
 
 /** Blocks per guard rule, by rule name. */

@@ -39,7 +39,6 @@ const KEPT: Readonly<Record<string, string>> = {
     "the retro recognizer of the herdr orchestrator tag in transcripts",
   "hook/guard-role-writes.ts":
     "the guard that refuses raw input typed into a herdr pane (ADR 0123)",
-  "hook/guard-corpus-judgment.ts": "the guard corpus case for a raw herdr send",
 };
 
 const SOURCE = resolve(dirname(fileURLToPath(import.meta.url)), "../src");

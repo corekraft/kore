@@ -1,15 +1,16 @@
 ---
 status: accepted
+scope: platform
 summary: Refines ADR 0188: live proofs run on kore-vps away from the agents' load, rehearsed locally first (never live), two or three flags per bring-up, with proof slots and activation going first to the top-ranked cross-domain products.
 date: 2026-11-28
-last-verified: 2026-11-28
+last-verified: 2026-12-01
 ---
 
 # ADR 0194: Live proofs run on kore-vps, top cross-domain products first
 
 Source: [`infra/plans/18-product-lanes.md` § Live proofs on kore-vps](../../infra/plans/18-product-lanes.md#live-proofs-on-kore-vps)
 
-Refines: [ADR 0188](0188-local-proof-clears-a-flag-for-every-non-local-environment.md)
+Refines: [ADR 0188](../domains/evidence-activation/decisions/0188-local-proof-clears-a-flag-for-every-non-local-environment.md)
 
 ## Context
 
@@ -53,3 +54,16 @@ place where proof is gathered.
   the proofs, not before.
 - kore-agents keeps the agents, and its load no longer gates proofs.
 - One proof runs at a time on kore-vps, as today.
+
+## Refinement, 2026-12-01: one serial live runner on kore-agents until kore-vps accepts deploys
+
+Until kore can deploy onto kore-vps (#1404), live runs go to one live runner
+on kore-agents, the owner's choice of 2026-12-01 under
+[plan 19](../../infra/plans/19-capability-tiers.md). The tailnet blocks agents
+from kore-vps, so no agent can run a proof there today, and every tier 1 and
+tier 2 live run would otherwise have no place to run. The load that made this
+ADR move proofs off kore-agents came from many agent sessions running beside
+them; plan 19 runs one building agent and one runner, and the runner takes one
+live run at a time. The rest of this decision holds: a passing local rehearsal
+at the same head comes first, and each run records its own outcome. Once #1404
+lands, live runs move to kore-vps as decided above.

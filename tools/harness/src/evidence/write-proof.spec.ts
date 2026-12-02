@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { FakeRunner, type FakeResponse } from "../testing/index.js";
+import { FakeRunner, type FakeResponse } from "./write-support.js";
 import { JudgeError } from "../judge/index.js";
 import { mergeBaseOf, runAtMergeBase } from "./merge-base.js";
 import { writeEvidence, type EvidenceInput } from "./write.js";
@@ -183,7 +183,7 @@ describe("writeEvidence hands the named tests to the merge base with the head's 
       SITE,
       HEAD,
       MERGE_BASE,
-      ["npx vitest run cluster"],
+      { setup: ["npm test"], tests: ["npx vitest run cluster"] },
     );
   });
 });

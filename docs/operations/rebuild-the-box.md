@@ -2,7 +2,7 @@
 
 How to rebuild `kore-vps` and its agents VM from nothing, in order, and what
 each step needs. The design is [ADR 0156](../decisions/0156-the-box-is-rebuilt-from-git-ghcr-and-backups-under-a-recovery-hold.md);
-the backups it restores from are [ADR 0155](../decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md)
+the backups it restores from are [ADR 0155](../domains/data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md)
 and the operations page [backups](backups.md). The items you must hold before you
 start are in the [recovery kit](recovery-kit.md).
 
@@ -146,4 +146,4 @@ These are not restored, on purpose:
 - [Backups and recovery point objective](backups.md): the vps backup targets and the freshness record.
 - [Registry](registry.md): the registry as a cache, and its vps section.
 - [VPS host](../../infra/hosts/vps/README.md): the by-hand steps for the host and the agents VM.
-- ADR [0141](../decisions/0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md), [0143](../decisions/0143-the-controller-reaches-a-managed-registry-through-a-forward-over-the-tailnet.md), [0155](../decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md), [0156](../decisions/0156-the-box-is-rebuilt-from-git-ghcr-and-backups-under-a-recovery-hold.md), [0168](../decisions/0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md).
+- ADR [0141](../domains/host-node/decisions/0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md), [0143](../domains/images/decisions/0143-the-controller-reaches-a-managed-registry-through-a-forward-over-the-tailnet.md), [0155](../domains/data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md), [0156](../decisions/0156-the-box-is-rebuilt-from-git-ghcr-and-backups-under-a-recovery-hold.md), [0168](../domains/secrets/decisions/0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md).

@@ -829,7 +829,7 @@
             <div class="chips">
               <a
                 class="chip"
-                href="https://github.com/corekraft/kore/blob/main/docs/decisions/0009-encrypted-secrets-through-external-secrets.md"
+                href="https://github.com/corekraft/kore/blob/main/docs/domains/secrets/decisions/0009-encrypted-secrets-through-external-secrets.md"
                 >ADR 0009</a
               >
               <a
@@ -860,7 +860,7 @@
             <div class="chips">
               <a
                 class="chip"
-                href="https://github.com/corekraft/kore/blob/main/docs/decisions/0008-crossplane-postgresql-platform-api.md"
+                href="https://github.com/corekraft/kore/blob/main/docs/domains/data-services/decisions/0008-crossplane-postgresql-platform-api.md"
                 >ADR 0008</a
               >
               <a
@@ -903,12 +903,12 @@
             <div class="chips">
               <a
                 class="chip"
-                href="https://github.com/corekraft/kore/blob/main/docs/decisions/0010-opentelemetry-collector-ingestion.md"
+                href="https://github.com/corekraft/kore/blob/main/docs/domains/telemetry/decisions/0010-opentelemetry-collector-ingestion.md"
                 >ADR 0010</a
               >
               <a
                 class="chip"
-                href="https://github.com/corekraft/kore/blob/main/docs/decisions/0019-telemetry-pipeline-wiring.md"
+                href="https://github.com/corekraft/kore/blob/main/docs/domains/telemetry/decisions/0019-telemetry-pipeline-wiring.md"
                 >ADR 0019</a
               >
             </div>
@@ -923,17 +923,17 @@
             <div class="chips">
               <a
                 class="chip"
-                href="https://github.com/corekraft/kore/blob/main/docs/decisions/0005-release-automation-signed-image-trust.md"
+                href="https://github.com/corekraft/kore/blob/main/docs/domains/images/decisions/0005-release-automation-signed-image-trust.md"
                 >ADR 0005</a
               >
               <a
                 class="chip"
-                href="https://github.com/corekraft/kore/blob/main/docs/decisions/0007-workload-identity-and-layered-authorization.md"
+                href="https://github.com/corekraft/kore/blob/main/docs/domains/identity/decisions/0007-workload-identity-and-layered-authorization.md"
                 >ADR 0007</a
               >
               <a
                 class="chip"
-                href="https://github.com/corekraft/kore/blob/main/docs/decisions/0017-gatekeeper-policy-families-audit-first.md"
+                href="https://github.com/corekraft/kore/blob/main/docs/domains/policy/decisions/0017-gatekeeper-policy-families-audit-first.md"
                 >ADR 0017</a
               >
             </div>
@@ -1089,7 +1089,7 @@
                 >Tenants share one cluster and are isolated per service
                 environment namespace by mesh, network policy, quotas, and
                 admission (<a
-                  href="https://github.com/corekraft/kore/blob/main/docs/decisions/0037-tenant-isolation-by-namespace.md"
+                  href="https://github.com/corekraft/kore/blob/main/docs/domains/suborgs/decisions/0037-tenant-isolation-by-namespace.md"
                   >ADR 0037</a
                 >).</span
               >
@@ -1100,7 +1100,7 @@
                 >Within a tenant, a service is shared only when its owner grants
                 it, and a parent can block grants in its subtree. Only an
                 operator grants across tenants (<a
-                  href="https://github.com/corekraft/kore/blob/main/docs/decisions/0039-service-sharing-by-owner-grant.md"
+                  href="https://github.com/corekraft/kore/blob/main/docs/domains/suborgs/decisions/0039-service-sharing-by-owner-grant.md"
                   >ADR 0039</a
                 >).</span
               >
@@ -1126,7 +1126,7 @@
                 Each service environment namespace carries a tenant and an
                 organization label; the controller resolves ancestry from the
                 model, so reorganizing companies never moves workloads (<a
-                  href="https://github.com/corekraft/kore/blob/main/docs/decisions/0038-organization-hierarchy-depth-and-labels.md"
+                  href="https://github.com/corekraft/kore/blob/main/docs/domains/suborgs/decisions/0038-organization-hierarchy-depth-and-labels.md"
                   >ADR 0038</a
                 >).</span
               >
@@ -1164,11 +1164,11 @@
                 <td>
                   A namespace per environment with ambient enrollment and image
                   admission (<a
-                    href="https://github.com/corekraft/kore/blob/main/docs/decisions/0025-application-namespace-ambient-enrollment.md"
+                    href="https://github.com/corekraft/kore/blob/main/docs/domains/mesh-security/decisions/0025-application-namespace-ambient-enrollment.md"
                     >ADR 0025</a
                   >,
                   <a
-                    href="https://github.com/corekraft/kore/blob/main/docs/decisions/0032-application-namespace-image-admission.md"
+                    href="https://github.com/corekraft/kore/blob/main/docs/domains/images/decisions/0032-application-namespace-image-admission.md"
                     >ADR 0032</a
                   >); routes, certificates, and DNS records for its hosts
                 </td>
@@ -1189,7 +1189,7 @@
         </div>
         <p class="lede">
           Both APIs follow the pattern of the PostgreSQL API (<a
-            href="https://github.com/corekraft/kore/blob/main/docs/decisions/0008-crossplane-postgresql-platform-api.md"
+            href="https://github.com/corekraft/kore/blob/main/docs/domains/data-services/decisions/0008-crossplane-postgresql-platform-api.md"
             >ADR 0008</a
           >): a portable Crossplane API that controllers reconcile. Kore
           coordinates it and never reconciles it itself.
@@ -1205,7 +1205,7 @@
           <p class="lede">
             Organizations bring their own domains by delegating a zone to the
             platform's DNS, and services are subdomains inside those zones (<a
-              href="https://github.com/corekraft/kore/blob/main/docs/decisions/0042-organization-domains-by-delegation.md"
+              href="https://github.com/corekraft/kore/blob/main/docs/domains/names-certificates/decisions/0042-organization-domains-by-delegation.md"
               >ADR 0042</a
             >). With <code>apps.example.com</code> delegated and chosen as the
             service base, a service named <code>auth</code> is served at
@@ -1309,8 +1309,9 @@
                 >Before delegating anything, every organization gets
                 <code>&lt;organization&gt;.&lt;platform domain&gt;</code>. The
                 platform domain is a per-environment setting, still to be
-                chosen; locally it is <code>kore.internal</code>, the former alias <code>kore.local</code> was removed (ADR 0176). It goes on the
-                Public Suffix List before outside tenants arrive.</span
+                chosen; locally it is <code>kore.internal</code>, the former
+                alias <code>kore.local</code> was removed (ADR 0176). It goes on
+                the Public Suffix List before outside tenants arrive.</span
               >
             </li>
             <li>
@@ -1360,7 +1361,7 @@
               <strong>Certificates.</strong> cert-manager issues certificates
               for each zone, including DNS-01 wildcards, and locally from the
               local issuer (<a
-                href="https://github.com/corekraft/kore/blob/main/docs/decisions/0013-local-tls-before-gateway.md"
+                href="https://github.com/corekraft/kore/blob/main/docs/domains/names-certificates/decisions/0013-local-tls-before-gateway.md"
                 >ADR 0013</a
               >). A wildcard such as <code>*.apps.example.com</code> covers one
               label only.
@@ -1369,7 +1370,7 @@
               <strong>Ownership policy.</strong> A Gatekeeper constraint checks
               every hostname against the organization's zones, starting in audit
               mode (<a
-                href="https://github.com/corekraft/kore/blob/main/docs/decisions/0017-gatekeeper-policy-families-audit-first.md"
+                href="https://github.com/corekraft/kore/blob/main/docs/domains/policy/decisions/0017-gatekeeper-policy-families-audit-first.md"
                 >ADR 0017</a
               >).
             </li>
@@ -1437,7 +1438,7 @@
                 frontend release is a pinned static-server image with the build
                 inside, signed and deployed by digest. GitHub Pages or object
                 storage is a per-service escape hatch (<a
-                  href="https://github.com/corekraft/kore/blob/main/docs/decisions/0045-static-frontends-as-signed-images.md"
+                  href="https://github.com/corekraft/kore/blob/main/docs/domains/golden-path/decisions/0045-static-frontends-as-signed-images.md"
                   >ADR 0045</a
                 >).
               </li>
@@ -1479,7 +1480,7 @@
                 <code>kore</code>
                 runs the Jib task instead of a Docker build, refining
                 <a
-                  href="https://github.com/corekraft/kore/blob/main/docs/decisions/0015-local-signed-image-delivery.md"
+                  href="https://github.com/corekraft/kore/blob/main/docs/domains/images/decisions/0015-local-signed-image-delivery.md"
                   >ADR 0015</a
                 >. The OpenTelemetry Java agent is baked into the image and
                 pinned by version and checksum.
@@ -1494,7 +1495,7 @@
                 first, as a catalog Helm release; a CPU-based autoscaler with at
                 least two replicas and no replica count in the chart; KEDA
                 after, and no scale to zero (<a
-                  href="https://github.com/corekraft/kore/blob/main/docs/decisions/0047-autoscaling-metrics-server-then-keda.md"
+                  href="https://github.com/corekraft/kore/blob/main/docs/domains/golden-path/decisions/0047-autoscaling-metrics-server-then-keda.md"
                   >ADR 0047</a
                 >).
               </li>
@@ -1560,7 +1561,7 @@
           <p class="lede">
             Decided in
             <a
-              href="https://github.com/corekraft/kore/blob/main/docs/decisions/0046-bff-jvm-with-agent-and-aot-cache.md"
+              href="https://github.com/corekraft/kore/blob/main/docs/domains/golden-path/decisions/0046-bff-jvm-with-agent-and-aot-cache.md"
               >ADR 0046</a
             >.
           </p>
@@ -1577,7 +1578,7 @@
             receives a connection Secret and speaks the standard protocol; the
             environment picks the implementation, as the PostgreSQL API already
             does (<a
-              href="https://github.com/corekraft/kore/blob/main/docs/decisions/0008-crossplane-postgresql-platform-api.md"
+              href="https://github.com/corekraft/kore/blob/main/docs/domains/data-services/decisions/0008-crossplane-postgresql-platform-api.md"
               >ADR 0008</a
             >).
           </p>
@@ -1674,7 +1675,7 @@
                 partitioned with their own access control. A tenant root can get
                 its own Kafka cluster or object store when its administrators
                 request it and an operator approves (<a
-                  href="https://github.com/corekraft/kore/blob/main/docs/decisions/0048-data-service-tenancy-tiers.md"
+                  href="https://github.com/corekraft/kore/blob/main/docs/domains/data-services/decisions/0048-data-service-tenancy-tiers.md"
                   >ADR 0048</a
                 >).</span
               >
@@ -1684,7 +1685,7 @@
               ><span
                 >Data is retained by default, and each capability gets export
                 and restore, as PostgreSQL has (<a
-                  href="https://github.com/corekraft/kore/blob/main/docs/decisions/0029-local-export-and-restore.md"
+                  href="https://github.com/corekraft/kore/blob/main/docs/domains/data-protection/decisions/0029-local-export-and-restore.md"
                   >ADR 0029</a
                 >).</span
               >
@@ -1696,7 +1697,7 @@
                 images. The MongoDB server is SSPL and Redis is RSALv2, SSPL, or
                 AGPLv3, so upstream MongoDB or Redis would be an exception with
                 its own ADR (<a
-                  href="https://github.com/corekraft/kore/blob/main/docs/decisions/0049-data-store-implementations.md"
+                  href="https://github.com/corekraft/kore/blob/main/docs/domains/data-services/decisions/0049-data-store-implementations.md"
                   >ADR 0049</a
                 >).</span
               >
@@ -1716,11 +1717,11 @@
             Step 11 installs the pipeline: services send OTLP to the Collector,
             which exports to Prometheus, Loki, and Tempo, with Grafana in front
             (<a
-              href="https://github.com/corekraft/kore/blob/main/docs/decisions/0010-opentelemetry-collector-ingestion.md"
+              href="https://github.com/corekraft/kore/blob/main/docs/domains/telemetry/decisions/0010-opentelemetry-collector-ingestion.md"
               >ADR 0010</a
             >,
             <a
-              href="https://github.com/corekraft/kore/blob/main/docs/decisions/0019-telemetry-pipeline-wiring.md"
+              href="https://github.com/corekraft/kore/blob/main/docs/domains/telemetry/decisions/0019-telemetry-pipeline-wiring.md"
               >ADR 0019</a
             >). The vision makes it automatic for every service and scopes it to
             the organization.
@@ -1804,7 +1805,7 @@
                 Keycloak. Loki and Tempo separate tenants natively, Prometheus
                 is read through a label-enforcing proxy, and Mimir replaces it
                 when a tenant needs its own metric retention (<a
-                  href="https://github.com/corekraft/kore/blob/main/docs/decisions/0050-tenant-telemetry-isolation.md"
+                  href="https://github.com/corekraft/kore/blob/main/docs/domains/telemetry/decisions/0050-tenant-telemetry-isolation.md"
                   >ADR 0050</a
                 >).</span
               >
@@ -1818,7 +1819,7 @@
                 into the tenant's Grafana, with contact points from the
                 Organization resource. Alertmanager serves platform alerts only
                 (<a
-                  href="https://github.com/corekraft/kore/blob/main/docs/decisions/0051-telemetry-retention-and-alerting.md"
+                  href="https://github.com/corekraft/kore/blob/main/docs/domains/telemetry/decisions/0051-telemetry-retention-and-alerting.md"
                   >ADR 0051</a
                 >).</span
               >
@@ -1849,7 +1850,7 @@
             Beside the hot tier, the Collector sends everything through a Kafka
             topic per tenant to Quickwit, which indexes every message and
             attribute in the object store (<a
-              href="https://github.com/corekraft/kore/blob/main/docs/decisions/0053-forensic-telemetry-archive.md"
+              href="https://github.com/corekraft/kore/blob/main/docs/domains/telemetry/decisions/0053-forensic-telemetry-archive.md"
               >ADR 0053</a
             >). Quickwit is licensed under Apache 2.0.
           </p>
@@ -1946,11 +1947,11 @@
             Every tenant root gets its own Backstage and its own Argo CD,
             composed by the <code>Organization</code> API, and the platform
             organization gets a pair for operators (<a
-              href="https://github.com/corekraft/kore/blob/main/docs/decisions/0041-backstage-and-argo-cd-per-tenant.md"
+              href="https://github.com/corekraft/kore/blob/main/docs/domains/portal/decisions/0041-backstage-and-argo-cd-per-tenant.md"
               >ADR 0041</a
             >). Each tenant root also gets its own Keycloak, whose groups mirror
             the organization tree (<a
-              href="https://github.com/corekraft/kore/blob/main/docs/decisions/0040-keycloak-human-identity.md"
+              href="https://github.com/corekraft/kore/blob/main/docs/domains/identity/decisions/0040-keycloak-human-identity.md"
               >ADR 0040</a
             >). The platform organization's Keycloak arrives in Next, so the
             portal has a sign-in from the start; per-tenant Keycloaks arrive
@@ -2022,7 +2023,7 @@
                 <strong>Still deploys only what was verified.</strong> Argo CD
                 syncs digest references, and image admission still rejects
                 anything not signed by release automation (<a
-                  href="https://github.com/corekraft/kore/blob/main/docs/decisions/0005-release-automation-signed-image-trust.md"
+                  href="https://github.com/corekraft/kore/blob/main/docs/domains/images/decisions/0005-release-automation-signed-image-trust.md"
                   >ADR 0005</a
                 >).
               </li>
@@ -2040,7 +2041,7 @@
                 configuration-phase release except the image policy, as Helm
                 charts served from the platform registry over OCI, and its
                 health gates admission (<a
-                  href="https://github.com/corekraft/kore/blob/main/docs/decisions/0043-platform-configuration-through-argo-cd.md"
+                  href="https://github.com/corekraft/kore/blob/main/docs/domains/portal/decisions/0043-platform-configuration-through-argo-cd.md"
                   >ADR 0043</a
                 >).
               </li>
@@ -2403,15 +2404,15 @@
                   >plan 2</a
                 >). If a horizon exceeds it, the platform organization's
                 component ADRs (<a
-                  href="https://github.com/corekraft/kore/blob/main/docs/decisions/0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md"
+                  href="https://github.com/corekraft/kore/blob/main/docs/domains/portal/decisions/0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md"
                   >0111</a
                 >,
                 <a
-                  href="https://github.com/corekraft/kore/blob/main/docs/decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md"
+                  href="https://github.com/corekraft/kore/blob/main/docs/domains/identity/decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md"
                   >0113</a
                 >,
                 <a
-                  href="https://github.com/corekraft/kore/blob/main/docs/decisions/0043-platform-configuration-through-argo-cd.md"
+                  href="https://github.com/corekraft/kore/blob/main/docs/domains/portal/decisions/0043-platform-configuration-through-argo-cd.md"
                   >0043</a
                 >) are revisited.
               </li>
@@ -2479,7 +2480,7 @@
                 Capsule, and vCluster as a later dedicated tier.</span
               ><a
                 class="pill plan"
-                href="https://github.com/corekraft/kore/blob/main/docs/decisions/0037-tenant-isolation-by-namespace.md"
+                href="https://github.com/corekraft/kore/blob/main/docs/domains/suborgs/decisions/0037-tenant-isolation-by-namespace.md"
                 >Decided · ADR 0037</a
               >
             </div>
@@ -2492,7 +2493,7 @@
                 organization labels on namespaces.</span
               ><a
                 class="pill plan"
-                href="https://github.com/corekraft/kore/blob/main/docs/decisions/0038-organization-hierarchy-depth-and-labels.md"
+                href="https://github.com/corekraft/kore/blob/main/docs/domains/suborgs/decisions/0038-organization-hierarchy-depth-and-labels.md"
                 >Decided · ADR 0038</a
               >
             </div>
@@ -2505,7 +2506,7 @@
                 operators grant across tenants.</span
               ><a
                 class="pill plan"
-                href="https://github.com/corekraft/kore/blob/main/docs/decisions/0039-service-sharing-by-owner-grant.md"
+                href="https://github.com/corekraft/kore/blob/main/docs/domains/suborgs/decisions/0039-service-sharing-by-owner-grant.md"
                 >Decided · ADR 0039</a
               >
             </div>
@@ -2518,7 +2519,7 @@
                 owns the configuration phase except the image policy.</span
               ><a
                 class="pill plan"
-                href="https://github.com/corekraft/kore/blob/main/docs/decisions/0043-platform-configuration-through-argo-cd.md"
+                href="https://github.com/corekraft/kore/blob/main/docs/domains/portal/decisions/0043-platform-configuration-through-argo-cd.md"
                 >Decided · ADR 0043</a
               >
             </div>
@@ -2531,7 +2532,7 @@
                 sub-organization, owned by the Organization API.</span
               ><a
                 class="pill plan"
-                href="https://github.com/corekraft/kore/blob/main/docs/decisions/0040-keycloak-human-identity.md"
+                href="https://github.com/corekraft/kore/blob/main/docs/domains/identity/decisions/0040-keycloak-human-identity.md"
                 >Chosen, proposed · ADR 0040</a
               >
             </div>
@@ -2544,7 +2545,7 @@
                 scoped inside by organization.</span
               ><a
                 class="pill plan"
-                href="https://github.com/corekraft/kore/blob/main/docs/decisions/0041-backstage-and-argo-cd-per-tenant.md"
+                href="https://github.com/corekraft/kore/blob/main/docs/domains/portal/decisions/0041-backstage-and-argo-cd-per-tenant.md"
                 >Chosen, proposed · ADR 0041</a
               >
             </div>
@@ -2557,7 +2558,7 @@
                 storage as a per-service escape hatch.</span
               ><a
                 class="pill plan"
-                href="https://github.com/corekraft/kore/blob/main/docs/decisions/0045-static-frontends-as-signed-images.md"
+                href="https://github.com/corekraft/kore/blob/main/docs/domains/golden-path/decisions/0045-static-frontends-as-signed-images.md"
                 >Decided · ADR 0045</a
               >
             </div>
@@ -2570,7 +2571,7 @@
                 AOT cache; native image only by exception.</span
               ><a
                 class="pill plan"
-                href="https://github.com/corekraft/kore/blob/main/docs/decisions/0046-bff-jvm-with-agent-and-aot-cache.md"
+                href="https://github.com/corekraft/kore/blob/main/docs/domains/golden-path/decisions/0046-bff-jvm-with-agent-and-aot-cache.md"
                 >Decided · ADR 0046</a
               >
             </div>
@@ -2583,7 +2584,7 @@
                 autoscaling defaults in chart values; KEDA after.</span
               ><a
                 class="pill plan"
-                href="https://github.com/corekraft/kore/blob/main/docs/decisions/0047-autoscaling-metrics-server-then-keda.md"
+                href="https://github.com/corekraft/kore/blob/main/docs/domains/golden-path/decisions/0047-autoscaling-metrics-server-then-keda.md"
                 >Decided · ADR 0047</a
               >
             </div>
@@ -2597,7 +2598,7 @@
                 billing.</span
               ><a
                 class="pill plan"
-                href="https://github.com/corekraft/kore/blob/main/docs/decisions/0052-usage-metering-with-opencost.md"
+                href="https://github.com/corekraft/kore/blob/main/docs/domains/telemetry/decisions/0052-usage-metering-with-opencost.md"
                 >Chosen, proposed · ADR 0052</a
               >
             </div>
@@ -2611,7 +2612,7 @@
                 records.</span
               ><a
                 class="pill plan"
-                href="https://github.com/corekraft/kore/blob/main/docs/decisions/0042-organization-domains-by-delegation.md"
+                href="https://github.com/corekraft/kore/blob/main/docs/domains/names-certificates/decisions/0042-organization-domains-by-delegation.md"
                 >Decided · ADR 0042</a
               >
             </div>
@@ -2624,7 +2625,7 @@
                 per-environment platform domain, still to be chosen.</span
               ><a
                 class="pill plan"
-                href="https://github.com/corekraft/kore/blob/main/docs/decisions/0042-organization-domains-by-delegation.md"
+                href="https://github.com/corekraft/kore/blob/main/docs/domains/names-certificates/decisions/0042-organization-domains-by-delegation.md"
                 >Decided · ADR 0042</a
               >
             </div>
@@ -2638,7 +2639,7 @@
                 stores per tenant root on approval.</span
               ><a
                 class="pill plan"
-                href="https://github.com/corekraft/kore/blob/main/docs/decisions/0048-data-service-tenancy-tiers.md"
+                href="https://github.com/corekraft/kore/blob/main/docs/domains/data-services/decisions/0048-data-service-tenancy-tiers.md"
                 >Chosen, proposed · ADR 0048</a
               >
             </div>
@@ -2651,7 +2652,7 @@
                 no Bitnami images.</span
               ><a
                 class="pill plan"
-                href="https://github.com/corekraft/kore/blob/main/docs/decisions/0049-data-store-implementations.md"
+                href="https://github.com/corekraft/kore/blob/main/docs/domains/data-services/decisions/0049-data-store-implementations.md"
                 >Chosen, proposed · ADR 0049</a
               >
             </div>
@@ -2665,7 +2666,7 @@
                 later.</span
               ><a
                 class="pill plan"
-                href="https://github.com/corekraft/kore/blob/main/docs/decisions/0050-tenant-telemetry-isolation.md"
+                href="https://github.com/corekraft/kore/blob/main/docs/domains/telemetry/decisions/0050-tenant-telemetry-isolation.md"
                 >Chosen, proposed · ADR 0050</a
               >
             </div>
@@ -2679,7 +2680,7 @@
                 for platform alerts only.</span
               ><a
                 class="pill plan"
-                href="https://github.com/corekraft/kore/blob/main/docs/decisions/0051-telemetry-retention-and-alerting.md"
+                href="https://github.com/corekraft/kore/blob/main/docs/domains/telemetry/decisions/0051-telemetry-retention-and-alerting.md"
                 >Chosen, proposed · ADR 0051</a
               >
             </div>
@@ -2693,7 +2694,7 @@
                 batch digests, per-tenant indexes, and audited access.</span
               ><a
                 class="pill plan"
-                href="https://github.com/corekraft/kore/blob/main/docs/decisions/0053-forensic-telemetry-archive.md"
+                href="https://github.com/corekraft/kore/blob/main/docs/domains/telemetry/decisions/0053-forensic-telemetry-archive.md"
                 >Chosen, proposed · ADR 0053</a
               >
             </div>

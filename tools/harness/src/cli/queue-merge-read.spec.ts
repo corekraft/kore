@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReadyItem } from "../queue/index.js";
+import { gatherChecks, readPr } from "../judge/index.js";
 import { contextWith } from "./command-support.js";
+import { reviewersOf } from "./judge-shared.js";
 import { bdPriorities } from "./queue-bd.js";
 import { gh, listRows } from "./queue-gh.js";
 import {
@@ -23,6 +25,13 @@ vi.mock("./queue-lanes-ready.js", () => ({
   rankingOf: vi.fn(),
 }));
 vi.mock("../queue/index.js", () => ({ itemsOf: vi.fn() }));
+// The judge's precheck reads are another unit's (ADR 0098): the judge's own read and gather are faked here.
+vi.mock("../judge/index.js", () => ({
+  FULL_WORKFLOW: "full.yml",
+  readPr: vi.fn(),
+  gatherChecks: vi.fn(),
+}));
+vi.mock("./judge-shared.js", () => ({ reviewersOf: vi.fn() }));
 
 const HEAD = "a".repeat(40);
 const OLD = "b".repeat(40);
@@ -59,6 +68,11 @@ beforeEach(() => {
   vi.mocked(rankingOf).mockResolvedValue(null);
   vi.mocked(bdPriorities).mockResolvedValue(new Map());
   vi.mocked(itemsOf).mockReturnValue(ITEMS);
+  // The judge's reads for an unapproved pull request: every check passing but coverage, and no run.
+  vi.mocked(readPr).mockResolvedValue(viewWith());
+  vi.mocked(reviewersOf).mockResolvedValue(["junners"]);
+  vi.mocked(gatherChecks).mockResolvedValue(checksWith());
+  vi.mocked(gh).mockResolvedValue(statusAt("success"));
 });
 
 describe("readMergeQueue", () => {
@@ -86,6 +100,8 @@ describe("readMergeQueue", () => {
         behindMain: false,
         evidenceHead: HEAD,
         issue: 2230,
+        readyExceptCoverage: false,
+        fullRunInFlight: false,
       },
     ]);
   });
@@ -94,11 +110,11 @@ describe("readMergeQueue", () => {
     vi.mocked(listRows).mockResolvedValue([
       row({ reviews: [{ state: "APPROVED", commit: { oid: OLD } }] }),
     ]);
+    vi.mocked(gh).mockResolvedValue(statusAt("success"));
     const [pr] = (
       await readMergeQueue(repoRead.context, repoRead.root, repoRead.repo)
     ).prs;
     expect(pr?.approved).toBe(false);
-    expect(gh).not.toHaveBeenCalled();
   });
 
   it("marks a pull request behind main, and reads no evidence for it", async () => {
@@ -150,5 +166,100 @@ describe("readMergeQueue: evidence and priorities", () => {
     expect(input.prs[0]?.issue).toBeUndefined();
     expect(input.ranked).toBe(true);
     expect(input.priorities).toBe(ITEMS);
+  });
+});
+
+/** The judge's gathered checks, typed as the judge returns them. */
+type Checks = Awaited<ReturnType<typeof gatherChecks>>;
+type CheckResult = Checks["ci"]["result"];
+/** The judge's read of a pull request, typed as the judge returns it. */
+type PrView = Awaited<ReturnType<typeof readPr>>;
+
+/** The judge's read of an open pull request at its head: no comments, checks or rollup to read. */
+const viewWith = (): PrView => ({
+  baseSha: OLD,
+  body: "",
+  comments: [],
+  headCommittedAt: undefined,
+  headSha: HEAD,
+  rollup: [],
+});
+
+/** The judge's checks for a head: all passing and coverage missing, unless a test overrides one. */
+const checksWith = (
+  overrides: { ci?: CheckResult; coverage?: CheckResult } = {},
+): Checks => ({
+  ci: { result: overrides.ci ?? "pass" },
+  scan: { result: "pass" },
+  coverage: { result: overrides.coverage ?? "missing" },
+  principlesReview: { result: "pass" },
+});
+
+/** Routes listRows by its gh subcommand: the open pull requests, then the full runs of the repo. */
+const rowsBy = (runs: Record<string, unknown>[] = []) =>
+  vi
+    .mocked(listRows)
+    .mockImplementation((_c, _r, _root, args) =>
+      Promise.resolve(args[0] === "run" ? runs : [unapproved]),
+    );
+
+const unapproved = row({ reviews: [] });
+
+describe("readMergeQueue: the full dispatch facts of an unapproved pull request", () => {
+  async function factsOf() {
+    const [pr] = (
+      await readMergeQueue(repoRead.context, repoRead.root, repoRead.repo)
+    ).prs;
+    return pr;
+  }
+
+  it("is ready except coverage when CI, scan, evidence and review pass and no full run exists", async () => {
+    rowsBy();
+    expect(await factsOf()).toMatchObject({
+      approved: false,
+      readyExceptCoverage: true,
+      fullRunInFlight: false,
+    });
+  });
+
+  it("is not ready except coverage when CI fails, even with the rest passing", async () => {
+    rowsBy();
+    vi.mocked(gatherChecks).mockResolvedValue(checksWith({ ci: "fail" }));
+    expect(await factsOf()).toMatchObject({ readyExceptCoverage: false });
+  });
+
+  it("is not ready except coverage when the full suites already pass on the head", async () => {
+    rowsBy();
+    vi.mocked(gatherChecks).mockResolvedValue(checksWith({ coverage: "pass" }));
+    expect(await factsOf()).toMatchObject({ readyExceptCoverage: false });
+  });
+
+  it("is not ready except coverage without a kore/evidence success on the head", async () => {
+    rowsBy();
+    vi.mocked(gh).mockResolvedValue(statusAt("failure"));
+    expect(await factsOf()).toMatchObject({ readyExceptCoverage: false });
+  });
+
+  it("sees a full run in flight for its head, so no second dispatch is planned", async () => {
+    rowsBy([{ databaseId: 9, headSha: HEAD, status: "in_progress" }]);
+    expect(await factsOf()).toMatchObject({
+      readyExceptCoverage: true,
+      fullRunInFlight: true,
+    });
+  });
+
+  it("does not count a settled run for its head as in flight", async () => {
+    rowsBy([{ databaseId: 9, headSha: HEAD, status: "completed" }]);
+    expect(await factsOf()).toMatchObject({ fullRunInFlight: false });
+  });
+
+  it("reads no judge checks for an approved pull request", async () => {
+    vi.mocked(listRows).mockResolvedValue([row()]);
+    expect(await factsOf()).toMatchObject({
+      approved: true,
+      readyExceptCoverage: false,
+      fullRunInFlight: false,
+    });
+    expect(gatherChecks).not.toHaveBeenCalled();
   });
 });

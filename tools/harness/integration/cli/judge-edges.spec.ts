@@ -12,9 +12,22 @@ const job = (name: string) => ({
   detailsUrl: URL,
 });
 
-function pr(overrides: Record<string, unknown>, runView?: FakeResponse) {
+const HEAD = "abc1234def5678abc1234def5678abc1234def56";
+
+/** gh run list: one dispatched run for the head by default. */
+const runList = (stdout: string): FakeResponse => ({
+  match: (c, a) => c === "gh" && a[0] === "run" && a[1] === "list",
+  result: { stdout },
+});
+
+function pr(
+  overrides: Record<string, unknown>,
+  runView?: FakeResponse,
+  list?: FakeResponse,
+) {
   const view = {
     body: "Safety pattern: expand-contract",
+    headRefOid: HEAD,
     statusCheckRollup: [job("check"), job("scan")],
     commits: [{ committedDate: "2026-01-01T00:00:00Z" }],
     comments: [],
@@ -40,6 +53,13 @@ function pr(overrides: Record<string, unknown>, runView?: FakeResponse) {
         match: (c, a) => c === "gh" && a[1] === "diff",
         result: { stdout: "" },
       },
+      ...(list === undefined
+        ? [
+            runList(
+              JSON.stringify([{ databaseId: 9, headSha: HEAD, url: URL }]),
+            ),
+          ]
+        : [list]),
       ...(runView === undefined ? [] : [runView]),
     ],
   });
@@ -48,7 +68,7 @@ function pr(overrides: Record<string, unknown>, runView?: FakeResponse) {
 }
 
 const view = (result: FakeResponse["result"]): FakeResponse => ({
-  match: (c, a) => c === "gh" && a[0] === "run",
+  match: (c, a) => c === "gh" && a[0] === "run" && a[1] === "view",
   result,
 });
 
@@ -67,25 +87,27 @@ describe("judge precheck edge cases", () => {
     expect(JSON.parse(h.out()).checks.coverage.detail).toContain("unreadable");
   });
 
-  it("reports coverage pending while a step has no conclusion", async () => {
-    const steps = ["Unit tests", "Harness tests"].map((name) => ({
-      name,
-      conclusion: "",
-    }));
+  it("reports coverage pending while the full job has no conclusion", async () => {
     const h = pr(
       {},
-      view({ stdout: JSON.stringify({ jobs: [{ name: "check", steps }] }) }),
+      view({
+        stdout: JSON.stringify({
+          status: "in_progress",
+          jobs: [{ name: "full", conclusion: "" }],
+        }),
+      }),
     );
     await run(["judge", "precheck", "7", "--json"], h.deps);
     expect(JSON.parse(h.out()).checks.coverage.result).toBe("pending");
   });
 
-  it("reports coverage missing when the check has no run to read", async () => {
-    const h = pr({
-      statusCheckRollup: [{ ...job("check"), detailsUrl: "" }, job("scan")],
-    });
+  it("reports coverage missing when no full run was dispatched for the head", async () => {
+    const h = pr({}, undefined, runList("[]"));
     await run(["judge", "precheck", "7", "--json"], h.deps);
-    expect(JSON.parse(h.out()).checks.coverage.result).toBe("missing");
+    expect(JSON.parse(h.out()).checks.coverage).toMatchObject({
+      result: "missing",
+      detail: expect.stringContaining("harness queue merge"),
+    });
   });
 
   it("does not trust any review when the PR lists no commit to compare against", async () => {

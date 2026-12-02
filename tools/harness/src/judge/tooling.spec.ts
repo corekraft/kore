@@ -14,6 +14,7 @@ describe("isTooling: paths", () => {
     "tools/kore/lint-staged.config.js",
     "tools/kore/.oxlintrc.json",
     ".github/workflows/check.yml",
+    ".github/workflows/full.yml",
     ".github/workflows/nightly.yml",
     ".github/workflows/integration.yml",
     ".github/workflows/release.yaml",
@@ -73,6 +74,26 @@ describe("isTooling: paths", () => {
   });
 });
 
+describe("isTooling: the codex skill links", () => {
+  it.each([".codex/skills/plan-feature", ".codex/skills/add-command"])(
+    "%s is tooling: a skill link is a symlink to skills/, which is tooling",
+    (path) => {
+      expect(isTooling(file(path))).toBe(true);
+    },
+  );
+
+  it.each([
+    ".codex/config.toml",
+    ".codex/agents/x.toml",
+    ".codex/skills-old/x/SKILL.md",
+    ".codex/skillsx",
+    ".Codex/skills/x",
+    "x/.codex/skills/a",
+  ])("%s is product: only the skills directory is tooling", (path) => {
+    expect(isTooling(file(path))).toBe(false);
+  });
+});
+
 describe("isTooling: the PR declaration workflow", () => {
   it("is tooling for the exact workflow file", () => {
     expect(isTooling(file(".github/workflows/pr-declaration.yml"))).toBe(true);
@@ -100,6 +121,22 @@ describe("isTooling: the live workflow", () => {
     ".github/workflows/nested/live.yml",
     ".github/workflows/live-deploy.yml",
     "docs/.github/workflows/live.yml",
+  ])("%s is product", (path) => {
+    expect(isTooling(file(path))).toBe(false);
+  });
+});
+
+describe("isTooling: the full workflow", () => {
+  it("is tooling for the exact workflow file", () => {
+    expect(isTooling(file(".github/workflows/full.yml"))).toBe(true);
+  });
+
+  it.each([
+    ".github/workflows/full.yaml",
+    ".github/workflows/full-deploy.yml",
+    ".github/workflows/full.yml.bak",
+    ".github/workflows/nested/full.yml",
+    "docs/.github/workflows/full.yml",
   ])("%s is product", (path) => {
     expect(isTooling(file(path))).toBe(false);
   });

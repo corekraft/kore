@@ -44,7 +44,7 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   gateway's listener port is let in (the database listener's port, behind
   `database-routes`, is undecided; see Open questions). Decided by
   [ADR 0006](../../decisions/0006-istio-ambient-gateway-api.md) and kept by
-  [ADR 0081](../../decisions/0081-agentgateway-replaces-istio-ingress.md#decision),
+  [ADR 0081](../name-serving/decisions/0081-agentgateway-replaces-istio-ingress.md#decision),
   which replaced Istio as the ingress but kept ztunnel "for workload identity,
   mTLS, tenant isolation, and the peer identity OPA receives".
 - **Application namespaces enrolled in the mesh**
@@ -53,7 +53,7 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   and the `KoreMeshEnrollment` rule audits every Namespace for the label.
   Database pods opt out with `istio.io/dataplane-mode: none`, because their
   operator is not meshed. Decided by
-  [ADR 0025](../../decisions/0025-application-namespace-ambient-enrollment.md).
+  [ADR 0025](decisions/0025-application-namespace-ambient-enrollment.md).
 - **The gateway data plane enrolled in the mesh**
   (capability `gateway-mesh-enrollment`). Only the agentgateway data-plane pod
   joins the mesh, not `kore-system`, so the gateway reaches STRICT workloads
@@ -61,21 +61,17 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   `spiffe://cluster.local/ns/kore-system/sa/kore-gateway`. A second
   PeerAuthentication keeps the pod STRICT except on its listener port, which is
   PERMISSIVE for the load balancer's plaintext connection. Decided by
-  [ADR 0081](../../decisions/0081-agentgateway-replaces-istio-ingress.md)'s
+  [ADR 0081](../name-serving/decisions/0081-agentgateway-replaces-istio-ingress.md)'s
   addendum of 2026-11-15, behind the `agentgateway-mesh-enrollment` flag.
-
-## Built, not yet offered
-
-- **The data-plane scrape bypass and its trade-off (#2509).** With the
-  `agentgateway-data-plane-scrape-bypass` flag on, the agentgateway data-plane
-  pods carry `ambient.istio.io/bypass-inbound-capture: "true"`, so Prometheus's
-  plaintext scrape reaches them. ztunnel then no longer captures those pods'
-  inbound traffic, so `kore-system`'s STRICT default and its default-deny policy
-  no longer gate them (#2118, PR #2127). It is built and proven in local
-  (idea 0096), but no ADR or closed decision item decides it yet, so this
-  domain does not offer it: it is not yet a capability (ADR 0193, Refinements
-  of 2026-11-29), and nothing should be built on it until #2509 decides it,
-  which may change or reject it.
+- **The data-plane scrape bypass** (capability `gateway-scrape-bypass`). With
+  the `agentgateway-data-plane-scrape-bypass` flag on, the agentgateway
+  data-plane pods carry `ambient.istio.io/bypass-inbound-capture: "true"`, so
+  Prometheus's plaintext scrape reaches them. ztunnel then no longer captures
+  those pods' inbound traffic, so `kore-system`'s STRICT default and its
+  default-deny policy no longer gate them (#2118, PR #2127). Decided by
+  [ADR 0081](../name-serving/decisions/0081-agentgateway-replaces-istio-ingress.md#decision)'s
+  refinement of 2026-12-02 (#2509), which sets the flag off in every committed
+  overlay.
 
 ## What it does not offer
 
@@ -83,12 +79,12 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   security does not offer it today: `kore-system`, `kore-registry`,
   `observability` and `opa-system` stay exempt from `KoreMeshEnrollment`
   until each is enrolled deliberately with live evidence
-  ([ADR 0025](../../decisions/0025-application-namespace-ambient-enrollment.md#decision)).
+  ([ADR 0025](decisions/0025-application-namespace-ambient-enrollment.md#decision)).
   Each would come as a filed capability request.
 - **Waypoint proxies, or layer-7 policy inside the mesh.** Mesh and network
   security does not offer it today; it would come as a filed capability
   request. Request-level authorization is Identity and access's OPA
-  authorizer ([ADR 0007](../../decisions/0007-workload-identity-and-layered-authorization.md)).
+  authorizer ([ADR 0007](../identity/decisions/0007-workload-identity-and-layered-authorization.md)).
 - **Enforcing an app's declared egress.** Mesh and network security does not
   offer it today. #1583, Suborg tenancy's item, first writes the ADR that picks
   the mechanism. If that ADR picks the mesh, the enforcement comes as a filed
@@ -96,7 +92,7 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
 - **A second mesh, or replacing ztunnel.** Mesh and network security does not
   offer it today. Replacing the mesh is a separate idea, raised only with
   evidence
-  ([ADR 0081](../../decisions/0081-agentgateway-replaces-istio-ingress.md#decision)).
+  ([ADR 0081](../name-serving/decisions/0081-agentgateway-replaces-istio-ingress.md#decision)).
 
 ## Next to other domains
 
@@ -106,9 +102,9 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   0014, 0066). Identity owns those policies and the authorizer; this domain
   owns the mTLS and the identity on the wire.
 - **Suborg tenancy** isolates tenants per namespace by mesh, NetworkPolicy,
-  quotas and admission ([ADR 0037](../../decisions/0037-tenant-isolation-by-namespace.md)).
+  quotas and admission ([ADR 0037](../suborgs/decisions/0037-tenant-isolation-by-namespace.md)).
   It owns the Organization composition that creates and labels each suborg's
-  namespace (ADR 0165, proposed), its NetworkPolicy (`suborg-network-policy`)
+  namespace (ADR 0165, accepted), its NetworkPolicy (`suborg-network-policy`)
   and declared egress (#1583). This domain owns what the ambient label means
   and the rule that audits it. #1238, which proves on a live cluster whether
   NetworkPolicy is enforced for enrolled and unenrolled pairs, sits here as the
@@ -136,12 +132,12 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
 - **One owner for the enrollment label.** Each application namespace is created
   and labelled by one owner, idempotently, and no Helm release passes
   `--create-namespace`
-  ([ADR 0025](../../decisions/0025-application-namespace-ambient-enrollment.md#decision);
+  ([ADR 0025](decisions/0025-application-namespace-ambient-enrollment.md#decision);
   [AGENTS.md](../../../AGENTS.md#platform), One owner per resource).
 - **STRICT by default.** Workload-to-workload traffic stays STRICT mutual TLS,
   and the enrolled gateway pod stays STRICT except on its listener port, which
   is PERMISSIVE
-  ([ADR 0081](../../decisions/0081-agentgateway-replaces-istio-ingress.md)
+  ([ADR 0081](../name-serving/decisions/0081-agentgateway-replaces-istio-ingress.md)
   addendum of 2026-11-15: "stays STRICT and sets `PERMISSIVE` for the listener
   port only"). The database listener's port is the one exception the chart
   renders today, and no accepted ADR decides it yet (see Open questions).
@@ -153,8 +149,8 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   provider-neutral).
 - **Enrollment is audited before it is enforced.** `KoreMeshEnrollment` stays
   in `dryrun` until promotion follows recorded zero-violation evidence
-  ([ADR 0025](../../decisions/0025-application-namespace-ambient-enrollment.md#decision),
-  [ADR 0017](../../decisions/0017-gatekeeper-policy-families-audit-first.md);
+  ([ADR 0025](decisions/0025-application-namespace-ambient-enrollment.md#decision),
+  [ADR 0017](../policy/decisions/0017-gatekeeper-policy-families-audit-first.md);
   [AGENTS.md](../../../AGENTS.md#platform), Audit before enforce).
 - **A change to the mesh ships dark and turns on from proof.** A change to
   what the mesh captures or enrols declares a safety pattern, and its flag
@@ -207,8 +203,8 @@ past the mesh that Telemetry cannot provide) and Identity and access
 (the peer identity, ADR 0066). Capabilities found while drafting this charter
 are filed as requests against this domain:
 
-- #2509: decide the data-plane scrape bypass and its trade-off as an ADR, so
-  it can enter the capability list.
+- #2509 is answered: ADR 0081's refinement of 2026-12-02 decides the data-plane
+  scrape bypass and its trade-off, so it is the capability `gateway-scrape-bypass`.
 
 ## Open questions
 
@@ -216,15 +212,15 @@ are filed as requests against this domain:
   `mesh-policy.yaml` also sets the database listener's port to PERMISSIVE on
   the gateway pod, and admits it in `gateway-allow-https` (PR #1477). ADR 0081's
   addendum names the listener port only, and
-  [ADR 0136](../../decisions/0136-the-shared-gateway-serves-database-routes-on-a-loopback-5432-passthrough-listener-behind-database-routes.md),
-  Name serving's decision for the database listener, is `proposed` and does not
-  name the mesh port. When ADR 0136 is decided, it should state this port, or a
-  refinement of ADR 0081 should.
+  [ADR 0136](../name-serving/decisions/0136-the-shared-gateway-serves-database-routes-on-a-loopback-5432-passthrough-listener-behind-database-routes.md),
+  Name serving's decision for the database listener, is accepted and does not
+  name the mesh port. It should state this port, or a refinement of ADR 0081
+  should.
 
 ## Decisions
 
 This domain's ADRs, from
 [`docs/decisions/classification.yaml`](../../decisions/classification.yaml):
-[ADR 0025](../../decisions/0025-application-namespace-ambient-enrollment.md)
+[ADR 0025](decisions/0025-application-namespace-ambient-enrollment.md)
 (`accepted`). It moves into `decisions/` here with #2424. ADR 0006, which
 binds four domains, stays platform-wide; ADR 0081 is Name serving's.

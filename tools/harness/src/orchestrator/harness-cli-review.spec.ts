@@ -1,6 +1,17 @@
 import { describe, expect, it, vi } from "vitest";
-import type { Runner } from "../runtime/index.js";
-import { HarnessCli, HarnessCliError } from "./harness-cli.js";
+import type { SessionRegistry } from "../session/index.js";
+import type { FileSystem, Runner } from "../runtime/index.js";
+import type { Terminals } from "../terminal/index.js";
+import { HarnessCli, HarnessCliError, type PaneEnds } from "./harness-cli.js";
+
+const FS = {} as FileSystem;
+
+const ENDS: PaneEnds = {
+  registry: {} as SessionRegistry,
+  terminals: {} as Terminals,
+  stderr: vi.fn(),
+  clock: { now: () => new Date(0), sleep: () => Promise.resolve() },
+};
 
 function cliWith(code: number, stderr = "") {
   const run = vi.fn<Runner["run"]>().mockResolvedValue({
@@ -8,7 +19,7 @@ function cliWith(code: number, stderr = "") {
     stderr,
     code,
   });
-  return { cli: new HarnessCli({ run } as Runner, "/repo"), run };
+  return { cli: new HarnessCli({ run } as Runner, "/repo", FS, ENDS), run };
 }
 
 describe("HarnessCli review", () => {

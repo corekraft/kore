@@ -1,4 +1,11 @@
+import { posix } from "node:path";
 import type { FileSystem } from "../runtime/index.js";
+import {
+  CLASSIFICATION,
+  PLATFORM,
+  parseClassification,
+  type Classified,
+} from "./classification.js";
 import { AdrError, DECISIONS, DOMAINS } from "./layout.js";
 
 /** An ADR file name: its four-digit number, a dash, a slug and `.md`. */
@@ -28,6 +35,21 @@ export class AdrDuplicateError extends AdrError {
     super(
       `ADR ${number} is in more than one file: ${paths.join(", ")}; renumber one so each ADR number names one file, then retry.`,
     );
+  }
+}
+
+/**
+ * An ADR that carries its number but does not resolve: its file is not in the
+ * folder the classification list gives it, or the list has no entry for it.
+ * `problem` says what is wrong and `fix` how to resolve it; kb-check reports both.
+ */
+export class AdrHomeError extends AdrError {
+  constructor(
+    readonly number: string,
+    readonly problem: string,
+    readonly fix: string,
+  ) {
+    super(`${problem}; ${fix}.`);
   }
 }
 
@@ -85,14 +107,50 @@ export async function adrFiles(
   return listed;
 }
 
+/** The folder an ADR with this home belongs in: docs/decisions for platform, else the domain's decisions folder. */
+function homeFolder(home: string): string {
+  return home === PLATFORM ? DECISIONS : `${DOMAINS}/${home}/decisions`;
+}
+
+/** The classification list's entries, read from the repository; refuses a repository that has no list. */
+async function classified(
+  fs: Pick<FileSystem, "exists" | "readFile">,
+  root: string,
+): Promise<readonly Classified[]> {
+  const path = `${root}/${CLASSIFICATION}`;
+  if (!(await fs.exists(path))) {
+    throw new AdrError(
+      `${CLASSIFICATION} does not exist; every ADR number needs an entry there with its home domain or platform (write-adr skill).`,
+    );
+  }
+  return parseClassification(await fs.readFile(path));
+}
+
+/** The error for an ADR file outside the folder its home names; a file in docs/decisions is moved by the move command. */
+function misplaced(
+  number: string,
+  path: string,
+  home: string,
+  folder: string,
+): AdrHomeError {
+  const problem = `ADR ${number} is in ${path}, but ${CLASSIFICATION} gives it home ${home}, whose folder is ${folder}`;
+  const fix =
+    posix.dirname(path) === DECISIONS
+      ? `rerun harness adr move ${home}, which moves it there, then retry`
+      : "move it into that folder with git mv, then retry";
+  return new AdrHomeError(number, problem, fix);
+}
+
 /**
- * The repository-relative path of the ADR with the given number, searched in
- * `docs/decisions` and in each `docs/domains/<slug>/decisions`. Rejects with
- * AdrNotFoundError when no file carries the number, and with AdrDuplicateError
- * when more than one does. Read-only.
+ * The repository-relative path of the ADR with the given number. It resolves
+ * only in the folder the classification list gives its home: docs/decisions
+ * for platform, docs/domains/<slug>/decisions for a domain. Rejects with
+ * AdrNotFoundError when no file carries the number, AdrDuplicateError when more
+ * than one does, and AdrHomeError when the one file is not in its home or the
+ * list has no entry for it. Read-only.
  */
 export async function adrPathByNumber(
-  fs: Pick<FileSystem, "isDirectory" | "readdir">,
+  fs: Pick<FileSystem, "exists" | "isDirectory" | "readdir" | "readFile">,
   root: string,
   number: number | string,
 ): Promise<string> {
@@ -107,5 +165,19 @@ export async function adrPathByNumber(
   if (rest.length > 0) {
     throw new AdrDuplicateError(wanted, found);
   }
-  return only;
+  const entry = (await classified(fs, root)).find(
+    (item) => item.number === wanted,
+  );
+  if (entry === undefined) {
+    throw new AdrHomeError(
+      wanted,
+      `ADR ${wanted} is in ${only}, but ${CLASSIFICATION} has no entry for it`,
+      "add its number with its home domain or platform (write-adr skill), then retry",
+    );
+  }
+  const folder = homeFolder(entry.home);
+  if (posix.dirname(only) === folder) {
+    return only;
+  }
+  throw misplaced(wanted, only, entry.home, folder);
 }

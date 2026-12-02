@@ -1,6 +1,10 @@
 import type { ChangedFile } from "./diff.js";
 import type { Pattern } from "./declaration.js";
-import { NOT_BEHAVIOUR, type Hints } from "./hints.js";
+import { NONE_PROVEN, type ProvenPaths } from "./identity.js";
+import { clusterFacing, type FlagChange, type Hints } from "./hints.js";
+
+// Defined beside the image exemption in hints.ts, which it must not import from here (no cycle); re-exported for callers.
+export { clusterFacing };
 
 export interface Assessment {
   patternMatches: boolean;
@@ -8,17 +12,6 @@ export interface Assessment {
   clusterFacing: boolean;
   /** What the precheck cannot establish; the judge or a live run must. */
   unverified: string[];
-}
-
-const CLUSTER = /^(apps|infra|catalog)\/|(^|\/)charts?\//;
-
-/** Whether the diff touches what runs in a cluster: apps, infra, catalog or chart files, on either side of a rename. */
-export function clusterFacing(files: readonly ChangedFile[]): boolean {
-  return files.some((f) =>
-    [f.path, f.previousPath].some(
-      (p) => CLUSTER.test(p) && !NOT_BEHAVIOUR.test(p),
-    ),
-  );
 }
 
 const MISMATCH: Record<Pattern, (hints: Hints) => string | undefined> = {
@@ -30,10 +23,16 @@ const MISMATCH: Record<Pattern, (hints: Hints) => string | undefined> = {
     h["flagPresentAndOff"] === true
       ? undefined
       : "feature-flagged, but the diff adds no flag that is off in an environment overlay",
-  "dark-launched": (h) =>
-    h["flagOnlyInLocal"] === true
-      ? undefined
-      : "dark-launched, but the diff adds no flag that is on only in the local overlay",
+  "dark-launched": (h) => {
+    if (h["flagOnlyInLocal"] === true) {
+      return undefined;
+    }
+    const flags = (h["flags"] as FlagChange[] | undefined) ?? [];
+    const outside = flags.filter((f) => f.value && f.environment !== "local");
+    return outside.length > 0
+      ? `dark-launched, but the diff turns on ${outside.map((f) => `${f.flag} in ${f.environment}`).join(", ")}: a flag turned on outside local is an activation: the owner activates it`
+      : "dark-launched, but the diff adds no flag that is on only in the local overlay";
+  },
   "branch-by-abstraction": (h) =>
     h["oldPathRetained"] === true
       ? undefined
@@ -52,28 +51,65 @@ const UNVERIFIED: Record<Pattern, string[]> = {
   "expand-contract": ["compatibility of both steps not verified"],
 };
 
+const pathsLeft = (hints: Hints, proven: ProvenPaths): string[] =>
+  ((hints["behaviouralPaths"] as string[] | undefined) ?? []).filter(
+    (path) => !proven.has(path),
+  );
+
+function afterIdentity(
+  pattern: Pattern,
+  hints: Hints,
+  proven: ProvenPaths,
+): Hints {
+  if (pattern !== "no-behaviour-change" || proven.size === 0) {
+    return hints;
+  }
+  const left = pathsLeft(hints, proven);
+  return {
+    ...hints,
+    behaviouralPaths: left,
+    noBehaviouralDiff: left.length === 0,
+  };
+}
+
 /**
  * Compares the hints to the declared pattern, and lists what remains to be verified.
  * `expandProven` is set only when the precheck has proven a contract's expand step; it
- * excuses a removing diff of expand-contract and nothing else.
+ * excuses a removing diff of expand-contract and nothing else. `identityProven` holds the
+ * paths whose parsed or compiled output is identical between base and head; for
+ * no-behaviour-change each is no longer behavioural, and a diff left with no unproven
+ * cluster-facing path needs no live run.
  */
 export function assess(
   pattern: Pattern,
   hints: Hints,
   files: readonly ChangedFile[],
   expandProven = false,
+  identityProven: ProvenPaths = NONE_PROVEN,
 ): Assessment {
   const excused = expandProven && pattern === "expand-contract";
-  const mismatch = excused ? undefined : MISMATCH[pattern](hints);
-  const cluster = clusterFacing(files);
+  const effective = afterIdentity(pattern, hints, identityProven);
+  const mismatch = excused ? undefined : MISMATCH[pattern](effective);
+  const unproven =
+    pattern === "no-behaviour-change"
+      ? files.filter((f) => !identityProven.has(f.path))
+      : files;
+  const cluster = clusterFacing(unproven);
   const live =
     pattern === "no-behaviour-change"
       ? "cluster-facing: live run required before merge"
       : "cluster-facing: live proof required before the flag turns on";
+  const equivalenceProven =
+    pattern === "no-behaviour-change" &&
+    pathsLeft(hints, NONE_PROVEN).length > 0 &&
+    pathsLeft(hints, identityProven).length === 0;
   return {
     patternMatches: mismatch === undefined,
     ...(mismatch === undefined ? {} : { patternMismatch: mismatch }),
     clusterFacing: cluster,
-    unverified: [...UNVERIFIED[pattern], ...(cluster ? [live] : [])],
+    unverified: [
+      ...(equivalenceProven ? [] : UNVERIFIED[pattern]),
+      ...(cluster ? [live] : []),
+    ],
   };
 }

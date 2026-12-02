@@ -2,7 +2,22 @@
 // ADR: 0193
 
 import { describe, expect, it } from "vitest";
-import { ADR } from "./adr-pattern.js";
+import { ADR, ROOT_ADR } from "./adr-pattern.js";
+
+describe("the root ADR file pattern", () => {
+  it("matches a numbered ADR directly in docs/decisions, which must carry scope: platform", () => {
+    expect(ROOT_ADR.test("docs/decisions/0001-first.md")).toBe(true);
+  });
+
+  it.each([
+    "docs/domains/identity/decisions/0150-sessions.md",
+    "docs/decisions/moved.md",
+    "docs/decisions/classification.yaml",
+    "docs/decisions/nested/0001-first.md",
+  ])("does not match %s, which is not a root ADR", (path) => {
+    expect(ROOT_ADR.test(path)).toBe(false);
+  });
+});
 
 describe("the ADR file pattern", () => {
   it.each([

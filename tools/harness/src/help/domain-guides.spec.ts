@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
 import { domainGuides } from "./domain-guides.js";
 
 describe("the domain guides", () => {
@@ -11,9 +11,14 @@ describe("the domain guides", () => {
     }
   });
 
+  it("names products pr-paths in the products guide, in its purpose and in its usual flow", () => {
+    expect(domainGuides.products.purpose).toContain("pr-paths");
+    expect(domainGuides.products.flow).toContain(
+      "products pr-paths <pr> --repo <owner/name>",
+    );
+  });
+
   it("holds a guide for every domain of the table: a record with none is a compile error", () => {
-    // @ts-expect-error the guides are keyed by the table's domains, so an empty record misses every one
-    const none: typeof domainGuides = {};
-    expect(Object.keys(none)).toEqual([]);
+    expectTypeOf<Record<never, never>>().not.toExtend<typeof domainGuides>();
   });
 });

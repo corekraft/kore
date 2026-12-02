@@ -3,7 +3,7 @@ import type { Command } from "../runtime/index.js";
 import { capabilityCommands } from "./capability-commands.js";
 import { lanesCommands } from "./lanes-commands.js";
 import { graphCheckCommand } from "./plan-graph-check.js";
-import { rankingCommands } from "./plan-ranking-commands.js";
+import { planCommands } from "./plan-commands.js";
 import { productCommands } from "./products-commands.js";
 import { proofCommands } from "./proof-commands.js";
 
@@ -14,7 +14,7 @@ export const planning = {
     tick: planTick,
     next: planNext,
     "graph-check": graphCheckCommand,
-    ...rankingCommands,
+    ...planCommands,
   },
   lanes: lanesCommands,
   capability: capabilityCommands,

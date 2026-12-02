@@ -5,8 +5,9 @@ import { parseDefinition } from "./agent-definition.js";
 import { displayName } from "./models.js";
 
 const ROOT = join(import.meta.dirname, "../../../..");
+const FACTORY_ADRS = "docs/domains/factory/decisions/";
 const adr = readFileSync(
-  join(ROOT, "docs/decisions/0078-agent-roles-run-as-herdr-panes.md"),
+  join(ROOT, FACTORY_ADRS + "0078-agent-roles-run-as-herdr-panes.md"),
   "utf8",
 );
 
@@ -117,12 +118,19 @@ describe("every agent definition runs on Haiku or Sonnet", () => {
   it("lists the definitions, so an empty folder cannot pass vacuously", () => {
     expect([...definitions().keys()].sort()).toEqual([
       "advisor",
+      "answerer",
       "challenger",
+      "evidence-freshness",
+      "goal-check",
+      "griller",
       "judge",
       "judgment",
       "principles-review",
+      "product-lead",
       "reader",
+      "release-gate",
       "researcher",
+      "ticket-review",
       "writer",
     ]);
   });
@@ -163,8 +171,8 @@ describe("the judge states which safety patterns merge without the owner", () =>
     },
   );
 
-  it("judge links ADR 0099 instead of copying the rule", () => {
-    expect(body("judge")).toMatch(/\(\.\.\/\.\.\/docs\/decisions\/0099-/);
+  it("judge names ADR 0099 by number instead of copying the rule", () => {
+    expect(body("judge")).toContain("ADR 0099");
   });
 });
 
@@ -224,9 +232,9 @@ describe("the advisor definition", () => {
     expect(body()).toContain("node skills/bin/harness.mjs decision make");
   });
 
-  it("never downgrades a reserved question, and links ADR 0120 instead of copying its list", () => {
+  it("never downgrades a reserved question, and names ADR 0120 by number instead of copying its list", () => {
     expect(body()).toMatch(/escalate/);
-    expect(body()).toMatch(/\(\.\.\/\.\.\/docs\/decisions\/0120-/);
+    expect(body()).toContain("ADR 0120");
   });
 });
 
@@ -237,6 +245,14 @@ describe("the decision-brief definitions (ADR 0191, plan 18)", () => {
   it("declares the researcher on Haiku at high", () => {
     expect(found("researcher").model).toBe("claude-haiku-5-5");
     expect(found("researcher").effort).toBe("high");
+  });
+
+  it("declares the product lead on Sonnet at high, starting roles through hc and judges through session spawn", () => {
+    expect(found("product-lead").model).toBe("claude-sonnet-5-5");
+    expect(found("product-lead").effort).toBe("high");
+    expect(body("product-lead")).toContain("hc run --bg");
+    expect(body("product-lead")).toContain("session spawn --role judge");
+    expect(body("product-lead")).toContain("Never edit a file yourself");
   });
 
   it("declares the challenger on Sonnet at high, never Opus", () => {
@@ -301,10 +317,10 @@ describe("the judgment definition", () => {
     expect(found().tools).toEqual(["Read", "Grep", "Glob", "Bash"]);
   });
 
-  it("ends with the fenced plan and links ADR 0121 instead of copying its plan form", () => {
+  it("ends with the fenced plan and names ADR 0121 by number instead of copying its plan form", () => {
     expect(body()).toContain("PLAN-JSON");
     expect(body()).toContain("END-PLAN-JSON");
-    expect(body()).toMatch(/\(\.\.\/\.\.\/docs\/decisions\/0121-/);
+    expect(body()).toContain("ADR 0121");
   });
 
   it("refuses to spawn, edit, merge, label, approve, record an outcome, turn a flag on or answer a reserved decision", () => {

@@ -1,15 +1,22 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import { PREDICATE_TYPES, statement } from "./attestation.js";
-import type { AppSource } from "./app-source.js";
+import {
+  EMPTY_PLAN,
+  HEAD_TEXT,
+  base,
+  digest,
+  flag,
+  head,
+  source,
+  today,
+  version,
+} from "./app-eval.fixtures.js";
 import { evaluateApp } from "./app-eval.js";
 import { checkCandidate } from "./candidate.js";
 import { expiredFlags, expiryWarnings } from "./flag-expiry.js";
-import {
-  parseFlagsManifest,
-  type FlagDeclaration,
-  type FlagsManifest,
-} from "./flags-manifest.js";
+import { parseFlagsManifest } from "./flags-manifest.js";
 import { migrationCarrier } from "./migration-carrier.js";
+import { plaintextFailures } from "./plaintext-scan.js";
 import { patternFailures, safetyTrailer } from "./safety-pattern.js";
 
 // The orchestration is the unit: every rule it calls is mocked, so these tests observe what it
@@ -19,48 +26,12 @@ vi.mock("./candidate.js");
 vi.mock("./flag-expiry.js");
 vi.mock("./flags-manifest.js");
 vi.mock("./migration-carrier.js");
+vi.mock("./plaintext-scan.js");
 vi.mock("./safety-pattern.js");
 
-const EMPTY_PLAN = {
-  release: "none",
-  migrationsPath: null,
-  migrations: [],
-  contract: null,
-  n1: "not-applicable",
-};
-
-const digest = `sha256:${"d".repeat(64)}`;
-const version = "1.2.3+abc1234";
-const today = "2026-11-23";
-
-const flag = (name: string): FlagDeclaration => ({
-  name,
-  default: false,
-  owner: "checkout-team",
-  safetyPattern: "feature-flagged",
-  expiry: "2027-06-30",
-  rollout: { kind: "flag", criteria: ["errors-low"], soakHours: 4 },
-});
-
-const HEAD_TEXT = "head flags.yaml";
-const BASE_TEXT = "base flags.yaml";
-const head: FlagsManifest = {
-  service: "leads",
-  flags: [flag("leads.kept"), flag("leads.new-checkout")],
-};
-const base: FlagsManifest = { service: "leads", flags: [flag("leads.kept")] };
-
-const source: AppSource = {
-  flagsText: async () => HEAD_TEXT,
-  baseFlagsText: async () => BASE_TEXT,
-  changedPaths: async () => ["src/app.ts", "flags.yaml"],
-  // The carrier reads these; a non-carrier run never calls them, and the carrier is mocked here.
-  changes: async () => [],
-  headText: async () => "",
-  headMessage: async () => "feat: add\n\nSafety-pattern: feature-flagged\n",
-};
-
 const input = { version, digest, published: {}, today };
+const scanInput = { runner: { run: vi.fn() }, dir: "/work/leads" };
+const scanned = { ...input, plaintextScan: scanInput };
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -84,12 +55,14 @@ beforeEach(() => {
     failures: [],
     plan: EMPTY_PLAN as never,
   });
+  vi.mocked(plaintextFailures).mockResolvedValue([]);
 });
 
 test("a candidate that passes every rule gets a pass verdict, with both statements built from the head manifest", async () => {
   const report = await evaluateApp(source, input);
   expect(report.verdict).toBe("pass");
   expect(report.failures).toEqual([]);
+  expect(plaintextFailures).not.toHaveBeenCalled();
   expect(statement).toHaveBeenCalledWith({
     predicateType: PREDICATE_TYPES.flagsManifest,
     version,
@@ -308,4 +281,40 @@ test("every failing rule is reported together, in rule order", async () => {
     "manifest failure",
     "pattern failure",
   ]);
+});
+
+test("with the plaintext scan input, each finding fails the candidate after the earlier rules and no statement is built", async () => {
+  vi.mocked(patternFailures).mockReturnValue(["pattern failure"]);
+  vi.mocked(plaintextFailures).mockResolvedValue([
+    "config.yaml:2: plaintext-secret:Stripe",
+    "config/secrets.sops.yaml:3: sops-document",
+  ]);
+  const report = await evaluateApp(source, scanned);
+  expect(plaintextFailures).toHaveBeenCalledWith(source, scanInput);
+  expect(report.verdict).toBe("fail");
+  expect(report.failures).toEqual([
+    "pattern failure",
+    "config.yaml:2: plaintext-secret:Stripe",
+    "config/secrets.sops.yaml:3: sops-document",
+  ]);
+  expect(statement).not.toHaveBeenCalled();
+  expect(report).not.toHaveProperty("attestations");
+});
+
+test("with the plaintext scan input and no finding, the candidate passes and the eval result lists the scan after the four checks", async () => {
+  const report = await evaluateApp(source, scanned);
+  expect(report.verdict).toBe("pass");
+  expect(statement).toHaveBeenCalledWith(
+    expect.objectContaining({
+      predicate: expect.objectContaining({
+        checks: [
+          "flags-manifest",
+          "safety-pattern",
+          "version-reuse",
+          "flag-expiry",
+          "app-repository-plaintext-scan",
+        ],
+      }),
+    }),
+  );
 });

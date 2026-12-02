@@ -5,9 +5,9 @@ import {
   type Asked,
   type AskPorts,
 } from "../decision/index.js";
-import { IdeaRepository, issueTarget } from "../idea/index.js";
 import { contextWith, fakeLedger } from "./command-support.js";
 import { askCommands } from "./decision-ask-commands.js";
+import { askPorts } from "./decision-ask-ports.js";
 import { openLedger } from "./ledger-commands.js";
 
 vi.mock("../decision/index.js", async (importOriginal) => ({
@@ -15,11 +15,7 @@ vi.mock("../decision/index.js", async (importOriginal) => ({
   askOwner: vi.fn(),
   decisionFlagOn: vi.fn(),
 }));
-vi.mock("../idea/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../idea/index.js")>()),
-  IdeaRepository: vi.fn(),
-  issueTarget: vi.fn(),
-}));
+vi.mock("./decision-ask-ports.js", () => ({ askPorts: vi.fn() }));
 vi.mock("./ledger-commands.js");
 
 const ROOT = "/repo";
@@ -36,6 +32,13 @@ const ASKED: Asked = {
   commentUrl: "https://github.com/corekraft/kore/issues/878#c2",
   signal: "reserved-category",
 };
+const ASKED_ISSUE: Asked = {
+  category: "credentials",
+  issue: "https://github.com/corekraft/kore/issues/2054",
+  commentUrl: "https://github.com/corekraft/kore/issues/2054#c1",
+  signal: "reserved-category",
+};
+const PORTS = { sentinel: "ports" } as unknown as AskPorts;
 
 function fakeDeps() {
   return {
@@ -64,26 +67,12 @@ function context(options: Record<string, string | boolean>, json = false) {
   return { ctx: contextWith(deps, options, json), deps };
 }
 
-/** The ports the command handed to askOwner. */
-function portsOf(): AskPorts {
-  return vi.mocked(askOwner).mock.calls[0]?.[0] as AskPorts;
-}
-
 const ask = askCommands["ask"];
 
 beforeEach(() => {
   vi.mocked(askOwner).mockResolvedValue(ASKED);
+  vi.mocked(askPorts).mockReturnValue(PORTS);
   vi.mocked(openLedger).mockResolvedValue({ ledger: fakeLedger().ledger });
-  vi.mocked(IdeaRepository).mockImplementation(
-    () =>
-      ({
-        get: vi.fn(() => Promise.resolve({ number: "0008", issue: "878" })),
-      }) as unknown as IdeaRepository,
-  );
-  vi.mocked(issueTarget).mockResolvedValue({
-    number: "878",
-    repo: "corekraft/kore",
-  });
 });
 
 describe("decision ask", () => {
@@ -92,7 +81,7 @@ describe("decision ask", () => {
 
     expect(await ask?.run(ctx)).toBe(0);
 
-    expect(askOwner).toHaveBeenCalledWith(expect.anything(), {
+    expect(askOwner).toHaveBeenCalledWith(PORTS, {
       idea: "8",
       category: "credentials",
       question: "Which token?",
@@ -103,6 +92,17 @@ describe("decision ask", () => {
     );
   });
 
+  it("hands askOwner the ports askPorts builds from the context, the checkout root and the opened ledger", async () => {
+    const fake = fakeLedger();
+    vi.mocked(openLedger).mockResolvedValue({ ledger: fake.ledger });
+    const { ctx } = context(FLAGS);
+
+    await ask?.run(ctx);
+
+    expect(askPorts).toHaveBeenCalledWith(ctx, ROOT, fake.ledger);
+    expect(askOwner).toHaveBeenCalledWith(PORTS, expect.anything());
+  });
+
   it("prints the asked question as one JSON object under --json", async () => {
     const { ctx, deps } = context(FLAGS, true);
 
@@ -111,17 +111,57 @@ describe("decision ask", () => {
     expect(deps.stdout).toHaveBeenCalledWith(`${JSON.stringify(ASKED)}\n`);
   });
 
-  it("names the usage and exits 2 when --idea is missing, asking nobody", async () => {
+  it("names the usage and exits 2 when neither --idea nor --issue is given, asking nobody", async () => {
     const { ctx, deps } = context({ ...FLAGS, idea: "" });
 
     expect(await ask?.run(ctx)).toBe(2);
 
     expect(askOwner).not.toHaveBeenCalled();
     expect(deps.stderr).toHaveBeenCalledWith(
-      expect.stringContaining("Missing --idea; run `harness decision ask"),
+      "Missing --idea or --issue; run `harness decision ask (--idea <number or slug> | --issue <number>) --category <name> (--question <text> | --question-file <path>) (--action <text> | --action-file <path>) [--ledger]`.\n",
+    );
+  });
+});
+
+describe("decision ask on a plain ticket (--issue)", () => {
+  it("asks the owner on a plain ticket from --issue, with no idea in the question, and says where it was posted", async () => {
+    vi.mocked(askOwner).mockResolvedValue(ASKED_ISSUE);
+    const { ctx, deps } = context({
+      issue: "2054",
+      category: "credentials",
+      question: "Which token?",
+      action: "Store it in the overlay.",
+    });
+
+    expect(await ask?.run(ctx)).toBe(0);
+
+    expect(askOwner).toHaveBeenCalledWith(PORTS, {
+      issue: "2054",
+      category: "credentials",
+      question: "Which token?",
+      action: "Store it in the overlay.",
+    });
+    expect(deps.stdout).toHaveBeenCalledWith(
+      "Asked the owner about the issue at https://github.com/corekraft/kore/issues/2054: https://github.com/corekraft/kore/issues/2054#c1\n",
     );
   });
 
+  it("prints the plain ticket's asked question as one JSON object under --json", async () => {
+    vi.mocked(askOwner).mockResolvedValue(ASKED_ISSUE);
+    const { ctx, deps } = context(
+      { issue: "2054", category: "credentials", question: "Q", action: "A" },
+      true,
+    );
+
+    await ask?.run(ctx);
+
+    expect(deps.stdout).toHaveBeenCalledWith(
+      `${JSON.stringify(ASKED_ISSUE)}\n`,
+    );
+  });
+});
+
+describe("decision ask refusals", () => {
   it("prints a refusal, and exits 1, when the question is not the owner's to answer", async () => {
     vi.mocked(askOwner).mockRejectedValue(
       new DecisionError("The question is the advisor's, so it is not posted."),
@@ -154,7 +194,7 @@ describe("decision ask takes the question and action from files", () => {
 
     expect(await ask?.run(ctx)).toBe(0);
 
-    expect(askOwner).toHaveBeenCalledWith(expect.anything(), {
+    expect(askOwner).toHaveBeenCalledWith(PORTS, {
       idea: "8",
       category: "credentials",
       question: "Which token?",
@@ -208,91 +248,6 @@ describe("decision ask takes the question and action from files", () => {
     expect(askOwner).not.toHaveBeenCalled();
     expect(deps.stderr).toHaveBeenCalledWith(
       "--question-file q.md is empty. Write the question into it with the Write tool, then rerun `harness decision ask`.\n",
-    );
-  });
-});
-
-describe("decision ask ports", () => {
-  it("labels the issue, then posts the comment, on the idea's repository", async () => {
-    const { ctx, deps } = context(FLAGS);
-    await ask?.run(ctx);
-    const ports = portsOf();
-
-    await ports.label(
-      { idea: "0008", number: "878", repo: "corekraft/kore" },
-      "needs-info",
-    );
-    await ports.post(
-      { idea: "0008", number: "878", repo: "corekraft/kore" },
-      "BODY",
-    );
-
-    expect(deps.runner.run).toHaveBeenNthCalledWith(
-      1,
-      "gh",
-      [
-        "issue",
-        "edit",
-        "878",
-        "--repo",
-        "corekraft/kore",
-        "--add-label",
-        "needs-info",
-      ],
-      { cwd: ROOT },
-    );
-    expect(deps.runner.run).toHaveBeenNthCalledWith(
-      2,
-      "gh",
-      ["issue", "comment", "878", "--repo", "corekraft/kore", "--body", "BODY"],
-      { cwd: ROOT },
-    );
-  });
-
-  it("names the failing gh label call and the fix when the label cannot be added", async () => {
-    const { ctx, deps } = context(FLAGS);
-    await ask?.run(ctx);
-    vi.mocked(deps.runner.run).mockResolvedValueOnce({
-      code: 1,
-      stdout: "",
-      stderr: "no such label",
-    });
-
-    await expect(
-      portsOf().label(
-        { idea: "0008", number: "878", repo: "corekraft/kore" },
-        "needs-info",
-      ),
-    ).rejects.toThrow(
-      "gh issue edit failed for issue #878: no such label. Check `gh auth status`, then rerun the same command.",
-    );
-  });
-});
-
-describe("decision ask ledger", () => {
-  it("records decision.routed as a claude event with the posting pane and the issue number, so the stall check can see it (#854)", async () => {
-    const fake = fakeLedger();
-    vi.mocked(openLedger).mockResolvedValue({ ledger: fake.ledger });
-    const { ctx } = context(FLAGS);
-    await ask?.run(ctx);
-
-    await portsOf().record({
-      idea: "0008",
-      label: "credentials",
-      route: "owner",
-      signal: "reserved-category",
-      number: 878,
-      pane: "w3:p1",
-    });
-
-    expect(fake.write).toHaveBeenCalledWith(
-      expect.objectContaining({
-        source: "claude",
-        kind: "decision.routed",
-        route: "owner",
-        number: 878,
-        pane: "w3:p1",
-      }),
     );
   });
 });

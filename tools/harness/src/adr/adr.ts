@@ -1,5 +1,8 @@
+import { posix } from "node:path";
 import { localDate, type Clock, type FileSystem } from "../runtime/index.js";
-import { AdrError, DECISIONS } from "./layout.js";
+import { CLASSIFICATION } from "./classification.js";
+import { CHARTER_REF } from "./domain.js";
+import { AdrError, DECISIONS, DOMAINS } from "./layout.js";
 import { adrFiles } from "./lookup.js";
 
 export { AdrError, DECISIONS } from "./layout.js";
@@ -13,6 +16,12 @@ export interface NewAdr {
   /** Plan path with an optional `#anchor`, from the repository root. */
   source: string;
   refines?: string;
+  /**
+   * The domain the ADR belongs to. Its slug is already checked; `charterOnMain`
+   * says whether the domain's charter is on CHARTER_REF, the one condition for
+   * writing into the domain's folder rather than the root.
+   */
+  domain?: { slug: string; charterOnMain: boolean };
 }
 
 export interface WrittenFile {
@@ -24,6 +33,31 @@ export interface AdrReport {
   dryRun: boolean;
   number: string;
   files: WrittenFile[];
+  /** Set when the ADR went to the root instead of its domain's folder: says why, and what to do next. */
+  note?: string;
+}
+
+/** A link from the folder of `file` to `target`, both repository-relative. */
+function linkFrom(file: string, target: string): string {
+  return posix.relative(posix.dirname(file), target);
+}
+
+/**
+ * The folder a new ADR is written in. A domain's folder once its charter is on
+ * CHARTER_REF; otherwise the root, with a note that says why and what to do.
+ */
+function homeOf(domain: NewAdr["domain"]): { folder: string; note?: string } {
+  if (domain === undefined) {
+    return { folder: DECISIONS };
+  }
+  if (domain.charterOnMain) {
+    return { folder: `${DOMAINS}/${domain.slug}/decisions` };
+  }
+  const { slug } = domain;
+  return {
+    folder: DECISIONS,
+    note: `Note: ${DOMAINS}/${slug}/CHARTER.md is not on ${CHARTER_REF}, so the ADR is written in ${DECISIONS}, not ${DOMAINS}/${slug}/decisions. If the charter has merged, run git fetch origin main and rerun with --domain ${slug}. Until it is on main, classify the ADR platform in ${CLASSIFICATION}; then set its home to ${slug} and run harness adr move ${slug}.`,
+  };
 }
 
 function kebab(title: string): string {
@@ -98,12 +132,16 @@ export class Adrs {
       ) + 1;
     const number = String(next).padStart(4, "0");
     const file = `${number}-${slug}.md`;
-    const path = `${DECISIONS}/${file}`;
+    const home = homeOf(input.domain);
+    const path = `${home.folder}/${file}`;
     const indexText = await this.readIndex();
     const date = localDate(this.clock.now());
+    // Only a root ADR carries scope: platform; a domain's ADR is scoped by its folder (ADR 0193).
+    const scope = home.folder === DECISIONS ? ["scope: platform"] : [];
     const body = [
       "---",
       `status: ${input.status}`,
+      ...scope,
       `summary: ${input.summary}`,
       `date: ${date}`,
       `last-verified: ${date}`,
@@ -111,7 +149,7 @@ export class Adrs {
       "",
       `# ADR ${number}: ${input.title}`,
       "",
-      `Source: ${await this.source(input.source)}`,
+      `Source: ${await this.source(input.source, path)}`,
       ...(input.refines === undefined ? [] : ["", `Refines: ${input.refines}`]),
       "",
       "## Context",
@@ -121,7 +159,7 @@ export class Adrs {
       "## Consequences",
       "",
     ];
-    const entry = `- [\`${path}\`](decisions/${file}) — ${input.summary}`;
+    const entry = `- [\`${path}\`](${linkFrom(INDEX, path)}) — ${input.summary}`;
     const index = this.insert(indexText, next, entry);
     const report: AdrReport = {
       dryRun,
@@ -133,6 +171,7 @@ export class Adrs {
         },
         { path: INDEX, lines: [{ number: index.line, text: entry }] },
       ],
+      ...(home.note === undefined ? {} : { note: home.note }),
     };
     if (!dryRun) {
       await this.fs.writeFile(this.abs(path), body.join("\n"));
@@ -211,16 +250,17 @@ export class Adrs {
     }
   }
 
-  /** The Source link: the plan must exist and, with an anchor, so must its heading. */
-  private async source(value: string): Promise<string> {
+  /** The Source link from the ADR at `adrPath`: the plan must exist and, with an anchor, so must its heading. */
+  private async source(value: string, adrPath: string): Promise<string> {
     const [path = "", anchor] = value.split("#", 2);
     if (!(await this.fs.exists(this.abs(path)))) {
       throw new AdrError(
         `--source ${path} does not exist; use a plan path from the repository root, e.g. infra/plans/<plan>.md#<heading-slug>.`,
       );
     }
+    const link = linkFrom(adrPath, path);
     if (anchor === undefined) {
-      return `[\`${path}\`](../../${path})`;
+      return `[\`${path}\`](${link})`;
     }
     const known = headings(await this.fs.readFile(this.abs(path)));
     const hit = known.find((h) => h.anchor === anchor.toLowerCase());
@@ -234,6 +274,6 @@ export class Adrs {
       );
     }
     const label = hit.text.split(":", 1)[0]?.trim() ?? hit.text;
-    return `[\`${path}\` § ${label}](../../${path}#${anchor})`;
+    return `[\`${path}\` § ${label}](${link}#${anchor})`;
   }
 }

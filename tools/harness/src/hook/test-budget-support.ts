@@ -19,7 +19,12 @@ export interface Spec {
   ms?: number;
 }
 
-export function reportOf(specs: Spec[], runMs?: number): string {
+/** `workers` is omitted when not given, as an older run's report has none. */
+export function reportOf(
+  specs: Spec[],
+  runMs?: number,
+  workers?: number,
+): string {
   const files = specs.map(({ path, cases, ms }) => ({
     name: `${SRC}/${path}`,
     ms: ms ?? cases.reduce((sum, c) => sum + c.duration, 0),
@@ -27,6 +32,7 @@ export function reportOf(specs: Spec[], runMs?: number): string {
   }));
   const report: BudgetReport = {
     runMs: runMs ?? files.reduce((sum, f) => sum + f.ms, 0),
+    ...(workers === undefined ? {} : { workers }),
     files,
   };
   return JSON.stringify(report);
@@ -72,6 +78,7 @@ export function depsOf({ files }: World) {
     stdin: vi.fn(notUsed),
     root: vi.fn(async () => ROOT),
     fs: {
+      readLines: vi.fn(),
       readFile: vi.fn(async (path: string) => {
         const text = files[path];
         if (text === undefined) {
@@ -124,10 +131,13 @@ export async function runHook(
   world: World,
   specs: Spec[],
   options: Record<string, string | boolean> = {},
-  runMs?: number,
+  timing: { runMs?: number; workers?: number } = {},
 ) {
   const { deps } = depsOf({
-    files: { ...world.files, [`${ROOT}/report.json`]: reportOf(specs, runMs) },
+    files: {
+      ...world.files,
+      [`${ROOT}/report.json`]: reportOf(specs, timing.runMs, timing.workers),
+    },
   });
   const result = await callHandler(handler, deps, {
     package: "tools/kore",

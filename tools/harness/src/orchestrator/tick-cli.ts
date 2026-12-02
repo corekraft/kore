@@ -2,7 +2,7 @@ import type { FileSystem, Runner } from "../runtime/index.js";
 import { signedBody } from "../sender/index.js";
 import type { WorkPiece } from "./judgment-check.js";
 import { readReport, reportPath } from "../session/index.js";
-import { HarnessCli, HarnessCliError } from "./harness-cli.js";
+import { HarnessCli, HarnessCliError, type PaneEnds } from "./harness-cli.js";
 import { TickPlanStore, type StoredPlan } from "./tick-plan-store.js";
 import type { IdeaPane, PaneState } from "./tick.js";
 import { ticketFlagOn } from "./tick-ticket-flag.js";
@@ -50,10 +50,11 @@ export class TickCli extends HarnessCli {
   constructor(
     runner: Runner,
     private readonly repo: string,
-    private readonly fs: FileSystem,
+    fs: FileSystem,
     paths: TickCliPaths,
+    ends: PaneEnds,
   ) {
-    super(runner, repo);
+    super(runner, repo, fs, ends);
     this.sessions = paths.sessions;
     this.plans = paths.plans;
     this.checkout = paths.checkout;

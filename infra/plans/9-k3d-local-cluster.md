@@ -10,7 +10,7 @@ last-verified: 2026-11-12
 
 Minikube makes the development machine lag badly. This plan moves the local
 environment to k3d
-([ADR 0076](../../docs/decisions/0076-k3d-replaces-minikube.md)) and removes
+([ADR 0076](../../docs/domains/local-environment/decisions/0076-k3d-replaces-minikube.md)) and removes
 the parts that existed only because of Minikube. It can run in parallel with
 plan 8.
 
@@ -60,10 +60,10 @@ plan 8.
 - [x] Replace `minikube ssh` CA installation with `registries.yaml` set at
       cluster create. Progress: create mounts the trust directory and
       `registries.yaml`, and the CA is written there after issuance
-      ([ADR 0084](../../docs/decisions/0084-k3d-registry-trust-through-a-mounted-ca-directory.md));
+      ([ADR 0084](../../docs/domains/images/decisions/0084-k3d-registry-trust-through-a-mounted-ca-directory.md));
       #149 proved it live (`registry` 4/4, `admission` 6/6, `reference` 8/8).
 - [x] Keep Kore's in-cluster TLS registry as the only registry. Progress:
-      publishing without a node shell is done ([ADR 0083](../../docs/decisions/0083-k3d-publishes-through-the-node-containerd-client.md)),
+      publishing without a node shell is done ([ADR 0083](../../docs/domains/images/decisions/0083-k3d-publishes-through-the-node-containerd-client.md)),
       and create adds no k3d registry (ADR 0084); #149 proved it live
       (`registry` 4/4, `signer` 1/1).
 
@@ -80,7 +80,7 @@ plan 8.
 - [x] Route Gateway traffic through the k3d load balancer.
       Progress: the overlay publishes the Gateway Service as a NodePort the
       load balancer maps from host 8443, and `platform up` starts no tunnel on
-      k3d (#146, [ADR 0085](../../docs/decisions/0085-k3d-gateway-answers-through-a-node-port.md));
+      k3d (#146, [ADR 0085](../../docs/domains/local-environment/decisions/0085-k3d-gateway-answers-through-a-node-port.md));
       #149 proved it live: the Gateway answered after a stop/start with no
       tunnel process.
 - [x] Mark ADR 0060 superseded by ADR 0076.

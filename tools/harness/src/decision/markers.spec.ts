@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { formatSender, readSender, type Sender } from "../sender/index.js";
 import {
   briefDigest,
+  briefTextOf,
   parseVerdict,
   parseWriterMarker,
   renderBrief,
@@ -187,6 +188,20 @@ describe("a verdict", () => {
       "",
     );
     expect(parseVerdict(body)).toBeUndefined();
+  });
+});
+
+describe("the brief text a filed body carries", () => {
+  it("is the brief's text, without the sender line and the writer marker, so another session's copy reads the same", () => {
+    const first = `${SENDER_LINE}\n<!-- decision-writer role=researcher session=decide-2241 model=claude-haiku-5-5 -->\n${brief}`;
+    const second = `sender: researcher decide-2777 (decision post brief)\n<!-- decision-writer role=researcher session=decide-2777 model=claude-sonnet-4-6 -->\n${brief}`;
+    expect(briefTextOf(first)).toBe(brief);
+    expect(briefTextOf(second)).toBe(brief);
+  });
+
+  it("reads a filed body the same whatever its line endings, as a body re-saved by GitHub", () => {
+    const filed = `${SENDER_LINE}\n<!-- decision-writer role=researcher session=decide-2241 model=claude-haiku-5-5 -->\n${brief}`;
+    expect(briefTextOf(filed.replace(/\n/g, "\r\n"))).toBe(brief);
   });
 });
 

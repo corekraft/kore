@@ -7,7 +7,6 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { expect } from "vitest";
 import { checkProtected } from "../../src/hook/index.js";
 
 /** The temporary worktree the protected-guard cases run in; set up before each file's cases. */
@@ -40,11 +39,3 @@ export const bash = (command: string) =>
   writer("Bash", { command: at(command) });
 export const write = (file_path: string) =>
   writer("Write", { file_path: at(file_path), content: "x" });
-
-export const guardRefusal = {
-  action: "block",
-  rule: "role-read-only",
-  message: expect.stringContaining(
-    "changes the guard bundle, a hook or the settings",
-  ),
-};

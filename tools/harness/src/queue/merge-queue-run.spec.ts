@@ -29,7 +29,13 @@ function actionsWith(overrides: Partial<MergeQueueActions> = {}) {
   const updateBranch: MergeQueueActions["updateBranch"] =
     overrides.updateBranch ?? ok;
   const land: MergeQueueActions["land"] = overrides.land ?? ok;
-  return { updateBranch: vi.fn(updateBranch), land: vi.fn(land) };
+  const dispatchFull: MergeQueueActions["dispatchFull"] =
+    overrides.dispatchFull ?? ok;
+  return {
+    updateBranch: vi.fn(updateBranch),
+    dispatchFull: vi.fn(dispatchFull),
+    land: vi.fn(land),
+  };
 }
 
 describe("runMergeQueue", () => {

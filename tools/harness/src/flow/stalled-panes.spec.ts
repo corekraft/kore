@@ -170,6 +170,53 @@ describe("stalled panes: an open reserved question (#854)", () => {
   });
 });
 
+describe("stalled panes: each check reads only its own session's or pane's events", () => {
+  it("passes the open-background check only the events of the silent session's own pane", () => {
+    const own = tokens(AT, "s1", "w3:p1");
+    const other = tokens(AT + MINUTE, "s2", "w3:p2");
+    stalledPanes([own, other], WINDOW, AT + 30 * MINUTE);
+    expect(hasOpenBackground).toHaveBeenCalledWith(
+      [own],
+      "w3:p1",
+      AT + 30 * MINUTE,
+    );
+    expect(hasOpenBackground).toHaveBeenCalledWith(
+      [other],
+      "w3:p2",
+      AT + 30 * MINUTE,
+    );
+  });
+
+  it("passes the open-question check the pane's events and every owner reply, and no other pane's events", () => {
+    const own = tokens(AT, "s1", "w3:p1");
+    const elsewhere = tokens(AT + MINUTE, "s2", "w3:p2");
+    const reply = event(AT + 2 * MINUTE, "owner.replied", { number: 7 });
+    stalledPanes([own, elsewhere, reply], WINDOW, AT + 30 * MINUTE);
+    expect(hasOpenQuestion).toHaveBeenCalledWith(
+      [own, reply],
+      "w3:p1",
+      AT + 30 * MINUTE,
+    );
+  });
+
+  it("does not let another session's result excuse a silent session", () => {
+    expect(
+      stalledPanes(
+        [
+          tokens(AT, "s1", "w3:p1"),
+          event(AT + 5 * MINUTE, "session.result", {
+            session: "s2",
+            pane: "w3:p2",
+            result: "done",
+          }),
+        ],
+        WINDOW,
+        AT + 30 * MINUTE,
+      ),
+    ).toMatchObject({ silentSessions: 1 });
+  });
+});
+
 describe("stalled panes: the events it counts", () => {
   it("ignores every kind other than the events it counts", () => {
     expect(
