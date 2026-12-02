@@ -1,5 +1,12 @@
 import type { Kind } from "./schema.js";
 
+export const isBranchReview = (
+  raw: Readonly<Record<string, unknown>>,
+): boolean =>
+  raw["kind"] === "review.run" &&
+  typeof raw["label"] === "string" &&
+  /^branch:[a-f0-9]{40}$/.test(raw["label"]);
+
 const REVIEW_KINDS: readonly Kind[] = ["review.run"];
 
 const isCount = (v: unknown) => Number.isSafeInteger(v) && (v as number) >= 0;
