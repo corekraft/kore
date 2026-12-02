@@ -1,11 +1,11 @@
-import type { CommandContext } from "../runtime/index.js";
+import type { CommandContext, FileSystem } from "../runtime/index.js";
 import { launchOf } from "./spawn-launch.js";
 import { sessionNameError } from "./names.js";
 import { USAGE_ERROR } from "./output.js";
 import { launchStage, tierInputError, type TierOrigin } from "./tier-source.js";
 import { parseTimeout } from "./wait.js";
 
-const REQUIRED = ["role", "name", "brief"] as const;
+const REQUIRED = ["role", "name"] as const;
 
 /** Flags a role's agent definition can supply when the caller omits them. */
 const TIER = ["model", "effort"] as const;
@@ -17,7 +17,7 @@ const IDEA_ROLES: readonly string[] = ["writer", "judge", "principles-review"];
 const REASON = /^[^\p{Cc}]{1,100}$/u;
 
 export type Values = Record<
-  (typeof REQUIRED)[number] | (typeof TIER)[number],
+  (typeof REQUIRED)[number] | "brief" | (typeof TIER)[number],
   string
 >;
 /** A request checked for everything but its caller: the values it runs with and the ledger marks. */
@@ -83,7 +83,7 @@ function noIdeaError(options: CommandContext["options"]): string | undefined {
 
 /** The first refusal among the brief, the worktree flags and the idea, before anything is resolved. */
 function inputError(
-  given: { role: string; brief: string },
+  given: { role: string },
   options: CommandContext["options"],
 ): string | undefined {
   const idea = ideaOf(options.idea);
@@ -111,6 +111,47 @@ function unstampedOf(
   return IDEA_ROLES.includes(role) ? {} : undefined;
 }
 
+async function readBriefFile(
+  fs: Pick<FileSystem, "readFile">,
+  path: string,
+): Promise<{ brief: string } | Refusal> {
+  let brief: string;
+  try {
+    brief = await fs.readFile(path);
+  } catch (error) {
+    const cause = error instanceof Error ? error.message : String(error);
+    return {
+      error: `Cannot read --brief-file ${path}: ${cause}. Write the brief to that path, then rerun.`,
+      code: USAGE_ERROR,
+    };
+  }
+  return brief === ""
+    ? {
+        error: `--brief-file ${path} is empty. Write the brief into it, then rerun.`,
+        code: USAGE_ERROR,
+      }
+    : { brief };
+}
+
+async function briefOf(
+  fs: Pick<FileSystem, "readFile">,
+  options: CommandContext["options"],
+): Promise<{ brief: string } | Refusal> {
+  const usage = (error: string): Refusal => ({ error, code: USAGE_ERROR });
+  const { brief, "brief-file": file } = options;
+  if (brief !== undefined && file !== undefined) {
+    return usage("Use either --brief or --brief-file, not both.");
+  }
+  if (file !== undefined) {
+    return typeof file === "string"
+      ? readBriefFile(fs, file)
+      : usage("--brief-file needs the path of the file that holds the brief.");
+  }
+  return typeof brief === "string"
+    ? { brief }
+    : usage("Missing --brief or --brief-file.");
+}
+
 /** Everything a request can be refused for, except its caller: usage, names, the brief, the timeout and the tier. */
 export async function checkRequest({
   deps,
@@ -121,7 +162,7 @@ export async function checkRequest({
   if (missing !== undefined) {
     return usage(`Missing --${missing}.`);
   }
-  const given = options as Omit<Values, "model" | "effort">;
+  const given = options as Omit<Values, "model" | "effort" | "brief">;
   const nameError = sessionNameError(given.name);
   if (nameError !== undefined) {
     return usage(nameError);
@@ -129,6 +170,10 @@ export async function checkRequest({
   const wrongInput = inputError(given, options);
   if (wrongInput !== undefined) {
     return usage(wrongInput);
+  }
+  const briefInput = await briefOf(deps.fs, options);
+  if ("error" in briefInput) {
+    return briefInput;
   }
   const timeoutMs = parseTimeout(options.timeout);
   if (typeof timeoutMs !== "number") {
@@ -146,7 +191,12 @@ export async function checkRequest({
   );
   const unstamped = unstampedOf(given.role, options, idea);
   return {
-    values: { ...given, model: launch.model, effort: launch.effort },
+    values: {
+      ...given,
+      brief: briefInput.brief,
+      model: launch.model,
+      effort: launch.effort,
+    },
     tier: launch.origin,
     timeoutMs,
     ...(idea === undefined ? {} : { idea }),

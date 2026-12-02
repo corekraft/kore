@@ -1,8 +1,8 @@
 ---
-status: proposed
+status: accepted
 summary: With database-routes on, the shared Gateway gains a TLS passthrough listener, its Service a second port and node port, and the overlay a loopback 5432 mapping that an environment can opt out of; off, nothing renders.
-date: 2026-11-19
-last-verified: 2026-11-19
+date: 2026-11-30
+last-verified: 2026-12-02
 ---
 
 # ADR 0136: The shared Gateway serves database routes on a loopback 5432 passthrough listener behind database-routes
@@ -10,6 +10,10 @@ last-verified: 2026-11-19
 Source: [GitHub issue #1220](https://github.com/corekraft/kore/issues/1220), under #1195 (databases by name); the plan is [`infra/plans/15-next-horizon.md` § Step 5](../../../../infra/plans/15-next-horizon.md#step-5-platform-argo-cd-delivery-from-git).
 
 Refines: [ADR 0132](../../names-certificates/decisions/0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md), which names port 5432 as the database entry point and leaves how its mapping and listener are declared to this step.
+
+## Status
+
+Accepted on 2026-11-30 by the owner on [issue #2551](https://github.com/corekraft/kore/issues/2551), as written, and confirmed on 2026-12-02. Proposed 2026-11-19.
 
 ## Context
 

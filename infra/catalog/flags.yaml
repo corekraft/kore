@@ -371,6 +371,11 @@
         "applies": ["local"]
       },
       {
+        "name": "decision-llm-size-release",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      {
         "name": "decision-ask-outside-product",
         "kind": "harness",
         "applies": ["local"]

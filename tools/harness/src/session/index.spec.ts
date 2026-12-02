@@ -103,6 +103,7 @@ describe("the session domain's operands and flags", () => {
       effort: "string",
       name: "string",
       brief: "string",
+      "brief-file": "string",
       "no-wait": "boolean",
       worktree: "boolean",
       branch: "string",

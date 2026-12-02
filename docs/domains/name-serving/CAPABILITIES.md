@@ -1,7 +1,7 @@
 ---
 status: active
-summary: The capabilities Name serving offers, each with its status written by harness capability status from its evidence, its flag, the products it serves and its items; the shared Gateway, the database listener, ListenerSets and claims, and the two vps Gateways wait on #2551's decision.
-last-verified: 2026-11-29
+summary: The capabilities Name serving offers, each with its status written by harness capability status from its evidence, its flag, the products it serves and its items; the shared Gateway, the database listener, ListenerSets and claims, and the two vps Gateways are decided by ADRs 0133, 0134, 0136, 0159 and 0160, which the owner accepted on #2551 on 2026-11-30.
+last-verified: 2026-12-02
 capabilities:
   [
     {
@@ -72,6 +72,46 @@ capabilities:
         [name-serving, names-certificates, suborgs, suborg-sandbox, policy],
       items: [1642],
       decided-by: [42],
+      environments: {},
+    },
+    {
+      id: platform-shared-gateway,
+      title: "The platform's shared Gateway in kore-system with a wildcard HTTPS listener that admits routes only from namespaces labelled platform.kore.dev/shared-gateway",
+      status: decided,
+      flag: platform-shared-gateway,
+      products: [name-serving, names-certificates, golden-path, portal],
+      items: [1210, 1359],
+      decided-by: [133, 134],
+      environments: { local: "idea 0049 outcome, live run on #1210 and #1359" },
+    },
+    {
+      id: database-passthrough-listener,
+      title: "With database-routes on, the shared Gateway serves a TLS passthrough listener on loopback 5432 that an environment can opt out of",
+      status: decided,
+      flag: database-routes,
+      products: [name-serving, data-services, local-environment],
+      items: [1220, 1225],
+      decided-by: [136],
+      environments: { local: "idea 0070 outcome, live run on #1225" },
+    },
+    {
+      id: service-listener-sets,
+      title: "A service attaches to the platform Gateways through a ListenerSet in its suborg namespace, and its hostnames are claimed in its record, first merged wins",
+      status: decided,
+      flag: service-listener-sets,
+      products: [name-serving, names-certificates, suborgs, ship-an-app],
+      items: [1634, 1636, 1642, 1646, 1653, 1673],
+      decided-by: [159],
+      environments: {},
+    },
+    {
+      id: vps-external-gateway,
+      title: "vps runs an internal Gateway on the tailnet and an external Gateway on public 443 that carries only the HTTPS routes of services whose record opts in",
+      status: decided,
+      flag: external-gateway,
+      products: [name-serving, names-on-vps, ship-an-app],
+      items: [1675],
+      decided-by: [160],
       environments: {},
     },
   ]
@@ -210,25 +250,87 @@ in `dryrun`, so it reports and never refuses.
   hostname-carrying kind, ADR 0159).
 - **Environments:** none activated.
 
+## platform-shared-gateway
+
+The platform's shared Gateway, `kore-gateway` in `kore-system`, carries a
+wildcard HTTPS listener for the platform domain. With `platform-shared-gateway`
+on, each HTTPS listener admits routes with `from: Selector`, matching the label
+`platform.kore.dev/shared-gateway: "true"`, which the platform charts and the
+golden-path ApplicationSet set on the namespaces they own. The platform owns the
+Gateway, its listeners and its certificate; a chart owns only its routes. With
+the flag off, the listeners keep `from: All` and the rendered Gateway is
+unchanged.
+
+- **Decided by** [ADR 0133](decisions/0133-the-platform-owns-the-gateway-its-listeners-and-its-certificate-charts-own-routes-only.md#decision)
+  (accepted, "charts own routes only") and
+  [ADR 0134](decisions/0134-the-shared-gateway-admits-routes-only-from-platform-labelled-namespaces.md#decision)
+  (accepted, "admits routes only from platform-labelled namespaces"), both
+  accepted on #2551, 2026-11-30.
+- **Flag:** `platform-shared-gateway`, on in local and off in vps and
+  managed-example.
+- **Products:** Name serving itself; Names and certificates, whose wildcard it
+  holds; Golden-path app kit and Operator portal, whose routes attach to it.
+- **Items:** #1210 and #1359, the items behind the local live run that turned the flag on.
+- **Environments:** local, on idea 0049's live run (#1210, #1359).
+
+## database-passthrough-listener
+
+With `database-routes` on, the shared Gateway gains a TLS passthrough listener
+on loopback 5432, its Service a second port and node port, and the overlay a
+5432 mapping that an environment can opt out of. Off, nothing renders.
+
+- **Decided by** [ADR 0136](decisions/0136-the-shared-gateway-serves-database-routes-on-a-loopback-5432-passthrough-listener-behind-database-routes.md#decision)
+  (accepted on #2551, 2026-11-30).
+- **Flag:** `database-routes`, on in local; not applicable to vps.
+- **Products:** Name serving itself; Data services, whose database routes use
+  the listener; Local environment, which maps the port.
+- **Items:** #1220 (the source issue) and #1225, the live run.
+- **Environments:** local, on idea 0070's live run (#1225).
+
+## service-listener-sets
+
+A service attaches to the platform Gateways through a ListenerSet and a route in
+its own suborg namespace, rendered from its record. Its hostnames are claimed in
+the record: the first merged claim wins and is exclusive. Validation and the
+judge check the claims, the Gateway's own listener match and conflict rule
+enforce them, and a Gatekeeper constraint reads them from the Service object,
+with a reserved-name file the owner reviews.
+
+- **Decided by** [ADR 0159](decisions/0159-services-attach-to-the-platform-gateways-through-listener-sets-and-hostname-claims.md#decision)
+  (accepted on #2551, 2026-11-30).
+- **Flag:** `service-listener-sets`, off everywhere. The claim rules
+  (`hostname-claims.ts`), `kore validate`, the judge precheck's claim check and
+  `infra/catalog/reserved-hostnames.json` are built.
+- **Products:** Name serving itself; Names and certificates, whose zones the
+  claims stay inside; Suborgs; Ship an app.
+- **Items:** #1634, #1636, #1642, #1646, #1653 and #1673, all open.
+- **Environments:** none activated.
+
+## vps-external-gateway
+
+vps runs two Gateways: an internal one reachable only on the tailnet, which
+keeps the name `kore-gateway` and carries every platform name and every service
+by default, and an external one on public 80 and 443, which carries only the
+HTTPS routes of services whose record opts in. Both are published as node ports
+that the host's Ansible role maps to standard ports; the addresses are held by
+the host, never by the repository. The external Gateway's limits sit behind
+`external-gateway-limits`.
+
+- **Decided by** [ADR 0160](decisions/0160-vps-has-an-internal-gateway-on-the-tailnet-and-an-external-gateway-on-public-443.md#decision)
+  (accepted on #2551, 2026-11-30), which also refines ADR 0142 so the external
+  Gateway runs behind `external-gateway`.
+- **Flag:** `external-gateway`, off everywhere. `external-gateway-limits` is a
+  separate flag, also off everywhere.
+- **Products:** Name serving itself; Names on vps, which proves it; Ship an app.
+- **Items:** #1675, open: it adds a per-client rate key.
+- **Environments:** none activated.
+
 ## Not yet a capability
 
-These are built or planned, but rest on ADRs 0133, 0134, 0136, 0159 and 0160,
-all `proposed`. A capability enters this list only once an accepted ADR or a
-closed decision item decides it; #2551 asks for that decision.
+These are built or planned, but rest on ADR 0154, which is `proposed`. A
+capability enters this list only once an accepted ADR or a closed decision item
+decides it.
 
-- **The shared Gateway and its platform wildcard listener, admitting only
-  labelled namespaces** (ADRs 0133, 0134). Built behind
-  `platform-shared-gateway`, on in local after idea 0049's live run (#1210).
-- **A database passthrough listener on 5432** (ADR 0136). Built behind
-  `database-routes`, on in local (idea 0070, #1225).
-- **Service ListenerSets and hostname claims, with reserved names** (ADR 0159).
-  The claim rules (`hostname-claims.ts`), `kore validate`, the judge precheck's
-  claim check and `infra/catalog/reserved-hostnames.json` are built;
-  `service-listener-sets` is off everywhere. Items #1634, #1636, #1642, #1646,
-  #1653 and #1673.
-- **An internal Gateway on the tailnet and an external Gateway on public 443,
-  with limits** (ADR 0160). Built behind `external-gateway` and
-  `external-gateway-limits`, off everywhere; #1675 adds a per-client rate key.
 - **The gateway proxy's replicas and disruption budget** (ADR 0154,
   accepted 2026-12-02, platform-wide). Built behind `gateway-proxy-defaults`, off
   everywhere.

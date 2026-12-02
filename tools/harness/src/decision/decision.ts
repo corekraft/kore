@@ -34,6 +34,8 @@ export interface DecisionPorts {
   /** The spawn environment the sender line is read from. */
   readonly env: Readonly<Record<string, string | undefined>>;
   readonly flagOn: () => Promise<boolean>;
+  /** Whether the ADR 0206 release applies; a caller that gives no reader keeps the reserved result. */
+  readonly llmSizeReleaseOn?: () => Promise<boolean>;
   readonly target: (idea: string) => Promise<DecisionTarget>;
   /** Resolves a plain ticket's issue number to the repository it is in. */
   readonly issue: (number: string) => Promise<IssueTarget>;
@@ -109,8 +111,8 @@ function ownerRoute(input: DecisionInput): string {
 }
 
 /** Refuses a question the reserved list covers, and a category that is itself a reserved one. */
-function refuseReserved(input: DecisionInput): void {
-  const matched = reservedCategory(input.question);
+function refuseReserved(input: DecisionInput, llmSizeRelease: boolean): void {
+  const matched = reservedCategory(input.question, { llmSizeRelease });
   if (matched !== undefined) {
     throw new DecisionError(
       `The question matches the reserved category "${matched}", which belongs to the owner (ADR 0120). Record no decision; ${ownerRoute(input)} instead.`,
@@ -138,7 +140,7 @@ export async function makeDecision(
     );
   }
   checked(input);
-  refuseReserved(input);
+  refuseReserved(input, (await ports.llmSizeReleaseOn?.()) === true);
   const target: IssueTarget & { readonly idea?: string } =
     (input.issue ?? "").trim() !== ""
       ? await ports.issue((input.issue ?? "").trim())
