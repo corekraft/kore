@@ -133,7 +133,6 @@ async function readBriefFile(
     : { brief };
 }
 
-/** The brief a request runs with: --brief as given, or the content of --brief-file; refused when both, neither, or the file is unusable. */
 async function briefOf(
   fs: Pick<FileSystem, "readFile">,
   options: CommandContext["options"],
