@@ -98,6 +98,10 @@ repository root; `mise run kb-check` keeps this list complete.
   active: work the open backlog in five tiers ranked from
   `docs/domains/ranking.yaml`, labelled `tier:0` to `tier:4`, with every other
   ticket paused and plan 18's lanes on hold. Read before picking the next ticket.
+- [`infra/plans/20-no-code-comments.md`](../infra/plans/20-no-code-comments.md) —
+  active: code and config carry no comments; a pinned ast-grep check, one
+  strip and a per-language identity check (ADR 0204). Read before changing a
+  comment rule, the strip or the identity check.
 
 ## Decisions
 
@@ -286,6 +290,7 @@ repository root; `mise run kb-check` keeps this list complete.
 - [`docs/domains/factory/decisions/0201-the-judge-precheck-treats-the-full-workflow-as-developer-tooling.md`](domains/factory/decisions/0201-the-judge-precheck-treats-the-full-workflow-as-developer-tooling.md) — The full-suites workflow is dispatch-only with contents: read and runs no cluster, so its exact file is developer tooling under ADR 0099; this refines ADR 0099 as ADR 0112 does for the live workflow.
 - [`docs/domains/factory/decisions/0202-read-only-roles-are-bounded-by-their-role-definitions-not-the-role-read-only-guard.md`](domains/factory/decisions/0202-read-only-roles-are-bounded-by-their-role-definitions-not-the-role-read-only-guard.md) — The role-read-only guard is removed; disallowedTools Edit, Write and NotebookEdit in the read-only role definitions bound the read-only roles and the judge, and the writer's guard-file refusal goes with the guard.
 - [`docs/domains/factory/decisions/0203-the-judge-precheck-treats-an-image-s-manifest-and-lockfile-as-no-behaviour-change-while-nothing-is-cluster-facing.md`](domains/factory/decisions/0203-the-judge-precheck-treats-an-image-s-manifest-and-lockfile-as-no-behaviour-change-while-nothing-is-cluster-facing.md) — Under no-behaviour-change, an image's package.json, package-lock.json and src test files are not behavioural while nothing in the diff is cluster-facing; this refines ADR 0099 and names the quiet set and its limits.
+- [`docs/decisions/0204-code-and-config-carry-no-comments.md`](decisions/0204-code-and-config-carry-no-comments.md) — Every code and config file carries no comments, only directives; a pinned ast-grep check enforces it, and a change whose output is identical to its base needs no live run.
 
 ## Proposed Decisions
 

@@ -167,6 +167,22 @@ and the main ruleset stays active
 ([ADR 0090](decisions/0090-the-main-ruleset-stays-active-and-audit-rules-sync-into-a-candidate-ruleset.md#decision)).
 _Avoid_: Candidate (alone), staging ruleset
 
+## Code text
+
+**Comment**:
+Any text in a code or config file that the language ignores and that a writer
+could use to record a justification, including doc comments and lint or type
+suppressions. Code carries no comments; the why lives in domain docs and ADRs.
+([ADR 0204](../../decisions/0204-code-and-config-carry-no-comments.md#decision))
+_Avoid_: Note, annotation, doc comment, suppression
+
+**Directive**:
+Ignored text that a tool needs for the file to run at all: a shebang, or a
+Dockerfile `# syntax=` line. It is the only ignored text a file may carry, and it
+holds no free text.
+([ADR 0204](../../decisions/0204-code-and-config-carry-no-comments.md#decision))
+_Avoid_: Pragma, comment
+
 ## Sessions, reviews and send-backs
 
 **Session result**:
