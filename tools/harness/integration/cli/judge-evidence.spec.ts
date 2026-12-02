@@ -1,5 +1,3 @@
-// The judge-evidence checklist item end to end (ADR 0195, #2206): in audit it never changes the
-// verdict, and each would-refuse and each would-pass with evidence missing is a ledger event.
 import { describe, expect, it } from "vitest";
 import {
   EVIDENCE_SECTION,

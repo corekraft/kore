@@ -5,7 +5,6 @@ export interface Migration {
   sql: string;
 }
 
-// Append-only and idempotent: never edit or reorder a shipped migration.
 export const migrations: Migration[] = [
   {
     id: "0001-reference-events",
@@ -13,7 +12,7 @@ export const migrations: Migration[] = [
   },
 ];
 
-const lockKey = 7_201_024; // arbitrary constant shared by every migrate run
+const lockKey = 7_201_024;
 
 export async function migrate(connection: Connection): Promise<string[]> {
   const applied: string[] = [];

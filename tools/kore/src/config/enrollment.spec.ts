@@ -1,4 +1,3 @@
-// ADR: 0056 (ADR 0056, enrollment exemptions)
 import { expect, test } from "vitest";
 import { enrollmentExemptionErrors } from "./enrollment.js";
 import type { Environment, Repository } from "./types.js";
@@ -9,7 +8,6 @@ import {
   fakeRepository,
 } from "./config-support.js";
 
-/** A repository whose catalog manages the given namespaces and whose overlay exempts the given ones. */
 function repositoryWith(
   exemptions: Environment["enrollmentExemptions"] | undefined,
   namespaces: string[] = ["kore-system", "observability"],

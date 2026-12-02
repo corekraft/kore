@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { expect, test, vi } from "vitest";
 import { applyProbePatches, type ProbePatch } from "./patches.js";
 
-// The config barrel's only value this unit reads is the probe names constant (ADR 0098).
 vi.mock("../config/index.js", () => ({
   probeNames: ["livenessProbe", "readinessProbe", "startupProbe"],
 }));
@@ -90,7 +89,6 @@ test("a patch adds missing probe fields and replaces existing ones in the target
   );
   assert.match(out, /scheme: HTTPS\n {10}timeoutSeconds: 5\n {8}resources/);
   assert.doesNotMatch(out, /timeoutSeconds: 1\n {8}resources/);
-  // The sidecar's probe and every other document stay byte-for-byte.
   assert.match(
     out,
     /- name: sidecar\n {8}livenessProbe:\n {10}timeoutSeconds: 1/,

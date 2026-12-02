@@ -1,7 +1,3 @@
-// The gh steps of a hold or a question (plan 18, #2258): the hold's comment, the decision labels the repository
-// lacks created with their description and colour, and one issue edit that adds and removes labels. Each step
-// goes through the injected runner. A label already on the repository is never created again, and a failed
-// step names what is wrong and the rerun that finishes it, so the rerun adds nothing twice.
 import type { Runner } from "../runtime/index.js";
 import type { AnswerLabels } from "./answer-hold.js";
 import {
@@ -11,17 +7,12 @@ import {
 } from "./answer-labels.js";
 import type { AnswerTarget, ApplyResult } from "./answer.js";
 
-/**
- * What gh says when a label create finds the label already there. gh label list is capped at 500, so a label
- * past the cap is listed as missing; its create then says this, and the label is present, not an error.
- */
 const ALREADY_EXISTS = /already exists/i;
 
 type Obj = Record<string, unknown>;
 const isObj = (value: unknown): value is Obj =>
   typeof value === "object" && value !== null;
 
-/** The names gh label list printed, or undefined when it printed no JSON list of labels. */
 function namesOf(stdout: string): Set<string> | undefined {
   let parsed: unknown;
   try {
@@ -39,12 +30,10 @@ function namesOf(stdout: string): Set<string> | undefined {
   );
 }
 
-/** Where editLabels runs: the answer's target, and the rerun its failure messages name (the answer's when none is given). */
 export interface LabelTarget extends AnswerTarget {
   readonly rerun?: string;
 }
 
-/** Creates each label the repository lacks, with its description and colour; a label it has is left as it is. */
 async function createMissing(
   runner: Runner,
   target: AnswerTarget,
@@ -105,11 +94,6 @@ async function createMissing(
   return undefined;
 }
 
-/**
- * Adds and removes decision labels on one issue: the missing ones are created first, then one issue edit
- * makes the change. Nothing to change runs no gh call. The error, when there is one, names the failed step
- * and the rerun the target names (the answer's, unless the caller gives its own).
- */
 export async function editLabels(
   runner: Runner,
   target: LabelTarget,
@@ -139,10 +123,6 @@ export async function editLabels(
   return undefined;
 }
 
-/**
- * Performs a hold or a question through gh: the comment first, when the action has one, then the label
- * edit. A failed comment labels nothing; a failed edit after the comment names the rerun.
- */
 export async function applyLabels(
   runner: Runner,
   target: AnswerTarget,
@@ -184,10 +164,6 @@ export async function applyLabels(
   return { ok: true, commentUrl };
 }
 
-/**
- * Lifts a paused decision's pause through gh: decision:paused is removed with one issue edit, before the
- * decision closes or is rejected. The error, when there is one, names the rerun.
- */
 export function liftPause(
   runner: Runner,
   target: AnswerTarget,

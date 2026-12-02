@@ -24,7 +24,6 @@ function review(
   } satisfies LedgerEvent;
 }
 
-/** A first review of a PR at head aaaaaaaa that found one violation, ending at second 10. */
 const FIRST = (n: number) => [
   review(1, n, "started:aaaaaaaa"),
   review(10, n, "posted:aaaaaaaa", 1),

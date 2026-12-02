@@ -2,17 +2,11 @@ import { PATTERNS } from "./declaration.js";
 import { JudgeError } from "./errors.js";
 
 export interface PrBodyInput {
-  /** The writer's summary; the declaration lines follow it. */
   body: string;
   pattern: string;
-  /** The issue the PR links: written as `Refs #n`, or `Closes #n` when `closes` is set. */
   issue?: number;
   closes?: boolean;
   idea?: string;
-  /**
-   * The merged expand PR a contract names, or `none` for an expand step, which names no earlier
-   * expand PR and so writes no `Expand step:` line.
-   */
   expandStep?: number | "none";
 }
 
@@ -21,11 +15,6 @@ export interface PrBody {
   warnings: string[];
 }
 
-/**
- * Renders a PR body whose declaration `parseDeclaration` and `auditDeclaration` accept:
- * the `Safety pattern:` line comes last. It refuses what the precheck would refuse, so a
- * PR is never created half-declared. `closes` with an idea warns instead (ADR 0079, 0097).
- */
 export function renderPrBody(input: PrBodyInput): PrBody {
   const { pattern, expandStep } = input;
   if (!(PATTERNS as readonly string[]).includes(pattern)) {

@@ -1,11 +1,5 @@
 import type { LedgerEvent } from "./schema.js";
 
-/**
- * Whether a background command is open on the pane at `at` (#854). A background
- * command outlives its turn, so a session.stop does not close it; it stays open
- * until the pane prints a RESULT line after the command started, or until the pane
- * has printed none, so the record cannot tell that the command has ended.
- */
 export function hasOpenBackground(
   events: readonly LedgerEvent[],
   pane: string,

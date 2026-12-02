@@ -3,13 +3,6 @@ import { approvedImageList } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 import { managedNamespaces } from "./gated-release.js";
 
-/**
- * Read-only inventory of the images that run in the catalog-managed platform
- * namespaces (plan Step 7, ADR 0056). Every container, init container and
- * ephemeral container of a live pod is classified; `audit` reports the findings
- * and `enforce` fails bootstrap on any image that is not an approved internal
- * digest. The inventory only ever issues `kubectl get`.
- */
 export const enrollmentLabel = "policy.sigstore.dev/include";
 export const imageInventoryStatusName = "image-inventory";
 
@@ -45,7 +38,6 @@ export interface ImageInventoryStatus {
 
 const digestOf = /@(sha256:[0-9a-f]{64})$/;
 
-/** Registry prefixes whose digests are internal: the mirror and the registry. */
 function internalPrefixes(repository: Repository): string[] {
   const { platformMirror, registry } = repository.environment;
   return [platformMirror, registry.address].flatMap((prefix) =>
@@ -192,7 +184,6 @@ function violations(inventory: ImageInventory): string[] {
   ];
 }
 
-/** The inventory as a platform status row; `enforce` findings are degraded. */
 export async function imageInventoryStatus(
   repository: Repository,
   runner: Runner,

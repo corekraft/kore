@@ -22,8 +22,6 @@ import { apiFor, readDiff, readPr } from "./pr-read.js";
 import type { Api } from "./manifest-source.js";
 import { assess } from "./verdict.js";
 
-// Every collaborator of the precheck is mocked: its behaviour is the wiring the
-// tests below check, not what each collaborator computes.
 vi.mock("./checks.js");
 vi.mock("./declaration.js");
 vi.mock("./diff.js");
@@ -71,7 +69,6 @@ const context = (): CommandContext => ({
 });
 const run = () => precheck(context(), ROOT, REPO, 42, REVIEWERS);
 
-/** A PR that passes every check and whose diff matches its declared pattern. */
 function ready(): void {
   vi.mocked(readPr).mockResolvedValue(PR_VIEW);
   vi.mocked(parseDeclaration).mockReturnValue(DECLARED);

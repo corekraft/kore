@@ -19,14 +19,10 @@ import {
 } from "./answer-reading.js";
 import type { DecisionBrief } from "./brief.js";
 
-// The option readers reach this spec through answer-reading.ts's re-export of option-name.ts, which option-name.spec.ts tests.
 vi.mock("./option-name.js");
 vi.mock("../ledger/index.js", () => ({
   classifyDecisionReply: vi.fn(),
 }));
-// REPLY_LABELS stays real: the reply labels name the other replies. The option reader, the label reader and the
-// reading are mocked: option matching is tested in option-name.spec.ts, so these tests check what decideAnswer does
-// with the names it finds.
 vi.mock("./answer-reading.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./answer-reading.js")>()),
   labelOf: vi.fn(),
@@ -63,7 +59,6 @@ const T2 = "2026-11-29T11:00:00.000Z";
 const SENDER = `sender: the main session (${ANSWER_COMMAND})`;
 const UNBLOCK_INPUT = { edges: [], open: new Set<number>() };
 
-// The option lines of #2763 and #2770 as their briefs write them: bold labels with a letter, and bullets with no bold.
 const OPTIONS_2763 = [
   "**(a) Nothing in the repository; rely on identities (ADR 0091).** Pane writes are bounded by GitHub App token scopes and rulesets.",
   "**(b) Role definition only.** Keep `tools: Read, Grep, Glob, Bash` in `.claude/agents/<role>.md`.",
@@ -104,7 +99,6 @@ const REPLIES: Record<string, DecisionReply> = {
   "option z": { kind: "option", option: "z" },
 };
 
-/** The letters of a brief's options, by position: the names a refusal lists. */
 const LETTERS = ["a", "b", "c", "d", "e"];
 
 function owner(body: string, at: string): AnswerComment {
@@ -125,8 +119,6 @@ function input(overrides: Partial<AnswerInput> = {}): AnswerInput {
 
 beforeEach(() => {
   vi.resetAllMocks();
-  // The label reader returns each option's whole text. Without an implementation labelOf returns undefined, and the
-  // spec would fail on a TypeError instead of on the refusal the merge base gives for the same reply.
   vi.mocked(labelOf).mockImplementation((option) => option);
   vi.mocked(readSender).mockImplementation((body) => {
     const match = /^sender: [^\n(]*\(([^)\n]+)\)/.exec(body);

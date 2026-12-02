@@ -1,5 +1,3 @@
-// The judge-evidence ledger kinds (ADR 0195, #2206): a would-refuse and a would-pass with evidence
-// missing, each naming the pull request, its head commit and the reason.
 import { describe, expect, it } from "vitest";
 import { KINDS, POLLER_KINDS, parseEvent } from "./schema.js";
 

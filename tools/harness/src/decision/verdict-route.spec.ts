@@ -18,9 +18,6 @@ vi.mock("./two-way-check.js", () => ({
   checkRoute: vi.fn(),
 }));
 
-// checkVerdictRoute is the unit: the brief parser, the matcher and the route check are mocked, so each
-// test asserts what it hands them and how it maps their result to a door (ADR 0098, #2254).
-
 const ISSUE = 2254;
 const AUTHOR = "decide-2254";
 const BRIEF = "the brief issue body as GitHub holds it";

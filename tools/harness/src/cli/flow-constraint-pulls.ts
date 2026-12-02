@@ -1,13 +1,10 @@
-// The pull requests the flow limits count, read from GitHub: the open ones and those closed since the day before as-of, each with the labels of the issues it refs and its submitted reviews. Read-only: two `gh pr list` calls, then one `gh issue view` per issue a pull request refs, through the injected runner. The flow domain takes these as plain values (flow/flow-limits.ts).
 import type { PullRequestFacts, ReviewFact } from "../flow/index.js";
 import type { CommandContext, Runner } from "../runtime/index.js";
 
 const REPO = "corekraft/kore";
-/** The most one `gh pr list` call returns; a listing at this size may be missing some. */
 const LISTING_LIMIT = 1000;
 const FIELDS = "number,createdAt,closedAt,mergedAt,reviews,body";
 const DAY_MS = 86_400_000;
-/** An issue a pull request refs: its Refs, Closes or Fixes line names it, as the lanes domain reads it. */
 const REFERENCE = /(?:Refs|Closes|Fixes) #(\d+)/g;
 const OPEN_AT_LIMIT = `gh pr list returned ${LISTING_LIMIT} open pull requests, the most one listing returns, so the flow limits would miss some. The open listing ignores --as-of, so a later --as-of does not help: it needs paging or a narrower search.`;
 const CLOSED_AT_LIMIT = `gh pr list returned ${LISTING_LIMIT} pull requests, the most one listing returns, so the flow limits would miss some. Rerun with a later --as-of.`;
@@ -25,7 +22,6 @@ const dateOf = (value: unknown): Date | undefined => {
   return Number.isNaN(time) ? undefined : new Date(time);
 };
 
-/** The label names an object carries. */
 function labelsOf(raw: Raw): string[] {
   const labels = Array.isArray(raw["labels"]) ? raw["labels"] : [];
   return labels
@@ -33,7 +29,6 @@ function labelsOf(raw: Raw): string[] {
     .filter((name): name is string => typeof name === "string");
 }
 
-/** The reviews submitted at a time; a pending review has none and is left out. */
 function reviewsOf(raw: Raw): ReviewFact[] {
   const reviews = Array.isArray(raw["reviews"]) ? raw["reviews"] : [];
   return reviews.flatMap((review): ReviewFact[] => {
@@ -46,7 +41,6 @@ function reviewsOf(raw: Raw): ReviewFact[] {
   });
 }
 
-/** The issue numbers a pull request's body refs, each once, in the order the body names them. */
 function refsOf(raw: Raw): number[] {
   const body = typeof raw["body"] === "string" ? raw["body"] : "";
   return [
@@ -54,7 +48,6 @@ function refsOf(raw: Raw): number[] {
   ];
 }
 
-/** One pull request's facts, or undefined when gh printed no number or creation time for it. */
 function factsOf(
   raw: Raw,
   labelsByIssue: Map<number, string[]>,
@@ -77,7 +70,6 @@ function factsOf(
   };
 }
 
-/** One `gh pr list` call's entries, or the message saying why it could not be read; a listing at the limit gets `atLimit`. */
 export async function listing(
   runner: Runner,
   args: string[],
@@ -113,7 +105,6 @@ export async function listing(
   return value.map(asRecord);
 }
 
-/** The labels of each issue, one `gh issue view` per issue, all in flight together; the first refusal in issue order stands. */
 async function issueLabelsOf(
   runner: Runner,
   numbers: number[],
@@ -149,10 +140,6 @@ async function issueLabelsOf(
   return labelsByIssue;
 }
 
-/**
- * The pull requests open at as-of or closed since its day, each once, with the labels of the issues each refs. Open at as-of is
- * decided by the flow domain, from these times; a refusal from gh comes back as an error.
- */
 export async function pullRequestsOf(
   context: CommandContext,
   asOf: Date,

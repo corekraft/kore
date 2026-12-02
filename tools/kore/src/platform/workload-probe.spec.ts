@@ -1,4 +1,3 @@
-// Docs: infra/plans/14-test-tiers.md#step-2-pilots
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Repository } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
@@ -6,8 +5,6 @@ import { scope, verdictOf, type AdmissionVerdict } from "./admission-probe.js";
 import { workloadVerdict } from "./workload-probe.js";
 
 vi.mock("./admission-probe.js");
-
-// ADR: 0072
 
 const SOURCE = `10.96.0.50:5000/reference@sha256:${"c".repeat(64)}`;
 const SCOPE = ["--context", "k3d-kore-local", "--namespace", "reference"];
@@ -18,7 +15,6 @@ const repository = {
 const run = vi.fn<Runner["run"]>();
 const runner = { run } as Runner;
 
-/** The server's refusal, as the admission verdict reports it. */
 function verdict(): AdmissionVerdict {
   return { admitted: false, detail: "denied" };
 }
@@ -34,7 +30,6 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-/** The Deployment the probe sent to the server, parsed from the stdin it was given. */
 function sentDeployment(): unknown {
   const [, , body] = vi.mocked(verdictOf).mock.calls[0] ?? [];
   return JSON.parse(String(body));

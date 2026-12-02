@@ -20,16 +20,11 @@ vi.mock("./guard-shell.js");
 
 const ROOT = "/repo";
 
-/** Fake shell: the first word names the command, the rest are its arguments. */
 const words = (line: readonly string[]) => ({
   name: line[0] ?? "",
   args: line.slice(1),
 });
 
-/**
- * git's answer for each subcommand line, keyed by the words after `-C <root>`. A null
- * answer is a git that fails, which the unit reads as no answer.
- */
 function gitAnswers(answers: Record<string, string | null>) {
   vi.mocked(execFileSync).mockImplementation((_file, args) => {
     const key = (args ?? []).slice(2).join(" ");

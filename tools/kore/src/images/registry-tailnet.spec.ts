@@ -1,4 +1,3 @@
-// ADR: 0143
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { featureEnabled, registryPlan } from "../config/index.js";
 import { fakeRepository, fakeRunner } from "./images-support.js";

@@ -1,7 +1,6 @@
 import type { Runner } from "../runtime/index.js";
 import { terminalError, type TerminalError } from "./port.js";
 
-/** The pinned hc version (docs/operations/hc-pin.md). */
 export const HC_VERSION = "0.1.23";
 
 const UPDATE_HINT =
@@ -11,21 +10,15 @@ const UPDATE_HINT =
   HC_VERSION +
   '" (or "hc update --from <file>" for the exact binary), then confirm with "hc --version"';
 
-/** For a missing or broken binary, hc update cannot run, so the pin doc names the install. */
 const DOC_HINT =
   "install the pinned hc " +
   HC_VERSION +
   ' as docs/operations/hc-pin.md describes, then confirm with "hc --version"';
 
-/** The exit code ProcessRunner gives when the command cannot start. */
 const CANNOT_START = 127;
 
 let check: Promise<TerminalError | undefined> | undefined;
 
-/**
- * Compares hc --version with the pin. It runs once per process, and a failure
- * is kept too, so every later call fails the same way without running hc again.
- */
 export function checkHcVersion(
   runner: Runner,
 ): Promise<TerminalError | undefined> {

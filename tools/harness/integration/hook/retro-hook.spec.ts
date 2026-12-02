@@ -1,6 +1,3 @@
-// `harness hook retro-scan`: the command line around the scan.
-// Docs: infra/plans/5-self-maintenance.md#step-2-deterministic-retrospective-scan
-
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";

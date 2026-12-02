@@ -14,10 +14,6 @@ import {
 import { helmTemplateArgs } from "../../src/platform/index.js";
 import { withAbsoluteChart } from "../../src/testing/index.js";
 
-// ADR: 0167
-// ADR: 0168
-// Issue: #1592 (OpenBao on vps as a pinned platform component behind a dark flag)
-
 const run = promisify(execFile);
 const flag = "openbao";
 const overlays = ["local", "vps", "managed-example"];
@@ -29,7 +25,6 @@ type Json = Record<string, any>;
 const isMap = (value: unknown): value is Json =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-/** Helm's merge: maps merge key by key; lists and scalars from a later file replace. */
 function merge(base: Json, layer: Json): Json {
   const out: Json = { ...base };
   for (const [key, value] of Object.entries(layer)) {
@@ -39,7 +34,6 @@ function merge(base: Json, layer: Json): Json {
   return out;
 }
 
-/** The values Helm renders the vps OpenBao release with: the catalog file, then the vps overlay files. */
 async function vpsOpenbaoValues(): Promise<{
   repository: Repository;
   values: Json;
@@ -168,7 +162,6 @@ test("the static seal reads a file path on the memory volume, never a literal ke
     init.volumeMounts.find((mount: Json) => mount.name === "seal-host"),
     { name: "seal-host", mountPath: "/seal-host", readOnly: true },
   );
-  // The main container reads the copy and cannot write it; the host file is mounted only into the init container.
   assert.deepEqual(values.server.volumeMounts, [
     { name: "seal", mountPath: "/openbao/seal", readOnly: true },
   ]);

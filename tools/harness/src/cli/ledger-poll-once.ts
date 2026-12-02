@@ -1,4 +1,3 @@
-// One poll of GitHub for `ledger poll-github`, run once or on each period of --every (#2408).
 import {
   BudgetSpent,
   pollBudget,
@@ -13,15 +12,6 @@ import { pollOutcomeSignals } from "./poll-helpers.js";
 const listingsSpent = (spent: BudgetSpent) =>
   `The windowed share of the poll's gh request budget (${spent.limit} calls) ran out before the issue, pull request and label event listings finished, so this poll recorded nothing. The next poll lists them again from the same start.`;
 
-/**
- * One poll: GitHub's records, then the outcome signals. It writes no freshness stamp: only the
- * scheduled loop stamps the ledger (#2459), so a session start's own poll never makes the next
- * session start skip its poll.
- *
- * Every lane shares one login's GitHub quota (#2517). A poll whose rate check finds the quota
- * under its reserve lists and records nothing, and succeeds with the reason and the reset time
- * as its warning. Otherwise both halves share one request budget, each pass on its fixed share.
- */
 export async function pollOnce(
   context: CommandContext,
   ledger: Ledger,
@@ -49,7 +39,6 @@ export async function pollOnce(
     if (!(error instanceof BudgetSpent)) {
       throw error;
     }
-    // The signals are skipped too: what they record would move the records' start past what they did not list.
     return { ok: true as const, events: [], warnings: [listingsSpent(error)] };
   }
   if (!records.ok) {

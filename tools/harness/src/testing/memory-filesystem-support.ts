@@ -3,7 +3,6 @@ import type { FileSystem } from "../runtime/index.js";
 
 const EXCLUDED = /(^|\/)(node_modules|\.git)(\/|$)/;
 
-/** Whether a path under `cwd` among `keys` matches the glob, as the real walk does: no node_modules or .git. */
 export function hasMatchUnder(
   keys: Iterable<string>,
   cwd: string,
@@ -19,7 +18,6 @@ export function hasMatchUnder(
   return false;
 }
 
-/** An in-memory FileSystem for tests; `files` is inspectable and seedable. */
 export class MemoryFileSystem implements FileSystem {
   readonly files = new Map<string, string>();
 

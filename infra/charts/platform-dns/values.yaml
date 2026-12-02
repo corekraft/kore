@@ -1,28 +1,15 @@
-# Kore derives the zone from the environment's platform.domain field and passes
-# it as `zone`; the chart holds no default, so a missing value fails the render.
 zone: ""
 image:
   repository: docker.io/coredns/coredns
   tag: 1.14.7
   digest: sha256:7efd3c635b03efd68c4e8398fc45f0d993d0e9ab016f72c1cefb0fd6d01aa286
 answer:
-  # Every name in the zone resolves here, so a browser on the host reaches the
-  # published gateway port.
   address: 127.0.0.1
   ttl: 60
-# The sizes the container requests and limits while data-path-guaranteed-qos is on
-# (ADR 0152, issue 1593): the request equals the limit, so the pod is Guaranteed.
-# An environment's values may set them; a flag-on render refuses one that omits them.
 guaranteed: { cpu: 200m, memory: 64Mi }
-# The kore-owned PriorityClass the pod names while data-path-priority-class is on; the
-# oci-registry release creates it (ADR 0152, issue 1531).
 priorityClass: kore-platform-critical
 service:
-  # Unset keeps the Service cluster-internal. An environment that publishes the
-  # DNS sets one node port, used for both UDP and TCP.
   nodePort: null
 gateway:
-  # Kore passes the environment's gateway.name and gateway.namespace; these
-  # match the local overlay. The Service is found by the Gateway's label.
   name: kore-gateway
   namespace: kore-system

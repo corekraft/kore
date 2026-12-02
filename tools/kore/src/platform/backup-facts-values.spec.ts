@@ -1,4 +1,3 @@
-// ADR: 0155
 import { expect, test } from "vitest";
 import type { BackupFacts, Component, Repository } from "../config/index.js";
 import {
@@ -14,7 +13,6 @@ const facts: BackupFacts = {
 const platformConfig = { name: "kore-platform-config" } as Component;
 const other = { name: "kore-platform-backstage" } as Component;
 
-/** A repository carrying the given gate facts, or none. */
 function repository(backupFacts?: BackupFacts): Repository {
   return { backupFacts } as unknown as Repository;
 }

@@ -1,6 +1,3 @@
-// The production evidence source: each fact read from its owner, `gh` for issues and pull requests, the flag manifest, the ledger's activations and the idea records' live runs in vps. Every dependency is faked (ADR 0098).
-// ADR: 0193
-
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { findProof, parseManifest, FlagError } from "../flag/index.js";
 import { IdeaRepository } from "../idea/index.js";
@@ -22,7 +19,6 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-/** A runner that answers `gh` calls from the given table, keyed by the subcommand and number. */
 function gh(
   answers: Record<string, { code?: number; stdout?: string; stderr?: string }>,
 ): Runner {
@@ -38,7 +34,6 @@ function gh(
   } as unknown as Runner;
 }
 
-/** A tree whose manifest text is the given value, or absent when undefined. */
 function tree(manifest: string | undefined): TreeDeps {
   return {
     files: () => [],

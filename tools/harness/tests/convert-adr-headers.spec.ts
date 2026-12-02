@@ -6,10 +6,6 @@ import {
   type TreeFile,
 } from "../scripts/convert-adr-headers.js";
 
-// ADR: 0193 (the code header form, from its 2026-11-28 Refinements)
-
-// Each sample is built from joined rows, so no line of this file starts with a
-// marker: the converter and kb-check read every tracked code line.
 const rows = (...lines: string[]): string => lines.join("\n");
 
 describe("convertHeaderText: a header that links one ADR", () => {

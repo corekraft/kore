@@ -2,7 +2,6 @@ import { beforeEach, expect, test, vi } from "vitest";
 import { applyProbePatches } from "../platform/index.js";
 import { postRender } from "./post-render.js";
 
-// The entry guard reads argv and the real path; both are node built-ins.
 vi.mock("node:fs");
 vi.mock("node:url");
 vi.mock("../platform/index.js");

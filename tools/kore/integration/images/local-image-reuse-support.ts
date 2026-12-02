@@ -10,18 +10,14 @@ import {
   imageFakeRunner as fakeRunner,
 } from "../../src/testing/index.js";
 
-// Shared setup of the reuse integration specs: a support file, not a spec.
-
 const roots: string[] = [];
 
-/** Removes the temp checkouts `checkout` made. */
 export async function removeCheckouts(): Promise<void> {
   await Promise.all(
     roots.splice(0).map((root) => rm(root, { force: true, recursive: true })),
   );
 }
 
-/** A checkout whose app directory is `apps/reference`; `kore-reuse-` names its temp roots. */
 export async function checkout(
   source = "v1",
   reuse = true,
@@ -61,15 +57,12 @@ export function pushedSourceTags(
     .flatMap((line) => line.match(/kore-src-[0-9a-f]{16}/g) ?? []);
 }
 
-/** The registry mocks a spec hoists for `registry.js` and `registry-https.js`. */
 export interface RegistryMocks {
   reference: Mock;
   head: Mock;
 }
 
-/** Registry behaviours over the spec's mocks. */
 export function reuseRegistry({ reference, head }: RegistryMocks) {
-  /** A registry where run tags resolve and a source tag resolves only when held. */
   function registryWith(tags: Map<string, string>): void {
     reference.mockImplementation(async (_repo, _runner, ref) => ref);
     head.mockImplementation(async (url: string) => {
@@ -84,7 +77,6 @@ export function reuseRegistry({ reference, head }: RegistryMocks) {
     });
   }
 
-  /** Runs once to publish the source tag, then returns a registry that holds it. */
   async function published(repository: Repository, runner = fakeRunner()) {
     registryWith(new Map());
     await buildAndSignLocalImage(repository, runner.runner, "reference", entry);

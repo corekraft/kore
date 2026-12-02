@@ -14,13 +14,6 @@ import type { CommandContext } from "./context.js";
 import { boolFlag, stringFlag } from "./flags.js";
 import { print } from "./output.js";
 
-/**
- * Compares the chart lock with the checkout's charts before any cluster work.
- * Outside a proof, running ahead of the last release is normal, so a difference
- * (or packaging that cannot run) is a warning, and any other failure of the
- * check, a lock or release problem, is refused; under `--require-fresh-lock` it
- * refuses, because a proof of a lock that lacks the change tests nothing new.
- */
 async function checkChartLockFreshness(
   repository: Repository,
   runner: Runner,
@@ -51,11 +44,6 @@ async function checkChartLockFreshness(
   }
 }
 
-/**
- * The read-only `fetch-lock`: writes the main chart lock of a commit, the
- * checkout's HEAD by default, to the path given, so a proof can pass it to
- * `--platform-chart-lock`. It touches no cluster and needs no environment lock.
- */
 export async function fetchChartLock(context: CommandContext): Promise<number> {
   const output = stringFlag(context.parsed, "output");
   if (output === undefined) {
@@ -80,7 +68,6 @@ export async function fetchChartLock(context: CommandContext): Promise<number> {
   return 0;
 }
 
-/** The read-only `lock-check`: one row per handed-over release, nonzero on drift. */
 export async function lockCheck(context: CommandContext): Promise<number> {
   const lockPath = stringFlag(context.parsed, "platform-chart-lock");
   if (lockPath === undefined) {
@@ -107,11 +94,6 @@ export async function lockCheck(context: CommandContext): Promise<number> {
   return drifted.length > 0 ? 1 : 0;
 }
 
-/**
- * What `local up` brings up: the repository with both release locks composed
- * into the delivery values, after the chart lock is compared with the checkout.
- * Everything here runs before any cluster call.
- */
 export async function composeLocalDelivery(
   context: CommandContext,
   runner: Runner,

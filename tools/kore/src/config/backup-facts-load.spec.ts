@@ -1,11 +1,9 @@
-// ADR: 0155
 import { beforeEach, expect, test, vi } from "vitest";
 
 const fs = vi.hoisted(() => ({ readdir: vi.fn(), readFile: vi.fn() }));
 vi.mock("node:fs/promises", () => fs);
 const path = vi.hoisted(() => ({ join: vi.fn() }));
 vi.mock("node:path", () => path);
-// The facts builder is its own unit (backup-facts.spec.ts), so it is mocked here (ADR 0098).
 vi.mock("./backup-facts.js", () => ({ backupFacts: vi.fn() }));
 
 import { backupFacts } from "./backup-facts.js";
@@ -18,7 +16,6 @@ const leadsManifest = { spec: { databases: [{ name: "leads-db" }] } };
 const leads = JSON.stringify(leadsManifest);
 const facts: BackupFacts = { targetKind: "off-host", services: {} };
 
-/** An overlay with the given backup flag and a declared target of the given kind. */
 function environment(options: {
   on: boolean;
   kind?: "interim" | "off-host";

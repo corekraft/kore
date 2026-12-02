@@ -7,7 +7,6 @@ const at = (minutes: number) => T0 + minutes * 60_000;
 const PANE = "w3:p1";
 const NOW = at(60);
 
-/** A decision.routed to the owner: the question a pane posted on an issue, `minutes` from T0. */
 function asked(minutes: number, extra: Partial<LedgerEvent> = {}): LedgerEvent {
   return {
     schema: 1,
@@ -26,14 +25,12 @@ function asked(minutes: number, extra: Partial<LedgerEvent> = {}): LedgerEvent {
   };
 }
 
-/** The same event with one optional field left out, as a route recorded without it reads. */
 function without(event: LedgerEvent, field: "pane" | "number"): LedgerEvent {
   const copy = { ...event };
   delete copy[field];
   return copy;
 }
 
-/** An untagged owner reply on an issue, `minutes` from T0. */
 function reply(minutes: number, number = 854): LedgerEvent {
   return {
     schema: 1,

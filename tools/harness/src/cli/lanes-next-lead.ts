@@ -1,7 +1,3 @@
-// `lanes sync`'s next-lead line (plan 18 Step 6, #2234): the one product lead the coordinator starts next,
-// and the running topic lanes to stop. It reads the ready product lanes, the live hc terminals, the host's
-// load and the saved Herdr spaces, then asks the planner. It starts and stops nothing: a proposal only, and a
-// read that fails is reported, never guessed.
 import {
   LEAD_LOAD_LIMIT,
   laneOf,
@@ -26,16 +22,12 @@ import { readyLanesOf } from "./lanes-next-lead-ready.js";
 import type { OpenGraph } from "./lanes-graph.js";
 import { QueueError } from "./queue-error.js";
 
-/** The report `lanes sync` prints: the planner's proposal, or the reason it could not run. */
 export type LeadReport = LeadProposal | { readonly error: string };
 
-/** A running topic lane's terminal, named as `~/lanes/relaunch.sh` names a lane's. */
 const TOPIC_TERMINAL = /^lane-(plan18-.+)$/;
-/** A running product lane's lead terminal, named the same way. */
 const PRODUCT_TERMINAL = /^lane-(product-.+)$/;
 const HEAD = "Next product lead";
 
-/** The lanes with a live lead terminal whose name matches the pattern: the lane is the pattern's first group. */
 function lanesRunning(live: ReadonlySet<string>, pattern: RegExp): Set<string> {
   return new Set(
     [...live].flatMap((name) => {
@@ -45,7 +37,6 @@ function lanesRunning(live: ReadonlySet<string>, pattern: RegExp): Set<string> {
   );
 }
 
-/** Whether a lane's Herdr space is saved: its file under the home directory names an id. */
 async function savedSpace(
   deps: Pick<CliDeps, "env" | "fs">,
   lane: string,
@@ -109,11 +100,6 @@ async function leadOf(
   return proposeLead(input);
 }
 
-/**
- * The next-lead report for one `lanes sync` pass, from the open graph the pass read (`open`). An expected failure
- * (hc cannot list, GitHub or bd refused a read, the graph or ranking cannot be built) comes back as its reason;
- * anything else is a bug and propagates.
- */
 export async function leadReportOf(
   context: CommandContext,
   open: OpenGraph,
@@ -166,7 +152,6 @@ function productStopLine(stopLeads: readonly string[]): string {
   return `Product leads to stop: ${terminals}; each has no ready work left. A proposal only: nothing is stopped.`;
 }
 
-/** The next-lead report as text: its one start line, the topic lanes to stop, then the product leads to stop; or the reason it could not run. */
 export function renderLead(report: LeadReport): string {
   if ("error" in report) {
     return `${HEAD}: could not run: ${report.error}\n`;

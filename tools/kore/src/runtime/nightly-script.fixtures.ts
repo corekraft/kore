@@ -23,20 +23,16 @@ export const FAKE_RECIPIENT =
 export const FAKE_IDENTITY =
   "AGE-SECRET-KEY-1FAKEEPHEMERALIDENTITYFORTHENIGHTLYSPEC";
 
-/** No GIT_* variable: under a git hook GIT_DIR names the real repository, which a fixture's git would read or rewrite (#368). */
 const gitEnv = Object.fromEntries(
   Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_")),
 );
 
-/** The sandbox of the running spec: `repo` is a copy of the real layout, so no run touches the checkout. */
 export const ctx = { dir: "", repo: "", script: "" };
 
-/** Everything a fake wrote that is not a file of the repository or the runner's temp dir. */
 export function outside(name: string): string {
   return join(ctx.dir, "outside", name);
 }
 
-/** Registers the per-test sandbox: a scratch dir, a fake repository, and a fake `kore` that snapshots the overlay and fails. */
 export function useNightlySandbox(): void {
   beforeEach(() => {
     ctx.dir = mkdtempSync(join(tmpdir(), "nightly-spec-"));
@@ -73,7 +69,6 @@ exit 1
   });
 }
 
-/** A fake `kore` and suite runner that log each call, failing the ones named in `failOn`. */
 export function fakes(failOn: string[] = []) {
   const log = join(ctx.dir, "log");
   const fake = join(ctx.dir, "fake.sh");
@@ -101,7 +96,6 @@ exit 0
   return { log, fake };
 }
 
-/** Fake `age-keygen` and `sops`: the sops fake keeps what it was given outside the repository, for the spec to inspect. */
 function cryptoFakes() {
   const keygen = join(ctx.dir, "age-keygen.sh");
   writeFileSync(
@@ -125,7 +119,6 @@ echo "sops: {age: [{recipient: ${FAKE_RECIPIENT}}]} # ENC[AES256_GCM,fake]"
   return { keygen, sops };
 }
 
-/** A stand-in for GNU timeout that only runs the command, so the order tests need no coreutils. */
 function shimDir(): string {
   const bin = join(ctx.dir, "bin");
   mkdirSync(bin, { recursive: true });

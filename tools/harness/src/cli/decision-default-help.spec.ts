@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { decisionDefaultHelp } from "./decision-default-help.js";
 
-// The decision default help record is data. These tests pin what it must say: that the command acts only when
-// both flags are on and audits otherwise, that --dry-run writes nothing, that it never activates a flag,
-// merges or dispatches, its exits, and that its examples name the command.
-
 describe("the decision default help record", () => {
   it("states its purpose, when and whenNot as text", () => {
     expect(decisionDefaultHelp.purpose.trim()).not.toBe("");

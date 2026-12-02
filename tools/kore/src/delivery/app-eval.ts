@@ -1,4 +1,3 @@
-// ADR: 0169
 import { PREDICATE_TYPES, statement, type Statement } from "./attestation.js";
 import type { AppSource } from "./app-source.js";
 import { checkCandidate } from "./candidate.js";
@@ -25,7 +24,6 @@ const CHECKS = [
   "version-reuse",
   "flag-expiry",
 ];
-/** The check the plaintext scan adds to the checks an eval result lists, only when it runs. */
 const PLAINTEXT_CHECK = "app-repository-plaintext-scan";
 
 export interface EvalInput {
@@ -33,14 +31,8 @@ export interface EvalInput {
   digest: string;
   published?: Record<string, string> | undefined;
   today: string;
-  /** True only for the image that carries the migration plan (--carries-plan). */
   carriesPlan?: boolean | undefined;
-  /** The N-1 inputs; the carrier needs them when the release adds a migration. */
   n1?: CarrierInput["n1"];
-  /**
-   * Present only when the app-repository-plaintext-scan flag is on (--plaintext-scan); absent, the
-   * scan does not run and the eval is the one it was before the flag existed.
-   */
   plaintextScan?: PlaintextScanInput | undefined;
 }
 
@@ -56,14 +48,9 @@ export interface EvalReport {
   digest: string;
   failures: string[];
   warnings: string[];
-  /** Present only on a pass: a failing eval yields no payload to sign. */
   attestations?: EvalAttestations;
 }
 
-/**
- * Runs the deterministic checks on one candidate and reports every failure. An expired flag
- * only warns, so a pass with a warning still signs.
- */
 export async function evaluateApp(
   source: AppSource,
   input: EvalInput,
@@ -145,7 +132,6 @@ async function readManifest(source: AppSource): Promise<ParsedManifest> {
   return parseFlagsManifest(text);
 }
 
-/** The base commit's manifest, or undefined when the base has none or it does not parse. */
 async function baseManifest(
   source: AppSource,
 ): Promise<FlagsManifest | undefined> {
@@ -153,10 +139,6 @@ async function baseManifest(
   return text === undefined ? undefined : parseFlagsManifest(text).manifest;
 }
 
-/**
- * The flags this release adds. With no base manifest every flag is new, which conservatively
- * forces feature-flagged; with an unreadable base manifest the same applies.
- */
 function newFlagNames(
   manifest: FlagsManifest | undefined,
   base: FlagsManifest | undefined,
@@ -170,7 +152,6 @@ function newFlagNames(
     .filter((name) => !known.has(name));
 }
 
-/** The flags the base manifest declares and the head does not: what a code contract retires. */
 function retiredFlagNames(
   base: FlagsManifest | undefined,
   head: FlagsManifest | undefined,
@@ -190,7 +171,6 @@ interface AttestInput {
   warnings: string[];
   expired: string[];
   plan: CarrierResult["plan"];
-  /** True when the plaintext scan ran, so the eval result names its check. */
   scanned: boolean;
 }
 

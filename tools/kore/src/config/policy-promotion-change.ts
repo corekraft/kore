@@ -11,8 +11,6 @@ import {
 } from "./policy-promotion.js";
 import type { Repository } from "./types.js";
 
-// ADR: 0072
-
 export interface PromotionChange {
   constraint: string;
   from: string;
@@ -64,11 +62,6 @@ async function readRecord(
   return record;
 }
 
-/**
- * Writes the environment's audit evidence for one constraint from the output of
- * `kubectl get <kind> <name> -o json`. Only the timestamp and the violation
- * count are kept; other environments' evidence is preserved.
- */
 export async function recordPromotionEvidence(
   repository: Repository,
   name: string,
@@ -106,11 +99,6 @@ export async function recordPromotionEvidence(
   return record;
 }
 
-/**
- * Moves one dryrun constraint to its recorded target action, only when the
- * environment's recorded evidence is recent and shows zero violations. Edits
- * the repository only; `kore platform up` applies it.
- */
 export async function promoteConstraint(
   repository: Repository,
   name: string,
@@ -142,7 +130,6 @@ export async function promoteConstraint(
   return { constraint: name, from: "dryrun", to: record.to };
 }
 
-/** Returns one enforcing constraint to dryrun; its evidence stays recorded. */
 export async function rollbackConstraint(
   repository: Repository,
   name: string,

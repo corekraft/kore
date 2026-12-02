@@ -6,46 +6,32 @@ import type { WorktreeEntry } from "./worktree-list.js";
 import { checkMergedWorktree, type Stop } from "./close-worktree-check.js";
 export { DELETABLE_IGNORED } from "./close-worktree-ignored.js";
 
-/** Whether the worktree and its branch were removed, and what was kept and why when they were not. */
 export type Removal =
   { removed: true; message: string } | { removed: false; reason: string };
 
-/** A worktree a prune is about to remove: its path, its branch, and the commit its HEAD is at. */
 export interface PrunedWorktree {
   path: string;
   branch: string;
   sha: string;
 }
 
-/** What a prune would do with one entry of `git worktree list`: remove it, or keep it and say why. */
 export type WorktreeVerdict =
   { verdict: "would remove" } | { verdict: "kept"; reason: string };
 
 const kept = (reason: string): WorktreeVerdict => ({ verdict: "kept", reason });
 
-/** A live hc terminal, with the real path of its cwd. */
 interface LiveAt {
   id: string;
   real: string;
 }
 
-/**
- * The live hc terminals, or why none can be checked: hc could not list them,
- * or a live terminal's cwd could not be resolved, so it could be at any worktree.
- */
 type Live = { terminals: LiveAt[] } | { blind: { cause: string; fix: string } };
 
-/**
- * A path's real path; `"missing"` when it does not exist (ENOENT), which
- * matches nothing; or the failure to resolve it, which keeps what it blocks.
- */
 type Resolved = { real: string } | "missing" | { failure: string };
 
-/** A filesystem error: an Error that carries a string errno code. */
 const isFilesystemError = (error: unknown): error is Error & { code: string } =>
   error instanceof Error && "code" in error && typeof error.code === "string";
 
-/** Resolves `path`; any rejection that is not a filesystem error is a bug, so it is rethrown. */
 async function resolvedOf(links: Links, path: string): Promise<Resolved> {
   try {
     return { real: await links.realpath(path) };
@@ -57,7 +43,6 @@ async function resolvedOf(links: Links, path: string): Promise<Resolved> {
   }
 }
 
-/** Every live hc terminal with its cwd's real path, from one unfiltered list; or why the list cannot be checked. */
 async function liveTerminals(
   terminals: Pick<Terminals, "list">,
   links: Links,
@@ -96,7 +81,6 @@ async function liveTerminals(
   return { terminals: found };
 }
 
-/** The id of the live terminal whose cwd is `real` or inside it, by real path; undefined when none is. */
 function liveTerminalAt(
   real: string,
   live: readonly LiveAt[],
@@ -107,7 +91,6 @@ function liveTerminalAt(
   )?.id;
 }
 
-/** One entry's verdict: only an in-folder branch can be removed, and only when no live terminal is at it and its merge check is mergeable. */
 async function classifyWorktree(
   runner: Runner,
   entry: WorktreeEntry,
@@ -164,18 +147,6 @@ async function classifyWorktree(
     : kept(`${check.cause} ${check.fix}`);
 }
 
-/**
- * Classifies each `git worktree list` entry, in order, for a prune: an agent
- * worktree under `<mainRoot>/.claude/worktrees/` is "would remove" when no live
- * hc terminal is at it and its merge check is mergeable, else kept with that
- * check's cause and fix. A worktree that a live hc terminal is at, or inside,
- * by real path, is kept with that terminal's id. A missing path (ENOENT)
- * matches nothing; any other realpath failure keeps what it blocks, and if hc
- * cannot list its terminals, or a live terminal's cwd cannot be resolved, each
- * agent worktree is kept, since none can be checked. The main checkout, detached or
- * branchless entries and paths outside the folder are kept with a reason. It
- * only reads: it runs no `git worktree remove` and no `git branch -D`.
- */
 export async function classifyWorktrees(
   runner: Runner,
   entries: readonly WorktreeEntry[],
@@ -191,15 +162,6 @@ export async function classifyWorktrees(
   return verdicts;
 }
 
-/**
- * Removes a session's worktree and deletes its branch, only when
- * `checkMergedWorktree` finds it mergeable. Once the checks pass, `record`
- * writes the worktree.pruned event (path, branch, HEAD sha) before anything is
- * removed; a failed write keeps both. The worktree goes without force; the
- * branch is force-deleted only after those checks, because squash merges
- * make the safe delete refuse every merged branch. A refusal names its cause
- * and the fix, and ends by naming `rerun`, the command that retries it.
- */
 export async function removeMergedWorktree(
   runner: Runner,
   worktree: Worktree,

@@ -10,15 +10,9 @@ import {
 } from "../../src/config/index.js";
 import type { Repository } from "../../src/config/index.js";
 
-// ADR: 0165
-// Issue 1552, with the lane lead's decision: the suborg NetworkPolicies and grant policies
-// have their own flag, which needs suborg-tenancy, so the namespace move stays activatable
-// without the network part.
-
 const flag = "suborg-network-policy";
 const overlays = ["local", "vps", "managed-example"];
 
-/** The repository of an overlay with the given flags set; every other flag is the overlay's own. */
 async function withFlags(
   name: string,
   set: Record<string, boolean>,
@@ -78,8 +72,6 @@ test("turning suborg-network-policy on with suborg-tenancy on passes validation 
   );
 });
 
-// managed-example records no cluster.serviceCidr. With both suborg flags on, the chart cannot
-// render the policies without one, so validation refuses before any cluster is touched.
 const managedFlags = {
   [flag]: true,
   "suborg-tenancy": true,

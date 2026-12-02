@@ -5,8 +5,6 @@ import { hostRoot } from "./host-locks.js";
 import { readOwner, type LockOwner } from "./lock-owner.js";
 import { inheritsLock, withEnvironmentLock } from "./lock.js";
 
-// ADR: 0002
-
 vi.mock("node:path");
 vi.mock("./host-locks.js");
 vi.mock("./lock-owner.js");
@@ -14,7 +12,6 @@ vi.mock("./lock.js");
 
 const LOCK = "/host/.kore/locks/host-lease.lock";
 
-/** A lock owner record held by `pid`. */
 function owner(pid: number): LockOwner {
   return {
     pid,

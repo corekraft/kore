@@ -7,13 +7,6 @@ import { expect, test } from "vitest";
 import { findRoot } from "../../src/config/index.js";
 import { withoutSourceHeaders } from "./golden-source-headers.js";
 
-// ADR: 0166
-// ADR: 0172
-// While app-delivery is on, the golden-path ApplicationSet gives each Application its
-// release file as an optional values file, and the workload deploys the release's
-// digest for each component that has one. With no release the lock images render as
-// before. No cluster: helm template only.
-
 const run = promisify(execFile);
 const frontend = `ghcr.io/corekraft/kore/static-frontend-template@sha256:${"a".repeat(64)}`;
 const bff = `ghcr.io/corekraft/kore/kotlin-bff-template@sha256:${"b".repeat(64)}`;
@@ -50,7 +43,6 @@ async function helm(
   return stdout.split("\n---\n").filter((doc) => /^kind:/m.test(doc));
 }
 
-/** The workload render, with the release file at repository path `release` as its values file when given. */
 async function workload(release?: string, ...set: string[]) {
   const root = await findRoot();
   return helm(

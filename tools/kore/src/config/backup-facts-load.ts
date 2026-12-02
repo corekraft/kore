@@ -1,9 +1,3 @@
-// Reads the gate facts of one environment from its spec files (ADR 0155). Read-only:
-// it reads the services directory and contacts no cluster. Loaded only while
-// database-backups is on and the overlay declares a backup target, so a flag-off
-// load reads no file.
-// ADR: 0155
-
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { backupFacts, type ServiceFactRecord } from "./backup-facts.js";
@@ -12,10 +6,6 @@ import type { BackupFacts, Environment } from "./types.js";
 const specSuffix = ".json";
 const releaseSuffix = ".release.json";
 
-/**
- * The gate facts of an environment, or undefined while database-backups is off or no
- * backup target is declared (there is no kind to publish).
- */
 export async function loadBackupFacts(
   root: string,
   environment: Environment,
@@ -36,7 +26,6 @@ export async function loadBackupFacts(
   return backupFacts(target.kind, await readRecords(directory));
 }
 
-/** The spec records of a services directory; an absent directory holds no services. */
 async function readRecords(directory: string): Promise<ServiceFactRecord[]> {
   let entries: string[];
   try {
@@ -64,10 +53,6 @@ async function readRecords(directory: string): Promise<ServiceFactRecord[]> {
   return records;
 }
 
-/**
- * The parsed spec file, or undefined when it is not JSON: kore validate reports the
- * parse error, and the fact fails closed meanwhile.
- */
 async function readManifest(path: string): Promise<unknown> {
   let text: string;
   try {
@@ -82,7 +67,6 @@ async function readManifest(path: string): Promise<unknown> {
   }
 }
 
-/** An error naming the path that cannot be read and the fix, with the cause kept for the reader. */
 function unreadable(path: string, cause: unknown): Error {
   return new Error(
     `${path} is unreadable (${String(cause)}); restore read access to the environment's service records, or turn database-backups off until they can be read (ADR 0155)`,

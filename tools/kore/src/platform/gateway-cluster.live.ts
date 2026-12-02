@@ -11,15 +11,10 @@ import type { Runner } from "../runtime/index.js";
 import { proofManifests } from "./gateway-proof.js";
 import type { Json, ProofOptions } from "./gateway-proof.js";
 
-// ADR: 0013
-// Live-only helpers for gateway.live.spec.ts. Nothing here reads or
-// prints a Secret value.
-
 type Repository = Awaited<ReturnType<typeof loadRepository>>;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** Polls `work` until `problem` finds nothing wrong, naming the last problem. */
 export async function eventually<T>(
   what: string,
   work: () => Promise<T>,
@@ -91,8 +86,6 @@ async function proofOptions(
 ): Promise<ProofOptions> {
   const { secrets } = cluster.repository.environment;
   const gateway = internalGateway(cluster.repository.environment);
-  // The echo backend runs the exact image the reference app already runs: it
-  // is signed, admitted, and present on the node, so nothing new is approved.
   const image = await reference(cluster, "image");
   assert.match(image, /@sha256:[0-9a-f]{64}$/, "the reference image is pinned");
   return {
@@ -107,7 +100,6 @@ async function proofOptions(
   };
 }
 
-/** Applies the proof objects in a throwaway namespace, removed in `finally`. */
 export async function withProofNamespace(
   fn: (cluster: Cluster, options: ProofOptions) => Promise<void>,
 ): Promise<void> {
@@ -134,7 +126,6 @@ export async function mkcertRoot(runner: Runner): Promise<string> {
   return result.stdout.trim();
 }
 
-/** Curl the HTTPS endpoint verifying the kore local CA; never `--insecure`. */
 export async function httpsGet(
   cluster: Cluster,
   options: ProofOptions,
@@ -184,7 +175,6 @@ export async function helmRevisions(cluster: Cluster): Promise<string[]> {
       "--kube-context",
       cluster.repository.environment.kubeContext,
       "list",
-      // Helm 4 lists releases in every status by default and has no --all.
       "--all-namespaces",
       "--output",
       "json",

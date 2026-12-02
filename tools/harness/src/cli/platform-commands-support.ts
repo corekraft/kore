@@ -1,4 +1,3 @@
-// Fixtures for the platform command specs. A support file is not a unit, so it needs no spec (ADR 0098).
 import { vi } from "vitest";
 import type { Command } from "../runtime/index.js";
 import { contextWith } from "./command-support.js";
@@ -26,7 +25,6 @@ export function command(name: string): Command {
   return found;
 }
 
-/** A context over fakes: the files by path, the stdin text, and what the commands print. */
 export function setup(
   options: Record<string, string | boolean>,
   files: Record<string, string> = {},

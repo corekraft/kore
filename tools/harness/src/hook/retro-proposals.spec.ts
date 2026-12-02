@@ -1,7 +1,3 @@
-// The retro scan's proposals as a unit: pure inputs in, ready commands out.
-// Nothing here files, changes or enforces anything.
-// Docs: infra/plans/12-self-improving-loop.md (Step 2)
-
 import { describe, expect, it } from "vitest";
 import {
   EVIDENCE,

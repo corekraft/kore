@@ -47,7 +47,6 @@ export function ports(over: Partial<JudgmentPorts> = {}): JudgmentPorts {
 
 export const admitted = () => vi.fn().mockResolvedValue(undefined);
 
-/** The default behaviour of each mocked helper: names as the module makes them, and an empty flow. */
 export function primeMocks(): void {
   vi.mocked(judgmentName).mockImplementation(
     (idea, ord) => `idea-${idea}-judgment-r${ord}`,
@@ -77,7 +76,6 @@ export function primeMocks(): void {
   vi.mocked(decide).mockReturnValue({ step: "needs-info", reason: "r" });
 }
 
-/** A flow whose latest judgment pane is `state` and has no reader round yet. */
 export function decidingFlow(
   state: FlowPane["state"],
   over: Partial<Flow> = {},

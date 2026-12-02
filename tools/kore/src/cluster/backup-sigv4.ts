@@ -7,13 +7,9 @@ export interface SigV4Credentials {
 
 export interface SigV4Request {
   method: string;
-  /** The canonical path: each segment already URI-encoded, slashes kept. */
   path: string;
-  /** The canonical query: sorted by name, each name and value URI-encoded; empty when absent. */
   query?: string;
-  /** Lower-case header names; must include `host` and `x-amz-date`. */
   headers: Record<string, string>;
-  /** Hex SHA-256 of the body, which SigV4 signs with the request. */
   payloadHash: string;
 }
 
@@ -22,7 +18,6 @@ export interface SigV4Scope {
   service: string;
 }
 
-/** The basic ISO 8601 UTC form SigV4 signs, for example 20150830T123600Z. */
 export function amzDate(now: Date): string {
   return now
     .toISOString()
@@ -38,11 +33,6 @@ function sha256Hex(data: string): string {
   return createHash("sha256").update(data, "utf8").digest("hex");
 }
 
-/**
- * The Authorization header value for one request, built with Node's own
- * crypto so no SDK is a runtime dependency. The signed headers are every
- * header the request carries, sorted by name.
- */
 export function authorization(
   request: SigV4Request,
   credentials: SigV4Credentials,

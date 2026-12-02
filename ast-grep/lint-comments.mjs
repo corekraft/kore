@@ -1,6 +1,6 @@
 import { basename, extname } from "node:path";
 
-export const enforce = false;
+export const enforce = true;
 
 const astGrepExtensions = new Set([
   ".ts",

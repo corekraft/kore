@@ -1,13 +1,7 @@
 import type { FileSystem } from "../runtime/index.js";
 import { hasMatchUnder } from "./memory-filesystem-support.js";
 
-/**
- * An in-memory file system for tests, keyed by absolute path with directories
- * implied. Any path outside `root` throws, so a command that builds a path
- * from the working directory instead of the repository root fails loudly.
- */
 export class MemoryFileSystem implements FileSystem {
-  /** Runs before each createFile; a test uses it to play a competing writer. */
   beforeCreate: ((path: string) => void) | undefined;
 
   constructor(

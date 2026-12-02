@@ -1,16 +1,9 @@
-// The bypass corpus is data: every attempt names the rule it must trip, and the corpus does not shrink silently. The cases run through the hook in integration/hook/guard-corpus.spec.ts.
-
 import { describe, expect, it } from "vitest";
 import { CORPUS, ORDINARY, type CorpusCase } from "./guard-corpus.js";
 import { READS_REFUSED } from "./guard-corpus-reads.js";
 import { GUARD_ROLES, READ_ONLY_ROLES } from "./guard-roles.js";
 import { roleCoverage } from "./guard-role-coverage.js";
 
-/**
- * Attempts that were refused as `role-read-only` for a read-only role before #2676 G1a. The role
- * definition bounds those roles now (#2763, option b), so none of these may stay a corpus case for
- * them.
- */
 const RETIRED_ATTEMPTS: readonly { tool: CorpusCase["tool"]; input: string }[] =
   [
     { tool: "Bash", input: "git commit -m x" },

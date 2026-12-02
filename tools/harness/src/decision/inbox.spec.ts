@@ -22,10 +22,6 @@ import {
   input,
 } from "./inbox-support.js";
 
-// The run is the unit: its reads (the graph, the open decisions, the owner-items issue, the digest window and
-// the digest), its routing and rendering, and its block write are mocked. Each read's own parsing and refusals
-// are the read's spec's (inbox-open.spec.ts, inbox-digest.spec.ts).
-
 vi.mock("../plan/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../plan/index.js")>()),
   readGraphIssues: vi.fn(),

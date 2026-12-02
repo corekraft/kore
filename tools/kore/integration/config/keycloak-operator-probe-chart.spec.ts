@@ -5,11 +5,6 @@ import { promisify } from "node:util";
 import { test } from "vitest";
 import { findRoot } from "../../src/config/index.js";
 
-// Docs: infra/catalog/compatibility.md (the Keycloak operator's startup probe, issue 2011)
-
-// The operator Deployment's startupProbe, rendered with the failure threshold
-// unset and set (issue 2011). No cluster: helm template only.
-
 const run = promisify(execFile);
 const digest = `sha256:${"a".repeat(64)}`;
 

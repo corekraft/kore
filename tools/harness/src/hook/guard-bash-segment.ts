@@ -1,5 +1,3 @@
-// Checks one shell segment of a Bash command against the segment rules. guard-bash.ts
-// splits the command into segments and joins the findings with its whole-command rules.
 import {
   checkDenyRemovalBash,
   checkGuardrailBash,
@@ -67,7 +65,6 @@ export async function checkBashSegment(
     return [keychainBlock()];
   }
 
-  // Every check runs: each finding takes its own rule's mode, so a promoted rule can block past an audit one.
   return [
     hcWrite,
     await sopsWrite(name, segment, text, ctx),

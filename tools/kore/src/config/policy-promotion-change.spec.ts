@@ -1,4 +1,3 @@
-// ADR: 0072
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { beforeEach, expect, test, vi } from "vitest";
@@ -27,10 +26,8 @@ const NOW = new Date("2026-11-08T12:00:00Z");
 const FRESH = "2026-11-07T10:00:00Z";
 const EVIDENCE = { observedAt: FRESH, totalViolations: 0 };
 
-// readdir is overloaded; the typed view is the one the policy code calls.
 const listDir = vi.mocked<(path: string) => Promise<string[]>>(readdir);
 
-/** The files the fake filesystem holds, by absolute path. */
 const files = new Map<string, string>();
 
 const constraintText = (action: string) =>
@@ -72,7 +69,6 @@ const record = (fields: Record<string, unknown> = {}) => ({
   ...fields,
 });
 
-/** A record file on disk, parsed as the given value. */
 function onDisk(value: unknown): void {
   files.set(RECORD, JSON.stringify(value));
   vi.mocked(parseJson).mockReturnValue(value);

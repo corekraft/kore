@@ -1,7 +1,3 @@
-// `guardrail activate`: changes a guardrail's mode, or removes it, only when a person has
-// approved the change on the idea's issue. The approver is the owner login of the harness
-// config, never a flag, and a label never counts.
-// Plan: infra/plans/12-self-improving-loop.md (Step 4).
 import {
   GuardrailActivate,
   GuardrailError,
@@ -62,7 +58,6 @@ interface View {
   labels?: { name?: string }[];
 }
 
-/** Comments, labels and the refusal comment go through gh on the repository this bundle was built in. */
 function ghPorts({ deps }: CommandContext, root: string, repo: string) {
   const view = async (issue: string): Promise<View> => {
     const done = await deps.runner.run(
@@ -101,7 +96,6 @@ function ghPorts({ deps }: CommandContext, root: string, repo: string) {
   };
 }
 
-/** The inventory and settings files, and the ledger event, that an activation writes. */
 function filePorts(
   { deps }: CommandContext,
   root: string,
@@ -188,7 +182,6 @@ async function activateMode(context: CommandContext): Promise<number> {
   return report(context, done);
 }
 
-/** Prints the outcome: JSON with --json, the reason when refused, and the sender-line warning on stderr. */
 function report({ deps, json }: CommandContext, done: ActivateResult): number {
   if (json) {
     deps.stdout(`${JSON.stringify(done)}\n`);
@@ -208,7 +201,6 @@ function report({ deps, json }: CommandContext, done: ActivateResult): number {
   return 0;
 }
 
-/** The help record for `guardrail activate`: changes a mode only on a person's recorded approval. */
 const activateHelp: CommandHelp = {
   purpose:
     "Changes a guardrail's mode, or removes it, only when a person has approved that change on the idea's issue. The approval is a comment from the owner login, made after the request, with the line approve <rule>:<from>><to>. The owner login is ownerLogin in .claude/harness.json, else the repository's owner. On approval it rewrites the rule in .claude/guardrails.yaml, regenerates the settings deny list for a deny rule, and records a guardrail.activated event. An approving comment that carries a sender line still approves, but the change warns on stderr and in the JSON warning field, and also records a guardrail.approval-warned event.",

@@ -1,4 +1,3 @@
-// ADR: 0149
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   environments,
@@ -22,7 +21,6 @@ const FLAG = "suborg-tenancy";
 const BASE = "/repo";
 const MANIFEST_TEXT = '{ "flags": [] }';
 
-/** An overlay for one environment, declaring the given features. */
 function overlayOf(
   environment: string,
   features: Record<string, boolean>,

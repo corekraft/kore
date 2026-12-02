@@ -1,7 +1,3 @@
-// The deny unit: the generated settings deny list, its drift check, and pattern
-// matching. Inventories are typed literals, so the parser is not a collaborator.
-// Docs: infra/plans/14-test-tiers.md#step-1-foundations
-
 import { describe, expect, it } from "vitest";
 import type { Guardrail, Inventory } from "./inventory.js";
 import { denyDrift, denyList, denyMatches, settingsWithDeny } from "./deny.js";

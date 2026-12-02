@@ -25,7 +25,6 @@ import { acquire } from "./poll-lock.js";
 import { readPollCursor, writePollCursor } from "./poll-cursor.js";
 import { pollSignals } from "./github-signals.js";
 
-// Factories, not automocks: an automock loads the real module, which the budget charges to each test.
 vi.mock("./github-windowed.js", () => ({ readWindowed: vi.fn() }));
 vi.mock("./github-overturns.js", () => ({
   decisionIssues: vi.fn(),
@@ -37,7 +36,6 @@ vi.mock("./poll-cursor.js", () => ({
   writePollCursor: vi.fn(),
 }));
 
-/** A budget whose runner for each share is one stand-in, so a spec can tell which share a pass was given. */
 function tagged(): PollBudget {
   const runners = new Map<PollShare, Runner>();
   return {
@@ -50,7 +48,6 @@ function tagged(): PollBudget {
   };
 }
 
-/** One poll over fakes, holding the given recorded events; `since` and a budget only when the test gives them. */
 function setup(
   known: ReturnType<typeof signal>[] = [],
   extra: { since?: string; budget?: PollBudget } = {},

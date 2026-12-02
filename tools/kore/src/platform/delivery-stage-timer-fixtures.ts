@@ -5,9 +5,6 @@ import {
   type DeliveryTimerOptions,
 } from "./delivery-stage-timer.js";
 
-// The fixtures and the fake cluster the delivery-stage timer's unit specs share.
-// Each spec stubs the stage arithmetic itself (ADR 0098).
-
 export const MERGED = "2026-11-18T10:00:00Z";
 export const MERGED_MS = Date.parse(MERGED);
 
@@ -19,8 +16,6 @@ export const options: DeliveryTimerOptions = {
   mergedAt: MERGED,
 };
 
-// The stage seconds the timeline stub hands back, so the timer's report can be
-// checked for carrying them as they are.
 export const STAGES: StageTime[] = [
   { stage: "namespace", seconds: 5 },
   { stage: "sync", seconds: 10 },
@@ -30,13 +25,8 @@ export const STAGES: StageTime[] = [
   { stage: "readiness", seconds: 5 },
 ];
 
-// kubectl's NotFound for an object that is not there. The two optional sources
-// of the certificate stage are read as absent on it; any other failed read fails.
 export const NOT_FOUND = Symbol("not found");
 
-// The Service's shared HTTPRoute, Accepted by its parent (the shared Gateway) at
-// 10:00:40, ten seconds before the Certificate's Ready time, so a read of the
-// wrong source would show.
 export const SHARED_ROUTE = {
   status: {
     parents: [
@@ -58,9 +48,6 @@ export const SHARED_ROUTE = {
   },
 };
 
-// One cluster state for a cold delivery of `shop`, merged at MERGED. Each
-// stage's time source is a field of the object that carries it. The Service has
-// no shared route, so its certificate is the stage's source.
 export const COLD = {
   namespace: { metadata: { creationTimestamp: "2026-11-18T10:00:05Z" } },
   route: NOT_FOUND,
@@ -124,12 +111,8 @@ export const COLD = {
   },
 };
 
-// A cluster state keyed by resource; an undefined key is a read that fails, and
-// NOT_FOUND is a read of an object that is not there.
 export type Cluster = Record<string, unknown>;
 
-// Replies to the read-only kubectl gets the timer makes, keyed by the resource
-// named after `get`.
 export function clusterReply(cluster: Cluster) {
   const byResource: Record<string, unknown> = {
     namespace: cluster.namespace,
@@ -162,7 +145,6 @@ export function timerWith(cluster: Cluster) {
   return { timer, run };
 }
 
-export // The resource each read-only get names, in the order the timer made the reads.
-function readOrder(run: ReturnType<typeof fakeRunner>["run"]): string[] {
+export function readOrder(run: ReturnType<typeof fakeRunner>["run"]): string[] {
   return run.mock.calls.map(([, args]) => args[args.indexOf("get") + 1] ?? "");
 }

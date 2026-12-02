@@ -4,7 +4,6 @@ import { report, scenario } from "./judge-support.js";
 
 const CONFIG = "/repo/.claude/harness.json";
 
-/** A precheck of PR 42 with the given harness config file, or none, and an optional --reviewer flag. */
 function precheckWith(config?: string, flag?: string) {
   const h = scenario({
     files: config === undefined ? {} : { [CONFIG]: config },

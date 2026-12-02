@@ -1,8 +1,6 @@
-// ADR: 0128
 import { expect, test, vi } from "vitest";
 import { prove, proveFailing, proofEvents } from "./alert-delivery-support.js";
 
-// The poll is a stand-in that reads at most three times and gives up, so no test waits on a real timer.
 vi.mock("./alert-delivery-poll.live.js", () => ({
   awaitValue: async (read: () => Promise<unknown>) => {
     for (let attempt = 0; attempt < 3; attempt += 1) {

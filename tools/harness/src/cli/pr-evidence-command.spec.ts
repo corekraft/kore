@@ -7,8 +7,6 @@ import { prEvidenceRun, writeEvidenceFor } from "./pr-evidence-command.js";
 import { JudgeError } from "../judge/index.js";
 import { failed, prNumber, repoOf } from "./judge-shared.js";
 
-// Factory mocks, not importOriginal: the real evidence, hook, judge, guardrail
-// and judge-shared modules loaded on import put this spec over its budget (#2381).
 vi.mock("../evidence/index.js", () => ({
   reachesCluster: vi.fn(),
   writeEvidence: vi.fn(),
@@ -84,9 +82,7 @@ beforeEach(() => {
   vi.mocked(failed).mockReturnValue(1);
   vi.mocked(prNumber).mockReturnValue(2192);
   vi.mocked(repoOf).mockResolvedValue("corekraft/kore");
-  // The guard lets a plain command through unless a test says it blocks.
   vi.mocked(evaluate).mockResolvedValue({ action: "allow" });
-  // No command reaches a cluster unless a test says it does.
   vi.mocked(reachesCluster).mockReturnValue(false);
   vi.mocked(withoutSender).mockImplementation((body) => body);
   vi.mocked(signedBody).mockImplementation((_env, _command, body) => ({

@@ -8,7 +8,6 @@ import { findRoot, loadRepository } from "../../src/config/index.js";
 import { unmirroredImages } from "../../src/testing/index.js";
 
 test("managed-example rewrites every approved platform image to the signed mirror", async () => {
-  // loadRepository validates, so a missing or drifted rewrite fails the load.
   const repository = await loadRepository("managed-example");
   assert.equal(
     repository.environment.platformMirror,

@@ -98,7 +98,7 @@ description = "Report per-file identity as JSON: mise run identity-check -- [--j
 run = "node tools/harness/src/cli/identity-check-main.mjs"
 
 [tasks."lint:comments"]
-description = "Report comments in code and config as JSON, in audit (exit 0): mise run lint:comments [files...]. Matches per language and per file, and the tracked files no rule covers and no exemption names. ast-grep/lint-comments.mjs holds the switch that makes a match exit non-zero"
+description = "Report comments in code and config as JSON and exit non-zero on a match: mise run lint:comments [files...]. Matches per language and per file, and the tracked files no rule covers and no exemption names. ast-grep/lint-comments.mjs holds the enforce switch"
 run = "node ast-grep/lint-comments-main.mjs"
 
 [tasks.test-hooks]

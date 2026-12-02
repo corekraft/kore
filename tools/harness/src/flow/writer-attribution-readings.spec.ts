@@ -5,8 +5,6 @@ import { readingsOf, spendBefore } from "./writer-dollars.js";
 import { linkedAgents, writerGroup } from "./writer-join.js";
 import { event } from "./writer-cost-support.js";
 
-// ADR 0098: writerDollarsIn is the unit; every collaborator is a mock, and the test counts how
-// often the events are scanned for the token.split readings (#2765).
 vi.mock("./writer-dollars.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./writer-dollars.js")>()),
   readingsOf: vi.fn(() => []),

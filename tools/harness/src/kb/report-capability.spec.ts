@@ -25,7 +25,6 @@ const capability = {
   fix: "run node skills/bin/harness.mjs capability status --write to rewrite it",
 };
 
-/** run() with its log lines collected, so a test asserts the whole output. */
 async function runWith(argv: string[], overrides: Partial<KbDeps> = {}) {
   const deps: KbDeps = {
     files: () => [],

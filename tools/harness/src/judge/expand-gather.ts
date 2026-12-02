@@ -2,7 +2,6 @@ import { readExpandStep } from "./expand-step.js";
 import type { ExpandCheck } from "./expand-step-check.js";
 import type { Api } from "./manifest-source.js";
 
-/** The expand step a contract names, read through the caller's gh api. */
 export function gatherExpandStep(args: {
   api: Api;
   pr: number;

@@ -1,5 +1,3 @@
-// The ledger watch's planner and the ledger schema, run together (plan 16, Step 4 (e)): every event the planner
-// can emit must parse as a stored event, or the real ledger refuses it and the watch stops on its first record.
 import { describe, expect, it } from "vitest";
 import {
   lastReadings,
@@ -10,7 +8,6 @@ import type { Status, Terminal } from "../../src/terminal/index.js";
 
 const AT = "2026-11-22T10:00:00.000Z";
 
-/** A session terminal in a state the planner reads: live with a status, live with none, or finished. */
 function terminal(overrides: Partial<Terminal>): Terminal {
   return {
     id: "t2",

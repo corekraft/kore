@@ -1,17 +1,11 @@
 import type { Repository } from "../config/index.js";
 import { CommandError, type Runner } from "../runtime/index.js";
 
-// ADR: 0028
-// Helpers for the opt-in live admission specs (`*.live.spec.ts`). They
-// only ever dry-run admission or push throwaway test images; nothing here
-// deploys a workload.
-
 export interface AdmissionVerdict {
   admitted: boolean;
   detail: string;
 }
 
-/** What the API server says when a webhook, or its absence, refuses a request. */
 const WEBHOOK_REFUSAL =
   /admission webhook|failed calling webhook|denied the request/i;
 
@@ -25,15 +19,11 @@ export function scope(repository: Repository, namespace: string): string[] {
 }
 
 export interface ProbeOptions {
-  /** Where the probed image sits in the pod; defaults to a main container. */
   placement?: "container" | "initContainer";
-  /** The main container's image when `placement` is `initContainer`. */
   trusted?: string;
-  /** The ServiceAccount the probe pod names; omitted, the pod names none. */
   serviceAccountName?: string;
 }
 
-/** Runs `kubectl`; a webhook refusal is a verdict, anything else is rethrown. */
 export async function verdictOf(
   runner: Runner,
   args: string[],
@@ -56,13 +46,6 @@ export async function verdictOf(
   }
 }
 
-/**
- * Server dry-runs a Pod with `image` in `namespace` and says whether admission
- * accepts it. A webhook refusal is a verdict; any other failure is rethrown so
- * an unreachable cluster is never mistaken for a denial. With an init
- * container placement the image runs only there, beside a `trusted` main
- * container, so only the probed image can cause a denial.
- */
 export async function admissionVerdict(
   repository: Repository,
   runner: Runner,
@@ -108,13 +91,6 @@ interface PodList {
   }[];
 }
 
-/**
- * The name of a Running pod whose first container runs `image`, the target of
- * an ephemeral container probe. It is found by image so no label convention
- * is assumed. A pod already being deleted is skipped: it stays Running through
- * its grace period, but admission deliberately does not validate it, so a
- * probe of it would be admitted whatever the image.
- */
 export async function runningPodWithImage(
   repository: Repository,
   runner: Runner,
@@ -147,11 +123,6 @@ export async function runningPodWithImage(
   return name;
 }
 
-/**
- * Server dry-runs adding an ephemeral container of `image` to the running
- * pod, the same request as `kubectl debug`, and says whether admission accepts
- * it. Nothing is attached: a dry run persists no change.
- */
 export async function ephemeralContainerVerdict(
   repository: Repository,
   runner: Runner,
@@ -172,7 +143,6 @@ export async function ephemeralContainerVerdict(
   ]);
 }
 
-/** The image the application's workload runs: the kore-signed digest. */
 export async function deployedImage(
   repository: Repository,
   runner: Runner,
@@ -207,19 +177,10 @@ function splitDigest(image: string): { repository: string; digest: string } {
   return { repository: image.slice(0, at), digest: image.slice(at + 8) };
 }
 
-/**
- * The signed image's repository addressed by tag alone. `kore-local` is the
- * tag `kore app image` publishes beside every digest, so the reference names
- * the signed content without pinning it.
- */
 export function tagOnlyReference(image: string, tag = "kore-local"): string {
   return `${splitDigest(image).repository}:${tag}`;
 }
 
-/**
- * The same repository with one digest character changed: a well-formed digest
- * for content nobody pushed or signed.
- */
 export function modifiedDigestReference(image: string): string {
   const { repository, digest } = splitDigest(image);
   const last = digest.slice(-1);
@@ -227,7 +188,6 @@ export function modifiedDigestReference(image: string): string {
   return `${repository}@sha256:${digest.slice(0, -1)}${replacement}`;
 }
 
-/** Scales one Deployment; the caller waits for the result and restores it. */
 export async function scaleDeployment(
   repository: Repository,
   runner: Runner,

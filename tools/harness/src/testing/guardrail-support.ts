@@ -1,4 +1,3 @@
-// The committed inventory, for specs that exercise the guard against today's modes.
 import { readFileSync } from "node:fs";
 import {
   INVENTORY_PATH,
@@ -14,7 +13,6 @@ export const committedInventoryText = readFileSync(
 );
 export const committedInventory = parseInventory(committedInventoryText);
 
-/** The committed inventory with some rules moved to another mode. */
 export function inventoryWith(modes: Record<string, Mode>): string {
   return JSON.stringify({
     guardrails: committedInventory.guardrails.map((g) => ({

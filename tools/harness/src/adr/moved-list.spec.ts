@@ -1,6 +1,3 @@
-// docs/decisions/moved.md: each moved ADR number and its new home, for links that cannot be rewritten (#2315).
-// ADR: 0193
-
 import { describe, expect, it } from "vitest";
 import { MOVED, renderMoved } from "./moved-list.js";
 

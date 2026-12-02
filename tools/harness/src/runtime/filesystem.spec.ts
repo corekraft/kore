@@ -28,7 +28,6 @@ vi.mock("node:fs/promises");
 vi.mock("node:path");
 vi.mock("node:readline");
 
-/** A readline interface's async iterator over `lines`. */
 function linesOf(lines: string[]) {
   return {
     async *[Symbol.asyncIterator]() {
@@ -37,7 +36,6 @@ function linesOf(lines: string[]) {
   };
 }
 
-/** A read stream as the fake sees it: only the `destroy` the reader calls. */
 function fakeReadStream() {
   return { destroy: vi.fn() };
 }
@@ -239,7 +237,6 @@ describe("nodeFileSystem: reading part of a file", () => {
 });
 
 describe("nodeFileSystem.hasGlobMatch", () => {
-  /** A walk that yields `paths` and counts how many the caller pulled. */
   function walk(paths: string[]) {
     const pulled = { count: 0 };
     async function* generator() {

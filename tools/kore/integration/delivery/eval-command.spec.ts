@@ -7,8 +7,6 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { EvalReport } from "../../src/delivery/index.js";
 import { main } from "../../src/testing/index.js";
 
-// The eval runs on a real git repository built from the fixture app: a base commit with
-// the checkout alone, and a head commit that adds flags.yaml under the Safety-pattern trailer.
 const fixture = fileURLToPath(new URL("./fixtures/app", import.meta.url));
 const digest = `sha256:${"e".repeat(64)}`;
 const version = "1.2.3+abc1234";
@@ -19,13 +17,11 @@ let scratch: string;
 let base: string;
 let written: string[];
 
-// Under a git hook GIT_DIR names the real repository, so the fixture's git runs without GIT_* (#368).
 const withoutGit = () =>
   Object.fromEntries(
     Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_")),
   );
 
-// The GIT_* names the test process inherited; they are cleared for the test and restored after.
 const inheritedGit = Object.entries(process.env).filter(([name]) =>
   name.startsWith("GIT_"),
 );
@@ -47,8 +43,6 @@ const git = (...args: string[]) =>
     { encoding: "utf8", env: withoutGit() },
   );
 
-// The fixture keeps the manifest as flags.json, so a formatter cannot rewrite it into non-JSON
-// YAML; the test writes it to the app as flags.yaml.
 const fixtureText = (path: string) => readFile(join(fixture, path), "utf8");
 
 beforeEach(async () => {
@@ -62,7 +56,6 @@ beforeEach(async () => {
   git("add", "-A");
   git("commit", "--quiet", "-m", "chore: start the checkout");
   base = git("rev-parse", "HEAD").trim();
-  // The platform always passes --published; an empty list is the first release's.
   await writeFile(join(scratch, "published.json"), "{}");
   written = [];
   vi.spyOn(process.stdout, "write").mockImplementation((chunk) => {
@@ -80,7 +73,6 @@ afterEach(async () => {
   await rm(scratch, { recursive: true, force: true });
 });
 
-/** Commits the head: flags.yaml as given, under the Safety-pattern trailer. */
 async function headCommit(flags: string): Promise<void> {
   await writeFile(join(app, "flags.yaml"), flags);
   git("add", "-A");

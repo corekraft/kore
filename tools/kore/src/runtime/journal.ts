@@ -1,4 +1,3 @@
-// Docs: infra/plans/6-agent-primitives.md#journal-format
 import { randomUUID } from "node:crypto";
 import { appendFile, mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -61,10 +60,8 @@ export interface OperationSummary {
 const sensitiveFlag = /password|secret|token|key/i;
 const redacted = "<redacted>";
 
-/** The placeholder shown wherever a secret value was removed. */
 export const redactionMarker = redacted;
 
-/** Whether a flag or key name looks secret-bearing. */
 export function isSensitiveName(name: string): boolean {
   return sensitiveFlag.test(name);
 }
@@ -77,12 +74,10 @@ function journalPath(root: string, environment: string): string {
 const sensitivePair =
   /(^|[,;\s])([^=,;\s]*(?:password|secret|token|key)[^=,;\s]*)=[\s\S]*/i;
 
-/** Keeps `<k>=` and redacts the rest when `<k>` looks secret-bearing. */
 function redactPair(text: string): string {
   return text.replace(sensitivePair, `$1$2=${redacted}`);
 }
 
-/** Redacts secret-looking flag values and secret-looking key=value tokens. */
 export function redactArgs(args: readonly string[]): string[] {
   const result: string[] = [];
   for (let index = 0; index < args.length; index++) {
@@ -150,7 +145,6 @@ function failureText(error: unknown): string {
   return (text.split("\n")[0] ?? "").slice(0, maxErrorLength);
 }
 
-/** Reads every entry for an environment; a missing journal is empty and malformed lines are skipped. */
 export async function readJournal(
   root: string,
   environment: string,
@@ -174,14 +168,11 @@ export async function readJournal(
       if (entry && typeof entry.op === "string") {
         entries.push(entry);
       }
-    } catch {
-      // A torn or foreign line must not hide the rest of the journal.
-    }
+    } catch {}
   }
   return entries;
 }
 
-/** One summary per operation in journal order; a start with no end is interrupted. */
 export function summarizeOperations(
   entries: readonly JournalEntry[],
 ): OperationSummary[] {
@@ -209,7 +200,6 @@ export function summarizeOperations(
   return [...operations.values()];
 }
 
-/** Records one `exec` entry per command; never records `input` or `env`. */
 export class JournalingRunner implements Runner {
   constructor(
     private readonly inner: Runner,
@@ -246,10 +236,6 @@ export class JournalingRunner implements Runner {
   }
 }
 
-/**
- * Journals one mutating operation. Fails closed: if the start entry cannot be
- * written the operation does not run. Later write failures only warn.
- */
 export async function withJournal<T>(
   operation: JournalOperation,
   runner: Runner,

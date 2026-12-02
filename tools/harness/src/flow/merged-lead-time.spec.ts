@@ -12,12 +12,10 @@ vi.mock("./scope.js");
 
 const DAY = 86_400_000;
 const SECOND = 1000;
-/** The report window is the eleventh day; the trailing day before it is the tenth. */
 const WINDOW: [number, number] = [10 * DAY, 11 * DAY];
 const ASOF = new Date(20 * DAY);
 const OPTIONS = { trailingDays: 1, minMergedChanges: 1, asOf: ASOF };
 
-/** An event whose id is its time in milliseconds, so the mocked clock reads it back. */
 function event(
   ms: number,
   kind: Kind,

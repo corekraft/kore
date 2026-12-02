@@ -29,13 +29,6 @@ import {
 import type { ProofOptions } from "./gateway-proof.js";
 import { platformStatus, platformUp } from "./index.js";
 
-// ADR: 0013
-// Live: needs a running k3d cluster after `kore local up`; the k3d load balancer
-// answers on the Gateway port with no tunnel process. Creates only a throwaway
-// namespace, removed in `finally`;
-// no secret value is ever read or printed. Run with KORE_RUN_LIVE=1
-// (`npm run test:live:gateway`).
-
 const live = {
   concurrency: false,
   skip:
@@ -55,8 +48,6 @@ const routeReady = (cluster: Cluster, options: ProofOptions) =>
     (route) => routeProblem(route),
   );
 
-// The endpoint must answer through the load balancer alone: a tunnel left
-// running would answer the same request and hide a broken port mapping.
 const httpsLive = (cluster: Cluster, options: ProofOptions, root: string) =>
   eventually(
     "the HTTPS endpoint through the load balancer, with no tunnel process",
@@ -119,7 +110,6 @@ test(
       );
       assert.equal(JSON.parse(response.body).live, true);
 
-      // Materialization: assert the target Secret's KEYS only, never values.
       const secret = await eventually(
         "the ExternalSecret target",
         () =>
@@ -156,7 +146,6 @@ async function injectBackendFailure(
         : "route still resolves",
   );
   assert.match(routeProblem(broken) ?? "", /ResolvedRefs/);
-  // The next reconcile (a re-apply of the desired state) recovers it.
   await cluster.apply(proofManifests(options));
   await routeReady(cluster, options);
 }

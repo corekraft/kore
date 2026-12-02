@@ -1,8 +1,5 @@
-// The help record for `guardrail replay`, kept beside the command in its own file so the
-// command file stays inside the line budget.
 import type { CommandHelp } from "../runtime/index.js";
 
-/** The help record for `guardrail replay`: a read-only judgement of one rule change over recorded calls. */
 export const replayHelp: CommandHelp = {
   purpose:
     "Replays one guardrail rule over the recorded Bash, Read, Write and Edit calls in a window: it lists each call the rule refused under the old git ref and its new ref's guard allows. Each ref's guard is built in a disposable worktree that is removed afterwards. It reads session transcripts and the inventory, never the ledger. Each changed call gives its session, line, time (at), tool, and its command or path; an empty list is stated as empty; the output is always JSON.",

@@ -31,7 +31,6 @@ vi.mock("./wait-hc-children.js", () => ({
 
 const SINCE = "2026-01-02T03:04:05.000Z";
 
-/** A context whose clock moves only when the wait sleeps, and the stdout and stderr it writes. */
 function fixture(
   lists: Record<string, string[]>,
   options: Record<string, string | boolean> = {},

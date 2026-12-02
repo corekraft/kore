@@ -23,10 +23,6 @@ export function prNumber(operand: string | undefined, usage: string): number {
   return Number(operand);
 }
 
-/**
- * The shared ledger of the checkout that holds this bundle. The judge may not choose it:
- * KORE_ROOT, CLAUDE_PROJECT_DIR and any --ledger are ignored or refused.
- */
 export async function openJudgeLedger({
   deps,
 }: CommandContext): Promise<Ledger> {
@@ -44,11 +40,6 @@ export async function openJudgeLedger({
   );
 }
 
-/**
- * Each checklist item's mode, from the inventory of the main checkout that holds this
- * bundle. The judge may not choose it: an unreadable inventory is refused, never read as
- * every item enforcing.
- */
 export async function checklistModes({
   deps,
 }: CommandContext): Promise<ItemModes> {
@@ -72,11 +63,6 @@ export async function checklistModes({
   }
 }
 
-/**
- * The `rule:from>to` labels of the guardrail.activated events at the shared ledger, which
- * only `guardrail activate` writes on a person's approval. Read only when the diff changes
- * the inventory, so any other judge run opens no ledger for it.
- */
 async function activatedBy(
   context: CommandContext,
   report: Report,
@@ -91,10 +77,6 @@ async function activatedBy(
   );
 }
 
-/**
- * The precheck under the checklist's modes; the modes are read first, so a refused inventory reads no
- * PR. The change evidence is read onto the report before the modes apply, for the judge-evidence item.
- */
 export async function checkedPrecheck(
   context: CommandContext,
   root: string,
@@ -112,10 +94,6 @@ export async function checkedPrecheck(
   return applyChecklist(report, modes, await activatedBy(context, report));
 }
 
-/**
- * Writes one guard.audit ledger event for each audit item that failed. A firing is an
- * item at a head: a rerun at the same head writes nothing more.
- */
 async function recordAudits(
   context: CommandContext,
   ledger: Ledger,
@@ -152,7 +130,6 @@ async function recordAudits(
   }
 }
 
-/** Records the verdict, the audit items that fired and the judge-evidence events, at the shared ledger. */
 export async function record(
   context: CommandContext,
   report: Report,
@@ -173,7 +150,6 @@ async function recordVerdict(
   const label = `${report.pattern ?? "none"}:${report.ok ? "pass" : "fail"}`;
   const logged = await ledger.list({ kind: "precheck" });
   const newest = logged.events.filter((e) => e.number === report.pr).at(-1);
-  // Only a change from the PR's newest verdict is news; pass, fail, pass records all three.
   if (newest?.label === label) {
     return;
   }
@@ -194,12 +170,6 @@ async function recordVerdict(
 
 const ownerOf = (repo: string): string => repo.split("/")[0] ?? repo;
 
-/**
- * The logins the judge trusts for principles-review verdicts. --reviewer overrides everything and
- * the harness config is not read; otherwise reviewerLogins from the config, else its owner login,
- * else the repository's owner. The config is read from the main checkout, never the working
- * directory, so a judge run elsewhere cannot widen whom it trusts.
- */
 export async function reviewersOf(
   context: CommandContext,
   repo: string,
@@ -230,7 +200,6 @@ export async function reviewersOf(
   });
 }
 
-/** Reports an expected judge failure on stderr and returns the failing exit code; rethrows anything else. */
 export function failed(context: CommandContext, error: unknown): number {
   if (!(error instanceof JudgeError)) {
     throw error;
@@ -243,11 +212,6 @@ export function failed(context: CommandContext, error: unknown): number {
 
 const REMOTE = /github\.com[:/]([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/;
 
-/**
- * The `owner/name` every gh call names, read from the origin remote of the checkout that
- * holds this bundle. Never GH_REPO and never the working directory: a judge run from
- * another checkout or with a stray GH_REPO still acts on the repository it was built in.
- */
 export async function repoOf({ deps }: CommandContext): Promise<string> {
   const main = await bundleMainRoot(deps);
   if (main === undefined) {

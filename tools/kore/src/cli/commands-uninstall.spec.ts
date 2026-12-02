@@ -1,6 +1,3 @@
-// The `platform uninstall` action of the infra command: it names the release by
-// its positional argument and passes the consent flags on. Kept apart from the
-// infra spec, which is at its line budget.
 import { beforeEach, expect, test, vi } from "vitest";
 import { uninstallGatedRelease } from "../platform/index.js";
 import { platformCommand } from "./commands-infra.js";

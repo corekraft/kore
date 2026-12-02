@@ -34,7 +34,6 @@ vi.mock("../runtime/index.js", () => ({
 const NOW = new Date("2026-11-16T12:00:00.000Z");
 const ROOT = "/repo";
 
-/** The ports the adapter handed the loop, captured so each one can be driven. */
 function capturedPorts(): LoopPorts {
   const [ports] = vi.mocked(TickLoop).mock.calls[0] as [LoopPorts];
   return ports;
@@ -71,7 +70,6 @@ function setup(written = { ok: true as boolean, message: "" }) {
   return { deps, out, err, runs, record };
 }
 
-/** Makes the loop the adapter builds end at once with this result, without running any pass. */
 function loopEndingWith(result: LoopResult): void {
   vi.mocked(TickLoop).mockImplementation(function () {
     return { run: vi.fn().mockResolvedValue(result) } as unknown as TickLoop;

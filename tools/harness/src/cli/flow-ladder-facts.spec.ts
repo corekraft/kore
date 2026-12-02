@@ -1,4 +1,3 @@
-// The reads behind flow ladder: the documents' text from the tracked files, each listed item's GitHub facts, the reverts on main, and each flag's proofs and activations. Every unit it calls is mocked here (ADR 0098); the runner is faked, so only the calls it would make reach the spec.
 import { beforeEach, expect, it, vi } from "vitest";
 import { readDomainDocuments, type Capability } from "../kb/index.js";
 import type { CommandContext, Runner, RunResult } from "../runtime/index.js";
@@ -23,12 +22,9 @@ const SHA = "3333333333333333333333333333333333333333";
 const REVERT_AT = "2026-12-05T09:00:00.000Z";
 const DONE_AT = "2026-12-01T10:00:00.000Z";
 
-/** A GitHub answer: the stdout of a successful gh call. */
 const ok = (stdout: string): RunResult => ({ code: 0, stdout, stderr: "" });
-/** A gh call that failed with this stderr. */
 const failed = (stderr: string): RunResult => ({ code: 1, stdout: "", stderr });
 
-/** A runner that answers each call by its command and arguments; any other call fails the spec loudly. */
 function runnerWith(answers: Record<string, RunResult>): Runner {
   return {
     run: vi.fn((command: string, args: readonly string[]) => {
@@ -42,7 +38,6 @@ const issue = (fields: Record<string, unknown>) =>
   JSON.stringify({ labels: [], state: "open", ...fields });
 const label = (name: string) => ({ name });
 
-/** The gh answers of a repository with the listed items: #2278 a merged implementation, the rest as named. */
 const GITHUB = {
   "git ls-files -z": ok(`${DOCUMENT}\0`),
   "gh repo view --json nameWithOwner": ok(
@@ -104,7 +99,6 @@ const capability = (overrides: Partial<Capability> = {}): Capability => ({
   ...overrides,
 });
 
-/** A command context with the root, the file system and the runner the reads use. */
 function contextOf(runner: Runner, readFile = vi.fn()) {
   return contextWith({
     root: vi.fn().mockResolvedValue(ROOT),
@@ -113,7 +107,6 @@ function contextOf(runner: Runner, readFile = vi.fn()) {
   }) as CommandContext;
 }
 
-/** A ledger that lists the given events, and the skipped count it reports with them. */
 function ledgerWith(events: Record<string, unknown>[], skipped = 0) {
   return { ledger: { list: vi.fn().mockResolvedValue({ events, skipped }) } };
 }

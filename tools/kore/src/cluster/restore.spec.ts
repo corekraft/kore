@@ -51,7 +51,6 @@ const base: RestoreOptions = {
   yes: false,
   env: {},
 };
-/** The same options with no identity flag, so SOPS_AGE_KEY_FILE or nothing supplies it. */
 const withoutIdentity: RestoreOptions = {
   from: "pg-main.sql.age",
   overwriteData: false,
@@ -61,7 +60,6 @@ const withoutIdentity: RestoreOptions = {
 const countsTables = (args: readonly string[]) =>
   args.some((arg) => arg.includes("information_schema.tables"));
 
-/** The answers a restore gets: the target has `tables` tables and PLAIN decrypts. */
 function restoreRunner(tables = "0") {
   return fakeRunner((command, args) => {
     if (command === "age") {

@@ -59,7 +59,6 @@ const installSteps = [
 ];
 
 test("full.yml runs every full-suite check the commit and stop hooks run, in order", () => {
-  // One-line steps only: the `full` gate's `run: |` script is not a check.
   const runs = [...full().matchAll(/^\s+run: ([^|].*)$/gm)].map((m) => m[1]);
   assert.deepEqual(runs, [
     ...installSteps,
@@ -188,11 +187,7 @@ test("release-please is pinned, reads its config files, and tags vX.Y.Z", () => 
   assert.equal(config["include-v-in-tag"], true);
   assert.equal(config["release-type"], "simple");
   assert.deepEqual(Object.keys(config.packages), ["."]);
-  // With no prior release, release-please ignores bump-minor-pre-major and
-  // would cut 1.0.0; the first release must be 0.1.0.
   assert.equal(config.packages["."]["initial-version"], "0.1.0");
-  // release-please owns the manifest and bumps it in every release PR, so
-  // assert its shape, never a fixed version.
   const manifest = JSON.parse(
     readFileSync(join(root, ".release-please-manifest.json"), "utf8"),
   );
@@ -275,8 +270,6 @@ test("the release workflow names the registry once and emits an image lock", () 
 });
 
 test("the release workflow checks out without credentials and installs only the signing tools", () => {
-  // Each job is checked by name: the integration gate (#404) is a third job that
-  // checks out without credentials too, so a total count would be stale.
   for (const name of ["release", "mirror", "integration"]) {
     const job = jobText(name);
     assert.match(
@@ -292,7 +285,6 @@ test("the release workflow checks out without credentials and installs only the 
   }
   assert.match(jobText("release"), /install_args: cosign$/m);
   assert.match(jobText("mirror"), /install_args: cosign crane$/m);
-  // The integration job installs what the tier runs, as integration.yml does.
   assert.match(
     jobText("integration"),
     /install_args: node npm opa gator helm promtool opentofu$/m,
@@ -319,7 +311,6 @@ test("platform image mirroring is a separate tag-only job with the minimal signi
     job.includes(`IDENTITY: ${subject}\${{ github.ref_name }}`),
     "mirror signatures carry the same exact tag identity",
   );
-  // The registry for mirrored images is named once, apart from the app image.
   assert.equal(
     release().match(/ghcr\.io\/corekraft\/kore\/mirror\b/g)?.length,
     1,
@@ -332,7 +323,6 @@ test("the mirror job reads the full approved list, seeds plus approved images, f
   assert.match(job, /infra\/catalog\/approved-images\.yaml/);
   assert.doesNotMatch(job, /@sha256:[0-9a-f]{64}/);
   assert.match(job, /\.evidence\.provenance/);
-  // Both lists feed one loop, and a repeated mirror name would overwrite a copy.
   assert.match(job, /\.seeds\[\]/);
   assert.match(job, /\.images\[\]/);
   assert.match(job, /duplicate mirror name/);
@@ -368,8 +358,6 @@ test("the mirror job verifies the pulled digest, upstream provenance, and the co
 });
 
 test("each mirror package is created linked to this repository before the bit-identical copy, and the link image is never signed or locked", () => {
-  // GHCR lets the repository's GITHUB_TOKEN create only packages linked to it;
-  // a plain crane copy has no source label, so the first push is denied.
   const script = readFileSync(
     join(root, ".github/scripts/link-mirror-package.sh"),
     "utf8",
@@ -383,13 +371,11 @@ test("each mirror package is created linked to this repository before the bit-id
     /org\.opencontainers\.image\.source=https:\/\/github\.com\/corekraft\/kore/,
   );
   assert.match(script, /org\.opencontainers\.image\.description=/);
-  // Idempotent: an existing kore-link tag is left alone.
   assert.match(script, /crane\[@\]\}" digest "\$repo:kore-link"/);
   assert.doesNotMatch(script, /cosign/);
   const job = jobText("mirror");
   assert.match(job, /\.github\/scripts\/link-mirror-package\.sh/);
   assert.doesNotMatch(job, /cosign[^\n]*kore-link|kore-link[^\n]*cosign/);
-  // The copy stays a bit-identical copy: no annotation or mutation of it.
   assert.doesNotMatch(job, /crane mutate|crane append/);
   assert.match(job, /\$copied" != "\$digest"/);
 });
@@ -415,8 +401,6 @@ test("the mirror job emits a versioned platform image lock artifact beside the a
 });
 
 test("the released image names its public source repository so GHCR links and publishes it", () => {
-  // Without this label GHCR creates an unlinked private package, which the
-  // organization does not allow, and the push is denied.
   const dockerfile = readFileSync(
     join(root, "apps/reference/Dockerfile"),
     "utf8",
@@ -428,9 +412,6 @@ test("the released image names its public source repository so GHCR links and pu
 });
 
 test("the platform image lock is attached to the GitHub release by a job that holds no signing permission", () => {
-  // The lock is evidence, not authority: it names digests that admission still
-  // verifies by signature. So the upload job needs only contents: write, never
-  // the id-token or packages scopes of the signing jobs (ADR 0044).
   const job = jobText("attach-lock");
   assert.match(job, /^ {4}needs: mirror$/m);
   assert.match(job, /^ {4}if: github\.ref_type == 'tag'$/m);
@@ -439,7 +420,6 @@ test("the platform image lock is attached to the GitHub release by a job that ho
   assert.match(job, /download-artifact@[0-9a-f]{40}$/m);
   assert.match(job, /name: platform-images\.lock\.json/);
   assert.match(job, /gh release upload "\$TAG" platform-images\.lock\.json/);
-  // A rerun may repeat an identical upload, never replace a published lock.
   assert.match(job, /cmp /);
   assert.doesNotMatch(job, /--clobber/);
   assert.doesNotMatch(job, /actions\/checkout|cosign|crane|mise/);
@@ -447,8 +427,6 @@ test("the platform image lock is attached to the GitHub release by a job that ho
   assert.doesNotMatch(job, /\$\{\{[^}]*\}\}[^\n]*gh release/);
 });
 
-// The nightly failure issue (#419, ADR 0044): one issue per red integration run,
-// updated not duplicated while red, closed by the first green run.
 const nightlyFailureJob = () => {
   const text = readFileSync(join(workflows, "nightly.yml"), "utf8");
   const match = text.match(
@@ -513,11 +491,6 @@ const failingLog = [
   "",
 ].join("\n");
 
-/**
- * Runs the failure script with a fake `gh` that records each call and models
- * GitHub: a run's log is refused while the run is in progress (the job that
- * asks is part of that run), so only `run view --job <id>` returns a log.
- */
 function runFailureScript({
   result,
   open = "",
@@ -773,7 +746,6 @@ test("at most 50 failing test names are listed", () => {
   assert.equal(listed.at(-1), "t50");
 });
 
-/** Whether the workflow's failure-issue gate runs for this event and ref (test-only evaluation of the exact expression). */
 const gateRuns = (event, ref) => {
   const gate = nightlyFailureJob().match(/^ {4}if: (.+)$/m)?.[1] ?? "";
   const js = gate
@@ -793,7 +765,6 @@ test("the failure-issue job runs for a scheduled or dispatched run on main, and 
   assert.equal(gateRuns("push", "refs/heads/main"), false);
 });
 
-// #2282: kb-check reads the open issues and pull requests its capability status checks, with the workflow's own token, read-only.
 test("static-checks reads issues and pull requests, and only the knowledge-base step holds the workflow token", () => {
   const job =
     readFileSync(join(workflows, "full.yml"), "utf8")

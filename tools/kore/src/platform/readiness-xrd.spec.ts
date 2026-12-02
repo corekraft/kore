@@ -1,4 +1,3 @@
-// ADR: 0166
 import { beforeEach, expect, test, vi } from "vitest";
 import type { Runner } from "../runtime/index.js";
 import { pollUntil } from "./readiness-poll.js";
@@ -6,7 +5,6 @@ import { xrdCheck } from "./readiness-xrd.js";
 
 vi.mock("./readiness-poll.js");
 
-// One probe, then the reason it gives becomes the failure, as pollUntil does at its bound.
 beforeEach(() => {
   vi.mocked(pollUntil).mockImplementation(async (_timeout, probe) => {
     const reason = await probe();
@@ -22,7 +20,6 @@ const base = ["--context", "local-kore", "--namespace", "crossplane-system"];
 
 type Schema = { properties?: Record<string, Schema>; items?: Schema };
 
-/** An XRD object as kubectl prints it: its generation, its Established condition and its schema. */
 function xrd(options: {
   generation?: number;
   established?: { status?: string; observedGeneration?: number };
@@ -67,7 +64,6 @@ const declared: Record<string, Schema> = {
   secrets: { items: { properties: { name: {} } } },
 };
 
-/** A CRD object as kubectl prints it: the version's spec schema, with the fields Crossplane adds. */
 function crd(spec: Record<string, Schema>): string {
   return JSON.stringify({
     metadata: { name: NAME },
@@ -90,7 +86,6 @@ function crd(spec: Record<string, Schema>): string {
   });
 }
 
-/** A runner that answers the XRD read and the CRD read by the resource kubectl is asked for. */
 function checkWith(replies: { xrd: string | Error; crd?: string | Error }) {
   const run = vi.fn<Runner["run"]>(async (_command, args) => {
     const reply = args.includes(RESOURCE) ? replies.xrd : replies.crd;

@@ -24,7 +24,6 @@ import { BudgetSpent, type PollShare } from "./github-rate.js";
 import { readPollCursor, writePollCursor } from "./poll-cursor.js";
 import { pollGithub } from "./github-poll.js";
 
-// Factories, not automocks: an automock loads the real module, which the budget charges to each test.
 vi.mock("./poll-lock.js", () => ({ acquire: vi.fn() }));
 vi.mock("./schema.js", () => ({ isTimestamp: vi.fn() }));
 vi.mock("./github-poll-ready.js", () => ({ readyEvents: vi.fn() }));
@@ -43,7 +42,6 @@ beforeEach(() => {
   vi.mocked(writePollCursor).mockResolvedValue();
 });
 
-/** A budget whose runners are tagged with their share, each running through `runner` until it holds `left` calls. */
 function shares(
   runner: ReturnType<typeof fakeRunner>,
   left: Partial<Record<PollShare, number>> = {},
@@ -76,7 +74,6 @@ function shares(
   return { budget, runners };
 }
 
-/** One poll over the gh answers, without a budget when `left` is unset, else with each share holding what `left` says. */
 function setup(gh: Gh, left?: Partial<Record<PollShare, number>>) {
   const runner = fakeRunner();
   answerGh(runner, gh);
@@ -98,8 +95,6 @@ function setup(gh: Gh, left?: Partial<Record<PollShare, number>>) {
 }
 
 describe("pollGithub: under the poll's request budget (#2517)", () => {
-  /** One poll over the gh answers, with the budget given. */
-
   it("lists issues, pull requests and label events on the windowed share, and reads readiness on the ready share", async () => {
     const { poll, runners } = setup({ issues: [], prs: [], events: [[]] }, {});
 

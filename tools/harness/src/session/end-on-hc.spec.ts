@@ -19,7 +19,6 @@ let terminals: FakeTerminals;
 let registry: { read: ReturnType<typeof vi.fn> };
 let stderr: ReturnType<typeof vi.fn<(text: string) => void>>;
 
-/** Starts a live terminal in `fake`, under `parent` when given, and returns its id. */
 async function start(fake: FakeTerminals, parent?: string): Promise<string> {
   const started = await fake.run({
     argv: ["claude"],
@@ -32,7 +31,6 @@ async function start(fake: FakeTerminals, parent?: string): Promise<string> {
   return started.id;
 }
 
-/** Ends the session's terminal from this spec's fake, registry and stderr. */
 const end = () =>
   endOnHc(
     terminals,
@@ -43,7 +41,6 @@ const end = () =>
 
 beforeEach(async () => {
   vi.resetAllMocks();
-  // The caller's own terminal is t1, so the session's terminal t2 is started as its child.
   terminals = new FakeTerminals({ self: "t1" });
   await start(terminals);
   registry = { read: vi.fn() };

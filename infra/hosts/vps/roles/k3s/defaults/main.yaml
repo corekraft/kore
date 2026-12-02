@@ -1,24 +1,13 @@
-# Pinned to the repository's kubectl minor (.mise.toml). The installer is
-# pinned by checksum and itself checks the k3s binary against the release's
-# sha256sum file.
 k3s_version: v1.37.2+k3s1
 k3s_installer_sha256: ed01f89fd977bf20ac1516bbebf8370bf3ddbaa55dac8aba610956a4c78cc00b
 
-# k3s data (images, containerd, local volumes) on its own volume, so it cannot
-# fill the root filesystem.
 k3s_data_lv: k3s
 k3s_data_size: 300g
 k3s_data_path: /var/lib/rancher
 
-# The datastore is SQLite (ADR 0156). Before an upgrade the role copies it here, the
-# rollback aid ADR 0151 names; the directory is root-only.
 k3s_datastore_path: "{{ k3s_data_path }}/k3s/server/db/state.db"
 k3s_snapshot_path: "{{ k3s_data_path }}/k3s/pre-upgrade-snapshots"
 
-# The k3s maintenance window is repository data in the vps inventory (ADR 0151),
-# read as k3s_maintenance_window: a day of the month, a weekday and an hour in UTC.
-# The role holds none of its figures. These map the weekday names to date's ISO
-# day numbers (date +%u).
 k3s_weekday_numbers:
   monday: 1
   tuesday: 2
@@ -28,26 +17,15 @@ k3s_weekday_numbers:
   saturday: 6
   sunday: 7
 
-# Where the k3s installer puts the binary. The window checks look for it here: a binary
-# that prints a version the pattern cannot read stops the run, rather than hiding it.
 k3s_binary_path: /usr/local/bin/k3s
 
-# One run may upgrade or roll back k3s outside the window by naming this. The playbook
-# prints that it is used. It never covers a jump of more than one minor version.
 k3s_outside_window_override: false
 
-# The persistent cluster outranks the agents VM for CPU and disk time on the
-# shared cores and HDDs (systemd's default weight is 100).
 k3s_cpu_weight: 400
 k3s_io_weight: 400
 
-# The vps environment overlay is the one owner of the registry address and of
-# the flag below; the role reads them and holds no second copy.
 k3s_vps_environment: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/../../environments/vps/environment.yaml') | from_yaml }}"
 
-# The kubelet's settings, read from the overlay's cluster.kubelet (ADR 0152).
-# The vps figures are absent until the measurement (#1542) records them; the
-# check in tasks names each field it lacks, and the role holds no figure.
 k3s_kubelet: "{{ k3s_vps_environment.cluster.kubelet | default({}, true) }}"
 k3s_kubelet_figures:
   - name: cluster.kubelet.kubeReserved.cpu
@@ -75,9 +53,6 @@ k3s_kubelet_figures:
   - name: cluster.kubelet.shutdownGracePeriodCriticalPods
     value: "{{ k3s_kubelet.shutdownGracePeriodCriticalPods | default('') }}"
 
-# Every eviction signal, written together into one eviction-hard argument, because
-# setting it replaces kubelet's defaults. A signal the overlay leaves out is not
-# written; imagefs inodes free has no kubelet default, so it is optional.
 k3s_kubelet_eviction:
   - signal: memory.available
     value: "{{ (k3s_kubelet.evictionHard | default({}, true)).memory | default('') }}"
@@ -90,37 +65,19 @@ k3s_kubelet_eviction:
   - signal: imagefs.inodesFree
     value: "{{ (k3s_kubelet.evictionHard | default({}, true)).imagefsInodesFree | default('') }}"
 
-# kubelet's own memory.available floor, which an overlay's floor must sit above
-# (in MiB). It is kubelet's default, not an overlay figure.
 k3s_kubelet_default_memory_floor_mib: 100
 
-# Dark launch: with the overlay's k3s-kubelet-reserves flag off (it is, until a
-# live run and harness flag activate), the config carries no kubelet reserve and
-# a run changes nothing for it.
 k3s_kubelet_reserves: "{{ k3s_vps_environment.features['k3s-kubelet-reserves'] | default(false) }}"
 
-# Dark launch: with the overlay's k3s-upgrade-window flag off (it is, until the owner
-# confirms the window and a check-mode run on kore-vps is recorded), the role runs none
-# of the window's checks and a run changes nothing for them.
 k3s_upgrade_window: "{{ k3s_vps_environment.features['k3s-upgrade-window'] | default(false) }}"
 
-# The in-cluster registry's address. It is a ClusterIP, so the node's
-# containerd reaches it and the CA below is the only trust it needs.
 k3s_registry_address: "{{ k3s_vps_environment.registry.address }}"
 
-# Dark launch: with the overlay's k3s-registry-trust flag off (it is, until a
-# live run on kore-vps and harness flag activate), the role manages no registry
-# trust and a run changes nothing here.
 k3s_registry_trust: "{{ k3s_vps_environment.features['k3s-registry-trust'] | default(false) }}"
 
-# The registry's TLS Secret, which cert-manager fills (ADR 0058). The role reads
-# only its ca.crt key, with the controller's kubeconfig; the Secret's key never
-# leaves the cluster. The names are kore's (tools/kore/src/images/registry-auth.ts
-# and registry-tls.ts), and the role's test pins them to those.
 k3s_registry_namespace: kore-registry
 k3s_registry_secret_name: oci-registry-tls
 k3s_registry_ca_path: /etc/rancher/k3s/registry-ca.crt
 
-# Where the controller keeps the kubeconfig, outside the repository.
 k3s_controller_kubeconfig: ~/.kube/kore-vps.yaml
 k3s_context: kore-vps

@@ -1,4 +1,3 @@
-// ADR: 0033 (ADR 0033, the approved list)
 import { beforeEach, expect, test, vi } from "vitest";
 import { approvedImageList, imageListErrors } from "./approved.js";
 import { managedMirrorErrors } from "./mirror.js";
@@ -28,7 +27,6 @@ function approved(name: string, image: string, component = "kore-registry") {
   return { name, image, component, evidence };
 }
 
-/** A repository with only the fields the approved list reads. */
 function repositoryWith(
   seeds: unknown[],
   images: unknown,

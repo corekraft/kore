@@ -2,12 +2,8 @@ import type { FileSystem } from "../runtime/index.js";
 import { FlagError } from "./overlay.js";
 import { FLAG_MANIFEST } from "./requirements.js";
 
-// ADR: 0148
-
-/** The kinds a manifest entry declares (ADR 0148). */
 export type FlagKind = "feature" | "environment" | "harness";
 
-/** One flag's entry in the manifest, with each optional mark defaulted (ADR 0148). */
 export interface ManifestEntry {
   name: string;
   kind: FlagKind;
@@ -26,7 +22,6 @@ function isStringList(value: unknown): value is string[] {
   );
 }
 
-/** One manifest entry as the file holds it, read into the typed entry or refused as a whole. */
 function entryOf(raw: unknown): ManifestEntry {
   const entry = (typeof raw === "object" && raw !== null ? raw : {}) as Record<
     string,
@@ -59,7 +54,6 @@ function entryOf(raw: unknown): ManifestEntry {
   };
 }
 
-/** Reads the manifest's entries from its text, refusing a text that cannot be read whole (ADR 0148). */
 export function parseManifest(text: string): ManifestEntry[] {
   let value: unknown;
   try {
@@ -81,7 +75,6 @@ export function parseManifest(text: string): ManifestEntry[] {
   return flags.map(entryOf);
 }
 
-/** The manifest's text at the repository root; a manifest that cannot be read is refused by name (ADR 0148). */
 export async function readManifestText(
   fs: FileSystem,
   root: string,
@@ -93,7 +86,6 @@ export async function readManifestText(
   });
 }
 
-/** Reads the manifest at the repository root; a manifest that cannot be read is refused by name (ADR 0148). */
 export async function readManifest(
   fs: FileSystem,
   root: string,

@@ -1,8 +1,3 @@
-// Active and waiting seconds per session (#1019), charged from the session's own state events by the
-// rules the flow report charges to a stage (STATE_AFTER in report.ts). Only state events bound an
-// interval: a token reading inside a span does not end it. A close holds until the session's next
-// spawn or start, so a reused pane is not charged for the gap between lives.
-
 import type { LedgerEvent } from "../ledger/index.js";
 import { time } from "./github-waits.js";
 import type { Span } from "./scope.js";
@@ -10,7 +5,6 @@ import { keyOf } from "./cost-waiting-support.js";
 
 type State = "active" | "waiting" | "closed";
 
-/** The state an event leaves its session in, as the flow report reads it. */
 const STATE_AFTER: Record<string, State> = {
   "session.start": "active",
   "tool.start": "active",
@@ -22,7 +16,6 @@ const STATE_AFTER: Record<string, State> = {
   "session.stop": "closed",
 };
 
-/** The state an event leaves its session in; a terminal's pane.finished closes it too (#2785), a herdr one leaves no state. */
 function stateOf(event: LedgerEvent): State | undefined {
   if (event.kind === "pane.finished" && event.source === "terminal") {
     return "closed";
@@ -39,7 +32,6 @@ export interface SessionSeconds {
   waiting: number;
 }
 
-/** One session's seconds inside the window, from its state events in time order. */
 function chargeSession(items: LedgerEvent[], window: Span): SessionSeconds {
   const seconds: SessionSeconds = { active: 0, waiting: 0 };
   let closed = false;
@@ -65,7 +57,6 @@ function chargeSession(items: LedgerEvent[], window: Span): SessionSeconds {
   return seconds;
 }
 
-/** Each session's active and waiting seconds in the window, keyed as the sessions are (keyOf). */
 export function secondsBySession(
   events: LedgerEvent[],
   window: Span,

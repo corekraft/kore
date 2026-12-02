@@ -1,4 +1,3 @@
-// ADR: 0042
 import { expect, test } from "vitest";
 import { fakeEnvironment, malformed } from "./config-support.js";
 import {

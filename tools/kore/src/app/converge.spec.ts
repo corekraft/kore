@@ -1,4 +1,3 @@
-// ADR: 0063
 import { beforeEach, expect, test, vi } from "vitest";
 import {
   activateNamespace,
@@ -36,7 +35,6 @@ beforeEach(() => {
   vi.mocked(waitForSecretSource).mockResolvedValue("");
 });
 
-/** The call order in which a collaborator was first called. */
 const first = (fn: (...args: never[]) => unknown): number =>
   vi.mocked(fn).mock.invocationCallOrder[0] ?? Number.NaN;
 

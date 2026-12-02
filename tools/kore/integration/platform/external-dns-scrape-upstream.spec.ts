@@ -3,14 +3,10 @@ import { test } from "vitest";
 import { loadRepository } from "../../src/config/index.js";
 import { renderChart, yamlDocuments } from "../../src/testing/index.js";
 
-// ADR: 0162
-// Issue: #2027
-
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/** The value at a path of object keys, or undefined where the path breaks. */
 function at(value: unknown, ...path: string[]): unknown {
   return path.reduce<unknown>(
     (current, key) => (isRecord(current) ? current[key] : undefined),
@@ -26,8 +22,6 @@ function ofKind(documents: unknown[], kind: string): unknown[] {
   return documents.filter((document) => at(document, "kind") === kind);
 }
 
-// Opt-in: it pulls the pinned external-dns chart, and fast tests run offline
-// (AGENTS.md). Run with `npm run test:upstream-charts` when bumping the chart.
 test.runIf(process.env["KORE_CHECK_UPSTREAM_CHARTS"] === "1")(
   "the pinned external-dns chart scrapes the pod on the port it serves metrics on, with no ServiceMonitor",
   async () => {

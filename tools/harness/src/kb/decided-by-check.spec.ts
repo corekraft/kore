@@ -1,6 +1,3 @@
-// kb-check's decided-by check: each ADR number a capability lists in decided-by resolves through the ADR lookup to one ADR, or is a finding at the capability's line. The parser reads the numbers only (ADR 0193).
-// ADR: 0193
-
 import { beforeEach, expect, test, vi } from "vitest";
 import {
   AdrDuplicateError,
@@ -41,7 +38,6 @@ const capability = (decidedBy: number[], id = "kb-check"): Capability => ({
   environments: new Map(),
 });
 
-/** The parser's read of the tree: these capabilities and no problems. */
 function documentsHold(capabilities: Capability[]) {
   vi.mocked(readDomainDocuments).mockReturnValue({
     charters: [],

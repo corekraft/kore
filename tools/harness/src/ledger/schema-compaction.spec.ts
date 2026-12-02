@@ -1,6 +1,3 @@
-// The session.compacted reading (#1037, spec #1027): one event per compaction of a session,
-// holding the session's name and the compaction's number, never text. Real schema module.
-
 import { describe, expect, it } from "vitest";
 import { parseEvent } from "./schema.js";
 

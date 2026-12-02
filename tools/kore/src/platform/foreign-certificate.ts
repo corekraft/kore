@@ -1,9 +1,3 @@
-// The readiness of a foreign name's Certificate (ADR 0157, issue 1678): the Certificate is
-// waited on by name, and when it does not become Ready the failure names the cause and the
-// owner's fix, never only a timeout.
-// ADR: 0157
-// ADR: 0160
-
 import {
   foreignCertificateName,
   type Component,
@@ -11,13 +5,10 @@ import {
 } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 
-/** The catalog component whose chart renders the foreign Certificates (infra/catalog/components.yaml). */
 const platformCertificateComponent = "kore-local-tls";
 
-/** The resource prefix every foreign name's Certificate takes (foreignCertificateName). */
 export const foreignCertificatePrefix = "certificate/foreign-";
 
-/** The ACME challenges, listed as one line each: the name they prove, then the reason cert-manager gives. */
 const challengesPath = "challenges.acme.cert-manager.io";
 const challengeLines = `jsonpath={range .items[*]}{.spec.dnsName}{"\\t"}{.status.reason}{"\\n"}{end}`;
 
@@ -26,7 +17,6 @@ const unreachableCause =
   /connection refused|i\/o timeout|no route to host|dial tcp|connection reset/i;
 const unservedCause = /wrong status code|invalid response|unexpected/i;
 
-/** The Certificate resources a component waits on for its foreign names; none for another component. */
 export function foreignCertificateResources(
   repository: Pick<Repository, "foreignNames">,
   component: Pick<Component, "name">,
@@ -39,13 +29,11 @@ export function foreignCertificateResources(
   );
 }
 
-/** What is wrong, and the owner's fix for it, read from a challenge's reason by the rules above. */
 interface Diagnosis {
   readonly cause: string;
   readonly fix: string;
 }
 
-/** The cause a challenge's reason names, with the one fix that clears that cause; the fallback names the challenge to read. */
 function diagnose(host: string, reason: string | undefined): Diagnosis {
   if (reason === undefined) {
     return {
@@ -77,10 +65,6 @@ function diagnose(host: string, reason: string | undefined): Diagnosis {
   };
 }
 
-/**
- * The failure message of a foreign name that is not proven: the cause, the owner's fix for
- * that cause and, when cert-manager gave one, the ACME reason verbatim.
- */
 export function foreignCertificateMessage(
   host: string,
   reason: string | undefined,
@@ -90,7 +74,6 @@ export function foreignCertificateMessage(
   return `foreign name ${host} is not proven: ${cause}. ${fix}${said}`;
 }
 
-/** The reason of the challenge that proves a host, from the listed lines, or undefined when none gives one. */
 function reasonFor(listing: string, host: string): string | undefined {
   for (const line of listing.split("\n")) {
     const [dnsName, reason] = line.split("\t");
@@ -101,11 +84,6 @@ function reasonFor(listing: string, host: string): string | undefined {
   return undefined;
 }
 
-/**
- * The message of a foreign Certificate that did not become Ready. The resource is matched
- * to its name in the records; its challenge, read in the namespace, gives the reason. A
- * resource no record claims is named as such, with the commands that find the record.
- */
 export async function foreignCertificateFailure(
   runner: Runner,
   base: string[],

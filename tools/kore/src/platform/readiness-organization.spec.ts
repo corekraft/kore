@@ -1,4 +1,3 @@
-// ADR: 0113
 import { beforeEach, expect, test, vi } from "vitest";
 import type { Runner } from "../runtime/index.js";
 import { organizationCheck } from "./readiness-organization.js";
@@ -6,7 +5,6 @@ import { pollUntil } from "./readiness-poll.js";
 
 vi.mock("./readiness-poll.js");
 
-// One probe, then the reason it gives becomes the failure, as pollUntil does at its bound.
 beforeEach(() => {
   vi.mocked(pollUntil).mockImplementation(async (_timeout, probe) => {
     const reason = await probe();
@@ -19,10 +17,6 @@ beforeEach(() => {
 const RESOURCE = "organization.platform.kore.dev/platform";
 const context = { base: ["--context", "k3d-kore-local"] };
 
-/**
- * A runner that answers the sentinel read (a go-template) and the JSON read by
- * their arguments. Each reply is text, or an Error that is thrown.
- */
 function fakeRunner(replies: {
   sentinel: string | Error;
   json?: string | Error;

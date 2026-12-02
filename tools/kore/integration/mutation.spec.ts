@@ -6,8 +6,6 @@ import type { Repository } from "../src/config/index.js";
 import type { Runner } from "../src/runtime/index.js";
 import { createMutate } from "../src/testing/index.js";
 
-// Docs: AGENTS.md "Mutations are serialized per environment."
-
 const runner: Runner = {
   run: async () => ({ stdout: "", stderr: "", exitCode: 0 }),
 } as unknown as Runner;
@@ -41,7 +39,6 @@ afterEach(async () => {
   roots = [];
 });
 
-/** A worktree checkout of the environment named `name`, on cluster `cluster`. */
 function worktree(root: string, name: string, cluster: string): Repository {
   return {
     root,

@@ -7,10 +7,6 @@ import type {
   WorkGraph,
 } from "../graph.js";
 
-/**
- * A ticket with the shape, product, files and owner-action flag a rule fixture needs. It has no
- * product or files unless the spec gives them.
- */
 export function ticket(
   number: number,
   options: {
@@ -33,7 +29,6 @@ export function ticket(
   };
 }
 
-/** A blocked-by link: `blocker` blocks `blocked`, of the given kind; a hot-file link exists only for a shared file. */
 export function link(
   blocker: number,
   blocked: number,
@@ -43,7 +38,6 @@ export function link(
   return { blocker, blocked, kind, hotFile };
 }
 
-/** A work graph of the given tickets and links, built as the rules read it. */
 export function graphOf(
   nodes: readonly GraphNode[],
   edges: readonly GraphEdge[],

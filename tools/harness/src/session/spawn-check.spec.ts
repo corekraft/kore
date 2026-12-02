@@ -22,7 +22,6 @@ const WRITER_NEEDS_WORKTREE =
 
 let deps: FakeDeps;
 
-/** A complete, valid spawn request for a reader over the shared deps; a test overrides what it covers. */
 function request(
   options: Record<string, string | boolean> = {},
 ): CommandContext {

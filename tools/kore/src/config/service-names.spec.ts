@@ -1,4 +1,3 @@
-// ADR: 0159
 import { expect, test } from "vitest";
 import { isClaim, serviceNames, suborgZone } from "./service-names.js";
 

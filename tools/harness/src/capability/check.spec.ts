@@ -45,7 +45,6 @@ function row(overrides: Partial<StatusRow> & { id: string }): StatusRow {
   };
 }
 
-/** The status run answers with these rows and problems, in read-only mode. */
 function statusRun(rows: StatusRow[], problems: Finding[] = []): void {
   vi.mocked(capabilityStatus).mockResolvedValue({
     code: 0,

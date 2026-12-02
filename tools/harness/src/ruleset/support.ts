@@ -4,7 +4,6 @@ import { RulesetError } from "./declared.js";
 
 const FAILED = 1;
 
-/** Reports an expected ruleset or inventory error as one line (or one json object) on stderr. */
 export async function guarded(
   { json, deps }: CommandContext,
   action: () => Promise<number>,
@@ -34,7 +33,6 @@ function required(context: CommandContext, key: string, meaning: string) {
   return value.trim();
 }
 
-/** The repository (the environment) and the ruleset name (the target) a command acts on. */
 export function destination(context: CommandContext) {
   return {
     repo: required(

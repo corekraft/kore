@@ -5,8 +5,6 @@ import type { Api } from "./manifest-source.js";
 import { parseExpandPr } from "./parse-expand-pr.js";
 import { parseIssueComments } from "./parse-issue-comments.js";
 
-// The reader is one unit: the check and both parsers are mocked, so these tests
-// assert what it reads through gh and how it hands that to each collaborator.
 vi.mock("./expand-step-check.js");
 vi.mock("./parse-expand-pr.js");
 vi.mock("./parse-issue-comments.js");

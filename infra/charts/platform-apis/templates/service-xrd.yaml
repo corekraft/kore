@@ -1,15 +1,3 @@
-# Cluster scope: ADR 0115 (the namespace composition creates cluster-scoped Namespaces).
-# metadata.name is the base of every name derived from a Service. The longest
-# derived label is the Argo Application golden-path-<service>, 12 characters
-# longer: Argo CD's default label tracking copies the Application's name into
-# the app.kubernetes.io/instance label, and a label value is at most 63
-# characters. So the name is at most 51 characters (63 - 12) and starts with a
-# letter (a Kubernetes Service name is a DNS-1035 label). The other derived
-# names are the workload <service>-frontend (9 characters longer, 60 at the
-# cap), the workload <service>-bff, the certificate secret <service>-tls, the
-# Gateway routes named <service>, the namespace <service>--<environment> (at
-# most 63, checked per environment below), and the host label <service> in
-# <service>.<organization>.<platform domain>.
 apiVersion: apiextensions.crossplane.io/v2
 kind: CompositeResourceDefinition
 metadata:
@@ -45,20 +33,11 @@ spec:
               message: "the namespace name <service>--<environment> must be at most 63 characters; shorten metadata.name or spec.environments"
             - rule: "!self.metadata.name.startsWith('kube-') && !self.metadata.name.startsWith('kore-')"
               message: "metadata.name must not use a reserved prefix (kube-, kore-): it would collide with a namespace owned elsewhere"
-          # No object here sets additionalProperties beside properties: Crossplane cannot
-          # render that into a CRD ("additionalProperties and properties are mutual
-          # exclusive"), and the XRD still reads Established (#2047). kore validate closes
-          # every object that has properties, so an unknown field is refused there.
           properties:
             spec:
               type: object
               required: [organization, environments]
               properties:
-                # The tenant name (ADR 0165): platform, or a suborg. It takes the
-                # Organization name rules in organization-xrd.yaml: a DNS label of
-                # at most 54 characters with no double hyphen, so <suborg>--preview
-                # fits 63. The pattern has no lookahead, so the double hyphen is
-                # ruled out by its shape. Whether a suborg exists is kore validate's to say.
                 organization:
                   {
                     type: string,
@@ -75,10 +54,6 @@ spec:
                     type: string
                     maxLength: 61
                     pattern: "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$"
-                # The app record fields (ADR 0166). Every one is optional, so a
-                # Service without them, and the legacy infra/services directory,
-                # still validate. Image digests, the source commit and flag state
-                # are not here: only the ServiceRelease file carries them.
                 repository:
                   {
                     type: string,
@@ -94,11 +69,6 @@ spec:
                   description: "frontend, bff or both: a service with neither is refused"
                   minProperties: 1
                   properties:
-                    # The sizing fields (#1525, ADR 0152): optional and additive, judged at
-                    # kore validate only while app-sizing is on. A memory limit must equal the
-                    # memory request, and there is no CPU limit. The autoscaler's minimum is
-                    # at least two; its defaults are two and five. Nothing is defaulted in a
-                    # record that does not write them.
                     frontend:
                       type: object
                       properties:
@@ -145,9 +115,6 @@ spec:
                               { type: integer, minimum: 2, default: 2 }
                             maxReplicas:
                               { type: integer, minimum: 1, default: 5 }
-                # The per-rollout soak (#1535, ADR 0171): optional, and nothing is
-                # defaulted here, so a record that writes none is unchanged. The
-                # verdict in app-soak.ts gives it 24h and no request count.
                 soak:
                   type: object
                   description: "the time a contract step waits after this app's release is activated: duration defaults to 24h; minRequests is off unless written"
@@ -165,12 +132,6 @@ spec:
                   enum: [internal, external]
                   default: internal
                   description: "internal by default; external is accepted here, and the ingress work enforces it"
-                # The databases the service claims (ADR 0155, ADR 0166). An entry is one
-                # PostgreSQL claim: its name, PostgreSQL major, storage size and
-                # retentionPolicy. backup is the opt-in: off unless written, and silence is
-                # never an error. kore validate refuses backup on a Delete claim and with no
-                # backup.target in the overlay (database-backup.ts). A platform database is
-                # always backed up.
                 databases:
                   type: array
                   description: "the databases the service claims; each entry is one PostgreSQL claim"
@@ -204,9 +165,6 @@ spec:
                           default: false,
                           description: "opt in to the scheduled backup; a Retain database with it off is allowed and reported unprotected"
                         }
-                # Reserved for their own decisions: the ingress decision owns the
-                # hostnames shape, the backup decision owns backup, and the access
-                # decision owns allowFrom. Loose placeholders until then.
                 hostnames:
                   {
                     type: array,

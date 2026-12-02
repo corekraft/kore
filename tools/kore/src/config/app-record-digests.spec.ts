@@ -1,11 +1,6 @@
 import { expect, test } from "vitest";
 import { rejectedDigestErrors } from "./app-record-rules.js";
 
-// A release's rejected list (ADR 0172): it holds digests the platform must not
-// deploy again, so it never holds the digest its own component deploys. The schema
-// that checks the attestation and the list's shape is the real ServiceRelease
-// schema, checked by the integration spec.
-
 const releaseFile = "infra/environments/local/services/leads.release.json";
 const digest = `sha256:${"a".repeat(64)}`;
 const otherDigest = `sha256:${"d".repeat(64)}`;

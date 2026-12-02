@@ -2,13 +2,6 @@ import type { Repository } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 import { scope, verdictOf, type AdmissionVerdict } from "./admission-probe.js";
 
-// ADR: 0072
-
-/**
- * Server dry-runs a Deployment whose pods run `image` as `serviceAccountName`.
- * Workload-level constraints (workload identity) match Deployments, never bare
- * Pods, so a Pod probe cannot show them enforcing. Nothing is created.
- */
 export async function workloadVerdict(
   repository: Repository,
   runner: Runner,

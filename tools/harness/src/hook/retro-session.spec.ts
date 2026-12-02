@@ -1,7 +1,3 @@
-// One session's analysis as a unit: the guard blocks, warnings and counted
-// corrections it records. The transcript helpers are mocked, so only
-// SessionAnalysis runs.
-
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { bareSends } from "./retro-bare.js";
 import {

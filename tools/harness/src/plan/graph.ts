@@ -1,10 +1,3 @@
-/**
- * The work graph, built from issues (ADR 0192). Pure: the caller reads GitHub
- * and passes the issues in, so nothing here runs a process or touches the
- * network. `graph-check`, `lanes-ready` and the trial measurement all read it.
- */
-
-/** The issues cannot form a graph: the message names the issue and what to fix. Only buildWorkGraph's expected refusals are this class. */
 export class GraphBuildError extends Error {}
 
 export const SHAPES = [
@@ -20,17 +13,13 @@ export type Shape = (typeof SHAPES)[number];
 export type EdgeKind = "needed-to-build" | "needed-to-prove";
 export type IssueState = "open" | "closed";
 
-/** One issue as the caller read it from GitHub. */
 export interface IssueInput {
   readonly number: number;
   readonly state: IssueState;
   readonly labels: readonly string[];
   readonly body: string;
-  /** The numbers of the issues this one is blocked by (GitHub blocked-by links). */
   readonly blockedBy: readonly number[];
-  /** The logins assigned to the issue, when the caller read them from GitHub. */
   readonly assignees?: readonly string[];
-  /** When the issue was created, as GitHub reports it (ISO 8601), when the caller read it. */
   readonly createdAt?: string;
 }
 
@@ -39,20 +28,15 @@ export interface GraphNode {
   readonly state: IssueState;
   readonly shape: Shape | undefined;
   readonly product: string | undefined;
-  /** The paths in the ## Files section, in order, each listed once. */
   readonly files: readonly string[];
-  /** Whether the ticket is an owner action (`ready-for-human`). */
   readonly ownerAction: boolean;
-  /** Whether the issue is a spec parent (`spec`). A spec stays a node; only the shape rule skips it. */
   readonly spec: boolean;
 }
 
 export interface GraphEdge {
   readonly blocker: number;
   readonly blocked: number;
-  /** Derived from the blocked ticket's shape: into a live proof or activation, needed-to-prove. */
   readonly kind: EdgeKind;
-  /** The blocked ticket carries `edge:hot-file`: the link exists only because the two share a file. */
   readonly hotFile: boolean;
 }
 
@@ -155,7 +139,6 @@ function kindOf(shape: Shape | undefined): EdgeKind {
     : "needed-to-build";
 }
 
-/** The paths named in a body's `## Files` section; none when it has no such section. */
 function filesOf(body: string): string[] {
   const files: string[] = [];
   let inSection = false;
@@ -179,7 +162,6 @@ function filesOf(body: string): string[] {
   return files;
 }
 
-/** A bullet's path: its first code span, else the first word that looks like a path. */
 function pathOf(text: string): string {
   const span = /`([^`]+)`/.exec(text);
   if (span !== null) {

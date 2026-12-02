@@ -19,7 +19,6 @@ vi.mock("./github-gh.js");
 
 beforeEach(stubGhHelpers);
 
-/** The owner's actions one call finds, or the message of the listing that failed. */
 async function actionsFound() {
   const got = await fromActions(fakeRunner(), REPO, OWNER);
   return typeof got === "string" ? got : got.events;

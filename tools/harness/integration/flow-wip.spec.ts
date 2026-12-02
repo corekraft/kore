@@ -17,7 +17,6 @@ function wip(events: LedgerEvent[], name: string) {
   return found.wip;
 }
 
-/** A writer pane for idea `n`, alive from `from` to `to` seconds. */
 const writer = (n: number, from: number, to: number) => [
   at(from, "pane.spawned", { pane: `w${n}-writer`, idea: `#${n}` }),
   at(to, "pane.closed", { pane: `w${n}-writer`, idea: `#${n}` }),

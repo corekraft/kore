@@ -1,10 +1,8 @@
-// ADR: 0148
 import { expect, test } from "vitest";
 import { fakeEnvironment, fakeRepository } from "./config-support.js";
 import { flagManifestErrors } from "./flag-manifest.js";
 import type { FlagManifest, Repository } from "./types.js";
 
-/** A repository of the given environment whose overlay turns on the given flags. */
 function repositoryOf(
   environment: Parameters<typeof fakeEnvironment>[0],
   flags: FlagManifest,
@@ -15,7 +13,6 @@ function repositoryOf(
   });
 }
 
-/** A manifest where external-gateway needs service-listener-sets, which needs platform-shared-gateway. */
 const chain: FlagManifest = {
   flags: [
     { name: "platform-shared-gateway", kind: "feature", applies: ["local"] },

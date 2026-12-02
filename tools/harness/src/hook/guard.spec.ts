@@ -1,5 +1,3 @@
-// The guard hook entry: records the call, decides it, and turns the verdict into the host's output. The evaluator, inventory, ledger and hash are mocked.
-
 import { createHash, type Hash } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CliDeps } from "../runtime/index.js";
@@ -43,11 +41,8 @@ vi.mock("./guard-host-shell.js", () => ({
 vi.mock("./guard-launch-root.js", () => ({ launchRoot: vi.fn() }));
 vi.mock("./ledger-event.js", () => ({ recordEvent: vi.fn() }));
 
-/** The one assertion: a fake's parts as CliDeps, whose members the unit never reads. */
 const asCliDeps = (parts: object) => parts as CliDeps;
-/** The one assertion: a hash fake with the two members the guard reads, as a Hash. */
 const asHash = (parts: object) => parts as Hash;
-/** A hash whose digest is fixed; update returns the same hash, as the real one does. */
 const fakeHash = (digest: string) => {
   const hash = { update: () => hash, digest: () => digest };
   return asHash(hash);
@@ -60,7 +55,6 @@ const CALL: GuardCall = {
 };
 const EMPTY: Inventory = { guardrails: [] };
 
-/** Typed CliDeps for one run: the env and cwd the root comes from, and a file system whose reads are mocks. */
 function fakeDeps(
   env: Record<string, string> = {
     CLAUDE_PROJECT_DIR: "/repo",

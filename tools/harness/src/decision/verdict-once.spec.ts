@@ -10,9 +10,6 @@ import {
 } from "./verdict-ports.js";
 import { postOnce } from "./verdict-once.js";
 
-// postOnce is the unit: the verdict's renderer and the posted verdict's builder are mocked, so each test asserts
-// what postOnce does with their results (ADR 0098). It is main's post (#2254): one comment, then one record, with no read of the issue's comments.
-
 vi.mock("./markers.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./markers.js")>()),
   renderVerdict: vi.fn(),

@@ -1,27 +1,17 @@
-// The organization immutability check's git side (ADR 0166): the base ref is read
-// with git through the injected runner, and nothing outside the repository is read.
-// ADR: 0166
-
 import type { Runner } from "../runtime/index.js";
 import { organizationChangeErrors } from "./app-record-rules.js";
 
-/** The base ref the immutability check compares against, unless --record-base names another. */
 export const defaultRecordBase = "origin/main";
 
-/** A spec file whose organization the check compares. */
 export interface ImmutabilityRecord {
-  /** The service name, the file name without .json. */
   stem: string;
-  /** The spec file, as a repository path. */
   file: string;
-  /** The organization in the working tree. */
   organization: string;
 }
 
 export interface ImmutabilityCheck {
   root: string;
   runner: Runner;
-  /** The --record-base ref; unset compares against origin/main. */
   recordBase?: string | undefined;
   records: readonly ImmutabilityRecord[];
 }
@@ -48,11 +38,6 @@ async function resolves(
   }
 }
 
-/**
- * Whether the base ref's tree has the file. `ls-tree` prints nothing for a path the
- * ref does not have and exits 0; it fails for anything else, so only absence reads
- * as absent.
- */
 async function presentAt(
   runner: Runner,
   root: string,
@@ -67,11 +52,6 @@ async function presentAt(
   return listing.stdout.split("\n").includes(file);
 }
 
-/**
- * The text of a file at a base ref, or undefined when the file is absent there. Any
- * other git failure is rethrown with the fix: a corrupt repository or an unreadable
- * ref must fail the check, never pass it as a new service.
- */
 async function baseText(
   runner: Runner,
   root: string,
@@ -97,7 +77,6 @@ async function baseText(
   }
 }
 
-/** The organization of a base copy; a copy that is not strict JSON has none to compare. */
 function baseOrganization(text: string | undefined): string | undefined {
   if (text === undefined) {
     return undefined;
@@ -114,11 +93,6 @@ function baseOrganization(text: string | undefined): string | undefined {
   }
 }
 
-/**
- * The organization immutability check (ADR 0166). An explicit base that does not
- * resolve fails; the default base that does not resolve is a warning, so a
- * checkout without git or origin still runs. A service absent at the base is new.
- */
 export async function immutabilityReport(
   check: ImmutabilityCheck,
 ): Promise<ImmutabilityReport> {

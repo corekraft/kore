@@ -12,8 +12,6 @@ import {
 } from "./guard-role-reads.js";
 import { commandOf } from "./guard-shell.js";
 
-// commandOf, harnessAllowed and bareAssignment are collaborators outside the unit: typed
-// mocks stand in for them. Constants (HARNESS) stay real, as ADR 0098 allows.
 vi.mock("./guard-shell.js");
 vi.mock("./guard-heredoc.js");
 vi.mock("./guard-heredoc-tag.js");
@@ -290,7 +288,6 @@ describe("readMayRun: read utilities and their write options", () => {
 });
 
 describe("the reads the refusal names are reads the guard allows", () => {
-  // The harness reads a reader may run, as the reader's allowlist passes them.
   const HARNESS_READS = [
     "plan active",
     "idea list",

@@ -20,9 +20,7 @@ vi.mock("./registry-address.js", () => ({
   registryConsumers: ["oci-registry", "kore-image-policy"],
 }));
 
-/** The text of each file read in a test; a missing path is absent. */
 let files: Record<string, string> = {};
-/** The paths that exist. */
 let present: string[] = [];
 
 beforeEach(() => {

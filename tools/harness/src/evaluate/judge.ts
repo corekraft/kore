@@ -3,11 +3,6 @@ import type { Result } from "../outcome/index.js";
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-/**
- * The figure at a dotted path in a flow report: a number as it is, a cost
- * metric as its current value, and nothing (null) for a missing path, a null or
- * a cost metric with insufficient history.
- */
 export function readMetric(report: unknown, path: string): number | null {
   let node: unknown = report;
   for (const key of path.split(".")) {
@@ -25,7 +20,6 @@ export function readMetric(report: unknown, path: string): number | null {
 
 export interface Judgement {
   result: Result;
-  /** Relative change from before to after; null when there was no figure to judge. */
   change: number | null;
   reason: string;
 }
@@ -34,11 +28,9 @@ export interface JudgeInput {
   direction: "up" | "down";
   before: number | null;
   after: number | null;
-  /** Relative change counted as signal; 0.1 is 10%. */
   threshold: number;
 }
 
-/** Confirmed or refuted only on a move past the threshold; anything else, and any missing figure, is inconclusive. */
 export function judgeChange({
   direction,
   before,

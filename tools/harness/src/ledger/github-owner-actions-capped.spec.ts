@@ -72,7 +72,6 @@ describe("fromActions: a listing read only up to its page bound", () => {
 
 describe("fromActions: a pull request search read only up to GitHub's search cap", () => {
   const SINCE = "2026-11-01T00:00:00Z";
-  /** Ten full pages of 100, newest updated first; the search counts 1200 in the window. */
   const tenPages = () =>
     Array.from({ length: 10 }, (_page, p) => ({
       nodes: Array.from({ length: 100 }, (_pr, i) => ({

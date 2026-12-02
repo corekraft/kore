@@ -13,7 +13,6 @@ import {
 import { postEvidenceStatus, stateOf } from "./status.js";
 import { runsOf } from "./write-runs.js";
 
-// The judge barrel loads every judge module; the unit takes only its error class (#2381).
 vi.mock("../judge/index.js", () => ({
   JudgeError: class JudgeFault extends Error {},
 }));
@@ -59,7 +58,6 @@ const BODY =
   "Summary of the change.\n\nRefs #2192\nSafety pattern: no-behaviour-change\n";
 const SECTION = "## Evidence (stubbed section)\n";
 const SPLICED = "Summary of the change.\n\n## Evidence\n\nRefs #2192\n";
-// A token-shaped fake, joined at run time so the literal never sits in the repository for the secret scan.
 const RAW = ["ghp", "a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8"].join("_");
 const HEAD_RUN = { command: "npm test", code: 0, output: "ok\n" };
 
@@ -68,7 +66,6 @@ const view = (body = BODY): FakeResponse => ({
   result: { stdout: JSON.stringify({ headRefOid: HEAD, body }) },
 });
 
-// The code profile, which BODY's no-behaviour-change pattern gives, needs a diagram and a named test.
 const MERMAID = "graph TD\n  A --> B\n";
 const input = (
   commands: string[],

@@ -1,8 +1,3 @@
-// Workflow permissions over the real repository's workflows, the real file
-// system and the real hook dispatcher. The unit spec at
-// src/hook/workflow-permissions.spec.ts checks the rules on workflow text.
-// Plan: infra/plans/2-implementation.md (Step 7), ADR 0044.
-
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";

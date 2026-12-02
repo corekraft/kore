@@ -1,8 +1,3 @@
-// The product table in docs/domains/context-map.md: the one place the products
-// and their open items are written down (ADR 0193, #2283). The layout is fixed, so
-// this reads it by its markers and columns, never by prose, and refuses anything
-// the layout does not allow, naming the line that breaks it.
-
 import { ProductsError } from "./error.js";
 import { cellsOf, markedBlock, type MarkedLine } from "./markup.js";
 
@@ -14,12 +9,10 @@ export const PRODUCT_KINDS = [
 ] as const;
 export type ProductKind = (typeof PRODUCT_KINDS)[number];
 
-/** One row of the product table: a domain, dormant domain, cross-domain product, or the `none` row. */
 export interface ProductRow {
   slug: string;
   kind: ProductKind;
   name: string;
-  /** The open issue numbers the row owns; empty for `Items` of `none`. */
   items: number[];
 }
 
@@ -28,7 +21,6 @@ const SLUG = /^[a-z][a-z0-9-]*$/;
 const ITEMS = /^#\d+(, #\d+)*$/;
 const RULE_CELL = /^:?-+:?$/;
 
-/** Checks the header and the rule line under it; the data rows follow. */
 function checkHeading(body: MarkedLine[]): void {
   const header = body[0] === undefined ? undefined : cellsOf(body[0].text);
   if (header === undefined || header.join("|") !== HEADER.join("|")) {
@@ -44,7 +36,6 @@ function checkHeading(body: MarkedLine[]): void {
   }
 }
 
-/** Reads one data row's fields, refusing a value the layout does not allow. */
 function fieldsOf(entry: MarkedLine): ProductRow {
   const cells = cellsOf(entry.text);
   if (cells === undefined) {
@@ -95,12 +86,6 @@ function fieldsOf(entry: MarkedLine): ProductRow {
   return { slug, kind: kind as ProductKind, name, items: numbers };
 }
 
-/**
- * Reads the product table between its markers. Refuses a missing or repeated marker,
- * a header or rule line that is not the layout, a row that is not four cells, a slug
- * or kind outside its rule, a slug or issue that two rows both name, and an empty
- * table. Every refusal names the line it found.
- */
 export function parseProductTable(text: string): ProductRow[] {
   const body = markedBlock(text, "products", "product table");
   checkHeading(body);

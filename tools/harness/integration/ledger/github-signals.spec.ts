@@ -122,7 +122,6 @@ describe("pollSignals workflow runs, first attempts and bounds", () => {
     expect(check[0]).toContain(
       "created=2026-01-05T10%3A00%3A00Z..2026-01-06T10%3A00%3A00Z",
     );
-    // The last two days before now are read with no upper bound, as one window was before.
     expect(check.at(-1)).toContain("created=%3E%3D2026-01-30T10%3A00%3A00Z");
   });
 });
@@ -162,10 +161,6 @@ describe("pollSignals --since cannot skip a failure", () => {
     run(1, "failure", "2026-01-05T10:00:00Z"),
     run(2, "success", "2026-01-08T10:00:00Z"),
   ];
-  /**
-   * The runs API filters by created, from the window start the call names, `>=from` or a closed
-   * day `from..to` with both ends included, and pages what it keeps.
-   */
   const filtered = (text: string) => {
     const created = queryOf(text).get("created") ?? "";
     const [from = "", to = "9999"] = created.startsWith(">=")

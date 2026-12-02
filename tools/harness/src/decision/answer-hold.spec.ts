@@ -41,7 +41,6 @@ function input(overrides: Partial<AnswerInput> = {}): AnswerInput {
   };
 }
 
-/** The graph's view of the decision: open, carrying the given labels. */
 function labelled(...labels: string[]): IssueInput[] {
   return [
     {

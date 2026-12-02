@@ -257,7 +257,6 @@ describe("startSession closes a session hc does not start", () => {
   });
 });
 
-/** Keeps the files of a fake file system in memory, so a record one call writes is read back by the next. */
 function memoryFs(target: FakeDeps): void {
   const files = new Map<string, string>();
   const under = (dir: string) => (path: string) => path.startsWith(`${dir}/`);

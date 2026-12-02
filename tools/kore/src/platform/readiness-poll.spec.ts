@@ -1,4 +1,3 @@
-// Docs: infra/plans/14-test-tiers.md#step-2-pilots
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Runner } from "../runtime/index.js";
 import { errorMessage } from "./probe.js";
@@ -17,7 +16,6 @@ vi.mock("./probe.js");
 type Probe = () => Promise<string | undefined>;
 type Attempt = (bound: string) => Promise<void>;
 
-/** The exit-1 kubectl gives at once while a new CRD has no status yet (#1292). */
 const NO_STATUS_YET =
   "error: .status.conditions accessor error: <nil> is of the type <nil>, expected []interface{}";
 

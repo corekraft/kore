@@ -30,7 +30,6 @@ describe("systemClock.sleep", () => {
   });
 });
 
-/** Replaces setTimeout with one that fires at once and hands back a timer whose unref the spec counts. */
 function timerThatCountsUnref(): ReturnType<typeof vi.fn> {
   const unref = vi.fn();
   vi.spyOn(globalThis, "setTimeout").mockImplementation(((

@@ -1,12 +1,6 @@
-// The cross-domain table in docs/domains/context-map.md: each cross-domain product's slug and the glob
-// patterns over tracked paths it owns, the glue and end-to-end specs the pull-request-outside-product
-// audit reads (ADR 0193, #2286). The layout is fixed, so this reads the table by its markers and
-// columns and refuses anything else, naming the line that breaks it.
-
 import { ProductsError } from "./error.js";
 import { cellsOf, markedBlock, type MarkedLine } from "./markup.js";
 
-/** One cross-domain product: its slug and the glob patterns over tracked paths it owns. */
 export interface CrossDomainRow {
   slug: string;
   owns: string[];
@@ -17,7 +11,6 @@ const SLUG = /^[a-z][a-z0-9-]*$/;
 const RULE_CELL = /^:?-+:?$/;
 const GLOB_SEPARATOR = ", ";
 
-/** Checks the header and the rule line under it; the data rows follow. */
 function checkHeading(body: MarkedLine[]): void {
   const header = body[0] === undefined ? undefined : cellsOf(body[0].text);
   if (header === undefined || header.join("|") !== HEADER.join("|")) {
@@ -33,7 +26,6 @@ function checkHeading(body: MarkedLine[]): void {
   }
 }
 
-/** The glob patterns in an Owns cell: each in backticks, separated by ", ", with the backticks stripped. */
 function globsOf(cell: string, line: number): string[] {
   if (cell === "") {
     throw new ProductsError(
@@ -49,7 +41,6 @@ function globsOf(cell: string, line: number): string[] {
   return globs.map((item) => item.slice(1, -1));
 }
 
-/** Reads one data row's slug and owned globs, refusing a value the layout does not allow. */
 function rowOf(entry: MarkedLine): CrossDomainRow {
   const cells = cellsOf(entry.text);
   if (cells === undefined) {
@@ -71,12 +62,6 @@ function rowOf(entry: MarkedLine): CrossDomainRow {
   return { slug, owns: globsOf(owns, entry.line) };
 }
 
-/**
- * Reads the cross-domain table between its markers. Refuses a missing or repeated marker, a header or
- * rule line that is not the layout, a row that is not four cells, a slug that breaks its rule or that
- * two rows both name, an owns cell that is empty or not backticked, and an empty table. Every refusal
- * names the line it found and the fix.
- */
 export function parseCrossDomainTable(text: string): CrossDomainRow[] {
   const body = markedBlock(text, "cross-domain", "cross-domain table");
   checkHeading(body);

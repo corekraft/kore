@@ -2,9 +2,6 @@ import { createHash, type Hash } from "node:crypto";
 import { lstat, readdir, readFile, readlink } from "node:fs/promises";
 import { join, posix } from "node:path";
 
-// Docs: AGENTS.md "Deploy what was verified."
-
-/** Docker sends these to the daemon whatever .dockerignore says. */
 const alwaysSent = new Set(["Dockerfile", ".dockerignore"]);
 
 type Token =
@@ -19,7 +16,6 @@ interface Rule {
   negated: boolean;
 }
 
-/** `*` and `?` stay inside one path segment; `**` crosses segments. */
 function tokensOf(line: string): Token[] {
   const tokens: Token[] = [];
   for (let index = 0; index < line.length; index += 1) {
@@ -43,7 +39,6 @@ function tokensOf(line: string): Token[] {
   return tokens;
 }
 
-/** Whether `tokens` match all of `text`; no regular expression, no backtracking blowup. */
 function globMatches(tokens: Token[], text: string): boolean {
   const memo = new Map<number, boolean>();
   const at = (t: number, c: number): boolean => {
@@ -86,7 +81,6 @@ function globMatches(tokens: Token[], text: string): boolean {
       case "deep":
         return spanning(t, c, () => true);
       default:
-        // deepDirectories: zero or more whole directories, so nothing or text through a slash
         return (
           at(t + 1, c) ||
           Array.from(text.slice(c)).some(
@@ -116,11 +110,6 @@ function rulesOf(text: string): Rule[] {
   return rules;
 }
 
-/**
- * A path is excluded when the last rule matching it, or one of its parent
- * directories, says so. Patterns are rooted at the context, so `node_modules`
- * excludes only the top-level one.
- */
 function excluded(rules: Rule[], path: string): boolean {
   const segments = path.split("/");
   let result = false;
@@ -135,7 +124,6 @@ function excluded(rules: Rule[], path: string): boolean {
   return result;
 }
 
-/** Each field carries its length, so no content can pose as a path or another field. */
 function frame(hash: Hash, field: string | Buffer): void {
   const bytes = typeof field === "string" ? Buffer.from(field) : field;
   const length = Buffer.alloc(8);
@@ -192,15 +180,10 @@ async function walk(
 }
 
 export interface ContextInputs {
-  /** A hash of everything docker would send, or undefined when there is no context. */
   hash: string | undefined;
   dockerfile: string | undefined;
 }
 
-/**
- * Hashes the build context the way docker reads it: .dockerignore rules, link
- * targets (never followed) and file modes, each field length-prefixed.
- */
 export async function contextInputs(context: string): Promise<ContextInputs> {
   const dockerfile = await missing(
     async () => await readFile(join(context, "Dockerfile"), "utf8"),
@@ -216,12 +199,6 @@ export async function contextInputs(context: string): Promise<ContextInputs> {
   return { hash: hash.digest("hex"), dockerfile };
 }
 
-/**
- * A registry tag naming everything the image is built from: the context, the
- * resolved base images and the platform. A docker build stamps a creation
- * time, so one source builds a new digest each run; this tag lets a run find
- * the image an earlier run built from the same inputs.
- */
 export function sourceTagOf(
   contextHash: string,
   bases: readonly string[],

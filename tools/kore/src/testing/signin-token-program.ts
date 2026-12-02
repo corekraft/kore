@@ -1,28 +1,15 @@
 import { chromiumProgram } from "./chromium-program.js";
 import type { SignInPaths } from "./signin-program.js";
 
-// Docs: infra/plans/15-next-horizon.md (Step 7, the browser token test)
-// ADR: 0113
-
 export interface SignInTokenProgramOptions {
-  /** The golden-path Service's HTTPS host. */
   host: string;
-  /** Keycloak's host, from keycloakHostname in the config domain. */
   keycloakHost: string;
-  /** The gateway's HTTPS port. 443 is left out of the URLs. */
   port: number;
   username: string;
   password: string;
-  /** The Service's own paths: its sign-in start and its signed-in call. */
   paths: SignInPaths;
 }
 
-/**
- * The token patterns the browser looks for. A token is a JWT (three base64url
- * segments, the first starting eyJ), or sits under a token-named key, cookie or
- * URL parameter. Both are JSON-encoded into the program, so the patterns are
- * written once, here.
- */
 export const tokenPatterns = {
   shape: /eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/.source,
   name: /(access|refresh|id)[_-]?token/.source,
@@ -35,11 +22,6 @@ function origin(host: string, port: number): string {
 
 const line = (...rows: string[]): string => rows.join(String.fromCharCode(10));
 
-/*
- * The page-side checks. Each is a function in the program, stringified into the
- * page and run there with its arguments, so only counts and booleans leave the
- * page: never a stored value, a cookie value or the page's text.
- */
 const pageChecks = line(
   "const bodyTokens = async (args) => {",
   "  const shape = new RegExp(args.shape);",
@@ -66,11 +48,6 @@ const pageChecks = line(
   "};",
 );
 
-/*
- * The Node-side helpers and the flow itself. The flow signs in as the test user,
- * runs the page-side checks after the sign-in, reads the signed-in page's network
- * log for redirects and the browser's stored cookies, and returns the seven assertions.
- */
 const flowBody = line(
   "const shape = new RegExp(patterns.shape);",
   "const name = new RegExp(patterns.name, 'i');",
@@ -104,12 +81,6 @@ const flowBody = line(
   "] };",
 );
 
-/**
- * The browser program of the token check. It signs in through Keycloak as the
- * test user, starting at the Service's own sign-in path, and then checks the
- * session. Its output is seven assertions: the token counts per channel, and the
- * session cookies' names and attributes. It holds no value, token or page text.
- */
 export function signInTokenProgram(options: SignInTokenProgramOptions): string {
   const hostOrigin = origin(options.host, options.port);
   const constants = line(

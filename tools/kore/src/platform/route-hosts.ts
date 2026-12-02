@@ -1,15 +1,8 @@
-// The routes' hosts and the platform Gateway's listener hostnames are written
-// in different charts; this reads the rendered manifests of both and reports a
-// host no listener serves, before a cluster exists (ADR 0042). It reads Helm's
-// block YAML with line patterns, because the CLI takes no YAML dependency.
-
-/** The platform Gateway a route must attach to be held to its listeners. */
 export interface GatewayRef {
   namespace: string;
   name: string;
 }
 
-/** Whether a Gateway listener hostname serves a route host (Gateway API rules). */
 export function hostMatchesListener(host: string, listener: string): boolean {
   const h = host.toLowerCase();
   const l = listener.toLowerCase();
@@ -35,13 +28,11 @@ const metadataPatterns = {
   ],
 } as const;
 
-/** A `metadata` member, written as block YAML or as a flow mapping. */
 function metadata(doc: string, key: "name" | "namespace"): string | undefined {
   const [block, flow] = metadataPatterns[key];
   return field(doc, block) ?? field(doc, flow);
 }
 
-/** The lines nested under the first `key:` line of a document, key line excluded. */
 function nested(doc: string, key: string): string[] {
   const lines = doc.split("\n");
   const start = lines.findIndex((line) =>
@@ -97,13 +88,6 @@ function attaches(route: string, gateway: GatewayRef): boolean {
   });
 }
 
-/**
- * Errors for each rendered HTTPRoute that attaches to the platform Gateway and
- * names a host none of the Gateway's listener hostnames serves. Routes that
- * attach to another Gateway are not held to this one's listeners. A rendering
- * with no such Gateway is itself an error, so a missing Gateway cannot pass as
- * zero findings.
- */
 export function routeHostErrors(
   rendered: string,
   gateway: GatewayRef,

@@ -7,11 +7,6 @@ import {
   harness,
 } from "../../src/testing/index.js";
 
-// The judge's diff reading, hints and verdict run together here, through the
-// precheck, with gh replaced by a fake that returns the PR and its diff text.
-// These cases moved from the unit specs of the diff, hints and verdict units,
-// which cannot run the real diff reader beside the units they check (ADR 0098).
-
 const BASE = "base0000";
 const HEAD = "abc1234def5678abc1234def5678abc1234def56";
 const COMMITTED = "2026-11-14T10:00:00Z";
@@ -44,7 +39,6 @@ const flagged = (env: string, value: boolean) =>
 const EXPAND_PR = 547;
 const IDEA = 99;
 
-/** The precheck of a PR with this declared pattern and this diff text; `lines` follow the pattern line in its body. */
 function check(
   pattern: string,
   diff: string,
@@ -68,7 +62,6 @@ function check(
       match: (_command, args) => args[1] === "diff",
       result: { stdout: diff },
     },
-    // The hostname claims read the merge base; an empty file at every path reads as no claim change.
     {
       match: (_command, args) => args.some((a) => a.includes("/compare/")),
       result: {
@@ -186,7 +179,6 @@ describe("judge precheck: a contract whose expand step is proven", () => {
 });
 
 describe("judge precheck reads the overlay's features object", () => {
-  // The line copied from infra/environments/local/environment.yaml.
   const REAL_LINE = '  "features": { "ingress-agentgateway": false },';
 
   it("reads the real inline overlay format", async () => {

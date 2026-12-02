@@ -13,12 +13,9 @@ import {
   validateRepository,
 } from "../../src/config/index.js";
 
-// Docs: infra/catalog/compatibility.md (the platform DNS row)
-
 const run = promisify(execFile);
 const chartPath = "infra/charts/platform-dns";
 
-// Local turns platform-dns on in its committed overlay (#1682); managed-example never may.
 test("local declares platform-dns on, so the platform DNS server is enabled", async () => {
   const repository = await loadRepository("local");
   await validateRepository(repository);
@@ -148,7 +145,6 @@ test("the pod is admitted by container security: non-root, read-only, no capabil
     "readOnlyRootFilesystem: true",
     "allowPrivilegeEscalation: false",
     "drop: [ALL]",
-    // The image binary carries a file capability; without it the exec is refused.
     "add: [NET_BIND_SERVICE]",
     "type: RuntimeDefault",
     "automountServiceAccountToken: false",

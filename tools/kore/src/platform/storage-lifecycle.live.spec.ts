@@ -17,16 +17,6 @@ interface Session {
 
 const CLAIMS = "postgresqlinstances.platform.kore.dev";
 
-// Step 10 live proof: storage profiles, claim readiness, the normalized
-// connection Secret, workload-release deletion, retained-claim deletion, and
-// the retained-data discovery that gates cluster destroy. It runs against a
-// platform already brought up with `kore local up` and only uses the
-// CloudNativePG images the composition pins by digest. Secret values are never
-// read (only key names), and everything it creates is removed afterwards,
-// including the Released volume a retained claim leaves behind.
-//
-// Run with: npm run test:live:storage
-
 const NAMESPACE = "kore-storage-it";
 const RETAINED = "storage-it-retained";
 const DISPOSABLE = "storage-it-disposable";
@@ -73,8 +63,6 @@ function newSession(repository: Repository): Session {
   return { repository, runner, kubectl };
 }
 
-// A claim becomes ready from its own conditions; the test never names
-// CloudNativePG to learn that.
 async function assertReady({ kubectl }: Session, name: string): Promise<void> {
   await kubectl(
     inNamespace([
@@ -94,7 +82,6 @@ async function assertReady({ kubectl }: Session, name: string): Promise<void> {
   assert.equal(endpoint, `${name}-rw:5432`, `${name} reports an endpoint`);
 }
 
-// Key names only, never values.
 async function assertSecretKeys(
   { kubectl }: Session,
   name: string,
@@ -139,8 +126,6 @@ async function assertWorkloadDeletionKeepsClaims(
   );
 }
 
-// Deleting the retained claim keeps its volume, and discovery still reports
-// it, which is what blocks cluster destroy without a purge.
 async function assertRetainedDeletionKeepsData(
   session: Session,
   volumes: Set<string>,
@@ -163,8 +148,6 @@ async function assertRetainedDeletionKeepsData(
   assert.deepEqual(kept, bound, "discovery reports the volume bound before");
 }
 
-// Remove only what this test created. The disposable claim's volume goes with
-// its claim (the Delete profile); the retained one is deleted by name here.
 async function cleanUp({ kubectl }: Session, volumes: Set<string>) {
   const quietly = (args: string[]) => kubectl(args).catch(() => undefined);
   for (const name of [RETAINED, DISPOSABLE]) {

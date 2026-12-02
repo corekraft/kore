@@ -1,4 +1,3 @@
-// ADR: 0015
 export { imageForApplication, loadImageLock } from "./image-lock.js";
 export type { ImageLockEntry, LockedImage } from "./image-lock.js";
 export { platformImageLockErrors } from "./platform-image-lock.js";

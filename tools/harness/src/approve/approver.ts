@@ -8,24 +8,17 @@ import {
 import { qualify, type QualifyInput } from "./qualify.js";
 import { sharingWarnings, type Warning } from "./warnings.js";
 
-/** An idea that cannot be judged or written to, with how to fix it. */
 export class ApproveError extends Error {}
 
-/** Every side effect an approval has; each is a harness tool or one gh call, faked in specs. */
 export interface ApprovePorts {
-  /** Whether the local overlay turns automatic approval on. */
   flagOn: () => Promise<boolean>;
   idea: (ref: string) => Promise<IdeaRecord>;
-  /** Every idea in the repository, so the qualifier can see the other open ones. */
   ideas: () => Promise<IdeaRecord[]>;
-  /** The issue number an idea links to, or undefined when it has none. */
   issueOf: (record: IdeaRecord) => number | undefined;
-  /** The flow report's metric names and trailing metrics. */
   metrics: () => Promise<QualifyInput>;
   labels: (issue: number) => Promise<string[]>;
   comments: (issue: number) => Promise<string[]>;
   comment: (issue: number, body: string) => Promise<void>;
-  /** Adds the ready-for-agent label. */
   label: (issue: number) => Promise<void>;
   ledger: Pick<Ledger, "list" | "record">;
   clock: Clock;
@@ -34,20 +27,13 @@ export interface ApprovePorts {
 export interface Approval {
   idea: string;
   issue: number;
-  /** flag-off: nothing was written, and `reason` is what the verdict would have been. */
   status: "approved" | "already-approved" | "left-for-person" | "flag-off";
   reason: string;
-  /** What the qualifier warns about the idea's primary; a warning never changes the status. */
   warnings: string[];
 }
 
 const APPROVED = "ready-for-agent";
 
-/**
- * Applies the approval label to a harness idea only when `qualify` says it is
- * reversible and measurable. Every write is skipped when already done, so a
- * rerun changes nothing; with the flag off it writes nothing at all.
- */
 export class Approver {
   constructor(private readonly ports: ApprovePorts) {}
 
@@ -80,7 +66,6 @@ export class Approver {
     }
     const labelled = (await ports.labels(issue)).includes(APPROVED);
     if (labelled && !comments.includes(body)) {
-      // A person's label: it is theirs, so no comment and no event claim it.
       return { ...done, status: "already-approved" };
     }
     const wrote = [
@@ -94,7 +79,6 @@ export class Approver {
     };
   }
 
-  /** One qualifier.warned event per warning on the issue, each kind and metric once, so a rerun adds none. */
   private async warn(issue: number, warnings: Warning[]) {
     const { ledger, clock } = this.ports;
     const { events } = await ledger.list({ kind: "qualifier.warned" });

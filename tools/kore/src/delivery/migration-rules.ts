@@ -1,12 +1,8 @@
-// ADR: 0171
-// The release rules for migrations: a normal release carries expand only, a contract ships alone as
-// a data contract or a code contract, and migrations are append-only. Pure over the diff.
 import type { ContractDeclaration } from "./contract-trailers.js";
 import type { MigrationFile } from "./migration-file.js";
 import { MIGRATIONS_PATH, TEST_PATHS } from "./migration-paths.js";
 
 export interface MigrationChange {
-  /** git's status letter: A added, M modified, D deleted, T type changed. Renames are not shown. */
   status: string;
   path: string;
 }
@@ -28,7 +24,6 @@ export interface ReviewInput {
   declaration: ContractDeclaration | undefined;
   changes: MigrationChange[];
   changedPaths: string[];
-  /** Every migration file the release adds under migrations/, classified. */
   added: MigrationFile[];
   newFlags: string[];
   retiredFlags: string[];
@@ -39,11 +34,9 @@ export interface MigrationReview {
   release: PlanRelease;
   migrations: MigrationEntry[];
   contract: ContractSummary | null;
-  /** True when the N-1 check must run: the release adds a migration and is not a code contract. */
   needsN1: boolean;
 }
 
-/** Applies the migration rules to one release. A failure refuses it; a pass yields its plan. */
 export function migrationReview(input: ReviewInput): MigrationReview {
   const failures = appendOnlyFailures(input.changes);
   const added = [...input.added].sort((a, b) => compare(a.path, b.path));
@@ -174,7 +167,6 @@ function isTest(path: string): boolean {
   return TEST_PATHS.some((pattern) => pattern.test(path));
 }
 
-/** Orders paths by code point, so the plan's order never depends on the locale. */
 function compare(a: string, b: string): number {
   if (a === b) {
     return 0;

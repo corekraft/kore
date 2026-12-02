@@ -11,10 +11,8 @@ vi.mock("./guard-role-push.js", async (importOriginal) => ({
 }));
 vi.mock("./guard-shell.js");
 
-/** A gh command line, as the shell splits it; expand is faked to return the segment unchanged. */
 const gh = (...words: string[]) => ["gh", ...words];
 
-/** Command lines in a fake shell: the first word names the command, the rest are its arguments. */
 const splitWords = (words: readonly string[]) => ({
   name: words[0] ?? "",
   args: words.slice(1),

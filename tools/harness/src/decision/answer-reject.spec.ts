@@ -50,7 +50,6 @@ function edge(blocker: number, blocked: number, hotFile = false): UnblockEdge {
   return { blocker, blocked, hotFile };
 }
 
-/** The counter's view of the graph: the edges, the open items, and the transitive dependents it walks to. */
 function graphOf(
   edges: readonly UnblockEdge[],
   open: readonly number[],

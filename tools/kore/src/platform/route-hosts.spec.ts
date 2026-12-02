@@ -1,4 +1,3 @@
-// ADR: 0042
 import { expect, test } from "vitest";
 import { hostMatchesListener, routeHostErrors } from "./route-hosts.js";
 

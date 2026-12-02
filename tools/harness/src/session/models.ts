@@ -1,7 +1,5 @@
-/** A model as Claude Code's banner and status line name it, with a literal matcher for that name. */
 interface KnownModel {
   name: string;
-  /** Matches the name only when not part of a longer word or version, such as "Sonnet 5.55". */
   pattern: RegExp;
 }
 
@@ -32,12 +30,10 @@ export type ScreenModel =
   | { status: "mismatch"; seen: string }
   | { status: "none" };
 
-/** The display name for a model ID, or undefined when the table does not know it. */
 export function displayName(model: string): string | undefined {
   return Object.hasOwn(MODELS, model) ? MODELS[model]?.name : undefined;
 }
 
-/** Compares the model names on the pane's screen with the requested model's. */
 export function modelOnScreen(model: string, screen: string): ScreenModel {
   const expected = Object.hasOwn(MODELS, model) ? MODELS[model] : undefined;
   if (expected?.pattern.test(screen) === true) {

@@ -1,22 +1,13 @@
 import { EFFORTS, type Effort, type TierOrigin } from "../ledger/index.js";
 
-/** The environment variable naming the first UTC day of the writer experiment's window. Unset means the window is closed. */
 export const EXPERIMENT_START = "KORE_WRITER_EXPERIMENT_START";
-/** The environment variable setting the share of writer launches the window samples: a number above 0 and up to 1. Unset or empty keeps the default. */
 export const EXPERIMENT_SHARE_ENV = "KORE_WRITER_EXPERIMENT_SHARE";
-/** The environment variable setting the window's length in whole days. Unset or empty keeps the default. */
 export const EXPERIMENT_DAYS_ENV = "KORE_WRITER_EXPERIMENT_DAYS";
-/** The environment variable setting the window effort, the one effort every eligible writer launch runs at. Required while the start is set; ignored while it is unset. */
 export const EXPERIMENT_EFFORT_ENV = "KORE_WRITER_EXPERIMENT_EFFORT";
-/** The default share of writer launches the window samples onto Sonnet. */
 export const EXPERIMENT_SHARE = 0.1;
-/** The default window length in days, counted from its first instant. */
 export const EXPERIMENT_DAYS = 14;
-/** The model a sampled writer launch runs on. */
 export const EXPERIMENT_MODEL = "claude-sonnet-5-5";
-/** The reason a sampled launch's override records in the ledger. */
 export const EXPERIMENT_REASON = "experiment";
-/** The reason an undrawn eligible launch records, marking it as the window's control. */
 export const EXPERIMENT_CONTROL_REASON = "experiment-control";
 
 const DAY_MS = 86_400_000;
@@ -26,10 +17,8 @@ const WHOLE_DAYS = /^\d+$/;
 
 type Env = Readonly<Record<string, string | undefined>>;
 
-/** A parsed setting, or the refusal naming why the code would not read it. */
 type Parsed<T> = { value: T } | { error: string };
 
-/** The window's first instant, UTC midnight of the configured day; undefined when the value is not a real calendar date. */
 function windowStart(value: string): number | undefined {
   if (!DATE.test(value)) {
     return undefined;
@@ -77,7 +66,6 @@ function daysOf(value: string | undefined): Parsed<number> {
       };
 }
 
-/** The window effort: one of the efforts the launch event accepts. An unset or empty value is refused, as no effort was chosen. */
 function effortOf(value: string | undefined): Parsed<Effort> {
   const effort = EFFORTS.find((level) => level === value);
   if (effort !== undefined) {
@@ -89,20 +77,10 @@ function effortOf(value: string | undefined): Parsed<Effort> {
   };
 }
 
-/**
- * The window as the environment sets it. Closed (no start), the share and the
- * length are read but the effort is ignored; open, all four are set.
- */
 export type WindowSettings =
   | { start: undefined; share: number; days: number; effort: undefined }
   | { start: number; share: number; days: number; effort: Effort };
 
-/**
- * The window's settings, or the refusal for the first setting the code would
- * not read. Checked before any spawn, so a typo never silently changes the
- * experiment; a share or length that is unset or empty keeps its default, and
- * the window effort is required, and read, only while the start is set.
- */
 export function windowSettings(env: Env): WindowSettings | { error: string } {
   const start = startOf(env[EXPERIMENT_START]);
   if ("error" in start) {
@@ -136,36 +114,17 @@ export function windowSettings(env: Env): WindowSettings | { error: string } {
   };
 }
 
-/**
- * The refusal for a window setting the code would not read, or undefined when
- * every setting is unset (the window is closed) or valid. Checked before any
- * spawn, so a typo never silently leaves the experiment shut.
- */
 export function experimentConfigError(env: Env): string | undefined {
   const settings = windowSettings(env);
   return "error" in settings ? settings.error : undefined;
 }
 
-/**
- * What a sampled or control launch runs on: its model (undefined keeps the
- * definition's model, for the control), the window effort, and the origin with
- * its reason.
- */
 export interface Experiment {
   model: string | undefined;
   effort: Effort;
   tier: TierOrigin;
 }
 
-/**
- * The window's sample for a writer launch: the Sonnet draw, the control, the
- * refusal for a misconfigured window (for any writer), or undefined when the
- * launch keeps its own tier. Only a writer that names no model, inside the
- * window, is eligible; the draw is read only for an eligible launch, so nothing
- * outside the window or with a model flag consumes randomness. An eligible
- * launch runs at the window effort whether it is drawn or not. The window is
- * [start, start + days): the first instant is in, the end is out.
- */
 export function writerExperiment(input: {
   role: string;
   model: string | undefined;

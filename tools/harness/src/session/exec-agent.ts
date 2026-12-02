@@ -2,7 +2,6 @@ import { join } from "node:path";
 import type { CliDeps } from "../runtime/index.js";
 import { definitionPath } from "./role-source.js";
 
-/** One role's definition as claude's --agents takes it: the frontmatter's fields and the body as the prompt. */
 export interface AgentEntry {
   readonly description: string;
   readonly prompt: string;
@@ -11,7 +10,6 @@ export interface AgentEntry {
   readonly effort?: string;
 }
 
-/** The outcome of reading a role's definition: its --agents JSON, or a refusal to print. */
 export type AgentOutcome =
   | { readonly ok: true; readonly json: string }
   | { readonly ok: false; readonly message: string };
@@ -19,7 +17,6 @@ export type AgentOutcome =
 const FRONTMATTER = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)([\s\S]*)$/;
 const ROLE = /^[a-z][a-z0-9-]*$/;
 
-/** A frontmatter line's value, without surrounding quotes; undefined when the key is absent or empty. */
 function scalar(frontmatter: string, key: string): string | undefined {
   const prefix = `${key}:`;
   const line = frontmatter
@@ -31,11 +28,6 @@ function scalar(frontmatter: string, key: string): string | undefined {
     : value.replace(/^(["'])(.*)\1$/, "$2");
 }
 
-/**
- * Builds the entry from a definition file: its description, tools, model and effort
- * from the frontmatter, and the body as the prompt. Undefined when there is no
- * frontmatter or no description, since claude cannot start the role without one.
- */
 export function parseAgentEntry(markdown: string): AgentEntry | undefined {
   const match = FRONTMATTER.exec(markdown);
   if (match === null) {
@@ -61,17 +53,10 @@ export function parseAgentEntry(markdown: string): AgentEntry | undefined {
   };
 }
 
-/** claude's --agents value for one role: a JSON object keyed by the role's name. */
 export function agentsJson(role: string, entry: AgentEntry): string {
   return JSON.stringify({ [role]: entry });
 }
 
-/**
- * Reads the role's definition from the main checkout's .claude/agents, never a
- * worktree's, and returns the --agents JSON for it. A role name that could point
- * outside that directory, a missing file, or a file with no description is refused
- * with a message naming it; any other read error is rethrown.
- */
 export async function readRoleAgent(
   deps: Pick<CliDeps, "fs">,
   main: string,

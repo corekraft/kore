@@ -8,8 +8,6 @@ import {
   registryPruneFlag,
 } from "../../src/config/index.js";
 
-// ADR: 0094
-
 async function read(path: string): Promise<string> {
   return await readFile(join(await findRoot(), path), "utf8");
 }

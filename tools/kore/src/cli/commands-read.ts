@@ -21,7 +21,6 @@ import { print } from "./output.js";
 
 type Operation = ReturnType<typeof summarizeOperations>[number];
 
-/** Problems of the platform image lock a release published, or throws. */
 async function checkPlatformImageLock(
   context: CommandContext,
   path: string,
@@ -42,11 +41,6 @@ async function checkPlatformImageLock(
   }
 }
 
-/**
- * Checks a --platform-claims file against the Organization and Service schemas
- * before validate reports valid. Read-only. Off until the flag is on: the
- * file is then skipped with a warning, never read.
- */
 async function checkPlatformClaims(
   context: CommandContext,
   path: string,
@@ -127,8 +121,6 @@ export async function validateCommand(
     ...records.warnings,
     ...crossFile.warnings,
   ];
-  // A warning goes to stderr, one line each, and never fails validation, so the
-  // report on stdout stays the only output a caller parses.
   warnings.forEach((warning) => console.error(`warning: ${warning}`));
   print(
     {

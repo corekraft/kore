@@ -1,21 +1,15 @@
 import type { Runner } from "../runtime/index.js";
 import { pollUntil } from "./readiness-poll.js";
 
-// ADR: 0166
-
-/** The kubectl resource kind of a Crossplane XRD; a readiness entry is `<kind>/<name>`. */
 const XRD_KIND = "compositeresourcedefinition.apiextensions.crossplane.io/";
 const NOT_FOUND = /NotFound|not found/i;
-/** How many missing fields a failure lists before it counts the rest. */
 const LISTED = 5;
 
-/** What the check reads from: the runner and the kubectl scope of the component. */
 export interface XrdContext {
   runner: Runner;
   base: string[];
 }
 
-/** A readiness check: the condition it proves and a bounded evaluation. */
 export interface XrdCheck {
   condition: string;
   run: (timeout: string) => Promise<void>;
@@ -48,14 +42,6 @@ interface Crd {
   spec?: { versions?: Versioned[] };
 }
 
-/**
- * Proves an XRD is rendered into its CRD, which `Established=True` does not: when
- * Crossplane cannot render a schema (for example `additionalProperties` beside
- * `properties`) the XRD keeps reading Established while its condition's
- * observedGeneration lags and the CRD keeps its old fields (#2047). Fails closed on
- * a lagging generation, a missing observedGeneration, or a declared field the CRD
- * lacks, and names the cause to read. Undefined for any other resource.
- */
 export function xrdCheck(
   context: XrdContext,
   resource: string,
@@ -72,7 +58,6 @@ export function xrdCheck(
   };
 }
 
-/** The object as JSON, or undefined when the cluster does not have it yet. */
 async function read<T>(
   { runner, base }: XrdContext,
   resource: string,
@@ -92,7 +77,6 @@ async function read<T>(
   }
 }
 
-/** The path of every field a schema declares, through objects and arrays. */
 function fieldPaths(node: Schema | undefined, path: string): string[] {
   if (node === undefined) {
     return [];
@@ -104,7 +88,6 @@ function fieldPaths(node: Schema | undefined, path: string): string[] {
   return [...own, ...fieldPaths(node.items, `${path}[]`)];
 }
 
-/** Declared leaves only: a parent is present once its child is, so only the deepest paths are listed. */
 function leafPaths(node: Schema | undefined): string[] {
   const all = fieldPaths(node, "");
   return all.filter(

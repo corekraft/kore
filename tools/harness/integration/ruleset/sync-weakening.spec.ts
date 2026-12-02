@@ -29,7 +29,6 @@ const file = (change: object) => ({
   ...change,
 });
 
-/** Live main is the strong version; the declared file is weaker in one way. */
 const WEAKER: [string, object, object, RegExp][] = [
   [
     "a dropped required check",

@@ -1,6 +1,5 @@
 import type { CommandHelp } from "../runtime/index.js";
 
-/** The help record of `plan resume`; the command reads it from here, so the usage text and the code stay in step. */
 export const resumeHelp: CommandHelp = {
   purpose:
     "Writes or reads the one `## Resume` comment per issue, the resume state of work prepared ahead (plan 18, #2231). write takes the state on stdin and posts it with its sender line from the spawn environment and the main commit it was checked against: the comment is created, or the one there is updated in place. read prints that comment and reports re-check needed when main has moved on from the commit it was checked against.",

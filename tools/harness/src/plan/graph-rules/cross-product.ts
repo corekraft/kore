@@ -1,19 +1,11 @@
 import type { GraphEdge, GraphNode, WorkGraph } from "../graph.js";
 import type { Finding } from "./finding.js";
 
-/** The products on the two ends of a refused link: the blocked ticket's, then the blocker's. */
 interface Products {
   readonly blocked: string;
   readonly blocker: string;
 }
 
-/**
- * An implementation builds on its own product, or on another product's contract (ADR 0192). A
- * blocked-by link from an open implementation to another product's implementation, live proof or
- * owner action fails. Any edge:hot-file link across products fails, whatever the shapes, since that
- * link is legal only inside one product. Items without a product label are skipped until the
- * labelling pass (Step 4).
- */
 export function crossProductFindings(graph: WorkGraph): Finding[] {
   const found: Finding[] = [];
   for (const edge of graph.edges) {
@@ -30,11 +22,6 @@ export function crossProductFindings(graph: WorkGraph): Finding[] {
   return found;
 }
 
-/**
- * The two products of a refused link, or undefined when the link is legal or a product is unlabelled.
- * A hot-file link is refused across products at any shape; any other link only when an implementation
- * builds on another product's implementation, live proof or owner action.
- */
 function refusedProducts(
   edge: GraphEdge,
   blocked: GraphNode,
@@ -58,11 +45,6 @@ function refusedProducts(
   return { blocked: blockedProduct, blocker: blockerProduct };
 }
 
-/**
- * What an implementation may not build on from another product: an implementation, a live proof or
- * an owner action. A contract is the way across, and an owner-action decision is filed as a decision
- * (ADR 0191), so neither is refused.
- */
 function refusedBlocker(node: GraphNode): boolean {
   return (
     node.shape === "impl" ||

@@ -1,4 +1,3 @@
-// ADR: 0042
 import {
   featureEnabled,
   organizationServiceApisFlag,
@@ -10,13 +9,11 @@ export interface ClaimStatus {
   kind: string;
   name: string;
   ready: boolean;
-  /** Why the claim is not ready; empty when it is. */
   reason: string;
 }
 
 export interface PlatformClaimsStatus {
   status: "gated-off" | "ready" | "degraded";
-  /** Absent while the flag is off, so nothing is read from the cluster. */
   claims?: ClaimStatus[];
 }
 
@@ -41,11 +38,6 @@ function claimStatus(item: ClaimItem): ClaimStatus {
   };
 }
 
-/**
- * Reports each Organization and Service claim in the configured context and
- * whether its Ready condition is True. Read-only: one kubectl get, never an
- * apply, patch or delete. With the flag off it reads nothing at all.
- */
 export async function platformClaimsStatus(
   repository: Repository,
   runner: Runner,

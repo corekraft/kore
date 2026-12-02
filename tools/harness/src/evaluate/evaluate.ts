@@ -9,15 +9,12 @@ import { judgeTier } from "./tier.js";
 
 const DAY = 86_400_000;
 
-/** What `recordOutcome` needs; the outcome tool is the only writer of an outcome. */
 export type EvaluateContext = Context;
 
 export interface EvaluateInput {
   ref: string;
   now: Date;
-  /** Relative change counted as signal. */
   threshold: number;
-  /** The PR that delivered the change, when the ledger cannot tie one to the idea's issue. */
   changedByPr?: number;
 }
 
@@ -28,16 +25,13 @@ export type Evaluated =
       result: Result;
       before: number | null;
       after: number | null;
-      /** The send-backs a tier change was held against; absent for any other idea. */
       guard?: { metric: string; before: number | null; after: number | null };
       concluded: Concluded;
-      /** The merged PR that delivered the change, which a revert undoes. */
       changedByPr: number | undefined;
     }
   | { status: "too-early"; idea: string; evaluableAt: string }
   | { status: "already-recorded"; idea: string; result: string };
 
-/** When the idea's change merged: the PR named, else the first merge for its issue. */
 function mergedAt(
   events: LedgerEvent[],
   record: IdeaRecord,
@@ -81,7 +75,6 @@ interface Judged {
   summary: string;
 }
 
-/** The primary's judgement with the guard metric measured over the same windows and printed after it; the guard decides nothing. */
 function withGuard(
   events: LedgerEvent[],
   guard: { metric: string; changedAt: Date; windowDays: number },
@@ -95,10 +88,6 @@ function withGuard(
   };
 }
 
-/**
- * The hypothesis metric judged on its own, with any guard metric's figures printed beside it, or,
- * for a tier change, held against send-backs too.
- */
 function judgeIdea(
   events: LedgerEvent[],
   harness: Hypothesis,
@@ -161,11 +150,6 @@ function judgeIdea(
   };
 }
 
-/**
- * After the measurement window, judges the hypothesis metric against the window
- * before the change and records the result through the outcome tool. It reverts
- * nothing, records nothing inside the window, and never replaces an outcome.
- */
 export async function evaluateIdea(
   ctx: EvaluateContext,
   events: LedgerEvent[],

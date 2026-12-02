@@ -12,16 +12,11 @@ export const SAFETY_PATTERNS = [
   "expand-contract",
 ] as const;
 
-/** What a harness idea expects of one flow report metric, and how long to watch it. */
 export interface Hypothesis {
-  /** A metric name from the flow report. */
   metric: string;
   direction: "up" | "down";
-  /** A number of days, such as 14d. */
   window: string;
-  /** Set only on a model-tier idea: the agent-frontmatter edit and its guard metric. */
   tier?: Tier;
-  /** A flow report metric that must not worsen, printed beside the primary in the outcome summary; a tier idea keeps its own in `tier`. */
   guardMetric?: string;
 }
 
@@ -42,7 +37,6 @@ export interface IdeaRecord {
   outcome?: string;
   issue?: string;
   parent?: string;
-  /** Set only on a harness idea. */
   harness?: Hypothesis;
 }
 
@@ -56,7 +50,6 @@ const HYPOTHESIS_KEYS = [
   "hypothesis-window",
 ] as const;
 
-/** Frontmatter key for each required record field, in file order. */
 const REQUIRED = [
   ["summary", "summary"],
   ["hypothesis", "hypothesis"],
@@ -66,7 +59,6 @@ const REQUIRED = [
   ["date", "date"],
 ] as const;
 
-/** Flat `key: value` frontmatter lines, or null when the file has none. */
 function frontmatter(text: string): Map<string, string> | null {
   const lines = text.split("\n");
   if (lines[0] !== "---") {
@@ -85,7 +77,6 @@ function frontmatter(text: string): Map<string, string> | null {
   return null;
 }
 
-/** Reads one idea file; throws an IdeaError naming the file and what to fix. */
 export function parseIdea(path: string, text: string): IdeaRecord {
   const file = path.slice(path.lastIndexOf("/") + 1);
   const name = IDEA_FILE.exec(file);
@@ -130,7 +121,6 @@ export function parseIdea(path: string, text: string): IdeaRecord {
   return record;
 }
 
-/** The hypothesis block of a `kind: harness` file; undefined for any other idea. */
 function readHarness(
   path: string,
   get: (key: string) => string,
@@ -159,10 +149,6 @@ function readHarness(
   };
 }
 
-/**
- * The hypothesis a harness idea is created with. Undefined for an ordinary idea;
- * an IdeaError naming what is missing or wrong otherwise. `metrics` are the flow report's.
- */
 export function harnessHypothesis(
   flags: {
     kind?: string | undefined;
@@ -214,7 +200,6 @@ export function harnessHypothesis(
   return { metric, direction: way, window };
 }
 
-/** A single-line frontmatter scalar, or an IdeaError naming the flag. */
 export function scalar(flag: string, value: string | undefined): string {
   const text = (value ?? "").replace(/\s+/g, " ").trim();
   if (text === "") {
@@ -237,11 +222,9 @@ export interface NewIdea {
   safetyPattern: string;
   issue?: string;
   parent?: string;
-  /** Present makes it a harness idea. */
   harness?: Hypothesis;
 }
 
-/** The markdown file for a new, open idea. It holds no workflow state. */
 export function renderIdea(
   number: string,
   date: string,
@@ -278,7 +261,6 @@ export function renderIdea(
 
 const OUTCOME_HEADING = "## Outcome";
 
-/** The line range of the `## Outcome` section, up to the next heading; tolerant of CRLF and trailing spaces. */
 function outcomeRange(lines: string[]): [number, number] | undefined {
   const start = lines.findIndex((l) => l.trimEnd() === OUTCOME_HEADING);
   if (start === -1) {
@@ -288,7 +270,6 @@ function outcomeRange(lines: string[]): [number, number] | undefined {
   return [start, end === -1 ? lines.length : end];
 }
 
-/** The recorded `## Outcome` section, or undefined when the idea has none. */
 export function outcomeSection(text: string): string | undefined {
   const lines = text.split("\n");
   const range = outcomeRange(lines);
@@ -301,7 +282,6 @@ export function outcomeSection(text: string): string | undefined {
         .trim();
 }
 
-/** The markdown without its `## Outcome` section: what the issue body renders from. */
 export function withoutOutcome(text: string): string {
   const lines = text.split("\n");
   const range = outcomeRange(lines);
@@ -312,7 +292,6 @@ export function withoutOutcome(text: string): string {
         .trimEnd();
 }
 
-/** Sets the `outcome:` frontmatter line and appends the outcome section; the rest of the file is untouched. */
 export function withOutcome(
   text: string,
   result: string,

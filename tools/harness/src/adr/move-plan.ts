@@ -1,6 +1,3 @@
-// The plan of a domain move: from the tree and the classification list to the git moves and file writes that move one domain's ADRs (#2315).
-// ADR: 0193
-
 import { posix } from "node:path";
 import {
   CLASSIFICATION,
@@ -13,13 +10,11 @@ import type { AdrFile } from "./lookup.js";
 import { rewriteLinks } from "./move-links.js";
 import { MOVED, renderMoved, type MovedAdr } from "./moved-list.js";
 
-/** One tracked Markdown file: its repository path and its text. */
 export interface MarkdownFile {
   path: string;
   text: string;
 }
 
-/** What a move reads: the domain, the classification list, every ADR file and every tracked Markdown file. */
 export interface MoveTree {
   slug: string;
   list: readonly Classified[];
@@ -27,19 +22,16 @@ export interface MoveTree {
   markdown: readonly MarkdownFile[];
 }
 
-/** One `git mv`, between repository paths. */
 export interface FileMove {
   from: string;
   to: string;
 }
 
-/** The git moves to run, then the files to write at their paths after the moves. */
 export interface MovePlan {
   moves: FileMove[];
   writes: MarkdownFile[];
 }
 
-/** Refuses a tree whose ADRs the list does not all classify, before anything moves. */
 function requireClassified(tree: MoveTree): void {
   const missing = unclassifiedNumbers(
     tree.list,
@@ -52,7 +44,6 @@ function requireClassified(tree: MoveTree): void {
   }
 }
 
-/** Each of the domain's ADRs: its old path in docs/decisions mapped to its path in the domain's folder. */
 function domainPaths(tree: MoveTree, homes: ReadonlyMap<string, string>) {
   const folder = `${DOMAINS}/${tree.slug}/decisions`;
   const moved = new Map<string, string>();
@@ -72,7 +63,6 @@ function domainPaths(tree: MoveTree, homes: ReadonlyMap<string, string>) {
   return moved;
 }
 
-/** Every ADR in a domain folder once the moves are done, with its domain, for moved.md. */
 function movedAdrs(
   tree: MoveTree,
   homes: ReadonlyMap<string, string>,
@@ -87,15 +77,6 @@ function movedAdrs(
     .filter((adr) => adr.path.startsWith(`${DOMAINS}/`));
 }
 
-/**
- * The moves and writes that move one domain's ADRs: a `git mv` for each of its
- * ADRs still in docs/decisions, every tracked Markdown file with its links
- * rewritten (a moved ADR's links from its old folder), and moved.md listing
- * every ADR in a domain folder. Only files whose text changes are written, so a
- * second run over the moved tree plans nothing. Throws AdrError, before planning
- * anything, for the platform slug, an ADR the list does not classify, or a
- * domain's ADR found in another domain's folder. Pure.
- */
 export function planMove(tree: MoveTree): MovePlan {
   if (tree.slug === PLATFORM) {
     throw new AdrError(

@@ -1,6 +1,3 @@
-// ADR: 0161
-// ADR: 0162
-// ADR: 0163
 import { readFile } from "node:fs/promises";
 import { beforeEach, expect, test, vi } from "vitest";
 import { isLocalProvider, featureEnabled } from "../config/index.js";
@@ -29,13 +26,11 @@ const acmeDocument =
   "/repo/infra/environments/vps/secrets/cloudflare-acme-dns01.enc.yaml";
 const externalToken = "test-token-external-dns";
 const acmeToken = "test-token-cert-manager";
-// sha256 of the encrypted document's bytes: the checksum the Secret carries.
 const externalChecksum =
   "4541f1c75fd2dd20fbeda0815351f473c1b88c653f99e36b3fcc0a949e2d6c69";
 const acmeChecksum =
   "7bb685bdc2d5620df2ad8efe40c627f00838bcec81a78d062d4747110033e154";
 
-/** The decrypted document sops prints as JSON for a token Secret in a namespace. */
 function decrypted(namespace: string, token: string, key = "api-token") {
   return JSON.stringify({
     apiVersion: "v1",
@@ -46,10 +41,6 @@ function decrypted(namespace: string, token: string, key = "api-token") {
   });
 }
 
-/**
- * A runner whose sops decrypt answers from a table keyed by document path, and
- * whose kubectl calls succeed. A table entry that is an Error makes sops fail.
- */
 function runnerWith(documents: Record<string, string | Error>) {
   const run = vi.fn<Run>(async (command, args): Promise<RunResult> => {
     if (command === "sops") {
@@ -64,7 +55,6 @@ function runnerWith(documents: Record<string, string | Error>) {
   return { runner: { run } as Runner, run };
 }
 
-/** The Secrets kubectl was streamed, in call order, with their target namespace. */
 function applied(run: ReturnType<typeof vi.fn<Run>>) {
   return run.mock.calls.flatMap(([command, args, options]) =>
     command === "kubectl" && options?.input?.startsWith("{")

@@ -1,8 +1,3 @@
-// The context hook's brief, compaction restore and environment lines, with the
-// plan parser and the retrospective scan mocked. The plan-text cases run for
-// real in integration/hook.
-// Docs: infra/plans/4-knowledge.md#step-4-upward-context
-
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   activePlans,
@@ -16,9 +11,6 @@ import { brief, restore, rules, type JournalEntry } from "./context.js";
 import { deps } from "./context-support.js";
 import { lastRetrospective, MarkerError } from "./retro-scan.js";
 
-// The plan parser is another domain's unit, and the retrospective scan reads
-// plan markers; both are automocked. The error class and the plans directory
-// are real.
 vi.mock("../plan/index.js", () => ({
   activePlans: vi.fn(),
   listItems: vi.fn(),
@@ -56,7 +48,6 @@ const entry = (op: string, kind: string, extra = {}): JournalEntry => ({
 const withJournals = (journals: Record<string, JournalEntry[]>) =>
   deps({ readJournals: () => Promise.resolve(journals) });
 
-/** Deps whose plans are given and whose sessions-since count is fixed; its calls are a mock the spec reads. */
 function briefDeps(sessions: number, plans: Record<string, string> = {}) {
   const sessionsSince = vi.fn((_date: string | null, _current?: string) =>
     Promise.resolve(sessions),

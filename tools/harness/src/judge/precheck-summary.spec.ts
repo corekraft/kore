@@ -2,8 +2,6 @@ import { describe, expect, it, vi } from "vitest";
 import type { Checks } from "./checks.js";
 import { summary, type Report } from "./precheck.js";
 
-// The summary only formats a report; the precheck's collaborators are mocked
-// here as in its spec, so this unit runs alone.
 vi.mock("./checks.js");
 vi.mock("./declaration.js");
 vi.mock("./diff.js");

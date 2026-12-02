@@ -1,4 +1,3 @@
-// ADR: 0059
 import { beforeEach, expect, test, vi } from "vitest";
 import { isLocalProvider, trustedSigners } from "../config/index.js";
 import {
@@ -39,7 +38,6 @@ const client = {
   env: { KORE_REGISTRY_USERNAME: "kore-read" },
 } as unknown as RegistryClient;
 
-/** Runs the action with the fake client, as the real client does with its scratch files. */
 function withFakeClient(): void {
   vi.mocked(withRegistryClient).mockImplementation(
     async (_credential, _ca, action) => action(client),

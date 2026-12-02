@@ -1,7 +1,3 @@
-// The gate facts read from real spec files (ADR 0155): loadBackupFacts over a services
-// directory on disk, through the has-data rule, as loadRepository reads them while
-// database-backups is on. The unit spec mocks the reading and the rule; this spec runs
-// them together over temporary repositories.
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -18,7 +14,6 @@ afterEach(async () => {
   }
 });
 
-/** A Service spec file for the vps environment, with the spec fields a test sets. */
 function service(spec: Record<string, unknown>): string {
   return JSON.stringify({
     apiVersion: "platform.kore.dev/v1alpha1",
@@ -33,7 +28,6 @@ function service(spec: Record<string, unknown>): string {
   });
 }
 
-/** A fresh repository root, with the given files in its vps services directory when any are given. */
 async function repository(files?: Record<string, string>): Promise<string> {
   const root = await mkdtemp(join(tmpdir(), "kore-backup-facts-"));
   made.push(root);
@@ -47,7 +41,6 @@ async function repository(files?: Record<string, string>): Promise<string> {
   return root;
 }
 
-/** The vps overlay with database-backups set as given and a backup target of the given kind, when any. */
 function environment(on: boolean, kind?: "interim" | "off-host"): Environment {
   return {
     name: "vps",

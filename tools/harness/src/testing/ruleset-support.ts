@@ -6,7 +6,6 @@ export const DECLARED = ".github/rulesets/main.json";
 export const CANDIDATE = "main-candidate";
 export const LOCK = ".kore/state/locks/ruleset-corekraft-kore.lock";
 
-/** A required_status_checks rule that requires each named check. */
 export const checksRule = (...contexts: string[]) => ({
   type: "required_status_checks",
   parameters: {
@@ -25,7 +24,6 @@ export const prRule = (parameters: object) => ({
 const CHECKS = checksRule("check", "scan");
 const DELETION = { type: "deletion" };
 
-/** The declared ruleset: every rule main should have, whatever its mode. */
 export const declared = {
   name: "main",
   target: "branch",
@@ -41,7 +39,6 @@ export interface Modes {
   pullRequest?: Mode;
 }
 
-/** An inventory with one entry per declared rule; every rule enforces unless told otherwise. */
 export function inventory({
   deletion = "enforce",
   checks = "enforce",
@@ -62,7 +59,6 @@ export function inventory({
   });
 }
 
-/** What GitHub returns for live main: the declared body plus fields it adds. */
 export const liveMain = (rules: object[] = declared.rules, change = {}) => ({
   id: 7,
   node_id: "RRS_x",
@@ -81,7 +77,6 @@ export const liveCandidate = (rules: object[]) => ({
   rules,
 });
 
-/** The body `sync` should send for a ruleset of the given name. */
 export const body = (name: string, enforcement: string, rules: object[]) => ({
   ...declared,
   name,
@@ -96,7 +91,6 @@ const is = (args: readonly string[], path: string) =>
   args.join(" ") === `api ${path}`;
 
 export interface Scene {
-  /** Replaces the declared ruleset file. */
   declared?: object;
   modes?: Modes;
   main?: object | undefined;
@@ -104,7 +98,6 @@ export interface Scene {
   extra?: FakeResponse[];
 }
 
-/** A repository with the declared ruleset, plus a runner that answers as GitHub would. */
 export function rulesetRepo({
   declared: file = declared,
   modes = {},
@@ -168,13 +161,11 @@ const WRITE_FLAGS = [
   "--input",
 ];
 
-/** The mutating gh calls: any that names a method, a field or an input body. */
 export const mutations = (h: ReturnType<typeof harness>) =>
   h.runner.calls.filter(
     (c) => c.command === "gh" && c.args.some((a) => WRITE_FLAGS.includes(a)),
   );
 
-/** One mutation as [method, ruleset id or "new", parsed body]. */
 export const sent = (h: ReturnType<typeof harness>) =>
   mutations(h).map((c): [string, string, Record<string, unknown>] => [
     c.args[c.args.indexOf("-X") + 1] ?? "",

@@ -1,6 +1,5 @@
 import type { CommandHelp } from "../runtime/index.js";
 
-/** The help for `products apply`, the labelling pass of plan 18 Step 4 (ADR 0193, #2283). */
 export const applyHelp: CommandHelp = {
   purpose:
     "Gives each open issue named in the product table of docs/domains/context-map.md exactly one product-<slug> label, creating the labels the repository lacks. Specs are never labelled.",

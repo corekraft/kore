@@ -28,7 +28,6 @@ const UNREADABLE: UnreadableRecord = {
   terminal: "t7",
 };
 
-/** A registry whose listing is the given records and files: the unit reads only its all(). */
 const registryListing = (
   records: SessionRecord[],
   unreadable: UnreadableRecord[] = [],

@@ -14,34 +14,30 @@ import {
 
 afterEach(removeScratch);
 
-/** Every answer a full run gives, in order: the writer, the judge's PAT, the reviewer, the orchestrator and the judge App. */
 function fullRun(pem: string): string[] {
   return [
-    "", // ready to start
-    "y", // an owner
-    "12345", // App ID
-    "y", // permissions are right
+    "",
+    "y",
+    "12345",
+    "y",
     pem,
-    "y", // delete the pem
-    "678", // installation id
-    "y", // installed on kore only
+    "y",
+    "678",
+    "y",
     "kore-judge",
     PAT,
-    // the reviewer App
     "55555",
     "y",
     pem,
     "y",
     "9001",
     "y",
-    // the orchestrator App
     "77777",
     "y",
     pem,
     "y",
     "9002",
     "y",
-    // the judge App
     "31337",
     "y",
     pem,
@@ -61,7 +57,6 @@ describe("identities wizard", () => {
     }
     expect(result.stdout).not.toContain("Stage 15/");
     expect(result.stdout).toContain("Setup complete");
-    // No outside tool ran: not security, gh, a browser opener or rm.
     expect(existsSync(box.calls)).toBe(false);
     expect(readdirSync(box.cwd)).toEqual([]);
     expect(readdirSync(box.home)).toEqual([]);
@@ -105,7 +100,6 @@ describe("identities wizard keychain", () => {
 
     const calls = read(box.calls);
     expect(calls).not.toContain("add-generic-password");
-    // Thirteen stores through stdin: writer 3, judge PAT 1, reviewer 3, orchestrator 3, judge App 3.
     expect(
       calls.split("\n").filter((l) => l.startsWith("security -i")),
     ).toEqual(Array(13).fill("security -i"));
@@ -177,15 +171,12 @@ describe("identities wizard re-runs", () => {
       "y",
       "kore-judge",
       PAT,
-      // the reviewer's three stages find their items and ask nothing
-      // the orchestrator App is new
       "77777",
       "y",
       box.pem,
       "n",
       "9002",
       "y",
-      // the judge App is new
       "31337",
       "y",
       box.pem,
@@ -196,7 +187,6 @@ describe("identities wizard re-runs", () => {
     const result = runWizard(box, [], `${input.join("\n")}\n`);
     expect(result.status).toBe(0);
 
-    // Each reviewer item is found and kept: no store, no prompt, no value read.
     const stdin = read(box.securityStdin);
     expect(stdin).not.toContain("-s kore.reviewer.");
     expect(result.stdout).toContain("kept keychain item kore.reviewer.app-id");
@@ -206,12 +196,10 @@ describe("identities wizard re-runs", () => {
     expect(result.stdout).toContain(
       "kept keychain item kore.reviewer.installation-id",
     );
-    // The orchestrator's items are new, so they are stored.
     expect(stdin).toContain("-s kore.orchestrator.app-id -a kore -w 77777");
     expect(stdin).toContain(
       "-s kore.orchestrator.installation-id -a kore -w 9002",
     );
-    // Only the lookups read the keychain, and none of them asks for a value.
     const lookups = read(box.calls)
       .split("\n")
       .filter((l) => l.startsWith("security find-generic-password"));

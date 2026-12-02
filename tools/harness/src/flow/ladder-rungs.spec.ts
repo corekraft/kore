@@ -6,11 +6,9 @@ import {
   type LadderItem,
 } from "./ladder-rungs.js";
 
-/** A date in November 2026, so the tests read as day numbers. */
 const at = (day: number): Date => new Date(Date.UTC(2026, 10, day));
 const AS_OF = at(20);
 
-/** A capability's facts with nothing recorded yet; each test adds the fact it protects. */
 function facts(overrides: Partial<CapabilityFacts> = {}): CapabilityFacts {
   return {
     items: [],
@@ -21,28 +19,24 @@ function facts(overrides: Partial<CapabilityFacts> = {}): CapabilityFacts {
   };
 }
 
-/** A listed decision issue, closed at `doneAt` or still open. */
 const decision = (doneAt?: Date): LadderItem => ({
   role: "decision",
   number: 1,
   doneAt,
 });
 
-/** A listed contract pull request, merged at `doneAt` or still open. */
 const contract = (doneAt?: Date): LadderItem => ({
   role: "contract",
   number: 2,
   doneAt,
 });
 
-/** A listed implementation pull request, merged at `doneAt` or still open. */
 const implementation = (number: number, doneAt?: Date): LadderItem => ({
   role: "implementation",
   number,
   doneAt,
 });
 
-/** A capability whose contract and implementations have all merged by day 10. */
 const merged = (): LadderItem[] => [
   contract(at(10)),
   implementation(3, at(10)),

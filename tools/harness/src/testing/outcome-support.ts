@@ -7,20 +7,16 @@ export const ISSUE = "https://github.com/corekraft/kore/issues/300";
 
 export type Harness = ReturnType<typeof harness>;
 
-/** The login the fake gh is authenticated as; comments without an author are by this user. */
 export const GH_USER = "kore-bot";
 
 export interface FakeIssue {
   state: "OPEN" | "CLOSED";
   labels: string[];
   comments: string[];
-  /** Author login per comment index; a missing entry means GH_USER. */
   authors?: Record<number, string>;
-  /** Runs after a comment is posted, to simulate another writer racing the post. */
   afterComment?: (issue: FakeIssue) => void;
 }
 
-/** A stateful gh: answers repo and issue views from `issue`, and applies comment, edit and close calls. */
 export function fakeGh(h: Harness, issue: FakeIssue) {
   h.runner.run = (command, args, options) => {
     h.runner.calls.push({ command, args, options });
@@ -69,7 +65,6 @@ export function fakeGh(h: Harness, issue: FakeIssue) {
   };
 }
 
-/** gh calls that change the issue. */
 export function ghWrites(h: Harness) {
   return h.runner.calls.filter(
     (c) =>
@@ -80,7 +75,6 @@ export function ghWrites(h: Harness) {
   );
 }
 
-/** A repository with idea 0001 linked to issue 300 and a stateful open issue. */
 export async function linked(
   overrides: Partial<FakeIssue> = {},
 ): Promise<{ h: Harness; issue: FakeIssue }> {
@@ -118,7 +112,6 @@ export function record(extra: string[] = []): string[] {
   ];
 }
 
-/** Replaces the value following `flag` in an argv. */
 export function withFlag(
   argv: string[],
   flag: string,

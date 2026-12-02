@@ -12,7 +12,6 @@ import {
 import { writerCost } from "./writer-cost.js";
 
 const MINUTE = 60_000;
-/** A span the minute-scaled fixture sits inside. */
 const SPAN: [number, number] = [0, 100 * MINUTE];
 
 const send = (ms: number, agent: string, pane: string) =>
@@ -22,7 +21,6 @@ const sendBack = (ms: number, number: number) =>
 const ownerAction = (ms: number, number: number) =>
   event(ms, "owner.action", { number });
 
-/** A token.split reading of one writer's cumulative request counts and first prompt. */
 const split = (
   ms: number,
   agent: string,
@@ -48,8 +46,6 @@ const split = (
     highOutput: 0,
   });
 
-// Three merged changes link to the haiku writer and two to the sonnet writer, so each tier
-// divides by its own count. One haiku send and one sonnet send follow a send-back each.
 const TIERS_EVENTS = [
   launch(1 * MINUTE, "h-writer", "w1:p1", HAIKU),
   launch(1 * MINUTE, "s-writer", "w1:p2", SONNET),
@@ -63,20 +59,16 @@ const TIERS_EVENTS = [
   send(6 * MINUTE, "h-writer", "w1:p1"),
   sendBack(5 * MINUTE, 103),
   send(6 * MINUTE, "s-writer", "w1:p2"),
-  // Haiku's change 100 has two sittings' worth of owner time six minutes apart: one sitting of six.
   ownerAction(3 * MINUTE, 100),
   ownerAction(9 * MINUTE, 100),
-  ownerAction(3 * MINUTE, 999), // not a joined change
-  // Sonnet's two changes share one sitting at minute three: one minute, over two changes.
+  ownerAction(3 * MINUTE, 999),
   ownerAction(3 * MINUTE, 103),
   ownerAction(3 * MINUTE, 104),
-  // Haiku: 6 requests of 100K or under and 2 over the step, first prompt 112K.
   split(8 * MINUTE, "h-writer", HAIKU, {
     low: 6,
     high: 2,
     firstPrompt: 112_000,
   }),
-  // Sonnet: 4 requests, none over the step, first prompt 50K.
   split(8 * MINUTE, "s-writer", SONNET, {
     low: 4,
     high: 0,
@@ -84,7 +76,6 @@ const TIERS_EVENTS = [
   }),
 ];
 
-/** A haiku writer launched at one minute, whose first request had the given prompt size. */
 const promptedWriter = (i: number, prompt: number): LedgerEvent[] => [
   launch(1 * MINUTE, `p${i}-writer`, `w2:p${i}`, HAIKU),
   split(8 * MINUTE, `p${i}-writer`, HAIKU, {

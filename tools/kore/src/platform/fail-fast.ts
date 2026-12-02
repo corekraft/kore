@@ -6,14 +6,11 @@ const LOG_LINES = "20";
 
 export interface WatchClock {
   now(): number;
-  /** Resolves after `ms`, or as soon as `signal` aborts. */
   sleep(ms: number, signal: AbortSignal): Promise<void>;
 }
 export interface WatchOptions {
   clock?: WatchClock;
-  /** Time between looks at the namespace (default 5s). */
   intervalMs?: number;
-  /** How long a pull, config, or scheduling problem must persist (default 60s). */
   graceMs?: number;
 }
 
@@ -102,9 +99,7 @@ async function describe(
   ].join("\n");
 }
 
-/** What the watch saw at its latest look, kept for failures it did not cause. */
 interface Observation {
-  /** Aborted when the watch should stop looking. */
   stop: AbortSignal;
   base: string[];
   findings: Finding[];
@@ -157,11 +152,6 @@ async function watchNamespace(
   return undefined;
 }
 
-/**
- * When the command failed on its own (Helm's timeout), append what the watch
- * last saw, so the error names a pod state it had already found. The error
- * keeps its type: callers recover on `CommandError`.
- */
 async function withObservation(
   runner: Runner,
   component: Component,
@@ -184,13 +174,6 @@ async function withObservation(
   return error;
 }
 
-/**
- * Runs `run` while watching the component's namespace read-only. When a pod of
- * the release is in a fatal state, every command `run` started through the
- * given runner is terminated (SIGTERM, so Helm can roll back under
- * `--rollback-on-failure`) and the failure is thrown with its cause.
- * The watch is advisory: if it finds nothing, `run` decides the outcome.
- */
 export async function withFailFast<T>(
   repository: Repository,
   runner: Runner,

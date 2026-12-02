@@ -3,17 +3,12 @@ import { join } from "node:path";
 import { vi, type Mock } from "vitest";
 import type { Repository } from "../config/index.js";
 
-/** A stand-in registry CA: public material only, enough for the PEM framing. */
 const registryCaPem =
   "-----BEGIN CERTIFICATE-----\nQUJD\n-----END CERTIFICATE-----\n";
 import type { ImageLockEntry } from "./image-lock.js";
 import { lockRegistryHost } from "../platform-domain.fixtures.js";
 import type { Runner, RunOptions, RunResult } from "../runtime/index.js";
 
-// Fakes and fixtures shared by the images domain's specs. A support file is not
-// a unit, so it needs no spec of its own (ADR 0098).
-
-/** A typed runner whose stdout depends on the command and its arguments. */
 export function typedRunner(
   stdout: (command: string, args: readonly string[]) => string = () => "",
 ) {
@@ -25,10 +20,6 @@ export function typedRunner(
   return { runner: { run } as Runner, run };
 }
 
-/**
- * A k3d repository with the fields the images units read. Overrides replace
- * the environment's fields. The one cast stands in for the rest of the overlay.
- */
 export function fakeRepository(
   environment: Record<string, unknown> = {},
   root = "/repo",
@@ -65,7 +56,6 @@ users:
     user: {client-certificate-data: Q0VSVA==, client-key-data: S0VZ}
 `;
 
-// The real cosign writes cosign.pub into its working directory.
 async function writeCosignPub(cwd: string | undefined): Promise<void> {
   await writeFile(join(cwd ?? process.cwd(), "cosign.pub"), "pub");
 }
@@ -82,7 +72,6 @@ export const registryCredentialsJson = JSON.stringify({
   },
 });
 
-/** What the docker daemon answers about the base image and the platform. */
 function dockerAnswer(
   args: readonly string[],
   options: { baseDigest?: string; platform?: string },
@@ -159,7 +148,6 @@ export function stubRegistry(
   registryReference: Mock,
   registryHead: Mock,
 ): void {
-  // No source tag is held, so each run builds; a spec that reuses one sets it.
   registryHead.mockImplementation(async (url: string) =>
     String(url).includes("/manifests/kore-src-")
       ? { status: 404, digest: "" }

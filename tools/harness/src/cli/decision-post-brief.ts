@@ -1,6 +1,3 @@
-// `decision post brief` ports (ADR 0191, #2251, #2777): the GitHub writes that file a brief and the ledger writes
-// that record it, and the supersession reads and writes a brief that names the decision it replaces. Moved out of
-// decision-post-commands.ts so that file stays within its line budget.
 import {
   BRIEF_LABEL,
   DecisionError,
@@ -14,13 +11,10 @@ import { FlagError } from "../flag/index.js";
 import type { CommandContext, FileSystem } from "../runtime/index.js";
 import type { Opened } from "./ledger-commands.js";
 
-/** The ledger openLedger opens, named through its result so this file needs no import of its own. */
 type Ledger = Extract<Opened, { ledger: unknown }>["ledger"];
 
-/** The issue's number from the URL `gh issue create` prints, such as https://github.com/o/r/issues/12. */
 const ISSUE_URL = /\/issues\/(\d+)\s*$/;
 
-/** What a brief given --supersedes says while decision-supersedes is off: the flag, the fix, and that nothing is filed (#2777). */
 const SUPERSEDES_OFF =
   "--supersedes names the decision this brief replaces, but the decision-supersedes flag is off in the local overlay, so nothing is filed. Drop --supersedes, or have decision-supersedes activated with harness flag activate, then rerun the same command.";
 
@@ -35,7 +29,6 @@ export function briefPorts(
     ...supersessionPorts(context, root, ledger),
     ...resumePorts(context, root, ledger),
     async file({ title, body, label }) {
-      // The body goes in on stdin, so a long brief never reaches the argument list.
       const done = await deps.runner.run(
         "gh",
         [
@@ -83,7 +76,6 @@ export function briefPorts(
   return result;
 }
 
-/** The ports a brief's supersession reads and writes: the earlier issue's labels through gh, and decision.superseded. */
 export function supersessionPorts(
   context: CommandContext,
   root: string,
@@ -124,10 +116,6 @@ export function supersessionPorts(
   };
 }
 
-/**
- * The ports a rerun of a brief with --supersedes reads to find the brief already filed (#2777): the brief issues
- * GitHub holds under the title, through gh, and whether the ledger holds decision.brief-posted for an issue.
- */
 export function resumePorts(
   context: CommandContext,
   root: string,
@@ -136,7 +124,6 @@ export function resumePorts(
   const { deps } = context;
   return {
     async filedWithTitle(title) {
-      // The title is one quoted phrase in GitHub's search; a double quote is dropped, and the match is exact.
       const done = await deps.runner.run(
         "gh",
         [
@@ -175,7 +162,6 @@ export function resumePorts(
   };
 }
 
-/** The issues of a `gh issue list --json number,url,title,body` reply, or undefined when any entry is not one. */
 function issuesOf(stdout: string): FiledBrief[] | undefined {
   let parsed: unknown;
   try {
@@ -204,7 +190,6 @@ function isFiledIssue(value: unknown): value is FiledBrief {
   );
 }
 
-/** The label names of a `gh issue view --json labels` reply, or undefined when it names none. */
 function labelsOf(stdout: string): string[] | undefined {
   let parsed: unknown;
   try {
@@ -228,12 +213,6 @@ function labelsOf(stdout: string): string[] | undefined {
   );
 }
 
-/**
- * The options a brief is filed with: the --supersedes it names, and whether decision-research-first is on at this
- * checkout (#2471), read from its local overlay. A --supersedes is refused, with nothing filed, while
- * decision-supersedes is off (#2777), and only then is that flag read. A malformed overlay is refused with the flag's
- * message, so the brief files nothing.
- */
 export async function briefOptionsOf(
   fs: FileSystem,
   root: string,
@@ -256,10 +235,6 @@ export async function briefOptionsOf(
   }
 }
 
-/**
- * The earlier decision --supersedes names, as the brief's options. Refused, with the fix, when the value is
- * not an issue number; absent, it names no decision and the brief supersedes none (#2777).
- */
 export function supersedesOf(
   options: CommandContext["options"],
 ): { options: BriefOptions } | { error: string } {

@@ -14,7 +14,6 @@ const RECIPIENTS = ["age1vps", "age1recovery"];
 const OBJECT = "vps/golden-path/pg-main/app/2026-11-23T04-05-06Z.sql.age";
 const MANIFEST = `${OBJECT}.manifest.json`;
 const HEADER = { postgresMajor: 17, dumpVersion: "18.1" };
-/** What buildBackupManifest returns: its JSON is what the manifest object holds. */
 const BUILT: BackupManifest = {
   version: 1,
   environment: "vps",
@@ -48,7 +47,6 @@ const job: BackupJob = {
   now: NOW,
 };
 
-/** Each collaborator writes its step to `log`, so a test can assert the order of effects. */
 function deps(log: string[]): BackupDeps {
   return {
     dump: vi.fn(async (database: string) => {

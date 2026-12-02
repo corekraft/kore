@@ -1,12 +1,9 @@
-// Docs: infra/plans/14-test-tiers.md#step-3-convert-everything-else
 import { expect, test, vi } from "vitest";
 import * as testing from "./index.js";
 import { cleanGitEnv } from "./git-env.js";
 import { harness } from "./records-support.js";
 import { FakeRunner } from "./runner-support.js";
 
-// Each support file is replaced by stubs for the names it exports, so the barrel
-// loads no production code: automocking would load the whole guard, hook and idea graph.
 const { stubs } = vi.hoisted(() => ({
   stubs: (...names: string[]) =>
     Object.fromEntries(names.map((name) => [name, vi.fn()])),
@@ -102,9 +99,6 @@ vi.mock("./ruleset-support.js", () =>
   ),
 );
 
-// One name per export. The barrel renames delta's fakeDeps to fakeDeltaDeps, so
-// the name fakeDeps is kb's; the adr and records files' INDEX and NEW are
-// renamed ADR_INDEX and ADR_NEW.
 const EXPORTS = [
   "ADR_INDEX",
   "ADR_NEW",

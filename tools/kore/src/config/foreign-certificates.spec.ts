@@ -1,4 +1,3 @@
-// ADR: 0157
 import { expect, test, vi, beforeEach } from "vitest";
 import { readdir, readFile } from "node:fs/promises";
 import {
@@ -34,8 +33,6 @@ vi.mock("node:fs/promises", () => ({
   readFile: vi.fn(),
 }));
 
-// The hostname rules are a unit of their own (hostname-claims.spec.ts). Here they are
-// stood in for by explicit implementations that state the rule each applies.
 vi.mock("./hostname-claims.js", () => ({
   formError: (host: string): string[] =>
     host !== host.toLowerCase() || host.includes("*")
@@ -50,7 +47,6 @@ vi.mock("./hostname-claims.js", () => ({
   },
 }));
 
-// The domain below is the documentation value example.com, never a real one.
 const domain = "example.com";
 const servicesDirectory = "infra/environments/vps/services";
 

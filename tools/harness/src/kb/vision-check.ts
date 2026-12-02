@@ -1,15 +1,10 @@
-// The vision's Decisions list: each label must match the status of the ADRs it links.
-// Docs: infra/plans/4-knowledge.md#step-3-knowledge-health-check
-
 import { finding, type Finding } from "./markdown.js";
 
-/** What the vision check needs from an ADR's frontmatter. */
 export interface AdrState {
   status: string;
   supersededBy?: string | undefined;
 }
 
-/** An ADR's state by its four-digit number, or null when there is no such ADR. */
 export type AdrLookup = (number: string) => AdrState | null;
 
 export const VISION = "docs/vision.md";
@@ -29,7 +24,6 @@ interface Decision {
   text: string;
 }
 
-/** A Decision's badge: its status label and the ADR it cites. */
 interface Badge {
   label: string;
   adr: string;
@@ -39,7 +33,6 @@ interface Badge {
 
 const show = (b: Badge) => `${b.label} · ADR ${b.adr}`;
 
-/** The badges in `list` that `other` does not also hold, matched one for one. */
 function without(list: Badge[], other: Badge[]): Badge[] {
   const left = other.map(show);
   return list.filter((b) => {
@@ -51,7 +44,6 @@ function without(list: Badge[], other: Badge[]): Badge[] {
   });
 }
 
-/** Checks vision.md's Decisions against their ADRs, and vision.html's badges and date against vision.md. */
 export class VisionCheck {
   constructor(private readonly adr: AdrLookup) {}
 
@@ -169,7 +161,6 @@ export class VisionCheck {
     ];
   }
 
-  /** The numbered items under the Decisions heading, each with its continuation lines. */
   private decisions(text: string): Decision[] {
     const found: Decision[] = [];
     let inList = false;

@@ -4,7 +4,6 @@ import { loadRepository, validateRepository } from "../../src/config/index.js";
 import { trustedSigners } from "../../src/config/index.js";
 import type { Repository } from "../../src/config/index.js";
 
-// ADR: 0059
 type Trust = Record<string, unknown>;
 
 async function withTrust(

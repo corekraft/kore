@@ -1,5 +1,3 @@
-// The help record of `decision post` (ADR 0191, #2251, #2252, #2259). It sits beside the command file, which attaches
-// it, so no command file outgrows its size budget.
 import type { CommandHelp } from "../runtime/index.js";
 
 export const postHelp: CommandHelp = {

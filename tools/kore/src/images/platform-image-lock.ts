@@ -1,13 +1,6 @@
 import type { ApprovedEntry } from "../config/index.js";
 import { isReleaseAutomationSigner } from "./release-image.js";
 
-/**
- * Checks the platform image lock the release workflow emits against the
- * approved list (infra/catalog/seeds.yaml and approved-images.yaml): same images, mirror digests equal
- * to the recorded upstream digests, provenance results that match what the
- * catalog records, and an exact release-tag signer. Returns every problem.
- */
-
 const digestOf = /@(sha256:[0-9a-f]{64})$/;
 
 const describe = (value: unknown): string =>

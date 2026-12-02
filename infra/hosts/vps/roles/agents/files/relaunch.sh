@@ -1,8 +1,4 @@
 #!/usr/bin/env bash
-# Relaunch one lane (or kore-lanes) as a top-level hc terminal in its own Herdr space.
-# The space id is saved in ~/lanes/spaces/<lane> when the space is made from the Mac
-# (herdr-app do space.new --machine kore-agents). A space closes when its last terminal
-# ends, so make a fresh one and save its id before relaunching a lane that was stopped.
 set -euo pipefail
 lane="${1:?usage: relaunch.sh <lane>}"
 goal=~/lanes/goals/"$lane".txt

@@ -1,6 +1,3 @@
-// The judge-evidence findings of a pull request (ADR 0195): missing or stale evidence on its head,
-// and each part its profile requires that the Evidence section leaves out. The judge's checklist
-// reads them as one item, in audit until a person approves enforcing it.
 import { JudgeError, type AuditFinding } from "../judge/index.js";
 import type { Runner } from "../runtime/index.js";
 import { evidenceAudits } from "./audit.js";
@@ -10,23 +7,18 @@ import { sectionIn } from "./section.js";
 
 export interface JudgeEvidenceInput {
   pr: number;
-  /** The `owner/name` every gh call names. */
   repo: string;
-  /** The repository root; gh runs there. */
   root: string;
-  /** The head commit the judge's verdict covers. */
   head: string;
 }
 
 const FIX = "Check `gh auth status`, then rerun.";
 
-/** One field of a parsed gh JSON value; undefined when the value is not an object. */
 const fieldOf = (value: unknown, key: string): unknown =>
   typeof value === "object" && value !== null
     ? Reflect.get(value, key)
     : undefined;
 
-/** The PR's body, label names and changed paths, as gh reports them. */
 async function readView(
   runner: Runner,
   input: JudgeEvidenceInput,
@@ -76,7 +68,6 @@ async function readView(
   };
 }
 
-/** The profile the PR is written under, or the finding that says why none can be chosen. */
 function profileFor(
   pr: number,
   labels: readonly string[],
@@ -98,11 +89,6 @@ function profileFor(
   }
 }
 
-/**
- * Every judge-evidence finding for the PR at the given head: none when its kore/evidence status
- * matches the body's section and the section carries every part its profile requires. A body with
- * no section is already named by the status audit, so no profile is read for it.
- */
 export async function judgeEvidence(
   runner: Runner,
   input: JudgeEvidenceInput,

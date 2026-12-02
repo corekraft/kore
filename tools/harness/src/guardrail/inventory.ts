@@ -1,14 +1,8 @@
-// The guardrail inventory: one declared list of the guard's rules, each with
-// its kind, mode and owner. The guard reads a rule's mode from here, so a rule
-// moves between warn and block by editing one line (ADR 0080).
-// Plan: infra/plans/12-self-improving-loop.md (Step 4).
-
 export const INVENTORY_PATH = ".claude/guardrails.yaml";
 
 export const MODES = ["audit", "enforce"] as const;
 export type Mode = (typeof MODES)[number];
 
-/** What a rule inspects: Bash commands, file reads and writes, or both; for "ruleset", one rule of a GitHub ruleset; for "checklist", one item of the judge's checklist; for "report", one harness command's check, which reads its mode here and fails or passes on it. */
 export const KINDS = [
   "bash",
   "file",
@@ -23,15 +17,8 @@ export interface Guardrail {
   rule: string;
   kind: GuardrailKind;
   mode: Mode;
-  /** The module that implements the rule. */
   owner: string;
-  /**
-   * A deny rule: the Claude Code permission patterns it stands for. In enforce
-   * mode they are generated into the settings deny list; in audit mode the
-   * guard warns on a match instead, since a settings deny cannot warn.
-   */
   deny?: readonly string[];
-  /** Why the rule has its mode, for the next person to edit it. */
   note?: string;
 }
 
@@ -41,7 +28,6 @@ export interface Inventory {
 
 export class GuardrailError extends Error {}
 
-/** The inventory file is absent, as opposed to present and invalid. */
 export class MissingInventoryError extends GuardrailError {}
 
 const FIELDS = ["rule", "kind", "mode", "owner", "deny", "note"];
@@ -123,7 +109,6 @@ function checkDeny(where: string, deny: unknown, kind: GuardrailKind): void {
   }
 }
 
-/** Schema-checks the inventory text, which stays JSON-compatible YAML. */
 export function parseInventory(text: string): Inventory {
   let value: unknown;
   try {
@@ -149,7 +134,6 @@ export function parseInventory(text: string): Inventory {
   return { guardrails };
 }
 
-/** A rule's mode; a rule the inventory does not list enforces. */
 export function modeOf(inventory: Inventory, rule: string): Mode {
   return inventory.guardrails.find((g) => g.rule === rule)?.mode ?? "enforce";
 }

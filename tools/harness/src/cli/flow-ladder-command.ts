@@ -1,4 +1,3 @@
-// The `flow ladder` command: each capability's rung as of now, its climbs and falls per week, overall and per product, the declared two-way door share by week of merge (#2187), the mismatches between its hand-written status and its rung, and the problems that keep an item off every rung. Read-only; it writes nothing. It sits beside `flow constraint`, which it leaves alone.
 import {
   STARTING_POSITION,
   ladderReport,
@@ -22,7 +21,6 @@ import {
   readDefaultShare,
 } from "./flow-ladder-default-share.js";
 
-/** One capability as printed: the rung it reaches now, and whether its status matches it. */
 interface PrintedCapability {
   id: string;
   domain: string;
@@ -33,14 +31,12 @@ interface PrintedCapability {
   products: string[];
 }
 
-/** One problem as printed: a listed item that counts toward no rung, or a document line the kb reader rejected. */
 interface PrintedProblem {
   capability?: string;
   item?: number;
   message: string;
 }
 
-/** The documented `--json` shape of `flow ladder`. */
 interface Printed {
   asOf: string;
   startingPosition: string;
@@ -52,15 +48,10 @@ interface Printed {
   };
   mismatches: PrintedCapability[];
   problems: PrintedProblem[];
-  /** The time to first live capability of ship-an-app: the whole days from the merge of #2130, with no target. */
   firstLive: FirstLive;
-  /** The share of merged changes that declared a two-way door, by week of merge; declared from each PR body, never a checker's verdict. */
   twoWayDoors: TwoWayDoorShare;
-  /** The share of decisions closed by default, by week of the default, with the reverted and the audit would-defaults counted apart (#2189). */
   defaultShare: DefaultShare;
-  /** What the counts do not measure. Always stated, so a zero is never read as none happened. */
   notMeasured: string[];
-  /** Ledger lines that were not valid events and were left out. */
   skippedLines: number;
 }
 
@@ -69,11 +60,9 @@ const NOT_MEASURED = [
   `reverts that landed before ${REVERTS_FROM}: main's commits are read from then, so a revert of a two-way door before it is not counted`,
 ];
 
-/** Measured only with decision-supersedes on, where a superseding decision reverts its default (#2777); off, it is stated. */
 const SUPERSEDING_NOT_MEASURED =
   "superseding decisions: a default that a later decision supersedes is not counted as reverted, since the supersedes link is not read until #2777";
 
-/** The not-measured lines: main's, with the superseding line while decision-supersedes is off. */
 const notMeasuredOf = (supersedes: boolean): string[] =>
   supersedes ? NOT_MEASURED : [...NOT_MEASURED, SUPERSEDING_NOT_MEASURED];
 
@@ -87,12 +76,10 @@ const capabilityOf = (capability: LadderCapability): PrintedCapability => ({
   products: capability.products,
 });
 
-/** A kb finding as a line, the way the knowledge check prints it: where, what, and the fix. */
 const findingLine = (finding: Finding): PrintedProblem => ({
   message: `${finding.file}:${finding.line}: ${finding.message}; ${finding.fix}`,
 });
 
-/** The figures of one ladder, as printed: the same for the text and the JSON. */
 function printedOf(
   report: LadderReport,
   asOf: Date,
@@ -134,20 +121,16 @@ function printedOf(
 const rungCountLine = (count: RungCount) =>
   `climbs ${count.climbs}, falls ${count.falls}`;
 
-/** One capability's line: its rung, its status, and whether they match. */
 const capabilityLine = (capability: PrintedCapability) =>
   `  ${capability.id} (${capability.domain}): rung ${capability.rung ?? "none"}, status ${capability.status}, ${capability.mismatch ? "MISMATCH" : "matches"}`;
 
-/** The days in words: one day, or days. */
 const dayCount = (days: number) => `${days} ${days === 1 ? "day" : "days"}`;
 
-/** The time to first live line: the first live capability and its date, or the running count while none is live. */
 const firstLiveLine = (first: FirstLive) =>
   first.live
     ? `Time to first live capability, ${first.product}: ${dayCount(first.days)} from ${first.from}, reached by ${first.capability} on ${first.liveAt}`
     : `Time to first live capability, ${first.product}: none live yet; ${dayCount(first.days)} so far, counted from ${first.from}`;
 
-/** One week's line: the overall climbs and falls, then each product that moved. */
 function weekLine(week: LadderWeek): string {
   const products = Object.entries(week.byProduct).map(
     ([product, count]) => `${product}: ${rungCountLine(count)}`,
@@ -155,7 +138,6 @@ function weekLine(week: LadderWeek): string {
   return `  ${week.week}: ${rungCountLine(week.overall)}${products.length === 0 ? "" : `; ${products.join("; ")}`}`;
 }
 
-/** The human report: the capabilities, the climbs and falls apart, the weeks, the mismatches, the problems, then what is not measured. */
 function text(printed: Printed, supersedes: boolean): string {
   const { climbs } = printed;
   const lines = [
@@ -201,7 +183,6 @@ function text(printed: Printed, supersedes: boolean): string {
   return `${lines.join("\n")}\n`;
 }
 
-/** The capability ladder, read from the documents, GitHub, the ledger and the proofs; writes nothing. */
 export const ladder: Command = {
   help: ladderHelp,
   summary:

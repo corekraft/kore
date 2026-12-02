@@ -5,7 +5,6 @@ import { add, ctx, file } from "./tooling.fixtures.js";
 
 vi.mock("./tooling.js", () => ({ isTooling: () => false }));
 
-// One overlay per environment, each turning one flag on or off, as a diff adds it.
 const overlay = (env: string, flag: string, value: boolean): ChangedFile =>
   file(`infra/environments/${env}/environment.yaml`, [
     [ctx('  "features": {'), add(`    "${flag}": ${value},`), ctx("  }")],

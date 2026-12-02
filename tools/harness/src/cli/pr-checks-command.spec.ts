@@ -50,7 +50,6 @@ function fixture(
   return { context, stdout, stderr };
 }
 
-/** The outcome the wait returns, as the command receives it. */
 function settled(
   state: ChecksReport["state"],
   checks: CheckRun[],

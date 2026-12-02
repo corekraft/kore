@@ -19,20 +19,13 @@ import {
   pull,
 } from "./two-way-digest-support.js";
 
-// The unit reads a pull request's declared pattern through the judge, a comment's sender line through
-// the sender, and a merged head's kore/evidence link through the evidence domain. All three are mocked,
-// and so is the runner, so each test sets what they return and asserts only the digest's own rules.
-// The evidence link's own reads are in two-way-digest-evidence.spec.ts.
-
 vi.mock("../evidence/index.js");
 vi.mock("../judge/index.js");
 vi.mock("../sender/index.js");
 
-/** The runner the gatherer reads the kore/evidence status through; a success status is the default. */
 const statusRead = vi.fn<Runner["run"]>();
 const runner: Runner = { run: statusRead };
 
-/** The gatherer for one window: the items, or the message of the read that refused. */
 function gather(
   input: Pick<
     Parameters<typeof twoWayDigestItems>[0],
@@ -48,7 +41,6 @@ function gather(
   });
 }
 
-/** The items of a window the gatherer reads; a refusal throws its message, so no test reads one as items. */
 async function itemsOf(
   input: Parameters<typeof gather>[0],
 ): Promise<DigestItem[]> {
@@ -61,7 +53,6 @@ async function itemsOf(
 
 beforeEach(() => {
   vi.resetAllMocks();
-  // A pull request declares the one pattern its body names; a comment carries no sender line.
   vi.mocked(parseDeclaration).mockReturnValue({
     ok: true,
     pattern: "no-behaviour-change",

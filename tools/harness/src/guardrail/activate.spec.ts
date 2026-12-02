@@ -1,7 +1,3 @@
-// Activation by kind: every kind of guardrail flips with a person's approval and stays put without one.
-// Every port, the inventory parser and the text edits are mocks.
-// Docs: infra/plans/12-self-improving-loop.md#step-4-guardrail-activation-gate
-
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   approved,

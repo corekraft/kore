@@ -15,9 +15,6 @@ import {
 } from "./identity-live.js";
 import { workloadVerdict } from "./workload-probe.js";
 
-// ADR: 0059
-// Live and opt-in; see identity-live.ts. Run: npm run test:live:identity
-
 test(
   "every enforcing Gatekeeper constraint audits clean, and every dryrun constraint records its violations as promotion evidence",
   live,
@@ -47,8 +44,6 @@ test(
         sample: report.sample,
       };
     }
-    // Promote one constraint at a time: copy a clean constraint's observedAt
-    // and totalViolations into infra/policies/gatekeeper/promotions/<constraint>.json.
     console.log(
       JSON.stringify({ environment: liveEnvironment(), evidence }, null, 2),
     );
@@ -78,7 +73,6 @@ test(
       return;
     }
     const image = await deployedImage(repository, runner, namespace);
-    // The constraint matches workloads, not bare Pods, so probe a Deployment.
     const verdict = await workloadVerdict(
       repository,
       runner,

@@ -2,7 +2,6 @@ import type { Repository } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 
 export const RETAIN_SELECTOR = "platform.kore.dev/retention=Retain";
-/** The database the PostgreSQL composition bootstraps (initdb `app`). */
 export const DATABASE = "app";
 
 export interface RetainedCluster {
@@ -10,7 +9,6 @@ export interface RetainedCluster {
   primary: string;
 }
 
-/** Retained CloudNativePG clusters in a namespace with their current primary. */
 export async function retainedClusters(
   repository: Repository,
   runner: Runner,
@@ -39,7 +37,6 @@ export async function retainedClusters(
     .map(([name, primary]) => ({ name: name!, primary: primary ?? "" }));
 }
 
-/** kubectl arguments that run a command in the cluster's primary pod. */
 export function execArgs(
   repository: Repository,
   namespace: string,

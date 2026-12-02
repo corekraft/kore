@@ -5,7 +5,6 @@ import { describe, expect, it } from "vitest";
 const ROOT = join(import.meta.dirname, "../../../..");
 const agents = readFileSync(join(ROOT, "AGENTS.md"), "utf8");
 
-/** The text of AGENTS.md § Changes: from its heading up to the next `## ` heading. */
 const changes = agents.slice(
   agents.indexOf("## Changes"),
   agents.indexOf("## Agent skills"),

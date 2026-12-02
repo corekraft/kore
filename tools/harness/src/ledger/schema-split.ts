@@ -2,16 +2,10 @@ import type { Kind } from "./schema-kinds.js";
 
 const SPLIT_KINDS: readonly Kind[] = ["token.split"];
 
-/** The same name rule every ledger name field follows (schema.ts NAME). */
 const NAME = /^[\w.:/#@-]{1,128}$/;
 const isName = (v: unknown) => typeof v === "string" && NAME.test(v);
 const isCount = (v: unknown) => Number.isSafeInteger(v) && (v as number) >= 0;
 
-/**
- * The token.split reading's numbers: each prompt step's requests and tokens by kind, the
- * first request's prompt size, the largest prompt, and the requests over the compaction cap
- * (absent when no cap was set, never zero). A reading holds these and the model name, never text.
- */
 export interface SplitOrigin {
   model: string;
   firstPrompt: number;
@@ -49,7 +43,6 @@ const COUNT_FIELDS: readonly (keyof Omit<SplitOrigin, "model" | "overCap">)[] =
     "highOutput",
   ];
 
-/** Every field of a token.split reading is required on that kind, and no other kind takes one. */
 export const SPLIT_RULES = [
   {
     field: "model",
@@ -74,16 +67,10 @@ export const SPLIT_RULES = [
 
 const COMPACTION_KINDS: readonly Kind[] = ["session.compacted"];
 
-/**
- * The session.compacted reading (#1037, spec #1027): which compaction of its session this
- * was, as a count from 1. With the session name it is the whole reading, so no text can
- * reach the ledger through it.
- */
 export interface CompactionOrigin {
   compaction: number;
 }
 
-/** The compaction number is required on session.compacted, and no other kind takes one. */
 export const COMPACTION_RULES = [
   {
     field: "compaction",

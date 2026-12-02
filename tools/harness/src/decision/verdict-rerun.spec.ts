@@ -17,10 +17,6 @@ import {
 } from "./verdict-ports.js";
 import { postOrResume, type VerdictToPost } from "./verdict-rerun.js";
 
-// postOrResume is the unit: the markers' verdict reader and renderer, the posted verdict's builder and the resume
-// command are mocked, and the ports are fakes, so each test asserts what it posts and records for a verdict that is
-// new, already on record, or already on the issue (ADR 0098).
-
 vi.mock("./markers.js", () => ({
   parseVerdict: vi.fn(),
   renderVerdict: vi.fn(),
@@ -101,7 +97,6 @@ function portsFor(comments: readonly IssueComment[] = []) {
   return { ports, comments: commentsPort, comment, recorded, record };
 }
 
-/** The verdict parser reads ON_THE_ISSUE as this verdict, under this writer. */
 function onIssueReadsAs(verdict: Verdict, writer: Writer = WRITER): void {
   vi.mocked(parseVerdict).mockReturnValue({ writer, verdict });
 }

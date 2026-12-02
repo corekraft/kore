@@ -5,8 +5,6 @@ persistence:
     storageClassName: kore-standard,
     extraPvcLabels: { platform.kore.dev/retention: Delete }
   }
-# The local-path provisioner creates writable directories; recursive chown
-# of existing volume data is denied by the container runtime.
 initChownData:
   enabled: false
 grafana.ini:
@@ -64,8 +62,6 @@ datasources:
                 }
             }
         }
-# The reference dashboard is owned by the kore-observability-config chart and
-# mounted from its ConfigMap; no dashboard JSON is duplicated here.
 dashboardProviders:
   providers.yaml:
     apiVersion: 1

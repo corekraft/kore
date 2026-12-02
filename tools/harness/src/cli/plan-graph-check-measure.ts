@@ -1,6 +1,3 @@
-// The measure run of `plan graph-check --measure` (plan 18 Step 3): the trial's three numbers for a
-// feature or a label, the change against a saved `--measure --json` record (--baseline), and the 2-of-3
-// gate. It reads the baseline file and writes nothing.
 import { resolve } from "node:path";
 import {
   GraphMeasureError,
@@ -18,12 +15,10 @@ import {
 import { CommandError, type CommandContext } from "../runtime/index.js";
 import type { Source } from "./plan-graph-check-source.js";
 
-/** What `--measure` asks for: the baseline record to compare with, when one is given. */
 export interface MeasureRequest {
   readonly baseline: string | undefined;
 }
 
-/** The change against a saved record: its measure, each number's change, and the gate on the new numbers. */
 export interface MeasureBaseline {
   readonly file: string;
   readonly measure: GraphMeasure;
@@ -31,7 +26,6 @@ export interface MeasureBaseline {
   readonly gate: TrialGate;
 }
 
-/** The measure of one feature or label, and the baseline when one was given. */
 export interface MeasureReport {
   readonly feature: number | null;
   readonly label: string | null;
@@ -45,7 +39,6 @@ const NAMES: Readonly<Record<TargetName, string>> = {
   liveGates: "Live gates",
 };
 
-/** The request --measure makes, or undefined without it. --baseline needs --measure, and --measure needs a feature or a label. */
 export function measureRequestOf(
   { options }: CommandContext,
   source: Source,
@@ -72,7 +65,6 @@ export function measureRequestOf(
   return { baseline };
 }
 
-/** The measure of the graph, and its change and gate against the baseline record when one is given. */
 export async function measureReportOf(
   context: CommandContext,
   scope: { readonly feature: number | null; readonly label: string | null },
@@ -97,7 +89,6 @@ export async function measureReportOf(
   };
 }
 
-/** The lines the measure prints after the check: the three numbers, then the baseline and gate when given. */
 export function measureLines(report: MeasureReport): string[] {
   const { measure } = report;
   const scope =
@@ -116,7 +107,6 @@ export function measureLines(report: MeasureReport): string[] {
   return lines;
 }
 
-/** The baseline record the run reads: a missing or unreadable file, or one the record reader refuses, is named with its fix. */
 async function baselineOf(
   { deps }: CommandContext,
   file: string,

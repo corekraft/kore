@@ -1,4 +1,3 @@
-// ADR: 0154
 import { expect, test } from "vitest";
 import { fakeEnvironment } from "./config-support.js";
 import { serviceClassArgs } from "./service-class-args.js";

@@ -21,11 +21,6 @@ const kubeconfig = "KUBECONFIG";
 const publicKey = Buffer.from("PUBLIC KEY").toString("base64");
 const scratch = "/scratch";
 
-/**
- * A stateful-enough cluster: the kubeconfig view, whether the private key
- * Secret exists, and the public key the cluster holds. Everything else is a
- * silent success.
- */
 function cluster(options: { secretExists?: boolean } = {}) {
   return typedRunner((_command, args) => {
     if (args.includes("config")) {
@@ -43,7 +38,6 @@ function cluster(options: { secretExists?: boolean } = {}) {
   });
 }
 
-/** A label per runner call, so a test reads the order the commands ran in. */
 function labels(calls: Parameters<Runner["run"]>[]): string[] {
   return calls.map(([command, args]) => {
     if (command === "cosign") {

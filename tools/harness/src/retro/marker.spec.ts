@@ -1,4 +1,3 @@
-// Moving the `Last retrospective:` marker in a plan's text.
 import { describe, expect, it } from "vitest";
 import { MARKER_HEADING, withMarker } from "./marker.js";
 

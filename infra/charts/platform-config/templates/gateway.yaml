@@ -9,27 +9,13 @@ spec:
   infrastructure:
 {{- end }}
 {{- if include "platform-config.agentgatewayEnrolled" . }}
-    # Enrols only the data-plane pod in the ambient mesh (ADR 0081): agentgateway
-    # copies Gateway infrastructure labels onto the generated pod, and the pod
-    # runs as the ServiceAccount named after the Gateway.
     labels: {istio.io/dataplane-mode: ambient}
 {{- end }}
 {{- if include "platform-config.agentgatewayMetrics" . }}
-    # Marks the data-plane pods for the chart's Prometheus pod scrape, the same
-    # annotations the pinned ztunnel pods carry (issue 1514). The live run saw
-    # agentgateway copy them onto the pods. The plaintext scrape to port 15020
-    # fails with EOF on the enrolled pods; the cause is unverified, and the
-    # likely one is ambient's inbound capture.
     annotations:
       prometheus.io/scrape: "true"
       prometheus.io/port: "15020"
 {{- if include "platform-config.agentgatewayScrapeBypass" . }}
-      # The bypass (issue 2118, behind agentgateway-data-plane-scrape-bypass) is the
-      # Istio 1.31 annotation that keeps only outbound capture, for a workload that
-      # takes traffic from out-of-mesh clients, as this gateway does. Side effect:
-      # ztunnel no longer captures inbound to this pod, so kore-system's mesh
-      # policies (STRICT default, default-deny) do not gate its inbound.
-      # Unverified until the live run.
       ambient.istio.io/bypass-inbound-capture: "true"
 {{- end }}
 {{- end }}
@@ -42,8 +28,6 @@ spec:
 {{- end }}
   gatewayClassName: {{ required "set gateway.className, or render through kore, which derives it from the ingress-agentgateway feature flag" .Values.gateway.className }}
 {{- if include "platform-config.serviceListenerSets" . }}
-  # The Gateway admits ListenerSets only from namespaces the platform labels as
-  # shared (ADR 0159), so a service's ListenerSet attaches to this Gateway only.
   allowedListeners:
     namespaces:
       from: Selector
@@ -63,8 +47,6 @@ spec:
       allowedRoutes:
         namespaces: {{ include "platform-config.routeNamespaces" . }}
 {{- if include "platform-config.sharedGateway" . }}
-    # A listener holds one hostname, so the platform organization's wildcard is a
-    # second HTTPS listener on the same port, with its own certificate (ADR 0132).
     - name: https-platform
       hostname: {{ required "set gateway.platformHostname, or render through kore, which derives it from the environment's platform field" .Values.gateway.platformHostname | quote }}
       port: {{ .Values.gateway.port }}
@@ -77,8 +59,6 @@ spec:
         namespaces: {{ include "platform-config.routeNamespaces" . }}
 {{- end }}
 {{- if include "platform-config.sharedGateway" . }}
-    # Keycloak answers to its own name under the platform organization, with its own
-    # listener and certificate (ADR 0133). Its HTTPRoute is the Keycloak chart's.
     - name: https-keycloak
       hostname: {{ include "platform-config.keycloakHostname" . | quote }}
       port: {{ .Values.gateway.port }}
@@ -91,10 +71,6 @@ spec:
         namespaces: {{ include "platform-config.routeNamespaces" . }}
 {{- end }}
 {{- if include "platform-config.databaseRoutes" . }}
-    # A TLS passthrough listener for databases reached by name: the database
-    # keeps its own certificate, and a TLSRoute in the database's namespace picks
-    # the backend by the name the client sends. It sits on its own port, so it
-    # never shares one with the HTTPS listeners.
     - name: {{ include "platform-config.databasePortName" . }}
       hostname: {{ required "set gateway.platformHostname, or render through kore, which derives it from the environment's platform field" .Values.gateway.platformHostname | quote }}
       port: {{ .Values.gateway.database.port }}
@@ -105,10 +81,6 @@ spec:
         namespaces: {{ include "platform-config.routeNamespaces" . }}
 {{- end }}
 {{- if include "platform-config.registryByName" . }}
-    # The registry keeps its own certificate, authentication and end-to-end
-    # verification (ADR 0058): the Gateway never terminates its TLS. Routing is by
-    # the SNI name, on the same port as the HTTPS listeners (agentgateway serves
-    # both on one port, issue 1218).
     - name: {{ include "platform-config.registryListenerName" . }}
       hostname: {{ include "platform-config.registryHostname" . | quote }}
       port: {{ .Values.gateway.port }}

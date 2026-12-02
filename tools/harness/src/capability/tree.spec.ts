@@ -1,13 +1,9 @@
-// The repository tree the capability status reads: every tracked path, with the text of only the domain documents, the ADRs and the flag manifest preloaded. The runner and file system are faked (ADR 0098).
-// ADR: 0193
-
 import { describe, expect, it, vi } from "vitest";
 import type { FileSystem, Runner } from "../runtime/index.js";
 import { repositoryTree } from "./tree.js";
 
 const ROOT = "/repo";
 
-/** A runner whose `git ls-files` lists the given paths, NUL-separated as git prints them. */
 function runnerListing(paths: string[], code = 0, stderr = ""): Runner {
   return {
     run: vi.fn(() =>
@@ -20,7 +16,6 @@ function runnerListing(paths: string[], code = 0, stderr = ""): Runner {
   } as unknown as Runner;
 }
 
-/** A file system that reads the given files and rejects every other path with ENOENT. */
 function filesystem(files: Record<string, string>): FileSystem {
   return {
     readFile: vi.fn((path: string) => {

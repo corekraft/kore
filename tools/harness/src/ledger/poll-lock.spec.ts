@@ -13,11 +13,9 @@ const BUSY = {
   message: `Another poll holds ${PATH}. Wait for it, or delete the file if no poll is running.`,
 };
 
-/** A lock file stamped `ageMs` before NOW. */
 const stamped = (ageMs: number) =>
   new Date(Date.parse(NOW) - ageMs).toISOString();
 
-/** The lock acquire returns when it is ok, so the tests can call refresh and release. */
 async function take(fs: ReturnType<typeof fakeFileSystem>) {
   const held = await acquire(fs, fakeClock(), PATH);
   if (!held.ok) {

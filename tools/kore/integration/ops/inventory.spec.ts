@@ -14,13 +14,8 @@ import { localPlatform } from "../local-platform-support.js";
 
 const platform = await localPlatform();
 
-// Real files and real units together: the inventory and its integrity checks
-// read a temporary repository through the ops barrel. Unit tests of each file
-// live beside it in src/ops.
-
 const DIGEST = `sha256:${"a".repeat(64)}`;
 
-/** A minimal repository whose pins all pass; tests break one pin at a time. */
 function pinnedFiles(): Record<string, string> {
   return {
     "infra/catalog/versions.yaml": JSON.stringify({
@@ -74,7 +69,6 @@ function pinnedFiles(): Record<string, string> {
   };
 }
 
-/** A process runner that fails the test: the inventory reads files and starts nothing. */
 const noProcesses: Runner = {
   run: () => Promise.reject(new Error("the inventory starts no process")),
 };

@@ -1,7 +1,3 @@
-// Which rule a guard block is attributed to: the message's own leading tag,
-// never a tag quoted later in the blocked command. The transcript helpers are
-// mocked, so only SessionAnalysis runs.
-
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   blocksOf,

@@ -1,17 +1,11 @@
-// The compaction count in the flow report (#1037, spec #1027): session.compacted readings
-// totalled per session and over the window. A window with no session is insufficient and
-// never a zero. Real flow module; the events are fixtures.
-
 import { describe, expect, it } from "vitest";
 import type { Kind, LedgerEvent } from "../ledger/index.js";
 import { compactionCount } from "./compaction-count.js";
 import type { Span } from "./scope.js";
 
 const DAY = 86_400_000;
-/** The report window is the eleventh day, open at the start and closed at the end. */
 const WINDOW: Span = [10 * DAY, 11 * DAY];
 
-/** An event at `ms`; its id and times read back as `ms`. */
 function event(
   ms: number,
   kind: Kind,

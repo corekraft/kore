@@ -11,14 +11,12 @@ vi.mock("./github-waits.js");
 vi.mock("./scope.js");
 
 const DAY = 86_400_000;
-/** The report window is the eleventh day; the trailing day before it is the tenth. */
 const WINDOW: [number, number] = [10 * DAY, 11 * DAY];
 const ASOF = new Date(20 * DAY);
 const OPTIONS = { trailingDays: 1, minMergedChanges: 1, asOf: ASOF };
 const HEAD_A = "@abcdef1";
 const HEAD_B = "@1234567";
 
-/** An event whose id is its time in milliseconds, so the mocked clock reads it back. */
 function event(
   ms: number,
   kind: Kind,
@@ -35,7 +33,6 @@ function event(
   } satisfies LedgerEvent;
 }
 
-/** A judge send-back of PR `number` at the PR head `head`. */
 const sendBack = (ms: number, number: number, head: string) =>
   event(ms, "send-back", {
     number,

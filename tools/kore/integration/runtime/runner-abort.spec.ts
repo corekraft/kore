@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CommandError, ProcessRunner } from "../../src/runtime/index.js";
 
-// Aborting a real child: the runner signals the process (or its group) and
-// rejects with a CommandError. A long `sleep` stands in for a child that would
-// otherwise run for half a minute.
-
 describe("ProcessRunner: aborting a real child", () => {
   it("terminates a child at once when the signal is already aborted", async () => {
     const controller = new AbortController();

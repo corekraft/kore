@@ -4,10 +4,6 @@ import { testHarness } from "../testing/index.js";
 import { INVENTORY_PATH } from "../guardrail/index.js";
 import { committedInventoryText } from "../testing/index.js";
 
-// The three zsh rules (unquoted-glob, equals-word, bare-glob) as the host runs the hook: they
-// skip only when the hook's own environment names bash, and keep guarding under zsh, an unknown
-// shell or none, and only while the shell-aware-zsh-rules flag is on in the local overlay.
-// CLAUDE_CODE_SHELL is read first, then SHELL; nothing an agent can write is read.
 const OVERLAY = "/repo/infra/environments/local/environment.yaml";
 const overlayWith = (flag: boolean) =>
   JSON.stringify({ features: { "shell-aware-zsh-rules": flag } });

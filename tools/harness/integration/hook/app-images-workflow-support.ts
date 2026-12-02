@@ -1,7 +1,3 @@
-// Reads the platform's app-images workflow and runs one of its step scripts under bash in a temporary
-// directory, with stub commands on PATH, so a spec observes a step's refusal rather than reading it.
-// Shared by app-images-workflow.spec.ts and app-images-workflow-platform.spec.ts (#1565).
-
 import { spawnSync } from "node:child_process";
 import {
   chmodSync,
@@ -21,8 +17,6 @@ const WORKFLOW = join(repo, ".github/workflows/app-images.yml");
 
 export const text = (): Promise<string> => nodeFileSystem.readFile(WORKFLOW);
 
-// The run script of one named step, with its indentation removed. A step's script is the contract under
-// test, so the refusal cases execute exactly the text the workflow runs.
 function stepScript(body: string, name: string): string {
   const lines = body.split("\n");
   const start = lines.indexOf(`      - name: ${name}`);
@@ -51,7 +45,6 @@ function stepScript(body: string, name: string): string {
 
 const roots: string[] = [];
 
-/** Removes every temporary directory a step run made; each spec calls it after each case. */
 export function removeStepRoots(): void {
   for (const root of roots.splice(0)) {
     rmSync(root, { recursive: true, force: true });
@@ -64,9 +57,6 @@ export interface StepRun {
   readonly root: string;
 }
 
-// Runs one step's script under bash. Each stub is a shell script placed first on PATH, so the workflow's
-// own docker, mise, cosign and curl calls reach the stub, and a stub that records a call leaves a trace in
-// root.
 export function runStep(
   body: string,
   name: string,

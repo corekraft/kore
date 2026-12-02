@@ -1,7 +1,3 @@
-// The reporter that writes the report the test-budget hook reads. The unit is
-// the reporter; the clock and the file write are injected, vitest is not run.
-// Docs: infra/plans/14-test-tiers.md#step-1-foundations
-
 import { describe, expect, it, vi } from "vitest";
 import {
   BudgetReporter,

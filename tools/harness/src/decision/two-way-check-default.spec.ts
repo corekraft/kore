@@ -13,8 +13,6 @@ vi.mock("./markers.js", async (importOriginal) => ({
   parseVerdict: vi.fn(),
 }));
 
-/** The default cases of the two-way check (#2410): a brief with no default, or no default date, routes one-way. */
-
 interface Parsed {
   readonly writer: Writer;
   readonly verdict: Verdict;
@@ -31,7 +29,6 @@ const ALL_PASS: DoorTests = {
   destroysNothing: true,
 };
 
-/** A brief that passes every check but the default under test: four ticked tests, a dated default. */
 function brief(overrides: Partial<DecisionBrief> = {}): BriefResult {
   return {
     brief: {
@@ -49,7 +46,6 @@ function brief(overrides: Partial<DecisionBrief> = {}): BriefResult {
   };
 }
 
-/** A two-way verdict from a challenger other than the author, in the product or outside it. */
 function twoWay(outsideProduct: boolean, session: string): Parsed {
   return {
     writer: { role: "challenger", session, model: "claude-sonnet-5-5" },
@@ -70,7 +66,6 @@ const RECORD: readonly Parsed[] = [
   twoWay(true, "challenge-2410-outside"),
 ];
 
-/** Runs the check over the brief with both two-way verdicts on record, so only the default can route it one-way. */
 function route(parsed: BriefResult): RouteDecision {
   const verdicts = RECORD.map((_, index) => `verdict body ${index}`);
   vi.mocked(parseVerdict).mockImplementation(

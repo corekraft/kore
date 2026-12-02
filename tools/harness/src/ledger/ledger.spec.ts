@@ -19,7 +19,6 @@ const start: EventInput = {
   session: "s1",
 };
 
-/** A ledger over fakes: `parseEvent` is mocked, so it accepts whatever the spec says. */
 function setup() {
   const fs = fakeFileSystem();
   const clock = fakeClock();
@@ -93,14 +92,12 @@ const stored = (id: string, extra: Record<string, unknown> = {}) => ({
   ...extra,
 });
 
-/** A file of the given lines, read one at a time through the fake's readLines. */
 function fileOf(fs: ReturnType<typeof fakeFileSystem>, text: string) {
   fs.readLines.mockImplementation(async function* () {
     yield* text.split("\n");
   });
 }
 
-/** A read that rejects on its first next(), as node's fs does for a missing or unreadable file. */
 function readsFailWith(fs: ReturnType<typeof fakeFileSystem>, error: Error) {
   fs.readLines.mockImplementation(() => ({
     [Symbol.asyncIterator]: () => ({ next: () => Promise.reject(error) }),

@@ -1,5 +1,3 @@
-// Audit deny rules: a warning per audit rule whose pattern covers the call. `denyMatches` and `warn` are mocked.
-
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { denyMatches, type DenyRule } from "../guardrail/index.js";
 import { checkDenyAudit } from "./guard-deny.js";
@@ -18,7 +16,6 @@ const rule = (
   patterns,
 });
 
-/** A guard context whose only member the unit reads is the deny list; the rest is inert. */
 const ctxWith = (denyRules: DenyRule[]): GuardContext => ({
   root: "/repo",
   readFile: () => Promise.reject(new Error("no file in this unit")),

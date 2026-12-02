@@ -5,7 +5,6 @@ import { lengthAudit } from "./file-length.js";
 import type { Api } from "./manifest-source.js";
 import { mapLimited } from "./map-limited.js";
 
-// The count is the lint's (code-lines.ts); here it is mocked, so each test states the count it reads.
 vi.mock("./code-lines.js");
 vi.mock("./map-limited.js");
 
@@ -32,7 +31,6 @@ const changed = (path: string, deleted = false): ChangedFile => ({
   trail: [],
 });
 
-/** An api that answers each contents read with the text of the file it names. */
 function apiWith(texts: Record<string, string>): Api {
   return vi.fn<Api>(async (args) => {
     const path = args.at(-1)?.replace(/^repos\/.*\/contents\//, "") ?? "";

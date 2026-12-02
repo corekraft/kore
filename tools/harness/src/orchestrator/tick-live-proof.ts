@@ -6,16 +6,13 @@ import type { BoundName } from "./tick-bounds.js";
 import type { IdeaPane, IdeaStep } from "./tick.js";
 import type { Starts } from "./tick-starts.js";
 
-/** The flag that lets the tick hand live-proof tickets to a live-proof pane; off until the owner activates it. */
 export const LIVE_PROOFS_FLAG = "tick-live-proofs";
 
-/** The ticket label that marks a live proof for the delivery host. */
 export const LIVE_PROOF_LABEL = "live-proof";
 
 const NAME_PREFIX = "live-proof-";
 const MODEL = "claude-sonnet-5-5";
 
-/** Whether the local overlay turns on live proofs: tick-live-proofs and tick-ticket-queue (the queue's own flag) are both on. */
 export async function liveProofsOn(
   fs: FileSystem,
   root: string,
@@ -26,12 +23,10 @@ export async function liveProofsOn(
   );
 }
 
-/** The pane a ticket's live proof runs in, so a rerun finds it and starts nothing twice. */
 export function liveProofName(issue: number): string {
   return `${NAME_PREFIX}${issue}`;
 }
 
-/** What the live-proof pane is told: take the lease, run the proof, record it through the existing tools. */
 export function liveProofBrief(issue: number): string {
   return [
     `Run the live proof that issue #${issue} names, on the delivery host. Read the issue first.`,
@@ -44,13 +39,9 @@ export function liveProofBrief(issue: number): string {
   ].join("\n");
 }
 
-/** What the live-proof pass reads and does. */
 export interface LiveProofPorts {
-  /** Every live-proof pane, running, finished or closed; read-only. */
   panes(): Promise<IdeaPane[]>;
-  /** `session spawn --no-wait`. */
   spawn(launch: Launch): Promise<void>;
-  /** Ends a settled pane through hc, kill and remove; no ledger event (#2787). */
   close(name: string): Promise<void>;
 }
 
@@ -62,12 +53,6 @@ const stepFor = (issue: number): Pick<IdeaStep, "idea" | "issue"> => ({
   issue,
 });
 
-/**
- * The live-proof part of a pass: at most one live-proof pane at a time on the host. It closes a
- * finished pane, holds while another runs or the host is bound, and otherwise starts one pane for
- * the first queued live-proof ticket that has none. A ticket whose pane already ran is never
- * started again.
- */
 export class LiveProofs {
   constructor(private readonly ports: LiveProofPorts) {}
 
@@ -117,7 +102,6 @@ export class LiveProofs {
     return [{ ...stepFor(issue), step: "spawn-live-proof", pane: name }];
   }
 
-  /** The bound that holds the start: another live-proof pane, recorded first, then the host's bounds. */
   private async bound(
     issue: number,
     panes: readonly IdeaPane[],

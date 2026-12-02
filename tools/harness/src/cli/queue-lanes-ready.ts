@@ -1,5 +1,3 @@
-// `queue lanes-ready <lane>`: the lane's ready items, in queue order. Reads GitHub's open
-// issues and their blocked-by links, bd's priorities and the product ranking; writes nothing.
 import {
   GraphBuildError,
   GraphReadError,
@@ -39,7 +37,6 @@ function laneOperand({ operand }: CommandContext): string {
   return operand;
 }
 
-/** Every open issue, with each blocker the reader followed; a read that failed is named with its fix. */
 export async function openIssues(
   context: CommandContext,
   root: string,
@@ -55,7 +52,6 @@ export async function openIssues(
   }
 }
 
-/** The work graph the planner builds from the issues; one it cannot build is named with its fix. */
 export function graphOf(issues: IssueInput[]): WorkGraph {
   try {
     return buildWorkGraph(issues);
@@ -67,7 +63,6 @@ export function graphOf(issues: IssueInput[]): WorkGraph {
   }
 }
 
-/** Each graph issue's product slug; an issue with no product label is left out. */
 export function productsOf(graph: WorkGraph): ReadonlyMap<number, string> {
   const products = new Map<number, string>();
   for (const node of graph.nodes.values()) {
@@ -78,7 +73,6 @@ export function productsOf(graph: WorkGraph): ReadonlyMap<number, string> {
   return products;
 }
 
-/** The product ranking, or null when the repository has none yet; an invalid file is named with its fix. */
 export async function rankingOf(
   context: CommandContext,
 ): Promise<Ranking | null> {
@@ -92,7 +86,6 @@ export async function rankingOf(
   }
 }
 
-/** The flow limits as the command holds them: each figure's position in the mode, or the read that failed. */
 type LimitsView =
   | { mode: LimitMode; report: FlowLimitReport }
   | { mode: LimitMode; error: string };
@@ -103,14 +96,12 @@ function limitsViewOf(outcome: FlowLimitsOutcome): LimitsView {
     : { mode: outcome.mode, report: flowLimitRows(outcome.limits) };
 }
 
-/** The limit section as printed: the figures in their mode, or the line that they could not be read. */
 function limitLinesOf(limits: LimitsView): string[] {
   return "error" in limits
     ? [`Flow limits not read: ${limits.error}`]
     : flowLimitLines(limits.report, limits.mode);
 }
 
-/** Audit reports and exits as before; enforce refuses at a limit, or when a limit cannot be read (fail closed). */
 function exitOf(limits: LimitsView): number {
   if (limits.mode === "audit") {
     return 0;
@@ -119,7 +110,6 @@ function exitOf(limits: LimitsView): number {
   return refused ? FAILED : 0;
 }
 
-/** The flow limits in the JSON output: the mode, then each figure and whether a limit is at or over, or the error. */
 function jsonLimitsOf(limits: LimitsView) {
   return "error" in limits
     ? { mode: limits.mode, error: limits.error }
@@ -164,7 +154,6 @@ async function lanesReadyRun(context: CommandContext): Promise<number> {
   return exitOf(limits);
 }
 
-/** Runs an action, which returns its exit code; a reported error becomes its message and a non-zero exit. */
 async function guarded(
   context: CommandContext,
   action: () => Promise<number>,

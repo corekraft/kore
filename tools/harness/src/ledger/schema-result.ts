@@ -7,7 +7,6 @@ const TIME_HINT =
   "must be an ISO 8601 UTC time such as 2026-01-02T03:04:05.000Z";
 const isStamp = (v: unknown) => typeof v === "string" && isTimestamp(v);
 
-/** A retro.main-session event's fields: the scanned window and the figures a scan counted (#940). */
 export interface RetroOrigin {
   windowStart: string;
   windowEnd: string;
@@ -18,10 +17,6 @@ export interface RetroOrigin {
 }
 const TOOL_START_KINDS: readonly Kind[] = ["tool.start"];
 
-/**
- * The background mark on a tool.start whose command runs in the background (#854).
- * Absent on every foreground call, so the mark is optional and only true when present.
- */
 export const BACKGROUND_RULES = [
   {
     field: "background",
@@ -32,21 +27,15 @@ export const BACKGROUND_RULES = [
   },
 ] as const;
 
-/**
- * The outcome word a spawned session printed on its RESULT line, and nothing
- * else: a finish records the word, never the text around it (#853).
- */
 export const RESULT_RULES = [
   {
     field: "result",
     check: (v: unknown) => v === "done" || v === "blocked",
     hint: "must be one of done, blocked",
     kinds: RESULT_KINDS,
-    // hc reports no RESULT line, so a terminal's finish carries no outcome word; herdr's finish always does.
     omittableWhen: (raw: Record<string, unknown>) =>
       raw["kind"] === "pane.finished" && raw["source"] === "terminal",
   },
-  // A retro scan's main-session figures (#940): its window and five numbers, never command text.
   {
     field: "windowStart",
     check: isStamp,

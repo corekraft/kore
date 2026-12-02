@@ -4,8 +4,6 @@ import { describe, expect, it } from "vitest";
 import { domains, type DomainName } from "../../src/cli/index.js";
 import { harnessMentions } from "../../src/help/index.js";
 
-// The current documents: the skills, the agent definitions and the guides a person reads now. History
-// (decisions, ideas, retros) and plans are left alone, as is the help the commands print themselves.
 const ROOT = resolve(import.meta.dirname, "../../../..");
 const DIRECTORIES = [
   "skills",
@@ -22,10 +20,6 @@ const FILES = [
   "docs/vision.md",
 ];
 
-/**
- * Agent definitions and the write-adr skill keep the flags they name until #1802 widens the guard: a writer
- * or judge cannot read deeper help yet, so they would be left unable to act.
- */
 const FLAGS_KEPT_UNTIL_1802 = [".claude/agents/", "skills/write-adr/"];
 
 function currentDocuments(): string[] {
@@ -50,7 +44,6 @@ function isDomainName(name: string): name is DomainName {
   return Object.hasOwn(domains, name);
 }
 
-/** Why a mention names no command that exists, or undefined when it names one that does. */
 function unknownReason(words: readonly string[]): string | undefined {
   const [domain, command] = words;
   if (domain === undefined) {

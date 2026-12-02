@@ -21,8 +21,6 @@ import {
 import { localRegistryReference } from "./registry.js";
 import { featureEnabled } from "../config/index.js";
 
-// Docs: AGENTS.md "It just works." (a no-change rerun is a no-op, not a rollout)
-
 vi.mock("./local-image-args.js");
 vi.mock("./local-image-source.js");
 vi.mock("./local-signer.js");
@@ -43,7 +41,6 @@ const entry: ImageLockEntry = {
 };
 const repository = fakeRepository();
 
-/** The one cast: these collaborators' other members are never read here. */
 function fake<T>(members: Partial<T>): T {
   return members as unknown as T;
 }
@@ -186,7 +183,7 @@ test("a source that changed during the build keeps the old source tag off the ne
     { imageTag: "kore-local/reference:kore-local-abc", extraTags: [] },
     session,
   );
-  expect(built.image).toEqual(lock(digest)); // this run still deploys what it built
+  expect(built.image).toEqual(lock(digest));
   expect(stderr).toHaveBeenCalledWith(
     "apps/reference changed during the build; this run deploys the image it built but does not tag it for reuse\n",
   );

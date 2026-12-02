@@ -15,20 +15,6 @@ import { ingressMeasurementDefaults } from "./ingress-measurement.js";
 import { RatedMeasurement } from "./ingress-rated-measurement.js";
 import { parseTargetRate, targetRateVariable } from "./ingress-pacing.js";
 
-// Docs: infra/plans/13-agentgateway-ingress.md#measurement-method
-// Live: needs a running k3d cluster. Read-only against the cluster (metrics
-// API reads) plus the fixed request load to the Gateway; it changes no
-// resource. Prints the measurement as JSON for the plan's Results section.
-// Run with KORE_RUN_LIVE=1 (`npm run test:live:ingress-measure`).
-// Set KORE_INGRESS_TARGET_RPS=<requests per second> for a paced, matched-load
-// run: the result then carries `rate` (target, achieved, `matched` or
-// `rate_mismatch`) and the test fails on a mismatch, because a run whose
-// achieved rate is not within 10 percent of the target is not comparable.
-// The result's `host` records the 1, 5 and 15 minute load, swap used, free
-// Docker VM memory and the agent pane count (from `hc ls`; a
-// missing hc is named in `missing`, not counted as zero) before and after.
-// Unset keeps the closed-loop load. Use the same target for both gateways.
-
 const live = {
   concurrency: false,
   skip:

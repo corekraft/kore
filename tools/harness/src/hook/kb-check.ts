@@ -1,11 +1,3 @@
-// Knowledge health check as a hook: `harness hook kb-check [--strict]`.
-// Warn mode prints findings and exits 0; --strict exits 1 when there are any,
-// or when a skill is over its budget (ADR 0080). The capability status check
-// (#2282) makes each differing status a finding. Staleness, the flag audit and
-// the domain warnings (unowned files, ADR 0193) are warnings only, so they never
-// change the exit code.
-// Docs: infra/plans/4-knowledge.md#step-3-knowledge-health-check
-
 import { adrPathByNumber } from "../adr/index.js";
 import { capabilityCheck } from "../capability/index.js";
 import { FlagError, unprovenFlags, unprovenLine } from "../flag/index.js";
@@ -33,7 +25,6 @@ async function git(
   return result.stdout;
 }
 
-/** Every file's newest commit date (YYYY-MM-DD), from one pass over the history, newest commit first. */
 async function commitDates(
   deps: CliDeps,
   root: string,
@@ -57,11 +48,9 @@ async function commitDates(
   return dates;
 }
 
-/** The first line of a failure, as the flag audit reports a run that could not start. */
 const reasonOf = (error: unknown): string =>
   (error instanceof Error ? error.message : String(error)).split("\n")[0] ?? "";
 
-/** The flag audit as warning lines: none when every flag that is on has live proof. */
 async function flagAudit(deps: CliDeps, root: string): Promise<string[]> {
   try {
     const unproven = await unprovenFlags(deps.fs, deps.clock, root);
@@ -76,13 +65,6 @@ async function flagAudit(deps: CliDeps, root: string): Promise<string[]> {
   }
 }
 
-/**
- * The repository problems kb-check reports beyond documents: `core.bare = true`
- * in the shared git config, which a fixture's `git init` under an inherited
- * GIT_DIR writes and which breaks `git pull` in the main checkout (#368).
- * git exits 1 when the key is unset, which is clean. Any other failure (an
- * unreadable config, not a repository) is an error, never a clean check.
- */
 async function repositoryProblems(
   deps: CliDeps,
   root: string,
@@ -105,7 +87,6 @@ async function repositoryProblems(
     : [];
 }
 
-/** Tracked and untracked-but-not-ignored regular files under root, with their text. */
 async function readTree(
   deps: CliDeps,
   root: string,
@@ -131,7 +112,6 @@ async function readTree(
   return tree;
 }
 
-/** Runs the knowledge health check against the repository. `listUnowned` prints each unowned file, not only the summary (ADR 0193). */
 export async function kbCheck(
   strict: boolean,
   deps: CliDeps,
@@ -148,7 +128,6 @@ export async function kbCheck(
   const kbDeps: KbDeps = {
     ...treeDeps,
     adrPath: (number) => adrPathByNumber(deps.fs, root, number),
-    // One git log for the whole history: a log per linked file took minutes on this repository.
     commitDate: async (path) =>
       (await (history ??= commitDates(deps, root))).get(path) ?? null,
     audit: () => skillAudit(deps.fs, root),

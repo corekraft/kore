@@ -9,11 +9,6 @@ import {
 } from "../../src/testing/index.js";
 import { exportRetainedData } from "../../src/cluster/index.js";
 
-// Docs: docs/operations/backups.md
-// The backups row compares the newest export's recorded time with the
-// retained-data RPO from infra/catalog/recovery.yaml. It reads artifact
-// metadata and `kubectl get` only: no decryption, no key material, no writes.
-
 const state = useExportRepository();
 const EXPORTED = new Date("2026-11-08T00:00:00.000Z");
 const minutesLater = (m: number): Date =>

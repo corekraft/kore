@@ -11,12 +11,10 @@ vi.mock("./kb-check.js");
 vi.mock("./skill-links.js");
 vi.mock("./workflow-permissions.js");
 
-/** The one assertion: a fake whose members the unit reads only through its mocked checks. */
 const asCliDeps = (parts: object) => parts as CliDeps;
 const FS = { tag: "fs" };
 const ROOT = "/repo";
 
-/** The hooks this module built, each read from the hookCommand call that ran when it loaded, by name. */
 const built = vi.mocked(hookCommand).mock.calls;
 function builtAs(name: string) {
   const call = built.find((args) => args[0] === name);
@@ -29,7 +27,6 @@ const skillLinksCall = builtAs("skill-links");
 const workflowCall = builtAs("workflow-permissions");
 const kbCall = builtAs("kb-check");
 
-/** Runs a built handler as the host does, with the given deps and options. */
 function runHandler(
   call: ReturnType<typeof builtAs>,
   deps: CliDeps,

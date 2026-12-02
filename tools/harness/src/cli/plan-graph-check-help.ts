@@ -1,6 +1,5 @@
 import type { CommandHelp } from "../runtime/index.js";
 
-/** The help record of `plan graph-check`; the command reads it from here, so the usage text and the code stay in step. */
 export const graphCheckHelp: CommandHelp = {
   purpose:
     "Checks one feature's work graph (ADR 0192): a parent issue, its sub-issues, and every issue they are blocked by. With --all, it checks the whole open graph instead: every open issue on GitHub, as one graph. It prints the critical path and its depth, each cycle, and every finding: a decision without a usable brief, an owner action with dependents, a ticket without a shape (the shape rule skips open issues labelled spec, which stay graph nodes that every other rule still applies to), an activation without a live-proof blocker, two unblocked tickets that share a file with no edge, and a cross-product build edge. It reads GitHub and changes nothing.",

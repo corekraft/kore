@@ -25,7 +25,6 @@ describe("splitSpanAt: a span cut at a date into the time before it and the time
   it("leaves the moment of the date to the after side only, because a span includes its start and not its end", () => {
     const { before, after } = splitSpanAt([-Infinity, Infinity], CUT);
 
-    // The same rule as `ledger list` and the report's --since and --until: from inclusive, to exclusive.
     const inSpan = (span: Span, at: number) => at >= span[0] && at < span[1];
     expect([inSpan(before, CUT_MS), inSpan(after, CUT_MS)]).toEqual([
       false,

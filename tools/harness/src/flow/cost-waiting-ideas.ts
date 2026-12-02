@@ -1,7 +1,3 @@
-// The idea rows of the token cost figures (#1019, #1093): each idea's stamped sessions' cumulative
-// dollars and tokens to the window's end, plus the writers whose pull request carries the idea
-// (cost-waiting-writing.ts), and its lead time and outcome as leadTime reports them.
-
 import type { LedgerEvent } from "../ledger/index.js";
 import { minOf } from "./fold.js";
 import { firstTime, time } from "./github-waits.js";
@@ -12,11 +8,6 @@ import { namedIdea } from "./attribution.js";
 import { ideaKey } from "./writer-link-ideas.js";
 import { addSpend, NO_SPEND, type WritingSpend } from "./writing-spend.js";
 
-/**
- * The idea rows over the window, in idea order; an idea is one an event names (a pull request's
- * link that names none names no idea) or one a linked writer's pull request carries. A writer's
- * idea takes the form a stamp gives the same issue, so the two are one row.
- */
 export function ideaRowsIn(
   events: LedgerEvent[],
   window: Span,
@@ -40,10 +31,6 @@ export function ideaRowsIn(
     );
 }
 
-/**
- * The events each idea names, grouped in one pass (#2753): each idea's events in ledger order,
- * and an event that names no idea in no group.
- */
 export function eventsByIdea(
   events: LedgerEvent[],
 ): Map<string, LedgerEvent[]> {

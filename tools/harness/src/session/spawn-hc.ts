@@ -7,7 +7,6 @@ import { startLedgerWatch } from "./spawn-hc-watch.js";
 import { productBriefFor } from "./spawn-product.js";
 import { recordHostSample } from "./spawn-sample.js";
 
-/** `session spawn` on hc: records the session, starts it as one hc run of the exec wrapper, then starts the ledger watch. It never waits: collect the result with session wait. */
 export async function spawnHc(context: CommandContext): Promise<number> {
   const { json, deps } = context;
   const admitted = await admit(context);

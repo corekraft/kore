@@ -3,7 +3,6 @@ import { contractDeclaration } from "./contract-trailers.js";
 
 const version = "1.2.3+abc1234";
 
-/** A head commit message with the given trailer lines, after the subject. */
 const commit = (...trailers: string[]) =>
   ["feat: retire a flag", "", ...trailers].join("\n");
 

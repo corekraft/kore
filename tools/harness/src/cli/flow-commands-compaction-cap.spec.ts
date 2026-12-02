@@ -1,7 +1,3 @@
-// The compaction cap the flow report reads its main-session setup labels against (#1046):
-// the harness config's number reaches the report, and an unset cap reaches it as absent,
-// never as zero. The report and the config parser are mocked (ADR 0098).
-
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import {

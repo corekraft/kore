@@ -1,15 +1,9 @@
-// The guardrail inventory protects itself: an edit that turns an enforced rule
-// into audit, or removes, narrows or renames a deny pattern, weakens the guard,
-// and changing either needs a person's approval (ADR 0080). This rule enforces
-// since the owner's 2026-11-14 decision on #413; its mode is in the inventory.
 import { INVENTORY_PATH } from "../guardrail/index.js";
 import { writtenPath } from "./guard-append-only.js";
 import { warn, type Finding, type GuardContext } from "./guard-verdict.js";
 
-// A one-line entry: the rule name, then its mode.
 const ENTRY =
   /"rule"\s*:\s*"([a-z0-9-]+)"[^}]*?"mode"\s*:\s*"(audit|enforce)"/g;
-// A one-line entry as a whole, to read its deny patterns.
 const OBJECT = /\{[^{}]*"rule"\s*:\s*"([a-z0-9-]+)"[^{}]*\}/g;
 const DENY = /"deny"\s*:\s*\[([^\]]*)\]/;
 const MODE = /"mode"\s*:\s*"(audit|enforce)"/g;
@@ -19,7 +13,6 @@ const modes = (source: string): Map<string, string> =>
     [...source.matchAll(ENTRY)].map((m) => [m[1] as string, m[2] as string]),
   );
 
-/** Each rule's deny patterns; a rule without a deny list is absent. */
 function denies(source: string): Map<string, string[]> {
   const found = new Map<string, string[]>();
   for (const [object, rule] of source.matchAll(OBJECT)) {
@@ -36,16 +29,9 @@ function denies(source: string): Map<string, string[]> {
 
 const PERMISSION = /"((?:Bash|Read|Edit|Write)\([^"]*\))"/g;
 
-/** The quoted permission patterns in a snippet, such as "Bash(helm uninstall:*)". */
 const permissions = (source: string): string[] =>
   [...source.matchAll(PERMISSION)].map((m) => m[1] as string);
 
-/**
- * Deny rules the change weakens: an entry removed or renamed, or a pattern it
- * no longer holds verbatim. A pattern that changed cannot be told narrower
- * from different, so it counts; adding a pattern does not. An Edit may show
- * no whole entry, only a pattern or two, so then the patterns are compared.
- */
 function weakened(previous: string, after: string): string[] {
   const was = denies(previous);
   if (was.size === 0) {
@@ -64,7 +50,6 @@ function weakened(previous: string, after: string): string[] {
 const count = (source: string, mode: string): number =>
   [...source.matchAll(MODE)].filter((m) => m[1] === mode).length;
 
-/** Rules the change turns from enforce to audit; "a rule" when only a bare mode line changed. */
 function demoted(previous: string, after: string): string[] {
   const was = modes(previous);
   const named = [...modes(after)]
@@ -81,10 +66,6 @@ function demoted(previous: string, after: string): string[] {
     : [];
 }
 
-/**
- * Rules the change sets to enforce by hand: an entry new in enforce, or one that
- * was audit. Only `guardrail activate` may, with a person's approval on record.
- */
 function enforced(previous: string, after: string): string[] {
   const was = modes(previous);
   const named = [...modes(after)]
@@ -142,11 +123,6 @@ export function checkGuardrailDemotion(
 const PROTECTED_TARGET =
   /(^|[/\s>'"=])(\.claude\/(guardrails\.yaml|settings\.json)|\.github\/rulesets\/[^/\s'"]+\.json)$/;
 
-/**
- * A Bash command that rewrites the inventory or the settings deny list (sed -i,
- * a redirect, tee, cp, mv). A command's effect cannot be read, so any rewrite
- * warns, not only a demotion.
- */
 export function checkGuardrailBash(
   name: string,
   args: string[],
@@ -164,10 +140,6 @@ export function checkGuardrailBash(
       );
 }
 
-/**
- * `guardrail deny --write --allow-removal` shrinks the settings deny list, so
- * it needs the user's approval (ADR 0080).
- */
 export function checkDenyRemovalBash(name: string, args: string[]): Finding {
   const words = [name, ...args];
   const at = words.indexOf("guardrail");
@@ -182,7 +154,6 @@ export function checkDenyRemovalBash(name: string, args: string[]): Finding {
 
 const SETTINGS_PATH = ".claude/settings.json";
 
-/** The deny list of a settings file: empty when it has none, absent when the text is not JSON. */
 const denyOf = (source: string): string[] | undefined => {
   try {
     const deny = (JSON.parse(source) as { permissions?: { deny?: unknown } })
@@ -193,11 +164,6 @@ const denyOf = (source: string): string[] | undefined => {
   }
 };
 
-/**
- * A change to settings.json that drops or narrows a deny pattern, judged as the
- * whole file before and after. When either side is not JSON, the patterns of
- * the inventory are compared as quoted text instead.
- */
 export function checkSettingsDenyRemoval(
   relative: string,
   previous: string,

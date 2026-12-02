@@ -1,5 +1,3 @@
-// Docs: infra/plans/14-test-tiers.md#step-2-pilots
-// ADR: 0028
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -34,8 +32,6 @@ const repository = {
 } as unknown as Repository;
 const digest = async () => DIGEST;
 
-// The publish session and the local signer are typed fakes: the images unit
-// hands them to the callbacks, and the copies unit reads their fields.
 const session = {
   client: { caFile: "/ca/registry.pem", env: { REGISTRY: "1" } },
 } as never;
@@ -45,7 +41,6 @@ const signer = {
   kubeconfig: "/kube/config",
 } as never;
 
-/** A typed runner that answers every call with nothing. */
 function fakeRunner() {
   const run = vi.fn<Run>(async () => ({ stdout: "", stderr: "", code: 0 }));
   return { runner: { run } as Runner, run };

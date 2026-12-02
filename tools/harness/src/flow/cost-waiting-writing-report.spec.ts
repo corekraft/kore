@@ -3,12 +3,9 @@ import type { LedgerEvent } from "../ledger/index.js";
 import type { ModelPrice } from "./writer-prices.js";
 import { costWaitingIn } from "./cost-waiting.js";
 
-// The writing join composed with the idea rows and the buckets, over built ledger events (#1093).
-
 const HAIKU = "claude-haiku-5-5";
 const MILLION = 1_000_000;
 
-// A fixture price table: input at one dollar per million tokens, output at five, nothing else.
 const PRICES: Readonly<Record<string, ModelPrice>> = {
   [HAIKU]: {
     inputPerMTok: 1,
@@ -24,11 +21,9 @@ const WINDOW: [number, number] = [
 ];
 const OPTIONS = { prices: PRICES, minimum: 1 };
 
-/** A time in the window, by minutes after 10:00 UTC on the window's first day. */
 const at = (minute: number) =>
   new Date(Date.parse("2026-11-18T10:00:00Z") + minute * 60_000).toISOString();
 
-/** A cumulative token reading of one session's model, as the stop hook writes it. */
 const split = (agent: string, minute: number, counts: Partial<LedgerEvent>) =>
   ({
     kind: "token.split",
@@ -67,17 +62,13 @@ const EVENTS: LedgerEvent[] = [
   writer("w-idea"),
   writer("w-none"),
   writer("w-lone"),
-  // $7 over 3M tokens, linked to a pull request with idea #7.
   split("w-idea", 1, { lowInput: 2 * MILLION, lowOutput: MILLION }),
   linked("w-idea", 9, "#7"),
-  // $1 over 1M tokens, linked to a pull request that serves no idea.
   split("w-none", 1, { lowInput: MILLION }),
   linked("w-none", 10, "none"),
-  // $6 over 2M tokens, a writer with no pr.linked event.
   split("w-lone", 1, { lowInput: MILLION, lowOutput: MILLION }),
   opened(9),
   opened(10),
-  // A pull request opened with no link event: unjoinable.
   opened(11),
 ];
 

@@ -15,7 +15,6 @@ const SHIP =
 const NAMES =
   "| names-on-vps | Names served end to end | host-node | `tools/*/integration/contracts/names-on-vps/**`, `tools/kore/integration/names/**` |";
 
-/** The block's text, as markedBlock hands it over: the non-blank lines, each with its line number. */
 function fakeBlock(text: string): MarkedLine[] {
   return text
     .split("\n")
@@ -23,7 +22,6 @@ function fakeBlock(text: string): MarkedLine[] {
     .filter((entry) => entry.text.trim() !== "");
 }
 
-/** A table row's cells between its outer pipes, as the layout reads them. */
 function fakeCells(line: string): string[] | undefined {
   const trimmed = line.trim();
   if (!trimmed.startsWith("|") || !trimmed.endsWith("|")) {

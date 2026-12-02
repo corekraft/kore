@@ -1,6 +1,3 @@
-// The one ranked product a capability serves (#2613): a capability serving exactly one ranked product gets that product's rank; one serving none or several has no single rank and inherits per product. productRank is mocked and stubbed per test, so this spec tests only the rule (ADR 0098).
-// Docs: infra/plans/18-product-lanes.md (Step 6), ADR 0190
-
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { singleProductRank } from "./single-product-rank.js";
 import { productRank, type Rank, type Ranking } from "./ranking.js";
@@ -22,7 +19,6 @@ const RANKING: Ranking = {
 };
 
 beforeEach(() => {
-  // Each test's ranking answers for its own products, as the real lookup would.
   vi.mocked(productRank).mockImplementation((ranking, product) =>
     ranking.products.get(product),
   );

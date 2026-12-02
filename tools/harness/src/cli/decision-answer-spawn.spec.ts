@@ -16,12 +16,6 @@ import {
   setUpDecisions,
 } from "./decision-answer-support.js";
 
-// The command is the unit (#2259, slice 3): the per-decision answer (decideOne), the spawn step (spawnedOf) and the
-// line each report is printed by are mocked. What is asserted: one free-text reply hands its spawn to the spawn
-// step exactly once, a rerun hands it nothing, a dry run is passed on as a dry run, and with decision-free-text-readback
-// off each reply is read with the reading rules off, as on main, whatever decision-two-way-check says. The spawn's own calls are
-// decision-answer-spawned.spec.ts's and decision-answer-researcher.spec.ts's.
-
 vi.mock("../decision/index.js");
 vi.mock("../ledger/index.js");
 vi.mock("../plan/index.js", async (importOriginal) => ({

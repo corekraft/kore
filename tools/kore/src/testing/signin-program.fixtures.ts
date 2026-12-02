@@ -9,10 +9,6 @@ export const options = {
   password,
 };
 
-// The browser flow is run in a fresh VM context against a fake chromium API, so
-// each accepted refusal, and each leak that must fail, is judged with no browser,
-// no process and no real timer. A fake timer resolves at once.
-
 export interface DocumentAnswer {
   url: string;
   status: number;

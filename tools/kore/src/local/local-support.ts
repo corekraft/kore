@@ -1,5 +1,3 @@
-// Fakes and fixtures shared by the local domain's unit specs. A support file is
-// not a unit, so it needs no spec of its own (ADR 0098).
 import { vi } from "vitest";
 import type { Environment, Repository } from "../config/index.js";
 import {
@@ -17,7 +15,6 @@ type ImageLock = Awaited<ReturnType<typeof loadImageLock>>;
 
 export const digest = `sha256:${"a".repeat(64)}`;
 
-/** The failure a docker command reports when no daemon is running. */
 export function noDaemon(): CommandError {
   return new CommandError("docker", ["image", "ls"], {
     stdout: "",
@@ -26,7 +23,6 @@ export function noDaemon(): CommandError {
   });
 }
 
-/** The text the local lock is written with after one application is built and signed. */
 export function signedLocalLock(): string {
   return JSON.stringify(
     {
@@ -45,7 +41,6 @@ export function signedLocalLock(): string {
   );
 }
 
-/** A typed runner. The local units hand it on and never run a process of their own. */
 export function fakeRunner() {
   const run = vi.fn<Runner["run"]>(async () => ({
     stdout: "",
@@ -55,11 +50,6 @@ export function fakeRunner() {
   return { runner: { run } as Runner, run };
 }
 
-/**
- * A typed repository for the local k3d environment, with empty overlay parts
- * the local lifecycle never reads. Overrides replace the environment's fields,
- * so `fakeRepository({ provider: "managed" })` is the managed case.
- */
 export function fakeRepository(
   environment: Partial<Environment> = {},
   root = "/repo",
@@ -94,17 +84,14 @@ export function fakeRepository(
   };
 }
 
-/** Where the local image lock of the environment `local` lives under `root`. */
 export function localLockPath(root = "/repo"): string {
   return `${root}/.kore/state/environments/local/local-images.lock.json`;
 }
 
-/** Where the local signing public key of the environment `local` lives under `root`. */
 export function localPublicKeyPath(root = "/repo"): string {
   return `${root}/.kore/state/environments/local/local-signing.pub`;
 }
 
-/** The committed image lock, with one entry per application name given. */
 export function imageLock(...applications: string[]): ImageLock {
   return {
     version: 1,
@@ -122,7 +109,6 @@ export function imageLock(...applications: string[]): ImageLock {
   };
 }
 
-/** What building one application's image hands back: its signed reference and the public key. */
 export function builtImage(application: string): BuiltLocalImage {
   const image: LockedImage = {
     reference: `${lockRegistryHost}/${application}@${digest}`,

@@ -1,9 +1,23 @@
 apiVersion: constraints.gatekeeper.sh/v1beta1
 kind: KoreContainerSecurity
-metadata: {name: kore-container-security}
+metadata: { name: kore-container-security }
 spec:
   enforcementAction: dryrun
-  match: {kinds: [{apiGroups: [apps], kinds: [Deployment, StatefulSet, DaemonSet]}]}
-  # Third-party controller namespaces (upstream charts set no CPU request or readiness probe). Kore-owned and application namespaces stay covered. ADR 0066.
+  match:
+    {
+      kinds:
+        [{ apiGroups: [apps], kinds: [Deployment, StatefulSet, DaemonSet] }]
+    }
   parameters:
-    exemptNamespaces: [kube-system, cert-manager, gatekeeper-system, istio-system, crossplane-system, external-secrets, cnpg-system, opentelemetry-operator-system, observability]
+    exemptNamespaces:
+      [
+        kube-system,
+        cert-manager,
+        gatekeeper-system,
+        istio-system,
+        crossplane-system,
+        external-secrets,
+        cnpg-system,
+        opentelemetry-operator-system,
+        observability
+      ]

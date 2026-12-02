@@ -1,6 +1,3 @@
-// readGlossaries: each domain's GLOSSARY.md is read in path order, with its domain and its terms; other files are not read, and an unreadable glossary is skipped. The term reader is mocked, so each case states the terms it assumes (ADR 0098).
-// ADR: 0193
-
 import { beforeEach, expect, test, vi } from "vitest";
 import { readGlossaries } from "./domain-glossaries.js";
 import type { TreeDeps } from "./findings.js";
@@ -18,7 +15,6 @@ beforeEach(() => {
   vi.mocked(termsOf).mockReturnValue([{ term: "Candidate", line: 3 }]);
 });
 
-/** A fake tree: each path maps to its text, and a path mapped to null cannot be read. */
 const treeOf = (docs: Record<string, string | null>): TreeDeps => ({
   files: () => Object.keys(docs),
   read: (path) => docs[path] ?? null,

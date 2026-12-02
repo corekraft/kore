@@ -5,7 +5,6 @@ import { lastReadings, planTerminals } from "./terminal-watch.js";
 
 const AT = "2026-11-22T10:00:00.000Z";
 
-/** A session terminal as hc reports it, with the kore-session label the watch records. */
 function terminal(overrides: Partial<Terminal> = {}): Terminal {
   return {
     id: "t2",
@@ -16,7 +15,6 @@ function terminal(overrides: Partial<Terminal> = {}): Terminal {
   };
 }
 
-/** The events a plan appends, with the ledger's last reading of each terminal before it. */
 function planned(terminals: Terminal[], events: EventInput[] = []) {
   return planTerminals(terminals, lastReadings(events), AT);
 }

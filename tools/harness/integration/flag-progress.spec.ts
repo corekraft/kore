@@ -1,4 +1,3 @@
-// ADR: 0148
 import { describe, expect, it } from "vitest";
 import { run } from "../src/cli/index.js";
 import { harness, INDEX, MANIFEST, provenIdea } from "../src/testing/index.js";
@@ -6,7 +5,6 @@ import { harness, INDEX, MANIFEST, provenIdea } from "../src/testing/index.js";
 const VPS = "infra/environments/vps/environment.yaml";
 const REASON = "v1 keeps the 5432 passthrough off the vps Gateways (ADR 0160).";
 
-/** The vps manifest: an environment flag, a feature flag, a feature that waits on it, and one not applicable to vps. */
 const VPS_MANIFEST = JSON.stringify(
   {
     flags: [
@@ -35,7 +33,6 @@ const VPS_MANIFEST = JSON.stringify(
   2,
 );
 
-/** The vps overlay, production, with the environment flag on and the feature flags off. */
 const VPS_OVERLAY = JSON.stringify(
   {
     name: "vps",
@@ -50,7 +47,6 @@ const VPS_OVERLAY = JSON.stringify(
   2,
 );
 
-/** A repository with the vps overlay and manifest, a live run for the environment flag, and an owner waiver for a feature. */
 function vpsRepository() {
   return harness({
     "docs/index.md": INDEX,

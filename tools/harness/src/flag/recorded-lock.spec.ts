@@ -1,4 +1,3 @@
-// ADR: 0138
 import { describe, expect, it } from "vitest";
 import { parseCharts, readProofLock, renderCharts } from "./recorded-lock.js";
 

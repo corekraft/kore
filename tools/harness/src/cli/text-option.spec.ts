@@ -10,7 +10,6 @@ const REASON: TextOption = {
 
 const SOURCE = { cwd: "/work" };
 
-/** A file system whose readFile resolves to the given text, or rejects with the given error. */
 function filesystem(result: string | NodeJS.ErrnoException) {
   const readFile = vi.fn<(path: string) => Promise<string>>();
   if (typeof result === "string") {

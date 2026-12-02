@@ -12,32 +12,15 @@ import { summarizeFootprint } from "./footprint-summary.js";
 import type { FootprintSample, FootprintSummary } from "./footprint-summary.js";
 import { judgeFootprint, type FootprintVerdict } from "./footprint-verdict.js";
 
-// Docs: infra/plans/2-implementation.md#step-7-bootstrap-registry-image-trust-controllers-and-crd-ownership
-//
-// The platform footprint measurement (#614): CPU and memory of the k3d server
-// container, the Docker VM's total memory, and the host's swap and load, sampled
-// on a clock once the settled platform has idled. It is read-only: `docker
-// stats`, `docker info`, `kubectl get pods` and the host's swap, from
-// `sysctl vm.swapusage` on macOS or `/proc/meminfo` on Linux. The method is
-// the same for Now, Next and Then, so everything that could vary is a stated
-// option. A
-// run also carries its breach verdict (#1107), so an overloaded run reads as
-// inconclusive rather than as a pass.
-
 export interface FootprintOptions {
-  /** The k3d server container, for example `k3d-kore-local-server-0`. */
   serverContainer: string;
-  /** The kubectl context the OOMKilled read names, for example `k3d-kore-local`. */
   kubeContext: string;
-  /** Idle wait before the first sample. */
   settleSeconds: number;
   sampleCount: number;
   sampleIntervalSeconds: number;
-  /** Measuring is refused at or above this host 1-minute load average. */
   maxLoadAverage: number;
 }
 
-/** The fixed method: every horizon's run uses exactly these values. */
 export const footprintMeasurementDefaults = {
   settleSeconds: 120,
   sampleCount: 12,
@@ -48,35 +31,25 @@ export const footprintMeasurementDefaults = {
 export interface FootprintDeps {
   sleep: (seconds: number) => Promise<void>;
   loadAverage: () => number;
-  /** Milliseconds on a monotonic clock. */
   now: () => number;
-  /** Milliseconds since the epoch, to compare with pod termination times. */
   epochMilliseconds: () => number;
-  /** The host's platform: linux reads swap from /proc/meminfo, darwin from sysctl; any other is refused. */
   platform: NodeJS.Platform;
-  /** Reads a text file of the host, such as /proc/meminfo on Linux. */
   readFile: (path: string) => Promise<string>;
 }
 
 export interface FootprintRun extends FootprintSummary {
   method: FootprintOptions;
-  /** The host's platform, which chose how its swap was read. */
   platform: NodeJS.Platform;
   vmMemoryMiB: number;
-  /** The host's swap total (MiB): the largest read across the samples. */
   swapTotalMiB: number;
   elapsedSeconds: number;
   loadAverage: { start: number; max: number };
-  /** The loads at or above the ceiling during the run; empty for an untainted run. */
   overCeiling: number[];
   samples: FootprintSample[];
-  /** The Docker VM's memory in use at each sample (MiB), the figure the breach rule judges. */
   vmMemoryInUseMiB: number[];
-  /** The breach verdict under the owner's rule (#1107). */
   verdict: FootprintVerdict;
 }
 
-/** The host's meminfo, read on Linux, where the host runs Docker itself. */
 const hostMeminfo = "/proc/meminfo";
 
 export class FootprintMeasurement {
@@ -86,7 +59,6 @@ export class FootprintMeasurement {
     private readonly deps: FootprintDeps,
   ) {}
 
-  /** Settles, then samples the server container and the host. */
   async measure(): Promise<FootprintRun> {
     const { maxLoadAverage, sampleCount } = this.options;
     const { platform } = this.deps;
@@ -143,7 +115,6 @@ export class FootprintMeasurement {
     };
   }
 
-  /** The pods, in every namespace, whose last state was OOMKilled since the run began. */
   private oomKilledPods(runStarted: number): Promise<string[]> {
     return this.read(
       "the pods' OOMKilled state",
@@ -196,7 +167,6 @@ export class FootprintMeasurement {
     };
   }
 
-  /** The host's swap: `/proc/meminfo` on Linux, `sysctl vm.swapusage` on macOS. */
   private readSwap(): Promise<{ totalMiB: number; usedMiB: number }> {
     if (this.deps.platform === "linux") {
       return this.readWith(
@@ -217,7 +187,6 @@ export class FootprintMeasurement {
     );
   }
 
-  /** Runs one read-only process; any failure names what was being read and how to fix it. */
   private read<T>(
     subject: string,
     hint: string,
@@ -233,13 +202,11 @@ export class FootprintMeasurement {
     );
   }
 
-  /** The stdout of one read-only process. */
   private async capture(command: string, args: string[]): Promise<string> {
     const { stdout } = await this.runner.run(command, args, { capture: true });
     return stdout;
   }
 
-  /** Runs one read and parses it; any failure names what was being read and how to fix it. */
   private async readWith<T>(
     subject: string,
     hint: string,

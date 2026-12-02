@@ -56,7 +56,6 @@ const input = (overrides: Partial<FrontierInput> = {}): FrontierInput => ({
   ...overrides,
 });
 
-/** The numbers of the queued items, in queue order: a PR for a send-back, else its issue. */
 const queuedIssues = (queue: readonly FrontierItem[]) =>
   queue.map((item) => (item.kind === "send-back" ? item.pr : item.issue));
 

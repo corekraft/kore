@@ -1,10 +1,3 @@
-// Reads one environment's suborg records and checks them (ADR 0165): each file is one
-// Organization, one level below the tenant root `platform`, named by its file. The
-// rules are the Organization XRD's (platform-claims.ts, which the chart's drift test
-// pins), plus the reserved names and the depth that need the other suborgs of the
-// environment. Read-only: it reads the working tree and contacts no cluster.
-// ADR: 0165
-
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { SuborgRecord } from "./hostname-claims.js";
@@ -21,10 +14,8 @@ import {
 import type { Environment } from "./types.js";
 
 const platformOrganization = "platform";
-/** The XRD's non-root parent message, which a depth-two parent replaces with its own. */
 const nonRootParent = `spec.parent: must be "${platformOrganization}", the tenant root`;
 
-/** The environment's suborg records, one Organization per file (ADR 0165). */
 export const organizationsDirectory = (environment: string): string =>
   `infra/environments/${environment}/organizations`;
 
@@ -32,19 +23,14 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
 export interface OrganizationRecordInput {
-  /** The record's repository path, which its messages begin with. */
   file: string;
-  /** The file name without .json: the name the record must carry. */
   stem: string;
   manifest: unknown;
-  /** The file names of the environment's suborg records: a parent that is one is depth two. */
   suborgs: ReadonlySet<string>;
   reserved: ReadonlySet<string>;
-  /** Whether suborg-secret-store is on, so the name must also fit its source namespace (issue 1555). */
   secretStore?: boolean | undefined;
 }
 
-/** The record's kind and name, with the rules every record shares. */
 function identityErrors(
   file: string,
   stem: string,
@@ -73,11 +59,6 @@ function identityErrors(
   return [];
 }
 
-/**
- * The errors of one suborg record. A parent that names another suborg of the
- * environment is refused as depth two, in place of the non-root parent message the
- * XRD rules give it: v1 allows one level below the root (ADR 0165).
- */
 export function organizationRecordErrors(
   input: OrganizationRecordInput,
 ): string[] {
@@ -118,29 +99,22 @@ export function organizationRecordErrors(
 }
 
 export interface OrganizationRecordCheck {
-  /** The repository root. */
   root: string;
   environment: Environment;
-  /** The catalog's component namespaces, which the reserved names are built from. */
   catalogNamespaces: readonly string[];
-  /** The environment variables the run-time domain may come from; process.env unless a test passes one. */
   env?: NodeJS.ProcessEnv | undefined;
 }
 
-/** A suborg, with the default zone kore validate states for it. */
 export interface OrganizationSummary {
   name: string;
   zone: string;
 }
 
 export interface OrganizationRecordReport {
-  /** Problems that fail kore validate, each naming its file. */
   errors: string[];
-  /** The environment's suborgs, each with its default zone. */
   organizations: OrganizationSummary[];
 }
 
-/** The `<suborg>.json` files of the directory, or a refusal of any other file. */
 async function recordFiles(
   absolute: string,
   relative: string,
@@ -171,7 +145,6 @@ async function recordFiles(
   return files;
 }
 
-/** Each record parsed as strict JSON, or undefined with the failure recorded. */
 async function parseRecord(
   root: string,
   file: string,
@@ -188,10 +161,6 @@ async function parseRecord(
   }
 }
 
-/**
- * Checks the suborg records of one environment. An environment with no organizations
- * directory has none to check and reads no domain.
- */
 export async function checkOrganizationRecords(
   check: OrganizationRecordCheck,
 ): Promise<OrganizationRecordReport> {
@@ -248,11 +217,6 @@ export async function checkOrganizationRecords(
   return { errors: [...new Set(errors)], organizations };
 }
 
-/**
- * The names of an environment's suborgs: the records that pass the checks, in name
- * order (ADR 0161). A suborg with no Organization record, or with a record that fails
- * the checks, has no name, so it gets no certificate. Read-only, as the check is.
- */
 export async function suborgNames(
   check: OrganizationRecordCheck,
 ): Promise<string[]> {
@@ -260,11 +224,6 @@ export async function suborgNames(
   return report.organizations.map((organization) => organization.name);
 }
 
-/**
- * The suborg records of an environment by name, each a repository path: the names
- * the hostname claim rules read (ADR 0159). A directory that cannot be listed holds
- * no suborgs; the record check reports the directory's own problems.
- */
 export async function suborgRecords(
   root: string,
   environment: Environment,

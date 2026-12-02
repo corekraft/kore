@@ -13,7 +13,6 @@ import {
 
 const URL = "https://github.com/corekraft/kore/actions/runs/1";
 
-/** A check run as gh reports it in statusCheckRollup. */
 const run = (name: string, status: string, conclusion = "") => ({
   __typename: "CheckRun",
   name,
@@ -22,7 +21,6 @@ const run = (name: string, status: string, conclusion = "") => ({
   detailsUrl: URL,
 });
 
-/** A commit status as gh reports it in statusCheckRollup, which has a state rather than a status. */
 const status = (context: string, state: string) => ({
   __typename: "StatusContext",
   context,
@@ -30,7 +28,6 @@ const status = (context: string, state: string) => ({
   targetUrl: URL,
 });
 
-/** A clock whose sleep advances its own time, so a wait is measured without a real timer. */
 function fakeClock(): Clock & { elapsed(): number } {
   let at = 0;
   return {
@@ -249,7 +246,6 @@ describe("waitForChecks polls within the bound and never sleeps past it", () => 
       pollMs: 15_000,
     });
     expect(result.state).toBe("pending");
-    // Reads at 0, 15, 30, 45 and 60 seconds; the read at the bound is the last.
     expect(read).toHaveBeenCalledTimes(5);
     expect(clock.elapsed()).toBe(60_000);
   });

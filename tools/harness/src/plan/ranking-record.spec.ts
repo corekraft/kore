@@ -1,6 +1,3 @@
-// The owner's reply to the ranking item, read into the ranking file: which comment is the reply, what an approve or a value line sets, and the text the file is written as. The decision reply classifier and the tagged-comment check are mocked with explicit fakes, and the schema check is mocked too (ADR 0098); only the ranking record's own steps run here.
-// Docs: infra/plans/18-product-lanes.md
-
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { classifyDecisionReply, isTaggedComment } from "../ledger/index.js";
 import { parseRanking, type Ranking } from "./ranking.js";
@@ -29,11 +26,9 @@ vi.mock("./ranking.js", async (importOriginal) => ({
 
 const OWNER = "junners";
 
-/** The fake of the tagged-comment check: a sender line or an hc tag. */
 const tagged = (body: string) =>
   body.startsWith("sender: ") || body.startsWith('<hc from="');
 
-/** The fake of the reply classifier, shaped as the decision reply's kinds. */
 function classify(body: string) {
   if (tagged(body) || body.trim() === "") {
     return undefined;
@@ -54,7 +49,6 @@ function classify(body: string) {
   return { kind: "free-text" as const };
 }
 
-/** The message of the error that `act` throws; a value that is not an Error is rethrown, and a call that does not throw fails. */
 function messageOf(act: () => unknown): string {
   try {
     act();

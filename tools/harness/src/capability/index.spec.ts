@@ -1,6 +1,3 @@
-// The capability domain's public surface: the status run, the evidence source, the repository tree and the decided-by ADR resolver, and nothing else (ADR 0098). The four modules are mocked, so the barrel is the only thing under test.
-// ADR: 0193
-
 import { describe, expect, it, vi } from "vitest";
 import { capabilityStatus } from "./command.js";
 import { decidedByStatuses } from "./adr-statuses.js";

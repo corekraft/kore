@@ -15,7 +15,6 @@ vi.mock("./markers.js", async (importOriginal) => ({
   parseVerdict: vi.fn(),
 }));
 
-/** A verdict body as parseVerdict reads it back: its writer and verdict, or undefined for an unreadable body. */
 interface Parsed {
   readonly writer: Writer;
   readonly verdict: Verdict;
@@ -32,7 +31,6 @@ const ALL_PASS: DoorTests = {
   destroysNothing: true,
 };
 
-/** A brief that passes every check: a product-scope question with all four tests ticked. */
 function brief(overrides: Partial<DecisionBrief> = {}): BriefResult {
   return {
     brief: {
@@ -50,7 +48,6 @@ function brief(overrides: Partial<DecisionBrief> = {}): BriefResult {
   };
 }
 
-/** A challenger's verdict as parseVerdict returns it: two-way with every test passing unless one-way is asked. */
 function verdict(fields: {
   readonly door?: "two-way" | "one-way";
   readonly outsideProduct: boolean;
@@ -90,10 +87,6 @@ interface CheckOptions {
   readonly author?: string;
 }
 
-/**
- * Runs the check over the given options. Each verdict on record is a body that parseVerdict reads
- * back as its parsed value, or as nothing; the default record is a passing two-way pair.
- */
 function check(options: CheckOptions = {}) {
   const record = options.record ?? [
     IN_PRODUCT_TWO_WAY,
@@ -140,7 +133,6 @@ describe("a question that declares no reserved category", () => {
   });
 });
 
-/** The two categories a two-way door may be reserved as (ADR 0191); a matcher naming either one does not make a question one-way by that alone. */
 const TWO_WAY_CATEGORIES: readonly string[] = ["product-scope", "architecture"];
 
 describe("a brief the matcher reserves", () => {

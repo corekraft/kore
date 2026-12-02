@@ -1,14 +1,6 @@
 import { isAgeRecipient, type Repository } from "../config/index.js";
 import type { MissingPrerequisite } from "./preflight-message.js";
 
-// ADR: 0147
-
-/**
- * The vps sops recipient and its creation rule, read from `.sops.yaml` by
- * `loadRepository`. Missing when no creation rule covers the environment's
- * secrets, or when a recipient it names is not an age public key (a placeholder
- * the owner has not replaced). Reads no file and runs no command.
- */
 export function sopsProblems(repository: Repository): MissingPrerequisite[] {
   const name = repository.environment.name;
   const path = `infra/environments/${name}/secrets`;

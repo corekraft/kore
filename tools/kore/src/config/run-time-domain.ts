@@ -1,17 +1,7 @@
-// ADR: 0164
 import type { Environment } from "./types.js";
 
-/**
- * The environment variable that replaces a managed environment's placeholder
- * platform domain at run time (ADR 0164). The repository never holds the real name.
- */
 export const platformDomainVariable = "KORE_PLATFORM_DOMAIN";
 
-/**
- * The one read of the run-time domain. A managed environment's overlay holds the
- * placeholder, so the variable, when set, is the domain in force; a local
- * environment's domain is its overlay's (ADR 0164).
- */
 export function runTimeDomain(
   environment: Environment,
   env: NodeJS.ProcessEnv,
@@ -20,7 +10,6 @@ export function runTimeDomain(
   return environment.provider === "managed" && value ? value : undefined;
 }
 
-/** Whether the domain in force comes from the run-time variable or from the overlay. */
 export function platformDomainOrigin(
   environment: Environment,
   env: NodeJS.ProcessEnv = process.env,

@@ -5,22 +5,9 @@ import {
   cloudflareTokenSecretName,
 } from "../security/index.js";
 
-// ADR: 0161
-
-/** The catalog component whose chart renders the acme-dns01 issuers (infra/catalog/components.yaml). */
 const issuerComponent = "kore-local-tls";
 const NOT_FOUND = /NotFound|not found/i;
 
-/**
- * Read-only preflight before the platform certificate chart is installed: while
- * acme-dns01 is on, the acme-dns01 consumer's cloudflare-token Secret must be
- * applied, because the issuers read it when they solve a challenge. Absent, the
- * install is refused naming the Secret, its sops document and the fix, rather
- * than issuers that never become usable. The probe asks for the object's name
- * only, so the token value never leaves the cluster. Any other error, an
- * unreachable cluster included, is rethrown as it is. Reads nothing while the
- * flag is off or for another component.
- */
 export async function assertAcmeTokenSecret(
   repository: Repository,
   runner: Runner,

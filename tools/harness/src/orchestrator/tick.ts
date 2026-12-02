@@ -28,7 +28,6 @@ import {
   writerFor,
 } from "./tick-ticket.js";
 
-/** A third send-back starts a judgment flow (ADR 0121), which decides once; the tick reports needs-judgment after that. */
 const JUDGMENT_AFTER = 3;
 const HEAD_LENGTH = 7;
 
@@ -37,7 +36,6 @@ type Done = (
   extra?: Partial<Pick<IdeaStep, "pr" | "pane" | "bound">>,
 ) => IdeaStep;
 
-/** What the tick reads and does: the stage ports of the one-idea run, plus three non-blocking reads. */
 export type TickPorts = Pick<
   Harness,
   | "queue"
@@ -51,63 +49,40 @@ export type TickPorts = Pick<
   | "escalate"
   | "recordOutcome"
 > & {
-  /** Every pane the idea has had, running or finished; read-only. */
   panes(idea: string): Promise<IdeaPane[]>;
-  /** The pull request's head commit; read-only. */
   head(pr: number): Promise<string>;
-  /** Whether a principles-review verdict is already posted for the head; read-only. */
   reviewPosted(pr: number, head: string): Promise<boolean>;
-  /** The report a finished hc session wrote, read-only; undefined when it wrote none. */
   reportOf: JudgmentPorts["reportOf"];
-  /** Labels the issue `needs-info` with the reason, for a judgment flow that stops (ADR 0121). */
   needsInfo(issue: number, reason: string): Promise<void>;
-  /** The idea's persisted work plan, read-only; undefined when the idea has none (ADR 0121). */
   workPlan(idea: string): Promise<StoredPlan | undefined>;
-  /** Persists a checked work plan for the idea through `orchestrate plan`, once (ADR 0121). */
   persistPlan: JudgmentPorts["persistPlan"];
-  /** Whether the `tick-ticket-queue` flag is on in the local overlay, so plain tickets are worked; read-only. */
   ticketsOn(): Promise<boolean>;
-  /** The issue's title, for a ticket's brief; read-only. */
   issueTitle(issue: number): Promise<string>;
 };
 
-/** The pull request an idea's pass works on, and the head commit it is at. */
 interface Change {
   pr: number;
   head: string;
 }
 
-/**
- * One idempotent pass over the queue. Each queued idea advances by at most one
- * step, decided from what is already recorded (its panes, its pull request and
- * the head's verdicts), so a rerun finds the last step done and takes the next.
- * A pane is named for its idea and the head it works at, so a rerun never starts
- * one twice. The tick merges and edits nothing, and calls no model.
- */
 export class Tick {
   private live: LiveProofPass | undefined;
 
   constructor(
     private readonly ports: TickPorts,
-    /** The measured outcome to record for an idea once its change has merged. */
     private readonly outcomes: ReadonlyMap<string, Measured> = new Map(),
-    /** The host bounds this pass reads, and where its bound hits are recorded. */
     private readonly gate: PassGate = OPEN_GATE,
-    /** The judgment flow a third send-back starts and a finished judgment pane feeds (ADR 0121). */
     private readonly judgment: TickJudgment = new TickJudgment(ports),
-    /** Told each step of a pass, so an idea that needs a person can reach the attended pane. */
     private readonly notifier: StepNotifier = {
       notify: async () => undefined,
     },
   ) {}
 
-  /** Behind tick-live-proofs: adds the live-proof pass, which runs after the ideas in a pass over the whole queue. */
   withLiveProofs(live: LiveProofPass): this {
     this.live = live;
     return this;
   }
 
-  /** Advances every queued idea, or only `only` when given. */
   async pass(only?: string): Promise<IdeaStep[]> {
     const queue = await this.ports.queue();
     const ideas = await workedItems(queue, this.ports, only);
@@ -141,7 +116,6 @@ export class Tick {
     if (panes.some((p) => p.state === "running")) {
       return done("waiting");
     }
-    // A ticket has no idea record, so no judgment flow or work plan.
     const planned = isTicketKey(idea)
       ? undefined
       : await this.planned(item, panes, done, starts);
@@ -168,10 +142,6 @@ export class Tick {
       : this.review(item, { pr, head }, panes, done, starts);
   }
 
-  /**
-   * The step a judgment flow or a persisted work plan takes before a finished pane is closed: a
-   * judgment or reader pane is read before any close, since closing ends its text (ADR 0121).
-   */
   private async planned(
     item: QueuedIdea,
     panes: readonly IdeaPane[],
@@ -189,10 +159,6 @@ export class Tick {
     return this.pieceStep(item, panes, done, starts);
   }
 
-  /**
-   * The idea's next piece of persisted work, as its one step. Undefined when the flow goes on past
-   * the plan: a finished piece is closed first, and a complete plan hands the idea on (ADR 0121).
-   */
   private async pieceStep(
     { idea, issue }: QueuedIdea,
     panes: readonly IdeaPane[],
@@ -221,7 +187,6 @@ export class Tick {
     done: Done,
     starts: Starts,
   ): Promise<IdeaStep> {
-    // A writer that already ran and left no pull request is for a person, not a second writer.
     if (panes.some((p) => p.name === `idea-${idea}-writer`)) {
       return done("blocked");
     }
@@ -241,7 +206,6 @@ export class Tick {
     pr: number,
     done: (step: StepName, extra: { pr: number }) => IdeaStep,
   ): Promise<IdeaStep> {
-    // A ticket records no outcome: its pull request's Refs or Closes decides whether GitHub closes the issue.
     if (isTicketKey(idea)) {
       return done("merged", { pr });
     }
@@ -266,7 +230,6 @@ export class Tick {
     }
     const tier = await this.ports.sendBacks(pr);
     if (tier.count >= JUDGMENT_AFTER) {
-      // A ticket has no judgment flow, and the flow decides once per idea; a person decides after, so nothing is started.
       if (isTicketKey(idea) || this.judgment.begun(idea, panes)) {
         return done("needs-judgment", { pr });
       }

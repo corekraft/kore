@@ -2,9 +2,6 @@ import { describe, expect, it, vi } from "vitest";
 import { contextWith } from "./command-support.js";
 import { FAILED, USAGE, fail } from "./decision-post-fail.js";
 
-// fail is the unit: it touches only the context's stderr and its json flag, so both are supplied as plain
-// functions and no module is mocked (ADR 0098). The exit codes are constants and so real.
-
 function failContext(json: boolean) {
   const stderr = vi.fn<(text: string) => void>();
   const context = contextWith({ stderr }, {}, json);

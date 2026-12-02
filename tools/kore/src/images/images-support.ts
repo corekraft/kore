@@ -1,12 +1,9 @@
-// Fakes shared by the images domain's unit specs. A support file is not a
-// unit, so it needs no spec of its own (ADR 0098).
 import { createHash, randomBytes, type Hash } from "node:crypto";
 import { connect, type TLSSocket } from "node:tls";
 import { vi, type MockedFunction } from "vitest";
 import type { Repository } from "../config/index.js";
 import type { Runner, RunResult } from "../runtime/index.js";
 
-/** A typed runner: `stdout` chooses the reply from the arguments; every call is recorded on `run`. */
 export function fakeRunner(
   stdout: (args: readonly string[]) => string = () => "",
 ): { runner: Runner; run: MockedFunction<Runner["run"]> } {
@@ -20,10 +17,6 @@ export function fakeRunner(
   return { runner: { run }, run };
 }
 
-/**
- * A repository with the fields the images units read. The one cast stands in
- * for the rest of the overlay, which these units never read.
- */
 export function fakeRepository(
   environment: Record<string, unknown> = {},
   root = "/repo",
@@ -39,7 +32,6 @@ export function fakeRepository(
   });
 }
 
-/** What the far end of a TLS socket does: answers with `data`, fails with `error`, closes, or stays silent. */
 export type SocketReply =
   { data: string } | { error: Error } | { close: true } | { silent: true };
 
@@ -49,10 +41,6 @@ export interface FakeSocket {
   destroy: ReturnType<typeof vi.fn>;
 }
 
-/**
- * A TLS socket that plays `reply` as soon as its listener is registered, so a
- * probe resolves on the microtask queue, the way a real handshake does.
- */
 export function fakeSocket(reply: SocketReply): FakeSocket {
   const socket: FakeSocket = {
     once: vi.fn((event: string, listener: (...args: unknown[]) => void) => {
@@ -73,14 +61,12 @@ export function fakeSocket(reply: SocketReply): FakeSocket {
   return socket;
 }
 
-/** `connect` returns these sockets, one per probe, in order. */
 export function connectTo(...sockets: FakeSocket[]): void {
   for (const socket of sockets) {
     vi.mocked(connect).mockReturnValueOnce(asFake<TLSSocket>(socket));
   }
 }
 
-/** A SHA-1 whose digest is `sha:` plus the hashed text, so htpasswd lines are exact. */
 export function fakeSha1(): void {
   vi.mocked(createHash).mockImplementation(() => {
     let text = "";
@@ -95,14 +81,12 @@ export function fakeSha1(): void {
   });
 }
 
-/** Each random password is a fixed label, so the generated Secret data is exact. */
 export function fixedPasswords(push: string, read: string): void {
   vi.mocked(randomBytes)
     .mockImplementationOnce(() => asFake<Buffer>({ toString: () => push }))
     .mockImplementationOnce(() => asFake<Buffer>({ toString: () => read }));
 }
 
-/** A manifest a registry unit applies, as its stdin carries it. */
 export interface Manifest {
   kind: string;
   metadata: { name: string; namespace?: string };
@@ -112,7 +96,6 @@ export interface Manifest {
 const decode = (value: string | undefined): string =>
   Buffer.from(value ?? "", "base64").toString("utf8");
 
-/** The manifests of the one apply call, parsed from its stdin. */
 export function appliedItems(
   calls: readonly (readonly unknown[])[],
 ): Manifest[] {
@@ -126,7 +109,6 @@ export function appliedItems(
   return list.items;
 }
 
-/** A Secret's data, decoded from base64, by key. */
 export function secretData(
   items: Manifest[],
   name: string,
@@ -140,10 +122,6 @@ export function secretData(
   );
 }
 
-/**
- * The one cast a fake needs. A fake implements the members a unit calls, not
- * the whole Node type it stands in for, so it is handed over as that type here.
- */
 export function asFake<T>(fake: unknown): T {
   return fake as T;
 }

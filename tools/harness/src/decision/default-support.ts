@@ -1,6 +1,3 @@
-// Fixtures for the decision default's specs (plan 18, #2264): a runner and a ledger that log each side effect in
-// order, the decision and run inputs, and each collaborator's default answer. Test support only; the specs mock
-// the collaborators this file configures.
 import { vi } from "vitest";
 import { unblockInputOf, unblockOf } from "../queue/index.js";
 import type { RunResult, Runner } from "../runtime/index.js";
@@ -10,7 +7,6 @@ import { isPostedDefault, renderDefaultComment } from "./default-comment.js";
 import { decideDefault } from "./default-rule.js";
 import type { DefaultLedger, DefaultRun, DueDecision } from "./default.js";
 
-/** The repository and directory the gh calls run against: the shape of AnswerTarget. */
 export const target = { repo: "corekraft/kore", cwd: "/repo" };
 export const env = { KORE_ROLE: "main" };
 export const OK: RunResult = {
@@ -19,10 +15,8 @@ export const OK: RunResult = {
   stderr: "",
 };
 
-/** Every side effect in order, one line each: a gh call, a ledger record, or an edit of labels. */
 export const calls: string[] = [];
 
-/** A runner that logs each gh call, and answers OK unless `fail` names a result for its arguments. */
 export function runnerWith(
   fail?: (args: readonly string[]) => RunResult | undefined,
 ): Runner {
@@ -34,7 +28,6 @@ export function runnerWith(
   };
 }
 
-/** A ledger that holds the event or not, and logs each record it is asked to append. */
 export function ledgerHolding(
   recorded: boolean,
   record: { ok: true } | { ok: false; message: string } = { ok: true },
@@ -74,7 +67,6 @@ export const audit: DefaultRun = {
 };
 export const acting: DefaultRun = { defaultOn: true, twoWayOn: true, env };
 
-/** Puts each collaborator back to its default answer, and clears the side-effect log. */
 export function resetCollaborators(): void {
   calls.length = 0;
   vi.resetAllMocks();

@@ -1,7 +1,3 @@
-// `guardrail replay`: flags in, the two refs' worktrees, the built guards, the transcripts and the
-// runner faked, one JSON report out. It reads transcripts and the inventory, writes nothing, never
-// reads the ledger, and removes both worktrees it opened.
-
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { defaultDirs, readTranscripts } from "../hook/index.js";
 import type { CliDeps, Runner, RunResult } from "../runtime/index.js";
@@ -52,15 +48,11 @@ const refusal = (): RunResult => ({
 });
 
 interface Options {
-  /** Whether the old ref's guard refuses the recorded command. */
   oldRefuses?: boolean;
-  /** Whether the new ref's guard refuses it. */
   newRefuses?: boolean;
-  /** When set, the named ref's worktree fails to build. */
   unbuildable?: string;
 }
 
-/** The command's context with the runner routed by the git, build and hook calls it makes. */
 function setUp({
   oldRefuses = true,
   newRefuses = false,
@@ -126,14 +118,12 @@ function setUp({
   };
 }
 
-/** A build in the worktree at `cwd` fails when that worktree is the one named unbuildable. */
 function buildAnswer(cwd: string | undefined, unbuildable?: string): RunResult {
   return unbuildable !== undefined && cwd?.includes(unbuildable)
     ? { stdout: "", stderr: "esbuild failed\n", code: 1 }
     : ok();
 }
 
-/** The guard's answer to a payload: a refusal for the recorded command when the ref refuses it. */
 function hookAnswer(input: string, refuses: boolean): RunResult {
   const payload = JSON.parse(input) as {
     session_id?: string;
@@ -147,7 +137,6 @@ function hookAnswer(input: string, refuses: boolean): RunResult {
   return refuses && payload.tool_input.command === "ls *.ts" ? refusal() : ok();
 }
 
-/** git's answers: rev-parse for the refs and the main checkout, worktree add and remove. */
 function gitAnswer(
   args: readonly string[],
   removed: string[],

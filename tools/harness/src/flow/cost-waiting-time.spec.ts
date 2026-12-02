@@ -5,7 +5,6 @@ import { secondsBySession } from "./cost-waiting-time.js";
 vi.mock("./cost-waiting-support.js", () => ({
   keyOf: (event: LedgerEvent) => event.agent,
 }));
-// The event time is mocked: an event's occurredAt is its time in milliseconds.
 vi.mock("./github-waits.js", () => ({
   time: (event: LedgerEvent) => Number(event.occurredAt),
 }));
@@ -26,10 +25,7 @@ const finish = (minute: number, source: string) =>
   }) as LedgerEvent;
 
 describe("session seconds over 30k state events of one session", () => {
-  // Copying the list on each append is quadratic: 30k appends take about 5 s, so this fails at
-  // its 2000 ms timeout there, and takes milliseconds appending in place.
   it("charges one session's 30k state events to its active time, without copying its events", () => {
-    // A start, then 29,999 stops: the first stop ends the session, and the rest find it closed.
     const events = Array<LedgerEvent>(30_000).fill(state("session.stop", 10));
     events[0] = state("session.start", 0);
     expect(secondsBySession(events, WHOLE).get("w")).toEqual({
@@ -71,7 +67,6 @@ describe("session seconds: active and waiting time from state events", () => {
     const events = [
       state("session.start", 0),
       state("session.stop", 10),
-      // Activity after the close and before the next spawn is not charged.
       state("tool.start", 20),
       state("pane.spawned", 30),
       state("session.stop", 40),

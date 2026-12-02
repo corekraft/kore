@@ -22,8 +22,6 @@ import {
 const platform = await localPlatform();
 const domain = escapeRegExp(platform.domain);
 
-// ADR: 0111
-
 async function render(environment: string): Promise<string> {
   return renderWith(await withFlagOff(environment));
 }
@@ -93,8 +91,6 @@ test("the proxy holds its client and cookie secrets by Secret reference, so no c
   assert.match(deployment, /name: backstage-oidc/);
   assert.match(deployment, /key: client-secret/);
   assert.match(deployment, /key: cookie-secret/);
-  // The only Secret is the service account token the control plane fills in:
-  // it carries no data in git (ADR 0180).
   const secrets = documents(rendered, "Secret");
   assert.equal(secrets.length, 1);
   assert.match(secrets[0] ?? "", /type: kubernetes\.io\/service-account-token/);
@@ -182,7 +178,6 @@ test("the portal host routes only to the sign-in proxy's Service, so a request w
   assert.match(route, /name: backstage\n\s+port: 80/);
   assert.equal(route.includes("7007"), false);
   assert.equal(/name: backstage-db/.test(route), false);
-  // The Service the route names targets the proxy's port, never Backstage's.
   assert.match(document(rendered, "Service"), /targetPort: 4180/);
 });
 
@@ -255,9 +250,6 @@ test("group authorization stays with the platform-operators group, and the route
   assert.deepEqual(subjects, []);
 });
 
-// The pod sets runAsNonRoot, and the kubelet can only verify it when each
-// container names a numeric uid: the Kore-built Backstage image runs as the
-// numeric 65532 (its Dockerfile's USER), and the proxy image's user is 65532.
 test("each Backstage container names the numeric uid of its image's user, so the kubelet can verify non-root", async () => {
   const deployment = document(await render("local"), "Deployment");
   assert.match(deployment, /^ {8}runAsNonRoot: true$/m);

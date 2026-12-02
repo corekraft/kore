@@ -1,5 +1,3 @@
-// Fixtures for lock.spec.ts: the lock's paths, clock, owner records and judge
-// verdicts. Data only, so it needs no spec of its own (ADR 0098).
 import type { LockOwner } from "./lock-owner.js";
 import type { Verdict } from "./lock-recovery.js";
 

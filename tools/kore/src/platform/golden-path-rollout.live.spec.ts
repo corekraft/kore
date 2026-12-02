@@ -26,23 +26,6 @@ import {
 import { HostConditions } from "./ingress-host.js";
 import { loadArgs, type LoadTarget } from "./route-load.js";
 
-// ADR: 0154
-// Docs: infra/plans/13-agentgateway-ingress.md#golden-path-route-set
-// Live: the golden-path example delivered through Argo CD, the shared Gateway's
-// proxy running. The coordinator runs it on kore-vps on an idle host, ONE RUN AT A
-// TIME. Run with KORE_RUN_LIVE=1 (`npm run test:live:golden-path-rollout` in
-// tools/kore). The nightly excludes it (nightly.sh).
-//
-// The promise, measured (owner decision 7 on #1480): while every Deployment of a
-// golden-path service and the shared Gateway's proxy roll, a probe through the
-// shared Gateway sees zero failed requests with no retries, and no Deployment's
-// ready replicas drop below its count before its own rollout. The rules are in
-// golden-path-rollout-support.ts, the cluster steps in golden-path-rollout-cluster.live.ts. Rollouts
-// are `kubectl rollout restart`; Argo CD's selfHeal may revert that annotation as
-// drift, and the record shows every rollout seen. Refused before any restart: a busy
-// host, a service with its own Gateway, a missing Deployment or proxy, or a
-// Deployment that is not settled.
-
 const live = {
   concurrency: false,
   skip:
@@ -60,7 +43,6 @@ async function context() {
   const namespace = `${service}--${name}`;
   const runner = new ProcessRunner();
   const gateway = internalGateway(environment);
-  // Fails before any load when the service publishes no address to reach.
   const reach = await goldenPathReach(runner, {
     kubeContext,
     namespace,
@@ -80,7 +62,6 @@ async function context() {
     concurrency: rolloutDrill.concurrency,
     ...(reach.address === undefined ? {} : { address: reach.address }),
   };
-  // curl retries nothing unless asked; a retry flag would hide the failure this proves absent.
   assert.ok(
     !loadArgs(target, "/").some((arg) => arg.startsWith("--retry")),
     "the probe's curl arguments must not retry a request",
@@ -114,7 +95,6 @@ test(
       );
     }
     const before = await c.host.read();
-    // Refuses here, before any restart, when a target is missing or not settled.
     const targets = await targetsOf(c);
 
     const probe: Probe = { requests: 0 };

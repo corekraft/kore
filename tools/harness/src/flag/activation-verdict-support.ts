@@ -1,5 +1,3 @@
-// ADR: 0174
-// Canned series, windows and rule cases for the activation verdict specs (not a unit).
 import type {
   ActivationBaseline,
   ActivationWindow,
@@ -11,12 +9,10 @@ export const MINUTE = 60_000;
 export const DARK_SPAN = 30 * MINUTE;
 export const FLAG_PROOF_SPAN = 60 * MINUTE;
 
-/** A platform series over the window; null is a failed measurement. */
 export function platform(values: Array<number | null>): Series {
   return { origin: "platform", values };
 }
 
-/** A series an app pushed about itself: never evidence. */
 export function app(values: Array<number | null>): Series {
   return { origin: "app", values };
 }
@@ -33,7 +29,6 @@ export function requests(
   };
 }
 
-/** A baseline window of equal length: 1000 requests, 1 percent errors, p95 of 100 ms, no restarts. */
 export function baseline(
   overrides: Partial<ActivationBaseline> = {},
 ): ActivationBaseline {
@@ -45,7 +40,6 @@ export function baseline(
   };
 }
 
-/** A healthy availability-only dark window: two replicas, no restarts, ready, disk half free. */
 export function window(
   overrides: Partial<ActivationWindow> = {},
 ): ActivationWindow {
@@ -66,7 +60,6 @@ export function window(
   };
 }
 
-/** A healthy request window: 1000 requests, 1 percent errors, p95 of 100 ms, with the usable baseline. */
 export function requestWindow(
   overrides: Partial<ActivationWindow> = {},
 ): ActivationWindow {
@@ -77,7 +70,6 @@ export function requestWindow(
   });
 }
 
-/** Each series the window reads, with a missing one dropped, and the cause that names it. */
 export const MISSING_SERIES: ReadonlyArray<
   readonly [keyof ActivationWindow, string]
 > = [
@@ -91,7 +83,6 @@ export const MISSING_SERIES: ReadonlyArray<
   ["collectorRefused", "collector refused"],
 ];
 
-/** A window that breaks one availability rule, with the cause the verdict names. */
 export const AVAILABILITY_BREACHES: ReadonlyArray<
   readonly [string, Partial<ActivationWindow>, string]
 > = [
@@ -117,7 +108,6 @@ export const AVAILABILITY_BREACHES: ReadonlyArray<
   ],
 ];
 
-/** A collector that dropped or refused telemetry, with the cause it gives. */
 export const COLLECTOR_GAPS: ReadonlyArray<
   readonly [string, Partial<ActivationWindow>, string]
 > = [
@@ -133,7 +123,6 @@ export const COLLECTOR_GAPS: ReadonlyArray<
   ],
 ];
 
-/** Baselines that cannot be used: a restart, or a window of another length. */
 export const UNUSABLE_BASELINES: ReadonlyArray<
   readonly [string, ActivationBaseline]
 > = [

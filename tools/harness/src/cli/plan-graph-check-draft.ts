@@ -1,5 +1,3 @@
-// The draft graph `plan graph-check --from` reads: a JSON document of nodes, each an issue as the
-// graph reader returns it, with its blockedBy list as its edges. Pure: it reads text, not files.
 import type { IssueInput } from "../plan/index.js";
 import { CommandError } from "../runtime/index.js";
 
@@ -18,7 +16,6 @@ const isTextList = (value: unknown): value is string[] =>
 const isNumberList = (value: unknown): value is number[] =>
   Array.isArray(value) && value.every(isWholeNumber);
 
-/** The issues a draft graph names, each with the numbers it is blocked by; a malformed draft is named with its fix. */
 export function draftIssues(text: string): IssueInput[] {
   let document: unknown;
   try {

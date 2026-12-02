@@ -1,6 +1,3 @@
-// The reads the two-way digest gathers for one window (plan 18, #2261, #2262): the defaults from the ledger
-// and GitHub, the merged pull requests, the commits on main, and the falls. The digest command and the decision
-// inbox read them here, so both see the same facts. Read-only: it writes nothing.
 import {
   renderTwoWayDigest,
   twoWayDigestFalls,
@@ -25,7 +22,6 @@ import {
 import type { CommandContext } from "../runtime/index.js";
 import { readFalls } from "./decision-two-way-digest-falls.js";
 
-/** The most merged pull requests one listing reads; a window with more would drop the rest, so it is refused. */
 const PR_LIMIT = 1000;
 const PR_FIELDS =
   "number,title,body,labels,mergedAt,mergeCommit,headRefOid,reviews,comments";
@@ -33,9 +29,7 @@ const PR_FIELDS =
 type Obj = Record<string, unknown>;
 const isObj = (value: unknown): value is Obj =>
   typeof value === "object" && value !== null;
-/** A JSON value as an object, or an empty one. */
 export const obj = (value: unknown): Obj => (isObj(value) ? value : {});
-/** A JSON value as text, or the empty text. */
 export const text = (value: unknown): string =>
   typeof value === "string" ? value : "";
 const entries = (value: unknown): Obj[] =>
@@ -45,7 +39,6 @@ const names = (value: unknown): string[] =>
     .map((label) => text(label["name"]))
     .filter((name) => name !== "");
 
-/** The defaults the ledger holds from the window on, each with its title and labels read from GitHub, marked when overturned. */
 async function readDefaults(
   context: CommandContext,
   ledger: Ledger,
@@ -92,7 +85,6 @@ async function readDefaults(
   return out;
 }
 
-/** One merged pull request as the digest reads it, with its merge commit for the revert check. */
 function pullOf(raw: Obj): { pull: DigestPull; merged: MergedPull } {
   const number = Number(raw["number"]);
   const mergedAt = text(raw["mergedAt"]);
@@ -123,10 +115,6 @@ function pullOf(raw: Obj): { pull: DigestPull; merged: MergedPull } {
   };
 }
 
-/**
- * The pull requests merged from the window on. A listing at the limit is refused, since the rest would be missing;
- * the refusal ends with `hint`, the caller's words on what its user can do about the window.
- */
 async function readPulls(
   context: CommandContext,
   repo: string,
@@ -160,7 +148,6 @@ async function readPulls(
   };
 }
 
-/** The commits on main from the window on. A listing at the bound is refused, since the rest would be missing, with `hint` after it. */
 async function readCommits(
   context: CommandContext,
   repo: string,
@@ -186,10 +173,6 @@ async function readCommits(
   }));
 }
 
-/**
- * The three reads the digest needs, or the message of the first that fails. `hint` is the caller's words on what
- * its user can do about a listing at the limit; the refusal ends with it.
- */
 export async function readWindow(
   context: CommandContext,
   ledger: Ledger,
@@ -220,17 +203,11 @@ export async function readWindow(
   return { defaults, ...pulls, commits };
 }
 
-/** The window's three reads, as readWindow returns them on success. */
 export type WindowRead = Exclude<
   Awaited<ReturnType<typeof readWindow>>,
   string
 >;
 
-/**
- * The digest of one window: the defaults and the unasked merges, each merge carrying the link to its
- * evidence (one read-only status read per merge), the reverts marked, and the falls the ladder reports.
- * A refused read returns its message, and no digest.
- */
 export async function digestOfWindow(
   context: CommandContext,
   {
@@ -266,11 +243,6 @@ export async function digestOfWindow(
   });
 }
 
-/**
- * The digest's sources for one window (the decision inbox's input): the window's reads, the merges a later
- * commit on main reverted, and the falls the ladder reports. A refused read returns its message, and the
- * reads after it are not made. `hint` is the caller's words for a listing at the limit (see readWindow).
- */
 export async function readDigestSource(
   context: CommandContext,
   ledger: Ledger,

@@ -1,8 +1,3 @@
-// The retrospective scan as a unit: the `Last retrospective:` marker and the
-// report `scan` builds, with transcripts, session analysis and locations mocked.
-// Real transcripts: integration/hook/retro-scan*.spec.ts.
-// Docs: infra/plans/5-self-maintenance.md#step-2-deterministic-retrospective-scan
-
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { lastRetrospective, scan, windowStart } from "./retro-scan.js";
 import { add, at, warning, wireSessions } from "./retro-scan-support.js";
@@ -22,8 +17,6 @@ vi.mock("./retro-locations.js", () => ({
 
 const FORM =
   "write a date (YYYY-MM-DD) or a UTC timestamp with date -u +%Y-%m-%dT%H:%M:%SZ";
-
-// ----- the marker -----------------------------------------------------------
 
 describe("lastRetrospective: which marker wins", () => {
   it("picks the later timestamp on one day, and a timestamp over a bare date that day", () => {

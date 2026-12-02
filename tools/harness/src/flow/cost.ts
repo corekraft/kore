@@ -4,30 +4,16 @@ import { inWindow, type Span } from "./scope.js";
 
 export const DEFAULT_TRAILING_IDEAS = 5;
 export const DEFAULT_MAX_INCREASE = 0.25;
-/**
- * The fewest merged changes a window needs before its per-merged figure is read.
- * A placeholder until the owner re-checks it from data (#808, #829).
- */
 export const DEFAULT_MIN_MERGED_CHANGES = 5;
-/**
- * The fewest categorised send-backs a window needs before the share of `other` is read over or
- * within its threshold. Its own setting, since the merged-change minimum counts something else
- * (#1094). A proposal until the owner sets it.
- */
 export const DEFAULT_MIN_CATEGORISED_SEND_BACKS = 20;
 
-/** How much a metric may rise above its trailing average before it counts as worse. */
 export interface Threshold {
-  /** 0.25 means worsened above 125% of the trailing average. */
   maxIncrease: number;
 }
 
 export interface CostOptions {
-  /** How many closed ideas the trailing average covers. */
   trailingIdeas: number;
-  /** The fewest merged changes a window needs before its per-merged figure is read. */
   minMergedChanges: number;
-  /** The fewest categorised send-backs a window needs before the share of `other` is read over or within. */
   minCategorisedSendBacks: number;
   tokensPerIdea: Threshold;
   sessionsPerIdea: Threshold;
@@ -44,10 +30,8 @@ export const DEFAULT_COST: CostOptions = {
 export type CostMetric =
   | {
       status: "ok";
-      /** The most recently closed idea, whose value is `current`. */
       currentIdea: string;
       current: number;
-      /** Mean over the `trailingIdeas` closed ideas before the current one. */
       trailingAverage: number;
       maxIncrease: number;
       worsened: boolean;
@@ -60,10 +44,6 @@ export interface CostMetrics {
   sessionsPerIdea: CostMetric;
 }
 
-/**
- * Tokens are cumulative per session, so each session counts its latest
- * token.usage once; sessions are the session.launch events.
- */
 function costOf(own: LedgerEvent[]) {
   const latest = new Map<string, { at: number; tokens: number }>();
   let sessions = 0;
@@ -88,7 +68,6 @@ export function trailingMetric(
   trailing: number,
   { maxIncrease }: Threshold,
 ): CostMetric {
-  // The baseline is the N ideas before the latest, so the latest never dampens itself.
   if (values.length < trailing + 1) {
     return {
       status: "insufficient history",
@@ -110,7 +89,6 @@ export function trailingMetric(
   };
 }
 
-/** Ideas closed in the range, oldest first, each with its events. */
 export function closedIdeas(
   byIdea: Map<string, LedgerEvent[]>,
   window: Span,
@@ -131,10 +109,6 @@ export function closedIdeas(
   );
 }
 
-/**
- * Tokens and sessions per closed idea, from ledger events only. Ideas are
- * ordered by when they closed; the trailing average covers the last N.
- */
 export function costMetrics(
   byIdea: Map<string, LedgerEvent[]>,
   window: Span,
@@ -149,7 +123,6 @@ export function costMetrics(
   return {
     trailingIdeas,
     tokensPerIdea: trailingMetric(
-      // An idea with no token.usage was not measured; it is not a zero.
       closed
         .filter((c) => c.measured)
         .map((c) => ({ idea: c.idea, value: c.tokens })),

@@ -5,10 +5,6 @@ const SECTION = new RegExp(
   "m",
 );
 
-/**
- * The plan text with its tool-kept marker section holding `stamp`. Earlier
- * `Last retrospective:` lines stay: they date the retros written up above.
- */
 export function withMarker(text: string, stamp: string): string {
   if (SECTION.test(text)) {
     return text.replace(SECTION, `$1${stamp}`);

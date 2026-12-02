@@ -1,4 +1,3 @@
-// ADR: 0159
 import { expect, test, vi } from "vitest";
 import {
   hostnameClaimErrors,
@@ -8,8 +7,6 @@ import {
   type SuborgRecord,
 } from "./hostname-claims.js";
 
-// The name derivation is a unit of its own (service-names.spec.ts). Here it is stood in
-// for by explicit implementations that state the rule it applies.
 vi.mock("./service-names.js", () => ({
   placeholderPlatformDomain: "kore.internal",
   suborgZone: (organization: string, domain: string): string =>
@@ -48,7 +45,6 @@ const suborgs: SuborgRecord[] = [
 
 const reserved = new Set(["www", "mail", "internal", "platform", "kore"]);
 
-/** A service record in suborg api, listing the given hostnames on the internal Gateway by default. */
 function leads(
   hostnames: unknown,
   overrides: Partial<ServiceClaim> = {},

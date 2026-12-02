@@ -1,16 +1,10 @@
 import type { WorkGraph } from "../graph.js";
 import type { Finding } from "./finding.js";
 
-/**
- * Every loop of blocked-by links, each listed once: a loop is named from its lowest issue. Loops
- * are read over the whole graph, closed issues included, since a loop among them is still a
- * wrong link.
- */
 export function cycleFindings(graph: WorkGraph): Finding[] {
   return loopsOf(graph).map((loop) => findingOf(loop));
 }
 
-/** Each loop as its issues in order, starting at the lowest; a self-blocking issue is a loop of one. */
 function loopsOf(graph: WorkGraph): number[][] {
   const successors = new Map<number, number[]>();
   for (const number of graph.nodes.keys()) {
@@ -29,7 +23,6 @@ function loopsOf(graph: WorkGraph): number[][] {
   return loops.sort(compareLoops);
 }
 
-/** The loops that begin at `start`, using only members above it, so each loop is found once. */
 function loopsFrom(
   start: number,
   members: ReadonlySet<number>,
@@ -55,7 +48,6 @@ function loopsFrom(
   return loops;
 }
 
-/** The strongly connected groups that hold a loop: more than one issue, or one that blocks itself. */
 function cyclicComponents(
   successors: ReadonlyMap<number, readonly number[]>,
 ): number[][] {
@@ -65,7 +57,6 @@ function cyclicComponents(
   });
 }
 
-/** Tarjan's strongly connected groups, each as its issue numbers. */
 function stronglyConnected(
   successors: ReadonlyMap<number, readonly number[]>,
 ): number[][] {
@@ -111,7 +102,6 @@ function stronglyConnected(
   return groups;
 }
 
-/** Loops in order: by their issues, element by element, so the same graph always lists the same way. */
 function compareLoops(a: readonly number[], b: readonly number[]): number {
   for (let i = 0; i < Math.min(a.length, b.length); i += 1) {
     const difference = (a[i] ?? 0) - (b[i] ?? 0);

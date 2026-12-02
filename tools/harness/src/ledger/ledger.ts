@@ -8,7 +8,6 @@ import {
   type Source,
 } from "./schema.js";
 
-/** Relative to the main checkout root: the git-ignored state directory shared with the kore journal. */
 export const DEFAULT_LEDGER = ".kore/state/ledger.jsonl";
 
 export type RecordResult =
@@ -21,22 +20,17 @@ export interface ListFilter {
   idea?: string;
   source?: Source;
   kind?: Kind;
-  /** Inclusive lower bound on `occurredAt`. */
   since?: string;
-  /** Exclusive upper bound on `occurredAt`. */
   until?: string;
 }
 
 export interface ListResult {
   events: LedgerEvent[];
-  /** Lines that were not a valid stored event: torn writes, hand edits, old schemas. */
   skipped: number;
 }
 
-/** One streamed line: a stored event that matches the filter, or a line that was skipped. */
 export type LedgerLine = { event: LedgerEvent } | { skipped: true };
 
-/** An append-only JSONL ledger of stage events at one path. */
 export class Ledger {
   constructor(
     private readonly fs: FileSystem,
@@ -45,7 +39,6 @@ export class Ledger {
     readonly path: string,
   ) {}
 
-  /** Validates one event, then appends it as one line with a single write. */
   async record(input: unknown): Promise<RecordResult> {
     const parsed = parseEvent(input, "input");
     if (!parsed.ok) {
@@ -62,10 +55,6 @@ export class Ledger {
     return { ok: true, event };
   }
 
-  /**
-   * Streams the ledger line by line in file order: each matching event, and a skipped
-   * marker for each line that is not a stored event. A missing ledger yields nothing.
-   */
   async *stream(filter: ListFilter): AsyncIterable<LedgerLine> {
     try {
       for await (const line of this.fs.readLines(this.path)) {

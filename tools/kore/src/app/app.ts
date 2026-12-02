@@ -5,12 +5,6 @@ import { lockedImageForStatus } from "./image-source.js";
 import { platformStatus } from "../platform/index.js";
 import type { Runner } from "../runtime/index.js";
 
-/**
- * The components a new workload needs to be admitted: the registry that serves
- * the image and its signature, and the Policy Controller webhook that verifies
- * it. While either is unavailable admission denies new workloads (fail closed),
- * so app status says so instead of reporting only Helm's view of the release.
- */
 const admissionComponents = ["oci-registry", "policy-controller"] as const;
 
 async function degradedAdmission(
@@ -88,7 +82,6 @@ export async function appDown(
   name: string,
 ): Promise<AppDownReport> {
   await assertExpectedCluster(repository, runner);
-  // --ignore-not-found makes a rerun after a partial failure succeed.
   await runner.run(
     "helm",
     [
@@ -103,10 +96,6 @@ export async function appDown(
     ],
     { capture: false },
   );
-  // Only the workload release is removed; the resources release keeps the
-  // claim and its data. Report what stays so the operator knows it remains.
-  // The uninstall already succeeded, so a failed read is a warning, not a
-  // failure that would make a rerun look like the uninstall went wrong.
   try {
     return {
       retained: await retainedResources(repository, runner, name),

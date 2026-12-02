@@ -1,7 +1,3 @@
-// The guard's verdict on one recorded call, as the built bundle's `hook guard` gives it: the exit
-// code and output read back, the recorded paths moved into the replay worktree, and the process
-// run through the injected runner.
-
 import { describe, expect, it, vi } from "vitest";
 import type { Runner } from "../runtime/index.js";
 import {

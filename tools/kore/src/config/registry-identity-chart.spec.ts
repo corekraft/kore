@@ -4,8 +4,6 @@ import { join } from "node:path";
 import { test } from "vitest";
 import { findRoot } from "./config.js";
 
-// Docs: infra/policies/gatekeeper/templates/koreworkloadidentity.yaml
-
 async function all(): Promise<string> {
   return await readFile(
     join(await findRoot(), "infra/charts/oci-registry/templates/all.yaml"),

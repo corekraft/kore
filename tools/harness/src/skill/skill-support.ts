@@ -1,9 +1,6 @@
 import { vi } from "vitest";
-// Fakes shared by the skill domain's unit specs. A support file is not a unit,
-// so it needs no spec of its own (ADR 0098).
 import type { CliDeps, FileSystem } from "../runtime/index.js";
 
-/** An error with a Node error code, as the file system rejects with. */
 export function errno(code: string): NodeJS.ErrnoException {
   return Object.assign(new Error(code), { code });
 }
@@ -11,11 +8,6 @@ export function errno(code: string): NodeJS.ErrnoException {
 const unused = (name: string) => (): Promise<never> =>
   Promise.reject(new Error(`${name} is not used by this unit`));
 
-/**
- * A typed file system over a map of paths to text. A directory is whatever
- * lies under a path in the map; a missing path rejects with ENOENT, as the
- * real one does.
- */
 export function fakeFileSystem(files: Record<string, string> = {}): FileSystem {
   const children = (dir: string): string[] => {
     const names = Object.keys(files)
@@ -47,7 +39,6 @@ export function fakeFileSystem(files: Record<string, string> = {}): FileSystem {
   };
 }
 
-/** Everything a skill command touches, with the output it wrote captured. */
 export function fakeDeps(files: Record<string, string> = {}, root = "/repo") {
   const out: string[] = [];
   const err: string[] = [];

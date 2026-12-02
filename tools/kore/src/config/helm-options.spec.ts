@@ -1,4 +1,3 @@
-// ADR: 0137
 import { expect, test } from "vitest";
 import { takeOwnershipWithoutReason } from "./helm-options.js";
 import { fakeComponent } from "./config-support.js";

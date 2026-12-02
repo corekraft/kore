@@ -13,8 +13,6 @@ import {
 import type { Runner } from "../runtime/index.js";
 import { git, koreRepositoryURL } from "./kore-repository.js";
 
-// ADR: 0043 (the handover values)
-
 export const goldenPathDeliveryRelease = "kore-golden-path-delivery";
 const images = ["static-frontend", "kotlin-bff"] as const;
 const digestPattern = /^sha256:[0-9a-f]{64}$/;
@@ -49,14 +47,12 @@ function templateImages(lock: unknown) {
   return result;
 }
 
-/** Only while app-delivery is on, so the flag-off values are unchanged (ADR 0172). */
 function appDeliveryValues(repository: Repository): { appDelivery?: true } {
   return repository.environment.features?.["app-delivery"] === true
     ? { appDelivery: true }
     : {};
 }
 
-/** Only while golden-path-safety-defaults is on, so the flag-off values are unchanged (ADR 0154). */
 function safetyDefaultsValues(repository: Repository): {
   safetyDefaults?: true;
 } {
@@ -66,7 +62,6 @@ function safetyDefaultsValues(repository: Repository): {
     : {};
 }
 
-/** Only while golden-path-service-identity is on, so the flag-off values are unchanged (issue 1551). */
 function serviceIdentityValues(repository: Repository): {
   serviceIdentity?: true;
 } {
@@ -76,7 +71,6 @@ function serviceIdentityValues(repository: Repository): {
     : {};
 }
 
-/** The workload flags the sync passes on, each only while its flag is on. */
 function workloadFlagValues(repository: Repository) {
   return {
     ...safetyDefaultsValues(repository),
@@ -84,14 +78,6 @@ function workloadFlagValues(repository: Repository) {
   };
 }
 
-/**
- * Composes the kore-golden-path-delivery chart's values: the template image
- * digests from the release's template lock (deployed by digest, ADR 0045), the
- * commit the sync follows, and the environment's platform domain and
- * GatewayClass so each Service's host is reachable over HTTPS. Only while the
- * release is installed (the flag is on); otherwise the repository is returned
- * untouched and nothing is read.
- */
 export async function composeGoldenPathDelivery(
   repository: Repository,
   runner: Runner,
@@ -136,20 +122,17 @@ export async function composeGoldenPathDelivery(
       },
       sharedGateway:
         repository.environment.features?.["platform-shared-gateway"] === true,
-      // The sync labels each app namespace it creates for policy.sigstore.dev/include (ADR 0181).
       templateAdmission:
         repository.environment.features?.["golden-path-template-admission"] ===
         true,
       autoscaling: repository.environment.features?.[autoscalingFlag] === true,
       ...workloadFlagValues(repository),
       ...appDeliveryValues(repository),
-      // All three flags on: the sync also applies the Service records (ADR 0166).
       serviceRecords:
         repository.environment.features?.[platformPortalFlag] === true &&
         repository.environment.features?.[organizationServiceApisFlag] ===
           true &&
         repository.environment.features?.[platformArgocdDeliveryFlag] === true,
-      // Only while golden-path-signin is on: the platform realm's issuer, which each workload signs in against (issue 1746).
       ...(repository.environment.features?.["golden-path-signin"] === true
         ? {
             signin: {

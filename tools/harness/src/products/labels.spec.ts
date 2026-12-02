@@ -31,7 +31,6 @@ const ISSUE_LIST = [
 
 const OK = (stdout = ""): RunResult => ({ stdout, stderr: "", code: 0 });
 
-/** A runner that answers each gh call by its arguments; any call it has no answer for fails the spec. */
 function runnerAnswering(
   answer: (args: readonly string[]) => RunResult | undefined,
 ) {

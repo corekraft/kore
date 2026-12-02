@@ -11,7 +11,6 @@ import {
 vi.mock("./database-backup.js", () => ({
   databaseBackupErrors: vi.fn(() => []),
 }));
-// The external Gateway rule is mocked (ADR 0098); its backup-kind wiring is in app-record-rules-backup.spec.ts.
 vi.mock("./external-gateway-data.js", () => ({
   externalDataErrors: vi.fn(() => []),
 }));
@@ -21,7 +20,6 @@ const releaseFile = "infra/environments/local/services/leads.release.json";
 const digest = `sha256:${"a".repeat(64)}`;
 const commit = "b".repeat(40);
 
-/** The Service XRD's spec, as the rules see it: the chart's shape, trimmed to the fields these tests touch. */
 const xrdSpec: SchemaNode = {
   type: "object",
   required: ["organization", "environments"],
@@ -66,7 +64,6 @@ const xrdSpec: SchemaNode = {
   },
 };
 
-/** The release schema shape: the real file is read by the integration spec. */
 const releaseSchema: SchemaNode = {
   type: "object",
   required: ["apiVersion", "kind", "metadata", "spec"],

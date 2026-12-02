@@ -10,17 +10,13 @@ import {
 const ROOT = join(import.meta.dirname, "../../../..");
 const read = (path: string) => readFileSync(join(ROOT, path), "utf8");
 
-/** A pane or a tab named for a session: the herdr words the hc model retired. */
 const PANE_OR_TAB = /\b(panes?|tabs?)\b/i;
 
-/** The two ledger event names that keep "pane" in their dotted name. */
 const LEDGER_EVENT_NAMES = /`pane\.(finished|stalled)`/g;
 
-/** A markdown link target. Accepted ADR file names are not renamed, so they are not prose. */
 const LINK_TARGET = /\]\([^)]*\)/g;
 
 describe("the session terms in the glossary", () => {
-  // Session terms, Group included, are defined in the factory glossary; the root glossary only indexes them.
   const glossary = read("docs/domains/factory/GLOSSARY.md");
 
   it("defines Terminal, Report, Delivery terminal and Group", () => {

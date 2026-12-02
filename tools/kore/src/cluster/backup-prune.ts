@@ -1,9 +1,3 @@
-// ADR: 0155
-// The controller's retention enforcement for a target that cannot enforce it itself.
-// It lists the environment's backups with the read credential, selects the ones past
-// the newest 14 per database, asks for consent on a terminal, and only then removes
-// them with the delete credential. The box never runs it: both credentials live in
-// the controller's documents, and the job holds only the write-only one.
 import { join } from "node:path";
 import { featureEnabled, type Repository } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
@@ -15,18 +9,14 @@ import { MANIFEST_SUFFIX } from "./export-manifest.js";
 
 export interface PruneOptions {
   runner: Runner;
-  /** The target's admin, built for one credential: the read one lists, the delete one removes. */
   admin: (credentials: S3Credentials) => ObjectAdmin;
-  /** Asks the operator on a terminal; undefined where there is no terminal to ask on. */
   confirm: ((question: string) => Promise<boolean>) | undefined;
-  /** True inside a job or a pod, where prune never runs. */
   inCluster: boolean;
 }
 
 export interface PruneReport {
   status: "pruned" | "nothing-to-prune";
   bucket: string;
-  /** The object keys removed; each one's manifest was removed before it. */
   deleted: string[];
 }
 
@@ -34,7 +24,6 @@ function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-/** A controller-held credential document. It sits beside the applied secrets and is never applied. */
 function controllerDocument(
   root: string,
   environment: string,
@@ -49,7 +38,6 @@ function controllerDocument(
   );
 }
 
-/** Decrypts one controller credential into memory: sops writes it to stdout, captured, never to disk. */
 async function controllerCredentials(
   runner: Runner,
   root: string,
@@ -72,7 +60,6 @@ async function controllerCredentials(
   return credentialFromDocument(text, name, path).credentials;
 }
 
-/** Lists the environment's backups with the read credential; a refused listing names the rerun, and nothing was deleted. */
 async function listBackups(
   admin: ObjectAdmin,
   environment: string,
@@ -86,7 +73,6 @@ async function listBackups(
   }
 }
 
-/** Removes each backup's manifest, then its object, so a manifest never names bytes that are gone. */
 async function removeAll(
   admin: ObjectAdmin,
   keys: readonly string[],
@@ -97,7 +83,6 @@ async function removeAll(
       await admin.remove(`${key}${MANIFEST_SUFFIX}`);
       await admin.remove(key);
     } catch (error) {
-      // A rerun finishes only a partial run; a first refusal left nothing pruned to finish.
       const progress =
         done === 0
           ? "no backup was pruned before this"
@@ -107,11 +92,6 @@ async function removeAll(
   }
 }
 
-/**
- * Prunes one environment's backups as the controller. Every refusal comes before any
- * credential is read, so a refused run touches nothing. The delete credential is
- * decrypted only after consent, and a run that selects nothing never reads it.
- */
 export async function pruneBackups(
   repository: Repository,
   options: PruneOptions,

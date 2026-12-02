@@ -1,11 +1,4 @@
 #!/usr/bin/env bash
-# Opens, updates or closes the nightly integration tier's failure issue (#419,
-# ADR 0044). It runs only in the failure-issue job of nightly.yml, after the
-# integration job, with GH_TOKEN as its one credential. It reads a finished
-# run's log and writes issues; it checks out no code.
-#
-# A red run opens the one open issue titled as below, or updates it while it is
-# open, so a second red run never opens another. The first green run closes it.
 set -euo pipefail
 
 title="Nightly integration tier is red"
@@ -30,9 +23,6 @@ esac
 log="$RUNNER_TEMP/nightly-integration.log"
 body="$RUNNER_TEMP/nightly-failure-body.md"
 
-# This job is part of the run, and GitHub refuses a run's logs while it is in
-# progress, so fetch the integration job's own log. A failed fetch is not fatal:
-# the issue still opens, pointing at the run.
 job_id=$(gh api "repos/$repo/actions/runs/$GITHUB_RUN_ID/jobs" \
   --jq '.jobs[] | select(.name == "integration") | .id' || true)
 : > "$log"
@@ -40,9 +30,6 @@ if [ -n "$job_id" ]; then
   gh run view --job "$job_id" --repo "$repo" --log-failed > "$log" || true
 fi
 
-# Names are data from a log: strip ANSI escapes and control characters, cut each
-# to 200 characters, list at most 50, and fence them so nothing in a name is
-# read as markdown, a mention, or a reference.
 tests=$(grep -E ' FAIL ' "$log" | sed -E 's/^.*FAIL +//' \
   | sed -E $'s/\x1b\\[[0-9;]*[A-Za-z]//g' | tr '\t' ' ' | tr -d '\000-\010\013-\037\177' \
   | cut -c1-200 | sort -u | head -n 50 || true)

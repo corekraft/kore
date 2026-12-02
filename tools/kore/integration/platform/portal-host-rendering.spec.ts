@@ -10,14 +10,6 @@ import {
 } from "../../src/config/index.js";
 import { escapeRegExp } from "../local-platform-support.js";
 
-// ADR: 0042
-// ADR: 0132
-// ADR: 0133
-// The portal has one host. These specs render the real portal chart to prove its
-// route, its base URL, its sign-in redirect and its Keycloak client all name the
-// host the shared Gateway serves, and that the chart's own Gateway is dropped
-// while the shared one carries the route. No cluster.
-
 function withSharedGateway(repository: Repository, on: boolean): Repository {
   return {
     ...repository,

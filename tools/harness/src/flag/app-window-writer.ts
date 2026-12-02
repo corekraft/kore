@@ -1,4 +1,3 @@
-// ADR: 0174
 import type { Result } from "../outcome/index.js";
 import type { Clock, FileSystem } from "../runtime/index.js";
 import {
@@ -8,7 +7,6 @@ import {
 } from "./app-window-record.js";
 import { FlagError } from "./overlay.js";
 
-/** What the platform's activation window measured, before the writer adds the fixed kind, source and date. */
 export interface AppWindowInput {
   result: Result;
   app: string;
@@ -24,7 +22,6 @@ export interface AppWindowInput {
 }
 
 export interface WriterContext {
-  /** The repository root the store's directory hangs from. */
   root: string;
   fs: FileSystem;
   clock: Clock;
@@ -39,11 +36,6 @@ const instant = (date: Date, edge: string): string => {
   return date.toISOString();
 };
 
-/**
- * Writes one activation window's verdict as an append-only record and returns
- * its repository path. The record is created exclusively, so a second write
- * for the same window is refused and the first record is never overwritten.
- */
 export async function recordAppFlagWindow(
   ctx: WriterContext,
   input: AppWindowInput,

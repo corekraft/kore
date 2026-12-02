@@ -27,7 +27,6 @@ function textOption(value: string | boolean | undefined): string | undefined {
   return typeof value === "string" ? value : undefined;
 }
 
-/** The summary the flags name: exactly one of --summary and --file, and a non-empty --summary. */
 function summaryOption(
   text: string | undefined,
   file: string | undefined,
@@ -48,7 +47,6 @@ function summaryOption(
   };
 }
 
-/** The flags as the command takes them, or the usage message that refuses them. */
 function inputOf(options: CommandContext["options"]): Input | Failed {
   const outcome = options["outcome"];
   if (outcome !== "done" && outcome !== "blocked") {
@@ -73,7 +71,6 @@ function inputOf(options: CommandContext["options"]): Input | Failed {
   return { outcome, summary, ...(plan === undefined ? {} : { plan }) };
 }
 
-/** The open hc record the terminal runs, or why this terminal may not report for one. */
 async function openRecord(
   deps: CliDeps,
   terminals: Terminals,
@@ -97,7 +94,6 @@ async function openRecord(
   return record;
 }
 
-/** Sends the parent the notice when it is an agent terminal; the parent it names when it is not. */
 async function notify(
   terminals: Terminals,
   parent: string | undefined,
@@ -117,17 +113,14 @@ async function notify(
   return "error" in sent ? { error: sent } : { notified: parent };
 }
 
-/** What a report carries besides its seq and time. */
 type Body = Pick<Report, "outcome" | "summary" | "plan">;
 
-/** What a written report reports back: its path, seq and the parent it notified, if any. */
 interface Delivered {
   path: string;
   seq: number;
   notified: string | undefined;
 }
 
-/** Writes the next seq of the report, then sends the parent its notice. */
 async function deliver(
   deps: CliDeps,
   terminals: Terminals,
@@ -156,10 +149,6 @@ async function deliver(
   return { path, seq, notified: notice.notified };
 }
 
-/**
- * `session report --outcome done|blocked (--summary <text> | --file <path>) [--plan <file>]`: writes the
- * session's report with the next seq, then tells the parent one fixed line. Only an open hc record can report.
- */
 export async function report(context: CommandContext): Promise<number> {
   const { json, deps, options } = context;
   const input = inputOf(options);
@@ -204,7 +193,6 @@ export async function report(context: CommandContext): Promise<number> {
   return 0;
 }
 
-/** The help record `harness session report` shows at each level (plan 17). */
 export const reportHelp: CommandHelp = {
   purpose:
     "Records how a spawned hc session finished as a numbered report file, which the waiting parent reads, then tells the parent in one fixed line that the report is there.",

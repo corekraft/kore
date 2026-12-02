@@ -59,7 +59,6 @@ function deps(): CliDeps {
   } as unknown as CliDeps;
 }
 
-/** Wires the session and orchestrator barrels to fakes, and returns them. */
 function wire(): Fake {
   const fake: Fake = {
     registry: {
@@ -82,7 +81,6 @@ function wire(): Fake {
   return fake;
 }
 
-/** The ports hcReconcile hands the TickReconcile it builds. */
 async function portsOf() {
   await hcReconcile(deps(), MAIN);
   return vi.mocked(TickReconcile).mock.calls[0]![0];

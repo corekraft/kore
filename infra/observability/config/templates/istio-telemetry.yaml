@@ -1,5 +1,3 @@
-# Mesh-wide telemetry defaults. Metadata lives in the Istio root namespace so the
-# resource applies to every workload; the provider is declared in istiod values.
 apiVersion: telemetry.istio.io/v1
 kind: Telemetry
 metadata:

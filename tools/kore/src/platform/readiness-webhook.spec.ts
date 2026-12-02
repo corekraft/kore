@@ -1,4 +1,3 @@
-// Docs: infra/plans/14-test-tiers.md#step-2-pilots
 import { expect, test, vi } from "vitest";
 import type { Runner } from "../runtime/index.js";
 import { pollUntil } from "./readiness-poll.js";
@@ -23,7 +22,6 @@ const URL_WEBHOOK = {
 type Probe = () => Promise<string | undefined>;
 type Run = Runner["run"];
 
-/** A typed runner: the configuration answers `get <resource>`, the slices answer `get endpointslices`. */
 function fakeRunner(configuration: unknown, slices: unknown = { items: [] }) {
   const run = vi.fn<Run>(async (_command, args) => ({
     stdout: JSON.stringify(
@@ -35,7 +33,6 @@ function fakeRunner(configuration: unknown, slices: unknown = { items: [] }) {
   return { runner: { run } as Runner, run };
 }
 
-/** The one endpoint slice of a Service, with each endpoint's ready condition. */
 function endpoints(...ready: (boolean | undefined)[]) {
   return {
     items: [
@@ -49,7 +46,6 @@ function endpoints(...ready: (boolean | undefined)[]) {
   };
 }
 
-/** Hands waitForWebhook's probe back to the test, so the probe's own reason is what is asserted. */
 async function probeFor(runner: Runner): Promise<Probe> {
   let captured: Probe | undefined;
   vi.mocked(pollUntil).mockImplementation(async (_timeout, probe) => {

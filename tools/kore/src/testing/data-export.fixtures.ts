@@ -73,7 +73,6 @@ export class FakeRunner implements Runner {
 
 export const exportOptions = { namespace: "reference", now: () => NOW };
 
-/** A repository rooted in a temporary directory whose .sops.yaml names a valid recipient. */
 export function useExportRepository(): {
   repository: Repository;
   root: string;

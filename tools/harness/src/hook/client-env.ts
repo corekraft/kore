@@ -1,8 +1,3 @@
-// The environment the hook client sends the resident server (#2354): only the variables a hook reads, or
-// passes on to the git, npm and linter runs it makes. A name that looks like a secret is left out even under
-// a prefix that is kept, so no token reaches the server. Pure.
-
-/** Variables kept by exact name. */
 const NAMES = new Set([
   "PATH",
   "HOME",
@@ -22,7 +17,6 @@ const NAMES = new Set([
   "XDG_STATE_HOME",
 ]);
 
-/** Variables kept by prefix: the session's (KORE_, HC_, CLAUDE_), git's, the locale's and the tools'. */
 const PREFIXES = [
   "KORE_",
   "HC_",
@@ -40,7 +34,6 @@ const kept = (name: string): boolean =>
   (NAMES.has(name) || PREFIXES.some((prefix) => name.startsWith(prefix))) &&
   !SECRET.test(name);
 
-/** The variables a hook call needs, as text: an unset one is left out. */
 export function hookEnv(
   env: Readonly<Record<string, string | undefined>>,
 ): Record<string, string> {

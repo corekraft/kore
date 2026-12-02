@@ -1,12 +1,8 @@
-// ADR: 0162
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test } from "vitest";
 import { findRoot } from "./config.js";
 import { componentGatedOff } from "./features.js";
-
-// The scrape port is checked against the pinned chart's real metrics port in
-// integration/platform/external-dns-scrape-upstream.spec.ts (opt-in, it pulls the chart).
 
 const valuesPath = "infra/environments/common/values/external-dns.yaml";
 
@@ -40,7 +36,6 @@ async function readRepositoryJson(path: string): Promise<unknown> {
   return parsed;
 }
 
-/** The external-dns values file, parsed: config stays JSON-compatible YAML (AGENTS.md). */
 async function externalDnsValues(): Promise<Record<string, unknown>> {
   const values = await readRepositoryJson(valuesPath);
   if (!isRecord(values)) {
@@ -63,7 +58,6 @@ async function externalDnsComponent(): Promise<GatedComponent> {
   return component;
 }
 
-/** The pod annotations Helm receives for external-dns: none when its component is gated off, else the values file's. */
 async function renderedPodAnnotations(
   features: Record<string, boolean>,
 ): Promise<Record<string, string> | undefined> {

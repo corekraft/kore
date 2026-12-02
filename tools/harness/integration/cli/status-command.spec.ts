@@ -23,7 +23,6 @@ const event = (kind: string, at: string, extra: object = {}) =>
 function seeded(ledger = "") {
   const h = harness();
   h.fs.files.set("/repo/infra/plans/5-a.md", PLAN);
-  // The in-memory file system only knows a directory by a file of that name.
   h.fs.files.set("/repo/docs/ideas", "");
   h.fs.files.set("/repo/docs/ideas/0001-open-one.md", ideaText({}, "Open one"));
   h.fs.files.set(

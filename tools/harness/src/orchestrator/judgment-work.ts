@@ -15,7 +15,6 @@ import {
 const PIECE_FIELDS = ["role", "name", "brief", "files", "after"];
 const NAME = /^[a-z][a-z0-9-]{0,39}$/;
 
-/** The work list of a plan: each piece checked, then the waits between pieces. */
 export function checkWork(value: unknown): PlanCheck {
   if (!Array.isArray(value) || value.length === 0) {
     return fieldRefusal("Plan work", "work", "give it at least one piece");
@@ -59,7 +58,6 @@ function pieceOf(
 type HeadResult =
   { ok: true; head: { role: WorkRole; name: string } } | Refusal;
 
-/** The object, its fields, its role and its name; a name must be new in the plan. */
 function pieceHead(
   item: Record<string, unknown>,
   where: string,
@@ -101,7 +99,6 @@ type BodyResult =
     }
   | Refusal;
 
-/** The brief, the files it may touch and the pieces it waits for. */
 function pieceBody(item: Record<string, unknown>, where: string): BodyResult {
   const brief = textProblem(item["brief"], BRIEF_MAX);
   if (brief !== undefined) {
@@ -131,7 +128,6 @@ function isNameList(value: unknown): value is string[] {
   );
 }
 
-/** The first refusal among a plan's waits: a wait on itself, on a piece not in the plan, or a loop. */
 function linkCheck(work: readonly WorkPiece[]): Refusal | undefined {
   for (const [at, piece] of work.entries()) {
     const where = `Plan work item ${at + 1}`;
@@ -161,7 +157,6 @@ function linkCheck(work: readonly WorkPiece[]): Refusal | undefined {
   return undefined;
 }
 
-/** The pieces on a loop through `start`, in plan order; undefined when `start` waits on no loop. */
 function loopMembers(
   work: readonly WorkPiece[],
   start: string,

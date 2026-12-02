@@ -9,13 +9,9 @@ import {
 } from "./decision-two-way-digest-support.js";
 import { readLadder } from "./flow-ladder-facts.js";
 
-// readFalls is the unit: the ladder read and the ladder report are mocked, so each test asserts what it
-// hands the ladder as of the clock, and what it returns for the digest.
-
 vi.mock("../flow/index.js");
 vi.mock("./flow-ladder-facts.js");
 
-/** A fall the ladder reports: kore-x held a built rung and lost it on the 23rd. */
 const FALL: LadderFall = {
   capability: "kore-x",
   product: "kore",

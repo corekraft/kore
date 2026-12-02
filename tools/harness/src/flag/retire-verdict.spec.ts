@@ -1,4 +1,3 @@
-// ADR: 0149
 import { describe, expect, it } from "vitest";
 import type { ManifestEntry } from "./manifest.js";
 import {
@@ -14,7 +13,6 @@ const LATEST = "2026-11-01T00:00:00.000Z";
 const LATEST_MS = Date.parse(LATEST);
 const SOAK = 14;
 
-/** A feature flag that applies to local and vps, with no not-applicable marks. */
 const ENTRY: ManifestEntry = {
   name: FLAG,
   kind: "feature",
@@ -24,7 +22,6 @@ const ENTRY: ManifestEntry = {
   notApplicable: [],
 };
 
-/** An environment the flag is on in, proven, and activated at LATEST. */
 const soaked = (name: string): RetireEnvironment => ({
   name,
   hasOverlay: true,
@@ -33,7 +30,6 @@ const soaked = (name: string): RetireEnvironment => ({
   activated: LATEST,
 });
 
-/** Facts for an eligible flag once the soak has elapsed, with no revert; override any field. */
 function facts(overrides: Partial<RetireFacts> = {}): RetireFacts {
   return {
     flag: FLAG,

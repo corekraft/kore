@@ -1,13 +1,3 @@
-// The test budget as a hook: `harness hook test-budget --package tools/kore --report <report>`, the report the BudgetReporter writes.
-// A unit test over 100 ms, a unit spec file over its budget, or a package unit
-// run over its package limit fails, naming what was slow. The spec file budget is 1 s at two
-// workers and scales up with the workers the run used (ADR 0200, #2584). Only converted
-// code is budgeted: each domain's `unconverted.txt` lists the source files not
-// yet converted, one per line relative to the domain directory, and a file is
-// converted unless a list names it. The package limit applies once every list is
-// empty (ADR 0098): 120 s for every package, and 200 s for tools/harness (#2238).
-// Docs: infra/plans/14-test-tiers.md#step-1-foundations
-
 import type { CliDeps, CommandHelp } from "../runtime/index.js";
 import { hookCommand, type HookResult } from "./io.js";
 import { checkoutOf, loadReport } from "./test-budget-checkout.js";
@@ -15,13 +5,8 @@ import type { BudgetReport } from "./test-budget-reporter.js";
 
 const TEST_MS = 100;
 const SPEC_MS = 1000;
-/** The worker count the spec file budget is stated for; ADR 0098 and 0106 set it at two. */
 const BASE_WORKERS = 2;
 const PACKAGE_MS = 120_000;
-/**
- * tools/harness's package limit (#2238, owner approval 2026-12-01): on kore-agents (6 cores)
- * its whole unit run takes 144 to 167 s once a commit brings in tools/harness/vitest.config.ts.
- */
 const HARNESS_PACKAGE_MS = 200_000;
 const HARNESS_PACKAGE = "tools/harness";
 const SLOWEST = 10;
@@ -29,33 +14,23 @@ const LIST = "unconverted.txt";
 
 type SpecResult = BudgetReport["files"][number];
 
-/**
- * The spec file budget for a run of this many vitest workers: SPEC_MS at two
- * workers or fewer, and in proportion to the workers above that. Contention
- * from more workers slows a file's import, so the budget grows with them (#2584).
- */
 export function specBudgetMs(workers: number): number {
   return SPEC_MS * Math.max(1, workers / BASE_WORKERS);
 }
 
-/** The part of a spec's path that picks its list and its source file. */
 interface Placement {
-  /** The directory whose list names the source, relative to the package. */
   listDir: string;
-  /** The source file relative to that directory. */
   entry: string;
 }
 
 const whole = (ms: number) => String(Math.round(ms));
 
-/** The source file a spec tests, beside it: `x/y.spec.ts` tests `x/y.ts`. */
 function sourceOf(spec: string): string | undefined {
   return spec.endsWith(".spec.ts")
     ? `${spec.slice(0, -".spec.ts".length)}.ts`
     : undefined;
 }
 
-/** Where a source file under srcDir is named: its domain's list and its path within the domain. */
 function placement(source: string, srcDir: string): Placement | undefined {
   const inside = source.startsWith(`${srcDir}/`)
     ? source.slice(srcDir.length + 1)
@@ -71,10 +46,6 @@ function placement(source: string, srcDir: string): Placement | undefined {
     : { listDir: `${srcDir}/${domain}`, entry: [...rest, name].join("/") };
 }
 
-/**
- * Whether a list names the source file (an absolute path under srcDir). The
- * budget and the unit-spec check both read the lists through this.
- */
 export function isListed(
   lists: Map<string, string[]>,
   srcDir: string,
@@ -93,7 +64,6 @@ const entriesOf = (text: string): string[] =>
     .map((line) => line.trim())
     .filter((line) => line !== "" && !line.startsWith("#"));
 
-/** Every list under the package's src, by absolute list path, with its entries. */
 export async function readLists(
   deps: CliDeps,
   srcDir: string,
@@ -135,7 +105,6 @@ async function staleEntries(
   return problems;
 }
 
-/** Whether the spec's source file exists and no list names it. */
 async function isConverted(
   deps: CliDeps,
   lists: Map<string, string[]>,
@@ -191,7 +160,6 @@ function specProblems(
   return problems;
 }
 
-/** The package unit run's limit: 200 s for tools/harness, 120 s for every other package. */
 function packageLimitMs(packageDir: string): number {
   return packageDir === HARNESS_PACKAGE ? HARNESS_PACKAGE_MS : PACKAGE_MS;
 }
@@ -244,7 +212,6 @@ async function check(
   }
   const lists = await readLists(deps, srcDir);
   const problems = await staleEntries(deps, lists, relative);
-  // A report with no worker count is an older run's: judged at the base budget.
   const workers = report.workers ?? BASE_WORKERS;
   for (const spec of results) {
     if (await isConverted(deps, lists, spec.name, srcDir)) {

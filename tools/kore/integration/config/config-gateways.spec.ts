@@ -1,5 +1,3 @@
-// ADR: 0042
-// Spec #1612: the environment declares an internal Gateway and an optional external one.
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import {
@@ -16,7 +14,6 @@ type Platform = Environment["platform"];
 type Gateways = NonNullable<Environment["gateways"]>;
 type Gateway = NonNullable<Environment["gateway"]>;
 
-/** The loaded environment with its platform and Gateway fields replaced; everything else is kept. */
 function declare(
   base: Environment,
   fields: { platform: Platform; gateway?: Gateway; gateways?: Gateways },

@@ -1,16 +1,9 @@
-// ADR: 0013
-//
-// Pure helpers for the opt-in Gateway, TLS, and Secret materialization proof
-// (`npm run test:live:gateway`). They build the throwaway objects and
-// judge cluster status; nothing here talks to a cluster or reads a secret value.
-
 export type Json = Record<string, unknown>;
 
 export interface ProofOptions {
   namespace: string;
   hostname: string;
   gateway: { name: string; namespace: string };
-  /** An already-approved, signed image reference (the one the reference app runs). */
   image: string;
   pullPolicy: string;
   storeName: string;
@@ -115,7 +108,6 @@ function externalSecret(options: ProofOptions): Json {
   };
 }
 
-/** The throwaway namespace's objects: backend, route, and an ExternalSecret. */
 export function proofManifests(options: ProofOptions): Json[] {
   return [
     {
@@ -152,7 +144,6 @@ function describe(condition: Condition | undefined, type: string): string {
   return `${type} is ${condition.status}${reason}${message}`;
 }
 
-/** The first reason an HTTPRoute is not Accepted and ResolvedRefs, if any. */
 export function routeProblem(route: Json): string | undefined {
   const status = (route.status ?? {}) as {
     parents?: { conditions?: unknown }[];
@@ -173,7 +164,6 @@ export function routeProblem(route: Json): string | undefined {
   return undefined;
 }
 
-/** The first reason a Certificate is not ready, un-renewable, or expired. */
 export function certificateProblem(
   certificate: Json,
   now: Date,
@@ -206,26 +196,15 @@ export function certificateProblem(
   return undefined;
 }
 
-/** The key names of a Secret, sorted. Values are never read or returned. */
 export function secretKeys(secret: Json): string[] {
   return Object.keys((secret.data ?? {}) as Json).sort();
 }
 
-/**
- * The local bind port of an `ssh -L` spec: `[bind:]port:host:hostport`. The
- * bind address may be an IPv6 literal in brackets.
- */
 function localBindPort(spec: string): string | undefined {
   const fields = spec.replace(/^\[[^\]]*\]:/, "x:").split(":");
   return fields.length === 4 ? fields[1] : fields[0];
 }
 
-/**
- * Whether the host runs an `ssh -L` forward binding the Gateway port locally, which
- * would answer in place of the load balancer. The k3d load balancer publishes
- * the port without one, so any hit means the endpoint is not answering through
- * the load balancer. Undefined when none.
- */
 export function tunnelProcessProblem(
   processes: { pid: number; command: string }[],
   port: number,

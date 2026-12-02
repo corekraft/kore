@@ -1,8 +1,3 @@
-// The compaction counter (#1037, spec #1027): from a session start with the compact matcher,
-// one session.compacted reading per compaction, numbered by the compact summaries the
-// transcript holds so a replay of the same record carries the same id. The ledger writer is
-// mocked; the transcript is a typed fake file system.
-
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CliDeps } from "../runtime/index.js";
 import { compactionsIn, recordCompaction } from "./compaction.js";

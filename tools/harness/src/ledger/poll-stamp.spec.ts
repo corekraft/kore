@@ -11,7 +11,6 @@ const LEDGER = "/main/.kore/state/ledger.jsonl";
 const STAMP = `${LEDGER}.polled`;
 const NOW = "2026-11-29T10:05:00.000Z";
 
-/** An in-memory file system with the reads and writes the stamp makes, and nothing else. */
 function memoryFs(files: Record<string, string> = {}) {
   const store = new Map(Object.entries(files));
   const fs = {

@@ -8,7 +8,6 @@ import {
   type LeadInput,
 } from "./next-lead.js";
 
-/** A proposal input with every product free, saved and the host idle; a test overrides what it names. */
 const base = (extra: Partial<LeadInput> = {}): LeadInput => ({
   lanes: ["product-backup", "product-portal"],
   leads: new Set(),

@@ -4,10 +4,6 @@ import { join } from "node:path";
 import { expect, test } from "vitest";
 import { loadServiceRegistrations } from "../../src/config/index.js";
 
-// ADR: 0160
-// Issue 1674: the external Gateway's limits are platform-owned. A Service record on disk that carries a limits
-// field is refused before anything renders, so an app can neither tune nor raise a limit.
-
 test("a Service registration on disk that carries a limits field is refused, naming the platform-owned rule", async () => {
   const root = await mkdtemp(join(tmpdir(), "kore-service-limits-"));
   await mkdir(join(root, "infra/services"), { recursive: true });

@@ -10,9 +10,6 @@ import {
   timerWith,
 } from "./delivery-stage-timer-fixtures.js";
 
-// The merge check and the stage arithmetic are same-domain pure helpers, so they
-// are stubs here (ADR 0098). Their own spec proves the arithmetic; the constants
-// stay real.
 vi.mock("./delivery-stage-timeline.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./delivery-stage-timeline.js")>()),
   mergedMilliseconds: vi.fn(),

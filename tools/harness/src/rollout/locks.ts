@@ -1,7 +1,6 @@
 import type { RolloutChart } from "../ledger/index.js";
 import { sha256Digest } from "./digest.js";
 
-/** A rollout that cannot be recorded: the message names the lock or tag at fault and how to fix it. */
 export class RolloutError extends Error {
   constructor(message: string) {
     super(message);
@@ -9,7 +8,6 @@ export class RolloutError extends Error {
   }
 }
 
-/** What a recorded rollout holds, read from the two release locks. */
 export interface RolloutLocks {
   chartLock: string;
   imageLock: string;
@@ -40,7 +38,6 @@ function parseLock(text: string, which: string, file: string): Obj {
   return lock;
 }
 
-/** Refuses a lock unless every authorized signer is release.yaml at exactly this tag, and at least one is named. */
 function assertSignedAtTag(lock: Obj, which: string, tag: string): void {
   const signers = lock["authorizedSigners"];
   const named = Array.isArray(signers) ? signers : [];
@@ -81,12 +78,6 @@ function chartsOf(lock: Obj, file: string): RolloutChart[] {
   return charts;
 }
 
-/**
- * Reads the release's two locks into what a rollout records: the sha256 of each
- * lock file and each chart's name, version and entry digest. It refuses a lock
- * that is not signed only by release.yaml at the tag, before anything is hashed,
- * so a main lock is never recorded as a rollout (ADR 0150).
- */
 export function readRolloutLocks(input: {
   tag: string;
   chart: string;

@@ -1,4 +1,3 @@
-// Which flow-report metrics a retro can be triggered by.
 import { describe, expect, it } from "vitest";
 import type { CostMetric, FlowReport } from "../flow/index.js";
 import { metricsOf } from "./metrics.js";
@@ -17,7 +16,6 @@ const thin: CostMetric = {
   needed: 6,
 };
 
-// The cast stands in for the report fields a retro never reads.
 const report = (
   metrics: Record<string, CostMetric>,
   rework: Record<string, CostMetric>,

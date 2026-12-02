@@ -15,8 +15,6 @@ import { localPlatform } from "../local-platform-support.js";
 
 const platform = await localPlatform();
 
-// ADR: 0042
-
 const component = "kore-platform-apis";
 
 async function read(path: string): Promise<string> {
@@ -35,9 +33,7 @@ test("the Service composition composes the default host service.organization.pla
     source,
     /\$host := printf "%s\.%s\.%s" \$service \$org \$domain/,
   );
-  // A status field on the Service, and an annotation on each composed namespace.
   assert.match(source, /^ {12}kind: Service$/m);
-  // No end anchor: the line also closes the Helm raw string that the suborg-tenancy gate reopens (issue 1550).
   assert.match(source, /^ {14}defaultHost: \{\{ \$host \}\}/m);
   assert.match(source, /platform\.kore\.dev\/default-host: \{\{ \$host \}\}/);
 });
@@ -84,7 +80,6 @@ test("each environment supplies its platform domain through its one platform fie
   assert.ok(!re.test("Kore.local"), "uppercase is rejected");
   assert.ok(!re.test("kore"), "a single label is not a domain");
   assert.ok(!re.test(`${"a".repeat(64)}.local`), "labels are at most 63");
-  // A 63-character service, the organization and the domain fit 253 characters.
   assert.equal(maxLength, 253 - 63 - "platform".length - 2);
 });
 
@@ -141,7 +136,6 @@ test("the rendered composition carries the host for the given platform domain, a
   );
   assert.match(rendered, /^ {14}defaultHost: \{\{ \$host \}\}$/m);
   assert.match(rendered, /platform\.kore\.dev\/default-host: \{\{ \$host \}\}/);
-  // The template's host, evaluated for service auth in the platform organization.
   const host = ["auth", "platform", "test.example"].join(".");
   assert.equal(host, "auth.platform.test.example");
   await assert.rejects(helmRender("--set", "platformDomain=Bad"), /pattern/);

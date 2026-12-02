@@ -7,10 +7,6 @@ import {
 } from "../config/index.js";
 import { CommandError, type Runner } from "../runtime/index.js";
 
-/**
- * A Helm release a recovery may act on: a catalog component or an app release.
- * An app release names no owner, so it is kore's.
- */
 export interface ReleaseTarget extends Partial<Pick<Component, "owner">> {
   name: string;
   namespace: string;
@@ -24,9 +20,7 @@ interface Revision {
   status?: string;
 }
 
-// A first install that never reached `deployed`: nothing healthy to preserve.
 const neverDeployed = new Set(["uninstalling", "pending-install", "failed"]);
-// A canceled upgrade or rollback: an earlier revision is still the live one.
 const canceledChange = new Set(["pending-upgrade", "pending-rollback"]);
 
 function scope(repository: Repository, target: ReleaseTarget): string[] {
@@ -74,19 +68,6 @@ function lastRevisionWith(
   return revisions.findLast((entry) => entry.status === status)?.revision;
 }
 
-/**
- * Clears the leftovers of a failed or canceled release attempt so the next
- * `helm upgrade --install` can proceed, and proves it did:
- * - a release that never deployed is uninstalled and must then be gone;
- * - a canceled upgrade or rollback returns to the last deployed revision
- *   (never an uninstall, which would remove a healthy release) and the latest
- *   revision must then be deployed; with release-recovery-argocd-refusal on, a
- *   release Argo CD owns is refused instead, naming its git revert, because
- *   helm rollback never runs under Argo CD;
- * - a release that was deployed before a failed upgrade is left to Helm.
- * `beforeUninstall` runs first and may refuse (retained data). Returns what it
- * did. Other history failures are rethrown, never read as a missing release.
- */
 export async function recoverRelease(
   repository: Repository,
   runner: Runner,
@@ -120,9 +101,6 @@ export async function recoverRelease(
     if (live === undefined) {
       return "none";
     }
-    // With the refusal flag on, an Argo CD owned release is never rolled back by
-    // helm (ADR 0153): its owner reverts its record in git, or the delivery flag
-    // is turned off. Off, the rollback runs as before.
     if (
       featureEnabled(
         repository.environment,

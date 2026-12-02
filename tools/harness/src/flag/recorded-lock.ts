@@ -1,15 +1,9 @@
-/** One chart a live proof ran on, as the chart lock recorded it. */
 export interface RecordedChart {
   name: string;
   version: string;
   digest: string;
 }
 
-/**
- * The chart lock an outcome states. `none` is an outcome that records neither
- * a lock kind nor charts (every older outcome); `invalid` is a partial or
- * unreadable record, which is refused rather than read as `none`.
- */
 export type ProofLock =
   | { kind: "none" }
   | { kind: "release" }
@@ -20,12 +14,10 @@ const ENTRY =
   /^([A-Za-z0-9][A-Za-z0-9._-]*)=([^@\s;=]+)@(sha256:[0-9a-f]{64})$/;
 const SHAPE = "<name>=<version>@sha256:<64 hex>";
 
-/** The one-line form an outcome carries: `name=version@digest`, entries joined by a semicolon. */
 export function renderCharts(charts: readonly RecordedChart[]): string {
   return charts.map((c) => `${c.name}=${c.version}@${c.digest}`).join("; ");
 }
 
-/** The charts of a recorded line, or what is wrong with it; an empty list is an error, never "no lock". */
 export function parseCharts(
   text: string,
 ): { charts: RecordedChart[] } | { error: string } {
@@ -53,7 +45,6 @@ export function parseCharts(
   return { charts };
 }
 
-/** The lock an outcome's field block states; a partial record is `invalid`, so it is never read as no lock. */
 export function readProofLock(fields: ReadonlyMap<string, string>): ProofLock {
   const kind = fields.get("Lock");
   const charts = fields.get("Charts");

@@ -55,7 +55,6 @@ const stale = {
 
 let stderr: ReturnType<typeof vi.spyOn>;
 
-/** `local up` with the named standalone flags set and both locks given. */
 function up(...flags: string[]) {
   vi.mocked(boolFlag).mockImplementation((_parsed, name) =>
     flags.includes(name),
@@ -228,7 +227,6 @@ const mainLock = {
   runId: 44700515288,
 };
 
-/** `local fetch-lock` with the given parsed flags; read-only, so no lock or journal. */
 function fetchContext(parsed = parsedArgs(), json = false) {
   return fakeContext({
     command: "local",

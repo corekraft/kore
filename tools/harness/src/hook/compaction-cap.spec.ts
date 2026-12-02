@@ -1,8 +1,3 @@
-// The compaction cap the stop hook reads from the harness config under the repository root
-// (#1032). A missing, unreadable or refused config yields no cap, so a stop never blocks on
-// it; the reports refuse a bad config with its message. The file system, the path helper and
-// the config parser are mocks, since they belong to other units (ADR 0098).
-
 import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { parseHarnessConfig } from "../flow/index.js";
@@ -20,11 +15,9 @@ beforeEach(() => {
   vi.mocked(parseHarnessConfig).mockReset();
 });
 
-/** A parser result, as the config parser returns it; the test sets what it holds. */
 const parsed = (value: object) =>
   value as ReturnType<typeof parseHarnessConfig>;
 
-/** A file system whose config read is a mock with the given behaviour, returned beside the file system. */
 function fakeFs(behaviour: FileSystem["readFile"]) {
   const readFile = vi.fn<FileSystem["readFile"]>(behaviour);
   const used: Pick<FileSystem, "readFile"> = { readFile };

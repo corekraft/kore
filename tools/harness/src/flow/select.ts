@@ -7,12 +7,6 @@ import { githubSpans, time, type GithubWait } from "./github-waits.js";
 import type { Span } from "./intervals.js";
 import { inWindow, type Scope } from "./scope.js";
 
-/**
- * Groups events by idea. Events that name no agent first take the one their
- * pane was last given, and repository-wide signals (CI runs, reverts, owner
- * actions) belong to no idea, so they are left out here; `named` is every
- * event after naming, for the metrics that count them.
- */
 export function groupByIdea(all: LedgerEvent[], window: Span) {
   const named = withPaneAgents(all);
   const events = named.filter((e) => !REPOSITORY_KINDS.has(e.kind));
@@ -39,12 +33,10 @@ export function groupByIdea(all: LedgerEvent[], window: Span) {
   return { byIdea, unattributed, orphans, named, landed: stampLanded(all) };
 }
 
-/** The latest time an idea holds: its last event or the end of an open GitHub wait. */
 export function reach(own: LedgerEvent[], waits: GithubWait[]): number {
   return Math.max(maxOf(own.map(time)), maxOf(waits.map(([, , stop]) => stop)));
 }
 
-/** Keeps the named ideas, and those whose events or open waits reach into the window. */
 export function select(
   byIdea: Map<string, LedgerEvent[]>,
   { ideas }: Scope,

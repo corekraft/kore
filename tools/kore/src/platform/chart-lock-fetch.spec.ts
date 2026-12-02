@@ -1,4 +1,3 @@
-// ADR: 0138 (the main chart lock and its artifact)
 import { copyFile, mkdtemp, rm } from "node:fs/promises";
 import { beforeEach, expect, test, vi } from "vitest";
 import { CommandError, type Runner } from "../runtime/index.js";
@@ -15,10 +14,6 @@ const output = "charts/platform-charts.lock.json";
 
 type Reply = string | Error;
 
-/**
- * A runner that answers each command by its full line and fails the test on
- * any other call, so a spec asserts every command the unit runs, in order.
- */
 function scripted(replies: Record<string, Reply>) {
   const run = vi.fn(async (command: string, args: readonly string[]) => {
     const key = [command, ...args].join(" ");
@@ -46,14 +41,12 @@ const artifact = (overrides: Record<string, unknown> = {}) => ({
 const listing = (...artifacts: unknown[]) =>
   JSON.stringify({ total_count: artifacts.length, artifacts });
 
-/** The program a failed rev-parse names; a constant, since the spec only builds the error. */
 const revParse = "git";
 const head = `git rev-parse --verify --quiet HEAD^{commit}`;
 const list = `gh api repos/{owner}/{repo}/actions/artifacts?name=${artifactName}`;
 const download = `gh run download ${runId} --name ${artifactName} --dir ${scratch}`;
 const auth = "gh auth status";
 
-/** The commands run, as full lines, in order. */
 const lines = (run: ReturnType<typeof scripted>["run"]) =>
   run.mock.calls.map(([command, args]) => [command, ...args].join(" "));
 

@@ -1,10 +1,8 @@
-// ADR: 0176
 import { expect, test } from "vitest";
 import { fakeEnvironment } from "./config-support.js";
 import type { Environment } from "./types.js";
 import { platformDomainErrors, platformHelmArgs } from "./platform-domain.js";
 
-// An overlay written before ADR 0176 still declares the field, which the type no longer carries.
 const stale: NonNullable<Environment["platform"]> & {
   deprecatedAlias: string;
 } = {

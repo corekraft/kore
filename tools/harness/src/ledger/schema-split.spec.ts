@@ -8,7 +8,6 @@ const base = {
   session: "s1",
 };
 
-/** A complete reading: every count present, as the stop hook writes it. */
 const reading = {
   ...base,
   model: "claude-haiku-5-5",

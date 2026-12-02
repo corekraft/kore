@@ -1,9 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { planAppImages, type AppImagesInput } from "./app-images.js";
 
-// The planner reads nothing itself: the app's files and directories come in as
-// plain values, so each rule is observed over its own inputs (ADR 0098).
-
 const GOOD_IMAGES = JSON.stringify([
   {
     name: "web",

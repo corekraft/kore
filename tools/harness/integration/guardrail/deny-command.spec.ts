@@ -1,6 +1,4 @@
 import { describe, expect, it } from "vitest";
-// The guardrail deny command through the real cli and the real inventory: real units
-// together, so an integration spec (moved from the unit specs, not deleted).
 import { run } from "../../src/cli/index.js";
 import {
   committedInventory,

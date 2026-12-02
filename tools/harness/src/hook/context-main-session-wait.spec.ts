@@ -1,8 +1,3 @@
-// The context hook's one line for the main session, naming `harness wait` in place of sleep,
-// until and seq loops while main-session-wait is on (ADR 0123). It never reaches a role
-// pane's brief, and a flag that cannot be read becomes a warning in its place.
-// Docs: infra/plans/4-knowledge.md#step-4-upward-context
-
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FlagError } from "../flag/index.js";
 import { activePlans } from "../plan/index.js";

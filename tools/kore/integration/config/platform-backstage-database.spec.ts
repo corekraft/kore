@@ -9,8 +9,6 @@ import {
   platformHelmArgs,
 } from "../../src/config/index.js";
 
-// ADR: 0111
-
 const run = promisify(execFile);
 
 async function renderDeployment(): Promise<string> {

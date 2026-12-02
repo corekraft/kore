@@ -3,29 +3,21 @@ import { closedIdeas, trailingMetric, type CostMetric } from "./cost.js";
 import { time } from "./github-waits.js";
 import { inWindow, type Span } from "./scope.js";
 
-/** The sender a send from the main session takes: a send names no role, and one from before senders were recorded names none either. */
 export const MAIN_SESSION = "main session";
 
 export interface FollowUpSender {
-  /** The sender's role, or the main session. */
   sender: string;
-  /** Follow-ups in range from this sender. */
   events: number;
 }
 
 export interface FollowUps {
-  /** Writer sessions launched in range. */
   writerSessions: number;
-  /** Follow-ups in range by sender, most first, ties by sender name. */
   bySender: FollowUpSender[];
 }
 
 export interface FollowUpMetrics {
-  /** Follow-ups from every sender per writer session, per closed idea with a writer session, with a trailing average. */
   followUpsPerWriterSession: CostMetric;
-  /** The main session's follow-ups per writer session, with a trailing average. */
   mainFollowUpsPerWriterSession: CostMetric;
-  /** Follow-ups in range split by sender, beside the writer sessions they went to. */
   followUps: FollowUps;
 }
 
@@ -34,10 +26,6 @@ const isWriterLaunch = (e: LedgerEvent) =>
 
 const senderOf = (e: LedgerEvent) => e.senderRole ?? MAIN_SESSION;
 
-/**
- * The writer launches of an idea's events, and the sends to a pane one of them
- * launched. A send to any other pane is not a follow-up to a writer session.
- */
 function writerTraffic(own: LedgerEvent[]) {
   const launches = own.filter(isWriterLaunch);
   const panes = new Set(
@@ -50,7 +38,6 @@ function writerTraffic(own: LedgerEvent[]) {
   return { launches, sends };
 }
 
-/** Follow-ups per writer session per closed idea, from every sender and from the main session alone, each with a trailing average, and the window's split by sender. */
 export function followUpMetrics(
   byIdea: Map<string, LedgerEvent[]>,
   window: Span,
@@ -76,7 +63,6 @@ export function followUpMetrics(
   };
 }
 
-/** The writer sessions launched in range, and the follow-ups sent in range by sender, most first. */
 function followUpsInWindow(
   byIdea: Map<string, LedgerEvent[]>,
   window: Span,

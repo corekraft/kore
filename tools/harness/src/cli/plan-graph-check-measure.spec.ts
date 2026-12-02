@@ -20,9 +20,6 @@ import {
   type MeasureReport,
 } from "./plan-graph-check-measure.js";
 
-// The measure run of plan graph-check: which flags it accepts, the baseline it reads, and the lines it
-// prints. The graph, the measurement, the comparison, the gate and the record parser are each another
-// unit's (ADR 0098), so this spec fixes what the command passes to them and what it prints of them.
 vi.mock("../plan/index.js", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   compareMeasures: vi.fn(),

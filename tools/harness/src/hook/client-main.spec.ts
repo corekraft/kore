@@ -1,6 +1,3 @@
-// The client's whole call: the server's output when it answers; otherwise a start of the server when none listens,
-// then the bundle run; and only the bundle when the socket is not one the client can trust. The ask, the socket path
-// and the trust check are mocks (ADR 0098).
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { askServer, socketFor } from "./serve-client.js";
 import { socketDirFor, trustSocket, type TrustEntry } from "./socket-trust.js";
@@ -19,7 +16,6 @@ const BUNDLE = "/repo/skills/bin/harness.mjs";
 const DIR = "/run/user/1001/kore-hook";
 const SOCKET = `${DIR}/kore-hook-abc.sock`;
 
-/** The socket's entry as the trust check probed it. */
 function socketEntry(
   overrides: Partial<{ dev: number; ino: number; uid: number }> = {},
 ): TrustEntry {

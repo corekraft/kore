@@ -34,7 +34,6 @@ const xrd = (version: string) => ({
   },
 });
 
-/** The three catalog files as text, as a release tag or the working tree serves them. */
 function filesOf(snapshot: Snapshot): Record<string, string> {
   return {
     [VERSIONS]: JSON.stringify({
@@ -52,10 +51,6 @@ function filesOf(snapshot: Snapshot): Record<string, string> {
   };
 }
 
-/**
- * A fake CLI: `git show <ref>:<path>` serves the files of the ref, `git tag`
- * lists the tags, and `yq` passes its input through unchanged (JSON in, JSON out).
- */
 function cli(
   refs: Record<string, Record<string, string>>,
   tags: string[] = [],

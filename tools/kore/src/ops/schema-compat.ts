@@ -32,11 +32,6 @@ function scalarProblems(path: string, before: Schema, after: Schema): string[] {
   return problems;
 }
 
-/**
- * Ways `after` rejects a resource `before` accepted: removed or retyped
- * properties, newly required fields, narrowed enums or patterns. Additive
- * changes are compatible. `path` names the property in the messages.
- */
 export function schemaProblems(
   before: unknown,
   after: unknown,

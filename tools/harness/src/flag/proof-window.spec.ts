@@ -1,4 +1,3 @@
-// ADR: 0174
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { outcomeSection } from "../idea/index.js";
 import { fakeRepository, type FakeIdea } from "./flag-support.js";
@@ -21,7 +20,6 @@ const window = (overrides: Partial<WindowRecord> = {}): WindowRecord => ({
   ...overrides,
 });
 
-/** Sources that call the flag an app flag or not, and hold the given windows for it. */
 function sources(isAppFlag: boolean, records: WindowRecord[]): ProofSources {
   return {
     isAppFlag: () => isAppFlag,
@@ -37,7 +35,6 @@ const proven = (flag: string, source: string) => ({
   Environment: ENVIRONMENT,
 });
 
-/** An outcome section as the tool writes it: the heading, then the field lines. */
 function section(fields: Record<string, string>): string {
   return [
     "## Outcome",

@@ -1,6 +1,3 @@
-// The brief issue's read for `decision ask` (ADR 0120): the body and each comment's body and URL, read through gh,
-// which the outside-product check counts and the ask comment links. A failed call or a reply that cannot be read
-// is refused; nothing is posted.
 import {
   DecisionError,
   type BriefComment,
@@ -8,10 +5,6 @@ import {
 } from "../decision/index.js";
 import type { Runner } from "../runtime/index.js";
 
-/**
- * The body and each comment's body and URL of a brief issue, read through `gh issue view`: the brief and the
- * verdicts the outside-product check counts. A failed call is refused with the fix; nothing is posted.
- */
 export async function readIssue(
   runner: Runner,
   root: string,
@@ -38,11 +31,6 @@ export async function readIssue(
   return issueReadOf(done.stdout, target.number);
 }
 
-/**
- * The body and each comment's body and URL of a `gh issue view --json body,comments` reply, in order. A reply with
- * no body, or with no comment list, is refused: without them the brief and its verdicts cannot be read. A comment
- * with no URL is refused too: a verdict on it could not be linked.
- */
 function issueReadOf(stdout: string, number: string): IssueRead {
   let parsed: unknown;
   try {
@@ -69,10 +57,6 @@ function issueReadOf(stdout: string, number: string): IssueRead {
   };
 }
 
-/**
- * A comment as gh printed it: its body, and its URL so a verdict on it can be linked. A comment with no URL is
- * refused, naming the issue and the fix.
- */
 function commentOf(comment: unknown, number: string): BriefComment {
   const url = urlOf(comment);
   if (url === undefined) {
@@ -83,7 +67,6 @@ function commentOf(comment: unknown, number: string): BriefComment {
   return { body: commentBodyOf(comment), url };
 }
 
-/** The URL of a comment as gh printed it, or undefined when it prints none. */
 function urlOf(comment: unknown): string | undefined {
   return typeof comment === "object" &&
     comment !== null &&
@@ -93,7 +76,6 @@ function urlOf(comment: unknown): string | undefined {
     : undefined;
 }
 
-/** The body of a comment as gh printed it; a comment with no text body reads as empty, so it counts as no verdict. */
 function commentBodyOf(comment: unknown): string {
   return typeof comment === "object" &&
     comment !== null &&

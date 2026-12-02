@@ -1,11 +1,9 @@
 #!/usr/bin/env node
-// ADR: 0089
 import { readFileSync, realpathSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import type { ProbePatch } from "../config/index.js";
 import { applyProbePatches } from "../platform/index.js";
 
-/** The Helm post-renderer: patches the manifest stream with the catalog's probe patches. */
 export function postRender(manifests: string, args: string[]): string {
   if (args.length !== 1) {
     throw new Error("kore-patch expects the patches as one JSON argument");
@@ -22,8 +20,6 @@ export function postRender(manifests: string, args: string[]): string {
   return applyProbePatches(manifests, patches as ProbePatch[]);
 }
 
-// Node resolves import.meta.url to the real path, so a symlinked checkout needs
-// the same resolution for argv[1], or the entry would write nothing and exit 0.
 function isEntry(): boolean {
   try {
     return (

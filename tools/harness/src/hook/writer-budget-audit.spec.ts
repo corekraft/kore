@@ -1,8 +1,3 @@
-// The writer token budget in audit mode (idea 0088, AGENTS.md: Audit before enforce): a writer past
-// the handoff point is warned, and the call runs; the mode the inventory gives the budget's rule
-// decides warn or block. The transcript reader, the local flag and the verdict helpers are mocked
-// (ADR 0098).
-
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Mode } from "../guardrail/index.js";
 import { readTokens } from "./feedback-tokens.js";
@@ -29,15 +24,12 @@ vi.mock("./guard-verdict.js", () => ({
 }));
 
 const ROOT = "/repo";
-/** The inventory's modes as the guard hands them over: the budget's rule is in audit. */
 const AUDIT = (_rule: string): Mode => "audit";
-/** What the mocked block helper builds for enforce mode. */
 const BUDGET_BLOCK: Hit = {
   action: "block",
   rule: BUDGET_RULE,
   message: "the budget's block",
 };
-/** What the mocked warn helper builds for audit mode: the same stop, as a warning the call survives. */
 const BUDGET_WARN: Hit = {
   action: "warn",
   rule: BUDGET_RULE,
@@ -49,7 +41,6 @@ const ruleWarning: Verdict = {
   message: "[guard:bare-glob] quote the glob",
 };
 
-/** The transcript reads a writer at `tokens` cumulative tokens. */
 const atTokens = (tokens: number) =>
   vi.mocked(readTokens).mockResolvedValue({ total: tokens, grew: true });
 

@@ -17,7 +17,6 @@ import { writeEvidence, type EvidenceInput } from "./write.js";
 import { FakeRunner } from "./write-support.js";
 import { runsOf } from "./write-runs.js";
 
-// Each unit this write reads is mocked, so this spec runs the writer's own steps and no other unit's.
 vi.mock("./write-runs.js", () => ({ runsOf: vi.fn() }));
 vi.mock("./scan.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./scan.js")>()),

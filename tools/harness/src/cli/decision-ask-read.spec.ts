@@ -6,7 +6,6 @@ import { readIssue } from "./decision-ask-read.js";
 const ROOT = "/repo";
 const TARGET = { idea: "0008", number: "878", repo: "corekraft/kore" };
 
-/** A runner whose one gh call answers with the given code, stdout and stderr. */
 function runnerReplying(reply: {
   code: number;
   stdout: string;
@@ -16,7 +15,6 @@ function runnerReplying(reply: {
   return { runner: { run } satisfies Runner, run };
 }
 
-/** A runner whose gh call succeeds and prints the given stdout. */
 function runnerPrinting(stdout: string) {
   return runnerReplying({ code: 0, stdout, stderr: "" });
 }

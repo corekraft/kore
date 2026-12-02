@@ -4,10 +4,6 @@ import { join } from "node:path";
 import { test } from "vitest";
 import { findRoot } from "../../src/config/index.js";
 
-// ADR: 0116
-// The kore-backup image (issue 1639): built, signed and locked by the release
-// workflow like the Backstage image, with its own lock and no deployment.
-
 async function workflow(): Promise<string> {
   return readFile(
     join(await findRoot(), ".github/workflows/release.yaml"),

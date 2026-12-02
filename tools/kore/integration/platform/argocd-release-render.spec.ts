@@ -19,12 +19,6 @@ import {
   withAbsoluteChart,
 } from "../../src/platform/index.js";
 
-// A chart the Argo CD Application renders must render from exactly the values
-// the Application carries (helm.valuesObject, then its parameters, as
-// `helm upgrade --set` would), and must render what the Helm path renders. The
-// released charts are fetched by digest, so the repository's chart source
-// stands in for them: the same chart, read from the working tree.
-
 const digest = (fill: string) => `sha256:${fill.repeat(64)}`;
 
 interface Application {
@@ -33,7 +27,6 @@ interface Application {
   parameters: [string, string][];
 }
 
-/** The flag profiles the render must hold under: every flag on, and every flag off but the handover itself. */
 const profiles: Record<string, (flag: string) => boolean> = {
   "all flags on": () => true,
   "all flags off except platform-argocd-delivery": (flag) =>
@@ -56,14 +49,12 @@ function withFlags(
   return {
     ...repository,
     environment: { ...repository.environment, features },
-    // With database-backups on, the chart needs the facts kore would hand it (ADR 0155).
     ...(features["database-backups"] === true
       ? { backupFacts: { targetKind: "interim" as const, services: {} } }
       : {}),
   };
 }
 
-/** A lock entry for every release the environment hands to Argo CD, so the composition reads each one. */
 function lockFor(names: string[]) {
   return {
     version: 1,
@@ -82,7 +73,6 @@ function lockFor(names: string[]) {
   };
 }
 
-/** Each Application kore-config-delivery renders: its values, parameters and destination namespace. */
 function applicationsOf(rendered: string): Map<string, Application> {
   const applications = new Map<string, Application>();
   for (const doc of rendered.split("\n---\n")) {

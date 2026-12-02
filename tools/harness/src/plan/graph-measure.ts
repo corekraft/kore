@@ -1,29 +1,14 @@
-/**
- * The trial measurement (plan 18 Step 3, ADR 0192): the three numbers the backup trial is judged on,
- * read from a work graph. Chain depth is the critical path's ticket count; parallel items are the
- * open, unblocked, unassigned contracts and implementations; live gates are the live-proof and
- * owner-action tickets the critical path passes through. The trial passes when it meets two of its
- * three targets. Pure: the caller builds the graph and passes the issues in, so nothing here reads
- * GitHub or writes anything.
- */
 import { criticalPathOf } from "./graph-rules/index.js";
 import type { GraphNode, IssueInput, WorkGraph } from "./graph.js";
 
-/** The record --baseline cannot read: the message says what to write and pass instead. */
 export class GraphMeasureError extends Error {}
 
 export interface GraphMeasure {
-  /** The critical path's ticket count; null while the open tickets hold a loop, so no path exists. */
   readonly depth: number | null;
-  /** How many parallel items there are. */
   readonly parallel: number;
-  /** How many live gates the critical path passes through. */
   readonly liveGates: number;
-  /** The critical path's tickets in order; empty when no path exists. */
   readonly criticalPath: readonly number[];
-  /** The parallel items, in ascending order. */
   readonly parallelItems: readonly number[];
-  /** The live gates on the critical path, in path order. */
   readonly liveGateItems: readonly number[];
 }
 
@@ -34,7 +19,6 @@ export interface GateTarget {
   readonly name: TargetName;
   readonly direction: Direction;
   readonly target: number;
-  /** The measured number; null for depth when no critical path exists, which meets nothing. */
   readonly actual: number | null;
   readonly met: boolean;
 }
@@ -42,11 +26,9 @@ export interface GateTarget {
 export interface TrialGate {
   readonly targets: readonly GateTarget[];
   readonly metCount: number;
-  /** The trial passes when at least two targets are met. */
   readonly passed: boolean;
 }
 
-/** One number's before, after and change; the change is null when either side has no number. */
 export interface MeasureChange {
   readonly before: number | null;
   readonly after: number | null;
@@ -59,7 +41,6 @@ export interface MeasureComparison {
   readonly liveGates: MeasureChange;
 }
 
-/** The trial's targets (plan 18 Step 3): depth 5 to 3 or less, about 10 parallel items (8 or more), live gates 3 to 2 or less. */
 const TARGETS: readonly {
   readonly name: TargetName;
   readonly direction: Direction;
@@ -70,7 +51,6 @@ const TARGETS: readonly {
   { name: "liveGates", direction: "atMost", target: 2 },
 ];
 
-/** How many targets the trial must meet to pass. */
 const REQUIRED = 2;
 
 const RECORD_HELP =
@@ -98,7 +78,6 @@ export function measureOf(
   };
 }
 
-/** The trial's 2-of-3 gate over one measurement: each target met or not, and whether two are. */
 export function gateOf(measure: GraphMeasure): TrialGate {
   const actuals: Record<TargetName, number | null> = {
     depth: measure.depth,
@@ -116,7 +95,6 @@ export function gateOf(measure: GraphMeasure): TrialGate {
   return { targets, metCount, passed: metCount >= REQUIRED };
 }
 
-/** Each number's before, after and change, for --baseline. */
 export function compareMeasures(
   before: GraphMeasure,
   after: GraphMeasure,
@@ -128,11 +106,6 @@ export function compareMeasures(
   };
 }
 
-/**
- * The measure a `--measure --json` record holds, read back for --baseline. Only a whole, non-negative
- * count (or a null depth) and the three lists pass; anything else is refused with the command that
- * writes a record.
- */
 export function parseMeasureRecord(text: string): GraphMeasure {
   const measure = fieldsOf(recordOf(text)?.["measure"]);
   const refuse = () => new GraphMeasureError(RECORD_HELP);
@@ -165,17 +138,12 @@ export function parseMeasureRecord(text: string): GraphMeasure {
   };
 }
 
-/** A live gate is a live-proof ticket or an owner action (the `ready-for-human` label). */
 function isLiveGate(node: GraphNode | undefined): boolean {
   return (
     node !== undefined && (node.shape === "live-proof" || node.ownerAction)
   );
 }
 
-/**
- * The open contracts and implementations with no assignee and no open dependency. A hot-file link is
- * not a dependency, so it never holds an item back (the unblock counter's rule, #2373).
- */
 function parallelItemsOf(
   graph: WorkGraph,
   issues: readonly IssueInput[],
@@ -219,7 +187,6 @@ function changeOf(before: number | null, after: number | null): MeasureChange {
   };
 }
 
-/** The named fields of a JSON object, as a copy; undefined for anything that is not an object. */
 function fieldsOf(value: unknown): Record<string, unknown> | undefined {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
     return undefined;
@@ -235,14 +202,12 @@ function recordOf(text: string): Record<string, unknown> | undefined {
   }
 }
 
-/** A whole, non-negative count; undefined for anything else. */
 function countOf(value: unknown): number | undefined {
   return typeof value === "number" && Number.isInteger(value) && value >= 0
     ? value
     : undefined;
 }
 
-/** A list of whole, non-negative counts; undefined when it is not a list or holds anything else. */
 function listOf(value: unknown): number[] | undefined {
   if (!Array.isArray(value)) {
     return undefined;

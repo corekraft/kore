@@ -15,13 +15,10 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { EvalReport } from "../../src/delivery/index.js";
 import { main } from "../../src/testing/index.js";
 
-// The migration rules and the N-1 check run on a real git repository, with the two N-1 steps as
-// fixture executables that log what they receive. A failing step proves the release is refused.
 const fixture = fileURLToPath(new URL("./fixtures/app", import.meta.url));
 const digest = `sha256:${"e".repeat(64)}`;
 const version = "1.2.3+abc1234";
 const today = "2026-11-23";
-// A bare placeholder: the redaction checks need a string to find, never a connection string.
 const SCRATCH_URL = "scratch-database-placeholder";
 const EXPAND_CONTRACT = "Safety-pattern: expand-contract";
 
@@ -31,7 +28,6 @@ let base: string;
 let written: string[];
 let applyLog: string;
 
-// Under a git hook GIT_DIR names the real repository, so the fixture's git runs without GIT_* (#368).
 const inheritedGit = Object.entries(process.env).filter(([name]) =>
   name.startsWith("GIT_"),
 );
@@ -60,7 +56,6 @@ const git = (...args: string[]) =>
     },
   );
 
-/** An executable script that logs its database URL and exits with the given code. */
 async function script(name: string, body: string): Promise<string> {
   const path = join(scratch, name);
   await writeFile(path, `#!/bin/sh\n${body}\n`);
@@ -68,7 +63,6 @@ async function script(name: string, body: string): Promise<string> {
   return path;
 }
 
-/** The apply step records each run in the log, with the URL it was given. */
 async function applyStep(exitCode = 0): Promise<string> {
   return script(
     "apply",
@@ -76,7 +70,6 @@ async function applyStep(exitCode = 0): Promise<string> {
   );
 }
 
-/** The previous suite fails by naming the URL on stderr, which the eval must redact. */
 async function suiteStep(exitCode = 0): Promise<string> {
   return script(
     "suite",
@@ -84,7 +77,6 @@ async function suiteStep(exitCode = 0): Promise<string> {
   );
 }
 
-/** Commits the given files as the head, with the trailers under the subject. */
 async function commitHead(
   files: Record<string, string>,
   trailers: string[],
@@ -131,7 +123,6 @@ beforeEach(async () => {
   applyLog = join(scratch, "apply.log");
   git("init", "--quiet");
   await cp(join(fixture, "src"), join(app, "src"), { recursive: true });
-  // The base declares the fixture's flag, so a head that keeps it is not a new flag.
   await writeFile(
     join(app, "flags.yaml"),
     await readFile(join(fixture, "flags.json"), "utf8"),

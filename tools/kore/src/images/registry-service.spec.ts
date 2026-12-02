@@ -1,4 +1,3 @@
-// ADR: 0058
 import { expect, test, vi } from "vitest";
 import { registryPlan } from "../config/index.js";
 import { asFake, fakeRepository, fakeRunner } from "./images-support.js";

@@ -13,8 +13,6 @@ const hostnameAntiAffinity = (labels: Record<string, string>) => ({
   },
 });
 
-// The loki chart's gateway: RollingUpdate default (25% surge) plus a required
-// hostname anti-affinity against its own pods.
 const lokiGateway = {
   apiVersion: "apps/v1",
   kind: "Deployment",
@@ -213,9 +211,6 @@ test("a budget with maxUnavailable never blocks drains", () => {
   assert.deepEqual(rolloutProblems([pdb], 1), []);
 });
 
-// The new template drops the rule, but the pods of the release that is
-// running still carry it, and anti-affinity is symmetric: the old pod rejects
-// a surge pod whose labels it selects.
 function withoutAffinity() {
   const next = structuredClone(lokiGateway);
   delete (next.spec.template.spec as { affinity?: unknown }).affinity;

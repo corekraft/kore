@@ -10,9 +10,6 @@ import {
   viaGateway,
 } from "./identity-live.js";
 
-// ADR: 0059
-// Live and opt-in; see identity-live.ts. Run: npm run test:live:identity
-
 test(
   "OPA's decision input carries the authenticated source and destination principals (the waypoint forwards them in x-forwarded-client-cert; ADR 0066)",
   live,
@@ -24,7 +21,6 @@ test(
       "/api/protected",
       `Bearer ${fakeCredential}`,
     );
-    // A request with no valid principal or role must be denied, never allowed.
     assert.equal(status, 403, "the protected request must be denied by OPA");
     const logs = await read(
       repository,
@@ -48,8 +44,6 @@ test(
       decisions.length > 0,
       "the protected request produced no OPA decision",
     );
-    // Envoy's ext_authz request has no TLS peer identity behind an ambient waypoint;
-    // the waypoint synthesizes XFCC (By = waypoint, URI = authenticated caller).
     const xfcc = String(
       decisions[decisions.length - 1]?.input?.attributes?.request?.http
         ?.headers?.["x-forwarded-client-cert"],

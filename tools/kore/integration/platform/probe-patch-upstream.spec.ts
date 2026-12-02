@@ -3,8 +3,6 @@ import { test } from "vitest";
 import { loadRepository } from "../../src/config/index.js";
 import { renderChart, yamlDocuments } from "../../src/testing/index.js";
 
-// Renders the pinned chart through the real kore-patch post-renderer, so a
-// chart bump that moves a patch target fails here, not in a live run.
 test.runIf(process.env["KORE_CHECK_UPSTREAM_CHARTS"] === "1")(
   "policy-controller renders with webhook probe timeouts that survive a loaded host",
   async () => {

@@ -1,30 +1,17 @@
-// ADR: 0162
-// The pure half of the opt-in local proof of external-dns with the inmemory provider (issue #1617): the
-// throwaway environment, the three test routes, the log check and the outcome arguments. It starts nothing.
 import type { Environment } from "../config/index.js";
 
-/**
- * The domain the proof runs under. The local overlay names kore.internal, but external-dns filters on the
- * platform domain, so the throwaway copy names this one and the test names sit under it (example names only).
- */
 export const proofDomain = "example.com";
 
-/**
- * The flags the throwaway copy turns on, each after the one it needs (the manifest's requires): the external
- * Gateway needs service-listener-sets, and external-dns needs the external Gateway.
- */
 export const proofFlags = [
   "service-listener-sets",
   "external-gateway",
   "external-dns",
 ] as const;
 
-/** The namespace the test routes are created in: the external Gateway admits routes from its own namespace only. */
 const routeNamespace = "kore-system";
 const gatewayName = "kore-gateway-external";
 const listener = "http";
 
-/** The three names the proof routes through the external Gateway (ADR 0162). */
 export const proofRoutes = {
   published: {
     name: "external-dns-proof-app",
@@ -40,11 +27,6 @@ export const proofRoutes = {
   },
 } as const;
 
-/**
- * The throwaway copy's environment: the proof flags on and the proof domain in place of the overlay's, every
- * other field as given. It returns a new object and never changes the one it is given, so the tracked overlay
- * is never edited (the throwaway-overlay approach).
- */
 export function throwawayEnvironment(environment: Environment): Environment {
   const features: Record<string, boolean> = { ...environment.features };
   for (const flag of proofFlags) {
@@ -57,11 +39,6 @@ export function throwawayEnvironment(environment: Environment): Environment {
   };
 }
 
-/**
- * The three HTTPRoutes, as JSON (valid YAML, so kubectl applies it). Each is in kore-system with its parent the
- * external Gateway's http listener, and each names exactly one hostname. Each redirects to HTTPS, so no backend
- * is needed.
- */
 export function proofRoutesManifest(): string {
   const items = Object.values(proofRoutes).map((route) => ({
     apiVersion: "gateway.networking.k8s.io/v1",
@@ -99,12 +76,10 @@ export function proofRoutesManifest(): string {
 
 const ownerId = "kore-vps";
 
-/** A log line as its words: quotes and backslashes separate words, so a quoted message splits like its text. */
 function wordsOf(line: string): string[] {
   return line.replace(/["\\]/g, " ").split(/\s+/);
 }
 
-/** Whether the line holds one of the actions on the name as adjacent words, with the record type after it when given. */
 function changesName(
   line: string,
   name: string,
@@ -120,13 +95,6 @@ function changesName(
   );
 }
 
-/**
- * Checks external-dns's log of planned changes for the proof. The published name must have a planned A record
- * and an ownership TXT line with the owner id kore-vps (ADR 0162). The outside and internal names must have no
- * planned change at all, which is what the domain filter and the internal exclusion do by configuration. No
- * planned delete may appear, since the policy is upsert-only. It returns one problem per failed check, each
- * naming its name; an empty list is a pass.
- */
 export function externalDnsLogProblems(log: string): string[] {
   const lines = log.split("\n");
   const problems: string[] = [];
@@ -176,11 +144,6 @@ export function externalDnsLogProblems(log: string): string[] {
 const summary =
   "external-dns in local with the inmemory provider: app.example.com planned an A record and its ownership TXT (owner kore-vps); app.example.org and api.internal.example.com planned nothing; no delete was planned. The Cloudflare read-back is not covered here, and a record without an ownership TXT is not covered on the inmemory provider.";
 
-/**
- * The harness outcome record for a green proof: a confirmed verification of external-dns in local from a live
- * run (ADR 0077). The evidence names the checkout and the logs read. Refuses an empty idea, and evidence that
- * is not one line or holds an HTML comment, since outcome record refuses those too.
- */
 export function outcomeArgs(
   idea: string,
   evidence: string,

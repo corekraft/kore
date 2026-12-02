@@ -1,5 +1,3 @@
-// The runtime barrel: the one surface other domains import the runtime through.
-// Every unit it re-exports is automocked, so each export is checked for identity.
 import { expect, it, vi } from "vitest";
 import * as runtime from "./index.js";
 import * as clock from "./clock.js";

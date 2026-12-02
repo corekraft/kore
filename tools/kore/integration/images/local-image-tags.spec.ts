@@ -10,8 +10,6 @@ import {
 } from "../../src/testing/index.js";
 import { buildAndSignLocalImage } from "../../src/images/index.js";
 
-// Docs: AGENTS.md "Deploy what was verified."
-
 const registryReference = vi.hoisted(() => vi.fn());
 vi.mock("../../src/images/registry.js", () => ({
   localRegistryReference: registryReference,
@@ -33,7 +31,6 @@ async function checkout(): Promise<Repository> {
   return { ...(await loadRepository("local")), root };
 }
 
-/** The tags one build used: docker build, node import, registry copy and digest read-back. */
 async function tagsOfOneBuild() {
   const { runner, calls } = fakeRunner();
   stubRegistry(registryReference, registryHead);
@@ -45,7 +42,6 @@ async function tagsOfOneBuild() {
   const build = argv("docker", "build");
   const built = build[build.indexOf("--tag") + 1]!;
   const imported = argv("k3d", "image")[2];
-  // Only this build's lookups: the source-tag lookup comes before the run's own tag.
   const read = registryHead.mock.calls
     .slice(headsBefore)
     .map(([url]) => String(url).split("/manifests/")[1]!)
@@ -120,7 +116,6 @@ test("the host tag is removed even when the build fails after it", async () => {
 });
 
 test("a second build landing mid-run leaves the first run deploying the digest it pushed", async () => {
-  // A registry where a push overwrites its tag, as a real one does.
   const registry = new Map<string, string>();
   const pushed: string[] = [];
   const digestOfPush = (n: number) =>
@@ -147,7 +142,6 @@ test("a second build landing mid-run leaves the first run deploying the digest i
         command === "docker" &&
         args.join(" ").includes("images push") &&
         push &&
-        // The source-tag publish names the run tag as its source, not a new push.
         !registry.has(push[1]!)
       ) {
         const digest = digestOfPush(pushed.length + 1);
@@ -155,7 +149,6 @@ test("a second build landing mid-run leaves the first run deploying the digest i
         registry.set(push[1]!, digest);
         if (pushed.length === 1 && !secondDone) {
           secondDone = true;
-          // Another worktree's build publishes before the first reads its digest.
           await buildAndSignLocalImage(
             await checkout(),
             racing,

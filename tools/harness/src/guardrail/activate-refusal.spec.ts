@@ -1,7 +1,3 @@
-// What a refusal leaves behind: one comment on the idea, and no change to the mode.
-// Every port, the inventory parser and the text edits are mocks.
-// Docs: infra/plans/12-self-improving-loop.md#step-4-guardrail-activation-gate
-
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { type IssueComment } from "./activate.js";
 import {

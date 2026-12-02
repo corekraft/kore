@@ -6,7 +6,6 @@ import { Tally, type StageTotals } from "./tally.js";
 
 vi.mock("./scope.js");
 vi.mock("./wip.js");
-// The real fold is spread-free; this double folds the same way, so the site's result is what it passes in.
 const fold = vi.hoisted(() => ({
   least: (values: Iterable<number>) => {
     let m = Infinity;

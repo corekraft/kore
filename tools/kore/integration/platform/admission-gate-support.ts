@@ -1,4 +1,3 @@
-// Fakes for the application admission gate integration specs.
 import { CommandError, type Runner } from "../../src/runtime/index.js";
 
 export interface Call {

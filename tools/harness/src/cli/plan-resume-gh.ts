@@ -1,12 +1,7 @@
-// The gh ports of `plan resume`: the issue's comments and main's head are read with read-only gh calls, and the one Resume
-// comment is posted or updated in place. Each call runs in the checkout and names the issue's repository, so no current
-// repository is assumed. The plan's resume functions take these ports, so they never start a process themselves.
-
 import { CommandError, type CliDeps } from "../runtime/index.js";
 import type { ResumeComment, ResumePorts } from "../plan/index.js";
 import { succeeded } from "./plan-ranking-ask.js";
 
-/** One comment line from gh's JSON output, as its id and body; undefined when a field is missing. */
 function parseComment(line: string): ResumeComment | undefined {
   let value: unknown;
   try {
@@ -26,7 +21,6 @@ function parseComment(line: string): ResumeComment | undefined {
     : undefined;
 }
 
-/** The issue's comments from gh's JSON lines, one per line; refused when a line is not a readable comment. */
 function commentsOf(stdout: string, number: string): ResumeComment[] {
   return stdout
     .split("\n")
@@ -43,7 +37,6 @@ function commentsOf(stdout: string, number: string): ResumeComment[] {
     });
 }
 
-/** The gh-backed ports on one issue, each call run in the checkout and naming the issue's repository. */
 export function resumePortsOf(
   deps: Pick<CliDeps, "runner" | "env">,
   root: string,

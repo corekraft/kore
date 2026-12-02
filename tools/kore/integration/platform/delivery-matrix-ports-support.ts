@@ -26,7 +26,6 @@ interface Port {
   port: number;
 }
 
-/** The Services in a render, by name, with each one's ports. */
 function servicePorts(text: string): Map<string, Port[]> {
   const services = new Map<string, Port[]>();
   for (const doc of text.split(/^---$/m)) {
@@ -54,7 +53,6 @@ function servicePorts(text: string): Map<string, Port[]> {
   return services;
 }
 
-/** Each HTTPRoute backend whose Service is missing, lacks the port, or leaves the port unnamed. */
 function routePortProblems(
   set: FlagSet,
   chart: string,
@@ -84,7 +82,6 @@ function routePortProblems(
     .filter((problem) => problem !== "");
 }
 
-/** Every Gateway Service port is named once merged, and every Route's port is a named Service port. */
 export async function portProblems(
   set: FlagSet,
   repository: Repository,
@@ -112,8 +109,6 @@ export async function portProblems(
       );
     }
   }
-  // The portal's charts are Helm-owned, not delivered, but their Route goes to a
-  // Service of their own, so the same reference is checked on the Helm path.
   const portal = enabledComponents(repository).find(
     (c) => c.name === "kore-platform-backstage",
   );

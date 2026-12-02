@@ -1,6 +1,5 @@
 import type { CommandHelp } from "../runtime/index.js";
 
-/** The help record of `lanes sync`; the command reads it from here, so the usage text and the code stay in step. */
 export const syncHelp: CommandHelp = {
   purpose:
     "Mirrors GitHub's open issues and pull requests into bd for the plan 18 lanes: creates the items bd lacks, adds the blocks edges that are missing, and closes the bd items whose GitHub issue or PR has closed. It only adds and closes; it never reopens, deletes, reprioritises or relabels an item. After the writes, each pass proposes the one product lead to start next (plan 18 Step 6): the first product with ready work and no live lead, in computed-priority order, the top product's lane and the factory first, needing a saved Herdr space, and not while the 1-minute load is 8 or more. It also names the running topic lanes to stop, each once every item it held is labelled for a product and picked up, and the running product leads whose product has no ready work left, each to stop (plan 18 Step 6, #2352: a product lead stands only while it has ready work). The proposal starts and stops nothing. Each pass ends by reporting the whole open graph's check, as plan graph-check --all runs it: its findings, its legacy unshaped count and the top findings. The report never fails the sync.",

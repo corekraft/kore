@@ -38,7 +38,6 @@ vi.mock("./readiness-poll.js", async (importOriginal) => ({
 }));
 
 beforeEach(primeReadinessFakes);
-// The foreign names are read from the records, and none of these fixtures names one.
 beforeEach(() => {
   vi.mocked(foreignCertificateResources).mockReturnValue([]);
 });

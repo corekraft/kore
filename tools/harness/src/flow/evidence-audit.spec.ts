@@ -4,18 +4,15 @@ import { evidenceAudit } from "./evidence-audit.js";
 import { time } from "./github-waits.js";
 import { inWindow } from "./scope.js";
 
-// Factories, not automocks: an automock loads the real module, which the budget charges to each test.
 vi.mock("./github-waits.js", () => ({ time: vi.fn() }));
 vi.mock("./scope.js", () => ({ inWindow: vi.fn() }));
 
-/** The window is [10, 1000) in milliseconds: it starts at 10 and ends before 1000. */
 const WINDOW: [number, number] = [10, 1000];
 const HEAD = "995ea18e2a34905847131e893208bd705863304b";
 const OTHER_HEAD = "26860690f7a0f0f3c5d09449084795287de39f9d";
 
 let ids = 0;
 
-/** An event at `ms`, which the mocked clock reads back from its occurredAt. */
 function event(
   ms: number,
   kind: LedgerEvent["kind"],

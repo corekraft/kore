@@ -1,6 +1,3 @@
-// The secret scan over a body before it is posted: the scan task's TruffleHog check, on stdin (ADR 0030, ADR 0195).
-
-/** The arguments of `mise run scan-secrets`'s check, run over the body on standard input. */
 export const SCAN_ARGS = [
   "stdin",
   "--results=verified,unknown,unverified",
@@ -10,16 +7,13 @@ export const SCAN_ARGS = [
   "--json",
 ] as const;
 
-/** The exit code TruffleHog gives for a finding under --fail. */
 export const FINDINGS_EXIT = 183;
 
-/** One finding: the detector that named it and the text it matched. The text is never shown. */
 export interface Finding {
   detector: string;
   raw: string;
 }
 
-/** The findings in the scanner's JSON output; its log lines carry no detector and are skipped. */
 export function findingsOf(stdout: string): Finding[] {
   const found: Finding[] = [];
   for (const line of stdout.split("\n")) {
@@ -42,10 +36,6 @@ export function findingsOf(stdout: string): Finding[] {
   return found;
 }
 
-/**
- * Says where a finding is in the body, by line, and never repeats the secret. The line is
- * found by locating the matched text in the body, in this process; the text is not printed.
- */
 export function findingMessage(body: string, finding: Finding): string {
   const at = finding.raw === "" ? -1 : body.indexOf(finding.raw);
   const where =

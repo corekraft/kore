@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { JudgeError, parseDeclaration, type Pattern } from "../judge/index.js";
 import { briefOf, missingPartsOf, profileOf } from "./profile.js";
 
-// The precheck's parser belongs to the judge domain; this unit takes the answer it is given.
 vi.mock("../judge/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../judge/index.js")>()),
   parseDeclaration: vi.fn(),

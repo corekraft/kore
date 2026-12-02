@@ -1,4 +1,3 @@
-// ADR: 0140
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import {
@@ -9,12 +8,6 @@ import {
   type Repository,
   internalGateway,
 } from "../../src/config/index.js";
-
-// With platform-argocd-delivery on, only argocd-owned releases are handed to
-// Argo CD. kore-otlp-route is owned by kore (ADR 0140), so it stays on the Helm
-// path and takes its name and Gateway from the same arguments the Helm path
-// passes, with the flag on. Nothing reaches the PostgreSQL-style Application
-// branch in the delivery chart, because the route is not a handed-over release.
 
 async function repositoryWith(
   flags: Record<string, boolean>,

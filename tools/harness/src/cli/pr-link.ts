@@ -8,15 +8,6 @@ const PULL_REQUEST = /\/pull\/(\d+)\s*$/;
 const NOT_RECORDED =
   "The pull request is open, but its link to the writer was not recorded";
 
-/**
- * Records the pull request a writer opened as one pr.linked event, through the ledger's own
- * writer. Only a writer's spawn has a writer to link, so any other pane writes nothing. The
- * event carries the number and the session name from the spawn environment, and the idea the
- * pull request serves (`none` when it serves none), and no other text (ADR 0126).
- * Returns the warning to print, or undefined when the link is written or none is due. A
- * ledger problem never blocks the pull request, which gh has already opened; an error that is
- * not a file error is a bug, and is rethrown.
- */
 export async function linkPullRequest(
   deps: CliDeps,
   url: string,

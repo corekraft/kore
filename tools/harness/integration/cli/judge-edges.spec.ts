@@ -14,7 +14,6 @@ const job = (name: string) => ({
 
 const HEAD = "abc1234def5678abc1234def5678abc1234def56";
 
-/** gh run list: one dispatched run for the head by default. */
 const runList = (stdout: string): FakeResponse => ({
   match: (c, a) => c === "gh" && a[0] === "run" && a[1] === "list",
   result: { stdout },
@@ -165,7 +164,6 @@ describe("judge precheck readable output and errors", () => {
     h.deps.bundleUrl = BUNDLE;
     expect(await run(["judge", "precheck", "7", "--json"], h.deps)).toBe(1);
     const lines = h.err().split("\n");
-    // The freshness check warns first when gh cannot say; the JSON error is the line that follows.
     expect(lines[0]).toMatch(/^warning: /);
     const json = lines.find((line) => line.startsWith("{")) ?? "";
     expect(JSON.parse(json).error).toContain("unreadable");

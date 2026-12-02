@@ -1,9 +1,3 @@
-// Finding the transcript directories of a repository and its worktrees, and
-// reading them, as a unit: the file system and the process runner are typed
-// mocks over a small tree. Real directories and real git are in
-// integration/hook/retro-transcripts.spec.ts.
-// Docs: infra/plans/5-self-maintenance.md#step-2-deterministic-retrospective-scan
-
 import { describe, expect, it, vi } from "vitest";
 import type { FileSystem, RunResult, Runner } from "../runtime/index.js";
 import {
@@ -12,7 +6,6 @@ import {
   repoTranscriptDirs,
 } from "./retro-transcripts.js";
 
-/** A small file tree: directories with their entries, and the heads and texts of files. */
 interface Tree {
   dirs: Record<string, string[]>;
   heads?: Record<string, string>;
@@ -25,7 +18,6 @@ const notFound = (path: string) =>
     Object.assign(new Error(`ENOENT ${path}`), { code: "ENOENT" }),
   );
 
-/** A typed file system over a tree; only the four reads the unit makes are mocks. */
 function fakeFs(tree: Tree) {
   return {
     readdir: vi.fn<FileSystem["readdir"]>((path) =>
@@ -47,7 +39,6 @@ function fakeFs(tree: Tree) {
   };
 }
 
-/** The fake as the file system the unit reads through; the four reads are mocks, so the one assertion stands for the rest. */
 function port(fake: ReturnType<typeof fakeFs>): FileSystem {
   const used: Pick<
     FileSystem,
@@ -56,7 +47,6 @@ function port(fake: ReturnType<typeof fakeFs>): FileSystem {
   return used as FileSystem;
 }
 
-/** A process runner whose answer depends on the git verb it is asked. */
 function gitRunner(answers: Record<string, string>, code = 0) {
   const run = vi.fn<Runner["run"]>((_command, args) =>
     Promise.resolve<RunResult>({
@@ -75,7 +65,6 @@ const repo = {
   branches: ["fix/known"],
 };
 
-/** A transcript head as JSONL lines. */
 const head = (...events: object[]) =>
   `${events.map((e) => JSON.stringify(e)).join("\n")}\n`;
 

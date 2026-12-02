@@ -1,6 +1,3 @@
-// One session's bare sends and spawn-brief session name as a unit: the transcript
-// helpers and the bare classifier are mocked, so only SessionAnalysis runs.
-
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { bareSends } from "./retro-bare.js";
 import {

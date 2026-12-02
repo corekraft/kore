@@ -1,6 +1,3 @@
-// The ranking text read by the real loader and the real kb flow parser, from the empty example in the repository and from texts written as Prettier leaves them: the example is a valid ranking that ranks nothing, so a fresh checkout falls back to bd priority; a ranking with trailing commas reads, and an invalid one names each problem.
-// Docs: infra/plans/18-product-lanes.md
-
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";

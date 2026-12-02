@@ -4,8 +4,6 @@ import { type Repository } from "../../src/config/index.js";
 import { helmTemplateArgs } from "../../src/platform/index.js";
 import { withAbsoluteChart } from "../../src/testing/index.js";
 
-// Shared by the Gateway Service and database listener integration specs.
-
 export function render(repository: Repository): string {
   const component = repository.catalog.components.find(
     (c) => c.name === "kore-platform-config",
@@ -27,8 +25,6 @@ export interface ServicePort {
   nodePort?: number;
 }
 
-// The overlay's ports as rendered, for either class: the ConfigMap's embedded
-// Service and the AgentgatewayParameters carry the same `ports:` list.
 export function overlayPorts(output: string): ServicePort[] {
   const block = /\n\s+ports:\n((?:\s+(?:- )?\w+: [^\n]+\n)+)/.exec(output);
   assert.ok(block, "the overlay declares ports");
@@ -48,10 +44,6 @@ export function overlayPorts(output: string): ServicePort[] {
     });
 }
 
-// What each controller generates for the Gateway's listeners before the overlay
-// merges in. agentgateway v1.7.0 makes one port per port number, named
-// `listener-<port>`; Istio 1.31.4 makes one per port number too, named after the
-// first listener on it, beside its own status-port.
 export function generatedPorts(
   gatewayClass: string,
   port: number,
@@ -78,8 +70,6 @@ export function generatedPorts(
       ];
 }
 
-// A Service merges its ports on `port`: a matching entry is updated in place,
-// any other is appended as it stands.
 export function merge(generated: ServicePort[], overlay: ServicePort[]) {
   const merged = generated.map((p) => ({ ...p }));
   for (const entry of overlay) {

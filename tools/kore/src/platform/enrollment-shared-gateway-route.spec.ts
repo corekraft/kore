@@ -12,10 +12,6 @@ vi.mock("./image-inventory.js", () => ({
   enrollmentLabel: "policy.sigstore.dev/include",
 }));
 
-// ADR: 0134
-// A route waits for admission inside its own component's readiness check, so
-// the namespace is labelled before that component, not after every phase (#1388).
-
 const label = "platform.kore.dev/shared-gateway";
 const otlpRoute = () =>
   fakeComponent({
@@ -27,7 +23,6 @@ const otlpRoute = () =>
 const flags = (features: Record<string, boolean>) =>
   fakeRepository({ imageInventory: "audit", features });
 
-/** Runs the enrollment and returns every command it ran. */
 async function enroll(
   features: Record<string, boolean>,
   component = otlpRoute(),

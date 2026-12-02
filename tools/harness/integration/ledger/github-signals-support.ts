@@ -5,14 +5,11 @@ import { pollSignals } from "../../src/ledger/index.js";
 
 const PATH = "/repo/.kore/state/ledger.jsonl";
 
-/** A JSON value gh prints, or a function that answers by the call's arguments. */
 type Answer = unknown;
 
-/** The query of a `gh api` path the call names, as the URL parses it. */
 export const queryOf = (text: string) =>
   new URLSearchParams(/\?(\S*)/.exec(text)?.[1] ?? "");
 
-/** The runs API's answer for the page a call asks for: `runs` split into pages of 100, and the total. */
 export function runsPage(runs: unknown[], text: string) {
   const page = Number(queryOf(text).get("page") ?? 1);
   return {
@@ -21,7 +18,6 @@ export function runsPage(runs: unknown[], text: string) {
   };
 }
 
-/** The GraphQL pull request search's answer: one page holding these pull requests. */
 export const prSearch = (nodes: unknown[]) => ({
   data: {
     search: {
@@ -32,10 +28,6 @@ export const prSearch = (nodes: unknown[]) => ({
   },
 });
 
-/**
- * Answers each `gh` call by a fragment of its arguments; anything else is an empty list, or an empty
- * pull request search. A workflow's run list is paged by the call's page.
- */
 export function setup(answers: Record<string, Answer>, code = 0) {
   const fs = new MemoryFileSystem();
   const clock = {
@@ -83,7 +75,6 @@ export function setup(answers: Record<string, Answer>, code = 0) {
   return { poll, stored, calls, ledger };
 }
 
-/** A run as the runs API lists it, with a title that must never be recorded. */
 export const run = (
   id: number,
   conclusion: string,

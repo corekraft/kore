@@ -25,7 +25,6 @@ const FS = { readFile: vi.fn<(path: string) => Promise<string>>() };
 const CLOCK = { tag: "clock" };
 const git = vi.fn<Runner["run"]>();
 
-/** The one assertion: a fake whose members the unit reads only through the mocked checks and the runner. */
 const asCliDeps = (parts: object) => parts as CliDeps;
 const deps = asCliDeps({
   root: () => Promise.resolve(ROOT),
@@ -40,15 +39,12 @@ const ok = (stdout = "", code = 0, stderr = ""): RunResult => ({
   stderr,
 });
 
-/** git answers by its first argument, as the unit asks it: ls-files lists, log dates, config reads core.bare. */
 function gitAnswers(answers: Record<string, RunResult>) {
   git.mockImplementation((_command, args) =>
     Promise.resolve(answers[args[0] ?? ""] ?? ok()),
   );
 }
 
-/** The deps kbCheck handed to the knowledge run, read from the call it made. */
-/** The deps kbCheck handed to the knowledge run, read from the call it made; kbCheck sets every member. */
 const kbDepsOf = (): Required<KbDeps> => {
   const call = vi.mocked(run).mock.calls.at(0);
   if (call === undefined) {

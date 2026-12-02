@@ -8,7 +8,6 @@ const NO_ROOT_MESSAGE =
   "Cannot find the main checkout root for the shared ledger. Run inside the repository, set KORE_ROOT to its root, or pass --ledger <path>.";
 import { MAIN, ctx } from "./ledger-command-support.js";
 
-// The follow and the main root are doubles: their own specs cover them (ADR 0098).
 vi.mock("../ledger/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../ledger/index.js")>()),
   followTerminals: vi.fn(),

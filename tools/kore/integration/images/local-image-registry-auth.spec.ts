@@ -32,8 +32,6 @@ afterEach(async () => {
   );
 });
 
-// The host dials the forward address the digest test expects: with
-// registry-by-name pinned off the registry is reached through its forward.
 async function testRepository(): Promise<Repository> {
   const root = await mkdtemp(join(tmpdir(), "kore-local-image-"));
   roots.push(root);

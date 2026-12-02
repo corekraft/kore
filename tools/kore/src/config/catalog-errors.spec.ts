@@ -10,7 +10,6 @@ import { takeOwnershipWithoutReason } from "./helm-options.js";
 import type { Component } from "./types.js";
 import { fakeComponent, fakeEnvironment } from "./config-support.js";
 
-// Factories, not automocks: the collaborators' real modules never load here.
 vi.mock("./crd-ownership.js", () => ({
   crdGroupErrors: vi.fn(),
   crdNameFormatErrors: vi.fn(),
@@ -24,7 +23,6 @@ const environment = fakeEnvironment({
   providerOwnedCRDGroups: { "k3s.cattle.io": "shipped by k3s" },
 });
 
-/** A component with the given name, and the CRDs it owns when named. */
 function component(name: string, ownsCRDs?: string[]): Component {
   return fakeComponent(ownsCRDs === undefined ? { name } : { name, ownsCRDs });
 }

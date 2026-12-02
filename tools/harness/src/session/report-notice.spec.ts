@@ -56,7 +56,6 @@ let deps: FakeDeps;
 let registry: FakeRegistry;
 let terminals: FakeTerminals;
 
-/** Routes the record to hc over these terminals: a parent t1 in the main checkout, and the writer t2 in its worktree. */
 async function setUpTerminals(self: string | undefined): Promise<void> {
   terminals = new FakeTerminals(self === undefined ? {} : { self });
   await terminals.run({ argv: ["claude"], cwd: "/main" });

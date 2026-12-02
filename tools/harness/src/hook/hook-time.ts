@@ -1,15 +1,10 @@
-// A hook run's CPU, written to the hook-times file beside the ledger so `flow hooks` can report what hooks cost a host (#2354).
-// Only while hook-server is on in the local overlay: with it off, a hook run measures, resolves and writes nothing, so the
-// hooks behave exactly as before. The flag is read from this checkout's overlay, the one the launcher reads.
 import { join } from "node:path";
 import { mainRoot, type CliDeps } from "../runtime/index.js";
 import { localFlagOn } from "./guard-local-flag.js";
 import { HOOK_TIMES_FILE, hookTimeLine } from "./hook-time-file.js";
 
-/** The flag that routes the hooks through the resident server, and turns their timing on. */
 export const HOOK_SERVER_FLAG = "hook-server";
 
-/** A hook's name in the file: its name, and its operand after a colon when it has one. */
 export function hookTimeName(
   name: string,
   operand: string | undefined,
@@ -17,16 +12,13 @@ export function hookTimeName(
   return operand === undefined ? name : `${name}:${operand}`;
 }
 
-/** File-system refusals a timing expects (no state dir, no permission, a read-only disk), skipped quietly. */
 const EXPECTED_FS_CODES: readonly string[] = ["ENOENT", "EACCES", "EROFS"];
 
-/** The file-system code `error` carries (ENOSPC, EACCES and the like), when it carries one. */
 function fsCodeOf(error: unknown): string | undefined {
   const code = (error as { code?: unknown } | null)?.code;
   return typeof code === "string" ? code : undefined;
 }
 
-/** The session the host's payload names, when it names one. */
 function sessionOf(payload: unknown): string | undefined {
   if (typeof payload !== "object" || payload === null) {
     return undefined;
@@ -35,12 +27,6 @@ function sessionOf(payload: unknown): string | undefined {
   return typeof session === "string" && session !== "" ? session : undefined;
 }
 
-/**
- * Records the CPU one hook run used, read from `meter`, while hook-server is on. Best effort: an
- * expected file-system refusal (ENOENT, EACCES, EROFS) from the flag read or the append is skipped
- * quietly; any other failure is named in one stderr line, with a hint to check .kore/state only when
- * it carries a file-system code. Neither throws, so the hook's verdict and exit code never depend on it.
- */
 export async function recordHookTime(
   deps: CliDeps,
   name: string,

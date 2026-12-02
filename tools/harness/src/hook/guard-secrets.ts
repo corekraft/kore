@@ -1,5 +1,3 @@
-// Secret material and encrypted paths: blocking rules shared by the Bash and
-// file checks.
 import { block, type GuardContext, type Hit } from "./guard-verdict.js";
 
 export const SECRET_PATH =
@@ -13,10 +11,6 @@ export const secretBlock = (): Hit =>
       "Instead, use a kore command that streams the secret through stdin, or ask the user to handle it.",
   );
 
-/**
- * Whether a `security` call reads the kore.* identity items (the judge PAT, the writer App key) or dumps
- * the keychain. A hint only: a writer under the ADR 0095 sandbox, which denies the keychain, is the boundary.
- */
 export const readsKoreKeychain = (
   name: string,
   args: readonly string[],
@@ -45,9 +39,7 @@ export async function loadSopsPatterns(ctx: GuardContext): Promise<RegExp[]> {
     const source = (match[1] as string).trim().replace(/^['"]|['"]$/g, "");
     try {
       patterns.push(new RegExp(source));
-    } catch {
-      // An unparsable pattern cannot be checked; skip it rather than block work.
-    }
+    } catch {}
   }
   return patterns;
 }

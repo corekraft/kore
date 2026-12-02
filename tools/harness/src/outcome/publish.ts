@@ -46,7 +46,6 @@ function parseView(stdout: string, target: Target): View {
   }
 }
 
-/** The `gh issue edit` flags that leave exactly the wanted outcome label, none when it already does. */
 function labelFlags(have: string[], wanted: string): string[] {
   const stale = have.filter((l) => l.startsWith("outcome:") && l !== wanted);
   return [
@@ -55,7 +54,6 @@ function labelFlags(have: string[], wanted: string): string[] {
   ];
 }
 
-/** The fix for a label the repository does not have, or undefined when gh failed for another reason. */
 function missingLabel(
   stderr: string,
   wanted: string,
@@ -67,11 +65,6 @@ function missingLabel(
     : undefined;
 }
 
-/**
- * Brings an idea's issue in line with its recorded outcome: one comment, exactly one
- * outcome label, closed. Each step is skipped when already done, so a rerun after a
- * partial failure finishes the rest and a finished issue gets no gh write at all.
- */
 export async function publishOutcome(
   runner: Runner,
   root: string,

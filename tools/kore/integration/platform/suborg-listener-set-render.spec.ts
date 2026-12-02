@@ -15,14 +15,6 @@ import {
   suborgOn,
 } from "./suborg-render-support.js";
 
-// Issue 1634 (spec #1612, ADR 0159): with suborg-tenancy, service-listener-sets and
-// platform-hostname-ownership on, the Organization composition makes one ListenerSet and one
-// wildcard Certificate per suborg, in the suborg's own namespace. The ListenerSet attaches to
-// the internal Gateway, serves one HTTPS listener for the wildcard of the suborg's internal zone,
-// and admits routes from its own namespace only. The Gateway, its namespace, its port and the
-// issuer are the environment's, passed by kore. Off, the render is byte-identical to the
-// suborg-tenancy golden.
-
 const listenerOn: string[] = [
   ...suborgOn(true),
   "--set",
@@ -45,13 +37,11 @@ const listenerOn: string[] = [
 
 const grantName = "crossplane-suborg-listener-sets";
 
-/** A suborg whose internal zone is the record's default, as the XRD requires it to be. */
 const api = {
   metadata: { name: "api" },
   spec: { ...suborg.spec, internalZone: "api.internal.example.com" },
 };
 
-/** The Organization composition's listener-set step, rendered for a suborg. */
 async function suborgListenerSet(
   resource: Record<string, unknown> = api,
   extra: string[] = [],
@@ -63,17 +53,12 @@ async function suborgListenerSet(
   return renderStep(step, resource);
 }
 
-/** The documents of a kind in a render, each as one string. */
 function ofKindAll(rendered: string, kind: string): string[] {
   return documents(rendered).filter((document) =>
     new RegExp(`^kind: ${kind}$`, "m").test(document),
   );
 }
 
-/**
- * The one object of a kind in a render, without the comment lines Helm writes above it (its
- * `# Source:` header and the chart's own notes), so the object's own text can be compared whole.
- */
 function objectOf(rendered: string, kind: string): string {
   const found = ofKind(rendered, kind);
   assert.ok(found, `a ${kind} renders`);
@@ -273,7 +258,6 @@ test("the wildcard of a suborg is the only domain the step names: the template h
   assert.doesNotMatch(step, /kore\.internal|example\.com|\.internal\./);
 });
 
-/** The rendered documents that carry a name, of any kind. */
 function grantsNamed(rendered: string, name: string): string[] {
   return documents(rendered).filter((document) =>
     new RegExp(`^  name: ${name}$`, "m").test(document),

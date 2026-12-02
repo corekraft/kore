@@ -4,7 +4,6 @@ import { GITHUB_EVENT, LEDGER_PATH, ctx } from "./ledger-command-support.js";
 import { pollEveryPeriod } from "./ledger-poll-every.js";
 import { pollOnce } from "./ledger-poll-once.js";
 
-// The loop, one poll and the stamp are doubles: their own specs cover them (ADR 0098).
 vi.mock("../ledger/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../ledger/index.js")>()),
   pollEvery: vi.fn(),

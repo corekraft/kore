@@ -3,13 +3,8 @@ import type { CliDeps, Clock, FileSystem, Runner } from "../runtime/index.js";
 
 export const ROOT = "/repo";
 
-/**
- * A file system whose every member is a typed mock property (not a method),
- * so a spec can read and assert on each one; it answers nothing until a spec sets it.
- */
 export type FakeFileSystem = { [K in keyof FileSystem]: Mock<FileSystem[K]> };
 
-/** The dependencies a plan command reads, with each one a typed mock property. */
 export type FakeDeps = Omit<
   CliDeps,
   "fs" | "root" | "stdout" | "stderr" | "stdin" | "clock"
@@ -42,7 +37,6 @@ export function fakeFileSystem(): FakeFileSystem {
   };
 }
 
-/** Every dependency a plan command reads, as typed mocks. Build one per test. */
 export function fakeDeps(): FakeDeps {
   return {
     runner: { run: vi.fn<Runner["run"]>() },

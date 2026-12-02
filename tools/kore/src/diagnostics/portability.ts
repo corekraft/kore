@@ -8,12 +8,6 @@ export interface PortabilityReport {
   applications: string[];
 }
 
-/**
- * Provider names match as values: k3d, k3s and local_path as standalone tokens
- * (underscore forms included), local-path only as the rancher.io provisioner or
- * a storageClassName or provisioner value, so cache-local-path and
- * /data/local-path/ stay neutral.
- */
 const providerSpecific =
   /\b(?:minikube|eks|gke|aks|azure|aws|gcp)\b|(?<![a-z0-9])(?:k3d|k3s|local_path)(?![a-z0-9])|rancher\.io\/local-path|\b(?:storageClassName|provisioner)\s*:\s*["']?local-path(?![\w-])/i;
 const providerHint =
@@ -35,7 +29,6 @@ async function filesIn(directory: string): Promise<string[]> {
   return files;
 }
 
-/** Renders a chart with its own values only, so no overlay can mask a provider dependency. */
 async function renderCommon(
   runner: Runner,
   application: string,

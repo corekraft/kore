@@ -1,4 +1,3 @@
-// ADR: 0138
 import { describe, expect, it, vi } from "vitest";
 import { FlagError, parseReleaseLock } from "../flag/index.js";
 import type { CommandContext } from "../runtime/index.js";
@@ -10,7 +9,6 @@ vi.mock("../flag/index.js", async (importOriginal) => ({
   parseReleaseLock: vi.fn(),
 }));
 
-/** A command context whose file system reads through the given function, and whose options are as given. */
 function contextWith(
   readFile: (path: string) => Promise<string>,
   options: CommandContext["options"] = {},
@@ -30,7 +28,6 @@ describe("text reads one trimmed option", () => {
     expect(text({ environment: "  vps " }, "environment")).toBe("vps");
   });
 
-  // A value the parser never produces (a number) is passed through a cast, to check the guard for it.
   it.each([
     ["a blank string", { environment: "   " }],
     [

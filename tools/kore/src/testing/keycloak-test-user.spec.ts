@@ -38,10 +38,6 @@ interface Call {
   input?: string | undefined;
 }
 
-/**
- * A runner that answers kubectl with the admin Secret, the token request with a
- * token, and every other curl request with what `answer` returns for its config.
- */
 function fakeRunner(answer: (curlConfig: string) => string) {
   const calls: Call[] = [];
   const run = vi.fn(
@@ -63,7 +59,6 @@ function fakeRunner(answer: (curlConfig: string) => string) {
 const created =
   "HTTP/2 201\nlocation: https://keycloak.kore.internal/admin/realms/platform/users/u-42\n\n";
 
-/** The JSON body of the request's curl config, which line() writes as a JSON-quoted string. */
 function sentBody(input: string | undefined): Record<string, unknown> {
   const quoted = /^data-binary = (.*)$/m.exec(input ?? "")?.[1];
   if (quoted === undefined) {

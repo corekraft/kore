@@ -1,10 +1,3 @@
-// The `main` ruleset as the repository declares it, and the plans that bring
-// GitHub's live copies to it. Main stays `active` permanently. Each declared
-// rule has a guardrail inventory mode: an enforce rule belongs to main; an
-// audit rule syncs into a separate candidate ruleset in `evaluate`, and
-// promotion moves it into main (ADR 0090, refining ADR 0080).
-// Plan: infra/plans/12-self-improving-loop.md (Step 4).
-
 import type { Mode } from "../guardrail/index.js";
 
 export const DECLARED_DIR = ".github/rulesets";
@@ -13,10 +6,8 @@ export class RulesetError extends Error {}
 
 export type Json = Record<string, unknown>;
 
-/** The candidate ruleset that holds a target's audit rules in evaluate mode. */
 export const candidateName = (target: string): string => `${target}-candidate`;
 
-/** The inventory rule that gives one ruleset rule its mode, such as main-ruleset-required-status-checks. */
 export const ruleName = (target: string, type: string): string =>
   `${target}-ruleset-${type.replaceAll("_", "-")}`;
 
@@ -29,9 +20,7 @@ export function parseDeclared(path: string, text: string): Json {
         return body;
       }
     }
-  } catch {
-    // Falls through to the actionable error below.
-  }
+  } catch {}
   throw new RulesetError(
     `${path} must be a JSON object with a "name" and a "rules" list. Fix the file, then rerun.`,
   );
@@ -42,23 +31,11 @@ const typeOf = (rule: Json): string => String(rule["type"]);
 export const typesOf = (rules: readonly Json[]): string[] => rules.map(typeOf);
 
 export interface Staged {
-  /** The rules main holds after the sync: live versions kept, promoted versions swapped in. */
   main: Json[];
-  /** The rules the candidate holds after the sync, in evaluate. */
   candidate: Json[];
-  /** Enforce rules that changed or are new, waiting in the candidate to be observed before they reach main. */
   pending: string[];
 }
 
-/**
- * Decides, rule by rule, where the declared version goes. Main keeps its live
- * version of a rule until the candidate has held the declared one, so a new or
- * changed rule is observed before it blocks (ADR 0090): an audit rule always
- * waits in the candidate; an enforce rule that differs from main waits there
- * too, and moves to main on the sync after the candidate holds it. Without a
- * live main there is nothing to protect or compare, so main starts from the
- * enforce rules.
- */
 export function stage(
   declared: Json,
   modeOf: (type: string) => Mode,
@@ -99,7 +76,6 @@ export function stage(
   return staged;
 }
 
-/** Every declared key and element is present and equal in live; GitHub's extra fields are ignored. */
 function covers(want: unknown, have: unknown): boolean {
   if (Array.isArray(want)) {
     return (
@@ -116,7 +92,6 @@ function covers(want: unknown, have: unknown): boolean {
   return want === have;
 }
 
-/** Rule types whose declared parameters differ live; the order GitHub lists rules in is ignored. */
 function changedRules(want: readonly Json[], have: readonly Json[]): string[] {
   const live = new Map(have.map((r) => [typeOf(r), r]));
   return want
@@ -147,20 +122,14 @@ export interface MainPlan {
   id?: number;
   from?: string;
   enforcement: "active";
-  /** Rule types main gains. */
   added: string[];
-  /** Rule types live main has that the file does not declare; removing one weakens main. */
   removed: string[];
-  /** Parameters, conditions or bypass actors the file makes weaker than live main. */
   weakened: string[];
-  /** Enforce rules waiting in the candidate before they reach main. */
   pending: string[];
-  /** Declared fields or rule parameters that differ live. */
   changed: string[];
   body: Json;
 }
 
-/** Main always syncs as active, with the rules staging leaves it. */
 export function planMain(
   declared: Json,
   staged: Staged,
@@ -208,12 +177,10 @@ export interface CandidatePlan {
   action: "create" | "update" | "none";
   id?: number;
   enforcement: "evaluate";
-  /** The rule types the candidate holds after the sync. */
   rules: string[];
   body: Json;
 }
 
-/** The candidate holds the staged rules in evaluate; it is never created just to be empty. */
 export function planCandidate(
   declared: Json,
   audited: Json[],

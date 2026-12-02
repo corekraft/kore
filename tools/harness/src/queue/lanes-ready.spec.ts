@@ -4,8 +4,6 @@ import type { GraphEdge, IssueInput } from "../plan/index.js";
 import { lanesReady } from "./lanes-ready.js";
 import { unblockOf } from "./unblock.js";
 
-// The lane rule and the unblock counter belong to other units (ADR 0098): the spec gives each a
-// fixed answer. A lane is read from a `lane:<name>` label here, not from the real placement rule.
 vi.mock("../lanes/index.js", () => ({ laneOf: vi.fn() }));
 vi.mock("./unblock.js", () => ({ unblockOf: vi.fn() }));
 
@@ -36,7 +34,6 @@ const edge = (
   hotFile,
 });
 
-/** The dependents the mocked counter reports for each item; an item not named has none. */
 function dependentsOf(counts: Record<number, number[]>) {
   vi.mocked(unblockOf).mockImplementation((item) => ({
     dependents: new Set(counts[item] ?? []),

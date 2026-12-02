@@ -19,7 +19,6 @@ const T0 = Date.parse("2026-01-02T00:00:00.000Z");
 
 let seq = 0;
 
-/** A ledger event `seconds` after T0; the source is claude unless the fields name one. */
 function at(
   seconds: number,
   kind: Kind,
@@ -44,7 +43,6 @@ vi.mock("./friction.js");
 vi.mock("./outcomes.js");
 vi.mock("./retro-dropped.js");
 vi.mock("./github-waits.js");
-// The real fold is spread-free; this double folds the same way, so the site's result is what it passes in.
 const fold = vi.hoisted(() => ({
   least: (values: Iterable<number>) => {
     let m = Infinity;
@@ -97,7 +95,6 @@ beforeEach(() => {
   });
 });
 
-/** An idea's events: opened at `first`, closed at `closedAt` (omitted when still open). */
 function idea(
   n: number,
   first: number,

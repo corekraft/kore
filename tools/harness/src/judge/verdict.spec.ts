@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { assess, clusterFacing } from "./verdict.js";
 import { file } from "./tooling.fixtures.js";
 
-// The hints are given as data: assess compares them to the pattern, it does not build them.
 const clean = { patternMatches: true, clusterFacing: false, unverified: [] };
 
 describe("assess: a hint that contradicts the pattern fails it", () => {

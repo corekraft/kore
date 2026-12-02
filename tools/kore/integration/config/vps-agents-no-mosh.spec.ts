@@ -4,8 +4,6 @@ import { join } from "node:path";
 import { test } from "vitest";
 import { findRoot } from "../../src/config/index.js";
 
-// ADR: 0141
-
 async function readRoot(path: string): Promise<string> {
   const root = await findRoot();
   return readFile(join(root, path), "utf8");
@@ -14,7 +12,6 @@ async function readRoot(path: string): Promise<string> {
 function taskBlock(tasks: string, name: string): string {
   const block = tasks.split(`- name: ${name}\n`)[1]?.split("\n- name:")[0];
   assert.ok(block, name);
-  // Drop the blank line and comment that introduce the next task.
   return block.replace(/(?:\n#[^\n]*|\n)+$/, "\n");
 }
 

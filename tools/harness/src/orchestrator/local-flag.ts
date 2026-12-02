@@ -3,7 +3,6 @@ import type { FileSystem } from "../runtime/index.js";
 
 const ENVIRONMENT = "local";
 
-/** Whether the local overlay sets `flag` to true. No overlay means off; a malformed one throws a FlagError. */
 export async function localFlagOn(
   fs: FileSystem,
   root: string,

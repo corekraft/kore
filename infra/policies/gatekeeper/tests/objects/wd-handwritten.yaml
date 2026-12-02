@@ -1,5 +1,3 @@
-# A hand-written manifest, not rendered by the chart: it misses every default.
-# One replica, no rollout strategy, no memory request, and the kore-owned class.
 apiVersion: apps/v1
 kind: Deployment
 metadata: { name: orders, namespace: app }

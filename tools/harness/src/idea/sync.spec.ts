@@ -16,7 +16,6 @@ import {
   view,
 } from "./sync-support.js";
 
-// withoutOutcome is this domain's other unit: mocked. IdeaError stays real.
 vi.mock("./record.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./record.js")>()),
   withoutOutcome: vi.fn(),

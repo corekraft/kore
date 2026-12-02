@@ -20,7 +20,6 @@ vi.mock("node:path");
 const DIRECTORY = "/repo/.kore/exports/local";
 const repository = fakeRepository();
 
-/** A digest whose value is the bytes it was fed, so a match means the bytes match. */
 function fakeHash(): Hash {
   let input = "";
   const hash = {
@@ -59,7 +58,6 @@ function manifestText(
   });
 }
 
-/** A file system where only the listed paths exist; every other path is missing. */
 function files(map: Record<string, string | Buffer>) {
   return async (path: unknown) => {
     const key = String(path);

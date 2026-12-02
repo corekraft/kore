@@ -1,7 +1,3 @@
-// The integration tier has one config per package, and one explicit command
-// per package runs it. The guard-bundle startup spec is the tier's one moved
-// test, and the nightly workflow runs the tier. Docs: infra/plans/14-test-tiers.md, ADR 0098.
-
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, matchesGlob, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -154,8 +150,6 @@ it("runs the tier in the merge check for a change to the commit hooks, the hook 
   ]) {
     expect(triggers.test(path), path).toBe(true);
   }
-  // Agent configuration and docs run no tier in the merge check; the nightly
-  // integration job covers them after merge.
   for (const path of [
     ".claude/settings.json",
     ".claude/agents/reviewer.md",
@@ -178,20 +172,16 @@ it("runs the tier on every manual dispatch without diffing, and keeps the pull r
   expect(workflow).toMatch(
     /^ {10}EVENT_NAME: \$\{\{ github\.event_name \}\}$/m,
   );
-  // A dispatch has no pull request SHAs, so it must not reach the diff.
   const run = /^ {8}run: \|\n((?: {10}.*\n)+)/m.exec(workflow)?.[1] ?? "";
   const dispatch = run.indexOf('"$EVENT_NAME" = workflow_dispatch');
   expect(dispatch).toBeGreaterThanOrEqual(0);
   expect(dispatch).toBeLessThan(run.indexOf("git diff"));
   expect(run).toMatch(/workflow_dispatch \]; then\n\s+echo "hooks=true"/);
-  // The integration job still needs the changes job, so the check is always reported.
   expect(workflow).toMatch(
     /needs: changes\n\s+if: needs\.changes\.outputs\.hooks == 'true'/,
   );
 });
 
-// The unit run starts no process and reads no built bundle (ADR 0098). A spec that
-// imports a real child_process, or reads skills/bin/harness.mjs, belongs in integration/.
 const unitSpecs = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const path = join(dir, entry.name);

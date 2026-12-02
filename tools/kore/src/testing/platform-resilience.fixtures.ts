@@ -4,13 +4,10 @@ import {
   healthyWebhookOutput,
 } from "./webhook-fixtures.js";
 
-/** A programmed Gateway with an address and resolved listeners. */
 export function healthyGatewayOutput(
   args: readonly string[],
 ): string | undefined {
   const condition = (type: string) => ({ type, status: "True" });
-  // No Gateway class and no old proxy: a fresh profile, so the class-change
-  // step before the Helm upgrade has nothing to delete or wait for.
   if (
     args.includes("jsonpath={.spec.gatewayClassName}") ||
     (args.includes("name") &&
@@ -40,7 +37,6 @@ export function healthyGatewayOutput(
     : undefined;
 }
 
-/** An HTTPRoute the controller has accepted, with its parent's Accepted and ResolvedRefs true. */
 export function healthyRouteOutput(
   args: readonly string[],
 ): string | undefined {
@@ -57,7 +53,6 @@ export function healthyRouteOutput(
   });
 }
 
-/** An initialised, unsealed OpenBao that has its audit file, as the in-pod reads of its readiness check see it. */
 export function healthyOpenbaoOutput(
   args: readonly string[],
 ): string | undefined {
@@ -71,7 +66,6 @@ export function healthyOpenbaoOutput(
   return command.includes("audit.log") ? "audit" : undefined;
 }
 
-/** An XRD Crossplane has rendered (its condition observed its generation) and its CRD; neither declares a field, so nothing is missing. */
 export function healthyXrdOutput(args: readonly string[]): string | undefined {
   if (!args.includes("json")) {
     return undefined;
@@ -98,7 +92,6 @@ export function healthyXrdOutput(args: readonly string[]): string | undefined {
     : undefined;
 }
 
-/** What a healthy cluster answers to any read-only readiness check, if args are one. */
 export function healthyClusterOutput(args: readonly string[]): string {
   return (
     healthyApplicationOutput(args) ??

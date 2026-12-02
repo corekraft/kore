@@ -1,5 +1,3 @@
-// Fixtures shared by the two specs of `decision two-way-digest` (#2261). Test support only: no command
-// reads it, and each spec mocks its own modules, since vi.mock applies to the file that calls it.
 import { vi } from "vitest";
 import type { TwoWayDigest } from "../decision/index.js";
 import { Ledger, type LedgerEvent } from "../ledger/index.js";
@@ -16,10 +14,8 @@ import { contextWith } from "./command-support.js";
 export const OWNER = "corekraft-owner";
 export const REPO = "corekraft/kore";
 export const SINCE = "2026-11-22";
-/** The clock the digest reads as now: the falls are read as of this time. */
 export const NOW = new Date("2026-11-30T12:00:00Z");
 
-/** What the mocked digest renderer returns: an empty window, so the output tests read a fixed text. */
 export const DIGEST: TwoWayDigest = {
   text: "Two-way digest since 2026-11-22: total 0; defaulted 0; unasked merged 0; overturned or reverted 0\nNothing defaulted or merged unasked in this window.",
   folded: "<details>",
@@ -39,7 +35,6 @@ export const DIGEST: TwoWayDigest = {
   },
 };
 
-/** A ladder read with nothing in it: what the mocked readLadder returns when a test does not set one. */
 export const EMPTY_LADDER_READ: LadderRead = {
   capabilities: [],
   problems: [],
@@ -53,7 +48,6 @@ export const EMPTY_LADDER_READ: LadderRead = {
   skipped: 0,
 };
 
-/** A ladder report with the given falls and nothing else in it: what the mocked ladderReport returns. */
 export function ladderReportWith(falls: LadderFall[]): LadderReport {
   return {
     capabilities: [],
@@ -71,10 +65,6 @@ export function ladderReportWith(falls: LadderFall[]): LadderReport {
   };
 }
 
-/**
- * A stored ledger event with the fields the digest reads. The rest are fixed, so each fixture is a whole
- * LedgerEvent and no spec casts one.
- */
 export function ledgerEvent(
   fields: Pick<LedgerEvent, "kind" | "occurredAt"> & Partial<LedgerEvent>,
 ): LedgerEvent {
@@ -87,7 +77,6 @@ export function ledgerEvent(
   };
 }
 
-/** A decision.defaulted event for one issue; an audit-mode would-default is one that did not close it. */
 export const defaultEvent = (
   number: number,
   occurredAt: string,
@@ -95,7 +84,6 @@ export const defaultEvent = (
 ): LedgerEvent =>
   ledgerEvent({ kind: "decision.defaulted", number, occurredAt, wouldDefault });
 
-/** A file system no digest spec reaches: its ledger's list and record are spied, so no file is read. */
 function unreachedFileSystem(): FileSystem {
   const refuse = () =>
     Promise.reject(
@@ -119,10 +107,6 @@ function unreachedFileSystem(): FileSystem {
   };
 }
 
-/**
- * A ledger that lists the given events by kind. It is the real class with its list spied, so no cast is
- * needed; its record is spied to refuse, so a spec that writes fails rather than reaching the file.
- */
 export function ledgerWith(events: LedgerEvent[]) {
   const clock: Clock = {
     now: () => new Date(0),
@@ -142,7 +126,6 @@ export function ledgerWith(events: LedgerEvent[]) {
   return { ledger, list, record };
 }
 
-/** A merged pull request as gh pr list prints it, with the fields the command reads. */
 export function ghPull(
   number: number,
   overrides: Record<string, unknown> = {},
@@ -161,7 +144,6 @@ export function ghPull(
   };
 }
 
-/** A command context whose stdout and stderr are fakes; the options are the flags as the parser gives them. */
 export function context(
   options: Record<string, string | boolean> = { since: SINCE },
   json = false,

@@ -1,17 +1,4 @@
 {{- if index .Values.features "acme-dns01" }}
-{{- /*
-One wildcard Certificate for each suborg's platform names and one for its internal
-names (ADR 0161): *.<suborg>.<zone> and *.<suborg>.internal.<zone>, two issuances per
-suborg. The suborg names are the Organization records kore reads, so a suborg with no
-record is not listed and renders nothing; the names carry no service name and no
-internal address, only the suborg's own labels. Each Certificate references
-acmeDns01.certificateIssuer, which defaults to the staging issuer: production is
-referenced only by a later change to that value, after staging is Ready.
-While the Organization composition owns the suborg's internal wildcard (suborg-tenancy,
-service-listener-sets and platform-hostname-ownership all on, issue 1634), the internal
-Certificate is not rendered here, so one owner issues each name; the platform wildcard
-is always rendered.
-*/}}
 {{- $zone := required "set acmeDns01.zone, which kore passes as the platform domain while acme-dns01 is on" .Values.acmeDns01.zone }}
 {{- $composed := and (index .Values.features "suborg-tenancy") (index .Values.features "service-listener-sets") (index .Values.features "platform-hostname-ownership") }}
 {{- range .Values.acmeDns01.suborgs }}

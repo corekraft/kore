@@ -1,5 +1,3 @@
-// Fixtures for the secrets unit spec (secrets.spec.ts). Shared fakes live in
-// security-support.ts. A support file is not a unit, so it needs no spec (ADR 0098).
 import { vi } from "vitest";
 import type { Run } from "./security-support.js";
 
@@ -13,7 +11,6 @@ export const STATE_DIR = "/repo/.kore/state/environments/local";
 export const TOKEN_PATH = `${STATE_DIR}/reference-api-token`;
 export const SECRETS_DIR = "/repo/infra/environments/local/secrets";
 
-/** The cluster as the sync sees it: whether the source and the ExternalSecret exist. */
 export function cluster({
   sourceExists = false,
   externalSecret = false,
@@ -34,7 +31,6 @@ export function cluster({
   };
 }
 
-/** The reference-app source a sync writes, with its rotation id and time. */
 export function referenceSecret(token: string, rotationId: string) {
   return {
     apiVersion: "v1",
@@ -53,7 +49,6 @@ export function referenceSecret(token: string, rotationId: string) {
   };
 }
 
-/** Every reference-app source applied, parsed from kubectl's stdin. */
 export function sourceApplies(run: ReturnType<typeof vi.fn<Run>>) {
   return run.mock.calls.flatMap(([command, , options]) =>
     command === "kubectl" && options?.input?.startsWith("{")

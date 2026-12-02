@@ -1,7 +1,3 @@
-// Typed fixtures shared by the config domain's unit specs. A support file is
-// not a unit, so it needs no spec of its own (ADR 0098). Each factory takes the
-// fields a test sets and fills the rest with a sound default, so a spec never
-// builds a fixture with a double cast.
 import type {
   ApprovedImageManifest,
   Catalog,
@@ -14,7 +10,6 @@ import type {
   Versions,
 } from "./types.js";
 
-/** A helm component with a sound default; the test sets the fields it reads. */
 export function fakeComponent(fields: Partial<Component> = {}): Component {
   return {
     name: "kore-registry",
@@ -30,7 +25,6 @@ export function fakeComponent(fields: Partial<Component> = {}): Component {
   } as Component;
 }
 
-/** A local k3d environment with a sound default. */
 export function fakeEnvironment(
   fields: Partial<Environment> = {},
 ): Environment {
@@ -42,7 +36,6 @@ export function fakeEnvironment(
   } as Environment;
 }
 
-/** Pinned versions with a sound default kubernetes version. */
 export function fakeVersions(
   components: Record<string, string> = {},
   images: Record<string, string> = {},
@@ -50,10 +43,6 @@ export function fakeVersions(
   return { tools: {}, kubernetes: "1.31.0", components, images };
 }
 
-/**
- * A value a validator must reject. The types cannot describe a malformed input,
- * so this is the one place a test casts one, and only for that purpose.
- */
 export function malformed<T>(value: unknown): T {
   return value as T;
 }
@@ -68,7 +57,6 @@ export function fakeEvidence(fields: Partial<SeedEvidence> = {}): SeedEvidence {
   } as SeedEvidence;
 }
 
-/** A seed with a sound default; the test sets the field it checks. */
 export function fakeSeed(fields: Partial<Seed> = {}): Seed {
   return {
     image: `docker.io/library/registry:2@sha256:${"a".repeat(64)}`,
@@ -92,7 +80,6 @@ export function fakeApproved(images: unknown = []): ApprovedImageManifest {
   return { images } as ApprovedImageManifest;
 }
 
-/** A repository that passes every rule that reads only its own fields. */
 export function fakeRepository(fields: Partial<Repository> = {}): Repository {
   return {
     root: "/repo",

@@ -10,11 +10,8 @@ import {
   weightOf,
 } from "./priority.js";
 
-// The longest-chain walk is the critical-path rule's own unit (ADR 0098): the spec fixes what it
-// returns and checks what the priority step passes to it.
 vi.mock("../plan/index.js", () => ({ longestChain: vi.fn() }));
 
-/** A ranking of the given products; a product with no time-criticality is normal. */
 const ranking = (
   products: Record<
     string,

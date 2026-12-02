@@ -1,4 +1,3 @@
-// ADR: 0165
 import { expect, test, vi } from "vitest";
 import { featureEnabled } from "./features.js";
 import {

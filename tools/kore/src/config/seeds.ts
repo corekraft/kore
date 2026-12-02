@@ -6,7 +6,6 @@ const digest = /@sha256:[0-9a-f]{64}$/;
 const date = /^\d{4}-\d{2}-\d{2}$/;
 
 const exactUrl = /^https:\/\/[^\s*?[\]()|^$\\]+$/;
-// Some signers (Google service accounts) certify an email, not a URL.
 const exactEmail = /^[^\s@*?[\]()|^$\\]+@[^\s@*?[\]()|^$\\]+$/;
 
 function provenanceErrors(
@@ -37,7 +36,6 @@ function provenanceErrors(
 const missing = (value: unknown): boolean =>
   typeof value !== "string" || value.trim() === "";
 
-/** The evidence rules a seed and an approved image share. */
 export function evidenceErrors(
   label: string,
   evidence: SeedEvidence | undefined,
@@ -72,7 +70,6 @@ function fieldErrors(seed: Seed): string[] {
   ];
 }
 
-// A local chart may ship no values.yaml; any other read failure is real.
 function missingAsEmpty(error: unknown): string {
   if ((error as NodeJS.ErrnoException).code === "ENOENT") {
     return "";
@@ -80,8 +77,6 @@ function missingAsEmpty(error: unknown): string {
   throw error;
 }
 
-// Files that configure a component's images: its chart defaults (local
-// charts), catalog values, and environment overlays.
 async function configuredText(
   repository: Repository,
   component: Component,

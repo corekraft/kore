@@ -2,9 +2,6 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { sessionCookieViolations } from "./template-cookie.js";
 
-// Pure text in, violations out: nothing here is mocked, because the function
-// depends on nothing but its argument (ADR 0098).
-
 const compliant = `server:
   port: 8080
   servlet:

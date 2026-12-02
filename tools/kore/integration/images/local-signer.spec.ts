@@ -125,7 +125,6 @@ test("the key pair is ensured before the public Secret is applied", async () => 
   expect(names.indexOf("check-key")).toBeLessThan(names.indexOf("apply"));
 });
 
-// A stateful fake cluster: one private key Secret, one public Secret.
 async function swapSetup() {
   const { repository, calls } = await setup();
   const state = { privateKey: "OLD", published: "" };

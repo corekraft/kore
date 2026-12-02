@@ -1,4 +1,3 @@
-// ADR: 0075
 import { beforeEach, expect, test, vi } from "vitest";
 import { externalDnsSecretVersionArgs } from "../config/index.js";
 import { helmReleaseArgs, helmRuntimeArgs } from "./fingerprint.js";

@@ -2,15 +2,6 @@ import { acmeDns01Flag, featureEnabled, inClusterCaFlag } from "./features.js";
 import { isLocalProvider } from "./provider.js";
 import type { Environment } from "./types.js";
 
-// ADR: 0148
-
-/**
- * Errors of a flag turned on for a provider that cannot run it, found before
- * any mutation. These are provider facts, not `requires` edges between flags,
- * so the flag manifest does not carry them: a k3d environment's CA comes from
- * `kore trust install`, so in-cluster-ca would give one ClusterIssuer two
- * owners, and a k3d environment has no public zone for acme-dns01.
- */
 export function providerFlagErrors(environment: Environment): string[] {
   if (!isLocalProvider(environment)) {
     return [];

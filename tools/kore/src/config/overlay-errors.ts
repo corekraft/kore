@@ -11,7 +11,6 @@ import type { Component, Environment, Repository } from "./types.js";
 
 const flagName = /^[a-z][a-z0-9-]*$/;
 
-/** Schema errors for `environment.features`, found before any mutation. */
 function featureErrors(environment: Environment): string[] {
   const features: unknown = environment.features;
   if (features === undefined) {
@@ -32,7 +31,6 @@ function featureErrors(environment: Environment): string[] {
   ]);
 }
 
-/** A gated component must reference a flag the environment declares. */
 function featureFlagErrors(
   environment: Environment,
   components: Component[],
@@ -42,8 +40,6 @@ function featureFlagErrors(
     if (featureFlag === undefined) {
       return [];
     }
-    // A manifest has no release to look up, so a flag turned off after install
-    // could not be detected; refuse it until that is designed.
     if (kind === "manifest") {
       return [
         `${name}: featureFlag is not supported on a manifest component; gate a helm or local-chart component instead`,
@@ -62,7 +58,6 @@ function featureFlagErrors(
   });
 }
 
-/** An enabled component cannot depend on one its flag gates off. */
 function gatedDependencyErrors(
   environment: Environment,
   components: Component[],
@@ -139,7 +134,6 @@ async function missingValueFileErrors(
     .map(({ message }) => message);
 }
 
-/** Every error in the environment overlay and the files it points at. */
 export async function overlayErrors(repository: Repository): Promise<string[]> {
   const { environment, catalog } = repository;
   const components: Component[] = catalog.components ?? [];
@@ -169,7 +163,6 @@ export async function overlayErrors(repository: Repository): Promise<string[]> {
   ];
 }
 
-/** Warnings about the overlay that never fail validation. */
 export function overlayWarnings(repository: Repository): string[] {
   return alertEmailWarnings(repository);
 }

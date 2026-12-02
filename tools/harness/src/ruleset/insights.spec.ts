@@ -23,7 +23,6 @@ const suite = (id: number, evaluation: string, actor?: string) => ({
   evaluation_result: evaluation,
 });
 
-/** A suite detail with one rule evaluation per entry: the rule type, the ruleset id, and its result. */
 const detail = (...evaluations: [string, number, string][]) => ({
   rule_evaluations: evaluations.map(([rule_type, id, result]) => ({
     rule_source: { type: "ruleset", id, name: `ruleset-${id}` },
@@ -33,7 +32,6 @@ const detail = (...evaluations: [string, number, string][]) => ({
   })),
 });
 
-/** A GitHub fake whose listing and details are the given rows and rule evaluations by suite id. */
 function githubWith(list: unknown[], details: Record<number, unknown> = {}) {
   const github: FakeGitHub = fakeGitHub();
   github.suites.mockResolvedValue(list as never[]);

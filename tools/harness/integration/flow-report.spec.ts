@@ -255,7 +255,6 @@ describe("flow report verify, outcome and unmapped events", () => {
 });
 
 describe("flow report tokens per merged change (#829)", () => {
-  // Window: 1000 s to 2000 s after T0. Readings are cumulative per session.
   const WINDOW = {
     since: new Date(T0 + 1000 * 1000),
     until: new Date(T0 + 2000 * 1000),

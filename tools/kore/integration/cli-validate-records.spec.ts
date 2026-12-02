@@ -1,8 +1,3 @@
-// kore validate over a fixture repository, driven through the command. The catalog,
-// the environment overlays, the platform-apis chart, the apps and the legacy
-// infra/services directory are copied from this repository into a temporary root,
-// which KORE_ROOT names; the app records of the fixture are then checked by the
-// command. Real yq and git; no cluster is touched.
 import { cp, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -26,7 +21,6 @@ const commit = "b".repeat(40);
 let root: string;
 let previousRoot: string | undefined;
 
-/** The shared copy: one per file, so each test starts from the real repository. */
 beforeAll(async () => {
   root = await mkdtemp(join(tmpdir(), "kore-validate-records-"));
 });
@@ -47,7 +41,6 @@ beforeEach(async () => {
   await cp(new URL("apps/", repository), join(root, "apps"), {
     recursive: true,
   });
-  // The exemption check reads the ADRs' status lines from docs/decisions.
   await rm(join(root, "docs"), { recursive: true, force: true });
   await cp(
     new URL("docs/decisions/", repository),

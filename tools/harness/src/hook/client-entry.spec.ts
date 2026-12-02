@@ -1,4 +1,3 @@
-// The hook client's entry: it hands the command line and the real adapters to clientMain, then writes what comes back and exits with its code. Both are mocks.
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 vi.mock("./client-io.js", () => ({ clientIo: vi.fn() }));
@@ -29,7 +28,6 @@ afterEach(() => {
   process.exitCode = savedExitCode;
 });
 
-/** Imports the entry fresh, with the command line and what clientMain returns set beforehand. */
 async function startClient(argv: string[], output: object) {
   process.argv = ["node", "/bundle/hook-client.mjs", ...argv];
   vi.resetModules();

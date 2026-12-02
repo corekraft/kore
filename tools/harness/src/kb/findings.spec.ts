@@ -1,6 +1,3 @@
-// The knowledge health check's problems: links and anchors, the index, idea numbers, Docs/Plan/ADR markers and README coverage.
-// Docs: infra/plans/4-knowledge.md#step-3-knowledge-health-check
-
 import { beforeEach, expect, test, vi } from "vitest";
 import { commandFindings } from "./command-checks.js";
 import { checkFrontmatter } from "./document-checks.js";

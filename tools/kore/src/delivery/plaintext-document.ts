@@ -1,8 +1,3 @@
-// The plaintext findings a file's own text holds by its shape: a private-key header, an encrypted
-// SOPS value, and a SOPS document's metadata. A pure function of one file's text; the scan
-// (plaintext-scan.ts) calls it once per tracked file. A finding never carries the value.
-
-/** One finding: the file, the line, and the rule that found it. The value is never part of it. */
 export interface Finding {
   path: string;
   line: number;
@@ -15,7 +10,6 @@ const TOP_LEVEL_SOPS = /^sops:\s*$/;
 const TOP_LEVEL_KEY = /^[^\s#]/;
 const SOPS_METADATA = /^\s+(mac|lastmodified):/;
 
-/** The findings a file's text holds by its own shape: private-key headers and SOPS documents. */
 export function detectDocument(path: string, text: string): Finding[] {
   const findings: Finding[] = [];
   let sopsLine: number | undefined;

@@ -4,7 +4,6 @@ import { terminalsFor } from "../session/index.js";
 import { ctx } from "./ledger-command-support.js";
 import { watchCommand, type OpenLedger } from "./ledger-watch-command.js";
 
-// The follow and the adapter factory are doubles: their own specs cover them (ADR 0098).
 vi.mock("../ledger/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../ledger/index.js")>()),
   followTerminals: vi.fn(),
@@ -15,10 +14,8 @@ vi.mock("../session/index.js", async (importOriginal) => ({
 }));
 
 const LEDGER = { path: "/main/ledger" } as unknown as Ledger;
-// The watch runs in its own terminal t9, which its owner t1 started; the owner is its parent.
 const ADAPTER = { get: vi.fn(), self: vi.fn(), send: vi.fn() };
 
-/** An opener that opens the ledger, as the ledger commands' own does. */
 const opening: OpenLedger = vi.fn(async () => ({ ledger: LEDGER }));
 
 beforeEach(() => {

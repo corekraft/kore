@@ -6,20 +6,10 @@ import { keycloakAdminUser } from "./keycloak-support.js";
 
 export { ensureKeycloakProviderCredentials } from "./keycloak-provider-credentials.js";
 
-// ADR: 0034 (stream-only Secrets)
-// ADR: 0113
-
 const namespace = "keycloak";
 const secretName = "keycloak-admin";
 const fieldManager = "kore-keycloak-admin";
 
-/**
- * Gives the platform Keycloak its bootstrap admin, which the operator reads
- * from the `keycloak-admin` Secret on first start. The password is generated in
- * memory and reaches the cluster only on kubectl's stdin, never to disk, an
- * argument or git. An existing Secret is never rotated, so a running Keycloak
- * keeps the admin it started with. Returns whether a Secret was applied.
- */
 export async function ensureKeycloakAdmin(
   repository: Repository,
   runner: Runner,
@@ -43,7 +33,6 @@ export async function ensureKeycloakAdmin(
   if (stdout.trim() !== "") {
     return false;
   }
-  // 192 random bits, so a slow hash or a lockout policy adds nothing.
   const password = randomBytes(24).toString("base64url");
   await withSecretsRedacted([password], async () => {
     await runner.run(

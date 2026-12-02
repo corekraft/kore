@@ -12,7 +12,6 @@ const DIGEST = `sha256:${"a".repeat(64)}`;
 const COMMIT = "c".repeat(40);
 const SHA512 = `sha512-${"b".repeat(86)}==`;
 
-/** A repository whose pins all pass, keyed by absolute path as the real reads are. */
 function pinnedRepository(): Record<string, string> {
   return {
     [`${ROOT}/infra/catalog/versions.yaml`]: JSON.stringify({
@@ -70,7 +69,6 @@ beforeEach(() => {
   vi.mocked(join).mockImplementation((...parts: string[]) => parts.join("/"));
 });
 
-/** Every pinned item of pinnedRepository(), in the order buildInventory sorts them. */
 const PINNED_ITEMS: InventoryItem[] = [
   {
     kind: "action",

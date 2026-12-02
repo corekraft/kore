@@ -1,14 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { parseBrief } from "./brief.js";
 
-// brief.ts reads an option's letter through optionLetterOf, which option-name.spec.ts tests. This stand-in reads no
-// letter, so every listed line is an option, as a list with no lettered line reads.
 vi.mock("./option-name.js", () => ({ optionLetterOf: vi.fn() }));
 
-/**
- * A decision issue body as GitHub renders the brief form (ADR 0191). Every section but the
- * reversibility one is complete, so a refusal is about that section alone.
- */
 const SECTIONS: readonly (readonly [heading: string, text: string])[] = [
   ["Question", "Which store holds the backups?"],
   [
@@ -37,7 +31,6 @@ const SECTIONS: readonly (readonly [heading: string, text: string])[] = [
 
 const REVERSIBILITY = "What was tried to make it reversible";
 
-/** The brief form's body, with the reversibility section's text replaced by the given text. */
 function bodyWith(
   reversibility: string,
   sections: readonly (readonly [string, string])[] = SECTIONS,
@@ -50,7 +43,6 @@ function bodyWith(
     .join("\n");
 }
 
-/** What each of the five lines says was tried, and why it did not make the decision two-way. */
 const TRIED_TEXT = {
   flag: "behind an off flag, so turning it off gives back today's behaviour",
   split:
@@ -62,7 +54,6 @@ const TRIED_TEXT = {
     "move one reader to the new store behind the flag, which a revert undoes",
 };
 
-/** The reversibility section with all five lines, as the research-first form asks for them. */
 const FIVE_LINES = [
   `- flag: ${TRIED_TEXT.flag}`,
   `- split: ${TRIED_TEXT.split}`,
@@ -89,7 +80,6 @@ const BRIEF = {
 
 const ON = { researchFirst: true };
 
-/** The missing fields, with their reasons, that a parse with decision-research-first on gives. */
 function refusedWithFlagOn(body: string) {
   const result = parseBrief(body, ON);
   return "missing" in result ? result.missing : [];

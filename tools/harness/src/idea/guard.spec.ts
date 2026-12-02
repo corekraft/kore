@@ -1,4 +1,3 @@
-// A guard metric on any harness idea (#2406): read, written and created beside the hypothesis.
 import { describe, expect, it } from "vitest";
 import { IdeaError } from "./error.js";
 import { attachGuard, readGuard, renderGuard } from "./guard.js";

@@ -1,4 +1,3 @@
-// ADR: 0009
 import { chmod, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { randomBytes } from "node:crypto";
 import { dirname, join } from "node:path";
@@ -34,7 +33,6 @@ vi.mock("../runtime/index.js");
 
 const NAMESPACE_MANIFEST = `apiVersion: v1\nkind: Namespace\nmetadata:\n  name: ${NAMESPACE}\n  labels:\n    platform.kore.dev/secret-source: "true"\n`;
 
-/** kubectl apply into the source namespace, the way a secret is streamed. */
 const applyInSource = (input: string) => [
   "kubectl",
   [
@@ -51,7 +49,6 @@ const applyInSource = (input: string) => [
   { capture: true, input },
 ];
 
-/** kubectl apply with no namespace, as the source namespace itself is applied. */
 const applyCluster = (input: string) => [
   "kubectl",
   [

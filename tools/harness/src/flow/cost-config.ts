@@ -8,14 +8,8 @@ import {
   type Raw,
 } from "./cost-config-support.js";
 
-/** The harness config, relative to the repository root. */
 export const HARNESS_CONFIG = ".claude/harness.json";
 
-/**
- * The history the retro scan needs before it proposes removals: enough days of
- * ledger or enough sessions, whichever comes first. Placeholders set by ADR 0117,
- * to be re-checked against about two weeks of ledger.
- */
 export const DEFAULT_RETRO_HISTORY = { minDays: 14, minSessions: 100 };
 
 export interface RetroHistoryConfig {
@@ -25,17 +19,11 @@ export interface RetroHistoryConfig {
 
 export interface HarnessConfig {
   cost: CostOptions;
-  /** The GitHub login whose actions count as owner time; the repository's owner when absent. */
   ownerLogin?: string;
-  /** The GitHub logins whose principles-review verdicts the judge trusts; the owner login when absent. */
   reviewerLogins?: string[];
-  /** The retro scan's history minimums; a minimum the config leaves out keeps its default. */
   retro?: RetroHistoryConfig;
-  /** The compaction cap in tokens, which the stop hook measures requests against; absent when not set. */
   compactionCap?: number;
-  /** The weekly token ceiling in plan-weighted tokens; absent when not set, which a report reads as "not set", never zero. */
   weeklyTokenCeiling?: number;
-  /** The soak, in whole days, a feature flag needs on before `harness flag retire` removes it (ADR 0149); absent when not set, so no flag retires on a guessed soak. */
   retireSoakDays?: number;
 }
 
@@ -136,7 +124,6 @@ function parseCost(file: string, cost: Raw): HarnessConfig | Failure {
   };
 }
 
-/** The retro minimums that are set; a key the config leaves out is not in the result. */
 function retroOf(
   file: string,
   value: unknown,
@@ -177,7 +164,6 @@ function retroOf(
   return { retro };
 }
 
-/** A whole number of at least 1 under a key the config may leave out; a key left out is not in the result, and a bad value gives the key's fix. */
 function wholeKeyOf<K extends string>(
   file: string,
   key: K,
@@ -195,7 +181,6 @@ function wholeKeyOf<K extends string>(
   return set;
 }
 
-/** The retirement soak in whole days, at least 0 (ADR 0149), or nothing when it is left out. */
 function soakOf(
   file: string,
   value: unknown,
@@ -213,7 +198,6 @@ function soakOf(
   );
 }
 
-/** The owner login, reviewer logins, retro minimums, compaction cap, weekly token ceiling and retirement soak, each checked; the first bad one is the error. */
 function settingsOf(
   file: string,
   value: Raw,
@@ -260,7 +244,6 @@ function settingsOf(
   return { ...owner, ...retro, ...cap, ...ceiling, ...soak };
 }
 
-/** Checks the harness config text before any report uses it; a bad key names the file, the key and the fix. */
 export function parseHarnessConfig(
   text: string,
   file: string,

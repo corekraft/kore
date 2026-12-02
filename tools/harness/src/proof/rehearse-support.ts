@@ -1,4 +1,3 @@
-// Fixtures shared by the rehearsal's specs. A support file is not a unit, so it needs no spec of its own (ADR 0098).
 import { vi } from "vitest";
 import { runCommands } from "../evidence/index.js";
 import { readManifest, readOverlay, withFlagOn } from "../flag/index.js";
@@ -22,7 +21,6 @@ export const REQUEST: RehearseRequest = {
   root: ROOT,
   at: new Date("2026-11-29T10:00:00.000Z"),
 };
-/** The process environment a rehearsal is given; git's own module strips its GIT_* variables. */
 export const ENV = { PATH: "/usr/bin", GIT_DIR: "/real/repo/.git" };
 const OK: RunResult = { stdout: "", stderr: "", code: 0 };
 
@@ -32,7 +30,6 @@ export interface Options {
   mainCode?: number;
 }
 
-/** The verdict a passing rehearsal gets from the record writer. */
 export function passingVerdict(): Verdict {
   return {
     passed: true,
@@ -52,7 +49,6 @@ export function passingVerdict(): Verdict {
   };
 }
 
-/** A file system whose every method is a typed mock; the ones a spec asserts on are returned beside it. */
 export function fsFor() {
   const exists = vi.fn<FileSystem["exists"]>(() => Promise.resolve(true));
   const readFile = vi.fn<FileSystem["readFile"]>(() => Promise.resolve("{}"));
@@ -76,10 +72,6 @@ export function fsFor() {
   return { fs, exists, writeFile };
 }
 
-/**
- * Each collaborator answers for a rehearsal that passes, unless a spec changes its answer. The
- * git and checkout helpers and the record writer are mocked modules: each has its own spec.
- */
 export function arrange(options: Options = {}) {
   const runner: Runner = { run: vi.fn<Runner["run"]>() };
   const { fs, exists, writeFile } = fsFor();

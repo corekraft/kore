@@ -1,5 +1,3 @@
-// Fixtures shared by the three specs of `decision answer` (#2256). Test support only: no command reads
-// it, and each spec mocks its own modules, since vi.mock applies to the file that calls it.
 import { vi } from "vitest";
 import {
   applyAnswer,
@@ -40,7 +38,6 @@ export const BRIEF: DecisionBrief = {
   default: { kind: "none" },
 };
 
-/** One issue as graph's reader returns it: open and carrying the decision label unless a field says otherwise. */
 export function issue(
   number: number,
   fields: Partial<IssueInput> = {},
@@ -55,7 +52,6 @@ export function issue(
   };
 }
 
-/** A close the decision makes, with the comment it posts and the issues it unblocks. */
 export function close(
   issueNumber: number,
   fields: Partial<AnswerClose> = {},
@@ -70,7 +66,6 @@ export function close(
   };
 }
 
-/** A reject the decision makes: closed as not planned, its transitive dependents affected, and its direct one sent to triage. */
 export function reject(
   issueNumber: number,
   fields: Partial<AnswerReject> = {},
@@ -88,7 +83,6 @@ export function reject(
   };
 }
 
-/** The gh reads the command makes: the repository's name, and each issue's comments by number. */
 export function stubReads(
   comments: Record<number, { body: string; createdAt: string }[]> = {},
 ): void {
@@ -100,7 +94,6 @@ export function stubReads(
   });
 }
 
-/** The defaults every spec starts from: one open decision with a brief, no owner reply, and a close that succeeds. */
 export function setUpDecisions(): void {
   vi.resetAllMocks();
   vi.mocked(parseBrief).mockReturnValue({ brief: BRIEF });
@@ -116,7 +109,6 @@ export function setUpDecisions(): void {
   stubReads();
 }
 
-/** A command context over fakes, its output captured, and the runner and file system it was given. */
 export function harness(
   options: Record<string, string | boolean> = {},
   json = false,
@@ -124,7 +116,6 @@ export function harness(
   const out: string[] = [];
   const err: string[] = [];
   const runner = { run: vi.fn() };
-  // The cast stands in for the file system, which the flag reader is mocked over and never reaches.
   const fs = {} as unknown as FileSystem;
   const ctx = contextWith(
     {
@@ -147,5 +138,4 @@ export function harness(
   };
 }
 
-/** The `decision answer` command, read from the table it is registered in. */
 export const run = () => decisionAnswerCommands["answer"];

@@ -14,7 +14,6 @@ describe("the products pr-paths help", () => {
   });
 
   it("shows only declared flags, and the global --json, in its examples, and says the command reads and changes nothing", () => {
-    // --json is global to every command, so it is not declared in the command's own flags.
     const known = [...Object.keys(prPathsHelp.flags), "json"];
     for (const example of prPathsHelp.examples) {
       for (const flag of example.command.match(/--[a-z-]+/g) ?? []) {

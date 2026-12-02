@@ -54,7 +54,6 @@ function repository(): Repository {
   } as unknown as Repository;
 }
 
-/** Records every call in order, so a test can assert what happened before what. */
 function world(
   options: {
     decryptFails?: boolean;
@@ -186,7 +185,6 @@ test("only the backups retention selects are removed, each manifest before its o
   expect(confirm).toHaveBeenCalledWith(
     "Delete 1 backup object(s) from backups at https://s3.example.com, keeping the newest 14 per database? Type y to delete: ",
   );
-  // The delete credential is decrypted only once consent is given, never before.
   expect(log).toEqual([
     "sops:/repo/infra/environments/vps/controller-secrets/backup-write-read.enc.yaml",
     "list:AK-READ:vps/",

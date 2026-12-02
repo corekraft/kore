@@ -61,7 +61,6 @@ const PROFILE = {
   proof: "tests",
 } as const;
 
-/** A command context for pr evidence, with the flags and named tests given. */
 function fixture(
   runs: string[],
   options: Record<string, string | boolean> = {},

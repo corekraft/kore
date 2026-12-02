@@ -6,8 +6,6 @@ import {
 import { withSecretsRedacted } from "../images/index.js";
 import type { Runner } from "../runtime/index.js";
 
-// ADR: 0034 (stream-only Secrets)
-
 export interface SmtpCredentials {
   user: string;
   password: string;
@@ -16,7 +14,6 @@ export interface SmtpCredentials {
 const usage =
   'stream {"user": "<smtp user>", "password": "<smtp password>"} on stdin';
 
-/** Reads the SMTP login from stdin text; never echoes the text in an error. */
 export function parseSmtpCredentials(text: string): SmtpCredentials {
   let value: unknown;
   try {
@@ -39,10 +36,6 @@ export function parseSmtpCredentials(text: string): SmtpCredentials {
   return { user, password };
 }
 
-/**
- * Applies the Secret Grafana's SMTP settings read their login from. The login
- * reaches the cluster only on kubectl's stdin, never to disk, an argument or git.
- */
 export async function applySmtpCredentials(
   repository: Repository,
   runner: Runner,

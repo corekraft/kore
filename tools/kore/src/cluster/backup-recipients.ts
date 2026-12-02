@@ -1,9 +1,7 @@
 import { isAgeRecipient, PLACEHOLDER_RECIPIENT } from "./export-recipient.js";
 
 export interface BackupRecipientsInput {
-  /** A canary backup is the only kind the drill-only recipient may read. */
   canary: boolean;
-  /** The vps sops recipient and the recovery recipient, in that order. */
   recipients: readonly string[];
   drillRecipient?: string | undefined;
 }
@@ -21,11 +19,6 @@ function assertPublicKey(value: string): void {
   }
 }
 
-/**
- * The public keys one backup is encrypted to. A real-data backup lists exactly
- * its two recipients and never the drill-only one; a canary backup adds the
- * drill-only recipient, so the drill can read it and nothing real.
- */
 export function backupRecipients(input: BackupRecipientsInput): string[] {
   const { canary, recipients, drillRecipient } = input;
   if (!canary && drillRecipient !== undefined) {

@@ -10,15 +10,9 @@ import {
 } from "../../src/config/index.js";
 import type { Repository } from "../../src/config/index.js";
 
-// ADR: 0165
-// Issue 1553: each suborg gets an Argo CD AppProject that deploys only into its own namespace.
-// It has its own flag, which needs suborg-tenancy and platform-argocd-delivery (the Argo CD
-// delivery the project lives in), so the flag stays dark until a recorded live outcome.
-
 const flag = "suborg-delivery-project";
 const overlays = ["local", "vps", "managed-example"];
 
-/** The repository of an overlay with the given flags set; every other flag is the overlay's own. */
 async function withFlags(
   name: string,
   set: Record<string, boolean>,

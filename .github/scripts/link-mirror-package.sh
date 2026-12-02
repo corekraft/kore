@@ -1,20 +1,4 @@
 #!/usr/bin/env bash
-# Makes sure a mirror package exists and is linked to this repository before the
-# first image is copied into it (ADR 0033). GHCR lets a repository's GITHUB_TOKEN
-# create only packages linked to that repository, and it links a package from the
-# org.opencontainers.image.source label of the first image pushed. A bit-identical
-# upstream copy has no such label, so the first push would be denied.
-#
-# If <repo>:kore-link already exists the script does nothing. Otherwise it builds
-# a one-empty-layer image, labels it, and pushes it as <repo>:kore-link. The image
-# is never signed and never enters the platform image lock.
-#
-# crane mutate only edits a pushed image, and the first push to the package must
-# already carry the label, so the image is built in a throwaway local registry
-# and then copied (digest preserved) into the package.
-#
-# Usage: link-mirror-package.sh <repo>   e.g. ghcr.io/corekraft/kore/mirror/<name>
-# Environment: CRANE (default "crane"; may be several words, e.g. "mise exec -- crane").
 set -euo pipefail
 
 [ "$#" -eq 1 ] || { echo "usage: $0 <repo>" >&2; exit 2; }

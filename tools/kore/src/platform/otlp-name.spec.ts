@@ -1,4 +1,3 @@
-// ADR: 0140
 import { expect, test, vi } from "vitest";
 import { postOtlpToName, type OtlpRequest } from "./otlp-name.js";
 

@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { committedInventoryText } from "../../src/testing/index.js";
 import { bash, guard } from "./guard-modes-support.js";
 
-// A hint, not a boundary (ADR 0096): the sandbox that denies the keychain is the boundary.
 describe("the secret guard and the kore keychain items", () => {
   it.each([
     "security find-generic-password -s kore.judge.pat -a kore -w",

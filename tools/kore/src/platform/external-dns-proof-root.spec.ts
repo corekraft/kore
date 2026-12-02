@@ -3,8 +3,6 @@ import { describe, expect, it, vi } from "vitest";
 import type { Runner } from "../runtime/index.js";
 import { prepareProofRoot } from "./external-dns-proof-root.live.js";
 
-// The throwaway environment is the proof module's business (external-dns-proof.spec.ts checks the flags and
-// the domain); here it is a sentinel, so this spec checks only where the copy writes it and what it refuses.
 const sentinel = vi.hoisted(() => ({ name: "local", sentinel: true }));
 const received = vi.hoisted(() => [] as unknown[]);
 vi.mock("./external-dns-proof.live.js", () => ({

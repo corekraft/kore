@@ -1,7 +1,3 @@
-// A disposable worktree at a ref, with the harness built into it, for the guard replay. The runner
-// is mocked: each git, mkdir, ln and build call is checked for its arguments, its directory and its
-// environment, which must carry no GIT_* variable.
-
 import { describe, expect, it, vi } from "vitest";
 import type { Runner, RunResult } from "../runtime/index.js";
 import { GuardJudgeError } from "./guard-judge.js";
@@ -29,7 +25,6 @@ interface Call {
   env: Record<string, string> | undefined;
 }
 
-/** A runner that records each call and answers with the given results, in order, else ok. */
 function recording(...results: RunResult[]) {
   const calls: Call[] = [];
   const run = vi.fn(

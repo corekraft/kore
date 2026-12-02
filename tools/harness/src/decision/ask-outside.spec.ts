@@ -49,7 +49,6 @@ const IN_PRODUCT: Writer = {
   model: "claude-sonnet-5-5",
 };
 
-/** A readable one-way verdict on brief 878 from the given writer; a test varies only the brief, the flag and the counter-argument. */
 function verdictOf(
   writer: Writer,
   overrides: {
@@ -70,8 +69,6 @@ function verdictOf(
   return { writer, verdict };
 }
 
-// The file system is read only through the mocked overlay, so each method throws: a read that reached
-// the file system would fail the test.
 const untouched = (): never => {
   throw new Error(
     "the outside-product flag reads no file: its overlay is mocked",
@@ -94,7 +91,6 @@ const fs: FileSystem = {
   hasGlobMatch: untouched,
 };
 
-/** A local overlay whose features map is the given one; its other fields are the reader's. */
 function overlayWith(features: Record<string, boolean>): Overlay {
   return {
     environment: "local",

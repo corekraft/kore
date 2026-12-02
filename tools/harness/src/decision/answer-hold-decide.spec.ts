@@ -25,10 +25,6 @@ import {
 import type { DecisionBrief } from "./brief.js";
 import { READING_COMMAND } from "./post.js";
 
-// decideAnswer dispatches a hold, a question and a pause lift to answer-hold.ts, so those are mocked here
-// with the rest of the answer's collaborators: this spec tests only what decideAnswer hands over and returns.
-
-// The option readers reach this spec through answer-reading.ts's re-export of option-name.ts, which option-name.spec.ts tests.
 vi.mock("./option-name.js");
 vi.mock("../ledger/index.js", () => ({
   classifyDecisionReply: vi.fn(),
@@ -87,7 +83,6 @@ const BRIEF: DecisionBrief = {
   default: { kind: "none" },
 };
 
-/** The owner's replies the classifier reads, keyed by the trimmed body. */
 const REPLIES: Record<string, DecisionReply> = {
   approve: { kind: "approve" },
   hold: { kind: "hold" },

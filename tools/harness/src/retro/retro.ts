@@ -5,10 +5,8 @@ import type { Clock, FileSystem } from "../runtime/index.js";
 import { decideRetro, type Due, type DueInput } from "./due.js";
 import { withMarker } from "./marker.js";
 
-/** The plan whose marker section `retro record` keeps; the session brief reads it with the other plans. */
 export const PLAN_WITH_MARKER = "infra/plans/3-agent-harness.md";
 
-/** A reason that is not count, manual or metric plus a name, or a marker that cannot be kept. */
 export class RetroError extends Error {}
 
 const REASON = /^(count|manual|metric:[A-Za-z][A-Za-z0-9]*)$/;
@@ -17,7 +15,6 @@ export interface RetroPorts {
   ledger: Pick<Ledger, "list" | "record">;
   fs: Pick<FileSystem, "readFile" | "writeFile">;
   clock: Clock;
-  /** Absolute repository root. */
   root: string;
   readPlans(): Promise<Record<string, string>>;
 }
@@ -27,11 +24,9 @@ export type DueReport = Due & { lastRetrospective: string | null };
 export interface Recorded {
   reason: string;
   recordedAt: string;
-  /** False when the window already held this reason, so the ledger got nothing new. */
   appended: boolean;
 }
 
-/** Decides whether a retro is due and records one. It never starts a retro. */
 export class Retro {
   constructor(private readonly ports: RetroPorts) {}
 
@@ -54,7 +49,6 @@ export class Retro {
     );
   }
 
-  /** Read-only: nothing is written however the answer comes out. */
   async due(metrics: DueInput["metrics"]): Promise<DueReport> {
     const { marker, start } = await this.window();
     const { events } = await this.ports.ledger.list({ kind: "outcome" });
@@ -72,10 +66,6 @@ export class Retro {
     return { ...due, lastRetrospective: marker };
   }
 
-  /**
-   * Appends the retro-triggered event once per reason and window, then moves
-   * the marker to the event's own second, so the window opens exactly there.
-   */
   async record(reason: string): Promise<Recorded> {
     if (!REASON.test(reason)) {
       throw new RetroError(

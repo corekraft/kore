@@ -14,12 +14,9 @@ import { withAbsoluteChart } from "../../src/testing/index.js";
 import { lock, namespaces } from "./platform-config-delivery-chart-support.js";
 import { localPlatform } from "../local-platform-support.js";
 
-// ADR: 0132
-
 const run = promisify(execFile);
 const platform = await localPlatform();
 
-/** The local overlay with platform-dns set as given; the domain is the overlay's own. */
 async function withPlatformDns(platformDns: boolean): Promise<Repository> {
   const base = await loadRepository("local");
   return {
@@ -46,7 +43,6 @@ function certificateRender(repository: Repository): string {
   );
 }
 
-/** The delivery chart rendered with the arguments the delivery spec uses, from the given chart directory. */
 async function deliveryRender(chart: string): Promise<string> {
   const { stdout } = await run("helm", [
     "template",
@@ -66,7 +62,6 @@ async function deliveryRender(chart: string): Promise<string> {
   return stdout;
 }
 
-/** The release lock document the delivery values are built from. */
 const lockFile = () => ({ version: 1, entries: lock() });
 
 const golden = async (name: string) =>

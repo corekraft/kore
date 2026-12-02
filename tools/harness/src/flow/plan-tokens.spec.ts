@@ -17,7 +17,6 @@ const ZERO: Kinds = {
   output: 0,
 };
 
-/** A token.split reading's counts for one model, written with each prompt step's kinds. */
 const split = (model: string, low: Kinds, high: Kinds = ZERO) => ({
   model,
   lowInput: low.input,
@@ -45,7 +44,6 @@ describe("plan-weighted tokens", () => {
       },
       { input: 100, cacheWrite5m: 0, cacheWrite1h: 0, cacheRead: 0, output: 0 },
     );
-    // (1650 low + 100 high) tokens, each at weight 20.
     expect(planWeightedTokens(sonnet)).toBe(35000);
   });
 
@@ -67,7 +65,6 @@ describe("plan-weighted tokens", () => {
         output: 0,
       },
     );
-    // 1650 low tokens at weight 1, plus 1000 high tokens at weight 0.5 / 0.1 = 5.
     expect(planWeightedTokens(haiku)).toBe(6650);
   });
 

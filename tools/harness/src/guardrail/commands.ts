@@ -11,13 +11,11 @@ import { readInventory } from "./read.js";
 
 const SETTINGS_PATH = ".claude/settings.json";
 
-/** Finds the approval requests still waiting; the caller owns where they are recorded. */
 export type LoadPending = (
   context: CommandContext,
   inventory: Inventory,
 ) => Promise<PendingRequest[]>;
 
-/** The help record for `guardrail status`: the guardrails, and the requests waiting for approval. */
 const statusHelp: CommandHelp = {
   purpose:
     "Lists each guardrail with its kind, mode and owner, and the requests still waiting for a person's approval, read from the ledger. It reads the inventory and the ledger and changes nothing.",
@@ -64,7 +62,6 @@ const statusHelp: CommandHelp = {
   seeAlso: ["guardrail request", "guardrail activate", "guardrail replay"],
 };
 
-/** The `status` command over a source of pending requests. */
 export function statusWith(loadPending: LoadPending): Command {
   return {
     summary:
@@ -108,7 +105,6 @@ export function statusWith(loadPending: LoadPending): Command {
 
 const status = statusWith(() => Promise.resolve([]));
 
-/** Regenerates the settings deny list; a pattern that would leave it needs --allow-removal. */
 async function writeDeny(
   deps: CommandContext["deps"],
   path: string,
@@ -131,7 +127,6 @@ async function writeDeny(
   await deps.fs.writeFile(path, settingsWithDeny(current, list));
 }
 
-/** The help record for `guardrail deny`: the settings deny list the inventory generates. */
 const denyHelp: CommandHelp = {
   purpose:
     "Prints the settings deny list that the enforced deny rules in the inventory generate. With --check it fails when .claude/settings.json differs from that list; with --write it regenerates the list in the settings. The inventory owns the list, so a hand edit of the settings is drift.",

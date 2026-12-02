@@ -8,7 +8,6 @@ import {
   waitLines,
 } from "./flow-lines.js";
 
-// Factories, not automocks: an automock loads the real module, which the budget charges to each test.
 vi.mock("./flow-lines-evidence.js", () => ({
   evidenceAuditLine: vi.fn(() => "Evidence false refusals: mocked"),
 }));

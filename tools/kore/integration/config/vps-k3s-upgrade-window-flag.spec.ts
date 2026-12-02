@@ -4,9 +4,6 @@ import { join } from "node:path";
 import { test } from "vitest";
 import { flagEntry, findRoot, loadRepository } from "../../src/config/index.js";
 
-// ADR: 0148
-// ADR: 0151
-
 async function readRoot(path: string): Promise<string> {
   const root = await findRoot();
   return readFile(join(root, path), "utf8");
@@ -16,14 +13,12 @@ async function readRole(path: string): Promise<string> {
   return readRoot(join("infra/hosts/vps/roles/k3s", path));
 }
 
-/** The text of one task, from its name line to the next task. */
 function taskBlock(tasks: string, name: string): string {
   const block = tasks.split(`- name: ${name}\n`)[1]?.split("\n- name:")[0];
   assert.ok(block, `task "${name}" exists`);
   return block;
 }
 
-/** The text without its comment lines, so a word in a comment is not an action. */
 function code(text: string): string {
   return text
     .split("\n")
@@ -31,7 +26,6 @@ function code(text: string): string {
     .join("\n");
 }
 
-/** Every task of a task file, by name, in file order. */
 function tasksOf(tasks: string): { name: string; text: string }[] {
   return ("\n" + tasks)
     .split("\n- name: ")
@@ -42,10 +36,6 @@ function tasksOf(tasks: string): { name: string; text: string }[] {
     });
 }
 
-/**
- * The k3s role's tasks today, in order. With k3s-upgrade-window off the role runs exactly
- * these, so the window adds nothing a flag-off run can see.
- */
 const TODAYS_TASKS = [
   "Refuse kubelet reserves the overlay does not declare",
   "Refuse an eviction floor at or below the kubelet default",
@@ -79,7 +69,6 @@ const TODAYS_TASKS = [
   "Write the kubeconfig on the controller",
 ];
 
-/** The tasks the upgrade window adds. Each runs only with the k3s-upgrade-window flag on. */
 const WINDOW_TASKS = [
   "Refuse a maintenance window the role cannot read",
   "Read the installed k3s version for the upgrade window",

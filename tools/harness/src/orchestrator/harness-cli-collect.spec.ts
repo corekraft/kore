@@ -13,7 +13,6 @@ const ENDS: PaneEnds = {
   clock: { now: () => new Date(0), sleep: () => Promise.resolve() },
 };
 
-/** An hc HarnessCli over a runner that answers each call; the calls are recorded in order. */
 function setup(answer: (args: string[]) => Partial<RunResult>) {
   const calls: { command: string; args: string[]; cwd?: string }[] = [];
   const runner: Runner = {

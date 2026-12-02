@@ -1,4 +1,3 @@
-// The two-way door share's wiring in `flow ladder` (#2187): the reads it takes, the figure it computes from them, and the message a failed read prints. The ladder's reads and report are mocked (ADR 0098); the command's own wiring is what these specs test.
 import { beforeEach, expect, it, vi } from "vitest";
 import {
   ladderReport,
@@ -47,7 +46,6 @@ const COMMIT = {
   message: "x",
 };
 
-/** A ladder report with nothing listed, so only the two-way share is under test. */
 const EMPTY_REPORT: LadderReport = {
   falls: [],
   capabilities: [],
@@ -63,7 +61,6 @@ const EMPTY_REPORT: LadderReport = {
   },
 };
 
-/** The command's context, with its output captured. */
 function contextOf(json = false) {
   const stdout = vi.fn();
   const stderr = vi.fn();

@@ -1,4 +1,3 @@
-// The server's answer to one request: the run's output, a decline, or a close when the bundle changed. The protocol is mocked; the runs are fakes.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { answerRequest, type Serving } from "./serve-answer.js";
 import { encodeReply, parseRequest } from "./serve-protocol.js";

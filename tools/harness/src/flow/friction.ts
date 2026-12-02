@@ -15,7 +15,6 @@ export {
   type QualifierWarnings,
 } from "./qualifier-warnings.js";
 
-/** Where a friction event came from: a hook rule, a `kore` command, or a pane. */
 export interface FrictionSource {
   kind: "hook rule" | "command" | "pane";
   source: string;
@@ -23,27 +22,20 @@ export interface FrictionSource {
 }
 
 export interface Friction {
-  /** Friction events in the range. */
   total: number;
-  /** Each source, most events first, ties by source name. */
   sources: FrictionSource[];
-  /** Events whose kind this report does not know; they are left out and counted here. */
   unknownKinds: number;
 }
 
 export interface ReworkMetrics extends FollowUpMetrics {
   trailingIdeas: number;
-  /** Writer escalations per closed idea. */
   escalationsPerIdea: CostMetric;
-  /** Judge send-backs per closed idea. */
   sendBacksPerIdea: CostMetric;
-  /** Friction events per closed idea. */
   frictionPerIdea: CostMetric;
 }
 
 const KNOWN = new Set<string>(KINDS);
 
-/** The source of a friction event; undefined for a kind that is not friction. */
 function sourceOf(
   e: LedgerEvent,
 ): Pick<FrictionSource, "kind" | "source"> | undefined {
@@ -60,7 +52,6 @@ function sourceOf(
   }
 }
 
-/** Friction in range by source: hook blocks and audit warnings, one per `kore` retry, interrupted panes. */
 export function friction(events: LedgerEvent[], window: Span): Friction {
   const counts = new Map<string, FrictionSource>();
   let unknownKinds = 0;
@@ -91,7 +82,6 @@ export function friction(events: LedgerEvent[], window: Span): Friction {
 const countOf = (own: LedgerEvent[], isKind: (e: LedgerEvent) => boolean) =>
   own.filter(isKind).length;
 
-/** Rework and friction per closed idea, each with a trailing average, from ledger events only. */
 export function reworkMetrics(
   byIdea: Map<string, LedgerEvent[]>,
   window: Span,

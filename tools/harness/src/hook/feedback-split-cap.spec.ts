@@ -1,8 +1,3 @@
-// The stop hook's largest prompt and over-cap count on the priced token split (#1032): the
-// pure advance over transcript text with a compaction cap, the cap's boundary, a streamed
-// repeat, and the reads that carry the cap. The file system, the path helpers, the prompt
-// step and the name check are mocks, as in feedback-split.spec.ts (ADR 0098).
-
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -33,14 +28,11 @@ beforeEach(() => {
 
 const HAIKU = "claude-haiku-5-5";
 const SONNET = "claude-sonnet-5-5";
-/** The compaction cap the tests set, a small number so each prompt is easy to read. */
 const CAP = 100;
 
-/** One assistant transcript line with the given message id, model and raw usage object. */
 const request = (id: string, model: string, usage: object) =>
   JSON.stringify({ type: "assistant", message: { id, model, usage } });
 
-/** A usage object whose prompt is input plus cache reads and writes. */
 const usage = (input: number, output = 1, read = 0, w5 = 0, w1 = 0) => ({
   input_tokens: input,
   output_tokens: output,
@@ -204,7 +196,6 @@ describe("feedback split advance: no cap, and a cap set late", () => {
   });
 });
 
-/** A typed file system whose state file and transcript reads are mocks. */
 function fakeFs() {
   return {
     readFile: vi.fn<FileSystem["readFile"]>(),
@@ -213,7 +204,6 @@ function fakeFs() {
   };
 }
 
-/** The fake as the file system the hook reads through. Only the three methods the hook uses are mocked. */
 function port(fake: ReturnType<typeof fakeFs>): FileSystem {
   const used: Pick<FileSystem, "readFile" | "writeFile" | "readFrom"> = fake;
   return used as FileSystem;

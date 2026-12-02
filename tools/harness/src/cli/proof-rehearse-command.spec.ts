@@ -5,7 +5,6 @@ import { contextWith } from "./command-support.js";
 import { refusalsOf } from "./pr-evidence-command.js";
 import { proofRehearseRun } from "./proof-rehearse-command.js";
 
-// Factory mocks: the rehearsal and the test guard are units of their own, so this spec runs only the command.
 vi.mock("../proof/index.js", () => ({
   rehearseFlag: vi.fn(),
   ProofError: class ProofFault extends Error {},
@@ -38,7 +37,6 @@ function contextOf(tests: string[] | undefined, json = false) {
   return { context, stdout, stderr };
 }
 
-/** A rehearsal that passed, unless a spec changes it. */
 function passed(): RehearseResult {
   return {
     passed: true,

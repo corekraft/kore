@@ -7,9 +7,6 @@ import { crdRollbackProblems, crdUpgradeProblems } from "./crd-compat.js";
 import { chartCrds, helmChartComponents } from "./crd-render.js";
 import { previousRelease, snapshotAt } from "./upgrade.js";
 
-// Opt-in: it pulls every pinned chart at two versions, and fast tests run
-// offline (AGENTS.md). Run with `npm run test:upstream-charts` before a
-// controller upgrade, or whenever a chart pin moves.
 test.runIf(process.env["KORE_CHECK_UPSTREAM_CHARTS"] === "1")(
   "every chart upgrade from the previous release keeps its CRDs upgradable and rollback-safe",
   { timeout: 600_000 },

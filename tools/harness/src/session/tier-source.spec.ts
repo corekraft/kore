@@ -57,7 +57,6 @@ describe("tierSourceOf", () => {
   });
 
   it("still records escalation when the PR head changed between the escalation and the relaunch", async () => {
-    // A send-back at a newer head is another event kind; the escalation is keyed by PR alone.
     ledger.list.mockResolvedValue({
       events: [
         { kind: "send-back", number: 612, label: "tests @aaaaaaa" },

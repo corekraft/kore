@@ -1,14 +1,9 @@
-# The AppProject for the configuration-phase releases (ADR 0043). It admits only
-# the platform registry's charts, each by its oci:// URL exactly as its
-# Application names it, and the namespaces those releases live in. Only the
-# platform operators' group may change it or its Applications.
 {{- $repos := dict }}
 {{- $spaces := dict }}
 {{- range $name, $entry := .Values.charts }}
 {{- $_ := set $repos (printf "oci://%s" $entry.chart) true }}
 {{- $_ := set $spaces (required (printf "namespaces.%s is required" $name) (index $.Values.namespaces $name)) true }}
 {{- end }}
-{{- /* cert-manager's cluster resource namespace holds the CA Secret and CA Certificate that kore-local-tls renders with in-cluster-ca on; kore passes inClusterCa only then, so with the flag off the project is unchanged (ADR 0142). */}}
 {{- if .Values.inClusterCa }}
 {{- $_ := set $spaces "cert-manager" true }}
 {{- end }}
@@ -28,10 +23,6 @@ spec:
     - server: https://kubernetes.default.svc
       namespace: {{ $space | quote }}
     {{- end }}
-  # Exactly the cluster-scoped kinds the argocd-owned components render with
-  # every flag on (an integration spec renders them and fails when one is
-  # missing or a wildcard appears). A new
-  # cluster-scoped kind in a handed-over chart is added here deliberately.
   clusterResourceWhitelist:
     - group: ""
       kind: Namespace
@@ -51,12 +42,10 @@ spec:
     - group: constraints.gatekeeper.sh
       kind: {{ $kind }}
     {{- end }}
-    {{- /* Passed true by kore only while workload-defaults-admission is on (issue 1526): with the flag off the project is unchanged. */}}
     {{- if .Values.workloadDefaults }}
     - group: constraints.gatekeeper.sh
       kind: KoreWorkloadDefaults
     {{- end }}
-    {{- /* Passed true by kore only while pvc-ownership-admission is on (issue 1666): with the flag off the project is unchanged. */}}
     {{- if .Values.pvcOwnership }}
     - group: constraints.gatekeeper.sh
       kind: KorePVCOwnership
@@ -68,7 +57,6 @@ spec:
         - {{ .Values.operatorsGroup | quote }}
       policies:
         - p, proj:{{ .Values.project }}:operators, applications, *, {{ .Values.project }}/*, allow
-  {{- /* The maintenance deny window (issue 1540, ADR 0153): kore passes syncWindow only while platform-sync-window is on, and a maintenance run holds the window by setting maintenanceHold. Held, every sync in the project is refused, automated and manual alike, until the run clears the hold once every release is Ready; with either value absent the project is unchanged. manualSync stays unset: Argo CD reads manualSync: true on a deny window as permitting manual syncs, so the window must not set it. */}}
   {{- if and .Values.syncWindow .Values.maintenanceHold }}
   syncWindows:
     - kind: deny

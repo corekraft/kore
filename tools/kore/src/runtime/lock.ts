@@ -18,36 +18,21 @@ import {
 } from "./lock-recovery.js";
 
 export interface LockOptions {
-  /** Whether a process exists on this host. Defaults to `kill(pid, 0)`. */
   isProcessAlive?: (pid: number) => boolean;
-  /** Host boot time in epoch milliseconds. Defaults to `now - uptime`. */
   bootTime?: () => number;
-  /** Receives a message when a stale lock was recovered. Defaults to stderr. */
   onRecover?: (message: string) => void;
-  /** How long to wait for a live holder to finish. Defaults to 0 (fail at once). */
   waitMs?: number;
-  /** Receives one message when a wait for a live holder starts. Defaults to stderr. */
   onWait?: (message: string) => void;
-  /** Interval between attempts while waiting. Defaults to 1000 ms. */
   pollMs?: number;
 }
 
-/**
- * Exported by a lock holder as `<environment>:<token>`, so a kore call made
- * while the lock is held (in this process or a child) nests instead of
- * deadlocking on the lock its own caller holds. A holder of several locks
- * (the host lease and a cluster's lock) lists them, comma-separated.
- */
 export const HELD_LOCK_ENV = "KORE_HELD_ENVIRONMENT_LOCK";
 
 export interface HeldLock {
-  /** Releases the lock if it is still ours. Safe to call more than once. */
   release: () => Promise<void>;
-  /** Synchronous release for `process.on("exit")`, where nothing can be awaited. */
   releaseSync: () => void;
 }
 
-/** Creates the lock with `link` so it appears atomically with its owner record. */
 async function acquire(
   lock: string,
   staging: string,
@@ -73,7 +58,6 @@ async function acquire(
   }
 }
 
-/** Replaces a provably dead owner's lock, or throws an actionable refusal. */
 async function recoverStale(
   environment: string,
   paths: LockPaths,
@@ -96,7 +80,6 @@ async function recoverStale(
   return recovered;
 }
 
-/** Whether this process was handed the environment's lock by its holder. */
 export async function inheritsLock(lock: string, environment: string) {
   const held = (process.env[HELD_LOCK_ENV] ?? "")
     .split(",")
@@ -116,7 +99,6 @@ function readOwnerSync(lock: string): { token?: string } | undefined {
 
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
-/** Takes the lock, waiting for a live holder or recovering a provably dead one. */
 async function acquireOrWait(
   environment: string,
   paths: LockPaths,
@@ -168,23 +150,6 @@ async function acquireOrWait(
   }
 }
 
-/**
- * Takes the environment's lock and returns a handle that releases it.
- *
- * The lock is a file created with `link`, so it appears atomically with its
- * owner record. A lock is recovered only when its owner is provably dead on this
- * host: the pid is gone, or the lock predates the host's boot (which survives
- * pid reuse). Anything unprovable (other host, legacy directory lock,
- * malformed record) is refused at once, because breaking a live lock is worse
- * than asking for manual removal. A live holder is waited for up to
- * `options.waitMs`, then refused naming the holder.
- *
- * While held, the token is exported in `HELD_LOCK_ENV`, so nested kore calls
- * (in this process or children it spawns) pass through. This is for a caller
- * that runs kore on its own behalf, such as a live spec; kore's own
- * `withEnvironmentLock` does not export it, so concurrent in-process
- * mutations still exclude each other.
- */
 export async function holdEnvironmentLock(
   root: string,
   environment: string,
@@ -247,8 +212,6 @@ async function takeLock(
       rmSync(lock, { force: true });
     }
   };
-  // A process that exits mid-operation frees its lock, so the next run need not
-  // recover it as stale.
   process.once("exit", releaseSync);
   return {
     release: async () => {
@@ -258,7 +221,6 @@ async function takeLock(
       released = true;
       restoreEnv();
       process.off("exit", releaseSync);
-      // Only remove the lock if it is still ours.
       if ((await readOwner(lock))?.token === owner.token) {
         await rm(lock, { force: true });
       }
@@ -267,7 +229,6 @@ async function takeLock(
   };
 }
 
-/** Runs `operation` while holding the environment's lock (see `holdEnvironmentLock`). */
 export async function withEnvironmentLock<T>(
   root: string,
   environment: string,

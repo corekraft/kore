@@ -10,15 +10,6 @@ import { platformDomainErrors } from "./platform-domain.js";
 import { registryAddressErrors } from "./registry-address.js";
 import type { Repository } from "./types.js";
 
-/**
- * Errors of the environment's fields that are written once and derived
- * everywhere else: the registry address (ADR 0031), the platform domain and
- * organization identifier (ADR 0042), the Gateways and internal domain
- * (spec #1612), and the node count, committed fraction and reserves of the
- * one-node budget (ADR 0152), and the run-time values external-dns and
- * acme-dns01 need while they are on (ADR 0162, ADR 0161), refused before any
- * mutation (ADR 0164).
- */
 export function environmentFieldErrors(repository: Repository): string[] {
   return [
     ...registryAddressErrors(repository),

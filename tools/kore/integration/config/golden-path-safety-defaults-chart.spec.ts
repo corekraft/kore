@@ -7,13 +7,6 @@ import { expect, test } from "vitest";
 import { findRoot } from "../../src/config/index.js";
 import { withoutSourceHeaders } from "./golden-source-headers.js";
 
-// ADR: 0154
-// While golden-path-safety-defaults is on, the golden-path ApplicationSet passes
-// safetyDefaults=true and each workload renders two replicas (unless sign-in
-// keeps the BFF at one), an explicit rolling update, a PodDisruptionBudget, its
-// own readiness endpoint, and the termination settings. Off, every render is the
-// render it was before.
-
 const run = promisify(execFile);
 const frontend = `ghcr.io/corekraft/kore/static-frontend-template@sha256:${"a".repeat(64)}`;
 const bff = `ghcr.io/corekraft/kore/kotlin-bff-template@sha256:${"b".repeat(64)}`;

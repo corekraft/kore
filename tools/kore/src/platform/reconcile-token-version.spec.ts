@@ -1,4 +1,3 @@
-// ADR: 0075
 import { beforeEach, expect, test, vi } from "vitest";
 import { withFailFast } from "./fail-fast.js";
 import { desiredFingerprint, helmReleaseArgs } from "./fingerprint.js";

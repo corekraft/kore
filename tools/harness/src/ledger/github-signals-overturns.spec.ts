@@ -15,7 +15,6 @@ import { readPollCursor, writePollCursor } from "./poll-cursor.js";
 import type { Runner } from "../runtime/index.js";
 import { pollSignals } from "./github-signals.js";
 
-// Factories, not automocks: an automock loads the real module, which the budget charges to each test.
 vi.mock("./github-windowed.js", () => ({ readWindowed: vi.fn() }));
 vi.mock("./github-overturns.js", () => ({
   decisionIssues: vi.fn(),
@@ -48,7 +47,6 @@ const OVERTURN: EventInput = {
   idea: "#862",
 };
 
-/** A budget whose runner for each share is one stand-in, so a spec can tell which share a pass was given. */
 function tagged() {
   const runners = new Map<PollShare, Runner>();
   const budget: PollBudget = {
@@ -62,10 +60,6 @@ function tagged() {
   return { budget, runners };
 }
 
-/**
- * One poll over fakes; the ledger answers the decision.made listing with `decisions` and the
- * decision.defaulted listing with `defaulted`.
- */
 function setup(
   decisions: LedgerEvent[] = [],
   budget?: PollBudget,

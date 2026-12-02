@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { readPlans } from "./store.js";
 import { fakeDeps, ROOT } from "./plan-support.js";
 
-// node:path is an automock; join is given its real joining behaviour.
 vi.mock("node:path");
 
 const enoent = Object.assign(new Error("gone"), { code: "ENOENT" });

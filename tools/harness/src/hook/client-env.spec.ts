@@ -1,5 +1,3 @@
-// The environment the hook client sends the resident server (#2354): only what a hook reads or passes to git,
-// npm and the linters it runs, and never a secret. Pure: nothing to mock.
 import { describe, expect, it } from "vitest";
 import { hookEnv } from "./client-env.js";
 

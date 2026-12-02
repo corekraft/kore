@@ -19,22 +19,15 @@ import { domains } from "./domains.js";
 const USAGE_ERROR = 2;
 const FAILURE = 1;
 
-/** The deepest level the words reach: the root, a domain, or one command of a domain. */
 type Reach =
   | { level: "root" }
   | { level: "domain"; domain: string; commands: Record<string, Command> }
   | { level: "command"; domain: string; name: string; command: Command };
 
-/** Own keys only, so "constructor" or "__proto__" never resolve to a prototype member. */
 function own<T>(table: Record<string, T>, key: string): T | undefined {
   return Object.hasOwn(table, key) ? table[key] : undefined;
 }
 
-/**
- * The deepest level the words reach. No domain, or an unknown one, reaches the root. A command
- * named, or a domain's only command reached from the domain alone, reaches that command; a
- * missing or unknown command reaches the domain.
- */
 function reach(domain: string | undefined, name: string | undefined): Reach {
   const commands = domain === undefined ? undefined : own(domains, domain);
   if (domain === undefined || commands === undefined) {
@@ -48,7 +41,6 @@ function reach(domain: string | undefined, name: string | undefined): Reach {
   return { level: "command", domain, name: key, command };
 }
 
-/** The view of a level: the root guide, a domain's guide with its commands, or one command's help. */
 function viewOf(found: Reach): HelpView {
   if (found.level === "root") {
     return rootView(rootGuide, domainGuides);
@@ -67,13 +59,11 @@ function viewOf(found: Reach): HelpView {
   return commandView(path, found.command, found.command.help);
 }
 
-/** A level's guide as prose, or as one JSON object under --json. */
 function renderLevel(found: Reach, json: boolean): string {
   const view = viewOf(found);
   return json ? renderJson(view) : renderText(view);
 }
 
-/** The error for words that name no command: an unknown domain, or a domain's missing or unknown command. */
 function unresolved(
   domain: string,
   name: string | undefined,
@@ -88,10 +78,6 @@ function unresolved(
   return `Unknown command "${name}" for domain "${domain}".`;
 }
 
-/**
- * Prints the error line, with a JSON error object first under --json, then the guide of the
- * closest level the words reached, and returns the exit code.
- */
 function fail(
   deps: CliDeps,
   json: boolean,
@@ -112,10 +98,6 @@ type Parsed =
     }
   | { error: string };
 
-/**
- * Keeps a value-taking flag's value: a "list" flag adds to every value given, in order;
- * any other keeps the last one given.
- */
 function keep(
   kind: "string" | "list",
   name: string,
@@ -130,7 +112,6 @@ function keep(
   }
 }
 
-/** Parses the tokens left after domain and command against the command's declared flags. */
 function parseOptions(command: Command, tokens: readonly string[]): Parsed {
   const options: Record<string, string | boolean> = {};
   const lists: Record<string, string[]> = {};
@@ -186,7 +167,6 @@ async function execute(
   }
 }
 
-/** Dispatches `<domain> <command> [flags]` and returns the process exit code. */
 export async function run(
   argv: readonly string[],
   deps: CliDeps,
@@ -201,8 +181,6 @@ export async function run(
   });
   const domain = argv[words[0] ?? -1];
   const name = argv[words[1] ?? -1];
-  // Help wins over every flag and operand on the line, and needs no root, ledger or process:
-  // it prints the deepest level the words reach, to stdout, with exit 0.
   if (help || domain === undefined) {
     deps.stdout(renderLevel(reach(domain, name), json));
     return 0;
@@ -214,8 +192,6 @@ export async function run(
       token !== "--help" &&
       token !== "-h",
   );
-  // Exit 1, not the usage error 2, for a hook: exit 2 from a PreToolUse hook
-  // blocks every tool call, so a typo in settings.json must never stop the session.
   const failure = domain === "hook" ? FAILURE : USAGE_ERROR;
   const found = reach(domain, name);
   const early = argv

@@ -1,18 +1,12 @@
-// The main session's three figures in the flow report (#940): read from the
-// retro.main-session events a scan recorded, over the merged changes and finished
-// panes in the scanned windows. Real modules; the events are fixtures.
-
 import { describe, expect, it } from "vitest";
 import type { Kind, LedgerEvent, RetroOrigin } from "../ledger/index.js";
 import { mainSessionFigures, MIN_FINISHED_PANES } from "./main-session.js";
 import type { Span } from "./scope.js";
 
 const DAY = 86_400_000;
-/** The report window is the eleventh day, open at the start and closed at the end. */
 const WINDOW: Span = [10 * DAY, 11 * DAY];
 const MIN_MERGED = 1;
 
-/** An event at `ms`; its id and times read back as `ms`. */
 function event(
   ms: number,
   kind: Kind,
@@ -29,7 +23,6 @@ function event(
   } satisfies LedgerEvent;
 }
 
-/** A retro scan's event: recorded at `recordedAt`, it scanned the window [start, end). */
 function scan(
   recordedAt: number,
   start: number,
@@ -50,13 +43,11 @@ function scan(
 const merged = (ms: number) => event(ms, "pr.merged", { number: 1 });
 const finished = (ms: number) => event(ms, "pane.finished", { result: "done" });
 
-/** Enough finished panes in the window to clear the minimum. */
 const enoughPanes = () =>
   Array.from({ length: MIN_FINISHED_PANES }, (_, i) =>
     finished(10 * DAY + i * 1000),
   );
 
-/** Two merged changes inside the window, and the scan that read it. */
 const scanned = (figures: Partial<RetroOrigin> = {}) => [
   scan(11 * DAY, 10 * DAY, 11 * DAY, figures),
   merged(10 * DAY + 2 * 3600_000),

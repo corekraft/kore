@@ -1,5 +1,3 @@
-// ADR: 0128
-// ADR: 0114
 import { awaitValue } from "./alert-delivery-poll.live.js";
 import {
   alertName,
@@ -12,10 +10,6 @@ import type {
   DeliveryReport,
   Stage,
 } from "./alert-delivery-types.live.js";
-
-// The live alert proof: fires the default ServiceUnavailable rule on one delivered Service by scaling its
-// Deployments to zero, follows the alert through the metrics store, Grafana and the contact point, and
-// restores the Deployments. It names the broken stage, and it reports only the contact point's name.
 
 const grafanaDeliveryNote = "Grafana's API offers no delivery state to read";
 
@@ -31,7 +25,6 @@ class Delivery {
   readonly calls: string[] = [];
   rule: DeliveryReport["rule"] = "not loaded";
   inbox = "not checked";
-  /** Each Deployment scaled to zero, with the replica count to restore. */
   readonly scaledDown: { name: string; replicas: number }[] = [];
   private fired = 0;
   private alertDeadline = 0;
@@ -71,7 +64,6 @@ class Delivery {
     return awaitValue(read, deadline, this.deps, this.options.pollSeconds);
   }
 
-  /** Refuses to fire when the metrics store has no rule for the service. */
   async preflight(): Promise<DeliveryReport | undefined> {
     this.note(callLabels.rules);
     const state = await this.deps.api.ruleState(
@@ -92,7 +84,6 @@ class Delivery {
     );
   }
 
-  /** Runs every stage in order; the first that breaks ends the proof with its report. */
   async fireAndCheck(): Promise<DeliveryReport> {
     await this.fire();
     return (
@@ -102,7 +93,6 @@ class Delivery {
     );
   }
 
-  /** Records each running Deployment's replica count, then scales it to zero, so a later run can restore it. */
   private async fire(): Promise<void> {
     const { api } = this.deps;
     const { namespace } = this.options;
@@ -121,7 +111,6 @@ class Delivery {
     }
   }
 
-  /** Waits for the rule to fire and Grafana to show it routed to the contact point. */
   private async watchAlert(): Promise<DeliveryReport | undefined> {
     const { service, contactPoint } = this.options;
     const firing = await this.poll(async () => {
@@ -187,7 +176,6 @@ class Delivery {
     );
   }
 
-  /** The inbox read is the only delivery evidence Grafana's API does not give (see grafanaDeliveryNote). */
   private async checkInbox(): Promise<DeliveryReport> {
     const { contactPoint, deliverySeconds } = this.options;
     const { inbox } = this.deps;
@@ -250,7 +238,6 @@ class Delivery {
     });
   }
 
-  /** Restores the Deployments a killed run left at zero, from the count each recorded, before anything else. */
   async recover(): Promise<void> {
     this.note(callLabels.deployments);
     const found = await this.deps.api.deployments(this.options.namespace);
@@ -260,7 +247,6 @@ class Delivery {
     await this.restoreEach(leftovers);
   }
 
-  /** Puts back each Deployment this run scaled to zero and clears its record; a refusal throws with `stopped` appended. */
   async restore(stopped: string): Promise<void> {
     try {
       await this.restoreEach(this.scaledDown);
@@ -269,7 +255,6 @@ class Delivery {
     }
   }
 
-  /** Tries every Deployment, then throws one error naming each refused restore; a record stays until its restore works. */
   private async restoreEach(
     entries: readonly { name: string; replicas: number }[],
   ): Promise<void> {

@@ -1,10 +1,3 @@
-// Stalled panes from two independent sources (#854, parent #818). The detector's
-// pane.stalled events are one count. The other is token-usage silence, which the
-// detector never reads: a session whose last token.usage is more than the limit
-// before the measuring point, with no RESULT since, no background command open on its
-// pane, and no open reserved question on it (#854). The limit is a placeholder the owner
-// tunes from this report.
-
 import {
   hasOpenBackground,
   hasOpenQuestion,
@@ -13,23 +6,16 @@ import {
 import { time } from "./github-waits.js";
 import { inWindow, type Span } from "./scope.js";
 
-/** Token silence longer than this is a stall: above the host's 10 minute limit on a foreground command. */
 export const SILENCE_SECONDS = 900;
 
 export interface StalledPanes {
-  /** The silence limit, in seconds, that a token-usage silence must exceed. */
   silenceSeconds: number;
-  /** pane.stalled events the poll recorded in the window. */
   recorded: number;
-  /** Silent sessions: the last token.usage is more than the limit before the measuring point, with no RESULT since (#1090). */
   silentSessions: number;
-  /** Silent sessions left out because a background command was open on their pane. */
   backgroundExcluded: number;
-  /** Silent sessions left out because their pane waits on an open reserved question (#854). */
   questionExcluded: number;
 }
 
-/** The latest token.usage of each session in the window, read no later than `silentAt`. */
 function lastTokensBySession(
   events: readonly LedgerEvent[],
   window: Span,
@@ -54,13 +40,9 @@ function lastTokensBySession(
   return last;
 }
 
-/** The events the per-session checks read, grouped once so no check scans the whole list (#2773). */
 interface Grouped {
-  /** session.result events, by session. */
   results: Map<string, LedgerEvent[]>;
-  /** Every event that names a pane, by pane, in ledger order. */
   byPane: Map<string, LedgerEvent[]>;
-  /** owner.replied events. They name no pane, and the open-question check matches them by issue. */
   replies: LedgerEvent[];
 }
 
@@ -97,10 +79,6 @@ function addTo(
   }
 }
 
-/**
- * Whether a session printed a RESULT, or its pane did, after `since` and by `silentAt`.
- * `results` are the session's own session.result events; `paneEvents` are its pane's.
- */
 function answeredSince(
   results: readonly LedgerEvent[],
   paneEvents: readonly LedgerEvent[],
@@ -117,10 +95,6 @@ function answeredSince(
   );
 }
 
-/**
- * Counts the stalled panes in the window. Silence is measured at the earlier of the
- * window's end and the as-of time, so a report of an old window does not grow stale.
- */
 export function stalledPanes(
   events: readonly LedgerEvent[],
   window: Span,

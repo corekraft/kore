@@ -1,10 +1,3 @@
-// Fixture git commands cannot write the real repository's config (#368).
-// Under a git hook GIT_DIR names the real repository; a fixture's `git init`
-// that inherits it rewrites the shared .git/config (core.bare = true), and a
-// `git config` writes there too. Every call that may run git must therefore
-// pass a stripped environment in its own options, not merely live in a file
-// that strips somewhere else. The scanner is in fixture-git-scan.ts.
-
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -20,19 +13,10 @@ const root = fileURLToPath(new URL("../../..", import.meta.url));
 const SKIPPED = new Set(["node_modules", ".git", "dist", "coverage"]);
 const FIXTURE_FILE =
   /(\.spec\.ts|\.test\.mjs|-support\.ts|\.fixtures\.ts|eval\.mjs)$/;
-/** A spec that only names git as data (a pattern or a fake), never as a process. */
 const THIS_FILE = "tools/harness/tests/fixture-git-env.spec.ts";
 
-/**
- * Calls the guard cannot pass yet: the writer role may not edit the hook tests
- * they live in (#440). Each is named by file and call, with how many such calls
- * the file has, so a second unsafe call in the same file is still reported.
- * Remove an entry once its call is fixed.
- */
 const KNOWN_UNSAFE: Readonly<Record<string, number>> = {
-  // #440: harness-launcher run() copies process.env, so GIT_DIR reaches the launcher.
   '.claude/hooks/harness-launcher.test.mjs spawnSync("sh"': 1,
-  // #440: the `which git` probe passes no env, so it inherits GIT_DIR.
   '.claude/hooks/pre-commit.test.mjs spawnSync("which"': 1,
 };
 

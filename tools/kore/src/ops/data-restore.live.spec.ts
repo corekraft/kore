@@ -28,10 +28,6 @@ const missing = (): string | false => {
 
 type Psql = (sql: string) => Promise<string>;
 
-/**
- * Runs SQL in the reference database primary over the pod's local socket, with
- * the repository's configured context. It never reads a Secret value.
- */
 async function connect(repository: Repository, runner: Runner): Promise<Psql> {
   const kubectl = (args: string[]): Promise<{ stdout: string }> =>
     runner.run(
@@ -70,7 +66,6 @@ async function connect(repository: Repository, runner: Runner): Promise<Psql> {
     ).stdout.trim();
 }
 
-/** Exports the reference database, then restores it over a dropped marker table. */
 async function exportAndRestore(
   repository: Repository,
   runner: Runner,
@@ -98,12 +93,6 @@ async function exportAndRestore(
   });
 }
 
-/**
- * Proves the `retained-postgresql` objective in infra/catalog/recovery.yaml on
- * a live profile: write a marker, export, destroy the marker, restore, read the
- * marker back, and finish inside the declared RTO. It needs `kore local up` to
- * have run first, and it cleans up its table and its export files.
- */
 test(
   "retained PostgreSQL restores from a Kore export inside its recovery time objective",
   { concurrency: false, skip: missing() },

@@ -7,14 +7,6 @@ import { expect, test } from "vitest";
 import { findRoot } from "../../src/config/index.js";
 import { withoutSourceHeaders } from "./golden-source-headers.js";
 
-// Docs: infra/plans/15-next-horizon.md (Step 7, item 3); issue #1746.
-// With golden-path-signin on, the golden-path ApplicationSet passes the issuer to
-// each Service's workload, which renders one Crossplane Keycloak client for that
-// Service and gives its BFF the sign-in variables. With the flag off every render
-// is byte-identical to the render taken from main, and no client secret is ever
-// rendered: the client secret is a Crossplane connection Secret the workload reads
-// by reference.
-
 const run = promisify(execFile);
 const frontend = `ghcr.io/corekraft/kore/static-frontend-template@sha256:${"a".repeat(64)}`;
 const bff = `ghcr.io/corekraft/kore/kotlin-bff-template@sha256:${"b".repeat(64)}`;

@@ -1,22 +1,15 @@
 import type { Runner, RunResult } from "../runtime/index.js";
 import type { IssueInput, IssueState } from "./graph.js";
 
-/**
- * What the graph reads from GitHub: a feature (a parent and its sub-issues), the
- * open issues carrying a label, or every open issue. Every issue a selected one is
- * blocked by is read too, so the graph input is complete (ADR 0192).
- */
 export type GraphSelection =
   | { readonly kind: "feature"; readonly parent: number }
   | { readonly kind: "label"; readonly label: string }
   | { readonly kind: "open" };
 
-/** A read the graph cannot use; the message says what to fix. */
 export class GraphReadError extends Error {}
 
 const PAGE_SIZE = 100;
 
-/** The fields of a GitHub issue the graph model reads. */
 interface RestIssue {
   readonly number: number;
   readonly state: IssueState;
@@ -41,11 +34,6 @@ const unreadable = (what: string) =>
     `gh returned an unreadable answer for ${what}; rerun the command.`,
   );
 
-/**
- * Reads the issues the selection names, then every issue they are blocked by,
- * transitively, and returns them as the graph model's input. Only GET calls
- * reach GitHub.
- */
 export async function readGraphIssues(
   runner: Runner,
   repo: string,
@@ -139,7 +127,6 @@ async function blockersOf(reader: Reader, number: number): Promise<number[]> {
   });
 }
 
-/** One issue object from GitHub; anything else is an answer the graph cannot use. */
 function issueOf(value: unknown, what: string): RestIssue {
   const fields = record(value);
   const number = fields?.["number"];
@@ -167,7 +154,6 @@ function issueOf(value: unknown, what: string): RestIssue {
   };
 }
 
-/** The assignee logins of an issue's `assignees` list; undefined when gh did not report the list. */
 function loginsOf(value: unknown): string[] | undefined {
   if (!Array.isArray(value)) {
     return undefined;
@@ -178,7 +164,6 @@ function loginsOf(value: unknown): string[] | undefined {
   });
 }
 
-/** Every item of a list endpoint, page by page, until a page comes back short. */
 async function listAll(
   reader: Reader,
   endpoint: string,
@@ -205,7 +190,6 @@ async function listAll(
   }
 }
 
-/** One GET of the REST API through gh; a failure becomes an error that says what to fix. */
 async function get(
   reader: Reader,
   endpoint: string,

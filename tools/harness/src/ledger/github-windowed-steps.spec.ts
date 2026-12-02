@@ -6,17 +6,14 @@ import { fromStretch, type Stretch } from "./github-runs.js";
 import type { EventInput } from "./schema.js";
 import { readWindowed } from "./github-windowed.js";
 
-// Factories, not automocks: an automock loads the real module, which the budget charges to each test.
 vi.mock("./github-gh.js", () => ({ DAY_MS: 86_400_000 }));
 vi.mock("./github-owner-actions.js", () => ({ fromActions: vi.fn() }));
 vi.mock("./github-runs.js", () => ({ fromStretch: vi.fn() }));
 
 const REPO = "corekraft/kore";
 const NOW = "2026-02-15T00:00:00.000Z";
-/** The latest recorded signal: the window starts a day before it, at 2026-02-09T00:00:00Z. */
 const LATEST = { kind: "ci.main", occurredAt: "2026-02-10T00:00:00Z" };
 
-/** The check run of day `day` of February, an hour into it. */
 const runOn = (day: number): EventInput => ({
   id: `github:ci.main:${day}`,
   source: "github",
@@ -25,11 +22,6 @@ const runOn = (day: number): EventInput => ({
   outcome: "success",
 });
 
-/**
- * GitHub's runs: one a day on each of the days given. Each stretch costs one call of the windowed
- * share, which holds `calls`; the next is refused with BudgetSpent, as the share's runner refuses
- * it. The owner's actions cost one call too.
- */
 function backlog(days: number[], calls = Infinity) {
   let left = calls;
   const charge = () => {
@@ -57,7 +49,6 @@ function backlog(days: number[], calls = Infinity) {
   });
 }
 
-/** One read at NOW over the latest recorded signal, resuming at the cursor's points; `since` when given. */
 const read = (
   resumeAt?: string,
   since?: string,
@@ -80,7 +71,6 @@ const read = (
     },
   );
 
-/** The start and end of each stretch read, in order. */
 const stretches = () =>
   vi.mocked(fromStretch).mock.calls.map(([, , s]) => [s.since, s.until]);
 
@@ -140,7 +130,6 @@ describe("readWindowed: a long window caught up a day at a time (#2517)", () => 
   });
 
   it("covers a backlog larger than one share in two polls, with no gap and no duplicates", async () => {
-    // Three calls of the share: three days in the first poll, two stretches and the owner in the second.
     backlog([9, 10, 11, 12, 13, 14], 3);
     const first = await read();
     if (typeof first === "string") {
@@ -162,7 +151,6 @@ describe("readWindowed: a long window caught up a day at a time (#2517)", () => 
 
 describe("readWindowed: the owner's actions across a catch-up (#2517)", () => {
   it("loses no owner action when the first of two polls spends its share on runs that move the window on", async () => {
-    // The owner commented on the 9th; the runs of days 9 to 11 use up the first poll's share.
     const comment: EventInput = {
       id: "github:owner.action:comment:9",
       source: "github",
@@ -175,7 +163,6 @@ describe("readWindowed: the owner's actions across a catch-up (#2517)", () => {
     if (typeof first === "string") {
       throw new Error(first);
     }
-    // The second poll sees the runs recorded, so its window starts a day before the 11th's run.
     backlog([9, 10, 11, 12, 13, 14], 3);
     vi.mocked(fromActions).mockImplementation(async (_r, _repo, _o, since) => ({
       events:

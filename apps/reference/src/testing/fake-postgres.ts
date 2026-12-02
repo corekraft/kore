@@ -15,7 +15,6 @@ export interface FakePostgresOptions {
   tls?: boolean;
   forgeServerSignature?: boolean;
   onQuery?: (sql: string) => QueryResult;
-  /** Accept queries but never answer them. */
   stallQueries?: boolean;
 }
 

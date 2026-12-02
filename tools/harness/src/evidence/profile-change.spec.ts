@@ -1,13 +1,9 @@
-// changeOf reads a pull request's change from its changed paths, and reads its diff only for a
-// docs-only change (ADR 0195, #2405). Every collaborator with behaviour is mocked: the path and diff
-// readers in doc-change.ts, and gh, which is a fake runner.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { JudgeError } from "../judge/index.js";
 import { isDocPath, structuralIn } from "./doc-change.js";
 import { changeOf } from "./profile.js";
 import { FakeRunner } from "./write-support.js";
 
-// The judge barrel loads every judge module; the unit takes only its error class (#2381).
 vi.mock("../judge/index.js", () => ({
   JudgeError: class JudgeFault extends Error {},
   parseDeclaration: vi.fn(),

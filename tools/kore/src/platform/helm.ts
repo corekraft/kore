@@ -17,19 +17,11 @@ import { featureFreeCharts } from "./feature-free-charts.js";
 import { applyProbePatches } from "./patches.js";
 import { trailingArgs } from "./helm-trailing-args.js";
 
-// The install preflights reconcile runs before it applies a release are read through here: the acme-dns01 token Secret (ADR 0161) and the gateway class change, beside the chart and template locks.
 export { assertAcmeTokenSecret } from "./acme-dns01-token.js";
 export { releaseGatewayClassChange } from "./gateway-class-change.js";
 
-/** The Helm post-renderer plugin kept in the repository. */
 const PATCH_PLUGIN = "kore-patch";
 
-/**
- * The environment for a helm call that renders a component. Helm 4 takes a
- * post-renderer by plugin name, so a component with patches points Helm at the
- * repository's plugin directory instead of installing a plugin into the user's
- * Helm configuration.
- */
 export function helmEnv(
   repository: Repository,
   component: Component,
@@ -42,7 +34,6 @@ export function helmEnv(
     : undefined;
 }
 
-/** Run options carrying `helmEnv`, or none when the component has no patches. */
 export function envOption(env: NodeJS.ProcessEnv | undefined): {
   env?: NodeJS.ProcessEnv;
 } {
@@ -59,13 +50,11 @@ function helmTarget(component: Component): string {
   return component.chart!;
 }
 
-/** The chart value each release takes the GatewayClass through. */
 const gatewayClassKeys: Record<string, string | undefined> = {
   "kore-platform-config": "gateway.className",
   "kore-platform-backstage": "gatewayClassName",
 };
 
-/** The kore-config-delivery chart's composed values as Helm arguments; none for any other component. */
 function chartDeliveryArgs(
   repository: Repository,
   component: Component,
@@ -161,11 +150,6 @@ function chartSelectionArgs(
   return args;
 }
 
-/**
- * Refuses to install kore-config-delivery without its composed values, naming
- * the flag, since Helm's own schema error would not. `kore local up` reaches
- * here without them while the lock flag is not passed through it.
- */
 export function assertChartDelivery(
   repository: Repository,
   component: Component,
@@ -177,7 +161,6 @@ export function assertChartDelivery(
   }
 }
 
-/** Refuses to install kore-golden-path-delivery without its composed values, naming the flag. */
 export function assertGoldenPathDelivery(
   repository: Repository,
   component: Component,
@@ -209,8 +192,6 @@ export function helmUpgradeArgs(
     component.helm?.wait === false ? "--wait=hookOnly" : "--wait",
     "--timeout",
     component.timeout,
-    // Helm 4 turns --rollback-on-failure back into a resource wait, so a
-    // component that skips the wait cannot also roll back automatically.
     ...(component.helm?.wait === false ? [] : ["--rollback-on-failure"]),
     ...(component.helm?.forceConflicts ? ["--force-conflicts"] : []),
     ...(component.helm?.takeOwnership ? ["--take-ownership"] : []),
@@ -233,7 +214,6 @@ export function helmTemplateArgs(
   ];
 }
 
-/** Resolves a local chart path against the repository root. */
 export function withAbsoluteChart(
   repository: Repository,
   component: Component,
@@ -246,7 +226,6 @@ export function withAbsoluteChart(
   );
 }
 
-/** A manifest component's source as a URL or an absolute path. */
 export function manifestSource(
   repository: Repository,
   component: Component,
@@ -266,14 +245,6 @@ function withoutPostRenderer(args: string[]): string[] {
   return at < 0 ? args : [...args.slice(0, at), ...args.slice(at + 4)];
 }
 
-/**
- * Helm hides a failing post-renderer as "plugin exited with error". When a helm
- * call fails for a component with patches, render the chart without the
- * post-renderer and apply the patches in-process, so the patcher's own error
- * (a moved target, a flow-style probe) is what gets reported. Returns undefined
- * when the patches are not the cause or the chart cannot be rendered. The
- * upgrade output streams to the terminal, so the error text cannot be matched.
- */
 export async function patchFailure(
   repository: Repository,
   runner: Runner,

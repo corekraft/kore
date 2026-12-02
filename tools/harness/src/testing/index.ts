@@ -1,8 +1,3 @@
-// The testing domain: fakes and fixtures that specs, fixtures and test support
-// helpers share. Production code never imports it (see .oxlintrc.json).
-// Names that two helpers both define are exported once, under one name:
-// records owns NEW, INDEX and ROOT; adr's are ADR_NEW and ADR_INDEX; the
-// rooted in-memory file system is RootedMemoryFileSystem.
 export {
   ANCHOR,
   PLAN,
@@ -42,15 +37,12 @@ export {
   write,
   type Result,
 } from "./guard-support.js";
-// The release workflow fixture the workflow-permissions specs share.
 export { release as releaseWorkflow } from "../hook/workflow-permissions-support.js";
-// The retrospective transcript readers, for the integration spec over real directories.
 export {
   defaultDirs,
   readTranscripts,
   repoTranscriptDirs,
 } from "../hook/retro-transcripts.js";
-// The retrospective scan and its marker, for the integration specs over real transcripts.
 export {
   lastRetrospective,
   parseTranscript,
@@ -58,14 +50,12 @@ export {
   summarizeError,
   windowStart,
 } from "../hook/retro-scan.js";
-// The bypass corpus is data the guard's real-run spec replays; re-exported here so no integration spec deep-imports the hook domain.
 export {
   CORPUS,
   ORDINARY,
   type CorpusCase,
   type OrdinaryCase,
 } from "../hook/guard-corpus.js";
-// The help-request corpus (#973): refused while gated-help-exempt is off, allowed or still refused with it on.
 export {
   HELP_ALLOWED,
   HELP_REFUSED_FLAG_OFF,
@@ -152,7 +142,6 @@ export {
   type Scene,
 } from "./ruleset-support.js";
 export { stubHelp } from "./help-support.js";
-// The Terminals contract: the fake's spec and the integration spec over a real hc core both run it.
 export {
   terminalContract,
   type ContractSubject,

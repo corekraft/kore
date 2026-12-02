@@ -1,5 +1,3 @@
-// Append-only records: written only by their owning script, never by hand.
-// Audit mode (warn).
 import { warn, type Finding } from "./guard-verdict.js";
 
 const APPEND_ONLY =
@@ -18,7 +16,6 @@ export const appendOnlyWarn = (path: string): Finding =>
 
 const TRUNCATING_REDIRECT = /^(?:\d*|&)>(?!>)(.*)$/;
 
-// Removing or moving these directories removes every journal inside them.
 const PROTECTED_DIRS = new Set([
   ".kore",
   ".kore/state",
@@ -96,7 +93,6 @@ export function checkAppendOnly(
   return path ? appendOnlyWarn(path) : null;
 }
 
-/** The path a command rewrites, truncates, moves or removes, when it matches. */
 export function writtenPath(
   name: string,
   args: string[],

@@ -5,13 +5,6 @@ import { promisify } from "node:util";
 import { expect, test } from "vitest";
 import { findRoot } from "../../src/config/index.js";
 
-// Docs: infra/plans/15-next-horizon.md (Step 7, item 3); issue #1761, under #1116.
-// With golden-path-signin on, the delivered HTTPRoutes send /oauth2 and
-// /login/oauth2 to the BFF beside /api, in both route shapes: the Service's own
-// Gateway route and the <service>-shared route on the shared platform Gateway.
-// With the flag off or absent both routes send only /api to the BFF, so the
-// render is unchanged.
-
 const run = promisify(execFile);
 const frontend = `ghcr.io/corekraft/kore/static-frontend-template@sha256:${"a".repeat(64)}`;
 const bff = `ghcr.io/corekraft/kore/kotlin-bff-template@sha256:${"b".repeat(64)}`;
@@ -58,7 +51,6 @@ async function render(...set: string[]): Promise<string> {
   return stdout;
 }
 
-/** The rules block of the HTTPRoute called name in the render, from its first line to its last. */
 async function routeRules(name: string, ...set: string[]): Promise<string> {
   const docs = (await render(...set)).split("\n---\n");
   const route = docs.find(

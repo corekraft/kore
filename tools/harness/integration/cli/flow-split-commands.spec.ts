@@ -18,7 +18,6 @@ import {
   VIOLATIONS_ROW_KEYS,
 } from "./flow-report-keys-support.js";
 
-// finishedIdea events sit a few seconds after 2026-01-02T00:00:00Z.
 const SPLIT = "2026-01-02T00:00:15Z";
 
 function seeded(extra: string[] = []) {

@@ -1,6 +1,3 @@
-// The candidate nearest a word a document names wrongly, by edit distance: the "did you mean" of kb-check.
-
-/** The number of single-character edits that turn one string into the other. */
 function distance(a: string, b: string): number {
   let row = Array.from({ length: b.length + 1 }, (_, j) => j);
   for (let i = 1; i <= a.length; i++) {
@@ -18,7 +15,6 @@ function distance(a: string, b: string): number {
   return row[b.length] ?? 0;
 }
 
-/** The candidate nearest the word; the earlier one wins a tie, and undefined means there is none. */
 export function nearest(
   word: string,
   candidates: readonly string[],

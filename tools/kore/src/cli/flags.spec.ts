@@ -6,8 +6,6 @@ import {
   stringFlag,
 } from "./flags.js";
 
-// flags.ts has no collaborators: its helpers call each other, and that is the unit.
-
 test("parseArgs keeps --key=value and --key value pairs, standalone flags, and positional arguments", () => {
   const parsed = parseArgs([
     "app",

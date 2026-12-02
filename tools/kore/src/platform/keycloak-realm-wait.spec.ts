@@ -8,13 +8,10 @@ import { ReadinessTimeout, pollUntil } from "./readiness-poll.js";
 
 vi.mock("../config/index.js");
 vi.mock("./probe.js");
-// Only the poll is replaced: ReadinessTimeout stays the real error class.
 vi.mock("./readiness-poll.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./readiness-poll.js")>()),
   pollUntil: vi.fn(),
 }));
-
-// ADR: 0113
 
 const repository = fakeRepository();
 const discovery =
@@ -43,7 +40,6 @@ interface Cluster {
   discovery: string;
 }
 
-/** A runner that answers each of the three reads from `cluster`, which a test may change between probes. */
 function clusterRunner(cluster: Cluster) {
   return fakeRunner((_command, args) => {
     if (args.includes("statefulset")) {
@@ -72,7 +68,6 @@ function failure(stderr: string): CommandError {
   });
 }
 
-/** Runs the probe the poll was given once and returns what it reported. */
 async function probeOnce(): Promise<string | undefined> {
   const probe = vi.mocked(pollUntil).mock.calls[0]![1];
   return probe();

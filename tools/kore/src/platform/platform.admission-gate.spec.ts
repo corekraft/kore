@@ -3,7 +3,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, expect, test, vi } from "vitest";
 
-// Enrollment is covered in enrollment.spec.ts and platform.enrollment-order.spec.ts.
 vi.mock("./enrollment.js", () => ({
   enrollPlatformNamespaces: async () => undefined,
   enrollSharedGatewayRoute: async () => undefined,
@@ -30,12 +29,9 @@ vi.mock("../images/index.js", () => ({
   ensureRegistryTrust: async () => undefined,
   registryTrustProblem: async () => undefined,
 }));
-// The Gatekeeper webhook wait is covered in gatekeeper-admission.spec.ts.
 vi.mock("./gatekeeper-admission.js", () => ({
   waitForGatekeeperAdmission: async () => undefined,
 }));
-// The Argo CD delivery wait (flag on in local) polls on real timers; it is
-// covered in handover.spec.ts. The rest of handover stays real.
 vi.mock("./handover.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./handover.js")>()),
   awaitArgocdDelivery: async () => undefined,
@@ -88,14 +84,12 @@ interface Gate {
   state: string;
 }
 
-/** A cluster that remembers the one gate object kore writes to it. */
 function cluster(initial?: Gate) {
   const box: { gate: Gate | undefined } = { gate: initial };
   const runner: Runner = {
     async run(command, args, options) {
       gatedOffReleaseAbsent(command, args);
       if (command === "helm" && args[0] === "status") {
-        // Local runs the Argo CD releases, so Helm reports them deployed.
         return {
           stdout: '{"info":{"status":"deployed"}}',
           stderr: "",

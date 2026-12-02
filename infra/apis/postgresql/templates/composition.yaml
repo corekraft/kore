@@ -1,4 +1,3 @@
-{{- /* The one local composition; its serviceClassInstances header is set from the value, as composition-database-routes.yaml sets compose.gotmpl's (ADR 0154). Off, the header is unchanged and the render is the file byte for byte. With databaseRoleSplit on (ADR 0171), the Cluster gains the DDL and DML roles and the role step comes before project-status; off, neither is added. */ -}}
 {{- if not .Values.databaseRoutes }}
 {{- $composition := .Files.Get "compositions/local.yaml" | replace "$serviceClassInstances := false" (printf "$serviceClassInstances := %t" (default false .Values.serviceClassInstances)) }}
 {{- if .Values.databaseRoleSplit }}

@@ -11,8 +11,6 @@ import {
   type WriterDollars,
 } from "./writer-attribution.js";
 
-// Everything outside the unit is mocked: the writer cost attribution read at the plan prices (its
-// dollars are weighted tokens), the all-in sum of a change, and the share arithmetic.
 vi.mock("./writer-attribution.js", () => ({ writerDollarsIn: vi.fn() }));
 vi.mock("./cost-waiting-merged.js", () => ({ allInOf: vi.fn() }));
 vi.mock("./plan-prices.js", () => ({ planPricesOf: vi.fn() }));
@@ -70,7 +68,6 @@ const attribution = (
 
 beforeEach(() => {
   vi.mocked(planPricesOf).mockReturnValue(PLAN_PRICES);
-  // The all-in weighted tokens of change N are N * 10 in this fake.
   vi.mocked(allInOf).mockImplementation((c) => c.number * 10);
   vi.mocked(readingOf).mockImplementation(
     (label, unit, { ceiling }) =>

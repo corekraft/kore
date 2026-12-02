@@ -6,7 +6,6 @@ vi.mock("../config/index.js", () => ({
   platformHelmArgs: vi.fn(),
 }));
 
-// The overlay fields these units never read (registry, platform, secrets, telemetry) are left out.
 const vps = {
   name: "vps",
   provider: "k3d",

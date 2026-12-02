@@ -1,6 +1,3 @@
-// The judgment role's corpus is data: the spec keeps its allowed calls from going blank, repeated or
-// unnamed. Its refusals left the corpus with #2676 G1a: the role definition bounds the role now (#2763, option b).
-
 import { describe, expect, it } from "vitest";
 import * as judgmentCorpus from "./guard-corpus-judgment.js";
 

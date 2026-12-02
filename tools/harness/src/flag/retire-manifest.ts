@@ -1,16 +1,9 @@
-// ADR: 0149
-
 import { FLAG_MANIFEST } from "./requirements.js";
 import { FlagError } from "./overlay.js";
 import { removeMember } from "./retire-remove.js";
 
 type Span = [number, number];
 
-/**
- * The span of every object that is a direct element of the manifest's flags
- * array, found by one string-aware pass. The array sits one level inside the
- * root object, so its elements open at depth two.
- */
 function entrySpans(text: string): Span[] {
   const stack: { open: string; start: number }[] = [];
   const spans: Span[] = [];
@@ -37,7 +30,6 @@ function entrySpans(text: string): Span[] {
   return spans;
 }
 
-/** The name an entry's text declares, or undefined when it does not parse or names no string. */
 function nameOf(entry: string): unknown {
   try {
     return (JSON.parse(entry) as { name?: unknown }).name;
@@ -46,13 +38,6 @@ function nameOf(entry: string): unknown {
   }
 }
 
-/**
- * The manifest text with one flag's entry removed and every other byte kept.
- * Entries that only name the flag in their requires are left in place: they
- * are references the retirement prints for the writer to delete. A text the
- * removal would leave unreadable is refused, so the file is never written
- * broken (ADR 0148).
- */
 export function withoutManifestEntry(text: string, flag: string): string {
   for (const [start, end] of entrySpans(text)) {
     if (nameOf(text.slice(start, end)) !== flag) {

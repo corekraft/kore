@@ -1,16 +1,9 @@
-// ADR: 0155
-// The backup credential documents: sops Secrets that hold one S3 access key. The
-// write-only one is applied to the cluster for the job; the read and delete ones are
-// read only by the controller and never applied. Parsing refuses a document that is
-// not a Secret of the expected name, and an error names the key, never a value.
 import type { S3Credentials } from "./backup-s3.js";
 
-/** The keys a credential Secret holds; the job reads the same names from its environment. */
 export const ACCESS_KEY_ID = "AWS_ACCESS_KEY_ID";
 export const SECRET_ACCESS_KEY = "AWS_SECRET_ACCESS_KEY";
 
 export interface CredentialDocument {
-  /** The namespace the document names, where its Secret belongs. */
   namespace: string | undefined;
   credentials: S3Credentials;
 }
@@ -29,10 +22,6 @@ function stringKey(
   return value;
 }
 
-/**
- * The access key a decrypted document holds, refused unless it is a Secret of the
- * given name. `text` is sops's JSON output; the caller decrypts and never writes it.
- */
 export function credentialFromDocument(
   text: string,
   name: string,

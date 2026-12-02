@@ -13,17 +13,12 @@ import {
 import { errorMessage } from "./probe.js";
 import { platformStatus, type ComponentStatus } from "./status.js";
 
-// ADR: 0057
-
 export const crdOwnershipStatusName = "crd-ownership";
 
 export interface CrdOwnershipFindings {
   total: number;
-  /** Cluster CRDs no catalog component owns. */
   unowned: string[];
-  /** Cluster CRDs owned by more than one component. */
   multiple: { name: string; owners: string[] }[];
-  /** Cluster CRDs in a group the environment declares provider-owned (ADR 0088). */
   providerOwned: string[];
 }
 
@@ -35,7 +30,6 @@ export interface CrdOwnershipStatus {
   crds?: CrdOwnershipFindings;
 }
 
-/** Splits cluster CRDs into unowned, multiply owned and provider-owned. */
 function classifyCrds(
   repository: Repository,
   names: string[],
@@ -58,10 +52,6 @@ function classifyCrds(
   return { unowned, multiple, providerOwned };
 }
 
-/**
- * Reports every CRD in the configured context that has no catalog owner or
- * more than one. Read-only and audit-only: it never fails `platform up`.
- */
 export async function crdOwnershipStatus(
   repository: Repository,
   runner: Runner,
@@ -122,12 +112,6 @@ export async function crdOwnershipStatus(
       };
 }
 
-/**
- * `kore platform status` output: the gating rows of `platformStatus` plus the
- * audit-only CRD ownership row (ADR 0057), capacity row (resource budgets), backups row (ADR 0074), and one chart row per Helm release (ADR 0150). Bootstrap and `app up` call
- * `platformStatus` directly, so the audit never gates them. A filtered query
- * omits the platform-wide row.
- */
 export async function platformStatusReport(
   repository: Repository,
   runner: Runner,
@@ -151,12 +135,10 @@ export async function platformStatusReport(
   if (!only) {
     rows.push(await crdOwnershipStatus(repository, runner));
     rows.push(await capacityStatus(repository, runner));
-    // Host-side artifact metadata plus `kubectl get`; audit-only (ADR 0074).
     const backups = await backupStatus(repository, runner);
     if (backups) {
       rows.push(backups);
     }
-    // Read-only chart name and version per release, for the rollout drift check (ADR 0150).
     rows.push(...(await chartVersionStatus(repository, runner)));
   }
   return rows;

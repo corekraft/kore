@@ -1,6 +1,3 @@
-// `guardrail activate`: flags in, the activation unit, the idea repository, the ledger and the
-// inventory files mocked; gh runs through a fake runner.
-// Docs: infra/plans/12-self-improving-loop.md#step-4-guardrail-activation-gate
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   GuardrailActivate,
@@ -17,8 +14,6 @@ import { repoOf } from "./judge-shared.js";
 import { openLedger } from "./ledger-commands.js";
 import { ownerLogin } from "./poll-helpers.js";
 
-// Factories, not automocks or importOriginal: those load the real module into this file's budget.
-// GuardrailError is a stand-in, as JudgeError and IdeaError are; INVENTORY_PATH is the literal (#2538).
 vi.mock("../guardrail/index.js", () => ({
   GuardrailActivate: vi.fn(),
   GuardrailError: class extends Error {},

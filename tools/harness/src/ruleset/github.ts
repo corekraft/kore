@@ -1,7 +1,6 @@
 import type { Runner } from "../runtime/index.js";
 import { RulesetError } from "./declared.js";
 
-/** A gh call that exited non-zero; the stderr stays available for callers that classify it. */
 export class GitHubError extends RulesetError {
   constructor(
     message: string,
@@ -13,10 +12,8 @@ export class GitHubError extends RulesetError {
 
 type Json = Record<string, unknown>;
 
-/** One page of rule suites; a full page means older suites were not read. */
 export const PAGE = 100;
 
-/** Reads and writes rulesets through the injectable runner, never the shell. */
 export class GitHubRulesets {
   constructor(
     private readonly runner: Runner,
@@ -44,7 +41,6 @@ export class GitHubRulesets {
     }
   }
 
-  /** The live ruleset with this name, in full, or undefined when GitHub has none. */
   private async list(args: string[]): Promise<Json[]> {
     const value = await this.gh(args);
     if (!Array.isArray(value)) {
@@ -66,7 +62,6 @@ export class GitHubRulesets {
         ])) as Json);
   }
 
-  /** The only mutations: a create or an update of one ruleset. */
   async save(id: number | undefined, body: Json): Promise<void> {
     const [method, path] =
       id === undefined

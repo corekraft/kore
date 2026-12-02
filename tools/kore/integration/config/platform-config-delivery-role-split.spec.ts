@@ -5,11 +5,6 @@ import {
   withFlags,
 } from "../platform-config-delivery-project-support.js";
 
-// ADR: 0171
-// Argo CD renders the PostgreSQL API's Application from the delivery chart. With database-role-split
-// on, that Application takes the databaseRoleSplit parameter, so the Argo render matches the Helm
-// render; off, the Application carries no such parameter and renders as it did before the flag.
-
 const postgresqlApplication = (docs: string[]): string => {
   const found = docs.find((doc) =>
     /^kind: Application\n {0}metadata:\n {2}name: kore-postgresql-api$/m.test(

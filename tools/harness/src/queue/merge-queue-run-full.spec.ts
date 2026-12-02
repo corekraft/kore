@@ -6,10 +6,6 @@ import {
   type WriteResult,
 } from "./merge-queue-run.js";
 
-// The actions are the only effects: each is a fake here. These cases pin the full-dispatch step: it
-// makes one write, settles as a full dispatch, lands nothing, and a failed dispatch is reported on its
-// line while the run goes on.
-
 const DISPATCH: QueueStep = {
   pr: 3,
   action: "dispatch-full",
@@ -26,7 +22,6 @@ const ok = (): Promise<WriteResult> => Promise.resolve({ ok: true });
 const fail = (error: string): Promise<WriteResult> =>
   Promise.resolve({ ok: false, error });
 
-/** The three actions as spies: each answers ok unless a test overrides it. */
 function actionsWith(overrides: Partial<MergeQueueActions> = {}) {
   return {
     updateBranch: vi.fn(overrides.updateBranch ?? ok),

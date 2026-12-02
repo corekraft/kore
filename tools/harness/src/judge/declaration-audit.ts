@@ -2,7 +2,6 @@ import { parseDeclaration } from "./declaration.js";
 
 export type Audit = { ok: true } | { ok: false; reason: string };
 
-/** Audits a PR body: exactly one valid `Safety pattern:` line, and it is the last line. */
 export function auditDeclaration(body: string): Audit {
   const declaration = parseDeclaration(body);
   if (!declaration.ok) {

@@ -5,7 +5,6 @@ import type { Runner } from "../runtime/index.js";
 import { cluster, local } from "./agentgateway-fixtures.js";
 import { enrollPlatformNamespaces } from "./enrollment.js";
 
-/** Every Namespace manifest the platform applied, in order. */
 async function applied(
   on: boolean,
   mode: "enforce" | "audit",
@@ -35,14 +34,12 @@ async function applied(
   return labelled;
 }
 
-/** Namespaces labelled with the image-admission inclusion label. */
 async function enrolled(on: boolean): Promise<string[]> {
   return (await applied(on, "enforce"))
     .filter((manifest) => /image-policy|policy\.sigstore/.test(manifest))
     .map((manifest) => /name: (\S+)/.exec(manifest)![1]!);
 }
 
-/** Namespaces the platform labelled ambient. */
 async function ambient(
   on: boolean,
   mode: "enforce" | "audit" = "audit",

@@ -1,7 +1,3 @@
-// The Terminals contract over a real hc core (plan 16, Step 2). A release gate,
-// never a commit gate: it starts its own scratch core under a scratch HC_SESSION
-// and XDG dirs, and stops it. Skipped, with the reason named, when hc is not on PATH.
-// Docs: infra/plans/16-hc-native-sessions.md, docs/operations/hc-pin.md.
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import {
   terminalContract,
@@ -15,7 +11,6 @@ import {
 
 const missing = await hcMissingReason();
 
-/** Polls a read until the terminal shows the text, or names the text it never saw. */
 async function until(
   core: ScratchCore,
   id: string,

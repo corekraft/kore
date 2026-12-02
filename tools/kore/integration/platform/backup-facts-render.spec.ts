@@ -6,16 +6,11 @@ import {
 } from "../../src/config/index.js";
 import { render } from "./gateway-service-support.js";
 
-// ADR: 0155
-// The ConfigMap the external Gateway check reads (ADR 0155): the backup target's kind and each service's
-// has-data fact. It renders only while database-backups is on, and its content follows the facts kore hands in.
-
 const facts: BackupFacts = {
   targetKind: "interim",
   services: { leads: { hasData: true }, shop: { hasData: false } },
 };
 
-/** The vps repository with database-backups set as given, and the facts the overlay yields, when any. */
 async function vps(
   on: boolean,
   backupFacts?: BackupFacts,
@@ -31,7 +26,6 @@ async function vps(
   };
 }
 
-/** The ConfigMap document of a render, without its Helm source comment; undefined when the render has none. */
 function factsMap(output: string): string | undefined {
   return output
     .split(/^---$/m)

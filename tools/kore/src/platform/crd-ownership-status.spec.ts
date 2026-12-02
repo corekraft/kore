@@ -1,4 +1,3 @@
-// Docs: infra/plans/14-test-tiers.md#step-2-pilots
 import { beforeEach, expect, test, vi } from "vitest";
 import {
   crdOwners,
@@ -23,8 +22,6 @@ vi.mock("./chart-version-status.js");
 vi.mock("./probe.js");
 vi.mock("./status.js");
 
-// ADR: 0057
-
 type Run = Runner["run"];
 
 const repository = {
@@ -32,7 +29,6 @@ const repository = {
   catalog: { components: [] },
 } as unknown as Repository;
 
-/** A typed runner answering `kubectl get crd` with the given list, or throwing the given error. */
 function fakeRunner(reply: string | Error) {
   const run = vi.fn<Run>(async () => {
     if (reply instanceof Error) {
@@ -43,7 +39,6 @@ function fakeRunner(reply: string | Error) {
   return { runner: { run } as Runner, run };
 }
 
-/** A `kubectl get crd --output json` list of the named CRDs, in the order given. */
 function crdList(...names: string[]): string {
   return JSON.stringify({
     items: names.map((name) => ({ metadata: { name } })),

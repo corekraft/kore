@@ -31,7 +31,6 @@ function answer(status: unknown, ports: unknown = [{ port: 443 }]): RunResult {
   };
 }
 
-/** What kubectl prints for a named object that is absent under --ignore-not-found. */
 function absent(): RunResult {
   return { stdout: "", stderr: "", code: 0 };
 }

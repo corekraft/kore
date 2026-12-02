@@ -4,8 +4,6 @@ import { join } from "node:path";
 import { test } from "vitest";
 import { findRoot } from "../../src/config/index.js";
 
-// ADR: 0141
-
 async function readRoot(path: string): Promise<string> {
   const root = await findRoot();
   return readFile(join(root, path), "utf8");
@@ -62,7 +60,6 @@ test("only the bd binary is unpacked, into the agent's local bin and owned by th
       '    owner: "{{ agents_user }}"',
       '    group: "{{ agents_user }}"',
       '    mode: "0755"',
-      "  # A check run downloads nothing, so there is no tarball to unpack yet.",
       "  when: not (ansible_check_mode and agents_beads_download.changed)",
       "",
     ].join("\n"),
@@ -97,9 +94,6 @@ test("bd's usage metrics are kept off in the agent's bd config", async () => {
   assert.equal(
     taskBlock(tasks, "Keep bd's usage metrics off"),
     [
-      "  # By default bd sends anonymous usage metrics (command names, version, OS and",
-      "  # a machine-derived id) off the host. This is what `bd metrics off` writes,",
-      "  # so a rebuilt VM keeps them off too.",
       "  ansible.builtin.copy:",
       '    dest: "/home/{{ agents_user }}/.config/bd/config.yaml"',
       "    content: |",

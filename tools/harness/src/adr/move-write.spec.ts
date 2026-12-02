@@ -1,6 +1,3 @@
-// A domain move whose write fails partway: the failed file is named, the cause is kept and the recovery is given, and nothing is staged (#2315).
-// ADR: 0193
-
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { RunResult, Runner } from "../runtime/index.js";
 import { ROOT, fakeFileSystem } from "./adr-support.js";
@@ -41,7 +38,6 @@ const PLAN: MovePlan = {
 const ok = (stdout = ""): RunResult => ({ stdout, stderr: "", code: 0 });
 const OPTIONS = { dryRun: false, main: "origin/main" };
 
-/** A runner that answers the charter check and the file list, and records every call. */
 function fakeRunner() {
   const run = vi.fn<Runner["run"]>((_command, args) => {
     if (args[0] === "cat-file") {

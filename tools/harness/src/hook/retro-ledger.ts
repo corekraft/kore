@@ -1,12 +1,7 @@
-// What the retro scan reads from the ledger: the events, and the role each session
-// name was launched as. Read-only, and never a transcript.
-// Docs: infra/plans/12-self-improving-loop.md (Step 2)
-
 import { join } from "node:path";
 import { DEFAULT_LEDGER, Ledger, type LedgerEvent } from "../ledger/index.js";
 import { mainRoot, type CliDeps } from "../runtime/index.js";
 
-/** The main checkout's ledger, or undefined when there is no main checkout. */
 export async function mainLedger(deps: CliDeps): Promise<Ledger | undefined> {
   const main = await mainRoot(deps);
   return main === undefined
@@ -14,7 +9,6 @@ export async function mainLedger(deps: CliDeps): Promise<Ledger | undefined> {
     : new Ledger(deps.fs, deps.clock, deps.ids, join(main, DEFAULT_LEDGER));
 }
 
-/** Every event in the main checkout's ledger, or undefined when there is no main checkout. */
 export async function ledgerEvents(
   deps: CliDeps,
 ): Promise<LedgerEvent[] | undefined> {
@@ -22,11 +16,6 @@ export async function ledgerEvents(
   return ledger === undefined ? undefined : (await ledger.list({})).events;
 }
 
-/**
- * The role each session name was launched as, from the ledger's launches. A name
- * launched twice keeps the role of its later launch. The names and roles are all
- * the report learns from the ledger for a bare send.
- */
 export async function sessionRoles(
   deps: CliDeps,
 ): Promise<Record<string, string>> {

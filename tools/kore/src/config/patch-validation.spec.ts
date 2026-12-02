@@ -1,4 +1,3 @@
-// ADR: 0089
 import { expect, test } from "vitest";
 import { fakeComponent, malformed } from "./config-support.js";
 import { componentPatchErrors } from "./patch-validation.js";
@@ -6,7 +5,6 @@ import type { ProbePatch } from "./types.js";
 
 const target = { kind: "Deployment", name: "registry", container: "registry" };
 
-/** A patch that passes every rule; a test changes the one field it checks. */
 const patch = (fields: Record<string, unknown> = {}): ProbePatch =>
   ({
     target,

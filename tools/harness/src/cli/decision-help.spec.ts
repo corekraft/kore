@@ -2,9 +2,6 @@ import { describe, expect, it } from "vitest";
 import type { CommandHelp } from "../runtime/index.js";
 import * as help from "./decision-help.js";
 
-// The decision help records are data. These tests pin what each record must say: its text,
-// its examples, its exits, the flag gate, and the append-only note on each writer. The
-// make record lives beside its command in decision-commands.ts.
 const records: [string, CommandHelp][] = [["ask", help.askHelp]];
 
 describe("the decision help records", () => {

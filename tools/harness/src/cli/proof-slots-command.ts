@@ -1,11 +1,9 @@
-// The `proof slots` command: prints the kore-vps bring-up order of the rehearsed flags. Read-only; it reads GitHub, bd, the ranking, the capability records and the rehearsal records, and writes nothing (plan 18, Step 3; ADR 0194).
 import { planSlots, ProofError, type SlotPlan } from "../proof/index.js";
 import type { Command, CommandContext } from "../runtime/index.js";
 import { QueueError } from "./queue-error.js";
 import { proofSlotsHelp } from "./proof-slots-help.js";
 import { gatherSlots } from "./proof-slots-gather.js";
 
-/** The errors a read refuses with, each naming its fix (the gather turns the planner's own refusals into ProofError); any other error is a bug and is rethrown. */
 const REFUSALS: readonly (new (message?: string) => Error)[] = [
   ProofError,
   QueueError,
@@ -15,7 +13,6 @@ function refused(error: unknown): error is Error {
   return REFUSALS.some((kind) => error instanceof kind);
 }
 
-/** One bring-up's line: its position and its flags, with the one-at-a-time re-run order when it shares a bring-up. */
 function lineOf(position: number, flags: readonly string[]): string {
   const names = flags.join(", ");
   return flags.length === 1
@@ -52,7 +49,6 @@ function jsonOf(plan: SlotPlan): string {
   })}\n`;
 }
 
-/** Reads the candidates, plans the order and prints it. Exits 0 once the order is read, even when no flag takes a slot; 1 when a read refuses, with the fix. */
 export async function proofSlotsRun(context: CommandContext): Promise<number> {
   const { deps, json } = context;
   try {

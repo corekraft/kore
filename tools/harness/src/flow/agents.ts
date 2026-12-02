@@ -2,12 +2,6 @@ import type { LedgerEvent } from "../ledger/index.js";
 import { minOf } from "./fold.js";
 import { time } from "./github-waits.js";
 
-/**
- * Gives an event that names no agent the agent its pane was last named, at or
- * before the event. Herdr names a pane when it is spawned, and a stamped
- * session names itself, so older ledgers, from before sessions were stamped,
- * still map to a role. An event from before its pane was named stays unnamed.
- */
 export function withPaneAgents(events: LedgerEvent[]): LedgerEvent[] {
   const named = new Map<string, { at: number; agent: string }[]>();
   for (const e of events) {
@@ -32,7 +26,6 @@ export function withPaneAgents(events: LedgerEvent[]): LedgerEvent[] {
   });
 }
 
-/** When sessions began carrying their stamp: the first claude event that names its agent, or undefined before that. */
 export function stampLanded(events: LedgerEvent[]): number | undefined {
   const stamped = events
     .filter((e) => e.source === "claude" && e.agent !== undefined)

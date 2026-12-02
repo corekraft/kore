@@ -1,12 +1,7 @@
-// The row shapes `lanes sync`'s reader takes from gh and bd. Each helper either
-// returns a typed value or stops the sync with a LanesError that names what is
-// unreadable. Pure: no process call, so the reader's runner stays the only I/O.
-
 import { LanesError } from "./lanes-error.js";
 
 export type Row = Record<string, unknown>;
 
-/** The rows of a JSON array read; anything else is unreadable and stops the sync. */
 export function rowsOf(output: string, what: string): Row[] {
   let value: unknown;
   try {
@@ -24,14 +19,12 @@ export function rowsOf(output: string, what: string): Row[] {
   );
 }
 
-/** The object rows of a nested list; an absent or non-list field holds none. */
 export function rowsIn(value: unknown): Row[] {
   return Array.isArray(value)
     ? value.filter((row): row is Row => typeof row === "object" && row !== null)
     : [];
 }
 
-/** The value, when it is one of the allowed states; anything else stops the sync rather than guessing. */
 export function enumOf<T extends string>(
   value: unknown,
   allowed: readonly T[],
@@ -56,7 +49,6 @@ export function numberOf(row: Row, what: string): number {
   return value;
 }
 
-/** gh's sub-issue total; a missing one stops the sync, since guessing none would place a parent. */
 export function subIssueTotalOf(row: Row, number: number): number {
   const summary: unknown = row["subIssuesSummary"];
   if (
@@ -72,7 +64,6 @@ export function subIssueTotalOf(row: Row, number: number): number {
   );
 }
 
-/** Label names from GitHub's `[{name}]` shape. */
 export function labelNames(value: unknown): string[] {
   if (!Array.isArray(value)) {
     return [];

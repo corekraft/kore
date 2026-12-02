@@ -2,11 +2,6 @@ import type { Environment } from "./types.js";
 
 export type ManagedCluster = NonNullable<Environment["cluster"]>;
 
-/**
- * The cluster settings a managed environment declares. A k3d overlay has none,
- * so a caller that reaches here with one fails with the cause, never an
- * untyped read.
- */
 export function managedCluster(environment: Environment): ManagedCluster {
   if (environment.cluster === undefined) {
     throw new Error(

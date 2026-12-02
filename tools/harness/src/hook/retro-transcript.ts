@@ -1,7 +1,3 @@
-// Reading one session transcript (JSONL) for the retrospective scan: parsing,
-// error summaries, and the user's own words. Never keeps assistant text.
-// Docs: infra/plans/5-self-maintenance.md#step-2-deterministic-retrospective-scan
-
 import { readSender } from "../sender/index.js";
 import { FOLLOW_UP_PREFIX } from "../session/index.js";
 
@@ -23,7 +19,6 @@ export interface TranscriptEvent {
   line: number;
   type?: string;
   timestamp?: string;
-  /** The directory the session ran in when the event was written. */
   cwd?: string;
   isSidechain?: boolean;
   isMeta?: boolean;
@@ -39,7 +34,6 @@ export interface Transcript {
   skipped: number;
 }
 
-/** Parse JSONL, keeping the 1-based line number; malformed lines are counted. */
 export function parseTranscript(id: string, text: string): Transcript {
   const events: TranscriptEvent[] = [];
   let skipped = 0;
@@ -65,16 +59,10 @@ const ERROR_WORDS =
 const SHELL_PREFIX = /^(\(eval\):\d+:|zsh:|bash:|sh:)/;
 const NOT_OUTPUT_ERROR = /^(- |#|import |export |\|)/;
 
-/** Whether a line of command output reads as an error rather than stdout, Markdown, or code. */
 const looksLikeError = (line: string): boolean =>
   !NOT_OUTPUT_ERROR.test(line) &&
   (ERROR_WORDS.test(line) || SHELL_PREFIX.test(line));
 
-/**
- * Reduce an error to a stable, short summary: the first line (plus a shell
- * error line after an exit code), with paths, quoted text, globs, and numbers
- * replaced by placeholders.
- */
 export function summarizeError(text: string): string {
   const lines = text
     .replace(/<\/?tool_use_error>/g, "")
@@ -115,7 +103,6 @@ export function resultText(block: Block): string {
   return "";
 }
 
-/** What identifies a tool call's argument: its command or edit text, else the whole input. */
 export const callSignature = (input: Record<string, unknown> = {}): string =>
   JSON.stringify(
     input["command"] ?? input["new_string"] ?? input["content"] ?? input,
@@ -136,7 +123,6 @@ function typedText(content: unknown): string {
     .join("\n");
 }
 
-/** The user's own typed text, or null for tool results, commands, and injected text. */
 export function humanText(event: TranscriptEvent): string | null {
   const notTyped =
     event.type !== "user" ||
@@ -153,25 +139,16 @@ export function humanText(event: TranscriptEvent): string | null {
 const CORRECTION_WORD =
   /\b(no|not|dont|don't|don’t|stop|instead|wrong|again|actually|should|never)\b/i;
 
-// Every spawned brief carries the session-name line the brief builder writes
-// ("You are <name>; your session name is <name>."), so the scan recognises it
-// whoever spawned the session. The tags stay matched so older transcripts count the same.
 const LEGACY_TAG = /^\s*(\(orchestrator\)|orchestrator:|\[herdr:)/i;
 const SESSION_NAME_LINE =
   /^\s*You are ([^;\n]+); your session name is \1\.\s*$/m;
 
-/**
- * Whether a message is a brief or a pane message from an agent, not the person's own words. The
- * sender line `session send` and `session notify` write is read through the sender module; the
- * fixed prefix stays matched so older transcripts count the same.
- */
 export const isOrchestratorBrief = (text: string): boolean =>
   readSender(text.trimStart()) !== undefined ||
   text.trimStart().toLowerCase().startsWith(FOLLOW_UP_PREFIX) ||
   LEGACY_TAG.test(text) ||
   SESSION_NAME_LINE.test(text);
 
-/** The session name a spawn brief names on its own line, or undefined when the text names none. */
 export function briefSessionName(text: string): string | undefined {
   return SESSION_NAME_LINE.exec(text)?.[1];
 }
@@ -179,7 +156,6 @@ export function briefSessionName(text: string): string | undefined {
 export const readsAsCorrection = (text: string): boolean =>
   CORRECTION_WORD.test(text);
 
-/** The user's words without pasted content and injected reminders. */
 export const ownWords = (text: string): string =>
   text
     .replace(/<pasted_content[^>]*>[\s\S]*?<\/pasted_content[^>]*>/g, " ")

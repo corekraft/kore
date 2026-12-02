@@ -9,26 +9,13 @@ import {
 } from "./preflight-message.js";
 import { sopsProblems } from "./preflight-sops.js";
 
-// ADR: 0147
-
-/** The one environment whose `platform up` is preflighted (ADR 0147). */
 const preflightedEnvironment = "vps";
 
-/** The two release lock paths a run was given, either of which may be absent. */
 export interface PreflightLocks {
   chartLock: string | undefined;
   templateLock: string | undefined;
 }
 
-/**
- * Before the first mutation of `kore platform up --environment vps`, names every
- * missing prerequisite at once and changes nothing: the sops recipient and its
- * creation rule, the release chart and image locks, the kube context's
- * reachability over the tailnet, and a host with no check-mode diff. Every check
- * runs, so the refusal lists all of them with the fix for each, and throws. Only
- * read-only commands are asked of the runner. Any other environment passes
- * untouched.
- */
 export async function platformPreflight(
   repository: Repository,
   runner: Runner,

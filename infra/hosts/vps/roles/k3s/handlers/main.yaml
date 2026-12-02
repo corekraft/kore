@@ -3,5 +3,4 @@
     name: k3s
     state: restarted
     daemon_reload: true
-  # A dry run on a host without k3s yet has nothing to restart.
   when: not ansible_check_mode

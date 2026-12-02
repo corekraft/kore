@@ -13,18 +13,11 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
 
-// Docs: infra/plans/14-test-tiers.md (Step 1, barrel rule for the harness package, #422)
-// Starts oxlint, so it is an integration test. It lives outside src/, so the
-// unit run, tsc and the commit hook never see it; run it with
-// `npm run test:barrel-rule`.
-
 const packageRoot = process.cwd();
 const configPath = join(packageRoot, ".oxlintrc.json");
 const oxlint = join(packageRoot, "node_modules", ".bin", "oxlint");
 const config = JSON.parse(readFileSync(configPath, "utf8"));
 
-// The barrel-rule pattern for a domain has exactly two groups: `**/<domain>/**`
-// and its `!**/<domain>/index.js` exception.
 function domainOf(pattern) {
   if (pattern.group?.length !== 2) {
     return undefined;
@@ -41,9 +34,6 @@ function domainsIn(patterns) {
   return patterns.map(domainOf).filter((domain) => domain !== undefined);
 }
 
-// Production code (the base rule) bans the testing domain outright. Specs,
-// fixtures and test support helpers (*-support.ts) get every domain, testing's
-// barrel included. Overrides replace the rule, so the lists are repeated.
 const baseRule = rulePatterns(config.rules);
 const specRule = config.overrides
   .filter((override) => override.files.includes("**/*-support.ts"))
@@ -56,9 +46,6 @@ const barrelMessage = (domain) =>
 const productionMessage =
   "production code must not import the testing domain; only specs, fixtures and test support may";
 
-// Lints `files` (paths under a scratch `src/`, `tests/` or `integration/`) with
-// the package's own oxlint config and returns the restricted-import violations,
-// sorted by file and line.
 function lint(files) {
   const scratch = mkdtempSync(join(tmpdir(), "harness-barrel-rule-"));
   try {
@@ -76,8 +63,6 @@ function lint(files) {
       { cwd: scratch, encoding: "utf8" },
     );
     const report = JSON.parse(run.stdout);
-    // oxlint reports a named import twice, once per copy of the same
-    // diagnostic. Each distinct violation is compared once.
     const distinct = new Map();
     for (const d of report.diagnostics) {
       if (d.code === "eslint(no-restricted-imports)") {
@@ -175,8 +160,6 @@ test("a deep import of every domain fails lint, the testing domain with the prod
     .join("\n");
   const result = lint({ "src/cli/every.ts": `${source}\n` });
 
-  // Production code never imports testing, so its message says so rather
-  // than naming the testing barrel.
   assert.deepEqual(
     result.violations,
     others.map((domain, index) => ({
@@ -303,10 +286,6 @@ test("an integration test that imports a src domain's barrel passes lint", () =>
   assert.deepEqual(result.violations, []);
 });
 
-// ADR 0098: the testing barrel re-exports fakes that reach into domain
-// internals, so its one file (and no other) may deep-import a domain. The
-// override in .oxlintrc.json cannot carry this comment: that file stays plain
-// JSON, which this test parses.
 test("the testing barrel may deep-import another domain's internals", () => {
   const result = lint({
     "src/testing/index.ts":

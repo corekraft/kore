@@ -1,7 +1,3 @@
-// The `plan-feature` repo skill (ADR 0192, #2204) over the real repository files: its worked example
-// passes `plan graph-check --from` with the real rules, its SKILL.md runs that check before any issue
-// is created or edited, and its link under .claude/skills points at it. Reads files only; nothing here
-// reaches GitHub.
 import { lstatSync, readFileSync, readlinkSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";

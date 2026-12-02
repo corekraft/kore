@@ -1,4 +1,3 @@
-// Integration: the real lease, real lock files and a temporary host root (ADR 0098).
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
@@ -9,9 +8,6 @@ import {
   withHostLease,
 } from "../src/runtime/index.js";
 
-// ADR: 0094
-
-// The barrel does not export the lock's inherited-token variable, so the name is spelled here.
 const HELD_LOCK_ENV = "KORE_HELD_ENVIRONMENT_LOCK";
 
 let host: string;

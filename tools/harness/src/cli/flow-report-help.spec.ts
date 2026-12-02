@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { reportHelp } from "./flow-report-help.js";
 
-// The record is data, so these tests read it alone. The registry specs check it
-// against the command's declared flags; these pin what the record itself promises.
 describe("the flow report help record", () => {
   it("describes exactly the flags the report declares, each on one line", () => {
     expect(Object.keys(reportHelp.flags)).toEqual([

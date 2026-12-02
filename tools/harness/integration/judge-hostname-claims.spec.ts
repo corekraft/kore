@@ -9,11 +9,6 @@ import { hostnameClaims, type ChangedFile } from "../src/judge/index.js";
 import { ProcessRunner } from "../src/runtime/index.js";
 import { cleanGitEnv } from "../src/testing/index.js";
 
-// The judge's hostname claims over a real repository. A local origin holds the tracked files
-// of this checkout plus the commits that make each scenario; a judge checkout clones it with
-// the built kore CLI, and kore validate runs for real. The spec runs only when the CLI is
-// built (tools/kore: npm run build), so an ordinary run skips it.
-
 const REPO = "corekraft/kore";
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "../../..");
 const built = existsSync(join(repoRoot, "tools/kore/dist/src/cli/cli.js"));
@@ -40,7 +35,6 @@ const LOGIN = "infra/environments/local/services/login.json";
 const PORTAL = "infra/environments/local/services/portal.json";
 const SHOP = "infra/environments/local/services/shop.json";
 
-/** A Service record kore validate accepts, with its hostnames and a frontend CPU request. */
 const service = (name: string, hostnames: string[], cpu = "100m") =>
   JSON.stringify({
     apiVersion: "platform.kore.dev/v1alpha1",
@@ -56,7 +50,6 @@ const service = (name: string, hostnames: string[], cpu = "100m") =>
     },
   });
 
-/** Writes files into a checkout, commits them, and returns the commit. */
 function commit(dir: string, files: Record<string, string>, message: string) {
   for (const [path, text] of Object.entries(files)) {
     mkdirSync(dirname(join(dir, path)), { recursive: true });
@@ -67,7 +60,6 @@ function commit(dir: string, files: Record<string, string>, message: string) {
   return git(dir, ["rev-parse", "HEAD"]);
 }
 
-/** A local origin holding this checkout's tracked files and the commits the scenarios name. */
 async function originOf() {
   const origin = await mkdtemp(join(tmpdir(), "claims-origin-"));
   const tracked = git(repoRoot, ["ls-files"]).split("\n").filter(Boolean);
@@ -112,7 +104,6 @@ async function originOf() {
   return { origin, shas };
 }
 
-/** The judge's checkout of the origin, with the built CLI and main one commit past withA. */
 async function judgeOf(origin: string) {
   const mainLater = commit(
     origin,
@@ -127,14 +118,12 @@ async function judgeOf(origin: string) {
   return { judge, mainLater };
 }
 
-/** The origin's commits the scenarios name, and the judge's checkout of it. */
 async function fixture() {
   const { origin, shas } = await originOf();
   const { judge, mainLater } = await judgeOf(origin);
   return { origin, judge, shas: { ...shas, mainLater } };
 }
 
-/** gh api answered by the origin: compare by merge base and count, contents by commit. */
 function apiOver(origin: string) {
   return async (args: readonly string[]) => {
     const endpoint = args.find((arg) => arg.startsWith("repos/")) ?? "";

@@ -7,11 +7,6 @@ import {
   type TreeIO,
 } from "../scripts/convert-adr-headers.js";
 
-// ADR: 0193 (the code header form, from its 2026-11-28 Refinements)
-
-// The script reaches git only through the harness runner (AGENTS.md: side effects
-// behind an interface), so these cases drive it with a fake runner and fake files.
-
 interface Call {
   command: string;
   args: string[];

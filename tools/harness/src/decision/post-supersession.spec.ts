@@ -1,9 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { checkSuperseded, recordSupersession } from "./post-supersession.js";
 
-// Both functions are units: their ports are plain functions the test supplies, and the only import they
-// make besides DecisionError is the error class, which is real (ADR 0098).
-
 const LABEL = "shape:decision";
 const FILED = {
   number: 2600,

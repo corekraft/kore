@@ -26,7 +26,6 @@ interface Answers {
   sendBacks?: SendBackTier;
 }
 
-/** A Harness whose every call is logged in order; each call answers from `answers`, or as a clean pass. */
 function fakeHarness(answers: Answers = {}) {
   const log: string[] = [];
   const mocks = {

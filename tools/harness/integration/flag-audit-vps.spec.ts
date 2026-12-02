@@ -1,4 +1,3 @@
-// ADR: 0147
 import { describe, expect, it } from "vitest";
 import { run } from "../src/cli/index.js";
 import {

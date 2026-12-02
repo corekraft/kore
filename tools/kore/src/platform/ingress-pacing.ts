@@ -1,20 +1,11 @@
-// Docs: infra/plans/13-agentgateway-ingress.md#measurement-method
-//
-// The pacing arithmetic of the ingress measurement: an optional target request
-// rate makes the load open-loop (fixed batches on a schedule) instead of
-// closed-loop, so two runs offer the same rate and their CPU is comparable.
-
-/** The environment variable that sets the target rate for the live run. */
 export const targetRateVariable = "KORE_INGRESS_TARGET_RPS";
 
-/** The achieved rate must be within this percent of the target to be matched. */
 export const rateTolerancePercent = 10;
 
 export interface RateCheck {
   targetRequestsPerSecond: number;
   achievedRequestsPerSecond: number;
   tolerancePercent: number;
-  /** `rate_mismatch` results are not usable as a matched comparison. */
   status: "matched" | "rate_mismatch";
 }
 
@@ -31,7 +22,6 @@ function assertPositiveRate(value: number, shown: string): void {
   }
 }
 
-/** Unset or empty is the unpaced load; anything else must be a positive number. */
 export function parseTargetRate(raw: string | undefined): number | undefined {
   if (raw === undefined || raw.trim() === "") {
     return undefined;
@@ -41,7 +31,6 @@ export function parseTargetRate(raw: string | undefined): number | undefined {
   return value;
 }
 
-/** One batch is about a second of the target rate; a batch is whole requests. */
 export function pacingPlan(
   targetRequestsPerSecond: number,
   requestsPerRoute: number,
@@ -65,10 +54,6 @@ export function matchRate(target: number, achieved: number): RateCheck {
   };
 }
 
-/**
- * Median millicores per request per second, for each column; a column is left
- * out when nothing completed.
- */
 export function cpuPerRequest(
   millicores: { ingress: number; ztunnel: number },
   achievedRequestsPerSecond: number,

@@ -16,9 +16,6 @@ import {
 } from "../../src/config/index.js";
 import { withGatewayFlagsOff } from "../../src/testing/index.js";
 
-// ADR: 0113
-// ADR: 0034
-
 const run = promisify(execFile);
 const digest =
   "sha256:6c0daf86db540e8d20ebec9e4a981389275a2910eabd17a707945133a7d741ac";

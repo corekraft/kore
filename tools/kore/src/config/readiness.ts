@@ -1,13 +1,7 @@
 import type { Repository } from "./types.js";
 
-/** Platform-wide status rows (not components) a requirement may name. */
 export const platformChecks = ["registry-trust", "image-inventory"] as const;
 
-/**
- * Validates the readiness manifest (ADR 0067): a supported version, steps 7 to
- * 11, and every catalog component required by exactly one requirement, so a
- * component added to the catalog cannot be left out of what opens the gate.
- */
 export function readinessErrors({
   readiness,
   catalog,

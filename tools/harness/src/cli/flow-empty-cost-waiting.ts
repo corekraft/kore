@@ -1,10 +1,5 @@
 import type { FlowReport } from "../flow/index.js";
 
-/**
- * The report fields a report with nothing in it holds beyond the shared fixture: the owner questions,
- * the cost beside waiting figures (#1019), and the finish detection and stalled panes (#1090), each
- * with nothing read.
- */
 export const EMPTY_REPORT_FIELDS = {
   terminal: null,
   reviewHandoff: {

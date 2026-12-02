@@ -152,8 +152,6 @@ describe("hot-file edges", () => {
 
 describe("cross-product edges", () => {
   it("counts a link between two products in full, with no product filter", () => {
-    // The counter sees no product: an edge from one product's item to another's
-    // is a dependency like any other.
     const result = unblockOf(
       1,
       input([edge(1, 900), edge(900, 901)], [1, 900, 901]),
@@ -165,9 +163,6 @@ describe("cross-product edges", () => {
 });
 
 describe("#2115's dependents as a fixture", () => {
-  // The owner-purchases item (#2115) and the tickets recorded as waiting on it
-  // (graph-fixture.spec.ts: #1624, #1622, #2067, #1651, #1625), plus #1678,
-  // which the live tracker records as blocked by #1624.
   const fixture = input(
     [
       edge(2115, 1624),
@@ -192,7 +187,6 @@ describe("#2115's dependents as a fixture", () => {
   it("returns as ready the direct dependents with no other open blocker", () => {
     const result = unblockOf(2115, fixture);
 
-    // #1625 waits on #1624 too, so it is not ready; #1678 is not a direct dependent.
     expect(result.ready).toEqual(new Set([1624, 1622, 2067, 1651]));
   });
 });

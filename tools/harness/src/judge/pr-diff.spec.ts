@@ -50,7 +50,6 @@ const failure = (stderr: string): RunResult => ({
 
 let run = vi.fn<Runner["run"]>();
 
-/** A runner that answers each command from its table, keyed by the command and its arguments. */
 function runnerOf(answers: Record<string, RunResult>): Runner {
   run = vi.fn<Runner["run"]>((command, args) =>
     Promise.resolve(

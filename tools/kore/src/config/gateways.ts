@@ -1,15 +1,10 @@
-// ADR: 0042
-// Spec #1612: the environment declares an internal Gateway and an optional external one.
 import { featureEnabled, serviceListenerSetsFlag } from "./features.js";
 import type { Environment, GatewayEntry, GatewayRef } from "./types.js";
 
-/** A lowercase DNS label: the rule a Gateway's name, namespace and issuer follow. */
 const dnsLabel = /^[a-z0-9](?:[-a-z0-9]{0,61}[a-z0-9])?$/;
 
-/** An entry as an overlay may declare it: any field can be left out or hold the wrong type. */
 type DeclaredEntry = Partial<GatewayEntry>;
 
-/** The platform field as an overlay may declare it, widened so a half-filled one is refused, not thrown. */
 type DeclaredPlatform = Partial<Environment["platform"]>;
 
 const noGateway = (name: string) =>
@@ -21,11 +16,6 @@ const listenerSetsIssuer = (name: string) =>
 const missingInternal = (name: string) =>
   `gateways.internal is required when gateways is declared; add gateways.internal with name, namespace, port and issuer (for example kore-gateway in kore-system on port 443 with issuer kore-local-ca) in environment ${name}`;
 
-/**
- * The internal Gateway: gateways.internal once it is declared, else the single
- * gateway field. Every reader of the environment's Gateway takes it from here,
- * so the single field and the declared entry read the same way.
- */
 export function internalGateway(environment: Environment): GatewayRef {
   const entry = environment.gateways?.internal ?? environment.gateway;
   if (entry === undefined) {
@@ -34,13 +24,6 @@ export function internalGateway(environment: Environment): GatewayRef {
   return entry;
 }
 
-/**
- * With service-listener-sets on, the Helm arguments that name the internal Gateway each
- * suborg's ListenerSet attaches to, and the issuer its wildcard Certificate comes from (issue
- * 1634), for the platform-apis chart. The issuer is the one gateways.internal declares; the
- * single gateway field declares none, so none is passed and the chart refuses to render without
- * one. Off, or for any other component, nothing is passed.
- */
 export function gatewayArgs(
   environment: Environment,
   component: string,
@@ -66,17 +49,12 @@ export function gatewayArgs(
   ];
 }
 
-/** The external Gateway, when gateways.external is declared. */
 export function externalGateway(
   environment: Environment,
 ): GatewayEntry | undefined {
   return environment.gateways?.external;
 }
 
-/**
- * The internal domain: platform.internalDomain when it is declared, else the
- * platform domain. With no external Gateway the two are the same name.
- */
 export function internalDomain(environment: Environment): string {
   return environment.platform.internalDomain ?? environment.platform.domain;
 }
@@ -90,7 +68,6 @@ function isPort(value: unknown): boolean {
   );
 }
 
-/** The errors of one declared Gateway entry, each naming its field, the rule and an example. */
 function entryErrors(
   field: string,
   entry: DeclaredEntry,
@@ -129,7 +106,6 @@ function sameGateway(a: DeclaredEntry, b: DeclaredEntry): boolean {
   return a.name === b.name && a.namespace === b.namespace && a.port === b.port;
 }
 
-/** Whether a Gateway is declared at all: gateways.internal once gateways is declared, else the single field. */
 function presenceErrors(environment: Environment): string[] {
   const { name, gateways, gateway } = environment;
   if (gateways !== undefined) {
@@ -138,7 +114,6 @@ function presenceErrors(environment: Environment): string[] {
   return gateway === undefined ? [noGateway(name)] : [];
 }
 
-/** Each declared entry is valid, the external one is distinct, and the single field names the internal Gateway. */
 function entriesErrors(environment: Environment): string[] {
   const { name, gateways, gateway } = environment;
   const internal = gateways?.internal;
@@ -148,7 +123,6 @@ function entriesErrors(environment: Environment): string[] {
     errors.push(...entryErrors("gateway", gateway, name, false));
   }
   if (internal !== undefined) {
-    // With service-listener-sets on, a missing issuer is named by listenerSetIssuerErrors instead.
     const issuerRequired = !(
       featureEnabled(environment, serviceListenerSetsFlag) &&
       internal.issuer === undefined
@@ -181,7 +155,6 @@ function entriesErrors(environment: Environment): string[] {
   return errors;
 }
 
-/** With an external Gateway the internal domain is internal.<domain>; without one it is the platform domain. */
 function domainErrors(environment: Environment): string[] {
   const { name } = environment;
   const where = `in environment ${name}`;
@@ -210,11 +183,6 @@ function domainErrors(environment: Environment): string[] {
       ];
 }
 
-/**
- * With service-listener-sets on, each suborg's wildcard Certificate comes from the issuer
- * gateways.internal declares (issue 1634). Without one, the chart refuses to render only after
- * earlier components may already be applied, so validation refuses it first.
- */
 function listenerSetIssuerErrors(environment: Environment): string[] {
   return featureEnabled(environment, serviceListenerSetsFlag) &&
     environment.gateways?.internal?.issuer === undefined
@@ -222,12 +190,6 @@ function listenerSetIssuerErrors(environment: Environment): string[] {
     : [];
 }
 
-/**
- * Schema checks of the Gateways and the internal domain, run before any cluster
- * command: a Gateway is declared, each entry is valid, the entries agree, the
- * internal domain is the platform domain with no external Gateway, or
- * internal.<domain> with one, and service-listener-sets has the issuer it needs.
- */
 export function gatewayErrors(environment: Environment): string[] {
   return [
     ...presenceErrors(environment),

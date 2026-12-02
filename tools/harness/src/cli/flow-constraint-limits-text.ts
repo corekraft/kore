@@ -1,14 +1,10 @@
-// The WIP lines of `flow constraint`: each product's open pull requests against its flow limit, each shape stage's open pull requests, and whether the limits bind. Pure: it formats the limits and groups the flow domain returns, and reads nothing.
 import type { FlowLimits, GroupFigure, WipGroups } from "../flow/index.js";
 
-/** A figure as printed: at most two decimals, so 2.25 prints as 2.25 and 1.5 as 1.5. */
 const figure = (value: number): string => String(Math.round(value * 100) / 100);
 
-/** A figure at or above its limit binds; below it does not. */
 const verdict = (binds: boolean): string =>
   binds ? "binds" : "below the limit";
 
-/** What the dark limit rests on: the provisional figure before any counted proof, else the measured capacity. */
 function basisOf({ proofCapacity }: FlowLimits): string {
   const { perWeek, proofsInWindow } = proofCapacity;
   return perWeek === null
@@ -16,11 +12,9 @@ function basisOf({ proofCapacity }: FlowLimits): string {
     : `1.5 times the weekly proof capacity of ${figure(perWeek)} (${proofsInWindow} counted proofs in 14 days)`;
 }
 
-/** One product's line, or a plan18-* lane's where no pull request carries a product label: its open count against its limit. */
 const groupLine = (row: GroupFigure): string =>
   `Open pull requests, ${row.group}${row.basis === "lane" ? " (no product label)" : ""}: ${row.open} of ${row.limit}, ${verdict(row.binds)}`;
 
-/** The WIP lines: a heading, one line per product with an open pull request, one line for the shape stages, approved but unlanded, then dark unproven flags. */
 export function limitLines(limits: FlowLimits, wip: WipGroups): string[] {
   const products =
     wip.products.length === 0

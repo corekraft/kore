@@ -1,4 +1,3 @@
-// Integration: the journal writes and reads real .jsonl files under a temporary root (ADR 0098).
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -11,8 +10,6 @@ import {
   summarizeOperations,
   withJournal,
 } from "../src/runtime/index.js";
-
-// Docs: infra/plans/6-agent-primitives.md#journal-format
 
 async function root(): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), "kore-journal-"));
@@ -164,7 +161,6 @@ test("a journal file that cannot be written after start warns, and the mutation 
     { root: dir, environment: "local", command: "local up" },
     inner,
     async (runner) => {
-      // Replace the journal file with a directory, so later appends fail.
       const path = join(dir, ".kore", "state", "journal", "local.jsonl");
       await rm(path);
       await mkdir(path);

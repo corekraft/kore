@@ -1,9 +1,3 @@
-// The context hook's one line for the main session, naming `harness session wait`
-// as the place a finished pane's result summary is read (ADR 0123). It shows only
-// while pane-result-summary is on, never in a role pane's brief, and a flag that
-// cannot be read becomes a warning in its place.
-// Docs: infra/plans/4-knowledge.md#step-4-upward-context
-
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FlagError } from "../flag/index.js";
 import {

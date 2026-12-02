@@ -19,7 +19,6 @@ const mainLock = JSON.stringify({
   entries: {},
 });
 
-/** Serves each lock path its text; an unknown path is missing, as the file system reports it. */
 function files(texts: Record<string, string>) {
   vi.mocked(readFile).mockImplementation(async (path) => {
     const name = typeof path === "string" ? path : "";

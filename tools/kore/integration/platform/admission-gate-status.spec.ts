@@ -12,7 +12,6 @@ import { type Call, gateRunner, liveGate } from "./admission-gate-support.js";
 
 const crdName = "koreapplicationadmission.constraints.gatekeeper.sh";
 
-/** A cluster whose generated constraint CRD declares exactly these parameters. */
 function schemaRunner(calls: Call[], declared: string[] | undefined): Runner {
   return {
     async run(command, args, options) {

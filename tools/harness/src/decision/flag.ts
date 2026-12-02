@@ -4,7 +4,6 @@ import { DECISION_FLAG } from "./decision.js";
 
 const ENVIRONMENT = "local";
 
-/** Whether the local overlay turns the advisor on. No overlay means off; a malformed one throws a FlagError. */
 export async function decisionFlagOn(
   fs: FileSystem,
   root: string,

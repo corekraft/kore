@@ -1,4 +1,3 @@
-// ADR: 0132
 import { beforeEach, expect, test, vi } from "vitest";
 import { ensureResolver } from "./ensure.js";
 import { installResolver, resolverState, resolverTarget } from "./resolver.js";

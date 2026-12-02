@@ -4,7 +4,6 @@ import { planSlots, type SlotCandidate } from "./slots.js";
 const HEAD = "0123456789abcdef0123456789abcdef01234567";
 const OLD = "ffffffffffffffffffffffffffffffffffffffff";
 
-/** A candidate with a passing rehearsal at its current head and nothing shared with any other. */
 function candidate(
   flag: string,
   overrides: Partial<SlotCandidate> = {},
@@ -140,7 +139,6 @@ describe("planSlots: batching", () => {
       candidate("gamma"),
       candidate("delta"),
     ]);
-    // Equal order, so the flag name breaks the tie: alpha, beta, delta, gamma.
     expect(plan.bringUps).toEqual([
       { flags: ["alpha", "beta", "delta"] },
       { flags: ["gamma"] },

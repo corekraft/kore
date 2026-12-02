@@ -3,7 +3,6 @@ import { test } from "vitest";
 import { loadRepository } from "../../src/config/index.js";
 import { renderChart } from "../../src/testing/index.js";
 
-// Opt-in: renders the pinned ztunnel chart (needs helm, yq, and network).
 test.runIf(process.env["KORE_CHECK_UPSTREAM_CHARTS"] === "1")(
   "the pinned ztunnel chart marks its pods for the Prometheus pod scrape on its metrics port",
   async () => {

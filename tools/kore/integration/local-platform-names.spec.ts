@@ -10,10 +10,6 @@ import {
   platformOf,
 } from "./local-platform-support.js";
 
-// ADR: 0042
-// The integration specs name the platform through the local overlay's platform
-// field and gateway port, so the one default changes in one place (#1214).
-
 const here = dirname(fileURLToPath(import.meta.url));
 const thisFolder = (file: string): boolean =>
   ["local-platform-names.spec.ts", "local-platform-support.ts"].includes(
@@ -38,8 +34,6 @@ test("no integration spec hardcodes the platform domain, the gateway port or the
 
 test("the names follow the overlay's platform domain and gateway port", async () => {
   const { environment } = await loadRepository("local");
-  // The declared gateways.internal would win over the single field, so the
-  // moved overlay declares only the single field, on the port under test.
   const { gateways: _declared, ...single } = environment;
   const moved = platformOf({
     ...single,

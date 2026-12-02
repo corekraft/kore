@@ -1,6 +1,3 @@
-// readDomainDocuments' wiring: each charter's owns list and each capability map go through their parsers, and the records and problems come back. Every parser is mocked, so this spec tests only the reader's own steps (ADR 0098).
-// ADR: 0193
-
 import { beforeEach, expect, test, vi } from "vitest";
 import { readCapability } from "./domain-capabilities.js";
 import { readDomainDocuments } from "./domain-documents.js";
@@ -48,11 +45,9 @@ beforeEach(() => {
 
 const entry = (key: string, line: number): Entry => ({ key, line, text: "" });
 
-/** A document's front matter as the entries parser returns it. */
 const frontMatter = (...entries: Entry[]): Map<string, Entry> =>
   new Map(entries.map((item) => [item.key, item]));
 
-/** Makes the entries parser read each listed file's front matter; an unlisted file has none. */
 const parsesTo = (byFile: Record<string, Map<string, Entry>>) =>
   vi.mocked(entriesOf).mockImplementation((file) => byFile[file] ?? null);
 

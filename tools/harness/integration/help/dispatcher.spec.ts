@@ -2,8 +2,6 @@ import { describe, expect, it } from "vitest";
 import { run } from "../../src/cli/index.js";
 import type { CliDeps } from "../../src/runtime/index.js";
 
-// The real command table and the real renderers. A help request needs no root, file,
-// process or clock, so each of those throws if a dispatch touches it.
 function untouched(what: string): never {
   throw new Error(`a help request touched ${what}`);
 }

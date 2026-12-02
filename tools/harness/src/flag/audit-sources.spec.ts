@@ -1,4 +1,3 @@
-// ADR: 0174
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Clock, FileSystem } from "../runtime/index.js";
 import type { ProofSources } from "./app-windows.js";
@@ -31,7 +30,6 @@ function overlayFor(
   };
 }
 
-/** Sets which environments exist and what each overlay holds. */
 function overlays(byEnvironment: Record<string, Overlay>): void {
   vi.mocked(environments).mockResolvedValue(Object.keys(byEnvironment));
   vi.mocked(readOverlay).mockImplementation((_fs, _root, environment) =>
@@ -43,7 +41,6 @@ beforeEach(() => {
   vi.mocked(findProof).mockResolvedValue(undefined);
 });
 
-/** The sources the audit handed to findProof, read from its first call. */
 function sourcesGiven(): ProofSources {
   const sources = vi.mocked(findProof).mock.calls[0]?.[3];
   if (sources === undefined) {

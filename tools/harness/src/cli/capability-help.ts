@@ -1,7 +1,5 @@
-// The help record for `harness capability status`, kept beside the command it documents (ADR 0193, #2281).
 import type { CommandHelp } from "../runtime/index.js";
 
-/** The help record for `capability status`: writes or checks each capability's status from its evidence. */
 export const statusHelp: CommandHelp = {
   purpose:
     "Reads every domain's CAPABILITIES.md and sets each capability's status from its evidence, through the shared rung function: decided from a closed shape:decision item or an accepted ADR in decided-by; contract when every shape:contract item has merged, at least one; built when every shape:impl item has merged, for either flag kind, with the declared-flag check not applied yet; proven from a confirmed live run in vps, for a flag capability; live from a flag activated in vps, for a flag capability. Local evidence never counts above built (ADR 0188). A capability with no decided evidence, a decided-by number that names no single ADR in docs/decisions or a domain's decisions folder, or a CAPABILITIES file with a problem, is refused in every mode.",

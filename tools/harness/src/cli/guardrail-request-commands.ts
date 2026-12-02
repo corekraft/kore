@@ -1,7 +1,3 @@
-// `guardrail request` and the ledger-backed `guardrail status`: the guardrail
-// tool's two commands that need the ledger, the idea records and gh. The request
-// asks a person to approve a mode change; it never changes one.
-// Plan: infra/plans/12-self-improving-loop.md (Step 4).
 import { resolve } from "node:path";
 import {
   GuardrailError,
@@ -25,7 +21,6 @@ const FAILED = 1;
 const USAGE = 2;
 const KIND = "guardrail.requested";
 
-/** The `harness guardrail request` form, quoted in every usage error. */
 const FORM =
   "harness guardrail request <rule> --to enforce|audit|removed --idea <number> --scan <retro-scan.json> --false-positives <n> [--ledger]";
 
@@ -36,7 +31,6 @@ function flag(options: CommandContext["options"], key: string) {
     : undefined;
 }
 
-/** Prints an expected failure as the command's message, plus a JSON object first under --json. */
 function fail({ json, deps }: CommandContext, message: string, code: number) {
   deps.stderr(
     `${json ? `${JSON.stringify({ error: message })}\n` : ""}${message}\n`,
@@ -54,7 +48,6 @@ function ghFailure(
   );
 }
 
-/** Comments and events go through gh and the ledger on the repository this bundle was built in. */
 function ghPorts({ deps }: CommandContext, root: string, repo: string) {
   return {
     async comments(issue: string): Promise<string[]> {
@@ -167,7 +160,6 @@ async function requestMode(context: CommandContext): Promise<number> {
   return 0;
 }
 
-/** The help record for `guardrail request`: asks a person to approve a mode change, and changes none. */
 const requestHelp: CommandHelp = {
   purpose:
     "Asks a person to approve changing a guardrail's mode: posts one comment on the idea's issue with the idea link and four figures from a retro-scan report (fired, heeded, overridden and false positives), and records a guardrail.requested ledger event. It never changes a mode; guardrail activate applies the change after the approval. --json gives rule, from, to, idea, issue, evidence, posted, recorded and commentUrl.",
@@ -252,7 +244,6 @@ const request: Command = {
   },
 };
 
-/** The requests still waiting for a person, from the ledger; an unreachable ledger shows none and says why. */
 export async function loadPending(
   context: CommandContext,
   inventory: Inventory,
@@ -266,7 +257,6 @@ export async function loadPending(
   return pendingRequests(events, inventory);
 }
 
-/** The guardrail commands that need the ledger, the idea records or gh. */
 export const guardrailLedgerCommands: Record<string, Command> = {
   ...guardrailCommands,
   status: statusWith(loadPending),

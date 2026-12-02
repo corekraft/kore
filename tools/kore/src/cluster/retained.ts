@@ -15,7 +15,6 @@ function errorText(error: unknown): string {
   return String(error);
 }
 
-/** The StorageClass whose volumes outlive their claims (`reclaimPolicy: Retain`). */
 const RETAINED_STORAGE_CLASS = "kore-retained";
 
 interface VolumeList {
@@ -28,12 +27,6 @@ interface VolumeList {
   }[];
 }
 
-/**
- * Volumes of the retained storage class. Deleting a retained claim leaves its
- * PersistentVolume behind as Released, with no label and no claim to find it
- * by, so volumes are discovered by class (scoped by the namespace of the claim
- * that last bound them). An unreadable list refuses rather than reporting none.
- */
 async function retainedVolumes(
   repository: Repository,
   runner: Runner,
@@ -110,8 +103,6 @@ export async function retainedResources(
           .filter(Boolean),
       );
     } catch (error) {
-      // An API that is not installed cannot contain retained data; any other
-      // failure (unreachable cluster, wrong context) must refuse the destroy.
       if (!isResourceTypeMissing(error)) {
         throw error;
       }
@@ -121,10 +112,6 @@ export async function retainedResources(
   return [...new Set(retained)].sort();
 }
 
-/**
- * Deletes the retained databases and claims: in every namespace, or only in
- * `namespace` when a single release's data is purged.
- */
 export async function purgeRetainedResources(
   repository: Repository,
   runner: Runner,
@@ -133,9 +120,6 @@ export async function purgeRetainedResources(
   const context = repository.environment.kubeContext;
   const scope = namespace ? ["--namespace", namespace] : ["--all-namespaces"];
   const selector = "platform.kore.dev/retention=Retain";
-  // A claim still mounted by a running pod stays Terminating until the pod
-  // goes, so waiting on it would hang; the profile deletion that follows
-  // removes the pod and the volume.
   const targets = [
     { resource: "postgresqlinstances.platform.kore.dev", wait: "--wait" },
     { resource: "pvc", wait: "--wait=false" },

@@ -14,13 +14,9 @@ vi.mock("./image-inventory.js", () => ({
   enrollmentLabel: "policy.sigstore.dev/include",
 }));
 
-// ADR: 0056
-// Enforce environments label catalog namespaces; audit ones never do.
-
 interface Existing {
   name: string;
   labels?: Record<string, string>;
-  /** The field manager that owns a namespace's metadata; helm when not kore's. */
   manager?: string;
 }
 
@@ -32,7 +28,6 @@ const enforce = fakeRepository({
 });
 const audit = fakeRepository({ imageInventory: "audit" });
 
-/** The cluster's namespaces, answering the list call with them and every apply with nothing. */
 function cluster(existing: Existing[]) {
   return fakeRunner((_command, args) =>
     args.includes("get")
@@ -49,7 +44,6 @@ function cluster(existing: Existing[]) {
   );
 }
 
-/** Each apply the run made: its arguments and the namespace manifest it sent. */
 function applies(run: ReturnType<typeof cluster>["run"]) {
   return run.mock.calls
     .filter(([, args]) => args.includes("apply"))
@@ -209,10 +203,6 @@ test("a mesh label kore applied is released once its component is no longer mesh
   expect(released!.args).toContain("--field-manager=kore-mesh-enrollment");
 });
 
-// ADR: 0134
-// A platform namespace holding a route for the shared Gateway carries the label
-// the Gateway's listeners select on, only while platform-shared-gateway is on.
-
 const sharedGateway = "platform.kore.dev/shared-gateway";
 const sharedOn = fakeRepository({
   imageInventory: "audit",
@@ -285,11 +275,6 @@ test("a shared Gateway label kore applied is released once the flag is off again
     "--field-manager=kore-shared-gateway-enrollment",
   );
 });
-
-// ADR: 0132
-// A component whose route renders only under its own flag (the registry's
-// passthrough route, registry-by-name) is labelled only while that flag is on
-// as well, so the flag off changes no namespace.
 
 const registryRoute = fakeComponent({
   namespace: "kore-registry",

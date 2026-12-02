@@ -2,8 +2,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Command, CommandHelp } from "../runtime/index.js";
 import { registryProblems } from "./registry.js";
 
-// The per-command and per-guide checks have their own specs; this one tests the
-// walk over the table: which commands are checked, and the lookup.
 const fakes = vi.hoisted(() => ({
   commandProblems: vi.fn(),
   guideProblems: vi.fn(),

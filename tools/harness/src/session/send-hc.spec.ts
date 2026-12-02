@@ -23,11 +23,6 @@ vi.mock("./backend.js", () => ({
 const MESSAGE = "Also check the cache rule";
 let deps: FakeDeps;
 
-/**
- * The world a send runs in: t1 is the main session (an agent that reports idle), t2 is the writer
- * (its child, in group pair-a), t3 its child reader, t4 a group sibling under t1, and t5 an
- * unrelated shell. The caller is t2 unless a spec says otherwise.
- */
 async function world(options: { self?: string; parentIsAgent?: boolean } = {}) {
   const terminals = new FakeTerminals(
     options.self === undefined ? {} : { self: options.self },
@@ -73,7 +68,6 @@ async function world(options: { self?: string; parentIsAgent?: boolean } = {}) {
   return terminals;
 }
 
-/** A session record for the terminal it names; the record's name is the session name `session send` takes. */
 function recordOf(name: string, terminal: string): SessionRecord {
   return {
     version: 1,

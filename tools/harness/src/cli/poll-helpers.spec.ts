@@ -27,7 +27,6 @@ vi.mock("../ledger/index.js", async (importOriginal) => ({
 const ROOT = "/repo";
 const CONFIG_PATH = join(ROOT, HARNESS_CONFIG);
 
-/** A parsed harness config: the default cost, and the owner login when one is named. */
 function configWith(login?: string) {
   return {
     cost: DEFAULT_COST,
@@ -35,7 +34,6 @@ function configWith(login?: string) {
   };
 }
 
-/** The fakes a poll reads: a root, a config file system, a runner and a clock. */
 function fakes(config: { exists: boolean; text?: string } = { exists: false }) {
   return {
     root: vi.fn(() => Promise.resolve(ROOT)),

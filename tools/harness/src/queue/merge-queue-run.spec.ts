@@ -6,9 +6,6 @@ import {
   type WriteResult,
 } from "./merge-queue-run.js";
 
-// The actions are the only effects: each one is a fake here, and the spec checks which ones a plan
-// calls, in what order, and what the run stops on (ADR 0098).
-
 const step = (
   pr: number,
   action: QueueStep["action"],
@@ -24,7 +21,6 @@ const ok = (): Promise<WriteResult> => Promise.resolve({ ok: true });
 const fail = (error: string): Promise<WriteResult> =>
   Promise.resolve({ ok: false, error });
 
-/** The two actions as spies: each answers ok unless a test overrides it, and records its calls. */
 function actionsWith(overrides: Partial<MergeQueueActions> = {}) {
   const updateBranch: MergeQueueActions["updateBranch"] =
     overrides.updateBranch ?? ok;

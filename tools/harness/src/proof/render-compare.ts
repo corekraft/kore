@@ -1,26 +1,17 @@
-// Compares a flag-off render with main's render, byte for byte, and names the first object that differs (plan 18, Step 7).
-// Pure: both renders come in as text; nothing is rendered or read here.
 import { splitObjects, type RenderObject } from "./objects.js";
 
-/** The identity of a rendered object: what a reviewer reads to find it in a manifest. */
 export interface ObjectRef {
   kind: string;
   namespace: string;
   name: string;
 }
 
-/**
- * How the object differs. `changed`: both renders have it and its text differs. `missing`: main
- * renders it and the flag-off render does not. `added`: the flag-off render renders it and main
- * does not. `moved`: both have every object, in another order.
- */
 export type ObjectChange = "changed" | "missing" | "added" | "moved";
 
 export type RenderComparison =
   | { identical: true }
   | { identical: false; change: ObjectChange; object: ObjectRef };
 
-/** Each object's key, with the count of earlier objects that share its identity, so a duplicate is still one object. */
 function keysOf(objects: readonly RenderObject[]): string[] {
   const seen = new Map<string, number>();
   return objects.map((object) => {
@@ -39,11 +30,6 @@ function refOf({ kind, namespace, name }: RenderObject): ObjectRef {
   return { kind, namespace, name };
 }
 
-/**
- * Compares the flag-off render with main's. Identical renders are the same bytes; otherwise the
- * first object that differs is named, scanning the flag-off render first, then main's for a
- * missing object, and last for an object that only moved.
- */
 export function compareRenders(off: string, main: string): RenderComparison {
   if (off === main) {
     return { identical: true };

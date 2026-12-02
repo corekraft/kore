@@ -16,15 +16,8 @@ vi.mock("./bootstrap-interval.js", () => ({
   bootstrapDifferenceInterval: vi.fn(),
 }));
 
-/** The minimum that reads a change from each arm: one, so every stratum here has data. */
 const expectedBounds = { minMergedChanges: 1 };
 
-// Merged changes added to the scenario, each one launch left out of the primary figure.
-//   PR 110: Sonnet randomized at medium (another effort)  -> differentEffort
-//   PR 111: Haiku randomized, no effort recorded          -> missingEffort
-//   PR 112: Sonnet hand-picked at high                    -> notRandomized
-//   PR 113: Haiku hand-picked, no effort recorded         -> missingEffort
-//   PR 114: Haiku escalated-looking override at medium    -> notRandomized
 const LEFT_OUT_PRS: [number, string, string][] = [
   [110, "d-writer", HAIKU],
   [111, "m-writer", HAIKU],

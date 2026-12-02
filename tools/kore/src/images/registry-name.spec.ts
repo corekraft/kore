@@ -1,4 +1,3 @@
-// ADR: 0132
 import { lookup } from "node:dns/promises";
 import { beforeEach, expect, test, vi } from "vitest";
 import { registryByName, registryHostname } from "../config/index.js";
@@ -21,7 +20,6 @@ vi.mock("./registry-tls.js");
 const name = "registry.platform.kore.internal";
 const repository = fakeRepository();
 
-/** A failure carrying the code Node's resolver and TLS stack put on theirs. */
 function failure(code: string, message = code): Error {
   return Object.assign(new Error(message), { code });
 }

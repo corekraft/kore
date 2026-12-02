@@ -1,19 +1,12 @@
-// Fakes and fixtures shared by the outcome domain's unit specs. A support file is
-// not a unit, so it needs no spec of its own (ADR 0098).
 import { vi, type Mock } from "vitest";
 import type { IdeaRecord, IdeaRepository } from "../idea/index.js";
 import type { Clock, RunResult, Runner } from "../runtime/index.js";
 import type { Outcome } from "./model.js";
 
-/** A runner whose `run` is a mock the spec reads its calls from. */
 export interface FakeRunner {
   run: Mock<Runner["run"]>;
 }
 
-/**
- * A typed runner. `reply` answers each call with the fields it names; every
- * other field is a success with no output.
- */
 export function fakeRunner(
   reply: (
     command: string,
@@ -32,7 +25,6 @@ export function fakeRunner(
   };
 }
 
-/** The four repository methods the outcome units call, as the mocks a spec reads. */
 export interface RepositoryMocks {
   get: Mock<IdeaRepository["get"]>;
   create: Mock<IdeaRepository["create"]>;
@@ -40,10 +32,6 @@ export interface RepositoryMocks {
   recordOutcome: Mock<IdeaRepository["recordOutcome"]>;
 }
 
-/**
- * A repository whose four methods are `mocks`. The one cast stands in for the
- * rest of the class, whose private fields these units never read.
- */
 export function fakeRepository(): {
   repo: IdeaRepository;
   mocks: RepositoryMocks;
@@ -57,7 +45,6 @@ export function fakeRepository(): {
   return { repo: mocks as unknown as IdeaRepository, mocks };
 }
 
-/** A clock that always reads `now`; it never sleeps. */
 export function fakeClock(now = new Date("2026-11-14T08:30:00Z")): Clock {
   return {
     now: vi.fn<Clock["now"]>(() => now),
@@ -65,7 +52,6 @@ export function fakeClock(now = new Date("2026-11-14T08:30:00Z")): Clock {
   };
 }
 
-/** An idea record with idea 0001 linked to issue 300. */
 export function ideaRecord(overrides: Partial<IdeaRecord> = {}): IdeaRecord {
   return {
     number: "0001",
@@ -83,7 +69,6 @@ export function ideaRecord(overrides: Partial<IdeaRecord> = {}): IdeaRecord {
   };
 }
 
-/** A confirmed comparison outcome, as a caller passes it to recordOutcome. */
 export function outcome(overrides: Partial<Outcome> = {}): Outcome {
   return {
     kind: "experiment",

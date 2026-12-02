@@ -1,7 +1,3 @@
-// The bare `ADR: NNNN` code marker: its number resolves through the ADR lookup at its classified home (ADR 0193 Refinements).
-// ADR: 0193
-// Docs: infra/plans/4-knowledge.md#step-3-knowledge-health-check
-
 import {
   AdrDuplicateError,
   AdrHomeError,
@@ -17,13 +13,10 @@ import {
 } from "./findings.js";
 import { finding, type Finding } from "./markdown.js";
 
-/** Looks an ADR number up: the path of the one ADR that carries it, or a rejection with an ADR error. */
 export type AdrPathOf = (number: string) => Promise<string>;
 
-/** An ADR's number is its four digits; a longer one names no ADR. */
 const FOUR_DIGITS = 4;
 
-/** The finding for a number that names no ADR or more than one; any other lookup failure is a bug and propagates. */
 function lookupProblem(
   file: string,
   line: number,
@@ -52,7 +45,6 @@ function lookupProblem(
   throw error;
 }
 
-/** The finding one bare marker has, or null when its number resolves to one ADR and its anchor, if any, is in that ADR. */
 async function markerProblem(
   tree: Tree,
   file: string,
@@ -80,12 +72,6 @@ async function markerProblem(
     : null;
 }
 
-/**
- * The bare `ADR: NNNN` markers in code: each number resolves through `adrPath`
- * to one ADR at its classified home, and a `#anchor` is checked in the ADR
- * it resolves to. Async because the lookup reads the filesystem; findings()
- * leaves these markers to this check.
- */
 export async function adrMarkerFindings(
   deps: TreeDeps,
   adrPath: AdrPathOf,

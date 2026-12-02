@@ -11,7 +11,6 @@ import * as store from "./store.js";
 import * as tick from "./tick.js";
 import * as plan from "./index.js";
 
-// The barrel re-exports; each module it names is an automock, so this spec runs none of them.
 vi.mock("./active.js");
 vi.mock("./graph.js");
 vi.mock("./graph-gh.js");
@@ -23,7 +22,6 @@ vi.mock("./ranking.js");
 vi.mock("./store.js");
 vi.mock("./tick.js");
 
-/** Every name the barrel exports at runtime, sorted: a new export is a deliberate change to this list. */
 const PUBLIC_NAMES = [
   "GraphBuildError",
   "GraphMeasureError",

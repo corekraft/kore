@@ -1,4 +1,3 @@
-// The reads behind `flow ladder`: the capability documents through the kb reader, each listed item's facts from GitHub (its role from its shape label, when it was done, a pull request's merge commit), the reverts on main, and each flag's proofs and activations. Read-only: only GET calls reach GitHub. A failed read comes back as an error that names the fix.
 import type {
   EnvironmentRecord,
   ItemFacts,
@@ -20,7 +19,6 @@ import { ADR_FILE, decidedByAdrs } from "./ladder-adrs.js";
 import { closesOf, reopensOf } from "./ladder-reads.js";
 import { openLedger } from "./ledger-commands.js";
 
-/** What the ladder reads: the capabilities and the kb problems, each listed item's facts, the reverts on main, the reopens of listed issues and the first close the ledger recorded for each, the proofs and activations by flag, and the ledger lines left out. */
 export interface LadderRead {
   capabilities: Capability[];
   problems: Finding[];
@@ -28,28 +26,23 @@ export interface LadderRead {
   reverts: Revert[];
   reopens: Reopen[];
   closes: Map<number, Date>;
-  /** The accept date of each accepted ADR the capabilities list in decided-by, by number (ADR 0193). */
   adrs: Map<number, Date>;
   proofs: Map<string, EnvironmentRecord[]>;
   activations: Map<string, EnvironmentRecord[]>;
   skipped: number;
 }
 
-/** A read the ladder cannot use; its message says what to fix. Caught in readLadder and returned as an error. */
 class LadderReadError extends Error {}
 
-/** The shape label that gives an item its role (ADR 0192). */
 const ROLE_LABELS = new Map<string, LadderRole>([
   ["shape:decision", "decision"],
   ["shape:contract", "contract"],
   ["shape:impl", "implementation"],
 ]);
 
-/** The files the kb reader reads: the context map, and each domain's charter and capability list. */
 const DOCUMENTS =
   /^docs\/domains\/(context-map\.md|[^/]+\/(CHARTER|CAPABILITIES)\.md)$/;
 
-/** The commit a revert names, as git revert writes it in the message. */
 const REVERTED = /This reverts commit ([0-9a-f]{40})\b/;
 
 const unreadable = (what: string) =>
@@ -70,7 +63,6 @@ const dateOf = (value: unknown): Date | undefined => {
   return text === undefined ? undefined : new Date(text);
 };
 
-/** The tracked files, and the text of the documents among them; a file git lists but the disk lacks reads as absent. */
 async function treeOf(
   context: CommandContext,
   root: string,
@@ -104,7 +96,6 @@ async function treeOf(
   return { files: () => files, read: (path) => texts.get(path) ?? null };
 }
 
-/** The repository gh names for this checkout; a failed call keeps gh's own reason, such as a missing login, beside the fix. */
 async function repoOf(runner: Runner, root: string): Promise<string> {
   const view = await runner.run(
     "gh",
@@ -134,7 +125,6 @@ function parse(text: string): unknown {
   }
 }
 
-/** One gh call that answers with a JSON object; a failed call or any other answer is a read error. */
 async function ghJson(
   runner: Runner,
   root: string,
@@ -156,7 +146,6 @@ async function ghJson(
   return object;
 }
 
-/** The role an item plays, from the shape label it carries; none when it carries none of the three. */
 function roleOf(labels: unknown): LadderRole | undefined {
   const names = Array.isArray(labels)
     ? labels.map((label: unknown) => textOf(recordOf(label)?.["name"]))
@@ -169,7 +158,6 @@ function roleOf(labels: unknown): LadderRole | undefined {
   return undefined;
 }
 
-/** One listed item's facts: an issue is done when it is closed; a pull request, when it is merged. */
 async function itemOf(
   runner: Runner,
   root: string,
@@ -204,7 +192,6 @@ async function itemOf(
   };
 }
 
-/** The facts of every listed item, by number. */
 async function itemsOf(
   runner: Runner,
   root: string,
@@ -218,7 +205,6 @@ async function itemsOf(
   return items;
 }
 
-/** Each revert on main that names the commit it reverts, read from its message, with when it landed. A revert whose message names none is left out. */
 async function revertsOf(
   runner: Runner,
   root: string,
@@ -244,7 +230,6 @@ async function revertsOf(
   return reverts;
 }
 
-/** Adds one record under its flag. */
 function addRecord(
   records: Map<string, EnvironmentRecord[]>,
   flag: string,
@@ -253,7 +238,6 @@ function addRecord(
   records.set(flag, [...(records.get(flag) ?? []), record]);
 }
 
-/** The flag.activated records, by flag: each label names its flag and environment as `flag@environment`. */
 function activationsOf(
   events: readonly LedgerEvent[],
 ): Map<string, EnvironmentRecord[]> {
@@ -271,7 +255,6 @@ function activationsOf(
   return records;
 }
 
-/** The proofs that activation would count, by flag. */
 function proofsOf(
   proofs: readonly ProofStart[],
 ): Map<string, EnvironmentRecord[]> {
@@ -285,7 +268,6 @@ function proofsOf(
   return records;
 }
 
-/** Everything the ladder reads, or the error that says what to fix. The ledger and the proofs are read before GitHub. */
 export async function readLadder(
   context: CommandContext,
 ): Promise<LadderRead | { error: string }> {

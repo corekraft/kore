@@ -16,7 +16,6 @@ async function ruleInsights(context: CommandContext): Promise<number> {
     );
   }
   const github = new GitHubRulesets(deps.runner, repo);
-  // Evaluate firings happen in the candidate ruleset, never in main.
   const candidate = candidateName(target);
   const live = await github.find(candidate);
   const result = await summarize(github, {
@@ -40,7 +39,6 @@ async function ruleInsights(context: CommandContext): Promise<number> {
   return 0;
 }
 
-/** The help record for `ruleset sync`: makes the live rulesets match the declared file, once confirmed. */
 const syncHelp: CommandHelp = {
   purpose:
     "Makes the repository's GitHub rulesets match the declared file .github/rulesets/<target>.json. The enforce rules go to the live ruleset <target>, which stays active; the audit rules go to <target>-candidate in evaluate mode, so GitHub reports what they would block. It refuses a change that would weaken main unless --allow-removal is given. Each declared rule needs one main-ruleset-<rule> entry in the guardrail inventory; its mode decides whether it goes to main or to the candidate.",
@@ -110,7 +108,6 @@ const sync: Command = {
   run: (context) => guarded(context, () => syncRuleset(context)),
 };
 
-/** The help record for `ruleset insights`: what the evaluate-mode candidate would have blocked. */
 const insightsHelp: CommandHelp = {
   purpose:
     "Summarizes what the evaluate-mode candidate ruleset, <target>-candidate, would have blocked over a time period: the rule suites that fired, the rule types that fired and the actors. It reads GitHub's rule-suite insights and changes nothing.",

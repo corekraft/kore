@@ -4,11 +4,6 @@ import { promisify } from "node:util";
 import { beforeAll, describe, test } from "vitest";
 import { findRoot } from "../../src/config/index.js";
 
-// Opt-in: it needs docker and builds the kore-backup image. Run with
-// `npm run test:kore-backup-image` when changing images/kore-backup or its
-// release steps. No cluster and no registry are used: the program runs against
-// a fake target and must fail at pg_dump, which proves it reached pg_dump.
-
 const run = promisify(execFile);
 const image = "kore-backup:smoke";
 
@@ -27,8 +22,6 @@ function docker(args: string[]): Docker {
   };
 }
 
-// A fake S3 target at a closed loopback port: nothing listens, so the program
-// fails at pg_dump's connection, before any upload or encryption.
 const fakeTarget = [
   "--env",
   "KORE_BACKUP_ENDPOINT=http://127.0.0.1:9",
@@ -50,7 +43,6 @@ const fakeTarget = [
   "PGPORT=9",
 ];
 
-// The flags of one real-data backup: two public recipients, as the job names them.
 const programArgs = [
   "--environment",
   "local",

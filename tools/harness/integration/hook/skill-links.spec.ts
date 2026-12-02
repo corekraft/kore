@@ -1,9 +1,3 @@
-// Skill links over the real file system and the real hook dispatcher:
-// `skills/` is the single source, linked into each harness directory by a
-// relative path so the links resolve in any clone. The unit spec at
-// src/hook/skill-links.spec.ts mocks the file system.
-// Plan: infra/plans/3-agent-harness.md (Step 9).
-
 import {
   cpSync,
   mkdirSync,
@@ -181,8 +175,6 @@ describe("hook skill-links tolerates and fails open", () => {
 });
 
 describe("hook dispatcher", () => {
-  // Exit 1, not the usage error 2: a PreToolUse hook that exits 2 blocks every
-  // tool call, so a typo in settings.json must never stop the session.
   async function dispatch(argv: string[]) {
     const h = testHarness();
     const code = await run(argv, h.deps);

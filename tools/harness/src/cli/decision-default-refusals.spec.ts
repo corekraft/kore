@@ -8,10 +8,6 @@ import {
   context,
 } from "./decision-default-support.js";
 
-// The refusals are the unit's: a failed repository, owner or decision read, or a failed step, exits 1 and names
-// the error, and no default is taken on a partial read. Each module with behaviour the command imports is mocked
-// here; the flag module stays real for its error class (#2836).
-
 vi.mock("../decision/index.js", () => ({
   decisionDefaultOn: vi.fn(),
   decisionTwoWayCheckOn: vi.fn(),

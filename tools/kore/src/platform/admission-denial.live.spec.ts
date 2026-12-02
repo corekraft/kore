@@ -14,11 +14,6 @@ import {
   tagOnlyReference,
 } from "./admission-probe.js";
 
-// ADR: 0028
-// Live and opt-in: needs a running local profile with the `reference`
-// application up (`kore local up`). It pushes two throwaway images into the
-// local registry and only server-dry-runs requests; nothing is deployed.
-
 const namespace = "reference";
 
 const live = {
@@ -30,7 +25,6 @@ const live = {
   timeout: 10 * 60 * 1000,
 };
 
-/** A public image no ClusterImagePolicy glob matches. */
 const unmatchedImage = "docker.io/library/busybox:1.37.0";
 
 const environment = liveEnvironment();
@@ -106,8 +100,6 @@ test(
     );
     const initial = { placement: "initContainer", trusted: signed } as const;
 
-    // Baselines: the signed image passes in the same position, so a denial
-    // below is caused by the probed image alone.
     const signedInit = await admissionVerdict(
       repository,
       runner,

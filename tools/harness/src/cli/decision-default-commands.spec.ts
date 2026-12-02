@@ -20,11 +20,6 @@ import {
 } from "./decision-default-support.js";
 import { readDueDecisions } from "./decision-default-reads.js";
 
-// The command is the unit: the flags, the ledger, the reads, the ports and the default run are mocked, so each
-// test asserts what the command reads and hands the run, and what it prints or refuses. The run's own writes
-// are its own spec's (decision/default.spec.ts). Only FlagError, an error class, is real. The other specs of
-// decision default split out the dry run, the skipped list and the refusals (#2836).
-
 vi.mock("../decision/index.js", () => ({
   decisionDefaultOn: vi.fn(),
   decisionTwoWayCheckOn: vi.fn(),

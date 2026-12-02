@@ -1,4 +1,3 @@
-// ADR: 0148
 import { beforeEach, expect, test, vi } from "vitest";
 import { fakeEnvironment } from "./config-support.js";
 import { featureEnabled } from "./features.js";
@@ -14,7 +13,6 @@ vi.mock("./features.js", () => ({
 
 const environment = fakeEnvironment({ name: "local" });
 
-/** Which flags are on; every other flag is off. */
 function flagsOn(...on: string[]): void {
   vi.mocked(featureEnabled).mockImplementation((_environment, flag) =>
     on.includes(flag),

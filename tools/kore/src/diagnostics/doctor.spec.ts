@@ -1,4 +1,3 @@
-// Docs: infra/plans/14-test-tiers.md#step-2-pilots
 import { statfs } from "node:fs/promises";
 import { cpus, totalmem, type CpuInfo } from "node:os";
 import { beforeEach, expect, test, vi } from "vitest";
@@ -20,7 +19,6 @@ import {
 
 vi.mock("node:fs/promises");
 vi.mock("node:os");
-// Factories name only what doctor reads, so the real barrels never load.
 vi.mock("../cluster/index.js", () => ({ k3dClusterInfo: vi.fn() }));
 vi.mock("../config/index.js", () => ({ managedCluster: vi.fn() }));
 vi.mock("./registry-name-check.js", () => ({ registryNameCheck: () => [] }));
@@ -52,7 +50,6 @@ const reported = (
   message: string,
 ): Check => ({ name, status, required, message });
 
-// Pinned versions, except commands keyed `command first-argument` in `overrides`.
 function replies(overrides: Record<string, string | Error> = {}) {
   return fakeRunner((command, args) => {
     const key = `${command} ${args[0] ?? ""}`.trim();
@@ -72,7 +69,6 @@ const managedEnvironment = {
 const managed = (environment: Record<string, unknown> = {}) =>
   fakeRepository({ ...managedEnvironment, ...environment }, tools);
 
-/** `cpus()` is only read for its length, so each entry is an empty stand-in. */
 const cpuList = (count: number): CpuInfo[] =>
   Array.from({ length: count }, () => ({}) as CpuInfo);
 

@@ -7,12 +7,6 @@ import { promisify } from "node:util";
 import { test } from "vitest";
 import { findRoot } from "../../src/config/index.js";
 
-// Docs: infra/apis/postgresql/tests/contract.md
-// Offline render of the PostgreSQL composition. function-go-templating needs
-// the Crossplane function runtime (a container engine), so the Go templates are
-// rendered with `helm template`, which uses the same Go template engine and
-// Sprig functions, against a synthetic observed composite. No cluster.
-
 const run = promisify(execFile);
 
 interface Composite {

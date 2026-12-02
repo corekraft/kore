@@ -25,7 +25,6 @@ const DIRECTORY = "/repo/.kore/exports/local";
 const repository = fakeRepository();
 const options = { namespace: "reference", now: () => NOW };
 
-/** kubectl answers the pvc query with `uncovered`; pg_dump yields PLAIN; age yields CIPHER. */
 function reply(uncovered = "") {
   return (command: string, args: readonly string[]) => {
     if (command === "age") {

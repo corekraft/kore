@@ -2,8 +2,6 @@ import { beforeEach, expect, test, vi } from "vitest";
 import { isSensitiveName } from "../runtime/index.js";
 import { redactManifest } from "./render-redaction.js";
 
-// The runtime's name rule is another unit's behaviour, so it is a typed stub
-// here. The redaction marker is a constant and stays the real value.
 vi.mock("../runtime/index.js", () => ({
   isSensitiveName: vi.fn(),
   redactionMarker: "<redacted>",

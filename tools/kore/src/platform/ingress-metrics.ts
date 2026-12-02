@@ -1,8 +1,3 @@
-// Docs: infra/plans/13-agentgateway-ingress.md#measurement-method
-//
-// The pure half of the ingress measurement: parsing the metrics API, summarising
-// samples, and the baseline and outcome rules plan 13 states.
-
 export interface PodUsage {
   name: string;
   cpuMillicores: number;
@@ -60,10 +55,6 @@ interface PodMetricsList {
   }[];
 }
 
-/**
- * Per-pod CPU (millicores) and memory (MiB) from a metrics.k8s.io PodMetricsList,
- * summing a pod's containers. Same input, same output.
- */
 export function parsePodMetrics(json: string): PodUsage[] {
   let list: PodMetricsList;
   try {
@@ -96,7 +87,6 @@ function spread(values: number[]): Spread {
   return { median: round(median, 3), max: round(sorted.at(-1) ?? 0, 3) };
 }
 
-/** Median and peak, over samples, of the total across the pods in each sample. */
 export function summarizeSamples(samples: PodUsage[][]): MeasurementSummary {
   const total = (pick: (pod: PodUsage) => number) =>
     samples.map((sample) => sample.reduce((sum, pod) => sum + pick(pod), 0));
@@ -107,7 +97,6 @@ export function summarizeSamples(samples: PodUsage[][]): MeasurementSummary {
   };
 }
 
-/** The baseline: the mean of the runs' medians. */
 export function baselineOf(runs: MeasurementSummary[]): Baseline {
   if (runs.length === 0) {
     throw new Error("a baseline needs at least one run");
@@ -120,7 +109,6 @@ export function baselineOf(runs: MeasurementSummary[]): Baseline {
   };
 }
 
-/** The medians at or below which a drop of `dropPercent` is reached. */
 export function confirmedBelow(
   baseline: Baseline,
   dropPercent: number,
@@ -132,10 +120,6 @@ export function confirmedBelow(
   };
 }
 
-/**
- * The difference between the highest and lowest run median, as a percentage of
- * the baseline, per metric: how much two identical runs disagree.
- */
 export function runSpreadPercent(runs: MeasurementSummary[]): Baseline {
   const baseline = baselineOf(runs);
   const percent = (
@@ -157,11 +141,6 @@ export function runSpreadPercent(runs: MeasurementSummary[]): Baseline {
   };
 }
 
-/**
- * Confirmed when median CPU or median memory drops by at least `dropPercent`
- * from the baseline and by more than the baseline runs' own spread; refuted
- * when neither is lower; inconclusive otherwise.
- */
 export function judgeOutcome(
   runs: MeasurementSummary[],
   after: MeasurementSummary,
@@ -187,10 +166,6 @@ export interface LatencySummary {
   maxMs: number;
 }
 
-/**
- * Nearest-rank p50, p95 and max of request times in milliseconds. Same input,
- * same output; the input is not reordered.
- */
 export function summarizeLatency(milliseconds: number[]): LatencySummary {
   if (milliseconds.length === 0) {
     throw new Error(

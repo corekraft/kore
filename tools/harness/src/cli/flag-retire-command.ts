@@ -1,5 +1,3 @@
-// The `flag retire` command: removes a feature flag that has soaked on in every environment it applies to, and only one (ADR 0149). Split helpers live beside it so each module stays under the lint cap.
-
 import {
   FlagError,
   parseManifest,
@@ -24,7 +22,6 @@ function retireTarget(context: CommandContext): string {
   return flag;
 }
 
-/** The text a retirement prints once it is done: what it rewrote, and every reference left to delete. */
 function retirementText(
   flag: string,
   edits: RetireEdits,
@@ -45,7 +42,6 @@ function retirementText(
   return `${lines.join("\n")}\n`;
 }
 
-/** The retirement as one JSON object: the files it rewrote and the references it left. */
 function retirementJson(
   flag: string,
   edits: RetireEdits,
@@ -60,14 +56,6 @@ function retirementJson(
   })}\n`;
 }
 
-/**
- * Retires one flag when the rule passes. The eligibility check, the event and
- * a search of the checkout are all settled before the first write. The writes,
- * the search that lists what remains and the ledger record run as one step: if
- * any of them fails, the files are put back, so a refused run leaves the
- * checkout as it was. The event is recorded through the ledger here, the only
- * code path that writes a flag.retired event (ADR 0149).
- */
 async function retireFlag(context: CommandContext): Promise<number> {
   const { deps, json } = context;
   const flag = retireTarget(context);
@@ -95,10 +83,8 @@ async function retireFlag(context: CommandContext): Promise<number> {
   }
   const edits = await retireEdits(deps.fs, base, flag, manifestText);
   const event = retiredEvent(flag, deps.clock.now());
-  // Searched before the first write, so a checkout the search cannot read refuses with nothing written.
   await remainingReferences(deps.runner, base, flag);
   const references = await writeEditsThen(deps.fs, base, edits, async () => {
-    // Searched again once the files are rewritten, so the list is what the retirement left.
     const left = await remainingReferences(deps.runner, base, flag);
     const logged = await opened.ledger.record(event);
     if (!logged.ok) {

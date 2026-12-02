@@ -1,10 +1,3 @@
-// The reject branch of the decision answer (plan 18, #2257). A reject closes the decision as not planned.
-// Its comment names the open issues that transitively wait on it as affected, not unblocked, and the
-// ones that wait on it directly as sent to triage. Each direct dependent then gets one notice naming
-// the rejected decision, the needs-triage label, and no ready-for-agent label, so the researcher re-plans
-// it and no writer builds on the rejected decision. rejectOf is pure; applyReject reads each direct
-// dependent first and posts or labels only what is not already there, so a rerun adds nothing that is
-// on the issue.
 import { unblockInputOf, unblockOf } from "../queue/index.js";
 import type { Runner } from "../runtime/index.js";
 import { readSender, signedBody } from "../sender/index.js";
@@ -14,28 +7,19 @@ import { resumeOf } from "./answer-hold.js";
 import type { AnswerInput, AnswerTarget, ApplyResult } from "./answer.js";
 import type { DecisionBrief } from "./brief.js";
 
-/** The label that sends a rejected decision's direct dependent back to triage. */
 export const TRIAGE_LABEL = "needs-triage";
 
-/** The label that marks an issue ready for a writer; a rejected decision's direct dependent loses it. */
 export const READY_LABEL = "ready-for-agent";
 
-/** The line that opens a reject answer's comment, which an answer already on the issue is recognized by. */
 const REJECT_OPENER = "Rejected: the decision closes as not planned.";
 
-/** The reject the decision makes: its comment, the dependents it names, and the notice each direct one gets. */
 export interface AnswerReject {
   readonly outcome: "reject";
   readonly issue: number;
-  /** The decision's comment, sender line first; undefined when a reject answer is already on the issue. */
   readonly comment: string | undefined;
-  /** The open issues that transitively wait on the decision: affected, not unblocked, each listed only. */
   readonly dependents: readonly number[];
-  /** The open issues that wait on the decision directly: each gets the notice and the triage label. */
   readonly direct: readonly number[];
-  /** The notice each direct dependent gets, sender line first; the same text for every one. */
   readonly notice: string;
-  /** Set when the decision is paused: decision:paused is lifted before the close (#2258). */
   readonly resume?: true;
 }
 
@@ -48,13 +32,11 @@ type Obj = Record<string, unknown>;
 const isObj = (value: unknown): value is Obj =>
   typeof value === "object" && value !== null;
 
-/** A comment body without its first line, which is the sender line when the comment has one. */
 function bodyOf(body: string): string {
   const newline = body.indexOf("\n");
   return newline === -1 ? "" : body.slice(newline + 1);
 }
 
-/** Whether a comment is a reject answer this command posted: its sender line, then the reject's opening line. */
 export function isRejectAnswer(body: string): boolean {
   return (
     readSender(body)?.command === ANSWER_COMMAND &&
@@ -62,12 +44,10 @@ export function isRejectAnswer(body: string): boolean {
   );
 }
 
-/** The notice's text for one rejected decision: it names the decision by number and the dependent's new state. */
 function noticeText(issue: number, question: string): string {
   return `Rejected: #${issue} (${question}) closed as not planned, so this issue is affected, not unblocked. It is sent to triage so the researcher re-plans it.`;
 }
 
-/** Whether a comment is the notice this command posted for one rejected decision. */
 function isNoticeOf(body: string, issue: number): boolean {
   return (
     readSender(body)?.command === ANSWER_COMMAND &&
@@ -75,7 +55,6 @@ function isNoticeOf(body: string, issue: number): boolean {
   );
 }
 
-/** The issue numbers in ascending order, written as #n, joined by commas. */
 function refs(numbers: readonly number[]): string {
   return numbers.map((number) => `#${number}`).join(", ");
 }
@@ -92,7 +71,6 @@ function triageLine(direct: readonly number[]): string {
   return `Sent to triage: ${direct.length === 0 ? "none" : refs(direct)}.`;
 }
 
-/** The open issues that wait on the decision directly, in ascending order. A hot-file link is no dependency. */
 function directOf(
   issue: number,
   counted: ReturnType<typeof unblockInputOf>,
@@ -111,11 +89,6 @@ function directOf(
   return [...direct].sort((a, b) => a - b);
 }
 
-/**
- * The reject for an open decision with a brief. The decision's comment is signed only when no reject
- * answer is on the issue yet; the notice is always signed, since a direct dependent may still lack it.
- * Refused, with the reason, when the environment cannot name the sender.
- */
 export function rejectOf(
   input: AnswerInput,
   brief: DecisionBrief,
@@ -157,13 +130,11 @@ export function rejectOf(
   };
 }
 
-/** What a direct dependent's gh read holds: its comments' bodies and its label names. */
 interface Dependent {
   readonly comments: readonly string[];
   readonly labels: readonly string[];
 }
 
-/** The named string field of each item in a gh list, in order. */
 function fieldsOf(list: unknown, field: string): string[] {
   if (!Array.isArray(list)) {
     return [];
@@ -177,7 +148,6 @@ function fieldsOf(list: unknown, field: string): string[] {
   });
 }
 
-/** A direct dependent as gh reads it, or undefined when gh printed no JSON object. */
 function dependentOf(stdout: string): Dependent | undefined {
   let parsed: unknown;
   try {
@@ -194,10 +164,6 @@ function dependentOf(stdout: string): Dependent | undefined {
   };
 }
 
-/**
- * The failure of one direct dependent's step, or undefined when its notice is on it and its labels are
- * right: needs-triage added, ready-for-agent removed. The labels go in one edit, which runs before the close.
- */
 async function noticeDependent(
   runner: Runner,
   target: AnswerTarget,
@@ -257,11 +223,6 @@ async function noticeDependent(
   return undefined;
 }
 
-/**
- * Performs a reject through gh: the decision's comment (when none is on the issue yet), then each
- * direct dependent's notice and label edit where missing, then the close as not planned. The first failed
- * step stops the run and closes nothing; a rerun finds every step already done and only does the rest.
- */
 export async function applyReject(
   runner: Runner,
   target: AnswerTarget,

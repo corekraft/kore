@@ -1,7 +1,3 @@
-// kore validate over a copy of this repository with the app-sizing flag off and on (#1525). The
-// flag is flipped only in the temporary copy, never in the tracked overlay. The Service XRD is
-// read from the copied platform-apis chart, so the sizing fields are checked against it as they
-// are in the repository. Real yq and git; no cluster is touched.
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -45,7 +41,6 @@ beforeEach(async () => {
   await cp(new URL("infra/", repository), join(root, "infra"), {
     recursive: true,
   });
-  // The exemption check reads the ADRs' status lines from docs/decisions.
   await cp(
     new URL("docs/decisions/", repository),
     join(root, "docs/decisions"),
@@ -70,7 +65,6 @@ async function records(files: Record<string, string>): Promise<void> {
   }
 }
 
-/** Turns app-sizing on in the temporary copy of the local overlay only. */
 async function flagOn(): Promise<void> {
   const path = join(root, environmentFile);
   const text = await readFile(path, "utf8");

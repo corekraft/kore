@@ -16,21 +16,18 @@ import { FAILED, fail, USAGE_ERROR } from "./output.js";
 import { recordPrunedWorktree } from "./prune-record.js";
 import { parseWorktreeList, type WorktreeEntry } from "./worktree-list.js";
 
-/** The command a refused --apply names to retry: the prune itself, with --apply, or with the one worktree's name. */
 function rerunFor(name: string | undefined): string {
   return name === undefined
     ? "harness session prune --apply"
     : `harness session prune ${name} --apply`;
 }
 
-/** One printed line for an entry: the path it would remove, or the reason the classifier kept it. */
 function lineFor(entry: WorktreeEntry, verdict: WorktreeVerdict): string {
   return verdict.verdict === "would remove"
     ? `would remove ${entry.path}`
     : `kept: ${verdict.reason}`;
 }
 
-/** One worktree in the --json output: its path, its branch when it has one, and its verdict. */
 type JsonWorktree = { path: string; branch?: string } & (
   { verdict: "would remove" } | { verdict: "kept"; reason: string }
 );
@@ -48,11 +45,6 @@ function jsonWorktree(
     : { ...named, verdict: "kept", reason: verdict.reason };
 }
 
-/**
- * What --apply does with one entry: a kept entry stays with its reason; a would-remove
- * candidate goes through removeMergedWorktree, which checks the merge again and records
- * worktree.pruned before it removes anything.
- */
 async function applyTo(
   deps: CliDeps,
   entry: WorktreeEntry,
@@ -78,7 +70,6 @@ async function applyTo(
   );
 }
 
-/** `session prune` without --apply: prints each entry's verdict in git's order, then the count of each, and changes nothing. */
 function listAndPrint(
   deps: CliDeps,
   entries: readonly WorktreeEntry[],
@@ -101,20 +92,17 @@ function listAndPrint(
   return 0;
 }
 
-/** One entry --apply went through: its path, its verdict, and what applyTo returned for it. */
 interface Applied {
   entry: WorktreeEntry;
   verdict: WorktreeVerdict;
   outcome: Removal;
 }
 
-/** Where a prune runs: the main checkout, and the command a refusal names to retry. */
 interface Where {
   main: string;
   rerun: string;
 }
 
-/** Runs applyTo on each entry in git's order, reporting each row as it finishes, and returns the rows. */
 async function applyEach(
   deps: CliDeps,
   entries: readonly WorktreeEntry[],
@@ -139,7 +127,6 @@ async function applyEach(
   return rows;
 }
 
-/** One removal in the --json output: the path a would-remove candidate was tried at, and what git did or why it was refused. */
 type JsonRemoval = { path: string } & (
   { removed: true; message: string } | { removed: false; reason: string }
 );
@@ -150,7 +137,6 @@ function jsonRemoval(row: Applied): JsonRemoval {
     : { path: row.entry.path, removed: false, reason: row.outcome.reason };
 }
 
-/** `session prune --apply`: prints each entry's removal or kept reason in git's order, then the count of each. */
 async function applyAndPrint(
   deps: CliDeps,
   entries: readonly WorktreeEntry[],
@@ -170,13 +156,6 @@ async function applyAndPrint(
   return 0;
 }
 
-/**
- * `session prune`: lists each git worktree with the verdict a prune would give it, in git's order, then
- * the count of each. The verdicts come from the classifier (#2783, #2784); this command adds no rule of its
- * own. Without --apply it removes nothing. With --apply it removes each would-remove worktree through
- * removeMergedWorktree (#2793). With --json it prints one object with apply, the worktrees with their verdicts,
- * and one removal per would-remove candidate it tried (#2794); with --apply that is the outcome of each removal.
- */
 export async function prune({
   json,
   options,

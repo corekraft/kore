@@ -1,7 +1,3 @@
-// The kb-check report: the warn and --strict exit codes, the skill audit, and the stale and flag warnings.
-// Docs: infra/plans/4-knowledge.md#step-3-knowledge-health-check
-// Plan: infra/plans/8-harness-measurement.md#step-2-skill-budget-audit
-
 import { beforeEach, expect, test, vi } from "vitest";
 import { CommandError } from "../runtime/index.js";
 import { domainWarnings } from "./domain-checks.js";
@@ -32,7 +28,6 @@ const stale = {
 const AUDIT =
   "NAME   DESC  BODY  VERDICT\nbig      10    42  over-budget (body)\n";
 
-/** run() with its log lines collected, so a test asserts the whole output. */
 async function runWith(argv: string[], overrides: Partial<KbDeps> = {}) {
   const deps: KbDeps = {
     files: () => [],

@@ -1,10 +1,3 @@
-// The build step of the platform's app-images workflow, run on a rerun where an earlier run may already
-// have signed an image. An earlier run applies the version tag only after it has signed every image of the
-// commit, so an image whose tag already resolves is skipped: a rebuild would get a new digest, which kore
-// eval refuses as a version already published. A registry read that fails for another reason stops the
-// step before anything is built. The step runs under bash with a stub docker, as in
-// app-images-workflow.spec.ts. Plan: infra/plans/2-implementation.md, ADR 0170, #1565.
-
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -29,8 +22,6 @@ const IMAGE = JSON.stringify({
   carriesPlan: true,
 });
 
-// The docker stub answers `buildx imagetools` with the command given, which must end the stub. Every other
-// call is recorded in root/calls, and a build writes DIGEST as its metadata digest.
 function dockerStub(imagetools: string): string {
   return `if [[ "$2" == "imagetools" ]]; then ${imagetools}; fi
 echo "$*" >> "$(dirname "$0")/../calls"

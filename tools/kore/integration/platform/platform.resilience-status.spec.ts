@@ -13,15 +13,9 @@ import {
   healthyClusterOutput,
 } from "../../src/testing/index.js";
 
-// ADR: 0035
-// Offline proof that a controller outage is reported per component: the broken
-// component reads degraded, every other row stays ready, and status never
-// mutates the cluster (Step 14, "status reports degraded capabilities").
-
 const MUTATING =
   /\b(apply|create|delete|patch|upgrade|install|replace|scale|rollout restart)\b/;
 
-/** Resources the deployment-style readiness checks name, e.g. `deployment/istiod`. */
 function workloadChecks(repository: Repository): [string, string][] {
   return enabledComponents(repository).flatMap((component) =>
     component.readiness
@@ -30,10 +24,6 @@ function workloadChecks(repository: Repository): [string, string][] {
   );
 }
 
-/**
- * A cluster where everything is healthy except the named workload, which is
- * either scaled to zero or never finishes rolling out.
- */
 function clusterWith(down: string | undefined, mode: "zero" | "stuck") {
   const calls: string[] = [];
   const runner: Runner = {
@@ -76,12 +66,9 @@ test("every readiness-checked workload is covered by the outage scenarios", () =
 });
 
 describe.each(["zero", "stuck"] as const)("a controller %s", (mode) => {
-  // A DaemonSet cannot be scaled to zero; it has no replica count to lose.
   const checks = workloadChecks(repository).filter(
     ([, check]) => mode === "stuck" || check.startsWith("deployment/"),
   );
-  // A workload two components both check (Argo CD's ApplicationSet controller
-  // is read by argocd and by kore-golden-path-delivery) degrades each of them.
   const owners = (check: string) =>
     checks.filter(([, c]) => c === check).map(([owner]) => owner);
   for (const check of new Set(checks.map(([, c]) => c))) {
@@ -141,7 +128,6 @@ test("the same status run is fully ready once the controller is back", async () 
       "kore-workload-defaults",
       "external-dns",
       "kore-otlp-route",
-      // Last: the zone rewrite needs the Gateway that kore-platform-config creates.
       "kore-platform-dns",
       "openbao",
     ],

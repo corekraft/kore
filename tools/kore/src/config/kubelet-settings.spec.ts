@@ -1,4 +1,3 @@
-// ADR: 0152
 import { expect, test } from "vitest";
 import { fakeEnvironment } from "./config-support.js";
 import { kubeletSettingErrors } from "./kubelet-settings.js";

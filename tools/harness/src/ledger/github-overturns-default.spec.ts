@@ -2,7 +2,6 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 import { readSender, type Sender } from "../sender/index.js";
 import { DEFAULT_DECISION, overturnEvents } from "./github-overturns.js";
 
-// Factories, not automocks: an automock loads the real module, which the budget charges to each test.
 vi.mock("./github-gh.js", () => ({
   asRecord: (value: unknown) =>
     typeof value === "object" && value !== null ? value : {},
@@ -25,11 +24,8 @@ vi.mock("./github-verdicts.js", () => ({
 const OWNER = "junners";
 const ISSUE = 2189;
 
-/** A decision default posted by the main session, which has no role: its sender line names no session. */
 const DEFAULT_MAIN = "default body from the main session";
-/** A decision default posted by a writer session, which has a role and a name. */
 const DEFAULT_WRITER = "default body from a writer session";
-/** A decision the advisor made: a sender line of another command. */
 const ADVISOR = "advisor decision body";
 const PLAIN = "plain owner reply";
 
@@ -51,7 +47,6 @@ const SENDERS = new Map<string, Sender>([
   ],
 ]);
 
-/** One issue comment as GitHub lists it: an id, a body, a time and a login. */
 function comment(id: number, body: string, at: string, login = OWNER) {
   return {
     id,

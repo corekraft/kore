@@ -1,6 +1,3 @@
-// The scan's roll-up of the main session's figures (#940): summed over the main
-// sessions only, poll minutes to four places, and zeros when there is none.
-
 import { describe, expect, it } from "vitest";
 import { MainSessionTally } from "./retro-main-tally.js";
 

@@ -1,4 +1,3 @@
-# The exemption covers one replica only: zero replicas is not excused.
 apiVersion: apps/v1
 kind: Deployment
 metadata:

@@ -2,10 +2,8 @@ import type { Status, Terminal } from "../terminal/index.js";
 import type { EventInput } from "./schema.js";
 import type { Kind, TerminalStatus } from "./schema-kinds.js";
 
-/** The label that marks a terminal the watch records: a session's name, as spawn sets it. */
 const SESSION_LABEL = "kore-session";
 
-/** The kind each status is recorded as (plan 16, Step 4 (e)). A stall is a blocked or error event, not a timing guess. */
 const KIND_OF: Record<TerminalStatus, Kind> = {
   working: "pane.busy",
   idle: "pane.waiting",
@@ -16,13 +14,11 @@ const KIND_OF: Record<TerminalStatus, Kind> = {
   unreported: "pane.spawned",
 };
 
-/** A terminal's reading: its status and turn. With the terminal id it is the key the watch records once per change. */
 export interface Reading {
   status: TerminalStatus;
   turn: number;
 }
 
-/** A finished terminal reads as finished, whatever status it last reported; a live one with no status reads as unreported. */
 function readingOf(terminal: Terminal): Reading {
   const status: Status | "finished" | "unreported" =
     terminal.state === "finished"
@@ -31,7 +27,6 @@ function readingOf(terminal: Terminal): Reading {
   return { status, turn: terminal.turn ?? 0 };
 }
 
-/** The last reading the ledger holds for each terminal, read from its terminal events in ledger order. */
 export function lastReadings(
   events: readonly EventInput[],
 ): Map<string, Reading> {
@@ -49,12 +44,6 @@ export function lastReadings(
   return last;
 }
 
-/**
- * The events a pass over the listed terminals appends: one per terminal whose reading differs from the last
- * recorded one, so a duplicate, or a terminal listed twice, is recorded once. `last` is the reading of each
- * terminal after the pass, for the next pass to compare with. Terminals without the session label are not the
- * watch's, and are never recorded.
- */
 export function planTerminals(
   terminals: readonly Terminal[],
   last: ReadonlyMap<string, Reading>,

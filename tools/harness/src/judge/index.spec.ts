@@ -21,8 +21,6 @@ import * as reviewVerdict from "./review-verdict.js";
 import * as reviewers from "./reviewers.js";
 import * as sendBack from "./send-back.js";
 
-// The barrel only re-exports its files, so each is mocked: the barrel is
-// tested as a pass-through, not as the units behind it.
 vi.mock("./author-check.js");
 vi.mock("./checklist.js");
 vi.mock("./checks.js");

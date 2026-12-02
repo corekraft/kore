@@ -1,5 +1,3 @@
-// Where `plan graph-check` reads its issues from: a feature on GitHub (its parent and sub-issues, with
-// every issue they are blocked by), every open issue (--all), or a draft file (--from). Reads only.
 import { resolve } from "node:path";
 import {
   GraphReadError,
@@ -12,7 +10,6 @@ import { draftIssues } from "./plan-graph-check-draft.js";
 import { QueueError } from "./queue-error.js";
 import { repoName } from "./queue-gh.js";
 
-/** Where the graph comes from: a feature's parent issue on GitHub, a label's open issues, a draft file, or every open issue. */
 export type Source =
   | { readonly kind: "feature"; readonly parent: number }
   | { readonly kind: "label"; readonly label: string }
@@ -20,7 +17,6 @@ export type Source =
   | { readonly kind: "open" };
 
 export function sourceOf({ operand, options }: CommandContext): Source {
-  // A dotted read, not options["from"]: the bundle's import scan reads a quoted `from` as a module specifier.
   const from = options.from;
   if (from !== undefined && typeof from !== "string") {
     throw new CommandError(
@@ -70,7 +66,6 @@ export function sourceOf({ operand, options }: CommandContext): Source {
   return { kind: "feature", parent: Number(operand) };
 }
 
-/** What the GitHub reader selects for a source that it reads from GitHub. */
 function selectionOf(
   source: Exclude<Source, { kind: "draft" }>,
 ): GraphSelection {
@@ -83,7 +78,6 @@ function selectionOf(
   return { kind: "feature", parent: source.parent };
 }
 
-/** The issues the graph reads for a source; a read the graph cannot use is named with its fix. */
 export async function issuesOf(
   context: CommandContext,
   source: Source,

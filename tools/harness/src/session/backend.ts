@@ -1,5 +1,3 @@
-// Routes a session tool to its record's hc terminal. A record with no terminal id never reached hc (or was written
-// before the flip), so it is refused with what is wrong and how to clear it, never sent anywhere else.
 import {
   ProcessLineStream,
   type CliDeps,
@@ -15,12 +13,6 @@ import { STUCK_START_AGE_MS } from "./stuck-start.js";
 
 export type Routed = { terminals: Terminals } | { error: string };
 
-/**
- * Where a session tool sends work for a record: its hc terminals. A record with no terminal id is refused, and a
- * record whose start was lost before its terminal was recorded is refused. With stuckStartFrees (the
- * session-stuck-start-frees flag) on, the refusal names when its name frees itself (#2848); with it off, the refusal
- * says nothing clears the record and names another session name to spawn under.
- */
 export function routeSession(
   record: SessionRecord,
   hc: Terminals,
@@ -41,7 +33,6 @@ export function routeSession(
   return { terminals: hc };
 }
 
-/** The one place a session tool gets its hc adapter: the hc CLI over the caller's runner and environment. */
 export function terminalsFor(
   deps: Pick<CliDeps, "runner" | "env">,
   lines: LineStream = new ProcessLineStream(),
@@ -49,7 +40,6 @@ export function terminalsFor(
   return new HcTerminals({ runner: deps.runner, env: deps.env, lines });
 }
 
-/** hc's message for an error: its message, with its hint in brackets when hc gives one. */
 export function hcMessage(error: TerminalError): string {
   const { message, hint } = error.error;
   return hint === undefined ? message : `${message} (${hint})`;

@@ -15,8 +15,6 @@ vi.mock("../idea/index.js", async (importOriginal) => ({
 }));
 vi.mock("./ledger-commands.js");
 
-// `decision route` is removed (plan 16 step 6, #1787). A pane's question goes to the owner with
-// `decision ask`, and the advisor's decision is recorded with `decision make`; neither names route.
 describe("the decision group without route", () => {
   it("registers no route command", () => {
     expect(decisionCommands["route"]).toBeUndefined();
@@ -30,8 +28,6 @@ describe("the decision group without route", () => {
   });
 });
 
-// A reserved question is put to the owner with `decision ask`, which takes --idea or --issue. The whenNot of
-// `decision make` must give both routes.
 describe("the decision make whenNot names both owner routes", () => {
   it("names decision ask --idea for an idea, and decision ask --issue for a plain ticket", () => {
     const whenNot = decisionCommands["make"]?.help?.whenNot ?? "";

@@ -5,12 +5,10 @@ import {
   type WipGroups,
 } from "./flow-limits.js";
 
-// The work in progress by product and by shape stage is read from plain values; nothing here is stubbed, since the unit imports only types and constants.
 const DAY = 86_400_000;
 const ASOF = Date.parse("2026-11-29T00:00:00Z");
 const at = (days: number) => new Date(ASOF + days * DAY);
 
-/** An open pull request, created before as-of, with the labels its linked issue carries; each test overrides what it needs. */
 function pull(overrides: Partial<PullRequestFacts> = {}): PullRequestFacts {
   return {
     number: 1,
@@ -21,11 +19,9 @@ function pull(overrides: Partial<PullRequestFacts> = {}): PullRequestFacts {
   };
 }
 
-/** The work in progress at as-of, over these pull requests. */
 const wipOf = (pulls: PullRequestFacts[]): WipGroups =>
   wipGroupsOf({ asOf: at(0), pulls });
 
-/** Every shape stage of ADR 0192 in its order, none open. */
 const NO_STAGES = [
   { stage: "decision", open: 0 },
   { stage: "contract", open: 0 },

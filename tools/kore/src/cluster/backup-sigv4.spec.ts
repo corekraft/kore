@@ -1,7 +1,6 @@
 import { expect, test } from "vitest";
 import { amzDate, authorization } from "./backup-sigv4.js";
 
-// The published AWS Signature Version 4 test suite's "get-vanilla" request.
 const CREDENTIALS = {
   accessKeyId: "AKIDEXAMPLE",
   secretAccessKey: "wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY",

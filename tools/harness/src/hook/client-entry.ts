@@ -1,5 +1,3 @@
-// The hook client's entry (#2354), built as skills/bin/hook-client.mjs: runs one hook call through the
-// resident server or the bundle, writes its output and exits with its code. Wiring only.
 import { clientIo } from "./client-io.js";
 import { clientMain } from "./client-main.js";
 

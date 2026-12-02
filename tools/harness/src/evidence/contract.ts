@@ -1,4 +1,3 @@
-// The contract profile's render: every environment overlay a change touches, rendered byte for byte at the merge base and at the head (ADR 0195, plan 18).
 import { join } from "node:path";
 import { cliBuilt, JudgeError, KORE_CLI } from "../judge/index.js";
 import type { Runner } from "../runtime/index.js";
@@ -7,20 +6,14 @@ import { renderOverlay } from "./overlay-render.js";
 import { touchedOverlays } from "./overlays.js";
 import type { Run } from "./section.js";
 
-/** What a contract's render needs: the pull request, its head and merge base, and the environment its renders run in. */
 export interface ContractInput {
   pr: number;
-  /** The repository root the evidence runs from; its built kore CLI renders each checkout. */
   root: string;
   head: string;
   mergeBase: string;
   environmentVariables: Readonly<Record<string, string | undefined>>;
 }
 
-/**
- * Refuses, before anything runs, a contract whose renders cannot run: the kore CLI is not built in
- * the checkout the evidence runs from. The build is the judge's, as the hostname claims use it.
- */
 export async function contractReady(root: string): Promise<void> {
   if (!(await cliBuilt(root))) {
     throw new JudgeError(
@@ -29,11 +22,6 @@ export async function contractReady(root: string): Promise<void> {
   }
 }
 
-/**
- * The Run parts a contract adds: one per environment overlay the change touches, each rendered at
- * the merge base and at the head in a checkout of each. A change that touches no overlay renders
- * nothing and says so, since there is no overlay whose bytes could differ.
- */
 export async function contractRuns(
   runner: Runner,
   input: ContractInput,

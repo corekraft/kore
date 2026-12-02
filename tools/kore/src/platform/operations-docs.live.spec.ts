@@ -10,15 +10,6 @@ import {
 } from "../runtime/index.js";
 import { platformStatusReport } from "./crd-ownership-status.js";
 
-// Docs: docs/operations/resource-budgets.md
-// Live and opt-in: needs a running local profile. Read-only throughout: only
-// `kubectl get` of non-Secret resources, no image is pulled or run, and
-// nothing is created, so there is nothing to clean up. Proves the claims the
-// operations pages make that no offline test can: the `capacity` row reads a
-// real node, the registry claim is the disposable class the registry page
-// states, and registry storage deletion is off as the garbage-collection
-// gap says.
-
 interface Claim {
   spec: { storageClassName?: string };
   metadata: { labels?: Record<string, string> };

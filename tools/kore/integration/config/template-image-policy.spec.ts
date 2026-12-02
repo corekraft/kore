@@ -5,20 +5,12 @@ import { promisify } from "node:util";
 import { test } from "vitest";
 import { findRoot } from "../../src/config/index.js";
 
-// ADR: 0045 (the template images)
-// ADR: 0181
-// infra/plans/15-next-horizon.md Step 4 (issue 1884).
-
 const run = promisify(execFile);
 const issuer = "https://token.actions.githubusercontent.com";
 const subject =
   "https://github.com/corekraft/kore/.github/workflows/release.yaml@refs/tags/v0.22.0";
 const templateFlag = "golden-path-template-admission";
 
-/**
- * Renders the image-policy chart. The platform trust and the template trust are
- * separate inputs (templates.trust, issue 1884), so each test states both.
- */
 async function render(
   templateTrust: Record<string, unknown>,
   features: Record<string, boolean> = {},

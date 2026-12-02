@@ -58,7 +58,6 @@ const registryCredentials = JSON.stringify({
   },
 });
 
-/** The generation of the local repository, which a gate must carry to be current. */
 export const localGeneration = platformGeneration(
   await loadLocalGatewayFlagsOff(),
 );
@@ -70,7 +69,6 @@ export function gateOutput(
   return JSON.stringify({ spec: { parameters: { state, generation } } });
 }
 
-/** What a healthy cluster answers to the platform readiness probes, if any. */
 export function healthyReadinessOutput(
   args: readonly string[],
 ): string | undefined {
@@ -78,7 +76,7 @@ export function healthyReadinessOutput(
     return gateOutput("open");
   }
   if (args.some((arg) => arg.includes("platform\\.kore\\.dev/activation"))) {
-    return localGeneration; // the activation label read back after activation
+    return localGeneration;
   }
   if (args.includes("oci-registry-credentials")) {
     return registryCredentials;
@@ -100,7 +98,7 @@ export function healthyReadinessOutput(
     return healthyGateway;
   }
   if (args.some((arg) => arg.includes("policy\\.sigstore\\.dev/include"))) {
-    return "true"; // the namespace admission label read back after enrollment
+    return "true";
   }
   const daemonSet = healthyDaemonSetOutput(args);
   if (daemonSet !== undefined) {
@@ -112,7 +110,6 @@ export function healthyReadinessOutput(
   return undefined;
 }
 
-/** What Helm answers for the history of a release that was never installed. */
 export function releaseNotFound(
   command: string,
   args: readonly string[],
@@ -127,7 +124,6 @@ export function releaseNotFound(
   }
 }
 
-/** What `k3d cluster list` answers while the local cluster runs. */
 const runningK3dList = JSON.stringify([
   {
     name: "kore-local",
@@ -138,7 +134,6 @@ const runningK3dList = JSON.stringify([
   },
 ]);
 
-/** Records every call and answers like a healthy local cluster. */
 export function healthyRunner(
   calls: Call[],
   clusterIp = "10.96.0.50",
@@ -184,11 +179,6 @@ export const passthroughRegistry = async (
   reference: string,
 ): Promise<string> => reference;
 
-/**
- * The local repository, but with an image policy that trusts the release
- * subject (ADR 0059), so a release-signed lock entry is deployable. Without
- * it, local trusts only `local-kore-key`.
- */
 export async function repositoryTrustingRelease(
   signer = releaseSigner,
 ): ReturnType<typeof loadLocalGatewayFlagsOff> {

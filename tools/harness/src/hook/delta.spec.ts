@@ -1,13 +1,8 @@
-// Delta: what changed between a session's turns, as UserPromptSubmit context.
-// Plan: infra/plans/6-agent-primitives.md#step-3-what-changed-between-turns
-
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { activePlans, listItems } from "../plan/index.js";
 import { describeChanges, snapshot, update } from "./delta.js";
 import { entry, fakeDeps, planText } from "./delta-support.js";
 
-// The plan parser is another domain's unit: automocked here, with fakes that
-// read a plan's list items and its active plans from the markdown itself.
 vi.mock("../plan/index.js", () => ({
   activePlans: vi.fn(),
   listItems: vi.fn(),

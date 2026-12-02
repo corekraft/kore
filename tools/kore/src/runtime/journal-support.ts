@@ -1,12 +1,9 @@
-// Fixtures and fakes for the journal's unit spec. A support file is not a unit,
-// so it needs no spec of its own (ADR 0098).
 import { appendFile } from "node:fs/promises";
 import { vi } from "vitest";
 
 export const T0 = "2026-11-07T10:00:00.000Z";
 export const OP = "00000000-0000-4000-8000-000000000001";
 export const ROOT = "/root";
-// Named, not written as a literal: the live-environment guard scans support files too.
 const LOCAL = "local";
 export const JOURNAL = `${ROOT}/.kore/state/journal/${LOCAL}.jsonl`;
 
@@ -14,12 +11,10 @@ export function errno(code: string): NodeJS.ErrnoException {
   return Object.assign(new Error(code), { code });
 }
 
-/** A journal entry as the module stamps it: the fixed time and operation, then its body. */
 export function journalEntry(body: Record<string, unknown>) {
   return { ts: T0, op: OP, ...body };
 }
 
-/** A context-carrying operation whose one exec succeeds: start, exec, end ok. */
 export const okEntries = [
   journalEntry({
     kind: "start",
@@ -37,7 +32,6 @@ export const okEntries = [
   journalEntry({ kind: "end", outcome: "ok", ms: 0 }),
 ];
 
-/** A failed `k3d cluster start`: start with no context, the exec's exit code, a one-line error. */
 export const failedEntries = [
   journalEntry({ kind: "start", environment: LOCAL, command: "cluster up" }),
   journalEntry({
@@ -55,7 +49,6 @@ export const failedEntries = [
   }),
 ];
 
-/** What `summarizeOperations` must report for `operationFixture`, in journal order. */
 export const operationSummaries = [
   {
     op: "a",
@@ -80,7 +73,6 @@ export const operationSummaries = [
   },
 ];
 
-/** The argument lists the redaction tests feed `redactArgs`, and what each must become. */
 export const redactionFixtures = {
   flags: {
     args: [
@@ -140,7 +132,6 @@ export const redactionFixtures = {
   },
 };
 
-/** Every entry the journal appended in this test, parsed, in order. */
 export function appendedEntries(): Record<string, unknown>[] {
   return vi.mocked(appendFile).mock.calls.map(([, text]) => {
     if (typeof text !== "string") {
@@ -150,7 +141,6 @@ export function appendedEntries(): Record<string, unknown>[] {
   });
 }
 
-/** A journal file's text: one JSON line per entry, then the raw lines given. */
 export function journalText(
   entries: readonly object[],
   ...rawLines: string[]
@@ -161,10 +151,6 @@ export function journalText(
   );
 }
 
-/**
- * Operation a started and never ended; b failed; c ended ok. Each has the
- * entries a real journal writes, so summarizing it reads every kind.
- */
 export const operationFixture = [
   {
     ts: "2026-11-07T10:00:00.000Z",

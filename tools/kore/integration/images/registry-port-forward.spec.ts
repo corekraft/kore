@@ -6,8 +6,6 @@ import { localPlatform } from "../local-platform-support.js";
 
 const platform = await localPlatform();
 
-// The registry units read only the repository's environment, so a fake carries
-// those fields alone. The one cast stands in for the rest of the Repository type.
 const repositoryWith = (fields: object): Repository => fields as Repository;
 
 const spawnMock = vi.hoisted(() => vi.fn());

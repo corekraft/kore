@@ -8,11 +8,6 @@ import {
   type VerdictRecord,
 } from "./verdict-ports.js";
 
-// The verdict post with decision-two-way-check off (#2254) is main's post: one comment, then decision.verdict.
-// It reads no comment on the issue, checks no record and resumes nothing, so a failed record names the URL and
-// says not to post it again.
-
-/** A verdict to post as main does: the sender and writer it is posted under, the verdict, and its record. */
 export interface VerdictOnce {
   readonly sender: Sender;
   readonly writer: Writer;
@@ -20,7 +15,6 @@ export interface VerdictOnce {
   readonly event: VerdictRecord;
 }
 
-/** Posts the verdict as a comment on the brief issue, then records decision.verdict as main does. */
 export async function postOnce(
   ports: VerdictPorts,
   given: VerdictOnce,

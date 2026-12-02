@@ -2,20 +2,16 @@ import { RegistryPruneError } from "./registry-prune-error.js";
 import type { RegistryAdmin } from "./registry-prune.js";
 import { registryRequest, type RegistryResponse } from "./registry-https.js";
 
-// ADR: 0094
-
 const accept =
   "application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json";
 
 export interface RegistryAdminTransport {
-  /** The verified HTTPS transport unless a test supplies its own. */
   request?: (
     method: string,
     url: string,
     headers: Record<string, string>,
     ca: string,
   ) => Promise<RegistryResponse>;
-  /** The host[:port] the registry answers at: its name, or the tailnet forward. */
   address: string;
   authorization: string;
   ca: string;
@@ -24,7 +20,6 @@ export interface RegistryAdminTransport {
 const path = (repository: string): string =>
   repository.split("/").map(encodeURIComponent).join("/");
 
-/** When the tag's image was built; Infinity (so never old) when it cannot be read. */
 async function buildTime(
   base: string,
   json: (url: string) => Promise<Record<string, unknown>>,
@@ -45,7 +40,6 @@ async function buildTime(
     : Infinity;
 }
 
-/** The registry operations pruning needs, over the verified HTTPS transport. */
 export function createRegistryAdmin(
   transport: RegistryAdminTransport,
 ): RegistryAdmin {

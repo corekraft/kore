@@ -7,23 +7,9 @@ import {
 } from "./registry-auth.js";
 import type { Runner } from "../runtime/index.js";
 
-// ADR: 0034 (stream-only Secrets)
-// ADR: 0043 (repository credentials)
-
 const argocdNamespace = "argocd";
 const fieldManager = "kore-chart-credential";
 
-/**
- * Gives the platform Argo CD the registry's read identity for the chart
- * repositories kore itself serves, as an Argo CD repo credential template
- * (`repo-creds`) for each `oci://` registry path. A template matches every
- * chart under its path by prefix; a repository Secret would match only its
- * exact URL, and each Application's repoURL names one chart. The password goes
- * to the cluster only on kubectl's stdin, never to disk, an argument or git. A
- * chart host other than the platform registry (a public or provider-owned
- * registry) gets nothing: the read identity never leaves the registry it
- * belongs to. Returns whether a Secret was applied.
- */
 export async function applyChartCredential(
   repository: Repository,
   runner: Runner,

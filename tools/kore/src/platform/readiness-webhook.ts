@@ -1,7 +1,6 @@
 import type { Runner } from "../runtime/index.js";
 import { pollUntil } from "./readiness-poll.js";
 
-/** `validatingwebhookconfiguration/<name>` or `mutatingwebhookconfiguration/<name>`. */
 export const WEBHOOK_CONFIGURATION =
   /^(validating|mutating)webhookconfiguration\//;
 
@@ -24,7 +23,6 @@ interface EndpointSlices {
   items?: { endpoints?: { conditions?: { ready?: boolean } }[] }[];
 }
 
-/** Names the controller that injects a caBundle, from the configuration's annotations. */
 function injector(annotations: Record<string, string> = {}): string {
   for (const key of [
     "cert-manager.io/inject-ca-from",
@@ -74,7 +72,6 @@ async function hasReadyEndpoint(
   );
 }
 
-/** Returns why the configuration is not ready, or undefined when it is. */
 async function notReady(
   runner: Runner,
   context: string,
@@ -101,10 +98,6 @@ async function notReady(
   return undefined;
 }
 
-/**
- * Waits until the webhook configuration exists, every Service-backed webhook
- * carries a caBundle, and each referenced Service has a ready endpoint.
- */
 export async function waitForWebhook(
   runner: Runner,
   context: string,

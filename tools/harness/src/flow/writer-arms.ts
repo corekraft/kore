@@ -1,19 +1,3 @@
-// The Haiku and Sonnet arms in the flow report (#1012, spec #998). Each merged change joins to the
-// tier of its linked writer's first launch (writer-join.ts, ADR 0125), so an arm is the merged
-// changes joined to one tier. For the overall figure and for each stratum (each label the changes'
-// writers carried at launch, session.labelled), the report gives:
-// - each arm's all-in dollars per merged change (writer-attribution.ts), and their difference,
-//   Haiku minus Sonnet, with a seeded percentile bootstrap interval (bootstrap-interval.ts);
-// - each arm's guards: blocked share, send-backs and owner minutes (writer-arm-guards.ts);
-// - each arm's effort mix, from the launch each change joins to.
-// Only randomized launches (the window's drawn Sonnet and control Haiku) at the window effort are
-// in the arms (#1069, spec #1065). Every other merged change whose first launch is left out is
-// counted by a fixed reason (randomized-launches.ts), never entering a figure. Effort is never a
-// stratum. The window effort is the explicit setting, else the most common randomized effort.
-// A row below the minimum merged changes in either arm is insufficient, never zero. The code prints
-// no winner, margin or verdict: the deciding rule is the owner's, recorded on the idea.
-// ADR 0126: a pr.linked idea of none is not an idea, so this join reads the launch's idea only.
-
 import type { LedgerEvent } from "../ledger/index.js";
 import { bootstrapDifferenceInterval } from "./bootstrap-interval.js";
 import {
@@ -32,58 +16,42 @@ import {
 } from "./writer-attribution.js";
 import type { PriceTable } from "./writer-dollars.js";
 
-/** The two arms: the model tier each arm's first launch ran on. */
 export const ARM_TIERS = {
   haiku: "claude-haiku-5-5",
   sonnet: "claude-sonnet-5-5",
 } as const;
 
-/** The fixed seed of the interval: the same ledger always gives the same interval. */
 export const ARM_SEED = 20261117;
-/** The bootstrap's resamples. */
 export const ARM_RESAMPLES = 2000;
-/** The interval's coverage: a 95 percent percentile interval. */
 export const ARM_CONFIDENCE = 0.95;
-/** The effort of a launch from before effort was recorded (#1055). */
 export const UNKNOWN_EFFORT = "unknown";
 
-/** One arm's figures over its merged changes in a stratum, or the whole span. */
 export interface ArmSide extends ArmGuards {
-  /** The model tier of the arm. */
   tier: string;
-  /** Merged changes joined to the arm. */
   mergedChanges: number;
-  /** Mean all-in dollars per merged change; null with none, or when a model is not priced. */
   allInPerMergedChange: number | null;
-  /** Merged changes by the effort their joined launch ran at, each effort a key; unknown where not recorded. */
   effort: Record<string, number>;
 }
 
 interface ArmRowBase {
-  /** The label of the stratum, or null for the overall figure. */
   label: string | null;
   haiku: ArmSide;
   sonnet: ArmSide;
 }
 
-/** One row: the overall figure or one stratum. A row that is not ok has no difference and no interval. */
 export type ArmRow = ArmRowBase &
   (
     | {
         status: "ok";
-        /** Mean all-in dollars per merged change, Haiku minus Sonnet, rounded to four places. */
         difference: number;
-        /** The seeded percentile interval for the difference. */
         interval: { low: number; high: number };
       }
     | {
         status: "insufficient merged changes";
-        /** The fewest merged changes each arm needs before the row is read. */
         needed: number;
       }
     | {
         status: "insufficient prices";
-        /** The models the price table does not price that the row's changes ran on, each named once. */
         models: string[];
       }
   );
@@ -92,16 +60,11 @@ export interface WriterArms {
   seed: number;
   resamples: number;
   confidence: number;
-  /** The fewest merged changes each arm needs in a row before it is read. */
   minMergedChanges: number;
-  /** The effort both arms are read at, and whether it was set or defaulted (#1069). */
   windowEffort: WindowEffort;
-  /** Merged changes whose first launch is left out of the arms, by fixed reason (#1069). */
   excluded: Record<Exclusion, number>;
-  /** Arm merged changes whose writer carried no label at launch: in the overall figure only. */
   unlabelled: number;
   overall: ArmRow;
-  /** One row per label carried by an arm's merged change, in label order. */
   strata: ArmRow[];
 }
 
@@ -110,25 +73,20 @@ export interface WriterArmsOptions {
   seed?: number;
   resamples?: number;
   confidence?: number;
-  /** The explicit window effort; the most common randomized effort when absent. */
   windowEffort?: string;
 }
 
-/** A merged change on one of the arms, with what the figures are read from. */
 interface ArmChange {
   number: number;
   tier: string;
   agent: string;
-  /** Its all-in dollars: writer, reviewer and the shared judge and orchestrating parts per change. */
   total: number;
   unpriced: string[];
   effort: string;
   labels: string[];
-  /** Whether the launch it joins to was randomized, and at what effort it recorded (#1069). */
   launch: LaunchRecord;
 }
 
-/** What every row is read against: the events, the span, the price table and the settings. */
 interface Context {
   events: LedgerEvent[];
   span: Span;
@@ -142,7 +100,6 @@ const unique = (names: string[]) => [...new Set(names)].sort();
 const mean = (values: number[]) =>
   values.reduce((sum, v) => sum + v, 0) / values.length;
 
-/** Each session's labels as recorded at its launch (session.labelled, one event per label). */
 function labelsBySession(events: LedgerEvent[]): Map<string, string[]> {
   const labels = new Map<string, string[]>();
   for (const e of events) {
@@ -163,7 +120,6 @@ function labelsBySession(events: LedgerEvent[]): Map<string, string[]> {
   return labels;
 }
 
-/** The merged changes that join to a launch, on any tier, with their totals, efforts, labels and launch record. */
 function armChangesIn(
   events: LedgerEvent[],
   span: Span,
@@ -206,7 +162,6 @@ function armChangesIn(
   });
 }
 
-/** Each effort the arm's changes ran at, counted, with the efforts in name order. */
 function effortsOf(members: ArmChange[]): Record<string, number> {
   const counts: Record<string, number> = {};
   for (const m of members) {
@@ -217,7 +172,6 @@ function effortsOf(members: ArmChange[]): Record<string, number> {
   );
 }
 
-/** One arm's figures over its merged changes: its dollars, efforts and guards, each null where it cannot be read. */
 function sideOf(
   tier: string,
   members: ArmChange[],
@@ -240,7 +194,6 @@ function sideOf(
   };
 }
 
-/** One row over the given members of each arm: insufficient below the minimum, then unpriced, else the difference and interval. */
 function rowOf(
   label: string | null,
   arms: { haiku: ArmChange[]; sonnet: ArmChange[] },
@@ -280,12 +233,6 @@ function rowOf(
   };
 }
 
-/**
- * The Haiku and Sonnet arms over the span: the overall figure, and one row per label an arm's
- * merged change carried at launch. Only randomized launches at the window effort are read; any
- * other launch, on any tier, is counted in `excluded` by its reason and enters no figure. A change
- * with no label counts in the overall figure only, and is counted in `unlabelled`.
- */
 export function writerArmsIn(
   events: LedgerEvent[],
   span: Span,

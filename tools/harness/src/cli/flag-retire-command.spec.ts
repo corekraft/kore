@@ -1,4 +1,3 @@
-// ADR: 0149. Helpers are mocked by factory, not automock: an automock loads the real flag and ledger domains (ADR 0098, #2896).
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   FlagError,
@@ -62,7 +61,6 @@ const EDITS: RetireEdits = {
     text: "MANIFEST WITHOUT",
   },
 };
-/** What the mocked retiredEvent builds; recorded as given. */
 const EVENT = {
   source: "claude",
   kind: "flag.retired",
@@ -72,7 +70,6 @@ const EVENT = {
 const LOCK = { charts: {} } as unknown as ReleaseLock;
 const SEARCH_FAILED = `Cannot search the checkout for ${FLAG}: fatal: not a git repository. Fix the checkout, then rerun.`;
 
-/** A ledger that records every event given to it, as the command's own record call sees it. */
 function recordingLedger(accept = true) {
   const record = vi.fn((input: unknown) =>
     Promise.resolve(
@@ -84,11 +81,9 @@ function recordingLedger(accept = true) {
   return { record, ledger: { record, list: vi.fn() } as unknown as Ledger };
 }
 
-/** A command context for `flag retire` with the flag as operand. */
 const retireContext = (overrides: Partial<CommandContext> = {}) =>
   fakeContext({ operand: FLAG, ...overrides });
 
-/** The refusal a run throws; the guard that prints it and exits 1 is mocked to pass it through. */
 async function refusal(context: CommandContext): Promise<string> {
   const thrown = await retire.run(context).then(
     () => undefined,
@@ -124,7 +119,6 @@ beforeEach(() => {
   vi.mocked(retireEdits).mockResolvedValue(EDITS);
   vi.mocked(retiredEvent).mockReturnValue(EVENT);
   vi.mocked(remainingReferences).mockResolvedValue([]);
-  // The write helper runs the commit after its writes; its own writes are specified in flag-retire-write.spec.ts.
   vi.mocked(writeEditsThen).mockImplementation((_fs, _base, _edits, commit) =>
     commit(),
   );

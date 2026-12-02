@@ -11,11 +11,6 @@ import { postCommands } from "./decision-post-commands.js";
 import { routePorts } from "./decision-post-route.js";
 import { openLedger } from "./ledger-commands.js";
 
-// `decision post verdict` with decision-two-way-check on (#2254): the route is checked once the verdict is on
-// record, a rerun that posts nothing says so in text and under --json, and a refused route fails the command.
-// postVerdict, recordVerdictRoute, the flag reader, the route's ports and the ledger are mocked, so each test
-// asserts what the command hands them and prints (ADR 0098). The flag-off post is in decision-post-verdict-flag.spec.ts.
-
 vi.mock("../decision/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../decision/index.js")>()),
   postVerdict: vi.fn(),
@@ -46,7 +41,6 @@ const ROUTE_PORTS = {
   recordRoute: vi.fn(),
 };
 
-/** The verdict command's context, with its output captured; `json` sets --json. */
 function contextFor(json = false) {
   const deps = {
     root: vi.fn(() => Promise.resolve(ROOT)),

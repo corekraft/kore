@@ -1,4 +1,3 @@
-// Rehearses one flag at the head commit: its tests, its flag-off render against main's, and its flag-on render, then writes the evidence record (plan 18, Step 7; ADR 0194).
 import { join } from "node:path";
 import { runCommands, type Run } from "../evidence/index.js";
 import {
@@ -30,26 +29,19 @@ import {
   type Verdict,
 } from "./rehearsal-outcome.js";
 
-/** The built kore CLI the renders run, relative to the repository root. */
 const KORE_CLI = `${KORE_DIST}/src/cli/cli.js`;
-/** Where a rehearsal's checkouts, render outputs and evidence records live: under .kore, which git ignores. */
 
 export interface RehearseDeps extends GitDeps {
   fs: FileSystem;
 }
 
 export interface RehearseRequest {
-  /** The flag to rehearse, declared in the flag manifest and applied to local. */
   flag: string;
-  /** Each test, run in order in a checkout of the head commit. */
   tests: readonly string[];
-  /** The repository root the rehearsal is run from. */
   root: string;
-  /** When the rehearsal runs; the record is stamped with it. */
   at: Date;
 }
 
-/** The verdict of a rehearsal, with the flag-on render's result beside it. */
 export interface RehearseResult extends Verdict {
   onRender: OfflineRender;
 }
@@ -57,7 +49,6 @@ export interface RehearseResult extends Verdict {
 const NO_TEST =
   "proof rehearse needs at least one --test, the command that runs the flag's tests at the head. Pass --test '<command>' once per test, then rerun.";
 
-/** A flag-file error is a refusal of the rehearsal, never a crash. */
 function asProofError(cause: unknown): never {
   if (cause instanceof FlagError) {
     throw new ProofError(cause.message);
@@ -65,7 +56,6 @@ function asProofError(cause: unknown): never {
   throw cause;
 }
 
-/** The flag's entry in the manifest, refused when it is not declared or does not apply to local. */
 async function declaredFlag(
   fs: FileSystem,
   root: string,
@@ -86,7 +76,6 @@ async function declaredFlag(
   return entry;
 }
 
-/** The overlay text with the flag on, refused when the flag is not written false there. */
 function flagOn(overlay: Overlay, flag: string): string {
   try {
     return withFlagOn(overlay, flag);
@@ -100,11 +89,6 @@ function flagOn(overlay: Overlay, flag: string): string {
   }
 }
 
-/**
- * Every refusal the rehearsal makes before anything runs: no test, an undeclared flag or one that
- * leaves out local, a flag not written false in local's overlay, a kore that is not built,
- * uncommitted changes, or no origin/main. Returns the head, main, and kore's CLI path.
- */
 async function preflight(
   deps: RehearseDeps,
   { flag, tests, root }: RehearseRequest,
@@ -149,7 +133,6 @@ async function preflight(
   return { head, main, kore };
 }
 
-/** Runs the tests in the head's checkout, then renders it off and on. The flag is on only in that checkout. */
 async function atHead(
   deps: RehearseDeps,
   request: RehearseRequest,
@@ -182,7 +165,6 @@ async function atHead(
   }
 }
 
-/** Renders main's charts from a checkout of origin/main, removed again whatever happens. */
 async function atMain(
   deps: RehearseDeps,
   request: RehearseRequest,
@@ -204,14 +186,6 @@ async function atMain(
   }
 }
 
-/**
- * Rehearses a flag at the head commit. Refuses, before anything runs, a rehearsal with no test,
- * a flag the manifest does not declare or that leaves out local, a flag not written false in
- * local's overlay, uncommitted changes, or a missing kore build or origin/main. Then it runs the
- * tests in a checkout of the head, renders the head with the flag off and on, and renders main,
- * and compares the flag-off render with main's. The record is written only once all of that
- * completed; a failing test or render is in the record and in the failures, not a crash.
- */
 export async function rehearseFlag(
   deps: RehearseDeps,
   request: RehearseRequest,

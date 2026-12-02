@@ -26,13 +26,6 @@ import {
 import { waitFor } from "./readiness.js";
 import { recoverRelease } from "./release-recovery.js";
 
-/**
- * Clears a release a run left in the way: a first install that never reached
- * `deployed` is uninstalled, a canceled upgrade is rolled back to its last
- * deployed revision, which `helm upgrade --install` otherwise refuses ("has no
- * deployed releases", "another operation is in progress"). A release that was
- * ever deployed is never uninstalled. Returns whether it changed anything.
- */
 export async function recoverUndeployedRelease(
   repository: Repository,
   runner: Runner,
@@ -41,11 +34,6 @@ export async function recoverUndeployedRelease(
   return (await recoverRelease(repository, runner, component)) !== "none";
 }
 
-/**
- * The live values a release is applied with: external-dns's token version, read
- * from the cluster and never rendered (ADR 0075). Empty for every other release,
- * and while the external-dns flag is off.
- */
 async function helmRuntime(
   repository: Repository,
   runner: Runner,
@@ -111,8 +99,6 @@ async function applyComponent(
   try {
     await upgrade();
   } catch (error) {
-    // The upgrade output streams to the terminal, so the error cannot say why;
-    // the history check alone decides whether a never-deployed release is in the way.
     if (!(error instanceof CommandError)) {
       throw error;
     }
@@ -175,14 +161,6 @@ async function componentIsInstalled(
   }
 }
 
-/**
- * Whether the deployed revision of a release was applied from the given
- * fingerprint. Helm cannot tell kore what values files and local chart contents
- * it was given, so kore records a digest of them in the revision description on
- * every upgrade (see argsFingerprint). A missing release, or a missing or
- * different description, means drift. A failure to read the history is not
- * drift: it is reported, never swallowed.
- */
 export async function releaseMatchesFingerprint(
   repository: Repository,
   runner: Runner,
@@ -241,11 +219,6 @@ async function releaseMatchesDesiredState(
   );
 }
 
-/**
- * Waits for an installed component whose deployed state matches the repository,
- * otherwise reconciles it. Manifest components apply idempotently when absent
- * and are only awaited once their CRDs exist.
- */
 export async function reconcileIfNeeded(
   repository: Repository,
   runner: Runner,
@@ -269,12 +242,6 @@ export async function reconcileIfNeeded(
   await reconcileComponent(repository, runner, component, watch);
 }
 
-/**
- * Reconciles a configuration component on every `kore local up`. A Helm release
- * that is deployed from the current desired state is not upgraded, only
- * awaited, so a second run of unchanged state changes no release. Manifests are applied every time: a server-side apply
- * is idempotent and their content is not fingerprinted.
- */
 export async function reconcileConfiguration(
   repository: Repository,
   runner: Runner,

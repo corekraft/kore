@@ -51,7 +51,6 @@ const report = (evidence: AuditFinding[] | undefined): Report => ({
   ...(evidence === undefined ? {} : { evidence }),
 });
 
-/** Wires the judge run, whose report carries the evidence findings; returns what the command printed. */
 function arrange(view: AuthorCheck, evidence: AuditFinding[], json = false) {
   const stdout = vi.fn<(text: string) => void>();
   const record = vi.fn<(event: unknown) => Promise<unknown>>();

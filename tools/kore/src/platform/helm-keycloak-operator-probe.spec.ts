@@ -1,4 +1,3 @@
-// Docs: infra/catalog/compatibility.md (the Keycloak operator's startup probe, issue 2011)
 import { beforeEach, expect, test, vi } from "vitest";
 import { keycloakOperatorProbeHelmArgs } from "../config/index.js";
 import { helmUpgradeArgs } from "./helm.js";

@@ -6,8 +6,6 @@ import {
   type RegistryPruneDependencies,
 } from "./registry-prune.js";
 
-// ADR: 0094
-
 vi.mock("../config/index.js");
 
 const repository = { environment: { features: {} } } as Repository;
@@ -24,14 +22,11 @@ interface Registry {
   locked?: string[];
   lease?: boolean;
   failPods?: boolean;
-  /** Each service's digests from the release lock's history, newest first. */
   history?: Record<string, string[]>;
-  /** Digests whose soak has not ended. */
   soaking?: string[];
   failHistory?: boolean;
 }
 
-/** A registry holding one repository, and the dependencies around it. */
 function setup(registry: Registry) {
   const remove = vi.fn<RegistryAdmin["remove"]>().mockResolvedValue();
   const collectGarbage = vi.fn<() => Promise<void>>().mockResolvedValue();

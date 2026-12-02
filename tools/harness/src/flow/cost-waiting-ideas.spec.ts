@@ -28,7 +28,6 @@ vi.mock("./writing-spend.js", () => ({
     unpriced: [...new Set([...a.unpriced, ...b.unpriced])].sort(),
   }),
 }));
-// The real fold is spread-free; this double folds the same way, so the site's result is what it passes in.
 const fold = vi.hoisted(() => ({
   least: (values: Iterable<number>) => {
     let m = Infinity;
@@ -156,7 +155,6 @@ describe("idea rows: an unpriced model", () => {
   });
 });
 
-/** The writing join's spend by idea, as ideaRowsIn is given it. */
 const writing = (
   entries: Record<
     string,

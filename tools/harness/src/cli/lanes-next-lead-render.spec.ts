@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { renderLead, type LeadReport } from "./lanes-next-lead.js";
 
-/** A report that proposes no start and stops nothing: the reader's answer for a pass with no ready product. */
 const PROPOSAL = {
   start: { next: "none", reason: "no product has ready work" },
   stop: [],

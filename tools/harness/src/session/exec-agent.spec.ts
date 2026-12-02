@@ -9,7 +9,6 @@ vi.mock("./role-source.js", async (importOriginal) => ({
 }));
 
 beforeEach(() => {
-  // Every role reads .claude/agents.
   vi.mocked(definitionPath).mockImplementation(
     (role) => `.claude/agents/${role}.md`,
   );

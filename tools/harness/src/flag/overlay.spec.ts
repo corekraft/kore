@@ -1,4 +1,3 @@
-// ADR: 0077
 import { describe, expect, it } from "vitest";
 import {
   environments,
@@ -14,7 +13,6 @@ const PATH = "infra/environments/local/environment.yaml";
 const overlayPath = (environment: string) =>
   `${ROOT}/infra/environments/${environment}/environment.yaml`;
 
-/** An overlay as prettier writes it, with the given features value. */
 const text = (features: string) =>
   `{\n  "name": "local",\n  "features": ${features},\n  "imageInventory": "audit"\n}\n`;
 
@@ -22,7 +20,6 @@ const TWO_FLAGS = text(
   '{ "ingress-agentgateway": false, "other-flag": false }',
 );
 
-/** An overlay read from the given text; withFlagOn reads only its text and path. */
 const overlayOf = (body: string): Overlay => ({
   environment: "local",
   path: PATH,

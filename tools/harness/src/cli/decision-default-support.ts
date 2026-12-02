@@ -1,6 +1,3 @@
-// Fixtures for decision default's specs (plan 18, #2264; ADR 0191): the repository, the clock, the spawn
-// environment, the due decision, the audit and dry-run lines, the command context, and the arrangement every
-// spec starts from, every collaborator a vi.fn. Test support only; each spec mocks the modules the command imports.
 import { vi } from "vitest";
 import {
   decisionDefaultOn,
@@ -33,7 +30,6 @@ export const AUDIT_CHECK_OFF =
   "decision-default-on-silence is on, but decision-two-way-check is off, so this run only audits (fail closed): it posts and records what it would default, and closes and relabels nothing.\n";
 export const DRY_RUN = "Dry run: nothing written.\n";
 
-/** The command's context: the spawn environment, the fixed clock, and the stdout and stderr mocks; options set the flags. */
 export const context = (
   options: Record<string, string | boolean> = {},
   json = false,
@@ -52,11 +48,9 @@ export const context = (
 
 export const command = () => decisionDefaultCommands["default"];
 
-/** Everything the command printed to stdout, in order, as one text. */
 export const printed = (deps: { stdout: { mock: { calls: [string][] } } }) =>
   deps.stdout.mock.calls.map(([text]) => text).join("");
 
-/** The happy path every spec starts from: a readable ledger, a repository and owner, both flags off, one due decision. */
 export function arrangeDefaults(): void {
   vi.mocked(openLedger).mockResolvedValue({ ledger: LEDGER } as never);
   vi.mocked(ownerLogin).mockResolvedValue(OWNER);

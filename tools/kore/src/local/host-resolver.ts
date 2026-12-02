@@ -1,4 +1,3 @@
-// ADR: 0132
 import {
   featureEnabled,
   platformDnsFlag,
@@ -11,13 +10,6 @@ import {
 } from "../resolver/index.js";
 import type { Runner } from "../runtime/index.js";
 
-/**
- * Runs `work` after bringing the host resolver file up to date, when the
- * platform-dns flag is on (ADR 0132); with the flag off it only runs `work`.
- * The install happens first, so a refused or failed one fails fast, before
- * any cluster work. With no terminal nothing is asked: `work` finishes and
- * the next step is printed last, `kore doctor` also reporting the file.
- */
 export async function withHostResolver<Result>(
   repository: Repository,
   runner: Runner,

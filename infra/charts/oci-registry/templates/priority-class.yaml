@@ -1,4 +1,3 @@
-{{- /* The one kore-owned PriorityClass (ADR 0152, issue 1531). This release owns it: the gateway proxy, platform DNS and the policy controller, which already wait on this registry, name it. Off, nothing is rendered. */}}
 {{- if index (.Values.features | default dict) "data-path-priority-class" }}
 apiVersion: scheduling.k8s.io/v1
 kind: PriorityClass

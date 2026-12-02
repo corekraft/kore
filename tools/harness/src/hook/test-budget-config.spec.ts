@@ -1,7 +1,3 @@
-// What the vitest configs wire in for the test budget: vitest's own reporters plus the BudgetReporter,
-// with the report written to and removed from disk. The reporter and node:fs are mocked.
-// Docs: infra/plans/14-test-tiers.md#step-1-foundations
-
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { BudgetReporter } from "./test-budget-reporter.js";

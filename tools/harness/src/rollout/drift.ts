@@ -3,19 +3,15 @@ import { RolloutError } from "./locks.js";
 
 const PREFIX = "chart:";
 
-/** One `chart:<release>` row of `kore platform status --json`: the installed chart, or why it could not be read. */
 export interface ChartRow {
   release: string;
   chart?: { name: string; version: string };
   detail?: string;
 }
 
-/** The comparison of a recorded rollout with the installed charts. */
 export interface Comparison {
-  /** How many recorded charts had a row to compare with. */
   compared: number;
   differences: string[];
-  /** Recorded charts with no row; not a difference, and not a match. */
   notCompared: string[];
 }
 
@@ -23,7 +19,6 @@ type Obj = Record<string, unknown>;
 const isObject = (value: unknown): value is Obj =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-/** The chart rows of `kore platform status --environment <env> --json`; refuses text that is not that list. */
 export function parseChartRows(text: string): ChartRow[] {
   let rows: unknown;
   try {
@@ -57,7 +52,6 @@ export function parseChartRows(text: string): ChartRow[] {
   });
 }
 
-/** What differs between the recorded charts and the installed ones, by release name, comparing the chart's name and version only. */
 export function compareRollout(
   recorded: readonly RolloutChart[],
   rows: readonly ChartRow[],

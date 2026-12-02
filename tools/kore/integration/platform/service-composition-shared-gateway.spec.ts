@@ -4,12 +4,9 @@ import { join } from "node:path";
 import { test } from "vitest";
 import { findRoot } from "../../src/config/index.js";
 
-// ADR: 0134
-
 const root = await findRoot();
 const chart = join(root, "infra/charts/platform-apis");
 
-/** The chart rendered with the given extra Helm arguments, as kore passes them. */
 function render(...extra: string[]): string {
   return execFileSync(
     "helm",
@@ -25,7 +22,6 @@ function render(...extra: string[]): string {
   );
 }
 
-/** The Service composition's document, which Helm leaves as the Crossplane template it carries. */
 function serviceComposition(rendered: string): string {
   const documents = rendered.split(/^---$/m);
   const found = documents.find((document) =>

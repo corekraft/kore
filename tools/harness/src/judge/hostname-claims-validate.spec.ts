@@ -9,8 +9,6 @@ import {
   validateRefusals,
 } from "./hostname-claims-validate.js";
 
-// The runner, git and kore's CLI are the collaborators: each answer here is what the
-// command would print. The file system holds a scratch directory and the environments.
 vi.mock("node:fs/promises", () => ({
   access: vi.fn(),
   mkdtemp: vi.fn(),
@@ -35,14 +33,11 @@ const failed = (stderr: string, code = 1): RunResult => ({
 });
 
 interface Answers {
-  /** validate's result per environment at main, and at the merge. */
   main?: Record<string, RunResult>;
   merged?: Record<string, RunResult>;
-  /** A git subcommand that fails, such as fetch. */
   gitFails?: string;
 }
 
-/** A runner that answers git and kore validate from the answers, and records every call. */
 function runnerFor(answers: Answers) {
   let merged = false;
   const run = vi.fn(async (command: string, args: readonly string[]) => {
@@ -62,7 +57,6 @@ function runnerFor(answers: Answers) {
   return run;
 }
 
-/** A checkout with a local environment and a common directory that has no overlay. */
 beforeEach(() => {
   vi.mocked(mkdtemp).mockResolvedValue(SCRATCH);
   vi.mocked(readdir).mockResolvedValue([

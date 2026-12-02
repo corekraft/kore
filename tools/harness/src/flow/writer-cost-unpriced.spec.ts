@@ -44,7 +44,6 @@ const OPUS_PRICE: ModelPrice = {
   outputPerMTok: 10,
 };
 
-/** A token.split reading of one model's cumulative low-step input. */
 const split = (ms: number, agent: string, model: string, input: number) =>
   event(ms, "token.split", {
     agent,
@@ -57,8 +56,6 @@ const split = (ms: number, agent: string, model: string, input: number) =>
     highOutput: 0,
   });
 
-// A haiku writer's change (100) and a sonnet writer's change (101), with the other three unjoinable:
-// five merged changes, so the figure is read.
 const EVENTS = [
   launch(100, "h-writer", "w1:p1", HAIKU),
   launch(150, "s-writer", "w1:p2", SONNET),
@@ -83,7 +80,6 @@ describe("writer cost dollars: a model the price table does not price", () => {
       status: "insufficient prices",
       models: [SONNET],
     });
-    // The haiku change's writer is 1 dollar at the low step; the sonnet change is not in its tier.
     expect(
       r.current.status === "ok" &&
         r.current.tiers[HAIKU]?.perMergedChangeDollars,

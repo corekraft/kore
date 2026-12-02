@@ -1,4 +1,3 @@
-// ADR: 0147
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { IdeaRepository } from "../idea/index.js";
 import { proofAudit, unprovenLine, waivedLine } from "../flag/index.js";

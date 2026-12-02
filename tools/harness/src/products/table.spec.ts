@@ -13,7 +13,6 @@ const RULE = "| ---- | ---- | ---- | ----- |";
 const CONTEXT_MAP =
   "the context map text, which the mocked block reader ignores";
 
-/** A table line's cells, split on its pipes: the double the mocked cellsOf answers with. */
 function cellsOfLine(line: string): string[] | undefined {
   const trimmed = line.trim();
   if (!trimmed.startsWith("|") || !trimmed.endsWith("|")) {
@@ -25,7 +24,6 @@ function cellsOfLine(line: string): string[] | undefined {
     .map((cell) => cell.trim());
 }
 
-/** The marked lines of a products block with the given header: the header, the rule, then each row from line 7. */
 function linesWith(header: string, ...rows: string[]): MarkedLine[] {
   return [
     { line: 5, text: header },
@@ -34,7 +32,6 @@ function linesWith(header: string, ...rows: string[]): MarkedLine[] {
   ];
 }
 
-/** Parses a products table whose marked block holds the given rows, as the block reader returns it. */
 function parse(...rows: string[]) {
   vi.mocked(markedBlock).mockReturnValue(linesWith(HEADER, ...rows));
   return parseProductTable(CONTEXT_MAP);

@@ -51,7 +51,6 @@ test("the TLS certificate and complete TLS Secret are ready before Gateway confi
   assert.deepEqual(certificate.readiness, [
     "certificate/kore-local",
     "secret/kore-local-tls",
-    // The two ACME issuers are waited on only while acme-dns01 is on (readinessFlags).
     "clusterissuer.cert-manager.io/letsencrypt-staging",
     "clusterissuer.cert-manager.io/letsencrypt-production",
   ]);
@@ -122,7 +121,6 @@ test("managed environments do not inherit local-only component values", async ()
   const valueFiles = helmUpgradeArgs(repository, prometheus).filter((value) =>
     value.endsWith(".yaml"),
   );
-  // The shared digest pins apply everywhere; only local overlays are excluded.
   assert.ok(
     valueFiles.some((file) => file.endsWith("/common/values/prometheus.yaml")),
   );
@@ -185,7 +183,6 @@ test("retries an asynchronously-created CRD until it is established", async () =
   };
 
   await reconcileComponent(repository, runner, component);
-  // One wait per owned CRD (3), one per readiness CRD (2), and the one retry.
   assert.equal(waits, 6);
 });
 
@@ -213,7 +210,6 @@ test("preserves CRD wait errors so an asynchronous NotFound is retried", async (
   };
 
   await reconcileComponent(repository, runner, component);
-  // One wait per owned CRD (3), one per readiness CRD (2), and the one retry.
   assert.equal(waits, 6);
 });
 

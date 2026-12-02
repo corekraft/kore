@@ -1,12 +1,8 @@
-// Shared fixtures for the knowledge health check specs.
-// Docs: infra/plans/4-knowledge.md#step-3-knowledge-health-check
-
 import { findings, format, type KbDeps, type TreeDeps } from "../kb/index.js";
 import { HARNESS_COMMANDS } from "./command-table-support.js";
 
 export type Tree = Record<string, string | null>;
 
-/** The tree's files and text. Its ADR lookup rejects, so a fixture with a bare ADR marker must supply its own adrPath rather than pass one silently. */
 export function fakeDeps(tree: Tree): TreeDeps & Pick<KbDeps, "adrPath"> {
   const files = Object.keys(tree).filter((path) => tree[path] !== null);
   return {
@@ -47,7 +43,6 @@ export const ideaFields = {
   date: "2026-11-11",
 };
 
-/** An idea file; pass null to drop a field or a string to set it. */
 export function ideaFile(
   changes: Record<string, string | null> = {},
   body = "# Idea 0001: A\n",
@@ -71,7 +66,6 @@ export const usage = [
 
 const CONTEXT_MAP = "docs/domains/context-map.md";
 
-/** A context map whose owns list names the given paths, so the ownership audit finds no unowned file (ADR 0193). */
 export function contextMapOwning(paths: readonly string[]): string {
   return [
     "---",
@@ -86,7 +80,6 @@ export function contextMapOwning(paths: readonly string[]): string {
   ].join("\n");
 }
 
-/** A tree that passes every check, its files all owned by the context map. Override or add files per test. */
 export function cleanTree(
   overrides: Record<string, string | null> = {},
 ): Record<string, string | null> {

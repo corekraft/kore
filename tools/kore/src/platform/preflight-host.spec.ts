@@ -19,7 +19,6 @@ beforeEach(() => {
 const recap = (changed: number, unreachable = 0, failed = 0) =>
   `PLAY RECAP *********\nkore-vps                   : ok=18   changed=${changed}    unreachable=${unreachable}    failed=${failed}    skipped=3\n`;
 
-/** The runner's reply when ansible-playbook exits non-zero: it throws, carrying the stdout it printed. */
 const exitedWith = (code: number, stdout: string): Runner => ({
   run: vi.fn(async () => {
     throw new CommandError(

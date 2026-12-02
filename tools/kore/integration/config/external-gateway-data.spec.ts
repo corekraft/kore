@@ -1,6 +1,3 @@
-// The record-bump refusal of an external service with data (ADR 0155), over fixture
-// repositories: the spec file is read and checked through checkAppRecords, as kore
-// validate reads it, so the refusal is what a reviewer's record bump would see.
 import { afterEach, expect, test } from "vitest";
 import { dir, fixture, record, type Fixture } from "./app-records-support.js";
 

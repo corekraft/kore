@@ -43,7 +43,6 @@ export type Outcome = (typeof OUTCOMES)[number];
 
 const TOOL_KINDS: readonly Kind[] = ["tool.start", "tool.end"];
 
-/** Workflow runs GitHub concluded: only the conclusion and its time are kept. */
 const RUN_KINDS: readonly Kind[] = ["tool.end", "ci.main", "ci.nightly"];
 
 const LAUNCH_KINDS: readonly Kind[] = ["session.launch"];
@@ -51,12 +50,6 @@ const TOKEN_KINDS: readonly Kind[] = ["token.usage"];
 
 export const SCHEMA_VERSION = 1;
 
-/**
- * The fields a caller supplies. `recordedAt` and `schema` are the ledger's. On
- * session.launch, `tierSource` and `tierReason` say where the tier came from,
- * and `effort` the level it ran at; a launch from before they existed has none
- * of them and reads as unknown.
- */
 export interface EventInput
   extends
     Partial<TierOrigin>,
@@ -82,38 +75,22 @@ export interface EventInput
   outcome?: Outcome;
   label?: string;
   number?: number;
-  /** token.usage: the session's cumulative tokens so far. */
   tokens?: number;
-  /** send-back: why the change went back; absent on a send-back from before categories existed. */
   category?: SendBackCategory;
-  /** review.run: the findings the verdict gave, 0 for a clean review; absent on a review from before the verdict was recorded. */
   findings?: number;
-  /** review.run: the rules the findings cite, as comma-separated short labels and never verdict text; absent when none were recorded. */
   rules?: string;
-  /** session.launch: the role the session was launched as. */
   role?: string;
-  /** session.launch: the model tier the session was launched on. */
   tier?: string;
-  /** session.launch: the effort level the session ran at; absent on a launch from before it was recorded. */
   effort?: string;
-  /** session.send: the sender's role and session name; absent for a send from the main session. */
   senderRole?: string;
   senderName?: string;
-  /** session.send: why the main session passed the case to the stronger session; absent on an ordinary send. */
   handover?: HandoverReason;
-  /** host-sample: the host's 1-minute load average; absent when the host reported none. */
   load?: number;
-  /** host-sample: free memory as a share of total, 0 to 1; absent when unreadable. */
   memory?: number;
-  /** host-sample: swap in use in bytes; absent when unreadable. */
   swap?: number;
-  /** host-sample: delivery-loop sessions live at that moment. */
   sessions?: number;
-  /** host-sample: whether the local platform was up. */
   platform?: boolean;
-  /** session.result and pane.finished: the outcome word on a RESULT line, and nothing else. */
   result?: "done" | "blocked";
-  /** tool.start: true when the command runs in the background; absent on every foreground call (#854). */
   background?: true;
 }
 
@@ -127,7 +104,6 @@ export type ParseResult =
   | { ok: true; event: EventInput | LedgerEvent }
   | { ok: false; field: string; message: string };
 
-/** Which shape is being checked: caller input, or a line read back from disk. */
 export type ParseMode = "input" | "stored";
 
 const NAME = /^[\w.:/#@-]{1,128}$/;
@@ -140,7 +116,6 @@ const TIME_HINT =
 type Raw = Record<string, unknown>;
 type Failure = Extract<ParseResult, { ok: false }>;
 
-/** Every field the ledger may hold. Anything else, such as prompt text, is refused. */
 const ALLOWED = new Set<string>([
   "schema",
   "id",
@@ -177,7 +152,6 @@ const ALLOWED = new Set<string>([
   "background",
 ]);
 
-/** Whether a value passes the ledger's name rule (session, pane, agent and similar fields). */
 export function isName(value: unknown): value is string {
   return typeof value === "string" && NAME.test(value);
 }
@@ -197,15 +171,10 @@ interface Rule {
   field: string;
   check(value: unknown): boolean;
   hint: string;
-  /** Kinds on which the field is required and allowed; undefined means any kind, optional. */
   kinds?: readonly Kind[];
-  /** The field may be omitted on its kinds, but is checked when present. */
   optional?: boolean;
-  /** Kinds on which the field is allowed and may be omitted, as a spawn with no reason omits its label. */
   omittableOn?: readonly Kind[];
-  /** Kinds on which the field must be present; every other kind may omit it. */
   requiredOn?: readonly Kind[];
-  /** The field may be omitted on its kind when this holds for the whole event, such as a terminal's finish with no RESULT line. */
   omittableWhen?: (raw: Raw) => boolean;
 }
 
@@ -233,7 +202,6 @@ const RULES: readonly Rule[] = [
     check: isText(LABEL),
     hint: "must be 1-100 characters with no control characters",
     kinds: LABEL_KINDS,
-    // A session.send from before a tick notice carried its state has no label, and still reads.
     omittableOn: ["spawn.unstamped", "session.send"],
   },
   {
@@ -241,8 +209,6 @@ const RULES: readonly Rule[] = [
     check: (v) => Number.isSafeInteger(v) && (v as number) >= 1,
     hint: "must be a positive integer",
     kinds: NUMBER_KINDS,
-    // A decision recorded before it carried its issue number has none, and still reads; so does a
-    // route recorded without a posted question (#854), which carries no issue number.
     omittableOn: ["decision.made", "decision.routed"],
     omittableWhen: isBranchReview,
   },
@@ -342,10 +308,6 @@ function checkRule(rule: Rule, raw: Raw, mode: ParseMode): Failure | undefined {
   return rule.check(value) ? undefined : bad(rule.field, rule.hint);
 }
 
-/**
- * Validates one event. Optional fields are omitted, never null; unknown fields
- * are rejected so prompt text, tool input and file contents cannot be stored.
- */
 export function parseEvent(input: unknown, mode: ParseMode): ParseResult {
   const failure =
     checkShape(input, mode) ??

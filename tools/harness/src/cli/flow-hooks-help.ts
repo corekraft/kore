@@ -1,4 +1,3 @@
-// The help record for `flow hooks`: the calls and CPU the hooks cost the host per minute (#2354).
 import type { CommandHelp } from "../runtime/index.js";
 
 export const hooksHelp: CommandHelp = {

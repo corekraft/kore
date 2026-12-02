@@ -1,4 +1,3 @@
-// The ledger's reopens and closes of listed issues, read for flow ladder. Pure, so nothing is mocked: the events are plain values.
 import { expect, it } from "vitest";
 import type { LedgerEvent } from "../ledger/index.js";
 import { closesOf, reopensOf } from "./ladder-reads.js";
@@ -8,7 +7,6 @@ const CLOSED_AT = "2026-12-01T10:00:00.000Z";
 const LATER_CLOSE_AT = "2026-12-07T10:00:00.000Z";
 const REOPENED_AT = "2026-12-03T09:00:00.000Z";
 
-/** A ledger event of one kind about one issue, as the ledger lists it. */
 const event = (kind: string, number: number, occurredAt: string): LedgerEvent =>
   ({
     id: `github:${kind}:${number}:${occurredAt}`,

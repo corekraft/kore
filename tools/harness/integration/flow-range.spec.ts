@@ -30,8 +30,6 @@ function stage(r: FlowReport, name: string) {
   return found;
 }
 
-// Idea 1 opens at 0, is approved at 100, merges at 120 and closes at 121.
-// Idea 2 does the same shifted 1000 seconds later.
 const TWO = [
   ...finishedIdea(1, { approval: 100 }),
   ...finishedIdea(2, { approval: 100 }, 1000),
@@ -203,7 +201,6 @@ describe("flow report range edges and wip", () => {
       at(50, "pane.spawned", { pane: b, idea: "#2" }),
       at(200, "pane.closed", { pane: b, idea: "#2" }),
     ];
-    // Range is since (50) to the latest time held (200): 200 idea-seconds over 150.
     expect(stage(report(events, { since: 50 }), "write").wip).toEqual({
       peak: 2,
       average: 1.3333,

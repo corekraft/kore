@@ -6,7 +6,6 @@ import {
 } from "../../src/testing/index.js";
 import { SEND_BACK_COUNT_KEYS } from "./flow-report-keys-support.js";
 
-/** A stored send-back line on PR `number` at the head `sha`, with a category when given. */
 const sendBackLine = (
   id: string,
   occurredAt: string,
@@ -48,7 +47,6 @@ const EXPECTED_PER_PR_HEAD = {
 };
 
 describe("flow report send-backs by category, legacy and the minimum (#1094)", () => {
-  /** Two before 2026-11-16 with no category, three after it with one, and one line with a category this build does not know. */
   function ledgerWithSendBacks(extra: string[] = []) {
     const h = harness();
     h.fs.files.set(

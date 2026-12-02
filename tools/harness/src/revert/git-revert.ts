@@ -4,7 +4,6 @@ import { IdeaError } from "../idea/index.js";
 import type { Runner } from "../runtime/index.js";
 import type { RevertChange, RevertPr } from "./revert.js";
 
-/** The safety pattern every prepared revert declares. */
 export const REVERT_BODY_SAFETY = "no-behaviour-change";
 
 const branchFor = (issue: number) => `revert/idea-${issue}`;
@@ -19,7 +18,6 @@ function parse(stdout: string, what: string): Record<string, unknown> {
   }
 }
 
-/** The git and gh steps that prepare a revert PR from a throwaway worktree, never the caller's checkout. */
 export class GitRevert {
   constructor(
     private readonly runner: Runner,
@@ -105,7 +103,6 @@ export class GitRevert {
         cwd: this.root,
       });
       if (!opened) {
-        // A branch left behind would stop a rerun at `worktree add -b`.
         await this.runner.run("git", ["branch", "-D", branch], {
           cwd: this.root,
         });

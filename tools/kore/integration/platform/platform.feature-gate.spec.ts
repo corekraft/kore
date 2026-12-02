@@ -1,8 +1,3 @@
-// ADR: 0104
-// Stubs (ADR 0104) the platform's own ./enrollment.js (namespace labels; covered
-// in enrollment.spec.ts) and ./admission-gate.js (gate open and close; covered in
-// platform.admission-gate.spec.ts). It also stubs the images and security
-// barrels' publish, registry and trust calls, which are covered in their own specs.
 import assert from "node:assert/strict";
 import { test, vi } from "vitest";
 

@@ -1,6 +1,3 @@
-// Fixtures and builders shared by the retro-scan specs. Fixtures in
-// tools/harness/integration/fixtures/retro/ are synthetic.
-
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -24,7 +21,6 @@ export const options = {
 
 const STAMP = "2026-11-03T00:00:00.000Z";
 
-/** A failed Bash call and its error result, as two JSONL lines. */
 export const failure = (id: string, output: string): string[] => [
   JSON.stringify({
     type: "assistant",

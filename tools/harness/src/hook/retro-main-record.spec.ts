@@ -1,7 +1,3 @@
-// Recording a scan's main-session figures as one retro.main-session event (#940), as a
-// unit: the flag reader is mocked, and the ledger is a port the test fakes, so only the
-// recorder's rules run: the flag, the window, the fields, and a refused event.
-
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { environments, readOverlay } from "../flag/index.js";
 import type { Ledger } from "../ledger/index.js";
@@ -22,7 +18,6 @@ const FIGURES = {
 
 const NOW = new Date("2026-11-16T10:00:00.000Z");
 
-/** The only fields a retro.main-session event may carry, in sorted order. */
 const EVENT_FIELDS = [
   "kind",
   "occurredAt",
@@ -44,7 +39,6 @@ function ports(record = vi.fn().mockResolvedValue({ ok: true, event: {} })) {
   };
 }
 
-/** The local overlay, with the main-session flag on or off. */
 function overlay(flag: boolean | undefined) {
   vi.mocked(environments).mockResolvedValue(["local"]);
   vi.mocked(readOverlay).mockResolvedValue({
