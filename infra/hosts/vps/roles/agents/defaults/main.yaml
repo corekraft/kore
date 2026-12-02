@@ -3,22 +3,22 @@
 agents_user: agent
 
 # mise itself, from its signed GitHub release, checked against this checksum.
-agents_mise_version: "2026.11.10"
-agents_mise_sha256: "b603a4f48563fc379a794d9ea2cf9f709ed276c9141068604cb0c59fa3e674a9"
+agents_mise_version: "2026.11.16"
+agents_mise_sha256: "06f901c1f85ba68e2d91f395e0484007caa03cc9306995a5bf6e207efea8242c"
 
 # The agent's global tools. A kore checkout's own .mise.toml pins the rest
 # (node is repeated here so it works outside a checkout; keep it equal to the
 # repository's pin).
 agents_tools:
   node: "26.13.0"
-  gh: "2.105.0"
+  gh: "2.106.0"
   # The native release binary through aqua, which checks its checksum.
   claude: "2.1.333"
   neovim: "0.12.6"
   # The CA tool kore local up uses; the agent's mkcert is installed from this pin.
   mkcert: "1.4.4"
   # The Pi coding agent CLI (the `pi` command), from npm, pinned exactly.
-  "npm:@earendil-works/pi-coding-agent": "1.6.0"
+  "npm:@earendil-works/pi-coding-agent": "1.7.0"
 
 # herdr-core (hc), herdr without the TUI, from its release tarball checked
 # against the checksum in the release's manifest.json. It lives as
