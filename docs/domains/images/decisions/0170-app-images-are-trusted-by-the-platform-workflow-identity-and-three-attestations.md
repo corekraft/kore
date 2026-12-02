@@ -1,8 +1,8 @@
 ---
-status: proposed
+status: accepted
 summary: An application image deploys only when the platform workflow, pinned by commit SHA in the application's repository, signed it and its three attestations (eval result, flags, migration plan); admission trusts an exact list of those workflow identities, which revises ADR 0028's tag-only subjects, and the image is built to a private GHCR package and copied by digest into the cluster registry.
-date: 2026-11-20
-last-verified: 2026-11-20
+date: 2026-12-02
+last-verified: 2026-12-02
 ---
 
 # ADR 0170: App images are trusted by the platform workflow's identity and three attestations
@@ -10,6 +10,10 @@ last-verified: 2026-11-20
 Source: [#1485](https://github.com/corekraft/kore/issues/1485), decisions 12 and 14 of the owner interview record [#1478](https://github.com/corekraft/kore/issues/1478)
 
 Refines: [ADR 0028](0028-image-trust-authority.md) (who may sign), [ADR 0044](0044-managed-platform-images-from-the-mirror.md) (the mirror mechanism)
+
+## Status
+
+Accepted on 2026-12-02 by the owner on [issue #2618](https://github.com/corekraft/kore/issues/2618), as written. The owner chose option A on 2026-11-30, conditional on [issue #2560](https://github.com/corekraft/kore/issues/2560), and #2560 accepted [ADR 0174](../../evidence-activation/decisions/0174-the-platform-turns-an-app-flag-on-from-evidence-it-collected-itself.md) on 2026-11-30, so the condition holds. Proposed 2026-11-20.
 
 ## Context
 

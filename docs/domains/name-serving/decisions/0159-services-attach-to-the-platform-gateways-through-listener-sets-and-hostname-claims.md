@@ -1,8 +1,8 @@
 ---
-status: proposed
+status: accepted
 summary: A service attaches to the platform Gateways through a ListenerSet and a route in its own suborg namespace, rendered from its record; hostnames are claimed in the record, first merged wins and exclusive, checked by validation and the judge, by the Gateway's own listener match and conflict rule, and by a Gatekeeper constraint that reads claims from the Service object, with a reserved-name file the owner reviews.
-date: 2026-11-20
-last-verified: 2026-11-20
+date: 2026-11-30
+last-verified: 2026-12-02
 ---
 
 # ADR 0159: Services attach to the platform Gateways through ListenerSets and hostname claims
@@ -10,6 +10,10 @@ last-verified: 2026-11-20
 Source: [issue #1482](https://github.com/corekraft/kore/issues/1482), under the platform v1 interview record [#1478](https://github.com/corekraft/kore/issues/1478) (decision 9, decision 13 and the naming section).
 
 Refines: [ADR 0133](0133-the-platform-owns-the-gateway-its-listeners-and-its-certificate-charts-own-routes-only.md) (charts own routes only), [ADR 0134](0134-the-shared-gateway-admits-routes-only-from-platform-labelled-namespaces.md) (the namespace label), [ADR 0042](../../names-certificates/decisions/0042-organization-domains-by-delegation.md) (one owner per hostname, inside the organization's zone).
+
+## Status
+
+Accepted on 2026-11-30 by the owner on [issue #2551](https://github.com/corekraft/kore/issues/2551), as written, and confirmed on 2026-12-02. Proposed 2026-11-20.
 
 ## Context
 

@@ -1,8 +1,8 @@
 ---
-status: proposed
+status: accepted
 summary: The platform polls each application's repository for signed candidates, copies one into the cluster registry, opens a bump pull request through its own identity, and the judge merges it by a deterministic checklist; Argo CD deploys it dark, and a deploy that is not healthy in 15 minutes is reverted through git and its digest is never bumped again.
-date: 2026-11-20
-last-verified: 2026-11-20
+date: 2026-12-02
+last-verified: 2026-12-02
 ---
 
 # ADR 0172: The platform bumps the app record and the judge merges it dark
@@ -12,6 +12,10 @@ Source: [#1485](https://github.com/corekraft/kore/issues/1485), decisions 6, 7, 
 Refines: [ADR 0043](../../portal/decisions/0043-platform-configuration-through-argo-cd.md) (the golden-path ApplicationSet), [ADR 0107](../../factory/decisions/0107-the-judge-precheck-accepts-a-contract-once-its-expand-step-is-proven.md)
 
 Builds on: the trust ADR for the platform workflow ([ADR 0170](../../images/decisions/0170-app-images-are-trusted-by-the-platform-workflow-identity-and-three-attestations.md))
+
+## Status
+
+Accepted on 2026-12-02 by the owner on [issue #2498](https://github.com/corekraft/kore/issues/2498), as written, with the dated refinement recorded on that issue: for bump and revert pull requests the deterministic checklist is the verdict that [ADR 0187](../../factory/decisions/0187-a-deterministic-merge-tool-merges-on-the-principles-review-verdict.md)'s merge tool reads, and the merge still runs through that tool and the kore-judge identity. Proposed 2026-11-20.
 
 ## Context
 

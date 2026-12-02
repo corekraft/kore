@@ -1,7 +1,7 @@
 ---
 status: active
-summary: The capabilities Images: supply and trust offers, each decided by an accepted ADR, with its status written by harness capability status from its evidence, its flag or the reason it has none, the products it serves and its items; the filed image work waits on ADR 0170.
-last-verified: 2026-11-30
+summary: The capabilities Images: supply and trust offers, each decided by an accepted ADR, with its status written by harness capability status from its evidence, its flag or the reason it has none, the products it serves and its items; ADR 0170 (accepted 2026-12-02) decides the platform workflow that signs app images, and its trust list and copy wait on a flag it does not name.
+last-verified: 2026-12-02
 capabilities:
   [
     {
@@ -70,6 +70,17 @@ capabilities:
       decided-by: [28, 32, 181],
       environments: {},
     },
+    {
+      id: platform-workflow-signs-app-images,
+      title: "The platform workflow builds, evaluates, signs and attests each app image, pinned by commit SHA, and no app repository can change what it does",
+      status: decided,
+      flag: none,
+      flag-reason: "It builds and signs a candidate in the platform's workflow and deploys nothing; whether admission trusts that signature is the part a flag would gate, and that part is not yet a capability (see Not yet a capability)",
+      products: [images, ship-an-app],
+      items: [1565],
+      decided-by: [170],
+      environments: {},
+    },
   ]
 ---
 
@@ -81,10 +92,11 @@ from its evidence, never by hand
 Refinements of 2026-11-29). What each one offers and refuses is in the
 [charter](CHARTER.md).
 
-None of the six has a flag. Each is a trust, delivery or configuration rule that
+None of the seven has a flag. Each is a trust, delivery or configuration rule that
 an environment's overlay or the release job already decides, and none switches
-on a behaviour a flag would hold back. None has a `shape:impl` item, so the
-status command does not count any as `built` yet, though each is in force today.
+on a behaviour a flag would hold back. Only the platform workflow's item has a
+filed item at all, and it is `shape:dev-tooling`; the status command counts no
+`shape:impl` item as `built`, though each is in force today.
 The one contested point is how an environment moves from warn to enforce, which
 the open question at the end of this file sets out.
 
@@ -208,18 +220,40 @@ creates it. Mandatory enrollment has no flag to skip it.
 - **Items:** none filed against it.
 - **Environments:** none.
 
+## platform-workflow-signs-app-images
+
+The platform workflow in this repository builds an app's image, runs the
+deterministic evals and the harness rules, and signs it keylessly with three
+attestations: `eval-result`, `flags-manifest` and `migration-plan`. An application
+repository calls it pinned by a full commit SHA and cannot change what it does.
+
+- **Decided by**
+  [ADR 0170](decisions/0170-app-images-are-trusted-by-the-platform-workflow-identity-and-three-attestations.md#decision)
+  (accepted on #2618, 2026-12-02): "One signer: the platform workflow", "Three
+  attestations, one signature each, by the same identity", and "Every candidate
+  is built from main".
+- **Flag:** none. The workflow builds and signs a candidate and deploys nothing.
+- **Products:** Images itself; Ship an app, whose candidates it signs.
+- **Items:** #1565 (`shape:dev-tooling`, not built yet).
+- **Environments:** none.
+
 ## Not yet a capability
 
-Each item below is filed in Images' lane, and none is listed above, because no
-accepted ADR decides it. The status command would refuse each one.
+Each item below is filed in Images' lane and none is listed above, because its
+accepted ADR does not yet give what the charter needs. The status command would
+refuse each one.
 
-- **#1565, #1567 and #1568**, the platform workflow's build, attestation and
-  trust list. Their basis is
-  [ADR 0170](decisions/0170-app-images-are-trusted-by-the-platform-workflow-identity-and-three-attestations.md),
-  which is `proposed`. Once it is accepted, each is added with its flag named
-  there and `decided-by` naming ADR 0170.
-- **#1661**, the copy of each image a record names into the vps registry. The
-  charter cites no accepted ADR for it, so it has no `decided-by` yet.
+- **#1568**, the trust list that accepts exact SHA subjects and the image policy
+  that verifies attestations. Its basis is
+  [ADR 0170](decisions/0170-app-images-are-trusted-by-the-platform-workflow-identity-and-three-attestations.md#decision),
+  accepted on 2026-12-02, and the ADR says it is "behind a flag and a live run".
+  It names no flag, and this domain's rule is that each capability carries the flag
+  its ADR names, so it cannot enter until ADR 0170 names one. Its proof is #1567,
+  the signer-claim live proof: no environment trusts a SHA subject until that run
+  is recorded.
+- **#1661**, the copy of each image a record names into the vps registry. ADR 0170
+  decides the copy by digest into the in-cluster registry, but it names no flag
+  for that copy, so it has no `flag` to enter with yet.
 - **ADR 0185**, which binds an application image to its record by one enforce
   policy per record. It is `proposed`, and it is not cited as a capability.
 - **ADR 0116**, which makes runtime images distroless. It is accepted and the
