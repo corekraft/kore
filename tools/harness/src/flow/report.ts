@@ -1,4 +1,3 @@
-// oxlint-disable import/max-dependencies -- the report reads every figure's module, and the pane figures add the source split (#1782)
 import type { Kind, LedgerEvent } from "../ledger/index.js";
 import { roleResolver, stageResolver, type Stage } from "./stage-of.js";
 import {
@@ -42,6 +41,9 @@ import {
   type LeadTime,
   type MergedChangeFigures,
 } from "./idea-metrics.js";
+import { reviewHandoff } from "./review-handoff.js";
+import { reReviewRates } from "./re-review-rates.js";
+import { nameBottleneck, type Bottleneck } from "./bottleneck.js";
 import { sourceFigures, type TerminalFigures } from "./source-figures.js";
 import {
   inWindow,
@@ -52,17 +54,11 @@ import {
   type ScopeOptions,
 } from "./scope.js";
 
-export const REPORT_VERSION = 42;
+export const REPORT_VERSION = 44;
 
 export type { StageTotals, Toil } from "./tally.js";
 export type { Scope, ScopeOptions } from "./scope.js";
-
-export interface Bottleneck {
-  stage: Stage;
-  waitingSeconds: number;
-  /** The stage's waiting seconds over all stages' waiting seconds, 0 to 1. */
-  share: number;
-}
+export type { Bottleneck };
 
 /** The `flow report --json` shape; `version` changes when a field does. */
 export interface FlowReport
@@ -94,6 +90,8 @@ export interface FlowReport
   hostPressure: HostPressure;
   /** Passed reviews later sent back for a rule break, and reviews that found a violation, each with the trailing days before it (#851). */
   reviewMisses: ReviewMisses;
+  reviewHandoff: ReturnType<typeof reviewHandoff>;
+  reReviews: ReturnType<typeof reReviewRates>;
   /** Launches per role by where the tier came from, with launches from before it was recorded as unknown. */
   tierShares: ReturnType<typeof tierShares>;
   /** Spawns in range that named no idea, and how many gave a --no-idea reason; not friction. */
@@ -245,39 +243,6 @@ function chargeIdea(
   return unmapped;
 }
 
-function nameBottleneck(
-  tally: Tally,
-  completed: number,
-  minCompletedIdeas: number,
-): Pick<FlowReport, "bottleneck" | "bottleneckNote"> {
-  const stages = [...tally.totals.entries()];
-  const totalMs = stages.reduce((sum, [, s]) => sum + s.waitingMs, 0);
-  // Strictly greater, in loop order, so an exact tie names the earlier stage.
-  const [stage, worst] = stages.reduce((a, b) =>
-    b[1].waitingMs > a[1].waitingMs ? b : a,
-  );
-  if (completed < minCompletedIdeas) {
-    return {
-      bottleneck: null,
-      bottleneckNote: `Not enough data: ${completed} of ${minCompletedIdeas} completed ideas needed to name a bottleneck.`,
-    };
-  }
-  if (totalMs === 0) {
-    return {
-      bottleneck: null,
-      bottleneckNote: "No waiting time recorded, so there is no bottleneck.",
-    };
-  }
-  return {
-    bottleneck: {
-      stage,
-      waitingSeconds: worst.waitingMs / 1000,
-      share: Math.round((worst.waitingMs / totalMs) * 10_000) / 10_000,
-    },
-    bottleneckNote: null,
-  };
-}
-
 /**
  * Turns ledger events into per-stage active and waiting time, and names the
  * bottleneck. With a range, time is clipped at its edges and only events in it
@@ -340,6 +305,8 @@ export function buildReport(
     }),
     ...questionFigures(named, window, asOf),
     reviewMisses: reviewMisses(named, window, { asOf }),
+    reviewHandoff: reviewHandoff(events, window),
+    reReviews: reReviewRates(events, window),
     ...mergedChangeFigures(named, window, options),
     tierShares: tierShares(named, window),
     unstampedSpawns: unstampedSpawns(named, window),

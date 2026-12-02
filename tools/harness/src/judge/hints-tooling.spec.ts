@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ChangedFile } from "./diff.js";
-import { hintsFor } from "./hints.js";
+import { clusterFacing, hintsFor } from "./hints.js";
 import { isTooling } from "./tooling.js";
 
 vi.mock("./tooling.js", () => ({ isTooling: vi.fn() }));
@@ -65,5 +65,17 @@ describe("hintsFor no-behaviour-change with tooling", () => {
         changed("skills/b.md", "tools/harness/a.ts"),
       ]),
     ).toMatchObject({ toolingPaths: ["tools/harness/a.ts -> skills/b.md"] });
+  });
+});
+
+describe("clusterFacing with tooling", () => {
+  it("a tooling file under infra is not cluster-facing", () => {
+    vi.mocked(isTooling).mockImplementation(() => true);
+    expect(clusterFacing([changed("infra/catalog/versions.yaml")])).toBe(false);
+  });
+
+  it("a non-tooling file under infra is cluster-facing", () => {
+    vi.mocked(isTooling).mockImplementation(() => false);
+    expect(clusterFacing([changed("infra/catalog/versions.yaml")])).toBe(true);
   });
 });

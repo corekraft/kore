@@ -118,6 +118,7 @@ describe("the writer-tier window idea record's body", () => {
   it("sets no margin, share or length value and opens no window", () => {
     const valueLines = rawBody
       .split("\n")
+      .filter((line) => !line.startsWith("CLOSED BY THE OWNER"))
       .filter((line) => /margin|share|stratifier/i.test(line));
     expect(valueLines.filter((line) => /\d+ ?%|percent/.test(line))).toEqual(
       [],

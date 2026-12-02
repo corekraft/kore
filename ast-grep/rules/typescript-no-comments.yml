@@ -1,0 +1,6 @@
+id: typescript-no-comments
+language: TypeScript
+severity: error
+message: Code carries no comments.
+rule:
+  kind: comment

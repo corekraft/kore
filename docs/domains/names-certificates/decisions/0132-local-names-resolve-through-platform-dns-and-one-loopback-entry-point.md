@@ -1,8 +1,8 @@
 ---
-status: proposed
+status: accepted
 summary: Local services are reached as <service>.platform.kore.internal through a platform DNS in the cluster, a host resolver file that kore local up installs, and one loopback entry point on port 443, with kore.local and 8443 kept as deprecated aliases.
-date: 2026-11-19
-last-verified: 2026-11-19
+date: 2026-11-30
+last-verified: 2026-11-30
 ---
 
 # ADR 0132: Local names resolve through platform DNS and one loopback entry point
@@ -17,6 +17,10 @@ and [ADR 0085](../../local-environment/decisions/0085-k3d-gateway-answers-throug
 > Refined by [ADR 0136](../../name-serving/decisions/0136-the-shared-gateway-serves-database-routes-on-a-loopback-5432-passthrough-listener-behind-database-routes.md): the 5432 passthrough listener, its Service port and its loopback mapping are rendered behind `database-routes`, with a per-environment opt-out.
 >
 > Refined by [ADR 0140](../../telemetry/decisions/0140-otlp-is-routed-by-name-to-the-standard-collector-receiver-behind-otlp-route.md): the OTLP name is an HTTPS route to the standard receiver on 4318 behind `otlp-route`, and its exposure is recorded there.
+
+## Status
+
+Accepted on 2026-11-30 by the owner on [issue #2633](https://github.com/corekraft/kore/issues/2633), as written. Proposed 2026-11-19.
 
 ## Context
 

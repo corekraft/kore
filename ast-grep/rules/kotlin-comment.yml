@@ -1,0 +1,8 @@
+id: kotlin-comment
+language: Kotlin
+severity: error
+message: Code carries no comments.
+rule:
+  any:
+    - kind: line_comment
+    - kind: multiline_comment

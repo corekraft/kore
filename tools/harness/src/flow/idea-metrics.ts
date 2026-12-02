@@ -1,4 +1,3 @@
-// oxlint-disable import/max-dependencies -- lead time folds through fold.js beside the cost and friction modules the metrics read (#2678)
 import type { LedgerEvent } from "../ledger/index.js";
 import {
   DEFAULT_COST,

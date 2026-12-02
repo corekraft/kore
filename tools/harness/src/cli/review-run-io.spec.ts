@@ -8,9 +8,10 @@ import {
   terminalsFor,
   type SessionRegistry,
 } from "../session/index.js";
+import { reviewDeltaOn } from "./review-delta-flag.js";
 import { openJudgeLedger } from "./judge-shared.js";
 import { ghReviewIo, type ReviewIo } from "./review-gh.js";
-import { sessionReviewPorts } from "./review-run-io.js";
+import { branchReviewPorts, sessionReviewPorts } from "./review-run-io.js";
 
 vi.mock("../judge/index.js", () => {
   class ErrorStandIn extends Error {}
@@ -18,6 +19,9 @@ vi.mock("../judge/index.js", () => {
 });
 vi.mock("./review-gh.js", () => ({
   ghReviewIo: vi.fn<(context: CommandContext) => Promise<ReviewIo>>(),
+}));
+vi.mock("./review-delta-flag.js", () => ({
+  reviewDeltaOn: vi.fn<(context: CommandContext) => Promise<boolean>>(),
 }));
 vi.mock("./judge-shared.js", () => ({
   openJudgeLedger: vi.fn<(context: CommandContext) => Promise<Ledger>>(),
@@ -74,6 +78,48 @@ beforeEach(() => {
       stderr,
     },
   } as unknown as CommandContext;
+});
+
+it("reads the committed diff in the requested worktree and records the head without commenting", async () => {
+  const head = "a".repeat(40);
+  run
+    .mockResolvedValueOnce({ stdout: `${head}\n`, stderr: "", code: 0 })
+    .mockResolvedValueOnce({ stdout: "DIFF\n", stderr: "", code: 0 });
+  record.mockResolvedValue({
+    ok: true,
+    event: {
+      schema: 1,
+      id: "branch-review-event",
+      source: "claude",
+      kind: "review.run",
+      occurredAt: NOW,
+      recordedAt: NOW,
+      label: `branch:${head}`,
+      stage: "review",
+      findings: 0,
+    },
+  });
+  const ports = await branchReviewPorts(context, "HEAD", "/repo/writer");
+  expect(await ports.snapshot()).toEqual({ head, diff: "DIFF" });
+  expect(run.mock.calls).toEqual([
+    [
+      "git",
+      ["rev-parse", "--verify", "--end-of-options", "HEAD^{commit}"],
+      { cwd: "/repo/writer" },
+    ],
+    ["git", ["diff", `main...${head}`, "--"], { cwd: "/repo/writer" }],
+  ]);
+  await ports.record(head, 0);
+  expect(record).toHaveBeenCalledWith({
+    source: "claude",
+    kind: "review.run",
+    occurredAt: NOW,
+    label: `branch:${head}`,
+    stage: "review",
+    findings: 0,
+  });
+  expect(io.comment).not.toHaveBeenCalled();
+  expect(io.view).not.toHaveBeenCalled();
 });
 
 describe("the review run ports start and read the Reviewer through the session tools", () => {
@@ -243,5 +289,15 @@ describe("the review run ports read an hc Reviewer's verdict from its wait, neve
       ["skills/bin/harness.mjs", "session", "wait", "pr42-reviewer", "--json"],
       { cwd: ROOT },
     );
+  });
+});
+
+describe("the review run port reads the review-delta flag through reviewDeltaOn", () => {
+  it("answers what reviewDeltaOn answers for its context", async () => {
+    vi.mocked(reviewDeltaOn).mockResolvedValue(true);
+    expect(await (await sessionReviewPorts(context)).deltaOn()).toBe(true);
+    expect(reviewDeltaOn).toHaveBeenCalledWith(context);
+    vi.mocked(reviewDeltaOn).mockResolvedValue(false);
+    expect(await (await sessionReviewPorts(context)).deltaOn()).toBe(false);
   });
 });

@@ -12,7 +12,7 @@ Source: [`docs/vision.md` § Domains and Hosts](../../../vision.md#domains-and-h
 Refines: [ADR 0012](../../../decisions/0012-environment-overlays-hold-provider-specifics.md), which
 gains a per-environment platform domain and DNS provider.
 
-> Proposed refinement by [ADR 0132](0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md): the local platform domain is `kore.internal`, answered by a platform DNS in the cluster; the separateness rule and the platform's ownership of `<org-id>.kore.internal` only are unchanged.
+> Accepted refinement by [ADR 0132](0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md): the local platform domain is `kore.internal`, answered by a platform DNS in the cluster; the separateness rule and the platform's ownership of `<org-id>.kore.internal` only are unchanged.
 
 > Refined by [ADR 0163](0163-one-cloudflare-zone-holds-the-platform-domain-opentofu-owns-fixed-records-and-external-dns-owns-route-records.md): for vps, delegated zones are retired; a suborg's default zone is `<suborg>.<platform domain>` inside the one Cloudflare zone, with no NS delegation.
 

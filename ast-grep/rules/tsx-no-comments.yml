@@ -1,0 +1,6 @@
+id: tsx-no-comments
+language: Tsx
+severity: error
+message: Code carries no comments.
+rule:
+  kind: comment

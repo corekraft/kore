@@ -12,6 +12,7 @@ export interface IssueBlock {
   readonly name: string;
   /** The block's new text; blank lines at its start and end are not kept. */
   readonly content: string;
+  readonly shorter?: readonly string[];
 }
 
 export type Spliced = { readonly body: string } | { readonly error: string };

@@ -42,6 +42,8 @@ export {
 } from "./owner-decision-wait.js";
 export type { LeadTime } from "./idea-metrics.js";
 export type { ReviewMisses } from "./review-misses.js";
+export type { ReviewHandoff } from "./review-handoff.js";
+export type { ReReviewRate, ReReviewRates } from "./re-review-rates.js";
 export type { SetupLabel, Stretch } from "./main-session-setups.js";
 export type { SplitFigures, SplitSpan } from "./date-split.js";
 export type { CategoryCounts } from "./send-back-categories.js";

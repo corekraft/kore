@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PrView } from "./checks.js";
-import { hasSentBack, sendBackBody } from "./send-back.js";
+import { hasSentBack, sendBackBody, sendBackReason } from "./send-back.js";
 
 const HEAD = "abc1234def5678abc1234def5678abc1234def56";
 
@@ -52,5 +52,23 @@ describe("hasSentBack", () => {
   it("is true when the send-back carries its sender line first, so a rerun posts nothing", () => {
     const body = `sender: judge judge-x (judge send-back)\n${sendBackBody("the diff is empty", HEAD)}`;
     expect(hasSentBack(view([comment(body)]), "the diff is empty")).toBe(true);
+  });
+});
+
+describe("sendBackReason", () => {
+  it("reads back the reason sendBackBody wrote, without the head line", () => {
+    expect(sendBackReason(sendBackBody("the diff is empty", HEAD))).toBe(
+      "the diff is empty",
+    );
+  });
+
+  it("keeps a reason that runs over several lines", () => {
+    expect(sendBackReason(sendBackBody("one\ntwo", HEAD))).toBe("one\ntwo");
+  });
+
+  it("is undefined for a comment that is not a send-back", () => {
+    expect(
+      sendBackReason("principles-review: No violations. (head abc1234)"),
+    ).toBeUndefined();
   });
 });
