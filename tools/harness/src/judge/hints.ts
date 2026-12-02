@@ -20,6 +20,27 @@ const CLOSE = /^[^"]*\}/;
 export const NOT_BEHAVIOUR =
   /(\.md$|\.spec\.[cm]?[jt]sx?$|\.test\.[cm]?[jt]sx?$|^docs\/)/;
 
+const CLUSTER = /^(apps|infra|catalog)\/|(^|\/)charts?\//;
+
+/** Whether the diff touches what runs in a cluster: apps, infra, catalog or chart files, on either side of a rename. */
+export function clusterFacing(files: readonly ChangedFile[]): boolean {
+  return files.some((f) =>
+    [f.path, f.previousPath].some(
+      (p) => CLUSTER.test(p) && !NOT_BEHAVIOUR.test(p),
+    ),
+  );
+}
+
+/**
+ * An image's package manifest and lockfile, and its own tests (`src/*.test.js`, already quiet by NOT_BEHAVIOUR),
+ * exactly as named. Quiet under no-behaviour-change only, and only while the diff is not cluster-facing (ADR 0203).
+ * Both sides of a rename must match.
+ */
+const IMAGE_QUIET =
+  /^images\/[A-Za-z0-9][\w.-]*\/(package\.json|package-lock\.json|src\/[^/]+\.test\.js)$/;
+const imageQuiet = (f: ChangedFile) =>
+  [f.path, f.previousPath].every((p) => IMAGE_QUIET.test(p));
+
 function entries(text: string, environment: string): FlagChange[] {
   return [...text.matchAll(ENTRY)].flatMap((m) =>
     m[1] === undefined
@@ -124,8 +145,10 @@ const allQuiet = (f: ChangedFile) =>
 const BUILDERS: Record<Pattern, (files: readonly ChangedFile[]) => Hints> = {
   "no-behaviour-change": (files) => {
     const toolingPaths = files.filter(isTooling).map(named);
+    // A cluster-facing diff gets no image exemption at all, whatever else it touches.
+    const exempt = clusterFacing(files) ? () => false : imageQuiet;
     const behaviouralPaths = files
-      .filter((f) => !isTooling(f) && !allQuiet(f))
+      .filter((f) => !isTooling(f) && !allQuiet(f) && !exempt(f))
       .map(named);
     return {
       behaviouralPaths,

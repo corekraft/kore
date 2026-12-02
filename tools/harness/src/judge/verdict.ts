@@ -1,6 +1,9 @@
 import type { ChangedFile } from "./diff.js";
 import type { Pattern } from "./declaration.js";
-import { NOT_BEHAVIOUR, type FlagChange, type Hints } from "./hints.js";
+import { clusterFacing, type FlagChange, type Hints } from "./hints.js";
+
+// Defined beside the image exemption in hints.ts, which it must not import from here (no cycle); re-exported for callers.
+export { clusterFacing };
 
 export interface Assessment {
   patternMatches: boolean;
@@ -8,17 +11,6 @@ export interface Assessment {
   clusterFacing: boolean;
   /** What the precheck cannot establish; the judge or a live run must. */
   unverified: string[];
-}
-
-const CLUSTER = /^(apps|infra|catalog)\/|(^|\/)charts?\//;
-
-/** Whether the diff touches what runs in a cluster: apps, infra, catalog or chart files, on either side of a rename. */
-export function clusterFacing(files: readonly ChangedFile[]): boolean {
-  return files.some((f) =>
-    [f.path, f.previousPath].some(
-      (p) => CLUSTER.test(p) && !NOT_BEHAVIOUR.test(p),
-    ),
-  );
 }
 
 const MISMATCH: Record<Pattern, (hints: Hints) => string | undefined> = {
