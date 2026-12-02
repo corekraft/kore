@@ -94,7 +94,7 @@
       "signed-main-sends": true,
       "main-session-wait": true,
       "writer-token-budget": false,
-      "poll-schedule": false,
+      "poll-schedule": true,
       "hook-server": true,
       "review-at-open": false,
       "golden-path-signin": true,
