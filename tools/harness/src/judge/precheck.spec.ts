@@ -18,7 +18,8 @@ import { hintsFor, type Hints } from "./hints.js";
 import { withManifestSides } from "./manifest-source.js";
 import { precheck } from "./precheck.js";
 import { fakeDeps, NO_CLAIMS } from "./precheck-support.js";
-import { readDiff, readPr, run as ghRun } from "./pr-read.js";
+import { apiFor, readDiff, readPr } from "./pr-read.js";
+import type { Api } from "./manifest-source.js";
 import { assess } from "./verdict.js";
 
 // Every collaborator of the precheck is mocked: its behaviour is the wiring the
@@ -36,6 +37,7 @@ const REPO = "corekraft/kore";
 const BASE = "base0000";
 const HEAD = "abc1234def5678abc1234def5678abc1234def56";
 const REVIEWERS = ["reviewer-bot"];
+const API = vi.fn<Api>();
 const RAW_DIFF = "diff --git a/a.ts b/a.ts\n";
 
 const PR_VIEW: PrView = {
@@ -73,7 +75,8 @@ const run = () => precheck(context(), ROOT, REPO, 42, REVIEWERS);
 function ready(): void {
   vi.mocked(readPr).mockResolvedValue(PR_VIEW);
   vi.mocked(parseDeclaration).mockReturnValue(DECLARED);
-  vi.mocked(readDiff).mockResolvedValue(RAW_DIFF);
+  vi.mocked(readDiff).mockResolvedValue({ text: RAW_DIFF, local: false });
+  vi.mocked(apiFor).mockReturnValue(API);
   vi.mocked(parseDiff).mockReturnValue(FILES);
   vi.mocked(withManifestSides).mockResolvedValue(FILES);
   vi.mocked(hintsFor).mockReturnValue(HINTS);
@@ -158,12 +161,6 @@ describe("precheck hands each step the PR's own commits and files", () => {
   it("parses the diff read for the PR's own commits", async () => {
     ready();
     await run();
-    expect(readPr).toHaveBeenCalledExactlyOnceWith(
-      expect.anything(),
-      ROOT,
-      REPO,
-      42,
-    );
     expect(readDiff).toHaveBeenCalledExactlyOnceWith(
       expect.anything(),
       ROOT,
@@ -186,17 +183,26 @@ describe("precheck hands each step the PR's own commits and files", () => {
     );
   });
 
-  it("gives the manifest reader gh api calls through the PR reader's runner, in the repository root", async () => {
+  it("gives every file reader the PR's api, which reads through gh when gh gave the diff", async () => {
     ready();
     await run();
-    const api = vi.mocked(withManifestSides).mock.calls[0]?.[1];
-    await api?.(["api", "repos/corekraft/kore/contents/x"]);
-    expect(ghRun).toHaveBeenLastCalledWith(
+    expect(apiFor).toHaveBeenCalledExactlyOnceWith(
       expect.anything(),
       ROOT,
-      ["api", "repos/corekraft/kore/contents/x"],
+      REPO,
       42,
+      false,
     );
+    expect(vi.mocked(withManifestSides).mock.calls[0]?.[1]).toBe(API);
+    expect(vi.mocked(lengthAudit).mock.calls[0]?.[0]).toBe(API);
+    expect(vi.mocked(hostnameClaims).mock.calls[0]?.[0].api).toBe(API);
+  });
+
+  it("asks for local git reads when the diff came from local git, so no file read goes to gh", async () => {
+    ready();
+    vi.mocked(readDiff).mockResolvedValue({ text: RAW_DIFF, local: true });
+    await run();
+    expect(vi.mocked(apiFor).mock.calls[0]?.[4]).toBe(true);
   });
 
   it("gives the declared pattern and the diff's files to the hints, then to the verdict", async () => {

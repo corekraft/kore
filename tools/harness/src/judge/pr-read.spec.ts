@@ -1,12 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CommandContext, Runner } from "../runtime/index.js";
+import type { Api } from "./manifest-source.js";
 import { parsePrView, type PrView } from "./checks.js";
 import { JudgeError } from "./errors.js";
+import { localApi } from "./local-api.js";
 import { readPrDiff } from "./pr-diff.js";
 import { fakeDeps } from "./precheck-support.js";
-import { gh, readDiff, readPr, run } from "./pr-read.js";
+import { apiFor, gh, readDiff, readPr, run } from "./pr-read.js";
 
 vi.mock("./checks.js");
+vi.mock("./local-api.js");
 vi.mock("./pr-diff.js");
 
 const ROOT = "/repo";
@@ -96,9 +99,12 @@ describe("readPr reads a PR's view through gh", () => {
 
 describe("readDiff reads a PR's diff with the PR's own commits", () => {
   it("hands the diff reader the runner, the repository and both commits, so a diff gh refuses as too large is read from local git", async () => {
-    vi.mocked(readPrDiff).mockResolvedValue("DIFF");
+    vi.mocked(readPrDiff).mockResolvedValue({ text: "DIFF", local: true });
 
-    expect(await readDiff(context(), ROOT, REPO, 42, VIEW)).toBe("DIFF");
+    expect(await readDiff(context(), ROOT, REPO, 42, VIEW)).toEqual({
+      text: "DIFF",
+      local: true,
+    });
     expect(readPrDiff).toHaveBeenCalledExactlyOnceWith(runner, {
       root: ROOT,
       repo: REPO,
@@ -106,5 +112,45 @@ describe("readDiff reads a PR's diff with the PR's own commits", () => {
       fix: FIX,
       commits: { base: "base0000", head: "head1111" },
     });
+  });
+});
+
+describe("apiFor chooses where a PR's file reads go", () => {
+  it("runs each call through gh when the diff came from gh", async () => {
+    const api = apiFor(context(), ROOT, REPO, 42, false);
+
+    expect(await api(["api", "repos/x"])).toBe("out");
+    expect(runner.run).toHaveBeenCalledExactlyOnceWith(
+      "gh",
+      ["api", "repos/x"],
+      {
+        cwd: ROOT,
+      },
+    );
+    expect(localApi).not.toHaveBeenCalled();
+  });
+
+  it("reads files and compares from local git, with gh as the fallback for any other call, when the diff came from local git", async () => {
+    const local = vi.fn<Api>().mockResolvedValue("local text");
+    vi.mocked(localApi).mockReturnValue(local);
+
+    const api = apiFor(context(), ROOT, REPO, 42, true);
+
+    expect(api).toBe(local);
+    expect(localApi).toHaveBeenCalledExactlyOnceWith(
+      runner,
+      ROOT,
+      REPO,
+      expect.any(Function),
+    );
+    const fallback = vi.mocked(localApi).mock.calls[0]?.[3];
+    expect(await fallback?.(["pr", "view", "42"])).toBe("out");
+    expect(runner.run).toHaveBeenCalledExactlyOnceWith(
+      "gh",
+      ["pr", "view", "42"],
+      {
+        cwd: ROOT,
+      },
+    );
   });
 });

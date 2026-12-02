@@ -22,7 +22,7 @@ import {
 import { parseDiff, type ChangedFile } from "./diff.js";
 import { hintsFor, type Hints } from "./hints.js";
 import { withManifestSides, type Api } from "./manifest-source.js";
-import { gh, readDiff, readPr, run } from "./pr-read.js";
+import { apiFor, gh, readDiff, readPr } from "./pr-read.js";
 import { assess } from "./verdict.js";
 
 export interface Report {
@@ -167,12 +167,12 @@ export async function precheck(
     return invalidReport(pr, reviewers, declaration.reason);
   }
   const { runner } = context.deps;
-  const diff = await readDiff(context, root, repo, pr, view);
+  const read = await readDiff(context, root, repo, pr, view);
   const target = { repo, pr };
   const gathered = await gatherChecks(runner, root, target, view, reviewers);
-  const api: Api = (args) => run(context, root, args, pr);
+  const api: Api = apiFor(context, root, repo, pr, read.local);
   const files = await withManifestSides(
-    parseDiff(diff),
+    parseDiff(read.text),
     api,
     repo,
     view.baseSha,

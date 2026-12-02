@@ -28,7 +28,7 @@ async function runDiff(context: CommandContext): Promise<number> {
     const pr = prNumber(context.operand, DIFF_USAGE);
     const root = await deps.root();
     const repo = await repoOf(context);
-    const raw = await readPrDiff(deps.runner, {
+    const { text: raw } = await readPrDiff(deps.runner, {
       root,
       repo,
       pr,

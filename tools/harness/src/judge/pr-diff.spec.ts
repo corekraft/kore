@@ -84,7 +84,7 @@ describe("readPrDiff reads a pull request's diff through gh", () => {
   it("returns gh's diff and runs nothing else when gh accepts the PR", async () => {
     const runner = runnerOf({ [`gh ${GH_DIFF.join(" ")}`]: ok(RAW) });
 
-    expect(await read(runner)).toBe(RAW);
+    expect(await read(runner)).toEqual({ text: RAW, local: false });
     expect(run).toHaveBeenCalledExactlyOnceWith("gh", GH_DIFF, {
       cwd: ROOT,
     });
@@ -108,7 +108,7 @@ describe("readPrDiff falls back to local git when gh refuses a diff as too large
   it("fetches the PR's base and head and returns the git diff from their merge base", async () => {
     const runner = runnerOf(TOO_LARGE_ANSWERS);
 
-    expect(await read(runner)).toBe(LOCAL);
+    expect(await read(runner)).toEqual({ text: LOCAL, local: true });
     expect(run.mock.calls).toEqual([
       ["gh", GH_DIFF, { cwd: ROOT }],
       ["gh", GH_VIEW, { cwd: ROOT }],
@@ -121,7 +121,10 @@ describe("readPrDiff falls back to local git when gh refuses a diff as too large
   it("uses the commits the caller already read, without asking gh for them again", async () => {
     const runner = runnerOf(TOO_LARGE_ANSWERS);
 
-    expect(await read(runner, { base: BASE, head: HEAD })).toBe(LOCAL);
+    expect(await read(runner, { base: BASE, head: HEAD })).toEqual({
+      text: LOCAL,
+      local: true,
+    });
     expect(run.mock.calls.map(([, args]) => args)).toEqual([
       GH_DIFF,
       GIT_FETCH,

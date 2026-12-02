@@ -44,4 +44,9 @@ export { hasSentBack, sendBackBody } from "./send-back.js";
 export { reviewersFor, type ReviewerSources } from "./reviewers.js";
 export { diffStat, selectDiff, type FileStat } from "./diff-select.js";
 export { readPr } from "./pr-read.js";
-export { readPrDiff, type PrCommits, type PrDiffInput } from "./pr-diff.js";
+export {
+  readPrDiff,
+  type PrCommits,
+  type PrDiff,
+  type PrDiffInput,
+} from "./pr-diff.js";

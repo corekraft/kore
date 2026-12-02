@@ -1,7 +1,9 @@
 import type { CommandContext } from "../runtime/index.js";
 import { parsePrView, type PrView } from "./checks.js";
 import { JudgeError } from "./errors.js";
-import { readPrDiff } from "./pr-diff.js";
+import { localApi } from "./local-api.js";
+import type { Api } from "./manifest-source.js";
+import { readPrDiff, type PrDiff } from "./pr-diff.js";
 
 const FIX =
   "Check `gh auth status` and the PR number, then rerun `harness judge precheck <pr>`.";
@@ -63,7 +65,7 @@ export function readDiff(
   repo: string,
   pr: number,
   view: PrView,
-): Promise<string> {
+): Promise<PrDiff> {
   return readPrDiff(context.deps.runner, {
     root,
     repo,
@@ -71,4 +73,15 @@ export function readDiff(
     fix: FIX,
     commits: { base: view.baseSha, head: view.headSha },
   });
+}
+
+export function apiFor(
+  context: CommandContext,
+  root: string,
+  repo: string,
+  pr: number,
+  local: boolean,
+): Api {
+  const viaGh: Api = (args) => run(context, root, args, pr);
+  return local ? localApi(context.deps.runner, root, repo, viaGh) : viaGh;
 }

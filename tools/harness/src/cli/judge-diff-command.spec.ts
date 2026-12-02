@@ -37,7 +37,7 @@ const messageContaining = (text: string): Error =>
 /** A context whose PR diff reader answers with the raw diff. */
 function setup(options: Record<string, string | boolean> = {}, json = false) {
   const made = contextOf("42", options, json);
-  vi.mocked(readPrDiff).mockResolvedValue(RAW);
+  vi.mocked(readPrDiff).mockResolvedValue({ text: RAW, local: false });
   return made;
 }
 
