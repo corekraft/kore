@@ -74,5 +74,6 @@ config, or fixing the code. Do not add an exemption to pass the check.
 A change whose parsed, rendered or compiled output is identical to its base needs
 no live run before merge, cluster-facing or not.
 `mise run identity-check <base> <head>` checks every file changed between the two
-commits, per language, and the judge accepts a green run named in the pull
-request's Evidence in place of the live run.
+commits, per language. On a `no-behaviour-change` pull request the judge's
+precheck runs the identity check itself, and a path it proves identical needs no
+live run.
