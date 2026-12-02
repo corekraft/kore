@@ -1,8 +1,8 @@
 ---
-status: proposed
+status: accepted
 summary: Services are grouped into suborgs, organizations one level below a single tenant root; each suborg has one platform-owned namespace named like it, a required quota, an AppProject, default-denied ingress from other suborgs opened only by accepted grants, a clean teardown path as an agent sandbox, and is the trust boundary of its services; a dark flag turns the layout on.
 date: 2026-11-20
-last-verified: 2026-11-20
+last-verified: 2026-11-30
 ---
 
 # ADR 0165: A suborg is the namespace, quota and trust boundary of its services
@@ -42,3 +42,9 @@ The Service composition makes a namespace `<service>--<environment>`, and the XR
 - The Service XRD loses `<service>--<environment>`, the `platform` enum and `environments` over the contract step; `service-observability` and `service-registrations.ts` follow the record's move.
 - The hostname rule that foreign domains need an ACME proof contradicts ADR 0042's "no TXT path"; that belongs to the ingress decision.
 - The reference app's `reference` namespace stays with `kore app up`.
+
+## Acceptance (2026-11-30)
+
+The owner accepted this ADR as written on 2026-11-30, relayed on issue
+[#2595](https://github.com/corekraft/kore/issues/2595). The suborg flags stay
+off, and activation stays gated by the live proof in #1559.

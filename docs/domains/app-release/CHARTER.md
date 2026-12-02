@@ -226,7 +226,7 @@ App release pipeline: #2495 (App flags).
   capability. #2498 asks the question, including how the bump checklist meets
   ADR 0187's merge tool.
 - **Which namespace a delivered service runs in.** The ApplicationSet still
-  creates `<service>--<environment>`, while ADR 0165 (`proposed`) gives each
+  creates `<service>--<environment>`, while ADR 0165 (`accepted`) gives each
   suborg one namespace. #1554 settles it.
 
 ## Decisions
