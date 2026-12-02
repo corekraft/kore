@@ -75,7 +75,7 @@ describe("flow report: review hand-off (#2993)", () => {
     );
 
     await run(context);
-    const text = vi.mocked(stdout).mock.calls[0]?.[0] as string;
+    const text = vi.mocked(stdout).mock.calls[0]?.[0];
 
     expect(text).toContain(
       "Review hand-off, open to review start: 4 pull requests, p50 30s, p60 45s\n",
@@ -93,7 +93,7 @@ describe("flow report: review hand-off (#2993)", () => {
     );
 
     await run(context);
-    const json = JSON.parse(vi.mocked(stdout).mock.calls[0]?.[0] as string);
+    const json = JSON.parse(String(vi.mocked(stdout).mock.calls[0]?.[0]));
 
     expect(json.reviewHandoff).toEqual(HANDOFF);
   });
