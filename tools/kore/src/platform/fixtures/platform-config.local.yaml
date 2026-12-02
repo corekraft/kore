@@ -19,9 +19,6 @@ metadata:
 
 ---
 # Source: platform-config/templates/gateway-service.yaml
-# Istio generates the Gateway's Service and merges this overlay into it. The
-# environment decides how the Service is published (an overlay that reaches the
-# Gateway through a node port, say); the chart names no provider.
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -45,8 +42,6 @@ spec: {}
 
 ---
 # Source: platform-config/templates/mesh-policy.yaml
-# The Gateway is the intentional public entry point; keep the rest of
-# kore-system denied by default while allowing HTTPS traffic to this Gateway.
 apiVersion: security.istio.io/v1
 kind: AuthorizationPolicy
 metadata: {name: gateway-allow-https, namespace: kore-system}
