@@ -74,6 +74,7 @@ same day added the scope table and decisions 9 and 10, which follow from them.
 ## Steps
 
 Each item is one pull request for one writer, and its Done line is the check.
+The spec is #2947; each item names its ticket.
 
 ### Step 1: Decision
 
@@ -84,34 +85,34 @@ Each item is one pull request for one writer, and its Done line is the check.
 
 ### Step 2: Audit
 
-- [ ] **Pin.** ast-grep in `.mise.toml`, its mirror in
+- [ ] #2948 **Pin.** ast-grep in `.mise.toml`, its mirror in
       `infra/catalog/versions.yaml` (`tool-pins.spec.ts`), CI `check`'s
       `install_args` and the strings `.claude/hooks/workflow.test.mjs` asserts;
       an empty `sgconfig.yml` with its rule directory, and an `owns` entry for
       both in the context map. Done: `tool-pins.spec.ts`, `workflow.test.mjs`
       and kb-check pass.
-- [ ] **TypeScript and JavaScript rules** for the table's TypeScript, Tsx and
+- [ ] #2949 **TypeScript and JavaScript rules** for the table's TypeScript, Tsx and
       JavaScript rows. Done: `ast-grep test` passes, with a valid case for a
       comment-like string and a template literal.
-- [ ] **YAML and JSON rules,** the Yaml rule ignoring `**/templates/**`. Done:
+- [ ] #2950 **YAML and JSON rules,** the Yaml rule ignoring `**/templates/**`. Done:
       `ast-grep test` passes, with a valid case for `#` in a quoted string and
       in a block scalar.
-- [ ] **Kotlin, Bash and Hcl rules,** with `languageGlobs` for the
+- [ ] #2951 **Kotlin, Bash and Hcl rules,** with `languageGlobs` for the
       extensionless scripts. Done: `ast-grep test` passes, with a valid case for
       a heredoc line and for the shebang.
-- [ ] **Line-start rules** for the table's line-start rows. Done: fixtures pass,
+- [ ] #2952 **Line-start rules** for the table's line-start rows. Done: fixtures pass,
       including one built from
       `infra/charts/*/templates/organization-composition.yaml`, whose block
       scalar's `#` lines stay unmatched.
-- [ ] **Task.** `mise run lint:comments [files…]` runs every rule on the given
+- [ ] #2953 **Task.** `mise run lint:comments [files…]` runs every rule on the given
       files or the whole tree and prints JSON: matches per language and per
       file, and the tracked files no rule covers and no exemption names. It
       exits 0 in audit. Done: a spec asserts the JSON shape and the exit code,
       and the uncovered list is empty on main.
-- [ ] **CI audit.** CI `check` runs the task on the whole tree and prints its
+- [ ] #2954 **CI audit.** CI `check` runs the task on the whole tree and prints its
       JSON without failing. Done: the check log's JSON equals a local run at the
       same SHA.
-- [ ] **Reference issue.** The audit JSON at main's head is posted to the
+- [ ] #2955 **Reference issue.** The audit JSON at main's head is posted to the
       reference issue. Done: the issue holds the JSON and its SHA.
 
 ### Step 3: Suppressions and comment-reading code
@@ -119,59 +120,59 @@ Each item is one pull request for one writer, and its Done line is the check.
 One pull request per item. Each leaves typecheck, lint, scans and the related
 tests green.
 
-- [ ] oxlint: each `oxlint-disable*` moves into `.oxlintrc.json` or is fixed.
+- [ ] #2956 oxlint: each `oxlint-disable*` moves into `.oxlintrc.json` or is fixed.
       Done: `git grep -E 'oxlint-disable'` prints nothing.
-- [ ] semgrep: each `nosemgrep` moves into the semgrep config or is fixed. Done:
+- [ ] #2957 semgrep: each `nosemgrep` moves into the semgrep config or is fixed. Done:
       `git grep nosemgrep` prints nothing.
-- [ ] shellcheck and TypeScript: each `shellcheck disable` and `@ts-expect-error`
+- [ ] #2958 shellcheck and TypeScript: each `shellcheck disable` and `@ts-expect-error`
       is fixed. Done: `git grep -E 'shellcheck disable|@ts-expect-error'`
       prints nothing.
-- [ ] Action release tags: each workflow action's `# vX.Y.Z` moves into
+- [ ] #2959 Action release tags: each workflow action's `# vX.Y.Z` moves into
       `infra/catalog/versions.yaml`, and `workflow.test.mjs` reads it there.
       Done: no workflow line carries `#`, and `workflow.test.mjs` and zizmor
       pass.
-- [ ] Tests that read comments: every spec and test that asserts comment text
+- [ ] #2960 Tests that read comments: every spec and test that asserts comment text
       in a code or config file reads data instead. Done: `git grep` over specs
       and tests for comment assertions prints nothing.
 
 ### Step 4: Identity check
 
-- [ ] **Runner, YAML and JSON.** `mise run identity-check <base> <head>` checks
+- [ ] #2961 **Runner, YAML and JSON.** `mise run identity-check <base> <head>` checks
       every file changed between two commits; YAML and JSON must parse to equal
       values (`yq -o=json`). Done: specs show it passes on a comment-only change
       and fails on a one-character value change.
-- [ ] **TypeScript and JavaScript:** equal output from the pinned esbuild with
+- [ ] #2962 **TypeScript and JavaScript:** equal output from the pinned esbuild with
       comments dropped. Done: the same pair of specs for TS and JS.
-- [ ] **Helm:** each chart's `helm template` output parses to equal values. Done:
+- [ ] #2963 **Helm:** each chart's `helm template` output parses to equal values. Done:
       the same pair of specs for a chart.
-- [ ] **Kotlin, shell, HCL and the line-start languages:** equal ast-grep syntax
+- [ ] #2964 **Kotlin, shell, HCL and the line-start languages:** equal ast-grep syntax
       trees with comment nodes removed, or equal text with comment lines
       removed for line-start languages; Rego through `opa parse --format json`.
       Done: the same pair of specs for each.
-- [ ] **Judge.** The judge accepts a green identity check named in Evidence in
+- [ ] #2965 **Judge.** The judge accepts a green identity check named in Evidence in
       place of the live run for a cluster-facing `no-behaviour-change`
       (`tools/harness/src/judge/verdict.ts`). Done: a spec shows the live run
       still required without it and lifted with it.
 
 ### Step 5: Strip and enforce
 
-- [ ] **Strip script.** A script runs `ast-grep scan --update-all` with an empty
+- [ ] #2966 **Strip script.** A script runs `ast-grep scan --update-all` with an empty
       fix per rule and the line-start removals, drops the lines it empties, then
       runs `mise run format`. Done: specs on the rule fixtures show only
       comments removed.
-- [ ] **Strip.** One pull request at a fixed head runs the strip script and
+- [ ] #2967 **Strip.** One pull request at a fixed head runs the strip script and
       flips the task to exit non-zero on a match. Its Evidence shows: the audit
       JSON at its own base; the stripped file set equal to that JSON's;
       the identity check green between base and head; the task at zero matches;
       `mise run vps-lint` green. Done: merged, and the reference issue is
       closed with that comparison.
-- [ ] **Commit hook.** `tools/kore/.husky/pre-commit` runs the task on staged
+- [ ] #2968 **Commit hook.** `tools/kore/.husky/pre-commit` runs the task on staged
       files through `pinned`. Done: `.claude/hooks/pre-commit.test.mjs` shows a
       staged comment refuses the commit.
-- [ ] **Post-edit hook.** `tools/harness/src/hook/feedback.ts` runs the task on
+- [ ] #2969 **Post-edit hook.** `tools/harness/src/hook/feedback.ts` runs the task on
       every edited file, before its tracked-file gate. Done: a spec shows the
       report for a comment written in a YAML file.
-- [ ] **Rule text.** `CONTRIBUTING.md` states the rule; AGENTS.md's Code section
+- [ ] #2970 **Rule text.** `CONTRIBUTING.md` states the rule; AGENTS.md's Code section
       has exactly one line linking it; the context map lists `CONTRIBUTING.md`
       among the platform owner's files. Done: kb-check passes and
       `grep -c CONTRIBUTING.md AGENTS.md` prints 1.
