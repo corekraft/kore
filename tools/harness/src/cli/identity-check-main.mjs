@@ -1,21 +1,7 @@
-import { spawnSync } from "node:child_process";
 import { parseArgs } from "node:util";
 import { IdentityCheck } from "./identity-check.ts";
+import { runIdentityCommand } from "./identity-command.ts";
 import { IdentityConfigComparer } from "./identity-config.ts";
-
-function run(command, args, input) {
-  const result = spawnSync(command, args, {
-    input,
-    encoding: "utf8",
-    maxBuffer: 64 * 1024 * 1024,
-  });
-  if (result.status !== 0) {
-    const detail =
-      result.error?.code ?? result.signal ?? `exit ${result.status}`;
-    throw new Error(`${command} ${args[0]} failed (${detail})`);
-  }
-  return result.stdout;
-}
 
 function main(args) {
   const {
@@ -30,8 +16,8 @@ function main(args) {
       "Usage: mise run identity-check -- [--json] <base> <head> [--] [<path>...]",
     );
   }
-  const report = new IdentityCheck(run, [
-    new IdentityConfigComparer(run),
+  const report = new IdentityCheck(runIdentityCommand, [
+    new IdentityConfigComparer(runIdentityCommand),
   ]).check(base, head, paths);
   console.log(JSON.stringify(report));
   return report.files.every(({ result }) => result === "identical") ? 0 : 1;
