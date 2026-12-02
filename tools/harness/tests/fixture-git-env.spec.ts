@@ -54,12 +54,13 @@ describe("fixture git commands", () => {
     .flatMap((dir) => sourceFiles(join(root, dir)))
     .map((path) => relative(root, path))
     .filter((path) => path !== THIS_FILE);
+  let scanned: string[] | undefined;
   const findings = () =>
-    files
+    (scanned ??= files
       .flatMap((path) =>
         unsafeSpawns(path, readFileSync(join(root, path), "utf8")),
       )
-      .map(withoutLine);
+      .map(withoutLine));
 
   it("finds the fixtures it guards", () => {
     expect(files).toContain("tools/harness/tests/writer-sandbox-support.ts");
