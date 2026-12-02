@@ -5,6 +5,7 @@ import { installDependencies, touchedPackages } from "./dependencies.js";
 
 const DIR = "/repo/.kore/evidence/pr-2201-0123456789ab";
 const HEAD = "0123456789abcdef0123456789abcdef01234567";
+const MERGE_BASE = "1111222233334444555566667777888899990000";
 
 describe("touchedPackages names the packages whose files a change touches", () => {
   it("names tools/kore when a changed path is under it", () => {
@@ -41,7 +42,13 @@ describe("installDependencies installs each package's dependencies from its lock
   it("runs npm ci for the package in the checkout, without lifecycle scripts, preferring the cache", async () => {
     const runner = new FakeRunner();
 
-    await installDependencies(runner, DIR, 2201, HEAD, ["tools/kore"]);
+    await installDependencies(
+      runner,
+      DIR,
+      2201,
+      { label: "head", commit: HEAD },
+      ["tools/kore"],
+    );
 
     expect(runner.calls).toEqual([
       {
@@ -61,9 +68,41 @@ describe("installDependencies installs each package's dependencies from its lock
   it("installs nothing when no package is given", async () => {
     const runner = new FakeRunner();
 
-    await installDependencies(runner, DIR, 2201, HEAD, []);
+    await installDependencies(
+      runner,
+      DIR,
+      2201,
+      { label: "head", commit: HEAD },
+      [],
+    );
 
     expect(runner.calls).toEqual([]);
+  });
+});
+
+describe("installDependencies names the checkout it installs in by its label and commit", () => {
+  it("names the merge base, not the head, when the checkout is the merge base's", async () => {
+    const runner = new FakeRunner([
+      {
+        match: (command) => command === "npm",
+        result: { code: 1, stderr: "npm ERR! ERESOLVE\n" },
+      },
+    ]);
+
+    const failure = await installDependencies(
+      runner,
+      DIR,
+      2201,
+      { label: "merge base", commit: MERGE_BASE },
+      ["tools/harness"],
+    )
+      .then(() => undefined)
+      .catch((error: unknown) => error);
+
+    expect(failure).toMatchObject({
+      message:
+        "Cannot install the tools/harness dependencies in the checkout of PR #2201's merge base 111122223333: npm ci exited 1: npm ERR! ERESOLVE. Commands in that package cannot run without them, so none ran; check that tools/harness/package-lock.json matches its package.json and the npm registry is reachable, then rerun harness pr evidence.",
+    });
   });
 });
 
@@ -77,7 +116,7 @@ describe("installDependencies stops at a failed install and names its cause", ()
     ]);
 
     await expect(
-      installDependencies(runner, DIR, 2201, HEAD, [
+      installDependencies(runner, DIR, 2201, { label: "head", commit: HEAD }, [
         "tools/kore",
         "tools/harness",
       ]),
@@ -94,9 +133,13 @@ describe("installDependencies stops at a failed install and names its cause", ()
       },
     ]);
 
-    const failure = await installDependencies(runner, DIR, 2201, HEAD, [
-      "tools/kore",
-    ])
+    const failure = await installDependencies(
+      runner,
+      DIR,
+      2201,
+      { label: "head", commit: HEAD },
+      ["tools/kore"],
+    )
       .then(() => undefined)
       .catch((error: unknown) => error);
 
@@ -114,9 +157,13 @@ describe("installDependencies stops at a failed install and names its cause", ()
       },
     ]);
 
-    const failure = await installDependencies(runner, DIR, 2201, HEAD, [
-      "tools/harness",
-    ])
+    const failure = await installDependencies(
+      runner,
+      DIR,
+      2201,
+      { label: "head", commit: HEAD },
+      ["tools/harness"],
+    )
       .then(() => undefined)
       .catch((error: unknown) => error);
 

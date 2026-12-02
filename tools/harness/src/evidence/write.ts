@@ -192,7 +192,7 @@ function proofPartOf(
 async function proofOf(
   runner: Runner,
   input: EvidenceInput,
-  head: string,
+  view: View,
   mergeBase: string | undefined,
 ): Promise<Proof | undefined> {
   const tests = input.tests ?? [];
@@ -202,9 +202,9 @@ async function proofOf(
   return runAtMergeBase(
     runner,
     { pr: input.pr, root: input.root },
-    head,
+    view.headRefOid,
     mergeBase,
-    { setup: input.commands, tests },
+    { paths: view.paths, setup: input.commands, tests },
   );
 }
 
@@ -263,7 +263,7 @@ export async function writeEvidence(
       ? { contract: { mergeBase } }
       : {}),
   });
-  const proof = await proofOf(runner, input, view.headRefOid, mergeBase);
+  const proof = await proofOf(runner, input, view, mergeBase);
   const section = renderSection({
     head: view.headRefOid,
     runs,

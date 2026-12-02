@@ -1,13 +1,30 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { maxOf, minOf } from "./fold.js";
 
-describe("minOf and maxOf over 600k numbers", () => {
-  it("folds 600k numbers to their least and greatest without spreading them into arguments", () => {
-    const values = Array<number>(600_000).fill(5);
+describe("minOf and maxOf over 130k numbers", () => {
+  it("folds 130k numbers, past the argument limit a spread would overflow, to their least and greatest", () => {
+    const values = Array<number>(130_000).fill(5);
     values[0] = 1;
-    values[599_999] = 9;
+    values[129_999] = 9;
     expect(minOf(values)).toBe(1);
     expect(maxOf(values)).toBe(9);
+  });
+
+  it("passes Math.min and Math.max two arguments per step, never the sequence spread into them", () => {
+    const min = vi.spyOn(Math, "min");
+    const max = vi.spyOn(Math, "max");
+    minOf([3, 1, 2]);
+    maxOf([3, 1, 2]);
+    expect(min.mock.calls).toEqual([
+      [Infinity, 3],
+      [3, 1],
+      [1, 2],
+    ]);
+    expect(max.mock.calls).toEqual([
+      [-Infinity, 3],
+      [3, 1],
+      [3, 2],
+    ]);
   });
 });
 
