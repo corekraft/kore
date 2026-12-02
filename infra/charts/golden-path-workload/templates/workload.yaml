@@ -37,6 +37,7 @@
 {{- end }}{{- end }}{{- end }}{{- end }}
 {{- /* The BFF keeps its sign-in session in memory, so a callback that lands on another pod loses it. While sign-in is on the BFF runs as one pod with no autoscaler, until a shared session store lands; the frontend keeps its autoscaling. */}}
 {{- $singleBff := and $signin.enabled (eq $name "bff") }}
+{{- $flagsMount := and (kindIs "map" $.Values.flags) (eq $name "bff") }}
 {{- /* While sign-in is on, the BFF Deployment carries the label platform.kore.dev/single-replica: sign-in-bff. The workload-defaults admission constraint (issue 1526, ADR 0154) reads it to exempt the BFF from its replica rule alone; with sign-in off no label renders. */}}
 {{- /* With safetyDefaults the BFF's probes read its own readiness and liveness health groups (ADR 0154); the frontend keeps its health path for both. */}}
 {{- $readinessPath := $path }}
@@ -135,6 +136,13 @@ spec:
               value: "-Djavax.net.ssl.trustStore=/truststore/cacerts -Djavax.net.ssl.trustStorePassword=changeit"
           volumeMounts:
             - {name: truststore, mountPath: /truststore, readOnly: true}
+          {{- if $flagsMount }}
+            - {name: flags, mountPath: /etc/kore/flags, readOnly: true}
+          {{- end }}
+          {{- end }}
+          {{- if and $flagsMount (not (and $signin.enabled (eq $name "bff"))) }}
+          volumeMounts:
+            - {name: flags, mountPath: /etc/kore/flags, readOnly: true}
           {{- end }}
           {{- if $autoscaling.enabled }}
           resources:
@@ -168,6 +176,17 @@ spec:
             secretName: {{ $.Values.service }}-bff-ca
             items:
               - {key: ca.crt, path: ca.crt}
+          {{- if $flagsMount }}
+        - name: flags
+          configMap:
+            name: {{ $.Values.service }}-flags
+          {{- end }}
+      {{- end }}
+      {{- if and $flagsMount (not (and $signin.enabled (eq $name "bff"))) }}
+      volumes:
+        - name: flags
+          configMap:
+            name: {{ $.Values.service }}-flags
       {{- end }}
 ---
 apiVersion: v1
@@ -287,4 +306,15 @@ spec:
       - {{ printf "https://%s/login/oauth2/code/golden-path" $.Values.ingress.host }}
   writeConnectionSecretToRef:
     name: {{ printf "%s-oidc" $.Values.service }}
+{{- end }}
+{{- if and (kindIs "map" .Values.flags) .Values.bff }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Values.service }}-flags
+  labels:
+    app.kubernetes.io/part-of: {{ .Values.service }}
+data:
+  flags.json: {{ toJson .Values.flags | quote }}
 {{- end }}
