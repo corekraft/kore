@@ -156,6 +156,31 @@ describe("assess: what the precheck cannot verify is listed", () => {
     });
   });
 
+  it("lifts the live run for a cluster-facing no-behaviour-change with a green identity check", () => {
+    const files = [file("apps/web/values.yaml")];
+    expect(
+      assess(
+        "no-behaviour-change",
+        { noBehaviouralDiff: true },
+        files,
+        false,
+        true,
+      ),
+    ).toEqual({
+      patternMatches: true,
+      clusterFacing: true,
+      unverified: ["behaviour equivalence not verified"],
+    });
+  });
+
+  it("keeps the live proof for another pattern even with a green identity check", () => {
+    const files = [file("infra/charts/x/values.yaml")];
+    expect(
+      assess("feature-flagged", { flagPresentAndOff: true }, files, false, true)
+        .unverified,
+    ).toContain("cluster-facing: live proof required before the flag turns on");
+  });
+
   it("requires live proof before activation for other cluster-facing patterns", () => {
     const files = [file("infra/charts/x/values.yaml")];
     expect(

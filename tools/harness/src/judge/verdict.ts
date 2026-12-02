@@ -60,10 +60,12 @@ export function assess(
   hints: Hints,
   files: readonly ChangedFile[],
   expandProven = false,
+  identityGreen = false,
 ): Assessment {
   const excused = expandProven && pattern === "expand-contract";
   const mismatch = excused ? undefined : MISMATCH[pattern](hints);
   const cluster = clusterFacing(files);
+  const identityLifts = identityGreen && pattern === "no-behaviour-change";
   const live =
     pattern === "no-behaviour-change"
       ? "cluster-facing: live run required before merge"
@@ -72,6 +74,9 @@ export function assess(
     patternMatches: mismatch === undefined,
     ...(mismatch === undefined ? {} : { patternMismatch: mismatch }),
     clusterFacing: cluster,
-    unverified: [...UNVERIFIED[pattern], ...(cluster ? [live] : [])],
+    unverified: [
+      ...UNVERIFIED[pattern],
+      ...(cluster && !identityLifts ? [live] : []),
+    ],
   };
 }
