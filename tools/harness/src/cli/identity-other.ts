@@ -117,8 +117,16 @@ export class IdentityOtherComparer implements IdentityComparer {
         if (path.startsWith("infra/charts/image-policy/policies/")) {
           args.push("--v0-compatible");
         }
-        args.push("/dev/stdin");
-        return this.run("opa", args, left) === this.run("opa", args, right)
+        const pipe = [
+          "-o",
+          "pipefail",
+          "-c",
+          'cat | opa "$@"',
+          "opa",
+          ...args,
+          "/dev/stdin",
+        ];
+        return this.run("bash", pipe, left) === this.run("bash", pipe, right)
           ? null
           : "parsed Rego differs";
       }

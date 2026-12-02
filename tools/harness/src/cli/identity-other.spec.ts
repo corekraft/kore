@@ -70,9 +70,10 @@ it("uses the image-policy chart's Rego v0 mode without dropping parsed metadata"
     "--v0-compatible",
     "/dev/stdin",
   ];
+  const pipe = ["-o", "pipefail", "-c", 'cat | opa "$@"', "opa", ...args];
   expect(run.mock.calls).toEqual([
-    ["opa", args, before],
-    ["opa", args, after],
+    ["bash", pipe, before],
+    ["bash", pipe, after],
   ]);
 });
 
