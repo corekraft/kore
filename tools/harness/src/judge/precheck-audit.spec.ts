@@ -14,13 +14,11 @@ import {
 import { parseDeclaration, type Declaration } from "./declaration.js";
 import { parseDiff, type ChangedFile } from "./diff.js";
 import { hintsFor, type Hints } from "./hints.js";
-import { withManifestSides } from "./manifest-source.js";
+import { flagSources, withManifestSides } from "./manifest-source.js";
 import { precheck } from "./precheck.js";
 import { fakeDeps, NO_CLAIMS } from "./precheck-support.js";
 import { assess } from "./verdict.js";
 
-// The audit items of the precheck: the collaborators are mocked, so each test states what the
-// diff and the lint's count are, and what the report must carry for them.
 vi.mock("./checks.js");
 vi.mock("./declaration.js");
 vi.mock("./diff.js");
@@ -82,13 +80,13 @@ const context = (): CommandContext => ({
 });
 const run = () => precheck(context(), ROOT, REPO, 42, ["reviewer-bot"]);
 
-/** A PR that passes every check and whose diff matches its declared pattern. */
 function ready(): void {
   runner.run.mockResolvedValue({ stdout: "", stderr: "", code: 0 });
   vi.mocked(parsePrView).mockReturnValue(PR_VIEW);
   vi.mocked(parseDeclaration).mockReturnValue(DECLARED);
   vi.mocked(parseDiff).mockReturnValue(FILES);
   vi.mocked(withManifestSides).mockResolvedValue(FILES);
+  vi.mocked(flagSources).mockResolvedValue({ overlays: [], constants: [] });
   vi.mocked(hintsFor).mockReturnValue(HINTS);
   vi.mocked(gatherChecks).mockResolvedValue(PASSING);
   vi.mocked(lengthAudit).mockResolvedValue([]);

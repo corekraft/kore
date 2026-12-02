@@ -81,7 +81,6 @@ const issueEvent = (id: number, login: string, at: string, number = 8) => ({
   actor: { login },
 });
 
-/** A full page of 100 issue events by another login, all at the given minute. */
 const full = (minute: string) =>
   Array.from({ length: 100 }, (_, i) =>
     issueEvent(i + 1, "claude[bot]", `2026-01-05T10:${minute}:00Z`),
@@ -140,7 +139,6 @@ describe("pollSignals owner actions", () => {
 
 describe("pollSignals owner actions past the page bound (#2481)", () => {
   it("records what it read, and warns naming the stretch it did not reach, when more events arrived since the last owner action than it can page through", async () => {
-    // Page 1 opens with the owner's event; every page is full, so the listing runs past the bound.
     const t = setup({
       "issues/events": (text: string) => ({
         stdout: JSON.stringify(

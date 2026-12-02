@@ -1,6 +1,3 @@
-// What the harness config parsers share: the failure shape, a plain-object check, and the one
-// message form that names the file, the key and the fix.
-
 export type Failure = { error: string };
 export type Raw = Record<string, unknown>;
 

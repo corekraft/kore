@@ -1,56 +1,20 @@
-/**
- * The reserved list of ADR 0120: decisions that belong to the owner. The list is closed and
- * kept here with the advisor's tool; a question that matches any entry is never recorded as a
- * decision. The patterns are a backstop, not the boundary: a reworded question can miss them,
- * and a match that does not belong is routed to the owner rather than decided (fail closed).
- * They are placeholders (ADR 0120), and a change to this list is itself reserved.
- */
-
 export interface ReservedCategory {
-  /** The category's name, quoted in the refusal. */
   readonly category: string;
-  /** What the category covers, in the words of ADR 0120. */
   readonly covers: string;
   readonly pattern: RegExp;
-  /**
-   * An exemption from `pattern` (ADR 0206): a question the pattern matches is released when
-   * `when` matches it and `unlessAlso` matches nowhere in it.
-   */
   readonly release?: {
     readonly when: RegExp;
     readonly unlessAlso: RegExp;
   };
 }
 
-/** An LLM-size context word, or a digit followed by K or "tokens" (a count). */
 const LLM_SIZE =
   /\b(haiku|sonnet|opus|llm|model|context|prompt|window|budget|input|output)\b|\b\d[\d,]*\s*(k|tokens)\b/i;
 
-/**
- * The credential words that keep a question reserved under the release (ADR 0206). Each group
- * names its source: the owner's list (brief #2756, option D, 2026-12-02), then the credential
- * vocabulary of the domains that hold credentials. Inflections count, so a longer form keeps the
- * question reserved (fail closed). The bare word "token" is not here: it is the credentials
- * entry's own match.
- *  - Owner's list: credential, secret, password, api, access, auth, bearer, oauth, gh, github,
- *    login, identity, rotate, revoke, leak, expire, key, "session token", "session cookie".
- *  - Secrets, docs/domains/secrets/GLOSSARY.md and CHARTER.md: OpenBao, vault, seal key, unseal,
- *    recovery shares and recipients, SOPS, token source, rotation marker, service path, suborg
- *    store, runtime, migration and dynamic credential.
- *  - Identity and access, docs/domains/identity/GLOSSARY.md and docs/domains/context-map.md:
- *    principal, SPIFFE, Keycloak, OIDC, certificate authority.
- *  - Policy, docs/domains/policy/GLOSSARY.md: signing key, and service account (the "Controller
- *    identity" entry, line 55).
- *  - Images, docs/domains/images/decisions/0028-image-trust-authority.md: cosign (keyless Cosign).
- *  - Named by the owner on 2026-12-02, no glossary writes them yet: root token, generate-root,
- *    KV, kubeconfig, app token.
- */
 const CREDENTIAL_WORD =
   /\b(?:credentials?|secrets?|passwords?|apis?|access\w*|auth(?:entic\w*|oriz\w*)?|bearer|oauth\w*|gh|github|login\w*|identit\w*|rotat\w*|revok\w*|leak\w*|expir\w*|keys?|session\s+(?:tokens?|cookies?)|openbao|vault|seal\s+keys?|unseal\w*|recovery\s+(?:shares?|recipients?)|sops|token\s+source|rotation\s+markers?|service\s+paths?|suborg\s+store|(?:runtime|migration|dynamic)\s+credentials?|principals?|spiffe|keycloak|oidc|certificate\s+authority|cosign|root\s+tokens?|generate-root|kv|kubeconfig|service\s+accounts?|app\s+tokens?)\b/i;
 
-/** The options a reserved check takes. Every option defaults to today's result. */
 export interface ReservedOptions {
-  /** Whether the ADR 0206 release applies (flag decision-llm-size-release); off by default. */
   readonly llmSizeRelease?: boolean;
 }
 
@@ -131,7 +95,6 @@ export const RESERVED_CATEGORIES: readonly ReservedCategory[] = [
   },
 ];
 
-/** The name of the first reserved category the text matches, or undefined when none does. */
 export function reservedCategory(
   text: string,
   options: ReservedOptions = {},

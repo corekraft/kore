@@ -28,8 +28,6 @@ test("unauthenticated requests are challenged and the read identity cannot write
   const conf = await chartFile("templates/proxy-config.yaml");
   assert.match(conf, /auth_basic\s+"/);
   assert.match(conf, /auth_basic_user_file \/etc\/nginx\/auth\/htpasswd/);
-  // Only a non-empty, non-push user is forbidden: an empty user must reach
-  // auth_basic so clients receive the 401 challenge they need to log in.
   assert.match(conf, /\(\?!kore-push\$\)/);
   assert.match(conf, /return 403/);
   assert.match(conf, /GET\s+0/);
@@ -68,9 +66,6 @@ test("the proxy image is a digest-pinned catalog image the chart deploys", async
 });
 
 test("the registry's listen and debug servers use distinct loopback ports the proxy targets", async () => {
-  // registry:3's stock config runs a debug server on :5001 on every interface;
-  // sharing that port crashes the registry, and an unbound debug server would
-  // serve /metrics around the proxy.
   const template = await chartFile("templates/all.yaml");
   const conf = await chartFile("templates/proxy-config.yaml");
   const env = (name: string) =>

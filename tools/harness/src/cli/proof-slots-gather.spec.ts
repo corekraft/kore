@@ -15,7 +15,6 @@ import { gh, repoName } from "./queue-gh.js";
 import { positionsOf } from "./proof-slots-lanes.js";
 import { gatherSlots } from "./proof-slots-gather.js";
 
-// Factory mocks: each read is a unit of its own, so this spec runs only the gather's own logic. The plan and proof classes stay real, since the gather tells them apart.
 vi.mock("../capability/index.js", () => ({ repositoryTree: vi.fn() }));
 vi.mock("../kb/index.js", () => ({ readDomainDocuments: vi.fn() }));
 vi.mock("../plan/index.js", async (importOriginal) => ({
@@ -36,7 +35,6 @@ vi.mock("./proof-slots-lanes.js", () => ({ positionsOf: vi.fn() }));
 const HEAD = "0123456789abcdef0123456789abcdef01234567";
 const ROOT = "/repo";
 
-/** A capability as readDomainDocuments returns it: every field present, the flag guarded by name or by none. */
 function capability(name: string | undefined, items: number[]): Capability {
   const flag: Capability["flag"] =
     name === undefined
@@ -72,7 +70,6 @@ function contextOf(json = false): CommandContext {
   );
 }
 
-/** The gh call the gather makes for open pull requests returns these rows. */
 function pullRows(rows: unknown): void {
   vi.mocked(gh).mockResolvedValue(JSON.stringify(rows));
 }

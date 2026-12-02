@@ -18,8 +18,6 @@ import {
 } from "./writer-cost-support.js";
 import { writerCost } from "./writer-cost.js";
 
-// Five merged changes: three link to a haiku writer and two to a sonnet writer, so each tier's
-// per-merged figure divides by its own count (three and two), not by all five.
 const TWO_TIER_EVENTS = [
   launch(100, "h-writer", "w1:p1", HAIKU),
   writerUsage(1100, "h-writer", "w1:p1", 300),
@@ -76,7 +74,6 @@ describe("writer cost: each tier's figure over its own merged changes", () => {
 
 describe("writer cost: a merged change with no tier", () => {
   it("counts a merged change with no link event as unjoinable, in no tier, and never as a zero", () => {
-    // Merged change 100 has no link; the other four link, so exactly one is unjoinable.
     const r = writerCost(
       [
         launch(100, "h-writer", "w1:p1", HAIKU),

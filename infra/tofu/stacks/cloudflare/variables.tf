@@ -1,6 +1,3 @@
-# Run-time values (ADR 0164). None has a default: a person supplies each one as
-# a TF_VAR_* from the owner-only run-time file on the machine that applies the
-# stack, so the repository never holds a real name, identifier or address.
 
 variable "platform_domain" {
   description = "The platform domain, the one Cloudflare zone this stack imports. Supplied at run time; the repository holds only example.com."

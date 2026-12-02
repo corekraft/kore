@@ -130,8 +130,6 @@ describe("signInProgram on a golden-path Service", () => {
   });
 });
 
-// The Backstage browser program as it stood before the golden-path inputs, line
-// by line. The check's Backstage program must stay byte for byte this text.
 const backstageProgramLines = [
   'const credentials = {"username":"kore-signin-check-a1","password":"Qx3-operator_pw-Rt8"};',
   'const backstageUrl = "https://backstage.kore.internal/";',

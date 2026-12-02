@@ -1,5 +1,9 @@
-import { spawnSync } from "node:child_process";
+import { spawnSync, type SpawnSyncReturns } from "node:child_process";
 import type { IdentityCommand } from "./identity-check.js";
+
+function processExitStatus(result: SpawnSyncReturns<string>): number | null {
+  return result.error ? null : result.status;
+}
 
 export const runIdentityCommand: IdentityCommand = (
   command,
@@ -33,8 +37,11 @@ export const runIdentityCommand: IdentityCommand = (
         : (result.signal ?? `exit ${result.status}`);
     const firstLine = result.stderr?.split(/\r?\n/, 1)[0]?.trim();
     const invocation = options ? command : [command, ...args].join(" ");
-    throw new Error(
-      `${invocation} failed (${detail})${firstLine ? `: ${firstLine}` : ""}`,
+    throw Object.assign(
+      new Error(
+        `${invocation} failed (${detail})${firstLine ? `: ${firstLine}` : ""}`,
+      ),
+      { exitStatus: processExitStatus(result) },
     );
   }
   return options ? result.stderr : result.stdout;

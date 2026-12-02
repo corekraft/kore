@@ -1,5 +1,3 @@
-// Declared rulesets: a weakened ruleset file warns, and a sync that changes the live ruleset warns. `weakenings` and `warn` are mocked.
-
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { weakenings } from "../ruleset/index.js";
 import {

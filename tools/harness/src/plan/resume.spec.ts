@@ -1,5 +1,3 @@
-// The Resume comment: one per issue, created or updated in place, carrying the sender line first, the main commit it was checked against and the state. Its reads report a stale check and refuse a comment that cannot be read. The sender domain is mocked, so this spec tests only the resume's own steps (ADR 0098), and nothing is posted or changed except through the fake ports.
-
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   APPROVAL_REFUSAL,
@@ -41,12 +39,10 @@ const SENDER: Sender = {
 const POSTED = "https://github.com/corekraft/kore/issues/2231#issuecomment-5";
 const UPDATED = "https://github.com/corekraft/kore/issues/2231#issuecomment-77";
 
-/** A stored Resume comment, sender line first, as write posts it. */
 function storedBody(main: string, state: string): string {
   return `sender: writer fix-x (plan resume write)\n${resumeBodyOf(main, state)}`;
 }
 
-/** Ports with no comments and a main that has moved on; every call is a fake the spec reads back. */
 function portsWith(overrides: Partial<ResumePorts> = {}): ResumePorts {
   return {
     env: ENV,
@@ -60,7 +56,6 @@ function portsWith(overrides: Partial<ResumePorts> = {}): ResumePorts {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  // The fake sender signs a body by putting its command on a first line, and reads a sender line back.
   vi.mocked(signedBody).mockImplementation((_env, command, body) => ({
     body: `signed ${command}\n${body}`,
   }));

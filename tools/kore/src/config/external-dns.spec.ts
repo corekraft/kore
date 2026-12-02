@@ -1,4 +1,3 @@
-// ADR: 0162
 import { beforeEach, expect, test, vi } from "vitest";
 import {
   externalDnsErrors,
@@ -29,7 +28,6 @@ vi.mock("./run-time.js", () => ({
   },
 }));
 
-// The domain, zone and address below are documentation values (the reserved .test domain, RFC 5737 address), never real ones.
 const exampleDomain = "kore.test";
 const exampleIPv4 = "203.0.113.10";
 const exampleZone = "example-zone-id";
@@ -71,7 +69,6 @@ beforeEach(() => {
   vi.mocked(isLocalProvider).mockImplementation(
     (environment) => environment.provider === "k3d",
   );
-  // The run-time domain is read only on a managed environment, as the real reader does.
   vi.mocked(runTimeDomain).mockImplementation((environment, env) =>
     environment.provider === "managed"
       ? env.KORE_PLATFORM_DOMAIN || undefined

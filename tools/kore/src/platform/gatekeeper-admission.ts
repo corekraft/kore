@@ -7,13 +7,6 @@ const GATEKEEPER = "gatekeeper";
 const VALIDATING_WEBHOOK =
   "validatingwebhookconfiguration/gatekeeper-validating-webhook-configuration";
 
-/**
- * Waits until Gatekeeper's admission webhook can answer. Its webhook fails
- * closed, so after a cluster restart every namespace or object the next
- * component creates is refused until the webhook Service has a ready endpoint.
- * The wait fails with that cause, not a bare timeout. An environment without
- * Gatekeeper waits for nothing.
- */
 export async function waitForGatekeeperAdmission(
   repository: Repository,
   runner: Runner,

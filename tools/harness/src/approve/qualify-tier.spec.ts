@@ -1,4 +1,3 @@
-// What makes a model-tier change reversible and measurable enough to approve (#218).
 import { describe, expect, it, vi } from "vitest";
 import type { CostMetric } from "../flow/index.js";
 import type { IdeaRecord } from "../idea/index.js";

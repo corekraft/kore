@@ -1,4 +1,3 @@
-// Runs the named commands at a pull request's head commit and writes the Run part of its Evidence section (ADR 0195).
 import { JudgeError } from "../judge/index.js";
 import type { Runner } from "../runtime/index.js";
 import { mergeBaseOf, runAtMergeBase } from "./merge-base.js";
@@ -30,50 +29,35 @@ import {
 } from "./scan.js";
 import { runsOf } from "./write-runs.js";
 
-/** GitHub's limit on a pull request body, in characters. */
 export const BODY_LIMIT = 65_536;
 
 export interface EvidenceInput {
   pr: number;
-  /** The `owner/name` every gh call names. */
   repo: string;
-  /** The repository root; the clean checkout is made under it. */
   root: string;
-  /** Each command, run in order in the clean checkout of the head. */
   commands: readonly string[];
-  /** Each named test, run in order at the merge base with only the test files applied. */
   tests?: readonly string[];
-  /** The Mermaid file the writer gave for the Diagram part, read as it is. */
   diagram?: { path: string; read: (path: string) => Promise<string> };
-  /** The environment a contract's renders run in; KORE_ROOT is set to each checkout in turn. */
   env: Readonly<Record<string, string | undefined>>;
-  /** Reads the outcome an idea records, by its number or slug, for a live proof's Proof part; absent where none is read. */
   recordedOutcome?: OutcomeReader;
-  /** Signs the body with its sender line, or refuses it. */
   sign(body: string): { body: string } | { error: string };
 }
 
 export interface EvidenceResult {
   head: string;
   runs: Run[];
-  /** The named tests at the merge base, when any were named. */
   proof?: Proof;
-  /** The profile the section was written under, and where it came from. */
   profile: Profile;
 }
 
 interface View {
   headRefOid: string;
   body: string;
-  /** The PR's base commit, read when a named test needs the merge base. */
   baseRefOid?: string;
-  /** The names of the PR's labels, which a shape label chooses the profile by. */
   labels: string[];
-  /** The PR's changed paths, which decide whether its change is docs-only (ADR 0195). */
   paths: string[];
 }
 
-/** The string under `key` of each entry of a gh JSON list; an entry with no such string is skipped. */
 function fieldsOf(value: unknown, key: string): string[] {
   if (!Array.isArray(value)) {
     return [];
@@ -143,7 +127,6 @@ async function readView(runner: Runner, input: EvidenceInput): Promise<View> {
   return view;
 }
 
-/** Scans the body the way `mise run scan-secrets` does; a hit, or a scanner that cannot run, is a refusal. */
 async function scanBody(
   runner: Runner,
   root: string,
@@ -168,14 +151,9 @@ async function scanBody(
   }
 }
 
-/** The stated Proof line for an activation: the live-proof outcome it is gated on is recorded on kore-vps, not in the section (ADR 0194). */
 const OUTCOME_SKIP =
   "Skipped: the live-proof outcome this change is gated on is recorded on kore-vps, not in this section (ADR 0194).";
 
-/**
- * The Mermaid text the writer gave for the Diagram part, or undefined when no --diagram was given.
- * Refuses a file that cannot be read, or that holds nothing, since neither can show a diagram.
- */
 async function diagramOf(input: EvidenceInput): Promise<string | undefined> {
   if (input.diagram === undefined) {
     return undefined;
@@ -197,7 +175,6 @@ async function diagramOf(input: EvidenceInput): Promise<string | undefined> {
   return text;
 }
 
-/** The brief or the stated Proof line the profile gives the section, when its Proof part is not tests. */
 function proofPartOf(
   profile: Profile,
   body: string,
@@ -212,11 +189,10 @@ function proofPartOf(
   return profile.proof === "outcome" ? { proofSkip: OUTCOME_SKIP } : {};
 }
 
-/** The named tests run at the merge base, when a merge base was read and a test was named. */
 async function proofOf(
   runner: Runner,
   input: EvidenceInput,
-  head: string,
+  view: View,
   mergeBase: string | undefined,
 ): Promise<Proof | undefined> {
   const tests = input.tests ?? [];
@@ -226,17 +202,12 @@ async function proofOf(
   return runAtMergeBase(
     runner,
     { pr: input.pr, root: input.root },
-    head,
+    view.headRefOid,
     mergeBase,
-    { setup: input.commands, tests },
+    { paths: view.paths, setup: input.commands, tests },
   );
 }
 
-/**
- * The profile the PR is written under, the Diagram the writer gave it, and a live proof's counted
- * outcome. Refuses, before anything runs, a part the profile requires that the writer did not supply,
- * naming the flag that supplies it, and a live proof whose idea records no counted kore-vps outcome.
- */
 async function partsFor(
   runner: Runner,
   input: EvidenceInput,
@@ -270,44 +241,35 @@ async function partsFor(
   };
 }
 
-/**
- * Runs the commands at the head and the named tests at the merge base, then writes one Evidence
- * section into the body: the Run part with each command's exit code and output, the Diagram part
- * the writer gave or its stated skip, and the Proof part with each named test's verdict and output,
- * or the brief or stated skip its profile gives. Refuses, before anything runs, a part the profile
- * requires that the writer did not supply, and, before posting, a body with no declaration, a head
- * that cannot be checked out, a merge base this checkout cannot name, a body over GitHub's limit,
- * and any secret the scan finds.
- */
 export async function writeEvidence(
   runner: Runner,
   input: EvidenceInput,
 ): Promise<EvidenceResult> {
   const view = await readView(runner, input);
   const { profile, diagram, live } = await partsFor(runner, input, view);
-  const outcome = live?.ok === true ? live.outcome : undefined;
-  const tests = input.tests ?? [];
   const site = { pr: input.pr, root: input.root };
-  const contract = profile.name === "contract";
   const mergeBase =
-    tests.length > 0 || contract
+    (input.tests ?? []).length > 0 || profile.name === "contract"
       ? await mergeBaseOf(runner, site, view.headRefOid, view.baseRefOid)
       : undefined;
   const runs = await runsOf(runner, {
     pr: input.pr,
     root: input.root,
     head: view.headRefOid,
+    paths: view.paths,
     commands: input.commands,
     env: input.env,
-    ...(contract && mergeBase !== undefined ? { contract: { mergeBase } } : {}),
+    ...(profile.name === "contract" && mergeBase !== undefined
+      ? { contract: { mergeBase } }
+      : {}),
   });
-  const proof = await proofOf(runner, input, view.headRefOid, mergeBase);
+  const proof = await proofOf(runner, input, view, mergeBase);
   const section = renderSection({
     head: view.headRefOid,
     runs,
     ...(diagram === undefined ? {} : { diagram }),
     ...(proof === undefined ? {} : { proof }),
-    ...(outcome === undefined ? {} : { outcome }),
+    ...(live?.ok === true ? { outcome: live.outcome } : {}),
     ...proofPartOf(profile, view.body),
   });
   const spliced = spliceSection(view.body, section);

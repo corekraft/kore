@@ -1,4 +1,3 @@
-// Fixtures shared by the status run's specs: capabilities, findings, a recording file system, the documents the kb reader returns, and the decided-by ADR statuses. A support file is not a unit, so it needs no spec of its own (ADR 0098). The specs that import it mock the reader, the ADR resolver and the planner themselves.
 import { vi } from "vitest";
 import {
   readDomainDocuments,
@@ -43,7 +42,6 @@ export const finding = (file: string, message: string): Finding => ({
   fix: "fix it",
 });
 
-/** The file system: each file's text by path; writes are recorded. The folder reads are the ADR lookup's, which the specs mock, so they answer nothing. */
 export function filesystem(files: Record<string, string>) {
   return {
     readFile: vi.fn((path: string) => Promise.resolve(files[path] ?? "")),
@@ -55,7 +53,6 @@ export function filesystem(files: Record<string, string>) {
 
 const METHODS = ["readFile", "writeFile", "isDirectory", "readdir"] as const;
 
-/** Whether a value has the four file-system methods the status run calls, each a function. */
 export function isStatusFileSystem(value: unknown): value is StatusFileSystem {
   return (
     typeof value === "object" &&
@@ -64,7 +61,6 @@ export function isStatusFileSystem(value: unknown): value is StatusFileSystem {
   );
 }
 
-/** The deps a run reads, with the tree and source faked and the file system given; a fake that lacks a method is refused, not cast. */
 export function depsWith(fs: unknown): StatusDeps {
   if (!isStatusFileSystem(fs)) {
     throw new Error(
@@ -80,14 +76,12 @@ export function depsWith(fs: unknown): StatusDeps {
   };
 }
 
-/** The decided-by ADR statuses the run resolves when a spec gives none: no ADR and no problem. */
 export const NO_ADRS: AdrStatuses = {
   statuses: new Map(),
   dates: new Map(),
   problems: [],
 };
 
-/** Sets the documents the kb reader returns, the decided-by ADR statuses the run resolves, and the plan the planner returns for the capabilities. */
 export function documents(
   capabilities: Capability[],
   options: {

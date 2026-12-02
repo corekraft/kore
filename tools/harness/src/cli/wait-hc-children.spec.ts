@@ -19,7 +19,6 @@ vi.mock("../session/index.js", () => ({
 const T0 = Date.parse("2026-01-02T03:04:05.000Z");
 const PLACE = { root: "/repo", repo: "corekraft/kore" };
 
-/** A clock that moves only when the sleep moves it, so a wait is measured without a timer. */
 function clockAt() {
   let elapsed = 0;
   const sleep = vi.fn((ms: number) => {
@@ -43,12 +42,10 @@ type TerminalsMock = ReturnType<typeof terminalsMock>;
 const asTerminals = (terminals: TerminalsMock) =>
   terminals as unknown as Terminals;
 
-/** A listed child of the caller, by its id, name and state. */
 function child(id: string, name: string, state: "live" | "finished"): Terminal {
   return { id, name, state, labels: {}, cwd: "/repo" };
 }
 
-/** The caller as its terminal sees it: its own terminal, listed by hc. */
 function hcCaller(): TerminalsMock {
   const terminals = terminalsMock();
   vi.mocked(terminalsFor).mockReturnValue(asTerminals(terminals));

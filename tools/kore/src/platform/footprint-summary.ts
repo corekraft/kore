@@ -1,16 +1,7 @@
-// Docs: infra/plans/2-implementation.md#step-7-bootstrap-registry-image-trust-controllers-and-crd-ownership
-//
-// The arithmetic of the footprint measurement: a run's median and peak per
-// metric, the VM headroom they leave, and the baseline across runs. The spread
-// has plan 13's definition: the gap between run medians as a percentage of the
-// baseline.
-
 export interface FootprintSample {
   cpuMillicores: number;
   memoryMiB: number;
-  /** macOS swap in use on the host. */
   swapMiB: number;
-  /** The host 1-minute load average. */
   loadAverage: number;
 }
 
@@ -28,7 +19,6 @@ export interface MedianAndPeak {
   max: number;
 }
 
-/** The share of the Docker VM's memory left free, in percent. */
 export interface Headroom {
   atMedian: number;
   atPeak: number;
@@ -68,7 +58,6 @@ const perMetric = <T>(
     footprintMetrics.map((metric) => [metric, make(metric)]),
   ) as Record<FootprintMetric, T>;
 
-/** Median and peak per metric, and the VM headroom at the median and peak memory. */
 export function summarizeFootprint(
   samples: FootprintSample[],
   vmMemoryMiB: number,
@@ -91,7 +80,6 @@ export function summarizeFootprint(
   };
 }
 
-/** The mean of the run medians per metric, and how far the runs disagree. */
 export function footprintBaseline(runs: FootprintSummary[]): FootprintBaseline {
   if (runs.length === 0) {
     throw new Error("a footprint baseline needs at least one run");

@@ -1,6 +1,3 @@
-// The bundle's help request as the guard reads a command line (#973): the shell parse is mocked,
-// with the plain-line meaning of commandOf; the bundle path is a constant, so it is real.
-
 import { basename } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { bundleHelpRequest } from "./guard-role-writes.js";
@@ -11,7 +8,6 @@ vi.mock("./guard-shell.js");
 vi.mock("./guard-verdict.js");
 
 beforeEach(() => {
-  // The shell parse of a plain line: the name is the first word's basename, the arguments the rest.
   vi.mocked(commandOf).mockImplementation((tokens) => ({
     name: basename(tokens[0] ?? ""),
     args: tokens.slice(1),

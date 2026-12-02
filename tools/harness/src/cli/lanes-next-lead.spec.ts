@@ -5,8 +5,6 @@ import type { OpenGraph } from "./lanes-graph.js";
 import { contextWith } from "./command-support.js";
 import { leadReportOf } from "./lanes-next-lead.js";
 
-// The ready lanes, hc and the planner are mocked (ADR 0098): this spec checks what the reader hands each unit and
-// how it reports, not what those units answer. The error classes stay real so `instanceof` holds.
 const mocks = vi.hoisted(() => ({
   readyLanesOf: vi.fn(),
   terminalsFor: vi.fn(),
@@ -33,12 +31,9 @@ const PROPOSAL = {
   stopLeads: [],
 } as const;
 
-/** The open graph a pass reads once: an empty one here, since the reader's own tests use the ready lanes it is given. */
 const OPEN: OpenGraph = { issues: [] };
-/** The next-lead report for a pass whose open graph read is the empty one. */
 const leadNow = (context: CommandContext) => leadReportOf(context, OPEN);
 
-/** The input the planner was given on its nth call; a call that never happened fails the test. */
 function proposedAt(call: number): LeadInput {
   const input = mocks.proposeLead.mock.calls[call]?.[0];
   if (input === undefined) {
@@ -47,7 +42,6 @@ function proposedAt(call: number): LeadInput {
   return input;
 }
 
-/** Live hc terminals by name, as hc's listing reports them. */
 function liveTerminals(...names: string[]) {
   const list = names.map((name) => ({
     id: name,
@@ -61,7 +55,6 @@ function liveTerminals(...names: string[]) {
   });
 }
 
-/** The ready lanes lanes sync's reader returns, with the open issues the topic lanes are counted from. */
 function readyLanes(
   lanes: string[],
   issues: { number: number }[] = [],

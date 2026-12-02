@@ -4,7 +4,6 @@ import type { Proposal } from "./retro-proposals.js";
 
 const HARNESS = "skills/bin/harness.mjs";
 
-/** The filing ports over the real tools: every call is one `harness` command through the runner. */
 export class RetroFilingCli {
   constructor(
     private readonly runner: Runner,
@@ -12,7 +11,6 @@ export class RetroFilingCli {
     private readonly now: () => string,
   ) {}
 
-  /** `idea new --slug <key>`: an existing slug is returned untouched, so a rerun creates nothing. */
   async file(
     slug: string,
     p: Proposal,
@@ -63,7 +61,6 @@ export class RetroFilingCli {
     );
   }
 
-  /** Records the cap's drops once per trigger, so a rerun never counts them twice. */
   async recordDropped(trigger: string, count: number): Promise<void> {
     const listed = JSON.parse(
       await this.harness("ledger", "list", "--kind", "retro.dropped", "--json"),

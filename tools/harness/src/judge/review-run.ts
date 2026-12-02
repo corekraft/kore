@@ -6,49 +6,30 @@ import { postReview } from "./review-post.js";
 import { VERDICT_HEAD_LENGTH } from "./review-verdict.js";
 import { readVerdict } from "./review-verdict-read.js";
 
-/** Reviews one head may take before the run gives up: the head moving on every one is a writer still pushing. */
 export const MAX_REVIEW_RUNS = 3;
 
-/** Every side effect `review run` has: GitHub through `review post`'s own calls, the pane through `session` tools, the ledger. */
 export interface ReviewPorts {
-  /** The PR as GitHub has it now. */
   view(pr: number): Promise<PrView>;
-  /** Whether the `review-delta` flag is on: a re-review is then briefed with the last verdict and only the change since it. */
   deltaOn(): Promise<boolean>;
-  /** `gh pr comment`: the URL of the comment written. */
   comment(pr: number, body: string): Promise<string>;
-  /** `session spawn --role principles-review --no-wait`. */
   spawn(name: string, brief: string): Promise<void>;
-  /** `session wait`: the Reviewer's outcome. */
   wait(name: string): Promise<{ outcome: "done" | "blocked" }>;
-  /** The text the Reviewer answered with, read by its session name. */
   read(name: string): Promise<string>;
-  /** Ends the Reviewer's hc terminal: kill, then remove. Called only once wait has returned, done or blocked. */
   close(name: string): Promise<void>;
-  /** Appends a review.run event for the PR, with the findings a verdict gave; a failed event is an error. */
   record(pr: number, label: string, findings?: number): Promise<void>;
 }
 
 export interface ReviewRunResult {
   pr: number;
-  /** The head the verdict names, at the verdict's length. */
   head: string;
-  /** Whether this run wrote a comment; false when the identical verdict was already on the head. */
   posted: boolean;
-  /** Reviews it took, more than one when the head moved. */
   runs: number;
 }
 
 const short = (head: string): string => head.slice(0, VERDICT_HEAD_LENGTH);
 
-/** One line of text: a finding or a reason with its line breaks folded into spaces. */
 const oneLine = (text: string): string => text.replace(/\s+/g, " ").trim();
 
-/**
- * The part of a re-review's brief that names what the last review left and limits the new review to
- * the change since it. The change is read as `git diff` of the earlier head to this head restricted to
- * the files of the PR's own diff, so commits merged in from main never enter it.
- */
 function deltaBrief(pr: number, head: string, earlier: EarlierReview): string {
   const found =
     earlier.findings.length === 0
@@ -67,10 +48,6 @@ function deltaBrief(pr: number, head: string, earlier: EarlierReview): string {
   );
 }
 
-/**
- * The Reviewer's brief. One line, so no line of it is only a verdict marker, which the
- * reader would take for the Reviewer's own answer. With an earlier review it is a delta brief.
- */
 export function reviewerBrief(
   pr: number,
   head: string,
@@ -91,12 +68,6 @@ export function reviewerBrief(
   );
 }
 
-/**
- * Reviews a pull request's head and posts the verdict itself. The head is read once before the
- * Reviewer starts; the verdict is posted only if the head is still that one, and a moved head
- * discards the verdict and reviews again. A pane that ends blocked or with no parsable verdict
- * records a failure and posts nothing.
- */
 export class ReviewRun {
   constructor(
     private readonly ports: ReviewPorts,
@@ -136,10 +107,6 @@ export class ReviewRun {
     );
   }
 
-  /**
-   * One Reviewer pane on one head; its findings, or a recorded failure. The pane is ended once its wait has
-   * returned (done or blocked). A wait that throws never settled, so it leaves the pane alone.
-   */
   private async review(
     pr: number,
     head: string,

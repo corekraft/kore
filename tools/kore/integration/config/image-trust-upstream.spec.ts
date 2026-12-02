@@ -26,15 +26,9 @@ async function renderUpstream(): Promise<string> {
   );
 }
 
-// Opt-in: it pulls the pinned chart from its repository, and fast tests run
-// offline (AGENTS.md). Run with `npm run test:upstream-charts` when bumping a
-// controller chart.
 test.runIf(process.env["KORE_CHECK_UPSTREAM_CHARTS"] === "1")(
   "the upstream static pass names the repository of the pinned CloudNativePG operator image",
   async () => {
-    // Every instance and initdb pod runs the operator image as its
-    // bootstrap-controller init container, so a chart bump that moves the
-    // repository would deny the database under enforce (ADR 0032).
     const repository = await loadRepository("local");
     const component = repository.catalog.components!.find(
       (c) => c.name === "cloudnative-pg",

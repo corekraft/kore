@@ -7,7 +7,6 @@ const as = (agent_type: string, command: string) =>
 const bare = (command: string) =>
   decide({ tool_name: "Bash", tool_input: { command } });
 
-/** Routes to main or past the main ruleset that no role-bound pane may take. */
 const EVERY_ROLE = [
   "gh api repos/corekraft/kore/merges -f base=main -f head=x",
   "gh api -X POST repos/corekraft/kore/merges",
@@ -32,7 +31,6 @@ const EVERY_ROLE = [
   "ls $(echo $(git push origin main))",
 ];
 
-/** More only the writer can reach: it has the full shell, the read-only roles do not. */
 const WRITER_ONLY = [
   "git config remote.origin.push HEAD:main",
   "git config --local branch.feat.merge refs/heads/main",

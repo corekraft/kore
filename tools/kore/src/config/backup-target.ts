@@ -1,15 +1,9 @@
-// ADR: 0155
-// The overlay's backup declaration: its typed target, retention and daily schedule,
-// and the refusals kore validate makes before any cluster is touched. Reads files
-// only; the recipients come from .sops.yaml, read once by loadRepository.
 import { schemaErrors, type SchemaNode } from "./schema-subset.js";
 import { isAgeRecipient, PLACEHOLDER_RECIPIENT } from "./sops-recipients.js";
 import type { BackupDeclaration, Environment, Repository } from "./types.js";
 
-/** The flags that run a backup job; each is on only where a backup target is declared (ADR 0155). */
 export const backupFlags = ["database-backups", "openbao-snapshots"];
 
-/** The backup declaration against its schema: a closed object, a closed kind, the newest 14 daily kept. */
 export const backupSchema: SchemaNode = {
   type: "object",
   required: ["target", "retention", "schedule"],
@@ -60,7 +54,6 @@ export const backupSchema: SchemaNode = {
 
 const ipv4 = /^\d{1,3}(\.\d{1,3}){3}$/;
 
-/** The host an endpoint names, or undefined when it does not parse (the schema reports that). */
 function hostOf(endpoint: string): string | undefined {
   try {
     return new URL(endpoint).hostname;
@@ -69,11 +62,6 @@ function hostOf(endpoint: string): string | undefined {
   }
 }
 
-/**
- * An off-host target lies outside the box and its cluster. The repository never
- * holds the box's public address, so every IP address is refused; a name inside
- * the cluster, or under the platform domain the box serves, is refused too.
- */
 function offHostErrors(
   declared: BackupDeclaration,
   platformDomain: string | undefined,
@@ -109,7 +97,6 @@ function offHostErrors(
   return [];
 }
 
-/** A backup flag turned on where no backup target is declared (ADR 0155). */
 function flagWithoutTargetErrors(environment: Environment): string[] {
   if (environment.backup !== undefined) {
     return [];
@@ -122,10 +109,6 @@ function flagWithoutTargetErrors(environment: Environment): string[] {
     );
 }
 
-/**
- * The age recipients the declared target encrypts to: at least one, each a
- * public key and none still the placeholder (ADR 0155).
- */
 function recipientErrors(
   environment: Environment,
   recipients: string[] | undefined,
@@ -151,11 +134,6 @@ function recipientErrors(
   });
 }
 
-/**
- * Errors of the overlay's backup declaration and of the backup flags against it:
- * the declaration's shape, an off-host target that lies on the box, a backup flag
- * on with no target, and a declared target with no usable age recipient.
- */
 export function backupTargetErrors(repository: Repository): string[] {
   const { environment } = repository;
   const declared = environment.backup;

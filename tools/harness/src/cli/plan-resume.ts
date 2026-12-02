@@ -1,8 +1,3 @@
-// `plan resume write|read --issue <n>`: writes the one Resume comment of an issue from the state on stdin, or reads it back and
-// reports whether main has moved on from the commit it was checked against (plan 18, #2231). The plan's resume functions do the
-// work through the gh ports; this command checks the operand and the issue, maps each refusal to a command error, and prints.
-// Work prepared ahead opens no pull request and records no ledger event.
-
 import { IdeaError, numberedIssue } from "../idea/index.js";
 import {
   ResumeError,
@@ -23,7 +18,6 @@ import { resumeHelp } from "./plan-resume-help.js";
 
 const USAGE = "`harness plan resume write --issue <n>`";
 
-/** Runs one plan step and turns its refusal into a command error, so the message reaches the user as it is. */
 async function refused<T>(work: () => Promise<T>): Promise<T> {
   try {
     return await work();
@@ -35,7 +29,6 @@ async function refused<T>(work: () => Promise<T>): Promise<T> {
   }
 }
 
-/** The issue's number and repository from its number or link, or the resolver's refusal as a command error. */
 async function issueOf(context: CommandContext, text: string) {
   const { deps } = context;
   try {
@@ -48,7 +41,6 @@ async function issueOf(context: CommandContext, text: string) {
   }
 }
 
-/** Who wrote a Resume comment, as a short phrase; the main session when its sender line names no session. */
 function writtenBy(sender: Sender): string {
   const who =
     sender.session === undefined
@@ -57,7 +49,6 @@ function writtenBy(sender: Sender): string {
   return `${who} (${sender.command})`;
 }
 
-/** The read's text: the check's verdict, who wrote the state, and the state itself. */
 function readText(issue: string, found: ReadResume | undefined): string {
   if (found === undefined) {
     return `No Resume comment on #${issue}, so there is no resume state to read.\n`;
@@ -73,12 +64,10 @@ function readText(issue: string, found: ReadResume | undefined): string {
   return `${verdict}${author}\n${resume.state}\n`;
 }
 
-/** The write's text: where the comment went, and the main commit the state was checked against. */
 function writeText(issue: string, written: ResumeWritten): string {
   return `Wrote the Resume comment on #${issue} (${written.action}): ${written.url}. It is checked against main ${written.main}.\n`;
 }
 
-/** The read as one JSON object: the found flag, the check and the state, with the sender when the comment names one. */
 function readJson(issue: number, found: ReadResume | undefined): string {
   if (found === undefined) {
     return `${JSON.stringify({ issue, found: false })}\n`;
@@ -95,7 +84,6 @@ function readJson(issue: number, found: ReadResume | undefined): string {
   })}\n`;
 }
 
-/** The operand's refusal, naming both actions and the usage; undefined when the operand is write or read. */
 function operandError(operand: string | undefined): CommandError | undefined {
   if (operand === "write" || operand === "read") {
     return undefined;
@@ -108,7 +96,6 @@ function operandError(operand: string | undefined): CommandError | undefined {
 
 async function writeCommand(context: CommandContext, issue: string) {
   const { deps, json } = context;
-  // Refused before the state is read from stdin, so a session with no spawn environment never waits on a terminal.
   const missing = spawnEnvError(deps.env);
   if (missing !== undefined) {
     throw new CommandError(missing);

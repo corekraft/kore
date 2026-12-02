@@ -1,4 +1,3 @@
-// ADR: 0152
 import { expect, test, vi } from "vitest";
 import { fakeEnvironment, malformed } from "./config-support.js";
 import {
@@ -11,8 +10,6 @@ import {
 } from "./node-capacity.js";
 import type { Environment } from "./types.js";
 
-// The kubelet's own setting checks are another unit with its own spec; here they
-// read as clean, so only the floor and the capacity rules this unit owns are judged.
 vi.mock("./kubelet-settings.js", () => ({
   kubeletSettingErrors: vi.fn(() => []),
 }));

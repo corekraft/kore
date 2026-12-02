@@ -69,7 +69,6 @@ const environmentRules: Rule<Environment>[] = [
   rule("environment.name is invalid", (e) => !name.test(e.name)),
   rule(
     (e) =>
-      // The type no longer allows minikube; an old overlay can still carry it.
       (e.provider as string) === "minikube"
         ? "environment.provider minikube is no longer supported; set environment.provider to k3d, add environment.k3d and remove environment.cluster (ADR 0076)"
         : "environment.provider must be k3d or managed",
@@ -251,24 +250,16 @@ function cycleErrors(catalog: Catalog): string[] {
   }
 }
 
-/** A check that reports findings which warn without failing validation. */
 export type WarningSource = (
   repository: Repository,
 ) => string[] | Promise<string[]>;
 
-/** How exemption findings are treated: unset reads as audit (ADR 0056). */
 export function exemptionCheckMode(
   environment: Environment,
 ): "audit" | "enforce" {
   return environment.exemptionCheck ?? "audit";
 }
 
-/**
- * Throws when any error rule fails; otherwise returns the sorted, de-duplicated
- * warnings of the given sources. Warnings never fail validation. The exemption
- * source's findings are warnings under `exemptionCheck: audit` and errors
- * under `enforce`.
- */
 export async function validateRepository(
   repository: Repository,
   warningSources: WarningSource[] = [],
@@ -298,7 +289,6 @@ export async function validateRepository(
   if (errors.length) {
     throw new Error([...new Set(errors)].sort().join("\n"));
   }
-  // Read last: a missing exemption input must never mask the errors above.
   const exemptions = (await exemptionSource?.(repository)) ?? [];
   if (exemptionCheckMode(environment) === "enforce" && exemptions.length) {
     throw new Error([...new Set(exemptions)].sort().join("\n"));

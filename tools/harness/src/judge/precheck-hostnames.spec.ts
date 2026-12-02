@@ -13,13 +13,11 @@ import {
 import { parseDeclaration, type Declaration } from "./declaration.js";
 import { parseDiff } from "./diff.js";
 import { hintsFor, type Hints } from "./hints.js";
-import { withManifestSides } from "./manifest-source.js";
+import { flagSources, withManifestSides } from "./manifest-source.js";
 import { precheck, summary } from "./precheck.js";
 import { fakeDeps } from "./precheck-support.js";
 import { assess } from "./verdict.js";
 
-// The precheck's own wiring, with its collaborators mocked as precheck.spec.ts does: what
-// this file checks is how the hostname claims enter the report and the readiness.
 vi.mock("./checks.js");
 vi.mock("./declaration.js");
 vi.mock("./diff.js");
@@ -47,7 +45,6 @@ const context = (): CommandContext => ({
 });
 const run = () => precheck(context(), "/repo", REPO, 42, ["reviewer-bot"]);
 
-/** A PR that passes every check and matches its declared pattern, so only the hostname claims can refuse it. */
 function ready(): void {
   runner.run.mockResolvedValue({ stdout: "", stderr: "", code: 0 });
   vi.mocked(parsePrView).mockReturnValue({
@@ -66,6 +63,7 @@ function ready(): void {
   } as Declaration);
   vi.mocked(parseDiff).mockReturnValue([]);
   vi.mocked(withManifestSides).mockResolvedValue([]);
+  vi.mocked(flagSources).mockResolvedValue({ overlays: [], constants: [] });
   vi.mocked(hintsFor).mockReturnValue({} as Hints);
   vi.mocked(gatherChecks).mockResolvedValue(PASSING);
   vi.mocked(lengthAudit).mockResolvedValue([]);

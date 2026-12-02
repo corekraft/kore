@@ -209,11 +209,12 @@ uninstalls the CRDs itself.
 A delivered service gets the host `<service>.<organization>.<platform domain>`.
 The delivery ApplicationSet hands the golden-path workload chart its
 `ingress.host`, and the chart's `templates/ingress.yaml` renders a Gateway with
-one listener for that host, a certificate request and a route, all in the
-service namespace. With `platform-shared-gateway` on and the host inside the
-platform domain, the chart renders only a route on the shared Gateway. This
-capability is the Gateway and the route. The certificate request is Names and
-certificates', and #2553 moves it into a template that domain owns.
+one listener for that host and a route, all in the service namespace; its
+certificate request is `templates/certificate.yaml`. With
+`platform-shared-gateway` on and the host inside the platform domain, the chart
+renders only a route on the shared Gateway. This capability is the Gateway and
+the route. The certificate request is Names and certificates', and #2553 moved
+it into a template that domain owns.
 
 - **Decided by**
   [ADR 0042](../names-certificates/decisions/0042-organization-domains-by-delegation.md#decision)

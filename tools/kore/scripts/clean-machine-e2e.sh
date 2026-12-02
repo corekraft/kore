@@ -1,15 +1,4 @@
 #!/usr/bin/env bash
-# Clean-machine end-to-end test: tool installation through reference
-# application verification (plan Step 13). Opt-in: it creates and destroys a
-# local cluster, so it never runs unless KORE_RUN_CLEAN_MACHINE=1 is set.
-#
-# Run it on a host (or CI runner) with Docker and a checkout of this
-# repository and nothing else installed:
-#
-#   KORE_RUN_CLEAN_MACHINE=1 tools/kore/scripts/clean-machine-e2e.sh
-#
-# It uses only the documented commands, each with an explicit --environment,
-# reads no Secret value, and always destroys the profile it created.
 set -euo pipefail
 
 if [ "${KORE_RUN_CLEAN_MACHINE:-}" != "1" ]; then
@@ -41,7 +30,6 @@ if ! command -v mise >/dev/null 2>&1; then
 fi
 mise install
 mise exec -- npm --prefix tools/kore ci
-# `npm test` ends with the test-budget hook, which runs from the built harness bundle.
 mise exec -- npm --prefix tools/harness ci
 mise exec -- npm --prefix tools/harness run build
 
@@ -60,9 +48,6 @@ kore local up --environment "$environment"
 
 step "platform status: every component ready, admission gate open"
 platform_json="$(kore platform status --environment "$environment" --json)"
-# Only platform components count: the trailing rows for the cluster as a whole
-# (namespace "cluster": capacity and backups) have their own commands, and a
-# fresh install with retained data has no export yet.
 unready="$(mise exec -- node -e '
   let json = "";
   process.stdin.on("data", (chunk) => { json += chunk; });

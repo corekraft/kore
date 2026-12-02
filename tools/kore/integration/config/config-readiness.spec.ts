@@ -4,8 +4,6 @@ import { loadRepository, validateRepository } from "../../src/config/index.js";
 import type { Repository } from "../../src/config/index.js";
 import type { ReadinessManifest } from "../../src/testing/index.js";
 
-// ADR: 0067
-
 async function withReadiness(
   change: (manifest: ReadinessManifest) => ReadinessManifest,
 ): Promise<Repository> {

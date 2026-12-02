@@ -1,7 +1,6 @@
 import type { WorkGraph } from "../graph.js";
 import type { Finding } from "./finding.js";
 
-/** Every open activation is blocked directly by a live proof: the proof gates the flag (ADR 0192). */
 export function activationFindings(graph: WorkGraph): Finding[] {
   const found: Finding[] = [];
   for (const node of graph.nodes.values()) {

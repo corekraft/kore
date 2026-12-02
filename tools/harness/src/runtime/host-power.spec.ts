@@ -59,7 +59,6 @@ it("never runs pmset off macOS", async () => {
   expect(run).not.toHaveBeenCalled();
 });
 
-/** Answers each supply file from a map keyed `<supply>/<file>`; any other file is unreadable. */
 function supplies(files: Record<string, string>) {
   const names = [...new Set(Object.keys(files).map((k) => k.split("/")[0]!))];
   readdir.mockResolvedValue(names);

@@ -22,9 +22,6 @@ import {
   revokeProofGateAccess,
 } from "./gate-proof-access.js";
 
-// Shared by gate.live.spec.ts: the live proof helpers. Kept out of the
-// spec so the spec stays within the max-lines rule; behaviour is unchanged.
-
 export async function assertRbac(cluster: Live): Promise<void> {
   const denied: [string, string, ...string[]][] = [
     ["update", gateObject],
@@ -120,8 +117,6 @@ export function proofConstraint(
       ...gate.spec,
       enforcementAction: "deny",
       match: { ...gate.spec.match, namespaces: [proof.namespace] },
-      // A generation no platform namespace shares, so the proof namespace is
-      // never exempt.
       parameters: { ...gate.spec.parameters, generation: "g-proofproof00" },
     },
   });
@@ -161,7 +156,6 @@ export async function dryRun(
   );
 }
 
-/** Gatekeeper loads constraint changes asynchronously; wait for the verdict. */
 export async function dryRunUntil(
   proof: Proof,
   kind: "Pod" | "Deployment",
@@ -199,8 +193,6 @@ export async function assertClosedDenies(proof: Proof): Promise<void> {
   );
   assert.equal(forged.ok, false, "a developer must not open the gate");
   assert.match(forged.output, /forbidden/i);
-  // Running workloads are not disrupted: the cluster's own controller can
-  // still replace the Pod of a workload admitted earlier.
   const controllerPod = await dryRun(proof, replicaSetController, "Pod");
   assert.doesNotMatch(controllerPod.output, closedMessage);
 }
@@ -238,11 +230,9 @@ export async function proveAdmission(
     await grantProofGateAccess(cluster, proof.constraint);
     await setProofGate(proof, "closed");
     await assertClosedDenies(proof);
-    // Only bootstrap opens it; the developer's request is then not refused.
     await setProofGate(proof, "open");
     const admitted = await dryRunUntil(proof, "Deployment", false);
     assert.doesNotMatch(admitted.output, closedMessage);
-    // An unhealthy prerequisite closes it again, and requests are denied again.
     await setProofGate(proof, "closed");
     const again = await dryRunUntil(proof, "Deployment", true);
     assert.match(again.output, closedMessage);

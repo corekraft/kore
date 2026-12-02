@@ -1,8 +1,6 @@
 import type { CommandContext } from "../runtime/index.js";
 import { FlagError, parseReleaseLock } from "../flag/index.js";
 
-// The helpers the flag commands share, kept apart so each command module stays under the file-size limit.
-
 export const FAILED = 1;
 
 export function text(options: CommandContext["options"], key: string) {
@@ -34,7 +32,6 @@ export async function root(context: CommandContext): Promise<string> {
   });
 }
 
-/** The release chart lock named by --chart-lock, or undefined when none is named. */
 export async function releaseLock(context: CommandContext, base: string) {
   const path = text(context.options, "chart-lock");
   if (path === undefined) {

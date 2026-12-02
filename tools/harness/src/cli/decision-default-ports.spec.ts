@@ -3,9 +3,6 @@ import type { Ledger } from "../ledger/index.js";
 import type { Runner } from "../runtime/index.js";
 import { dryRunnerOf, ledgerPortOf } from "./decision-default-ports.js";
 
-// The ports are the unit: the ledger and the runner they wrap are fakes, so each test asserts what a port
-// reads and writes, and what a dry run leaves alone. Nothing here starts a process or touches a file.
-
 const OCCURRED = "2026-11-30T12:00:00.000Z";
 const READ = { stdout: "[]", stderr: "", code: 0 };
 const NOTHING = { stdout: "", stderr: "", code: 0 };

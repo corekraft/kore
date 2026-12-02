@@ -2,7 +2,6 @@ import type { CostMetric } from "../flow/index.js";
 import type { IdeaRecord } from "../idea/index.js";
 import { tierRefusal } from "./qualify-tier.js";
 
-/** Safety patterns that are one revertible change with no data or external state migration. */
 const REVERSIBLE: readonly string[] = [
   "no-behaviour-change",
   "feature-flagged",
@@ -13,9 +12,7 @@ const REVERSIBLE: readonly string[] = [
 const GUARDRAIL_ENFORCE = /guardrail[\s\S]*enforce|enforce[\s\S]*guardrail/i;
 
 export interface QualifyInput {
-  /** Every metric path the flow report names. */
   known: readonly string[];
-  /** The report's trailing metrics by path, each with enough history or not. */
   trailing: Readonly<Record<string, CostMetric>>;
 }
 
@@ -26,7 +23,6 @@ const refuse = (why: string): Verdict => ({
   reason: `Left for a person: ${why}`,
 });
 
-/** The first reason an idea may not approve itself, or the reason it qualifies. Pure: the same idea and report always give the same verdict. */
 export function qualify(idea: IdeaRecord, input: QualifyInput): Verdict {
   if (idea.harness === undefined) {
     return refuse(

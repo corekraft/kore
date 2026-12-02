@@ -15,9 +15,6 @@ import { researchRefusal } from "./ask-research.js";
 import { classify } from "./classify.js";
 import { reservedCategory } from "./reserved.js";
 
-// askOwner with decision-research-first on, when the brief has no research: the question is refused, and
-// nothing is labelled, posted or recorded. Every collaborator is a mock (ADR 0098); DecisionError stays real.
-
 vi.mock("../sender/index.js", () => ({ signedBody: vi.fn() }));
 vi.mock("./decision.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./decision.js")>()),

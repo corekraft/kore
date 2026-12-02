@@ -1,7 +1,3 @@
-// The context hook as the host runs it: SessionStart JSON on stdin, additional
-// context on stdout, fail-open for bad input, a visible fault for a broken hook.
-// Docs: infra/plans/4-knowledge.md#step-4-upward-context
-
 import { afterEach, describe, expect, it } from "vitest";
 import { run } from "../../src/cli/index.js";
 import { testHarness } from "../../src/testing/index.js";

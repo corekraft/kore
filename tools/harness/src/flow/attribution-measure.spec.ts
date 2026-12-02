@@ -8,7 +8,6 @@ const T0 = Date.parse("2026-01-02T00:00:00.000Z");
 
 let seq = 0;
 
-/** A ledger event `seconds` after T0; the source is claude unless the fields name one. */
 function at(
   seconds: number,
   kind: Kind,

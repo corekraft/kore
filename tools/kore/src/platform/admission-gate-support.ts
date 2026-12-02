@@ -1,4 +1,3 @@
-/** The generated constraint CRD of the KoreApplicationAdmission template, as fakes return it. */
 export function gateCrdJson(declared: readonly string[]): string {
   return JSON.stringify({
     spec: {

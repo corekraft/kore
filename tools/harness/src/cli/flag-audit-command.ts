@@ -1,7 +1,3 @@
-// The `flag audit` command: the flag-wide audit, or with --vps the vps-limited
-// audit (ADR 0147). Split out of flag-commands.ts to keep its dependencies
-// within the lint cap.
-
 import { proofAudit, unprovenLine, waivedLine } from "../flag/index.js";
 import type { Command, CommandContext } from "../runtime/index.js";
 import { auditHelp } from "./flag-audit-help.js";

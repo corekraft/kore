@@ -4,7 +4,6 @@ import { minOf } from "./fold.js";
 import { time } from "./github-waits.js";
 import { stampLanded, withPaneAgents } from "./agents.js";
 
-// The real fold is spread-free; this double folds the same way, so the site's result is what it passes in.
 const fold = vi.hoisted(() => ({
   least: (values: Iterable<number>) => {
     let m = Infinity;
@@ -20,7 +19,6 @@ const T0 = Date.parse("2026-01-02T00:00:00.000Z");
 
 let seq = 0;
 
-/** A ledger event `seconds` after T0; the source is claude unless the fields name one. */
 function at(
   seconds: number,
   kind: Kind,

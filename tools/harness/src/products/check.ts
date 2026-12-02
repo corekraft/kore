@@ -1,9 +1,3 @@
-// The product label check: every open issue carries exactly one product-<slug> label
-// that the products table lists, and product-none only where the table's none row gives
-// its reason (ADR 0193, #2284). Pure: given the table, the exempt list and the open
-// issues, it returns the findings. It reads no file and makes no gh call, so the audit
-// reports and never changes a label.
-
 import type { ExemptRow } from "./exempt.js";
 import type { OpenIssue } from "./plan.js";
 import type { ProductRow } from "./table.js";
@@ -13,7 +7,6 @@ const NONE = "none";
 const SPEC = "spec";
 const CONCEPT = "concept";
 
-/** One open issue the audit reports, with the message that says how to fix it. */
 export interface AuditFinding {
   number: number;
   message: string;
@@ -26,15 +19,11 @@ export interface AuditInput {
 }
 
 export interface AuditReport {
-  /** The open issues read, exempt ones included. */
   checked: number;
-  /** The open issues the check does not report: a spec, a concept, or a listed exempt issue. */
   exempt: number;
-  /** One per problem, in issue-number order. */
   findings: AuditFinding[];
 }
 
-/** A spec, a concept rollup, or an issue the exempt list names: none of them is checked. */
 function isExempt(issue: OpenIssue, listed: ReadonlySet<number>): boolean {
   return (
     issue.labels.includes(SPEC) ||
@@ -43,7 +32,6 @@ function isExempt(issue: OpenIssue, listed: ReadonlySet<number>): boolean {
   );
 }
 
-/** The one problem an issue's product labels show, or undefined when it carries exactly one product label the table lists. */
 function productProblem(
   issue: OpenIssue,
   rows: readonly ProductRow[],
@@ -67,7 +55,6 @@ function productProblem(
   return undefined;
 }
 
-/** Audits every open issue against the table and the exempt list, and each exempt row against the open issues. */
 export function auditProductLabels(input: AuditInput): AuditReport {
   const listed = new Set(input.exempt.map((row) => row.number));
   const open = new Set(input.openIssues.map((issue) => issue.number));

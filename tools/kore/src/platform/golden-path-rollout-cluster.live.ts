@@ -12,19 +12,11 @@ import {
 } from "./golden-path-rollout-support.js";
 import { countRound, loadArgs, type LoadTarget } from "./route-load.js";
 
-// Docs: infra/plans/13-agentgateway-ingress.md#golden-path-route-set
-//
-// The cluster half of the golden-path rollout drill, used by
-// golden-path-rollout.live.spec.ts: the reads, the restarts, the probe loop and
-// the rollout waits. The rules it applies are in golden-path-rollout-support.ts.
-
 export interface RolloutContext {
   runner: Runner;
   kubeContext: string;
-  /** The service namespace, `<service>--<environment>`. */
   namespace: string;
   gateway: { namespace: string; name: string };
-  /** The probe's target: the service host through the shared Gateway. */
   target: LoadTarget;
 }
 
@@ -34,7 +26,6 @@ export interface Target {
   name: string;
 }
 
-/** The probe's state: requests answered as expected, and the first failure, which ends it. */
 export interface Probe {
   requests: number;
   failure?: unknown;
@@ -89,12 +80,6 @@ async function listTargets(
   }));
 }
 
-/**
- * Every Deployment of the service's release (its namespace holds only those),
- * then the shared Gateway's proxy Deployments, found by the gateway-name label that
- * both GatewayClasses set on the proxy (gateway-proxy-budget.yaml). Refuses any
- * Deployment that is not settled, before anything is restarted.
- */
 export async function targetsOf(c: RolloutContext): Promise<Target[]> {
   const apps = await listTargets(c, c.namespace, "app");
   if (apps.length === 0) {
@@ -124,7 +109,6 @@ export async function targetsOf(c: RolloutContext): Promise<Target[]> {
   return targets;
 }
 
-/** Repeats the golden-path rounds through the shared Gateway until `running` turns false or one request fails. */
 export async function probeUntil(
   c: RolloutContext,
   probe: Probe,
@@ -153,14 +137,12 @@ export async function probeUntil(
   }
 }
 
-/** Throws the probe's first failure, if it has one, before anything else is done. */
 function refuseOnFailure(probe: Probe, before: string): void {
   if (probe.failure !== undefined) {
     throw new Error(`a request failed ${before}: ${reason(probe.failure)}`);
   }
 }
 
-/** The first full round must answer before any rollout starts; a failure or the warm-up budget ends the wait. */
 async function warmUp(probe: Probe): Promise<void> {
   const round =
     goldenPathRouteSet.routes.length * rolloutDrill.requestsPerRoute;
@@ -178,14 +160,12 @@ async function warmUp(probe: Probe): Promise<void> {
   }
 }
 
-/** Restarts one Deployment and reads it until its rollout settles, failing on a ready dip or a timeout. */
 async function rollOut(
   c: RolloutContext,
   target: Target,
   probe: Probe,
 ): Promise<RolloutRecord> {
   const subject = `${target.namespace}/${target.name}`;
-  // Nothing new is restarted once a request has failed, not even the next target.
   refuseOnFailure(probe, `before ${subject} was restarted`);
   const before = await readDeployment(c, target);
   assert.ok(
@@ -238,7 +218,6 @@ async function rollOut(
   };
 }
 
-/** Rolls every target in turn while the probe runs; the records come back in rollout order. */
 export async function rollAll(
   c: RolloutContext,
   targets: Target[],

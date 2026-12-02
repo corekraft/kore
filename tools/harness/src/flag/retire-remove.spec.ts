@@ -1,8 +1,6 @@
-// ADR: 0149
 import { describe, expect, it } from "vitest";
 import { removeMember } from "./retire-remove.js";
 
-/** The span of the first occurrence of `needle` in `text`, as removeMember takes it. */
 function spanOf(text: string, needle: string): [number, number] {
   const start = text.indexOf(needle);
   if (start === -1) {

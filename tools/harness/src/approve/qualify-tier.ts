@@ -6,11 +6,6 @@ import {
   type IdeaRecord,
 } from "../idea/index.js";
 
-/**
- * Why a model-tier change may not approve itself, or undefined when it is a
- * frontmatter edit of model or effort measured on cost and judge send-backs
- * together. Anything else is not one revertible edit and is left for a person.
- */
 export function tierRefusal(
   harness: NonNullable<IdeaRecord["harness"]>,
   input: {

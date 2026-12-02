@@ -14,8 +14,6 @@ import {
   productBriefOf,
 } from "./spawn-product.js";
 
-// The label read, the tree and the domain documents are mocked (ADR 0098): this spec checks which product the
-// spawn names and which of its files the brief gets, not what those units answer.
 vi.mock("./spawn-labels.js");
 vi.mock("../capability/index.js");
 vi.mock("../kb/index.js");
@@ -25,17 +23,14 @@ const deps = fakeDeps();
 const MAIN = "/main";
 const IDEA = "#338";
 
-/** A repository tree whose tracked files are the ones given; no document text is needed to name a file. */
 function tree(files: string[]) {
   return { files: () => files, read: () => null };
 }
 
-/** A charter record of a domain, with the owns list the kb reader gives it. */
 function charter(file: string, domain: string): Charter {
   return { file, domain, owns: [`docs/domains/${domain}/**`] };
 }
 
-/** A capability record of a domain, with every field the kb reader fills; only its file and domain reach the brief. */
 function capability(file: string, domain: string): Capability {
   return {
     file,
@@ -52,7 +47,6 @@ function capability(file: string, domain: string): Capability {
   };
 }
 
-/** The domain documents the kb reader returns, as far as the product section reads them. */
 function documents(
   charters: Charter[],
   capabilities: Capability[],

@@ -8,14 +8,6 @@ import {
   suborgOn,
 } from "./suborg-render-support.js";
 
-// Issue 1553 (ADR 0165): the Organization composition creates each suborg's AppProject in
-// the Argo CD namespace, so Crossplane's service account needs write access to AppProjects
-// there. Crossplane watches the kinds it composes cluster-wide, so it also needs get, list
-// and watch on AppProjects in every namespace. With suborg-tenancy and
-// suborg-delivery-project on, the chart grants the reads through a ClusterRole and a
-// ClusterRoleBinding and the writes through a Role and a RoleBinding in argocd; with either
-// flag off, it grants neither.
-
 const deliveryOn: string[] = [
   ...suborgOn(false),
   "--set",
@@ -26,21 +18,18 @@ const deliveryOn: string[] = [
 
 const grantName = "crossplane-suborg-appprojects";
 
-/** The documents of a kind in a render. */
 function allOfKind(rendered: string, kind: string): string[] {
   return documents(rendered).filter((document) =>
     new RegExp(`^kind: ${kind}$`, "m").test(document),
   );
 }
 
-/** The documents of a kind in a render that carry the AppProject grant's name. */
 function grantsOfKind(rendered: string, kind: string): string[] {
   return allOfKind(rendered, kind).filter((document) =>
     new RegExp(`^  name: ${grantName}$`, "m").test(document),
   );
 }
 
-/** Asserts a render holds none of the four AppProject grant documents. */
 function assertNoGrant(rendered: string): void {
   for (const kind of [
     "Role",

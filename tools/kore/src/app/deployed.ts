@@ -8,11 +8,9 @@ import type { Runner } from "../runtime/index.js";
 const admissionLabel = "policy.sigstore.dev/include";
 
 export interface DeployedImage {
-  /** The digest the workload release was installed with, or "unknown". */
   digest: string;
   registry: string;
   matchesLock: boolean;
-  /** The identity the lock names and `kore app up` verified before Helm ran. */
   signer: string;
   signerKind: "release-automation" | "local-developer-key" | "other";
   namespaceImageEnforcement: "enrolled" | "not enrolled";
@@ -24,8 +22,6 @@ async function releasedDigest(
   runner: Runner,
   name: string,
 ): Promise<string> {
-  // User-supplied values only: kore sets the image and platform settings, and
-  // no credential, so nothing sensitive is read (never --all, never a Secret).
   const { stdout } = await runner.run(
     "helm",
     [
@@ -78,11 +74,6 @@ function signerKind(signer: string): DeployedImage["signerKind"] {
   return signer === "local-kore-key" ? "local-developer-key" : "other";
 }
 
-/**
- * What is actually deployed, beside what the lock says should be: the digest
- * the release carries, the registry that serves it, the signer identity the
- * lock records, and whether Policy Controller enforces in the namespace.
- */
 export async function deployedImage(
   repository: Repository,
   runner: Runner,

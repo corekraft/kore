@@ -1,6 +1,5 @@
 import type { CommandHelp } from "../runtime/index.js";
 
-/** The help record of `plan ranking-record`; the command reads it from here, so the usage text and the code stay in step. */
 export const rankingRecordHelp: CommandHelp = {
   purpose:
     "Reads the owner's reply to the ranking item that plan ranking-ask posted on the owner-items issue (#1923), and writes the ranking file from it, through the schema check. The reply is the owner's newest untagged comment after the item, before the next tagged comment. approve keeps the pre-filled values; lines of the form - <name>: value <N>, normal|urgent set the entries they name. The file is written only from that untagged reply: silence, a tagged reply or an agent's reply writes nothing.",

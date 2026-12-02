@@ -6,9 +6,6 @@ import {
   PAUSED_DECISION_LABEL,
 } from "./answer-labels.js";
 
-// answer-labels.ts holds constants only: its names and the description and colour each label is created with.
-
-// No module is mocked, since it imports nothing.
 const LABELS: DecisionLabel[] = [ONE_WAY_WAIT_LABEL, PAUSED_DECISION_LABEL];
 
 describe("the decision answer's two labels have fixed names, and each has a spec to create it from", () => {

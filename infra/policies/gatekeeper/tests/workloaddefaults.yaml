@@ -29,10 +29,6 @@ tests:
           inventory: [objects/wi-ns-app.yaml],
           assertions: [{ violations: 1, message: replicas }]
         }
-      # Known gap, pinned on purpose: an absent replica count passes, because an
-      # autoscaled chart omits it and its HorizontalPodAutoscaler owns the count.
-      # The PodDisruptionBudget and autoscaler follow-up closes it by reading the
-      # HPA's minReplicas, and that follow-up gates promotion of this constraint.
       - {
           name: admits-absent-replicas-known-gap,
           object: objects/wd-absent-replicas.yaml,

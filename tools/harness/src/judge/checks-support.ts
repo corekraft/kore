@@ -1,4 +1,3 @@
-// Data and builders for the checks specs: a PR view, comments, rollup entries and gh output.
 import type { PrComment, PrView } from "./checks.js";
 
 export const HEAD = "abc1234def5678abc1234def5678abc1234def56";
@@ -32,7 +31,6 @@ export const rollupCheck = (
   startedAt = "",
 ) => ({ name, status, conclusion, url, startedAt });
 
-/** The `gh run list --json databaseId,headSha,url` output: one dispatched run per row, newest first. */
 export const runList = (runs: { id: number; headSha: string }[]) =>
   ok(
     JSON.stringify(
@@ -44,7 +42,6 @@ export const runList = (runs: { id: number; headSha: string }[]) =>
     ),
   );
 
-/** The `gh run view --json status,jobs,url` output for one run, with these jobs. */
 export const runView = (
   jobs: { name: string; conclusion: string }[],
   status = "completed",

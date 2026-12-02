@@ -1,6 +1,3 @@
-// Fakes and data for the github-owner-actions unit specs: the helpers of github-gh.ts stubbed to
-// what they promise, and GitHub's listings answered through the mocked pagesUpTo and json. Only
-// those specs use them, so they stay beside them (ADR 0098). No unit is imported here.
 import { vi } from "vitest";
 import {
   asRecord,
@@ -17,7 +14,6 @@ export const OWNER = "junners";
 const isRaw = (value: unknown): value is Raw =>
   typeof value === "object" && value !== null;
 
-/** The helpers, stubbed to what they promise: records, present times and whole counts. */
 export function stubGhHelpers() {
   vi.mocked(asRecord).mockImplementation((value) =>
     isRaw(value) ? value : {},
@@ -32,12 +28,9 @@ export function stubGhHelpers() {
   );
 }
 
-/** One page of the pull request search as `gh api graphql` prints it. */
 export interface PrPage {
   nodes: Raw[];
-  /** The pull requests the search counts in the whole window; the nodes' count when unset. */
   issueCount?: number;
-  /** The cursor of the next page; unset on the last. */
   next?: string;
 }
 
@@ -54,7 +47,6 @@ const searchAnswer = ({ nodes, issueCount = nodes.length, next }: PrPage) => ({
   },
 });
 
-/** The pull request search's pages, answered in order by the mocked json; a string is a failed call. */
 export function prPages(...pages: (PrPage | string)[]) {
   const mocked = vi.mocked(json);
   mocked.mockReset();
@@ -68,14 +60,11 @@ export function prPages(...pages: (PrPage | string)[]) {
 export interface Listings {
   comments?: Raw[] | string;
   events?: Raw[] | string;
-  /** The pull requests of a one-page search, or the message of its failed call. */
   prs?: Raw[] | string;
-  /** The warning `pagesUpTo` gives with a listing that ran past its bound. */
   commentsWarning?: string;
   eventsWarning?: string;
 }
 
-/** GitHub's three listings: comments and events through `pagesUpTo`, pull requests through one search page. */
 export function listings({
   comments = [],
   events = [],
@@ -104,7 +93,6 @@ export const comment = (login: string, id = 5) => ({
   issue_url: "https://api.github.com/repos/corekraft/kore/issues/7",
 });
 
-/** A pull request search node with its reviews, each by the login given, newest last. */
 export const pr = (
   number: number,
   logins: string[] = [],

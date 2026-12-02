@@ -1,4 +1,3 @@
-// ADR: 0164
 import { beforeEach, expect, test, vi } from "vitest";
 import {
   missingRunTimeValues,
@@ -12,7 +11,6 @@ import {
 import type { Environment } from "../config/index.js";
 import { runTimeChecks } from "./run-time-check.js";
 
-// Factories name only what the check reads, so the real barrel never loads.
 vi.mock("../config/index.js", () => ({
   platformDomainVariable: "KORE_PLATFORM_DOMAIN",
   missingRunTimeValues: vi.fn(),
@@ -27,7 +25,6 @@ vi.mock("../config/index.js", () => ({
 const home = "/home/owner";
 const path = "/home/owner/.kore/runtime.env";
 const env: NodeJS.ProcessEnv = { KORE_PLATFORM_DOMAIN: "example.com" };
-// A complete, valid environment, so each environment is typed without a cast. The check reads only the name and provider.
 const base: Environment = {
   name: "local",
   provider: "k3d",

@@ -1,12 +1,6 @@
-// Which checkout the test-budget hook judges: the commit's own checkout, named by
-// git for the working directory, and its unit report. The main root's report at
-// the same place is read only when the commit's checkout has none (ADR 0098).
-// Docs: infra/plans/14-test-tiers.md#step-1-foundations
-
 import { mainRoot, type CliDeps } from "../runtime/index.js";
 import type { BudgetReport } from "./test-budget-reporter.js";
 
-/** The commit's checkout: git's top level for the working directory, not the bundle's root. */
 export async function checkoutOf(deps: CliDeps): Promise<string> {
   const git = await deps.runner.run("git", ["rev-parse", "--show-toplevel"], {
     cwd: deps.cwd,
@@ -29,7 +23,6 @@ async function readIfPresent(
   }
 }
 
-/** The report and its checkout: the commit's own, else the main root's at the same path. */
 export async function loadReport(
   deps: CliDeps,
   path: string,

@@ -1,18 +1,12 @@
-// The full suites for a landing (#2238): before `queue merge` lands a pull request, it waits on the
-// full.yml run already made for the head the plan read, or dispatches one, and waits for that run.
-// The landing is refused unless a run for that head has settled with its full job green. Every call
-// goes through gh and the injected clock; nothing here merges.
 import { FULL_JOB, FULL_WORKFLOW } from "../judge/index.js";
 import type { WriteResult } from "../queue/index.js";
 import type { CommandContext } from "../runtime/index.js";
 import { QueueError } from "./queue-error.js";
 import { gh, listRows } from "./queue-gh.js";
 
-/** How long a read waits before the next one, and how many reads a landing makes before it refuses. */
 export const FULL_POLL_MS = 30_000;
 export const FULL_POLLS = 120;
 
-/** Where the step reads and writes: the gh context, the repository every call names, and the checkout gh runs in. */
 export interface FullScope {
   readonly context: CommandContext;
   readonly root: string;
@@ -51,7 +45,6 @@ const recordOf = (value: unknown): Record<string, unknown> =>
 const textOf = (value: unknown): string =>
   typeof value === "string" ? value : "";
 
-/** The JSON gh printed, parsed; a reply that is not JSON is named with the rerun. */
 function parsed(text: string, what: string): unknown {
   try {
     const value: unknown = JSON.parse(text);
@@ -61,7 +54,6 @@ function parsed(text: string, what: string): unknown {
   }
 }
 
-/** The runs of this branch that the full workflow dispatched, newest first. */
 async function runsOf(
   { context, root, repo }: FullScope,
   branch: string,
@@ -107,7 +99,6 @@ function jobsOf(value: unknown): Job[] {
     : [];
 }
 
-/** One run as gh run view returns it now: its status, its head, its jobs and its conclusion. */
 async function viewOf(
   { context, root, repo }: FullScope,
   id: number,
@@ -138,11 +129,6 @@ async function viewOf(
   };
 }
 
-/**
- * Dispatches the full workflow from the pull request's branch. It takes no inputs: it runs the
- * branch's head, which is the head the plan read, and a dispatch that finds the branch moved is
- * refused by findNewRun.
- */
 async function dispatch(
   { context, root, repo }: FullScope,
   branch: string,
@@ -154,10 +140,6 @@ async function dispatch(
   );
 }
 
-/**
- * The run this dispatch made: the one run of the branch that did not exist before it. A new run for
- * another head means the branch moved during the dispatch, and nothing from it may land.
- */
 async function findNewRun(
   scope: FullScope,
   branch: string,
@@ -186,7 +168,6 @@ async function findNewRun(
   );
 }
 
-/** Reads the run until it settles, and returns its last read; the bound refuses a run still going. */
 async function settledView(
   scope: FullScope,
   id: number,
@@ -208,7 +189,6 @@ async function settledView(
   );
 }
 
-/** Whether a settled run for the head has its full job green; a red or missing one is never reused. */
 function greenOn(view: RunView, head: string): boolean {
   return (
     view.status === "completed" &&
@@ -219,10 +199,6 @@ function greenOn(view: RunView, head: string): boolean {
   );
 }
 
-/**
- * The newest run of this head that a landing may wait on instead of dispatching again: one still
- * going, or one already green on the head. A red run is never reused, so a rerun gets a fresh run.
- */
 async function reusableRun(
   scope: FullScope,
   runs: readonly RunRow[],
@@ -239,7 +215,6 @@ async function reusableRun(
   return undefined;
 }
 
-/** The verdict on a settled run: its head must be the planned head, and its full job must have succeeded. */
 function verdictOf(view: RunView, pr: number, head: string): WriteResult {
   if (view.headSha !== head) {
     throw new QueueError(
@@ -260,10 +235,6 @@ function verdictOf(view: RunView, pr: number, head: string): WriteResult {
   return { ok: true };
 }
 
-/**
- * The branch of a pull request, once its head is confirmed to be the planned one: a head that moved
- * since the plan read it would make a dispatch test another commit, so that is refused.
- */
 async function branchAt(
   scope: FullScope,
   pr: number,
@@ -319,11 +290,6 @@ async function dispatchAndWait(
   return verdictOf(await settledView(scope, run.id, pr), pr, head);
 }
 
-/**
- * Runs the full suites for a pull request's planned head and says whether it may land. Ok only when
- * a run of this branch, dispatched for the head, settled with its full job green on that head. Every
- * other outcome is a refusal that names the pull request and the next step.
- */
 export async function runFullSuites(
   scope: FullScope,
   pr: number,
@@ -339,12 +305,6 @@ export async function runFullSuites(
   }
 }
 
-/**
- * Dispatches full.yml's full job for a pull request's planned head and returns as soon as the dispatch
- * is made (#2940): it waits for no run and lands nothing. It is the step `queue merge` takes for a pull
- * request whose judge precheck is ready except coverage, so `judge approve` can see a green full run on
- * that head; a later `queue merge` lands it as it lands any other approved pull request.
- */
 export async function dispatchFull(
   scope: FullScope,
   pr: number,

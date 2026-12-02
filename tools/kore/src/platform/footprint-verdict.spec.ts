@@ -25,7 +25,6 @@ test("reports a memory breach with the peak in-use figure that tripped it when t
 });
 
 test("breaches on the VM's in-use peak alone, so a small server container cannot hide a swamped VM", () => {
-  // The verdict is handed only the VM's in-use peak, never the server's memory.
   expect(
     judgeFootprint({
       peakInUseMiB: 9000,
@@ -78,7 +77,6 @@ test("lists both breaches, memory first, when memory and an OOMKilled pod both t
 });
 
 test("ignores swap: a run whose memory is clean reports no breach whatever the host swap", () => {
-  // The verdict takes no swap figure at all, so swap cannot trip it.
   expect(
     judgeFootprint({
       peakInUseMiB: 8000,

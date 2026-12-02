@@ -9,8 +9,6 @@ import {
   validateRepository,
 } from "../../src/config/index.js";
 
-// ADR: 0162
-
 const externalDnsFlag = "external-dns";
 const overlays = ["local", "vps", "managed-example"];
 

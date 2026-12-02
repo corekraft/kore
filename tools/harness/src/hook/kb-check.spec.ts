@@ -1,37 +1,30 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  unprovenFlags,
-  unprovenLine,
-  FlagError,
-  type UnprovenFlag,
-} from "../flag/index.js";
+import type { UnprovenFlag } from "../flag/index.js";
 import type { CliDeps, RunResult, Runner } from "../runtime/index.js";
 import { CommandError } from "../runtime/index.js";
 import { adrPathByNumber } from "../adr/index.js";
+import { FlagError, unprovenFlags, unprovenLine } from "../flag/index.js";
 import { run, type KbDeps } from "../kb/index.js";
 import { skillAudit } from "../skill/index.js";
 import { rankingCoverage } from "../plan/index.js";
 import { kbCheck } from "./kb-check.js";
 
-vi.mock("../adr/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../adr/index.js")>()),
-  adrPathByNumber: vi.fn(),
-}));
+vi.mock("../adr/index.js", () => ({ adrPathByNumber: vi.fn() }));
+vi.mock("../capability/index.js", () => ({ capabilityCheck: vi.fn() }));
 vi.mock("../flag/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../flag/index.js")>()),
   unprovenFlags: vi.fn(),
   unprovenLine: vi.fn(),
 }));
-vi.mock("../kb/index.js");
-vi.mock("../skill/index.js");
-vi.mock("../plan/index.js");
+vi.mock("../kb/index.js", () => ({ run: vi.fn() }));
+vi.mock("../skill/index.js", () => ({ skillAudit: vi.fn() }));
+vi.mock("../plan/index.js", () => ({ rankingCoverage: vi.fn() }));
 
 const ROOT = "/repo";
 const FS = { readFile: vi.fn<(path: string) => Promise<string>>() };
 const CLOCK = { tag: "clock" };
 const git = vi.fn<Runner["run"]>();
 
-/** The one assertion: a fake whose members the unit reads only through the mocked checks and the runner. */
 const asCliDeps = (parts: object) => parts as CliDeps;
 const deps = asCliDeps({
   root: () => Promise.resolve(ROOT),
@@ -46,15 +39,12 @@ const ok = (stdout = "", code = 0, stderr = ""): RunResult => ({
   stderr,
 });
 
-/** git answers by its first argument, as the unit asks it: ls-files lists, log dates, config reads core.bare. */
 function gitAnswers(answers: Record<string, RunResult>) {
   git.mockImplementation((_command, args) =>
     Promise.resolve(answers[args[0] ?? ""] ?? ok()),
   );
 }
 
-/** The deps kbCheck handed to the knowledge run, read from the call it made. */
-/** The deps kbCheck handed to the knowledge run, read from the call it made; kbCheck sets every member. */
 const kbDepsOf = (): Required<KbDeps> => {
   const call = vi.mocked(run).mock.calls.at(0);
   if (call === undefined) {

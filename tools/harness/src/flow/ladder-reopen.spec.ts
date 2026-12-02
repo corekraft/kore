@@ -1,4 +1,3 @@
-// The capability ladder's reopens: a reopened listed issue is undone from its reopen until its next close, so its rung is lost at the reopen and a fall is booked. capabilityRung, firstLiveAt, ladderClimbs and firstLiveOf are the same domain's helpers, so they are mocked here (ADR 0098).
 import { beforeEach, expect, it, vi } from "vitest";
 import type { Capability } from "../kb/index.js";
 import { capabilityRung, firstLiveAt } from "./ladder-rungs.js";
@@ -47,7 +46,6 @@ const capability = (): Capability => ({
   environments: new Map(),
 });
 
-/** The report's input: the implementation merged by DONE, and the decision open now unless the test closes it. */
 const input = (overrides: Partial<LadderInput> = {}): LadderInput => ({
   capabilities: [capability()],
   items: new Map([
@@ -62,7 +60,6 @@ const input = (overrides: Partial<LadderInput> = {}): LadderInput => ({
   ...overrides,
 });
 
-/** The first history's observations, as each read time and the doneAt of one listed item in it. */
 function doneAtsOf(number: number) {
   const histories = vi.mocked(ladderClimbs).mock.calls[0]?.[0] ?? [];
   return (histories[0]?.observations ?? []).map((observation) => [

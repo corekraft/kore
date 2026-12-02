@@ -19,11 +19,9 @@ beforeEach(() => {
 
 const SINCE = "2026-11-21T07:40:08Z";
 
-/** Pull requests numbered from `first`, each with one review by the owner. */
 const reviewed = (first: number, length: number) =>
   Array.from({ length }, (_, i) => pr(first + i, [OWNER]));
 
-/** The `-f` fields of each search call, by name. */
 const fields = () =>
   vi
     .mocked(json)

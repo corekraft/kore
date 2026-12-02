@@ -1,9 +1,3 @@
-// The read unit: finding and reading the inventory under a root or above a
-// directory. Its collaborators are mocked: dirname (node:path), parseInventory
-// (same domain), and the file system reader. MissingInventoryError and the
-// path constant stay real.
-// Docs: infra/plans/14-test-tiers.md#step-1-foundations
-
 import { dirname } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -23,13 +17,10 @@ vi.mock("./inventory.js", async (importOriginal) => ({
 
 const INVENTORY: Inventory = { guardrails: [] };
 const MISSING = `${INVENTORY_PATH} is missing, so no guard rule has a declared mode. Restore it from git, then rerun.`;
-// Built at collection, not inside a timed test: the first error a run builds pays
-// a one-off cost that would otherwise land on whichever test is first.
 const EXPECTED_MISSING = new MissingInventoryError(MISSING);
 const ENOENT = Object.assign(new Error("ENOENT"), { code: "ENOENT" });
 const EACCES = Object.assign(new Error("EACCES"), { code: "EACCES" });
 
-// The directory tree the walk climbs: /a/b/c, then /a/b, then /a, then the root.
 const parents: Record<string, string> = {
   "/a/b/c": "/a/b",
   "/a/b": "/a",

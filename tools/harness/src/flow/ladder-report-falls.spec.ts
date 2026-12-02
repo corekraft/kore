@@ -1,4 +1,3 @@
-// The capability ladder's report carries the falls of the same histories its climbs read, beside them and never netted into them. ladderReport's other reads are in ladder-report.spec.ts. capabilityRung, firstLiveAt, ladderClimbs, ladderFalls and firstLiveOf are the same domain's helpers, so they are mocked here (ADR 0098).
 import { beforeEach, expect, it, vi } from "vitest";
 import type { Capability } from "../kb/index.js";
 import { ladderClimbs, ladderFalls, type LadderFall } from "./ladder-climbs.js";
@@ -24,7 +23,6 @@ const CLIMBS = {
   weeks: [],
 };
 
-/** A capability the report reads, with nothing listed: the falls come from the mocked helpers. */
 const capability: Capability = {
   file: "docs/domains/knowledge/CAPABILITIES.md",
   domain: "knowledge",

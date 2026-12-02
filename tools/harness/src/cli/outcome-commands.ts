@@ -17,7 +17,6 @@ function text(options: CommandContext["options"], key: string) {
   return typeof value === "string" ? value : undefined;
 }
 
-/** Runs an action, turning an IdeaError into an actionable message and a non-zero exit. */
 async function guarded(
   { json, deps }: CommandContext,
   action: () => Promise<void>,
@@ -45,7 +44,6 @@ function ideaRef(context: CommandContext): string {
   return ref;
 }
 
-/** Opens the ledger first, so a missing ledger fails before anything is written. */
 async function withLedger(context: CommandContext) {
   const opened = await openLedger(context);
   if ("error" in opened) {
@@ -54,7 +52,6 @@ async function withLedger(context: CommandContext) {
   return opened.ledger;
 }
 
-/** Logs the idea's outcome event once, however many reruns: a failed ledger write is repaired by rerunning `record`. */
 export async function logOutcome(
   ledger: Ledger,
   deps: CommandContext["deps"],

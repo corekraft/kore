@@ -4,15 +4,7 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import { expect, test } from "vitest";
 import { findRoot } from "../../src/config/index.js";
-
-// ADR: 0171
-// ADR: 0024
-// Issue #1570. With migration.enabled the golden-path workload renders a PreSync hook: a Job
-// that runs the migrate command from the BFF image the workload deploys, as the DDL credential
-// (#1584), with its own ServiceAccount, a deadline and the hardened security context. Argo CD
-// runs it before the rollout, so a failed migration fails the sync and the old pods keep serving.
-// The workload never reads the migration credential. Off, nothing of it renders. No cluster:
-// helm template only.
+import { withoutSourceHeaders } from "./golden-source-headers.js";
 
 const run = promisify(execFile);
 const frontend = `ghcr.io/corekraft/kore/static-frontend-template@sha256:${"a".repeat(64)}`;
@@ -56,7 +48,6 @@ const migrationOn = [
   `migration.credentialSecret.name=${credential}`,
 ];
 
-/** The stderr helm prints when it refuses the render; the command echo in the error message is not the refusal. */
 async function refusal(...set: string[]): Promise<string> {
   try {
     await render(undefined, ...set);
@@ -81,14 +72,18 @@ const job = (docs: string[]) => kindDocs(docs, "Job")[0] ?? "";
 test("the workload with the migration on renders as its golden fixture, so the hook's annotations, deadline and credential are checked", async () => {
   const root = await findRoot();
   const docs = await render(undefined, ...both, ...migrationOn);
-  const golden = await readFile(
-    join(
-      root,
-      "tools/kore/integration/config/fixtures/golden-path-workload-migration.golden.yaml",
+  const golden = withoutSourceHeaders(
+    await readFile(
+      join(
+        root,
+        "tools/kore/integration/config/fixtures/golden-path-workload-migration.golden.yaml",
+      ),
+      "utf8",
     ),
-    "utf8",
   );
-  expect(docs.join("\n---\n").trimEnd()).toBe(golden.trimEnd());
+  expect(withoutSourceHeaders(docs.join("\n---\n")).trimEnd()).toBe(
+    golden.trimEnd(),
+  );
 });
 
 test("with the migration off the workload renders no Job and no migration ServiceAccount", async () => {

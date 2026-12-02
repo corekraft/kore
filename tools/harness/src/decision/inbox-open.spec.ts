@@ -38,7 +38,6 @@ function issueFixture(
   } as IssueInput;
 }
 
-/** gh's JSON for one issue: its title and one comment with a URL that names its id. */
 function viewJson(title: string): string {
   return JSON.stringify({
     title,

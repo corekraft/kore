@@ -10,7 +10,6 @@ import { prWaitOf, type PrWait, type PrWaitPull } from "./pr-wait.js";
 import { proofActivationWaits } from "./proof-activation.js";
 import { slotWaits } from "./slot-wait.js";
 
-// Every unit constraintOf reads is stubbed here (ADR 0098): these specs test only how constraintOf hands the PR wait its pull requests and window, and places its figures and its row among the others.
 vi.mock("./owner-decision-wait.js", () => ({ ownerDecisionWaits: vi.fn() }));
 vi.mock("./slot-wait.js", () => ({ slotWaits: vi.fn() }));
 vi.mock("./pr-wait.js", () => ({ prWaitOf: vi.fn() }));
@@ -59,7 +58,6 @@ const SHARES: ConstraintShares = {
 
 const pull: PrWaitPull = { number: 9, createdAt: new Date(T0) };
 
-/** The constraint over a window from T0 to as-of, with the given pull requests. */
 const constraintWith = (prs?: PrWaitPull[]) =>
   constraintOf({
     events: [],

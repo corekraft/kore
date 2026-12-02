@@ -7,14 +7,12 @@ import {
   scripted,
 } from "./hc-terminals-support.js";
 
-// terminalError is a function with behaviour, so it is a double (ADR 0098).
 vi.mock("./port.js", () => ({
   terminalError: vi.fn((kind: string, message: string, hint?: string) => ({
     error: { kind, message, hint },
   })),
 }));
 
-// The check runs once per process, so each test loads a fresh module.
 let checkHcVersion: typeof import("./hc-version.js").checkHcVersion;
 beforeEach(async () => {
   vi.resetModules();

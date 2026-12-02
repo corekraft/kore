@@ -1,4 +1,3 @@
-// The verdict of one rehearsal: the flag-off render compared with main's, each failed part named, and the evidence record written once every part has run (plan 18, Step 7; ADR 0194).
 import { join } from "node:path";
 import type { Run } from "../evidence/index.js";
 import type { FileSystem } from "../runtime/index.js";
@@ -9,17 +8,14 @@ import {
 } from "./rehearsal-record.js";
 import { compareRenders, type RenderComparison } from "./render-compare.js";
 
-/** Where a rehearsal's checkouts, render outputs and evidence records live: under .kore, which git ignores. */
 export const EVIDENCE_DIRECTORY = ".kore/rehearsal";
 
 export interface VerdictInput {
   flag: string;
   head: string;
   runs: readonly Run[];
-  /** The flag-off render at head, and main's render, both as text. */
   off: string;
   main: string;
-  /** The flag-on render at head. */
   on: OfflineRender;
   at: Date;
 }
@@ -32,7 +28,6 @@ export interface Verdict {
   comparison: RenderComparison;
 }
 
-/** The part of each failed test, flag-off render or flag-on render, named in words. */
 function failuresOf(
   runs: readonly Run[],
   comparison: RenderComparison,
@@ -56,10 +51,6 @@ function failuresOf(
   return failures;
 }
 
-/**
- * Compares the flag-off render with main's, names each failed part, and writes the record tied to
- * the head SHA. The record is written here only, so it exists only once every part has run.
- */
 export async function recordVerdict(
   fs: Pick<FileSystem, "writeFile">,
   root: string,

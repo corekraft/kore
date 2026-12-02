@@ -1,11 +1,3 @@
-// Role bounds for the delivery roles (ADR 0078): a file tool changes a file
-// only inside the role's own worktree (the judge's included, #2810), and the only merge is the
-// judge's `harness judge merge`, which re-runs the precheck first (plan 11 Step 5). A
-// session with no role, such as the person's, is not bound here and keeps `gh pr merge`.
-// The judge's shell takes the writer's checks, with no read allowlist (#2859): a write or a cd
-// that leaves the worktree is refused, and so is a merge, a push to main or a route past the ruleset.
-// Only the judge's session report is read outside its quoted body, as the reporting role's is (#2835).
-// The owner approved enforcing these guards on #190 and #191 (2026-11-12), so every rule blocks.
 import { isAbsolute, relative, resolve } from "node:path";
 import { HARNESS, writes, WRITE_TOOLS } from "./guard-role-writes.js";
 import { reportShell, unquotedReport } from "./guard-role-allow.js";
@@ -33,7 +25,6 @@ const outsideWorktree = (what: string, root: string): Finding =>
       "Instead, make the change inside the worktree, or report that it needs another piece of work.",
   );
 
-/** An interpreter given inline code, or an editor told to work in place, which can write anything. */
 export function runsInline(segment: readonly string[]): boolean {
   const { name, args } = commandOf(segment);
   return (
@@ -46,7 +37,6 @@ export function runsInline(segment: readonly string[]): boolean {
   );
 }
 
-/** Reads every role here may run: each prints or checks, and none writes a file. */
 const READS = [
   "plan active",
   "idea list",
@@ -58,11 +48,6 @@ const READS = [
   "skill audit",
   "session tier",
 ];
-/**
- * The judge also runs its precheck, which reads GitHub and appends one event to the
- * shared ledger, `judge diff`, which only reads a PR's diff, and the approve, merge and send-back tools, which write only through gh and that
- * same ledger (never a path of its choosing).
- */
 const JUDGE_HARNESS = [
   ...READS,
   "judge precheck",
@@ -74,7 +59,6 @@ const JUDGE_HARNESS = [
   "session report",
 ];
 
-/** The harness commands each delivery role may run; any other role gets the reads. */
 const HARNESS_BY_ROLE: Record<string, readonly string[]> = {
   judge: JUDGE_HARNESS,
 };
@@ -82,16 +66,9 @@ const harnessFor = (role: string): readonly string[] =>
   HARNESS_BY_ROLE[role] ?? READS;
 
 const SCRATCH = ["/tmp/", "/private/tmp/", "/var/folders/", "/dev/"];
-/**
- * Paths in a word: an absolute or home path that starts the word or follows a character no
- * path holds (`=`, `>`, `(`, a quote), and any `..` segment. A slash inside a word (`feat/x`
- * in a branch name) does not start a path, so an ordinary branch push is not read as an
- * absolute one.
- */
 const ABSOLUTE = /(?:^|[^\w.@~/-])((?:~|\/)[\w.@~/-]*)/g;
 const PARENT = /[\w.@~/-]*\.\.[\w.@~/-]*/g;
 
-/** The paths a word names. */
 function pathsIn(word: string): string[] {
   const text = word.replace(/^(?:\d*>>?|&>>?)/, "");
   return [
@@ -100,7 +77,6 @@ function pathsIn(word: string): string[] {
   ];
 }
 
-/** Whether a path, read from the directory `dir` the command runs in, is outside the worktree and not scratch space in tmp. */
 function outside(root: string, path: string, dir: string = root): boolean {
   if (path.startsWith("~")) {
     return true;
@@ -114,7 +90,6 @@ function outside(root: string, path: string, dir: string = root): boolean {
   );
 }
 
-/** The first path in a writing command, cd or `git -C` that leaves the worktree. */
 function escapes(
   segment: readonly string[],
   root: string,
@@ -132,7 +107,6 @@ function escapes(
   if (!writes(segment) && !runsInline(segment)) {
     return undefined;
   }
-  // A word with whitespace is text (a commit message, a `--body`), not a path, unless it is inline code.
   const inline = runsInline(segment);
   return segment
     .filter((word) => inline || !/\s/.test(word))
@@ -140,16 +114,11 @@ function escapes(
     .find((path) => outside(root, path, dir));
 }
 
-/**
- * The first segment that leaves the worktree. Relative paths resolve from the directory
- * the hook ran in, and from where an earlier cd in the same command left the shell.
- */
 function leavesWorktree(
   segments: readonly (readonly string[])[],
   root: string,
   cwd: string,
 ): readonly string[] | undefined {
-  // A relative directory would resolve against the hook process's own, so it counts as the root.
   let dir = isAbsolute(cwd) ? cwd : root;
   for (const segment of segments) {
     if (escapes(segment, root, dir) !== undefined) {
@@ -163,12 +132,6 @@ function leavesWorktree(
   return undefined;
 }
 
-/**
- * `reporting` is the role's kind from the registry. A reporting role's session report is read outside its quoted body
- * (#2835), and its unquoted report is refused with the quoted form to retype (#2736). Every role's shell then takes the
- * writer's checks (#2859): no read allowlist, so the judge's `harness idea new` and its substitutions pass, and a
- * write, cd or `git -C` that leaves the worktree is refused.
- */
 export function checkDeliveryBash(
   role: string,
   reporting: boolean,
@@ -184,7 +147,6 @@ export function checkDeliveryBash(
   }
   const shell = reporting ? reportShell(command) : command;
   const segments = splitSegments(shell);
-  // A command substituted into another still runs, so the merge checks read it too.
   const merging = withSubstitutions(shell).find(
     (s) =>
       mergesPr(s) ||
@@ -200,22 +162,17 @@ export function checkDeliveryBash(
   if (judging !== undefined && role !== "judge") {
     return noMerge(role, `\`${judging.join(" ")}\``);
   }
-  // A reporting role's raw pane send (`herdr pane send-text`, `send-keys`) is no longer refused here, as role-read-only
-  // was (#2770 e, #2676 G7b), and the writer's path refuses none either. role-hc-raw
-  // covers raw hc input only (decision on #2859). Do not re-add the refusal.
   const leaving = leavesWorktree(segments, root, cwd);
   return leaving === undefined
     ? null
     : outsideWorktree(`\`${leaving.join(" ")}\``, root);
 }
 
-/** Where a tool call runs: the worktree root and the directory the hook ran in. */
 export interface Place {
   readonly root: string;
   readonly cwd: string;
 }
 
-/** `reporting` is the role's kind from the registry (see checkDeliveryBash). */
 export function checkDelivery(
   role: string,
   reporting: boolean,
@@ -229,7 +186,6 @@ export function checkDelivery(
   if (!WRITE_TOOLS.has(tool)) {
     return null;
   }
-  // Every delivery role's file tools take the writer's path: inside the worktree is allowed, outside is refused (#2810).
   const path = input["file_path"] ?? input["notebook_path"];
   return typeof path === "string" && outside(root, path)
     ? outsideWorktree(tool, root)

@@ -10,7 +10,6 @@ const MIRROR = "ghcr.io/corekraft/kore/mirror";
 const SIGNER =
   "https://github.com/corekraft/kore/.github/workflows/release.yaml@refs/tags/v0.3.1";
 
-/** A lock as the release workflow emits it, built from the approved list. */
 function lockFor(repository: Repository, signer = SIGNER, mirror = MIRROR) {
   const entries = Object.fromEntries(
     approvedImageList(repository).map((entry) => {

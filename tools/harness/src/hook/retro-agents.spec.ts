@@ -1,7 +1,3 @@
-// Which agents the ledger shows launched, and how many days of ledger back it.
-// The ledger and the file system are mocked.
-// Docs: infra/plans/12-self-improving-loop.md (Step 2)
-
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Ledger, type LedgerEvent } from "../ledger/index.js";
 import { mainRoot, type CliDeps, type FileSystem } from "../runtime/index.js";

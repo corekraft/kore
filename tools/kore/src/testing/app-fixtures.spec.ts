@@ -21,10 +21,6 @@ import {
 } from "./app-fixtures.js";
 import { gatedOffReleaseAbsent } from "./webhook-fixtures.js";
 
-// ADR: 0028
-// The fixtures the platform and app specs share. Their repository, file and
-// path calls are faked here, so this spec never reads the real checkout.
-
 vi.mock("node:fs/promises", () => ({
   mkdtemp: vi.fn(),
   rm: vi.fn(),
@@ -305,7 +301,6 @@ describe("passthroughRegistry and the release lock files", () => {
     vi.mocked(mkdtemp).mockResolvedValue("/tmp/kore-release-lock-9");
     vi.mocked(join).mockImplementation((...parts: string[]) => parts.join("/"));
     vi.mocked(relative).mockReturnValue("x");
-    // Directories an earlier test wrote are still tracked; drain them first.
     await removeReleaseLocks();
     vi.mocked(rm).mockClear();
     await writeReleaseLock("/repo");

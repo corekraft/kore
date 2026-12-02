@@ -1,8 +1,5 @@
 import { fileURLToPath } from "node:url";
 
-// lint-staged runs from the repository root, where oxlint cannot find the
-// type-aware linter on its own; spawned commands inherit this path. The harness
-// pins the same oxlint-tsgolint as kore, so its lint uses this binary too.
 process.env.OXLINT_TSGOLINT_PATH = fileURLToPath(
   new URL("node_modules/.bin/tsgolint", import.meta.url),
 );

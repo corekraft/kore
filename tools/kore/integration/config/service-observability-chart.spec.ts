@@ -15,9 +15,6 @@ import {
 } from "../../src/config/index.js";
 import { withGatewayFlagsOff } from "../../src/testing/index.js";
 
-// ADR: 0114
-// ADR: 0177
-
 const run = promisify(execFile);
 const chartPath = "infra/charts/service-observability";
 
@@ -54,11 +51,9 @@ const fileBody = (doc: string, key: string): string => {
     .join("\n");
 };
 
-/** The Grafana alerting provisioning file the rules ConfigMap holds, parsed. */
 const alertFileOf = (rendered: string): unknown =>
   JSON.parse(fileBody(rulesOf(rendered), "services.yaml"));
 
-/** The uid the chart derives for a Service's alert: stable, and forty characters at most. */
 const alertUid = (service: string, alert: string): string =>
   "kore-" +
   createHash("sha256").update(`${service}/${alert}`).digest("hex").slice(0, 32);
@@ -118,7 +113,6 @@ test("each registered Service gets its own dashboard ConfigMap labelled for Graf
   assert.equal(dashboard.title, "Service shop");
 });
 
-/** One of the Service alerts the chart renders, as the Grafana rule it becomes for the shop Service. */
 interface ShopAlert {
   name: string;
   expr: string;
@@ -161,7 +155,6 @@ const shopAlerts: ShopAlert[] = [
   },
 ];
 
-/** The Grafana rule the chart must render for one shop alert: a query, then a threshold on it. */
 function shopRule(alert: ShopAlert) {
   return {
     uid: alertUid("shop", alert.name),

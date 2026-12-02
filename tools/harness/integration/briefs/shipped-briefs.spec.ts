@@ -12,9 +12,6 @@ import {
 import { buildBrief } from "../../src/session/index.js";
 import { reviewerBrief } from "../../src/judge/index.js";
 
-// The shipped text a session on hc reads: every agent definition, and every brief an hc session is started with or
-// sent. The RESULT line and the terminal addresses belong to the herdr path until its flip (plan 16, Step 6), so an
-// hc brief or definition that names either fails here. History (docs, ideas, retros) is not shipped text.
 const ROOT = resolve(import.meta.dirname, "../../../..");
 const AGENTS = join(ROOT, ".claude/agents");
 

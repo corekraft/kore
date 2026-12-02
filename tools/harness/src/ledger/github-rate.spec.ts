@@ -10,7 +10,6 @@ import {
   underReserve,
 } from "./github-rate.js";
 
-/** A lock-refresh hook and a runner answering the rate_limit call with `answer`. */
 function gh(answer: string) {
   const runner = fakeRunner();
   runner.run.mockResolvedValue(ok(answer));
@@ -20,7 +19,7 @@ function gh(answer: string) {
 describe("rateLimited", () => {
   it("names the time the core rate limit resets, and the call that hit it", async () => {
     const message = await rateLimited(
-      gh('{"resources":{"core":{"reset":1769904000}}}'), // 2026-02-01T00:00:00Z
+      gh('{"resources":{"core":{"reset":1769904000}}}'),
       "issue list",
     );
     expect(message).toBe(
@@ -50,7 +49,6 @@ describe("RATE_LIMITED", () => {
   });
 });
 
-/** The rate_limit answer with `core` and `graphql` requests left, both resetting at 2026-02-01T00:00:00Z. */
 const limits = (core: number, graphql: number) =>
   JSON.stringify({
     resources: {

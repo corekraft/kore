@@ -19,12 +19,10 @@ function event(kind: Kind, fields: Partial<LedgerEvent> = {}): LedgerEvent {
   };
 }
 
-/** A life that began with a spawn, with nothing yet charged. */
 function startedLife(): Life {
   return newLife(event("pane.spawned"), [...WINDOW]);
 }
 
-/** Runs one event through the charger and returns what it added, in order. */
 function charge(life: Life, e: LedgerEvent, at: number, start: number) {
   const added: [ToilKind, number][] = [];
   chargeToil((kind, ms) => added.push([kind, ms]), e, at, start, life);

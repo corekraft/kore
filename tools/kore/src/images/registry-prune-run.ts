@@ -11,15 +11,8 @@ import { createRegistryAdmin } from "./registry-admin.js";
 import { pruneRegistryTags } from "./registry-prune.js";
 import { ensureRegistryForward } from "./registry-service.js";
 
-// ADR: 0094
-
 const keepWindowMs = 7 * 24 * 60 * 60 * 1000;
 
-/**
- * Prunes the cluster's registry for `kore local up`: a no-op unless the
- * `registry-tag-pruning` flag is on. The push identity deletes, through the
- * registry's name; garbage collection runs in the registry container.
- */
 export async function pruneRegistryTagsInCluster(
   repository: Repository,
   runner: Runner,

@@ -30,10 +30,6 @@ import { failed, prNumber, repoOf } from "./judge-shared.js";
 const USAGE =
   "Run `harness pr evidence <pr> --run <command>... [--diagram <file>] [--test '<command>'...] [--json]`, once per command. A code profile needs --diagram and --test; a docs-only profile needs no --test and no local kb-check, as full.yml runs kb-check --strict, dispatched once per landing by harness queue merge.";
 
-/**
- * The context the guard reads for a Bash call run in the root, built as the hook builds it: an
- * unreadable inventory enforces every rule, so a refusal is never read as a pass.
- */
 async function guardContext(
   deps: CliDeps,
   root: string,
@@ -60,11 +56,6 @@ async function guardContext(
   };
 }
 
-/**
- * Why each command or named test is refused, by its place in its list: it reaches a cluster, or
- * the guard would block it as a Bash call. The guard is consulted only for one that reaches no
- * cluster, and its text is never echoed in a refusal.
- */
 export async function refusalsOf(
   commands: readonly string[],
   noun: string,
@@ -93,15 +84,6 @@ export async function refusalsOf(
   return reasons;
 }
 
-/**
- * Runs each named command in a clean checkout of pull request `pr`'s head, and each named test at
- * its merge base with only the test files applied, then writes the Evidence section (ADR 0195),
- * and returns the head and each run and test. Refuses before anything runs when there is no
- * command, or a command or test reaches a cluster or the guard would block it. Prints nothing:
- * each caller reports the result, so `pr open` can reuse it. A refused command or test runs
- * nothing and posts nothing. The exit code counts only the --run commands: a named test is
- * expected to fail at the merge base, and its verdict is in the section.
- */
 export async function writeEvidenceFor(
   context: CommandContext,
   pr: number,
@@ -140,7 +122,6 @@ export async function writeEvidenceFor(
   });
 }
 
-/** Runs the named commands at the head of the PR and reports each run; a failing run exits 1. */
 export async function prEvidenceRun(context: CommandContext): Promise<number> {
   const { deps, json } = context;
   try {
@@ -182,7 +163,7 @@ export async function prEvidenceRun(context: CommandContext): Promise<number> {
 
 const evidenceHelp: CommandHelp = {
   purpose:
-    "Runs each named command in a clean checkout of a pull request's head commit, then writes the Run part of the PR body's Evidence section: each command's exit code and its output, cut to its last 60 lines with the full output collapsed when it fits. Each named test runs in a clean checkout of the merge base of the head and the PR's base, with only the test files the PR changes applied from the head, after the --run commands have run there once as setup (their output is not proof); the Proof part then shows each test's output and what it proves: a test that fails at the merge base proves the change, one that passes does not, one that fails only on a missing import or module is not enough, and one that could not run there, exit 126 or 127 or a command not found, does not prove it and is stated as could not run at the merge base, naming the missing command. The evidence profile comes from the PR's one shape label, else its changed paths, when every one is Markdown outside the agent and skill prompts (a docs-only profile), else its safety pattern, and is printed: a code profile needs a Diagram part, a Mermaid file given with --diagram and included as written, and a Proof part, at least one --test; a contract profile (shape:contract) needs the same, and its Run part also renders each environment overlay its change touches at the merge base and at the head, with kore platform render --offline, and shows the diff, stated byte-identical when it is empty, and not met when the renders differ or cannot be compared; a docs-only profile needs a --run that names kb-check, and a Diagram part only when the change alters a plan's or ADR's structure or a flow; a decision needs its brief, a Refs line in the body; a part a profile does not need is a stated skip line. A part the profile needs but the writer did not supply refuses, before anything runs, with the flag that supplies it. Then it posts the kore/evidence commit status on the head commit, carrying a digest of the section, so a later edit or push is detectable: success when every command exits 0, failure otherwise.",
+    "Runs each named command in a clean checkout of a pull request's head commit, after installing from each lockfile the dependencies of tools/kore or tools/harness its change touches (npm ci, a failed install refuses the runs), then writes the Run part of the PR body's Evidence section: each command's exit code and its output, cut to its last 60 lines with the full output collapsed when it fits. Each named test runs in a clean checkout of the merge base of the head and the PR's base, with only the test files the PR changes applied from the head, after the --run commands have run there once as setup (their output is not proof); the Proof part then shows each test's output and what it proves: a test that fails at the merge base proves the change, one that passes does not, one that fails only on a missing import or module is not enough, and one that could not run there, exit 126 or 127 or a command not found, does not prove it and is stated as could not run at the merge base, naming the missing command. The evidence profile comes from the PR's one shape label, else its changed paths, when every one is Markdown outside the agent and skill prompts (a docs-only profile), else its safety pattern, and is printed: a code profile needs a Diagram part, a Mermaid file given with --diagram and included as written, and a Proof part, at least one --test; a contract profile (shape:contract) needs the same, and its Run part also renders each environment overlay its change touches at the merge base and at the head, with kore platform render --offline, and shows the diff, stated byte-identical when it is empty, and not met when the renders differ or cannot be compared; a docs-only profile needs a --run that names kb-check, and a Diagram part only when the change alters a plan's or ADR's structure or a flow; a decision needs its brief, a Refs line in the body; a part a profile does not need is a stated skip line. A part the profile needs but the writer did not supply refuses, before anything runs, with the flag that supplies it. Then it posts the kore/evidence commit status on the head commit, carrying a digest of the section, so a later edit or push is detectable: success when every command exits 0, failure otherwise.",
   when: "When a pull request's head is pushed and its change should show what it does and which tests prove it, before the judge reads it.",
   whenNot:
     "When the PR's checks are needed: use pr checks. A command or test that reaches a cluster, such as kubectl, helm or kore local, is refused, because evidence runs locally and never on a cluster.",

@@ -52,7 +52,6 @@ function ok(stdout = "") {
   return { stdout, stderr: "", code: 0 };
 }
 
-/** The gh read of one dependent: its comments' bodies and its label names. */
 function viewOf(comments: readonly string[], labels: readonly string[]) {
   return ok(
     JSON.stringify({

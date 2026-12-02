@@ -8,12 +8,10 @@ import type { Terminals } from "../terminal/index.js";
 import { terminalsFor } from "../session/index.js";
 import * as help from "./ledger-help.js";
 
-/** Opens the shared ledger, or says why it cannot; the ledger commands pass theirs in. */
 export type OpenLedger = (
   context: CommandContext,
 ) => Promise<{ ledger: Ledger } | { error: string }>;
 
-/** Refuses with the message: a JSON error with --json, else the message alone. Exit 1. */
 function refuse(
   context: CommandContext,
   message: string,
@@ -26,7 +24,6 @@ function refuse(
   return 1;
 }
 
-/** The session that owns the watch: the parent of the watch's own terminal. Undefined outside an hc terminal, or when it has no parent. */
 async function ownerOf(terminals: Terminals): Promise<string | undefined> {
   const self = terminals.self();
   if (self === undefined) {
@@ -36,10 +33,6 @@ async function ownerOf(terminals: Terminals): Promise<string | undefined> {
   return "error" in found ? undefined : found.parent;
 }
 
-/**
- * Types one line into the owner's terminal, through hc send, saying why the watch stopped. A report the owner's
- * terminal does not take is named on the watch's own log, so it is not lost silently.
- */
 async function reportToOwner(
   terminals: Terminals,
   log: (message: string) => void,
@@ -61,16 +54,10 @@ async function reportToOwner(
   }
 }
 
-/** The message of an error that stopped the follow, or the error's text when it is not an Error. */
 function reasonOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-/**
- * `harness ledger watch` (plan 16, Step 4 (e)): follows hc's terminals and records each session's reading as it
- * changes. It exits 0 when hc's stream ends cleanly, and 1 with the failure on stderr otherwise. Whenever it
- * stops, it tells the session that owns it why, through hc send to that session's terminal.
- */
 export function watchCommand(open: OpenLedger): Command {
   return {
     summary:

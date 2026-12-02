@@ -1,9 +1,3 @@
-// ADR: 0042
-// The claim check in kore validate mirrors the XRD schemas in the chart. The
-// chart stays the runtime owner, so this test fails when the chart drops a rule
-// or pattern the mirror relies on. The expected values are literals here: the
-// barrel-rule lint forbids reaching the config domain's files, and the mirror's
-// own behaviour is covered by its unit spec.
 import { readdir, readFile } from "node:fs/promises";
 import { expect, test } from "vitest";
 
@@ -12,10 +6,8 @@ const templates = new URL(
   import.meta.url,
 );
 
-/** The DNS label pattern the XRDs apply to tenant, parent and environment names. */
 const dnsLabelPattern = "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$";
 
-/** Rule messages the mirror relies on; each must still appear in the chart. */
 const mirroredRules = [
   "metadata.name must be a single DNS label",
   "metadata.name must not contain a double hyphen",
@@ -26,7 +18,6 @@ const mirroredRules = [
   'pattern: "^[a-z0-9]([a-z0-9]|-[a-z0-9])*$"',
   "metadata.name must start with a lowercase letter",
   "metadata.name must be at most 51 characters",
-  // The Organization rules for a suborg (ADR 0165), as the claim check words them.
   "must not contain a double hyphen: the suborg namespace is <suborg>",
   "the platform organization is the tenant root and has no parent",
   "spec.parent is required for a suborg; set it to",
@@ -34,7 +25,6 @@ const mirroredRules = [
   "spec.quota is required for a suborg, and has no default: set requests.cpu, requests.memory, pods and storage",
 ];
 
-/** The quota patterns the claim check mirrors, as the chart writes them. */
 const quotaPatterns = [
   'pattern: "^[0-9]+(\\\\.[0-9]+)?m?$"',
   'pattern: "^[0-9]+(\\\\.[0-9]+)?(Mi|Gi|Ti)$"',

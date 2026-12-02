@@ -1,6 +1,3 @@
-// Fixtures and the arrangement every spec of `decision inbox` starts from (#2232, #2262): the ledger, the root, the
-// inbox and digest text, the run's outcome, and the collaborators the command reads, each a vi.fn. Test support only:
-// each spec mocks the modules the command imports, since vi.mock applies to the file that calls it.
 import { vi } from "vitest";
 import {
   decisionInboxCounterOn,
@@ -26,16 +23,11 @@ export const WRITTEN =
   "Wrote the decision inbox and the two-way digest into the owner-items issue.\n";
 export const DRY_RUN = "Dry run: nothing written.\n";
 
-/** A run that rendered the inbox and the digest; written says whether it wrote them. */
 export const ok = (written: boolean) => ({
   ok: true as const,
   run: { since: SINCE, inbox: INBOX, digest: DIGEST, held: [], written },
 });
 
-/**
- * The arrangement every spec starts from: a repository with an owner and an open ledger, the two-way check on,
- * the re-check off, no held lines, and a run that writes. Each spec calls it from its own beforeEach.
- */
 export function arrangeDefaults(): void {
   vi.resetAllMocks();
   vi.mocked(ownerLogin).mockResolvedValue(OWNER);

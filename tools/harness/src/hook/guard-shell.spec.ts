@@ -1,5 +1,3 @@
-// Shell parsing for the guard: segments, command names, raw words and zsh qualifiers. `basename` is mocked.
-
 import { basename } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {

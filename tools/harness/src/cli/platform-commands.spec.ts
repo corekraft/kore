@@ -1,4 +1,3 @@
-// ADR: 0150
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { formatCharts, parseCharts } from "../ledger/index.js";
 import {

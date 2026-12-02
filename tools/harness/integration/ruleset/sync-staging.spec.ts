@@ -12,7 +12,6 @@ import {
   sync,
 } from "../../src/testing/index.js";
 
-// The declared checks require check and scan; live main still requires only check.
 const OLD = checksRule("check");
 const NEW = checksRule("check", "scan");
 

@@ -1,6 +1,3 @@
-// Fixtures and fakes the repository unit specs share. Not a unit, so it has no
-// spec of its own. The record helpers are mocked by each spec (vi.mock is per
-// file); defaultMocks() sets the behaviour those mocks answer with.
 import { vi } from "vitest";
 import {
   fakeClock,
@@ -39,7 +36,6 @@ export function setup() {
   return { fs, clock, repo };
 }
 
-/** parseIdea reads back a record for the path it was given; renderIdea renders a fixed file. */
 export function defaultMocks() {
   vi.mocked(parseIdea).mockImplementation((path) =>
     recordFixture({ path, number: "0001", slug: "probe" }),

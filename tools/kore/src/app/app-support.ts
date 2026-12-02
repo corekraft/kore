@@ -1,5 +1,3 @@
-// Fakes and fixtures shared by the app domain's unit specs. A support file is
-// not a unit, so it needs no spec of its own (ADR 0098).
 import { vi } from "vitest";
 import type { LockedImage } from "../images/index.js";
 import type { Repository } from "../config/index.js";
@@ -18,7 +16,6 @@ export function errno(code: string): NodeJS.ErrnoException {
   return Object.assign(new Error(code), { code });
 }
 
-/** A locked image whose fields the app units read; the signer is the only knob. */
 export function fakeImage(
   signer = "release@kore.dev",
   imageReference = reference,
@@ -26,7 +23,6 @@ export function fakeImage(
   return { reference: imageReference, digest, signer } as LockedImage;
 }
 
-/** A typed runner whose replies depend on the command and its arguments. */
 export function fakeRunner(
   stdout: (command: string, args: readonly string[]) => string = () => "",
 ) {
@@ -38,12 +34,6 @@ export function fakeRunner(
   return { runner: { run } as Runner, run };
 }
 
-/**
- * A local k3d repository with the fields the app units read. Overrides replace
- * the environment's fields, so `fakeRepository({ provider: "managed" })` is the
- * managed case. The one cast stands in for the rest of the overlay (versions,
- * catalog and so on), which these units never read.
- */
 export function fakeRepository(
   environment: Record<string, unknown> = {},
   root = "/repo",

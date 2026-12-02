@@ -1,7 +1,7 @@
 ---
 status: active
-summary: The capabilities Data protection and recovery offers, each with its status written by harness capability status from its evidence; the local encrypted export and restore, retained-data discovery, recovery objectives and the backup freshness row are decided, and the vps backup capabilities wait on #2568's decision on ADR 0155.
-last-verified: 2026-11-29
+summary: The capabilities Data protection and recovery offers, each with its status written by harness capability status from its evidence; the local encrypted export and restore, retained-data discovery, recovery objectives and the backup freshness row are decided, and so are the vps backup capabilities that accepted ADR 0155 decides (#2568, 2026-12-02); three vps capabilities without recorded products and one with two flags wait under Not yet a capability.
+last-verified: 2026-12-02
 capabilities:
   [
     {
@@ -59,6 +59,136 @@ capabilities:
       decided-by: [74],
       environments: {},
     },
+    {
+      id: scheduled-database-backup,
+      title: "Each backed-up database dumped daily through age to the target, one job at a time, by a read-only backup role",
+      status: decided,
+      flag: database-backups,
+      products: [data-protection, data-services, ship-an-app, rebuild-the-box],
+      items: [1638, 1639, 1644, 2533, 2534],
+      decided-by: [155],
+      environments: {},
+    },
+    {
+      id: backup-target,
+      title: "A typed backup target with a kind, interim or off-host, a write-only box credential, retention of the newest 14 and a controller prune",
+      status: decided,
+      flag: database-backups,
+      products: [data-protection, host-node],
+      items: [1635, 1643, 1668, 2609],
+      decided-by: [155],
+      environments: {},
+    },
+    {
+      id: database-backup-opt-in,
+      title: "A backup field on each database entry, refused on a Delete claim and without a target; platform databases are always backed up",
+      status: decided,
+      flag: database-backups,
+      products: [data-protection, golden-path, ship-an-app],
+      items: [1641],
+      decided-by: [155],
+      environments: {},
+    },
+    {
+      id: backup-gate-facts,
+      title: "The target kind and whether each service has data, published for the external Gateway check",
+      status: decided,
+      flag: database-backups,
+      products: [data-protection, name-serving, names-on-vps],
+      items: [1656],
+      decided-by: [155],
+      environments: {},
+    },
+    {
+      id: restorable-backup,
+      title: "A database's newest backup is restorable when its freshness record and drill evidence agree: digest and size as the job recorded, under 24 hours old, and a passing restore drill within 30 days",
+      status: decided,
+      flag: database-backups,
+      products: [data-protection, database-change, ship-an-app],
+      items: [1652, 2220, 2534, 2535, 1671],
+      decided-by: [155],
+      environments: {},
+    },
+    {
+      id: target-restore,
+      title: "kore data restore pulls a backup from the target, decrypts it on the controller and loads it, refusing a non-empty database without a second opt-in",
+      status: decided,
+      flag: database-backups,
+      products: [data-protection, rebuild-the-box],
+      items: [1650, 1671],
+      decided-by: [155],
+      environments: {},
+    },
+    {
+      id: destroy-needs-restorable,
+      title: "kore platform destroy is refused without a restorable backup, and takes a final backup before any data removal",
+      status: decided,
+      flag: database-backups,
+      products: [data-protection, suborgs],
+      items: [1654],
+      decided-by: [155],
+      environments: {},
+    },
+    {
+      id: rollout-needs-restorable,
+      title: "A rollout that changes CloudNativePG, the PostgreSQL composition, OpenBao or k3s is refused unless each database and the OpenBao snapshot is restorable",
+      status: decided,
+      flag: database-backups,
+      products: [data-protection, platform-releases],
+      items: [1655],
+      decided-by: [155],
+      environments: {},
+    },
+    {
+      id: scratch-clone,
+      title: "A database cloned from the live primary into a scratch database, never stored, which Database change safety's shadow run uses",
+      status: decided,
+      flag: database-backups,
+      products: [data-protection, database-change],
+      items: [1657, 2505],
+      decided-by: [155, 171],
+      environments: {},
+    },
+    {
+      id: openbao-snapshot,
+      title: "A daily encrypted Raft snapshot of OpenBao, written to the same target under the same retention",
+      status: decided,
+      flag: openbao-snapshots,
+      products: [data-protection, secrets, rebuild-the-box],
+      items: [1659],
+      decided-by: [155, 167],
+      environments: {},
+    },
+    {
+      id: openbao-snapshot-restore,
+      title: "An OpenBao snapshot restored into a fresh instance from the controller",
+      status: decided,
+      flag: openbao-snapshots,
+      products: [data-protection, secrets, rebuild-the-box],
+      items: [1660],
+      decided-by: [155, 167],
+      environments: {},
+    },
+    {
+      id: ledger-copy,
+      title: "The stage ledger copied daily, encrypted, to the target",
+      status: decided,
+      flag: database-backups,
+      products: [data-protection, factory],
+      items: [1664],
+      decided-by: [155],
+      environments: {},
+    },
+    {
+      id: backup-alerts,
+      title: "Notify-only alerts for a failed or missed backup and an unreadable target, on Signals and alerts' one path",
+      status: decided,
+      flag: database-backups,
+      products: [data-protection, signals-alerts],
+      items: [1665],
+      decided-by: [155],
+      environments: {},
+    },
   ]
 ---
 
@@ -70,9 +200,12 @@ from its evidence, never by hand
 Refinements of 2026-11-29). What each one offers and refuses is in the
 [charter](CHARTER.md).
 
-The five below are decided by accepted ADRs and work in local. The vps
-backup capabilities rest on ADR 0155, which is `proposed`, so they are listed
-under [Not yet a capability](#not-yet-a-capability) until #2568 decides it.
+The five local capabilities are decided by accepted ADRs and work in local.
+The vps backup capabilities are decided by
+[ADR 0155](decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md),
+accepted on #2568 on 2026-12-02 with its "What restorable means" bullet as
+answered on #2611. Three of them, and `backup-before-migration`, are listed
+under [Not yet a capability](#not-yet-a-capability).
 
 ## encrypted-data-export
 
@@ -180,80 +313,218 @@ the status exit code nor the admission gate reads it.
 - **Items:** none open.
 - **Environments:** none activated; it has no flag.
 
+## scheduled-database-backup
+
+Each backed-up database is dumped daily through `age` to the target, one job at
+a time, by a read-only `backup` role that reads the replica when there is one.
+Its password is generated and copied into one backup-job namespace per
+environment, and that namespace alone holds the write-only target credential
+(#2533, option A).
+
+- **Decided by**
+  [ADR 0155](decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md#decision)
+  (accepted on #2568, 2026-12-02).
+- **Flag:** `database-backups`, off in every overlay and not applicable to
+  local and managed-example.
+- **Products:** Data protection and recovery itself; Data services; Ship an
+  app; Rebuild the box.
+- **Items:** #1638 and #1639 (built), #1644, #2533 (answered, option A), #2534.
+- **Environments:** none activated.
+
+## backup-target
+
+A typed target with a kind, `interim` or `off-host`, a write-only credential for
+the box, retention of the newest 14 and a controller prune. The interim target
+is the pinned SeaweedFS and is labelled "mechanics proven, not off-host" in
+status and drill records.
+
+- **Decided by**
+  [ADR 0155](decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md#decision)
+  (accepted on #2568, 2026-12-02).
+- **Flag:** `database-backups`.
+- **Products:** Data protection and recovery itself; Host and node.
+- **Items:** #1635 and #1643 (built), #1668 (the interim SeaweedFS, Host and
+  node's), #2609 (the off-host bucket, the owner's purchase; #2115 closed as its
+  duplicate).
+- **Environments:** none activated.
+
+## database-backup-opt-in
+
+`backup` on each database entry, refused on a `Delete` claim and without a
+target. Platform databases are always backed up, and the rest are reported
+unprotected.
+
+- **Decided by**
+  [ADR 0155](decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md#decision)
+  (accepted on #2568, 2026-12-02).
+- **Flag:** `database-backups`.
+- **Products:** Data protection and recovery itself; Golden-path app kit; Ship
+  an app.
+- **Items:** #1641 (built).
+- **Environments:** none activated.
+
+## backup-gate-facts
+
+The target kind and whether each service has data, published for the external
+Gateway check.
+
+- **Decided by**
+  [ADR 0155](decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md#decision)
+  (accepted on #2568, 2026-12-02).
+- **Flag:** `database-backups`.
+- **Products:** Data protection and recovery itself; Name serving; Names on vps.
+- **Items:** #1656 (built).
+- **Environments:** none activated.
+
+## restorable-backup
+
+A database's newest backup is restorable when its freshness record and the
+drill evidence agree: the digest and size the job recorded when it uploaded the
+object, under 24 hours old, and a passing restore drill within the last 30 days.
+The rule reads no target object and no credential, as the owner answered on
+#2611 (option A) and #2610 (option 2). It is the rule every gate that needs a
+backup asks, defined in the [glossary](GLOSSARY.md).
+
+- **Decided by**
+  [ADR 0155](decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md#decision)
+  (accepted on #2568, 2026-12-02, with the bullet as amended), and #1652, the
+  closed decision on the rule.
+- **Flag:** `database-backups`.
+- **Products:** Data protection and recovery itself; Database change safety;
+  Ship an app.
+- **Items:** #1652 (closed), #2220 (its brief), #2534, #2535, #1671.
+- **Environments:** none activated.
+
+## target-restore
+
+`kore data restore --environment vps --from <object>` pulls the object from the
+target, decrypts it on the controller and loads it, refusing a non-empty
+database without `--overwrite-data --yes`.
+
+- **Decided by**
+  [ADR 0155](decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md#decision)
+  (accepted on #2568, 2026-12-02).
+- **Flag:** `database-backups`.
+- **Products:** Data protection and recovery itself; Rebuild the box.
+- **Items:** #1650 and #1671 (the live drill).
+- **Environments:** none activated.
+
+## destroy-needs-restorable
+
+`kore platform destroy --environment vps` is refused while a retained database
+has no restorable backup, and a final backup is taken before any data removal.
+
+- **Decided by**
+  [ADR 0155](decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md#decision)
+  (accepted on #2568, 2026-12-02).
+- **Flag:** `database-backups`.
+- **Products:** Data protection and recovery itself; Suborgs.
+- **Items:** #1654.
+- **Environments:** none activated.
+
+## rollout-needs-restorable
+
+A rollout that changes CloudNativePG, the PostgreSQL composition, OpenBao or
+k3s is refused unless each backed-up database and the OpenBao snapshot have a
+restorable backup. #2304 splits the integration ticket.
+
+- **Decided by**
+  [ADR 0155](decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md#decision)
+  (accepted on #2568, 2026-12-02).
+- **Flag:** `database-backups`.
+- **Products:** Data protection and recovery itself; Platform releases.
+- **Items:** #1655.
+- **Environments:** none activated.
+
+## scratch-clone
+
+A database cloned from the live primary into a scratch database, never stored.
+Database change safety's shadow run uses it, as ADR 0171 says after #2505.
+
+- **Decided by**
+  [ADR 0155](decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md#decision)
+  (accepted on #2568) and
+  [ADR 0171](../database-change/decisions/0171-app-migrations-run-before-the-rollout-expand-first-and-contract-after-the-soak.md#status)
+  (accepted on #2505), both on 2026-12-02.
+- **Flag:** `database-backups`.
+- **Products:** Data protection and recovery itself; Database change safety.
+- **Items:** #1657, #2505.
+- **Environments:** none activated.
+
+## openbao-snapshot
+
+A daily encrypted Raft snapshot of OpenBao, encrypted to the same recipients and
+written to the same target under the same retention and write-only credential.
+
+- **Decided by**
+  [ADR 0155](decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md#decision)
+  (accepted on #2568, 2026-12-02) and
+  [ADR 0167](../secrets/decisions/0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md#decision)
+  (accepted on #2588, 2026-11-30).
+- **Flag:** `openbao-snapshots`, which requires the OpenBao provider flag and
+  `database-backups`.
+- **Products:** Data protection and recovery itself; Secrets; Rebuild the box.
+- **Items:** #1659 (blocked by #2569, a request to Secrets).
+- **Environments:** none activated.
+
+## openbao-snapshot-restore
+
+An OpenBao snapshot restored into a fresh instance from the controller.
+
+- **Decided by**
+  [ADR 0155](decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md#decision)
+  (accepted on #2568, 2026-12-02) and
+  [ADR 0167](../secrets/decisions/0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md#decision)
+  (accepted on #2588, 2026-11-30).
+- **Flag:** `openbao-snapshots`.
+- **Products:** Data protection and recovery itself; Secrets; Rebuild the box.
+- **Items:** #1660.
+- **Environments:** none activated.
+
+## ledger-copy
+
+The stage ledger copied daily, encrypted, to the target. #2304 splits the
+ticket.
+
+- **Decided by**
+  [ADR 0155](decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md#decision)
+  (accepted on #2568, 2026-12-02).
+- **Flag:** `database-backups`.
+- **Products:** Data protection and recovery itself; Factory.
+- **Items:** #1664.
+- **Environments:** none activated.
+
+## backup-alerts
+
+Notify-only alerts for a failed or missed backup and an unreadable target, on
+Signals and alerts' one path. They never gate admission.
+
+- **Decided by**
+  [ADR 0155](decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md#decision)
+  (accepted on #2568, 2026-12-02).
+- **Flag:** `database-backups`.
+- **Products:** Data protection and recovery itself; Signals and alerts.
+- **Items:** #1665.
+- **Environments:** none activated.
+
 ## Not yet a capability
 
-These capabilities rest on
-[ADR 0155](decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md),
-which is `proposed`. A capability enters the list above only once an accepted
-ADR or a closed `shape:decision` item decides it. #2568 asks for that
-decision; once it closes, each entry below is added with `decided-by: [155]`,
-and the status command writes its rung. The built work (#1635, #1638, #1639,
-#1641, #1643, #1656) has no `shape:impl` label, and the status command counts
-only `shape:impl` items toward `built`.
+These three capabilities and one more wait. Each is listed with the record it
+takes once it is decided, and the status command counts only `shape:impl` items
+toward `built`.
 
-The vps flags are `database-backups` and `openbao-snapshots`. Both are off in
-every overlay and not applicable to local and managed-example. #2536 turns
-them on after the two live drills, #1671 and #1672.
-
-- **`scheduled-database-backup`**: each backed-up database is dumped daily
-  through `age` to the target, one job at a time, by a read-only `backup`
-  role that reads the replica when there is one. Flag `database-backups`.
-  Products: data-protection, data-services, ship-an-app, rebuild-the-box.
-  Items: #1638 and #1639 (built), #1644, #2533 (the credentials, the owner's),
-  #2534.
-- **`backup-target`**: a typed target with a kind (`interim` or
-  `off-host`), a write-only credential for the box, retention of the newest 14
-  and a controller prune. Flag `database-backups`. Products: data-protection,
-  host-node. Items: #1635 and #1643 (built), #1668 (the interim SeaweedFS,
-  Host and node's), #2115 (the off-host bucket, the owner's purchase).
-- **`database-backup-opt-in`**: `backup` on each database entry, refused on a
-  `Delete` claim and without a target; platform databases are always backed
-  up, and the rest are reported unprotected. Flag `database-backups`.
-  Products: data-protection, golden-path, ship-an-app. Items: #1641 (built).
-- **`backup-gate-facts`**: the target kind and whether each service has
-  data, published for the external Gateway check. Flag `database-backups`.
-  Products: data-protection, name-serving, names-on-vps. Items: #1656 (built).
-- **`restorable-backup`**: the one rule every gate asks, defined in the
-  [glossary](GLOSSARY.md). Flag `database-backups`. Products: data-protection,
-  database-change, ship-an-app. Items: #1652 (the decision), #2220 (its brief),
-  #2534, #2535, #1671. It is decided once #1652 closes, without waiting for
-  #2568.
+- **`backup-before-migration`**: a backup as the first PreSync hook of a release
+  that carries a migration. ADR 0171 and ADR 0155 decide it, but its work needs
+  two flags, `database-backups` and `app-delivery`, and a capability entry names
+  one flag. Products: data-protection, database-change, golden-path,
+  ship-an-app. Items: #1658 (split by #2304). The owner or the planner names the
+  flag on #1658 before it enters the list.
+- **`on-demand-backup`**: `kore data backup --environment vps` runs the job and
+  waits for its manifest. Flag `database-backups`. Items: #1649. Its products
+  are not recorded in this file yet.
 - **`vps-backup-freshness`**: each backup's last success recorded in one
   ConfigMap, read by the `backups` row on vps. Flag `database-backups`. Items:
-  #1647.
-- **`on-demand-backup`**: `kore data backup --environment vps` runs the job
-  and waits for its manifest. Flag `database-backups`. Items: #1649.
-- **`target-restore`**: `kore data restore --environment vps --from <object>`
-  pulls, decrypts on the controller and loads. Flag `database-backups`.
-  Products: data-protection, rebuild-the-box. Items: #1650, #1671.
-- **`destroy-needs-restorable`**: `kore platform destroy` refused without a
-  restorable backup, and a final backup taken before any data removal. Flag
-  `database-backups`. Products: data-protection, suborgs. Items: #1654.
-- **`rollout-needs-restorable`**: a rollout that changes CloudNativePG, the
-  PostgreSQL composition, OpenBao or k3s refused unless each is restorable.
-  Flag `database-backups`. Products: data-protection, platform-releases.
-  Items: #1655 (an integration ticket that #2304 splits).
-- **`backup-before-migration`**: a backup as the first PreSync hook of a
-  release that carries a migration. Flags `database-backups` and
-  `app-delivery`. Products: data-protection, database-change, golden-path,
-  ship-an-app. Items: #1658 (split by #2304).
-- **`scratch-clone`**: a database cloned from the live primary into a
-  scratch database, never stored. Flag `database-backups`. Products:
-  data-protection, database-change. Items: #1657. Whether Database change
-  safety's shadow run uses it, or a restore of the latest backup, is open under
-  #2505.
-- **`openbao-snapshot`** and **`openbao-snapshot-restore`**: a daily
-  encrypted Raft snapshot, and its restore into a fresh instance from the
-  controller. Flag `openbao-snapshots`. Products: data-protection, secrets,
-  rebuild-the-box. Items: #1659 (blocked by #2569, a request to Secrets) and
-  #1660.
-- **`weekly-restore-drill`**: the canary database restored every week
-  without a person, with the drill-only identity. Flag `database-backups`.
-  Items: #1663.
-- **`ledger-copy`**: the stage ledger copied daily, encrypted, to the
-  target. Flag `database-backups`. Products: data-protection, factory. Items:
-  #1664 (split by #2304).
-- **`backup-alerts`**: notify-only alerts for a failed or missed backup and
-  an unreadable target, on Signals and alerts' one path. Flag
-  `database-backups`. Products: data-protection, signals-alerts. Items:
-  #1665.
+  #1647. Its products are not recorded in this file yet.
+- **`weekly-restore-drill`**: the canary database restored every week without a
+  person, with the drill-only identity. Flag `database-backups`. Items: #1663.
+  Its products are not recorded in this file yet.

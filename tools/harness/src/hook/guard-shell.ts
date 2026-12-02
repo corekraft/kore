@@ -1,10 +1,7 @@
-// Shell parsing for the guard: split a command into segments of words, find the
-// command each segment runs, and scan raw words for zsh pitfalls.
 import { basename } from "node:path";
 
 const OPERATORS = new Set([";", "&&", "||", "|", "&", "\n"]);
 
-/** Accumulates the words and segments of one command as it is scanned. */
 class Splitter {
   readonly segments: string[][] = [];
   private tokens: string[] = [];
@@ -43,7 +40,6 @@ class Splitter {
     this.inWord = true;
   }
 
-  /** Handles the character at `i`; returns the index of the last one consumed. */
   private step(i: number): number {
     const char = this.command[i] as string;
     const next = this.command[i + 1];
@@ -66,7 +62,6 @@ class Splitter {
     } else if (this.isSingleOperator(i, char)) {
       this.endSegment();
     } else if (char === ">" && this.startsRedirect()) {
-      // `echo x>file`: the redirect starts its own word, so the guards see `>file`.
       this.endWord();
       this.append(char);
     } else {
@@ -75,13 +70,11 @@ class Splitter {
     return i;
   }
 
-  /** Whether an unquoted `>` follows word text that is not just a file descriptor (`2>`) or `&`, `>`: text glued to a redirect. */
   private startsRedirect(): boolean {
     return this.inWord && !/^(?:\d*|&|\d*>|&>)$/.test(this.word);
   }
 
   private isSingleOperator(i: number, char: string): boolean {
-    // `>|` forces a redirect to overwrite: one operator, not a pipe.
     return (
       (char === "|" && !(this.inWord && this.word.endsWith(">"))) ||
       (char === "&" &&
@@ -107,7 +100,6 @@ class Splitter {
   }
 }
 
-/** Split a shell command into segments of unquoted-word tokens. */
 export function splitSegments(command: string): string[][] {
   return new Splitter(command)
     .run()
@@ -119,7 +111,6 @@ export function splitSegments(command: string): string[][] {
 
 const WRAPPERS = new Set(["sudo", "env", "time", "command", "nohup", "exec"]);
 
-/** Return the command name and its arguments, skipping env assignments and wrappers. */
 export function commandOf(tokens: readonly string[]): {
   name: string;
   args: string[];
@@ -152,8 +143,6 @@ export const hasFlag = (args: readonly string[], flag: string): boolean =>
 export const firstPositional = (args: readonly string[]): string | undefined =>
   args.find((arg) => !arg.startsWith("-"));
 
-// Heredoc bodies are data, not shell words: scan only up to the line that
-// opens the first heredoc.
 export function shellText(command: string): string {
   const start = command.indexOf("<<");
   if (start < 0) {
@@ -176,7 +165,6 @@ const WORD_BREAK = new Set([
   ">",
 ]);
 
-// $?, $*, $#, $@ and the other special parameters expand before globbing.
 const SPECIAL_PARAMETER = /^[?*#@!$0-9-]$/;
 
 export interface RawWord {
@@ -185,17 +173,14 @@ export interface RawWord {
   equals: boolean;
 }
 
-// Operators that end a command segment: a pipe, a list, a background job, a newline.
 const SEGMENT_BREAK = new Set([";", "&", "|", "\n"]);
 
-/** Collects raw words, tracking quotes and command segments, as a command is scanned. */
 class WordScanner {
   readonly words: RawWord[] = [];
   readonly segments: RawWord[][] = [];
   private segment: RawWord[] = [];
   private word: RawWord | null = null;
   private quote: string | null = null;
-  // Inside $'...' a backslash escapes the next character, as it does in double quotes.
   private ansi = false;
 
   constructor(private readonly command: string) {}
@@ -228,7 +213,6 @@ class WordScanner {
     this.segment = [];
   }
 
-  /** Handles the character at `i`; returns the index of the last one consumed. */
   private step(i: number): number {
     const char = this.command[i] as string;
     const next = this.command[i + 1];
@@ -285,19 +269,16 @@ class WordScanner {
   }
 }
 
-/** Raw shell words, noting an unquoted * or ? and an unquoted leading =. */
 export function rawWords(command: string): RawWord[] {
   return new WordScanner(command).run();
 }
 
-/** Raw shell words grouped by the command segment they belong to, split at ; && || | & and newlines. */
 export function rawSegments(command: string): RawWord[][] {
   const scanner = new WordScanner(command);
   scanner.run();
   return scanner.segments;
 }
 
-/** The first unquoted zsh glob qualifier that runs code: `e:'cmd':` evaluates a string and `+name` calls a function, after any word (`*(e:'cmd':)`, `a(e:'cmd':)`, `{a,b}(e:'cmd':)`). `$(`, `<(` and `>(` are substitutions, checked apart. */
 export function execGlobQualifier(command: string): string | undefined {
   let quote: string | null = null;
   for (let i = 0; i < command.length; i++) {
@@ -320,7 +301,6 @@ export function execGlobQualifier(command: string): string | undefined {
 
 const SCRIPT_SHELLS = new Set(["bash", "sh", "zsh", "dash", "ksh"]);
 
-/** The script a shell is given with -c (`-c`, `-lc`), or the line eval runs, in a segment; undefined for any other command. */
 export function scriptOf(segment: readonly string[]): string | undefined {
   const { name, args } = commandOf(segment);
   if (name === "eval") {

@@ -1,30 +1,15 @@
-// The writer price table (#868, parent #825; cache and long-prompt prices #1001, spec #997):
-// the published model prices, pinned with the date they were read from
-// https://platform.claude.com/docs/en/about-claude/pricing. The ledger's token.split
-// reading counts each model's input, cache-write (5 minute and 1 hour), cache-read and
-// output tokens per prompt step, so a cost is priced from these rates per request. The
-// writer cost in the flow report still weights tokens by the input price alone (priceWeight).
-
 export const PRICES_AS_OF = "2026-11-17";
 
-/** The model whose input price is the weight 1. */
 export const PRICE_BASELINE = "claude-haiku-5-5";
 
-/**
- * A request whose prompt is over this many tokens pays a model's `overStep` prices, on
- * the whole request, cache hits included. Only Haiku has a step.
- */
 export const PROMPT_STEP_TOKENS = 100_000;
 
-/** The prompt steps a request's prompt length falls in. */
 export type PromptStep = "low" | "high";
 
-/** The step a prompt's length falls in: at or under PROMPT_STEP_TOKENS is low, over it high. */
 export function promptStepOf(promptTokens: number): PromptStep {
   return promptTokens > PROMPT_STEP_TOKENS ? "high" : "low";
 }
 
-/** USD per million tokens for one prompt step. */
 export interface Rates {
   inputPerMTok: number;
   cacheWrite5mPerMTok: number;
@@ -34,14 +19,9 @@ export interface Rates {
 }
 
 export interface ModelPrice extends Rates {
-  /** The rates for a request over PROMPT_STEP_TOKENS; absent where the model has one price. */
   overStep?: Rates;
 }
 
-/**
- * USD per million tokens, as published on PRICES_AS_OF. Output is five times input for
- * every model; cache reads and writes are not, so a tier's cost depends on its token mix.
- */
 export const MODEL_PRICES: Readonly<Record<string, ModelPrice>> = {
   "claude-fable-5-2": {
     inputPerMTok: 8,
@@ -80,7 +60,6 @@ export const MODEL_PRICES: Readonly<Record<string, ModelPrice>> = {
   },
 };
 
-/** A model's weight: its input price over the baseline's; undefined for a model the table does not price. */
 export function priceWeight(model: string): number | undefined {
   const price = Object.hasOwn(MODEL_PRICES, model)
     ? MODEL_PRICES[model]

@@ -27,7 +27,6 @@ const REPOSITORY = {
   [NEW_PATH]: adrFile("0003", "third"),
 };
 
-/** The lookup over these files: the one file whose name carries the number, in any decisions folder; rejects as the real lookup does (ADR 0098). */
 function lookupOver(files: Record<string, string>) {
   return (_fs: unknown, _root: string, number: number | string) => {
     const wanted = String(number).padStart(4, "0");

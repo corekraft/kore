@@ -1,7 +1,3 @@
-// ADR: 0104
-// Stubs the platform's own ./admission-gate.js (ADR 0104): opening and closing
-// the gate talks to the cluster, which this spec does not have, so both are
-// no-ops here. The gate itself is covered in platform.admission-gate.spec.ts.
 vi.mock("../../src/platform/admission-gate.js", async (importOriginal) => ({
   ...(await importOriginal<
     typeof import("../../src/platform/admission-gate.js")

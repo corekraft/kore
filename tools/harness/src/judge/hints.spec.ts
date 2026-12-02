@@ -5,7 +5,6 @@ import { add, ctx, del, file, withSides } from "./tooling.fixtures.js";
 
 vi.mock("./tooling.js", () => ({ isTooling: () => false }));
 
-// The changed files are built from their hunks; the diff text is read by diff.spec.ts and the PR-level spec.
 const overlay = (env: string, flag: string, value: boolean): ChangedFile =>
   file(`infra/environments/${env}/environment.yaml`, [
     [ctx('  "features": {'), add(`    "${flag}": ${value},`), ctx("  }")],
@@ -115,7 +114,6 @@ describe("hintsFor feature-flagged", () => {
 });
 
 describe("hintsFor reads the features object of an overlay", () => {
-  // The line copied from infra/environments/local/environment.yaml.
   const REAL_LINE = '  "features": { "ingress-agentgateway": false },';
 
   it("reads the real inline overlay format", () => {

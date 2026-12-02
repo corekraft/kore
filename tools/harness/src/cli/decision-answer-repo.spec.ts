@@ -3,10 +3,6 @@ import { ghJson } from "../ledger/index.js";
 import { contextWith } from "./command-support.js";
 import { repoName } from "./decision-answer-decide.js";
 
-// repoName is the unit (#2259, slice 3): it moved from decision-answer-commands.ts so that file stays within its
-// line budget, and it reads the repository's name from gh through ghJson. ghJson is the one sibling it reaches, so
-// it is mocked; the runner is handed to ghJson and is never run here.
-
 vi.mock("../decision/index.js");
 vi.mock("../ledger/index.js");
 

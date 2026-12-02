@@ -8,18 +8,10 @@ import {
 } from "./verdict-ports.js";
 import { checkVerdictRoute } from "./verdict-route.js";
 
-// The route record of a posted verdict (#2254): decision post verdict, with decision-two-way-check on, runs it
-// once the verdict is on record, and records decision.route-checked with the check's door beside the challenger's.
-
-/** The ports the route record reaches GitHub and the ledger through. */
 export interface RoutePorts {
-  /** Reads the brief issue's body as GitHub holds it. */
   readonly brief: (issue: number) => Promise<string>;
-  /** Reads the comments on the brief issue, which hold the verdicts on record. */
   readonly comments: (issue: number) => Promise<readonly IssueComment[]>;
-  /** Whether the ledger already holds the event of this kind for this issue, session and digest. */
   readonly recorded: RecordedPort;
-  /** Records decision.route-checked: the check's door beside the challenger's, under the challenger's session and digest. */
   readonly recordRoute: (event: {
     number: number;
     checkDoor: VerdictDoor;
@@ -29,7 +21,6 @@ export interface RoutePorts {
   }) => Promise<{ ok: true } | { ok: false; message: string }>;
 }
 
-/** The verdict just posted: its brief issue, its comment's URL, the challenger's door, session and the brief digest. */
 export interface PostedRoute {
   readonly issue: number;
   readonly url: string;
@@ -38,12 +29,6 @@ export interface PostedRoute {
   readonly digest: string;
 }
 
-/**
- * Checks the brief once the verdict is on record, and records decision.route-checked beside the
- * challenger's door. A route already recorded for this verdict is left as it is, so a rerun records it once.
- * The check cannot run when the brief names no writer marker or cannot be read; the refusal then names the
- * command that resumes it. When the event is not recorded, the refusal gives the verdict's URL and that command.
- */
 export async function recordVerdictRoute(
   ports: RoutePorts,
   posted: PostedRoute,
@@ -83,7 +68,6 @@ export async function recordVerdictRoute(
   }
 }
 
-/** The door the check gives the brief, with the verdicts on record; refused when the brief names no writer marker. */
 async function checkedDoor(
   ports: RoutePorts,
   issue: number,

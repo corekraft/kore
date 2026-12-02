@@ -1,6 +1,3 @@
-// The kb barrel: exactly the entry points the rest of the harness uses, each the module's own function.
-// Docs: infra/plans/4-knowledge.md#step-3-knowledge-health-check
-
 import { expect, test, vi } from "vitest";
 import * as kb from "./index.js";
 import { FlowError, parseFlow } from "./flow-value.js";

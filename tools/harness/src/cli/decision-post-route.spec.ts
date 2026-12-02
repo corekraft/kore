@@ -3,16 +3,10 @@ import { numberedIssue } from "../idea/index.js";
 import { contextWith, fakeLedger } from "./command-support.js";
 import { routePorts } from "./decision-post-route.js";
 
-// routePorts is the unit for its three ports: the comments on the brief issue, read through gh, whether the
-// ledger holds an event for a verdict, and decision.route-checked through the ledger (#2254). The runner, the
-// issue resolver and the ledger are fakes or mocks (ADR 0098). The command's use of them is in
-// decision-post-verdict-on.spec.ts.
-
 vi.mock("../idea/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../idea/index.js")>()),
   numberedIssue: vi.fn(),
 }));
-// The unit takes only the DecisionError class from the decision barrel, an error class that stays real.
 vi.mock("../decision/index.js", async (importOriginal) => ({
   DecisionError: (await importOriginal<typeof import("../decision/index.js")>())
     .DecisionError,
@@ -26,7 +20,6 @@ const ENV = {
 };
 const DIGEST = "d".repeat(64);
 
-/** A runner whose gh calls answer with the given reply. */
 function runnerReplying(
   reply: { code: number; stdout: string; stderr: string } = {
     code: 0,
@@ -37,7 +30,6 @@ function runnerReplying(
   return vi.fn(() => Promise.resolve(reply));
 }
 
-/** A command context for the verdict operand, with its stdout and stderr captured. */
 function contextFor(run: ReturnType<typeof runnerReplying>) {
   const stdout = vi.fn<(text: string) => void>();
   const stderr = vi.fn<(text: string) => void>();

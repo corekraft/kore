@@ -19,18 +19,11 @@ function entriesOf(text: string): Entry[] {
       if (entry !== null && typeof entry === "object") {
         entries.push(entry as Entry);
       }
-    } catch {
-      // A torn line is not worth losing the sample.
-    }
+    } catch {}
   }
   return entries;
 }
 
-/**
- * Whether the local platform was up: the local environment journal's last
- * operation is not a stop, down or destroy and did not fail. An operation still
- * running counts as up. No readable journal means not up.
- */
 export async function platformUp(
   fs: Pick<FileSystem, "readFile">,
   root: string,

@@ -1,6 +1,5 @@
 import type { Signal } from "./watchdog.js";
 
-/** The process groups of running children that lead a group of their own. */
 export class LiveGroups {
   private readonly pids = new Set<number>();
   add(pid: number): void {
@@ -14,7 +13,6 @@ export class LiveGroups {
   }
 }
 
-/** Signals a whole process group; a group that is already gone is not an error. */
 export function killGroup(pid: number, signal: Signal): void {
   try {
     process.kill(-pid, signal);
@@ -36,14 +34,6 @@ const signalExitCodes = [
   ["SIGTERM", 143],
 ] as const;
 
-/**
- * Detached children no longer receive the terminal's Ctrl-C, and Node's default
- * signal handling ends Kore without an `exit` event, so without this a killed
- * Kore would leave kubectl, helm or k3d running with the environment lock gone.
- * On SIGINT or SIGTERM every live group gets SIGTERM, then Kore exits 130 or
- * 143 unless another handler (the live lock's) is left to decide. A
- * normal exit kills any group still running.
- */
 export function installSignalReaper(
   proc: ProcessLike,
   groups: LiveGroups,

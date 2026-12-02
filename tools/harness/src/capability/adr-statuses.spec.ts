@@ -1,6 +1,3 @@
-// The status of each ADR a capability lists in decided-by, which the status run resolves itself through the ADR lookup now that the kb parser reads only the numbers. The lookup is mocked; only the ADR error classes are real (ADR 0098, ADR 0193, #2281).
-// ADR: 0193
-
 import { beforeEach, expect, test, vi } from "vitest";
 import {
   AdrDuplicateError,
@@ -60,7 +57,6 @@ const deps: AdrDeps = {
   read: (path) => TEXTS[path] ?? null,
 };
 
-/** The lookup's answer for each number: a path, or an error to reject with. */
 function lookupAnswers(answers: Record<number, string | Error>) {
   vi.mocked(adrPathByNumber).mockImplementation((_fs, _root, number) => {
     const answer = answers[Number(number)];

@@ -5,13 +5,6 @@ import type { Terminals } from "../terminal/index.js";
 import { liveSessionCount } from "./live-sessions.js";
 import { platformUp } from "./platform-up.js";
 
-/**
- * Appends one host-sample event for a spawned session: the host's load, memory
- * and swap, how many hc agent terminals are live, and whether the local platform
- * is up. A load the host cannot give is left out of the event, and a count hc
- * cannot give writes no event; each is named, with hc's cause for the count, in
- * a warning on stderr, never guessed. A failure never fails the spawn.
- */
 export async function recordHostSample(
   deps: CliDeps,
   terminals: Pick<Terminals, "list">,
@@ -59,9 +52,6 @@ export async function recordHostSample(
       );
     }
   } catch (error) {
-    // The session has already started, and the issue requires a failed sample
-    // to leave the spawn standing, so this is the one boundary that does not
-    // rethrow. It names the cause so the failure is still actionable.
     const cause = error instanceof Error ? error.message : String(error);
     deps.stderr(
       `Warning: the host-sample for ${spawned.name} could not be recorded: ${cause}. The session has started; a later spawn records its own sample once the cause is fixed.\n`,

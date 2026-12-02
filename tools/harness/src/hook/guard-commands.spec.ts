@@ -1,5 +1,3 @@
-// Command rules: each rule's command shapes, and the context, destructive, no-verify and idea-issue findings. Shell helpers and verdict constructors are mocked.
-
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as commands from "./guard-commands.js";
 import {
@@ -23,11 +21,9 @@ vi.mock("./guard-shell.js", () => ({
 }));
 vi.mock("./guard-verdict.js", () => ({ block: vi.fn(), warn: vi.fn() }));
 
-// The command name the rules are given as data: each rule is called, and no process is started.
 const GIT = "git";
 
 beforeEach(() => {
-  // Typed stand-ins for the shell helpers, with the same meaning as the real ones.
   vi.mocked(firstPositional).mockImplementation((args) =>
     args.find((a) => !a.startsWith("-")),
   );

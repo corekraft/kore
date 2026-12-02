@@ -1,6 +1,5 @@
 import type { CommandHelp } from "../runtime/index.js";
 
-/** The help for `products check`, the product label audit of plan 18 Step 4 (ADR 0193, #2284). */
 export const checkHelp: CommandHelp = {
   purpose:
     "Audits the open issues of one repository against the product table of docs/domains/context-map.md: each open issue must carry exactly one product-<slug> label the table lists, and product-none only where the table's none row gives its reason. Specs (the spec label), concept rollups (the concept label) and the issues the exempt list in the same file names are not reported. The exempt list sits between its exempt:begin and exempt:end markers.",

@@ -1,5 +1,3 @@
-// The overturns pass also returns the advisor's evidence verdicts (#2406): the decided issues'
-// comments it already lists carry them, so they cost no second listing.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Runner } from "../runtime/index.js";
 import { pages } from "./github-gh.js";
@@ -7,7 +5,6 @@ import { readSender } from "../sender/index.js";
 import { fromOverturns } from "./github-overturns.js";
 import { verdictEvents } from "./github-verdicts.js";
 
-// Factories, not automocks: an automock loads the real module, which the budget charges to each test.
 vi.mock("./github-gh.js", () => ({
   when: (value: unknown) => (typeof value === "string" ? value : undefined),
   pages: vi.fn(),

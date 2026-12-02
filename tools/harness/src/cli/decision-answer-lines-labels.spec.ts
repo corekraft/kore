@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { lineOf } from "./decision-answer-lines.js";
 
-// The text of a label action: a labelled decision's message with its comment's URL, and a dry run's
-// would-label line. Beside decision-answer-lines.spec.ts, which holds the close and reject text.
-
 const URL = "https://github.com/corekraft/kore/issues/12#issuecomment-1";
 const REJECT_COMMENT =
   "sender: the main session (decision answer)\nRejected: the decision closes as not planned.\nAffected, not unblocked: none.\nSent to triage: #13.";

@@ -1,9 +1,3 @@
-// `products pr-paths <pr>`: the audit that a pull request's changed paths stay inside the product its linked
-// issue names (plan 18 Step 4, ADR 0193, #2286). It reads the pull request, the issue its body links and that
-// issue's product label, the products table, the cross-domain table and the charters, and reports each changed
-// path outside the product's owns with the domains that own it. It runs in audit mode: findings are printed and
-// the run exits 0. Only a refused PR number, table, charter or gh read exits 1. It is read-only.
-
 import {
   auditPrPaths,
   linkedIssuesOf,
@@ -27,12 +21,10 @@ const WHY =
 const USAGE = "Run `harness products pr-paths <pr> --repo <owner/name>`.";
 const PR_NUMBER = /^\d+$/;
 
-/** `<count> <noun>`, with the noun plural unless the count is one. */
 function counted(count: number, noun: string): string {
   return `${count} ${noun}${count === 1 ? "" : "s"}`;
 }
 
-/** The pull request number the operand names; a missing one or one that is not digits is refused with the usage. */
 function prNumberOf(operand: string | undefined): number {
   if (
     operand === undefined ||
@@ -44,7 +36,6 @@ function prNumberOf(operand: string | undefined): number {
   return Number(operand);
 }
 
-/** The text report: the head line, one line per path outside the product, then the summary that says audit mode does not fail. */
 function linesOf(report: PrPathsReport): string[] {
   const summary = `audit: ${counted(report.checked, "changed path")} checked, ${report.outside.length} outside. Audit mode reports findings and does not fail.`;
   if (report.reason !== undefined) {
@@ -64,7 +55,6 @@ function linesOf(report: PrPathsReport): string[] {
   ];
 }
 
-/** The issues a body links, as the audit reads them: the labels of the one issue, read only when it names exactly one. */
 async function linkedOf(
   numbers: readonly number[],
   labelsOf: (number: number) => Promise<string[]>,
@@ -79,7 +69,6 @@ async function linkedOf(
   return { status: "one", number, labels: await labelsOf(number) };
 }
 
-/** Reads the tables, the charters, the pull request and its linked issue, audits the paths, and prints the report. */
 async function runPrPaths(context: CommandContext): Promise<number> {
   const { deps, json, options, operand } = context;
   const repo = repoOf(options, WHY);
@@ -110,7 +99,6 @@ async function runPrPaths(context: CommandContext): Promise<number> {
   return 0;
 }
 
-/** The products command `pr-paths`: read-only, audit mode, one pull request per run. */
 export const prPathsCommand: Command = {
   summary:
     "audit that a pull request's changed paths stay inside the product its linked issue names; reports each path outside with its owning domains and exits 0 (audit mode)",

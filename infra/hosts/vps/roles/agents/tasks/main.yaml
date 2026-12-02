@@ -28,9 +28,6 @@
     enabled: true
     state: started
 
-# systemd-resolved sends the platform zone to the cluster's DNS and nothing
-# else. The server sits on its own dummy link, scoped to the zone, rather than in
-# a global DNS= in resolved.conf (see the network template for why).
 - name: Create the platform DNS dummy link
   ansible.builtin.template:
     src: kore-platform-dns.netdev.j2
@@ -103,8 +100,6 @@
     mode: "0644"
 
 - name: Put the agent's tools on the non-interactive PATH
-  # Above Debian's interactive-only guard, so commands run over SSH (Herdr,
-  # Ansible) find hc, claude and gh.
   ansible.builtin.lineinfile:
     path: "/home/{{ agents_user }}/.bashrc"
     regexp: '^export PATH="\$HOME/\.local/'
@@ -115,7 +110,6 @@
     mode: "0644"
     create: true
 
-# A real link comes first on the PATH, ahead of the mise shims.
 - name: Create the agent's local bin directory
   ansible.builtin.file:
     path: "/home/{{ agents_user }}/.local/bin"
@@ -124,9 +118,6 @@
     group: "{{ agents_user }}"
     mode: "0755"
 
-# herdr is no longer installed here: the agent's terminals are hc terminals, and
-# the owner's own terminal is Herdr.app. A host that still holds the old link,
-# shim or mise install converges by losing them.
 - name: Remove the old herdr link and shim
   ansible.builtin.file:
     path: "{{ item }}"
@@ -140,18 +131,12 @@
     path: "/home/{{ agents_user }}/.local/share/mise/installs/herdr"
     state: absent
 
-# mosh is no longer installed: nothing uses it, and the Herdr app on the phone
-# reaches herdr-core over plain SSH. A host that still has it converges by
-# losing the package and its config.
 - name: Remove the mosh package
   ansible.builtin.apt:
     name: mosh
     state: absent
     purge: true
 
-# The pinned tarball rather than install.sh piped to sh, which installs the
-# latest release. install.sh's own steps for Linux are the same: unpack
-# herdr-core into ~/.local/bin and link hc to it.
 - name: Download the pinned herdr-core
   register: agents_herdr_core_download
   ansible.builtin.get_url:
@@ -172,7 +157,6 @@
     owner: "{{ agents_user }}"
     group: "{{ agents_user }}"
     mode: "0755"
-  # A check run downloads nothing, so there is no tarball to unpack yet.
   when: not (ansible_check_mode and agents_herdr_core_download.changed)
 
 - name: Link hc to herdr-core
@@ -184,8 +168,6 @@
     owner: "{{ agents_user }}"
     group: "{{ agents_user }}"
 
-# The pinned tarball, like herdr-core: only the bd binary is unpacked into
-# ~/.local/bin, so it sits ahead of the mise shims on the PATH.
 - name: Download the pinned bd
   register: agents_beads_download
   ansible.builtin.get_url:
@@ -206,7 +188,6 @@
     owner: "{{ agents_user }}"
     group: "{{ agents_user }}"
     mode: "0755"
-  # A check run downloads nothing, so there is no tarball to unpack yet.
   when: not (ansible_check_mode and agents_beads_download.changed)
 
 - name: Create the agent's bd config directory
@@ -218,9 +199,6 @@
     mode: "0755"
 
 - name: Keep bd's usage metrics off
-  # By default bd sends anonymous usage metrics (command names, version, OS and
-  # a machine-derived id) off the host. This is what `bd metrics off` writes,
-  # so a rebuilt VM keeps them off too.
   ansible.builtin.copy:
     dest: "/home/{{ agents_user }}/.config/bd/config.yaml"
     content: |
@@ -248,12 +226,6 @@
   register: agents_mise_install
   changed_when: "'installed 0 tools' not in agents_mise_install.stderr"
 
-# kore local up runs `mkcert -install` as the agent, which asks sudo for the
-# system store, and the agent has no sudo. The pinned mkcert runs here as root
-# instead: it creates the agent's CA in the agent's home and adds it to the
-# system store. Afterwards its own check finds the CA trusted and skips sudo.
-# Root created the CA files, so the agent gets them back: kore reads the key to
-# build the cluster's CA secret, and the key never leaves this VM.
 - name: Create the agent's mkcert CA directory
   ansible.builtin.file:
     path: "/home/{{ agents_user }}/.local/share/mkcert"
@@ -303,9 +275,6 @@
     group: "{{ agents_user }}"
     mode: "0700"
 
-# Moshi was removed from this VM. These tasks take out what earlier runs
-# installed: its Claude Code hooks, its pairing, its user service, the binary
-# and its state, and the phone's key in authorized_keys.
 - name: Look for moshi-hook
   ansible.builtin.stat:
     path: /usr/local/bin/moshi-hook
@@ -353,9 +322,6 @@
     regexp: " moshi-pair:"
     state: absent
 
-# `gh auth setup-git` writes the helper with gh's versioned install path, which
-# breaks on the next gh upgrade. The shim follows the pinned version. The empty
-# first entry clears any helper inherited from the system config.
 - name: Read the agent's git credential helpers
   ansible.builtin.command:
     argv:
@@ -384,12 +350,6 @@
   loop_control:
     label: "{{ item.item }}"
 
-# The lanes' tools in the agent's home: the directory, the spaces directory and
-# the relaunch script (docs/agents/lanes.md), and the lanes-sync wrapper, which
-# runs the harness's lanes sync from the agent's checkout. Every task here copies
-# or creates, so a rerun on a converged host changes nothing. The spaces directory
-# holds Herdr space ids saved by hand from the Mac, which relaunch.sh reads; this
-# role creates it and manages no file inside it.
 - name: Create the agent's lanes directory
   ansible.builtin.file:
     path: "/home/{{ agents_user }}/lanes"

@@ -1,4 +1,3 @@
-// The reads behind flow ladder's reopens: the ledger's reopens of listed issues and first closes are read through the ledger reader, with the listed numbers. Every unit it calls is mocked here (ADR 0098); the runner is faked, so only the calls it would make reach the spec.
 import { beforeEach, expect, it, vi } from "vitest";
 import type { Capability } from "../kb/index.js";
 import type { CommandContext, Runner, RunResult } from "../runtime/index.js";
@@ -24,10 +23,8 @@ const DECISION = 2343;
 const REOPENED_AT = new Date("2026-12-03T09:00:00.000Z");
 const CLOSED_AT = new Date("2026-12-01T10:00:00.000Z");
 
-/** A successful gh or git call, with this stdout. */
 const ok = (stdout: string): RunResult => ({ code: 0, stdout, stderr: "" });
 
-/** A runner that answers each call by its command and arguments; any other call fails the spec loudly. */
 function runnerWith(answers: Record<string, RunResult>): Runner {
   return {
     run: vi.fn((command: string, args: readonly string[]) => {
@@ -39,7 +36,6 @@ function runnerWith(answers: Record<string, RunResult>): Runner {
   } as unknown as Runner;
 }
 
-/** The gh and git answers of a repository whose one listed item, #2343, is an open decision. */
 const GITHUB = {
   "git ls-files -z": ok(`${DOCUMENT}\0`),
   "gh repo view --json nameWithOwner": ok(
@@ -64,7 +60,6 @@ const capability = (): Capability => ({
   environments: new Map(),
 });
 
-/** A command context with the root, the file system and the runner the reads use. */
 function contextOf(runner: Runner) {
   return contextWith({
     root: vi.fn().mockResolvedValue(ROOT),

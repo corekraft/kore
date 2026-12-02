@@ -1,4 +1,3 @@
-// Fixtures and fakes for the ledger command unit spec. A support file is not a unit, so it needs no spec (ADR 0098).
 import { vi } from "vitest";
 import { DEFAULT_LEDGER, type LedgerEvent } from "../ledger/index.js";
 import { contextWith } from "./command-support.js";
@@ -26,7 +25,6 @@ export const HERDR_EVENT: LedgerEvent = {
   pane: "w3:p1",
 };
 
-/** Every list flag at once; the flags and the ledger filter it becomes have the same names. */
 export const FILTER = {
   session: "s1",
   pane: "w3:p1",
@@ -44,7 +42,6 @@ export const GITHUB_EVENT: LedgerEvent = {
   id: "g1",
 };
 
-/** The deps a ledger command reads, each a fake the spec asserts on. */
 export function fakes(stdin = "") {
   return {
     runner: { run: vi.fn() },
@@ -59,7 +56,6 @@ export function fakes(stdin = "") {
   };
 }
 
-/** A command context over the fakes, with the flags, JSON mode and stdin it was run with. */
 export function ctx(
   options: Record<string, string | boolean> = {},
   { json = false, stdin = "" } = {},

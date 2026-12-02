@@ -8,8 +8,6 @@ import {
 } from "./ingress-measurement.js";
 import { parsePodMetrics, summarizeSamples } from "./ingress-metrics.js";
 
-// The metrics parser and summary are same-domain units, so they are typed
-// stubs here. The real maths runs in integration/platform/ingress-measurement.spec.ts.
 vi.mock("./ingress-metrics.js", () => ({
   parsePodMetrics: vi.fn(),
   summarizeSamples: vi.fn(),
@@ -55,11 +53,9 @@ const options: MeasurementOptions = {
   maxLoadAverage: 10,
 };
 
-/** Answers the metrics API read for the Gateway or ztunnel pods. */
 const metricsReply = (_command: string, args: readonly string[]) =>
   String(args.at(-1)).includes("istio-system") ? ZTUNNEL_JSON : GATEWAY_JSON;
 
-/** Answers each curl route with its status, once per requested round. */
 const loadReply =
   (overrides: Record<string, number> = {}, count = 50) =>
   (_command: string, args: readonly string[]) => {
@@ -185,7 +181,6 @@ test("records the load average at each sample and its rise during the run", asyn
 
   const result = await measurement.measure();
 
-  // The first reading is the start check; each sample reads it again.
   expect(result.samples.map((sample) => sample.loadAverage)).toEqual([2, 3]);
   expect(result.loadAverage).toEqual({ start: 1, max: 3 });
 });

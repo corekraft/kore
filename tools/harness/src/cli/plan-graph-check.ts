@@ -1,7 +1,3 @@
-// `plan graph-check <feature>`, `plan graph-check --from <file>` and `plan graph-check --all`: check one
-// feature's work graph (ADR 0192), a draft graph file, or the whole open graph, and print the critical
-// path, each cycle and each finding. --all is the audit-mode guardrail `graph-check-whole` (ADR 0080):
-// it reports and exits 0 until that rule is set to enforce. Reads GitHub or a draft file; writes nothing.
 import { parseBrief } from "../decision/index.js";
 import {
   GuardrailError,
@@ -34,32 +30,21 @@ import { issuesOf, sourceOf, type Source } from "./plan-graph-check-source.js";
 
 const FAILED = 1;
 
-/** The guardrail rule that decides whether --all fails (ADR 0080). */
 export const WHOLE_RULE = "graph-check-whole";
 
-/** The critical path as the JSON report prints it; null when no ticket is open or the open tickets hold a loop. */
 interface PathReport {
   readonly depth: number;
   readonly tickets: readonly number[];
   readonly proofTail: number;
 }
 
-/** The report; under --measure it also holds the trial measure, flat, as the record --baseline reads back. */
 interface Report extends Partial<MeasureReport> {
-  /** The parent issue, or null for a draft or a label. */
   readonly feature: number | null;
   readonly criticalPath: PathReport | null;
-  /** Each loop of blocked-by links; a cycle fails the check. */
   readonly cycles: readonly Finding[];
-  /** Every other finding; each fails the check, since the critical path is printed on its own. */
   readonly findings: readonly Finding[];
 }
 
-/**
- * The whole open graph's check, without the guardrail's mode: what `--all` prints, and what `lanes sync`
- * appends to every pass (#2202). The unshaped open tickets are legacy: counted and listed, and failed
- * only once the rule enforces.
- */
 export interface WholeGraph {
   readonly criticalPath: PathReport | null;
   readonly cycles: readonly Finding[];
@@ -70,7 +55,6 @@ export interface WholeGraph {
   };
 }
 
-/** The whole-graph report `--all` prints: the check, and the mode the guardrail rule is in. */
 interface WholeReport extends WholeGraph {
   readonly mode: Mode;
 }
@@ -79,7 +63,6 @@ const isCycle = (finding: Finding) => finding.rule === "cycle";
 const isPath = (finding: Finding) => finding.rule === "critical-path";
 const isShape = (finding: Finding) => finding.rule === "shape";
 
-/** The work graph the issues build; an issue list it cannot build is named with its fix. */
 function graphOf(issues: readonly IssueInput[]): WorkGraph {
   try {
     return buildWorkGraph(issues);
@@ -116,7 +99,6 @@ function reportOf(
   };
 }
 
-/** The whole open graph's check: the one `--all` runs, and the one `lanes sync` appends (#2202). */
 export function wholeGraphOf(issues: readonly IssueInput[]): WholeGraph {
   const graph = graphOf(issues);
   const found = checkGraph(graph, issues, parseBrief);
@@ -169,7 +151,6 @@ function render(report: Report): string {
   return `${lines.join("\n")}\n`;
 }
 
-/** The failures a whole-graph report holds: every cycle, finding and legacy ticket. */
 function failuresOf(report: WholeReport): number {
   return report.cycles.length + report.findings.length + report.legacy.count;
 }
@@ -202,10 +183,6 @@ function renderWhole(report: WholeReport): string {
   return `${lines.join("\n")}\n`;
 }
 
-/**
- * The mode the whole-graph rule is in, read from the inventory at the repository root. Until the rule's
- * entry lands in the inventory, the check is audit: it reports and exits 0, as the ticket asks.
- */
 async function wholeModeOf(context: CommandContext): Promise<Mode> {
   const { deps } = context;
   const inventory = await readInventory(
@@ -225,7 +202,6 @@ async function wholeModeOf(context: CommandContext): Promise<Mode> {
   return modeOf(inventory, WHOLE_RULE);
 }
 
-/** `--all`: reads the mode first, so a missing inventory is named before any GitHub read. */
 async function wholeRun(context: CommandContext): Promise<number> {
   const mode = await wholeModeOf(context);
   const issues = await issuesOf(context, { kind: "open" });
@@ -236,7 +212,6 @@ async function wholeRun(context: CommandContext): Promise<number> {
   return mode === "audit" || failuresOf(report) === 0 ? 0 : FAILED;
 }
 
-/** The feature or label --measure is of; --measure refuses --all and --from, so a source here is one of the two. */
 function scopeOf(source: Source): {
   feature: number | null;
   label: string | null;

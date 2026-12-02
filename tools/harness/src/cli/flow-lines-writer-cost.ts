@@ -1,8 +1,3 @@
-// The writer cost lines of the flow report (#868, #1008, #1009): each tier's all-in dollars per merged
-// change with its parts, the orchestrating model it assumes, the trailing average, and each tier's
-// rework, owner minutes, request share and prompt size. Split out of flow-lines.ts to keep that file
-// under its line limit; flow-lines.ts re-exports the two report-facing lines.
-
 import type { FlowReport } from "../flow/index.js";
 
 export const changes = (n: number) => `${n} merged change${n === 1 ? "" : "s"}`;
@@ -17,11 +12,9 @@ type TierDollarLine = NonNullable<
 
 const money = (value: number) => `$${value}`;
 
-/** A tier that a model the price table does not price ran in: named, not read, never a zero. */
 const notReadForPrice = (name: string, models: string[]) =>
   `${name} not read: no price for ${models.join(", ")}`;
 
-/** The tiers whose merged changes carry dollars or an unpriced model, each with its name, its changes and its figure. */
 function pricedTiers(
   figure: OkWriterCost,
 ): { name: string; merged: number; dollars: TierDollarLine }[] {
@@ -32,7 +25,6 @@ function pricedTiers(
   );
 }
 
-/** A figure's tiers as one line: each tier's mean with its parts and median, or the note that none is read. */
 function tierDollarsText(figure: OkWriterCost): string {
   const tiers = pricedTiers(figure);
   if (tiers.length === 0) {
@@ -47,7 +39,6 @@ function tierDollarsText(figure: OkWriterCost): string {
     .join("; ");
 }
 
-/** The trailing average's line: each tier's mean, or that the trailing days are not read. */
 function trailingDollarsLine(
   trailing: WriterCostTrailing,
   trailingDays: number,
@@ -70,11 +61,6 @@ type WriterCostTrailing = FlowReport["writerCost"]["trailingAverage"];
 
 type OkOrchestrate = OkWriterCost["orchestrate"];
 
-/**
- * The orchestrating dollars' sentence (#1041): what they are priced from, stated beside the figure.
- * A span with token.split readings is priced at its recorded models; token totals with no reading
- * are priced at the assumed model, a floor; a figure no price reads names the models, never zero.
- */
 function orchestrateBasisText(o: OkOrchestrate): string {
   if ("status" in o) {
     return `Orchestrating dollars not read: no price for ${o.models.join(", ")}.`;
@@ -90,11 +76,6 @@ function orchestrateBasisText(o: OkOrchestrate): string {
   return sentences[o.basis];
 }
 
-/**
- * All-in cost per merged change by first-launch tier (#1008): each tier's mean with its parts and
- * its median, the orchestrating dollars' basis (#1041), and the trailing average. A figure that is
- * not read says so: a window below the minimum, or no tier joined to a change, is never a zero.
- */
 export function writerDollarsLines(w: FlowReport["writerCost"]): string[] {
   const { current, trailingAverage, trailingDays, pricesAsOf } = w;
   if (current.status !== "ok") {
@@ -111,15 +92,9 @@ export function writerDollarsLines(w: FlowReport["writerCost"]): string[] {
   ];
 }
 
-/** A tier figure as text: its value, or not read when it is null, never a zero. */
 const readOrNot = (value: number | null): string =>
   value === null ? "not read" : String(value);
 
-/**
- * Each writer tier's rework, owner time, request share and first-request prompt size beside its cost
- * (#1009), one line per tier. A figure that is null says it is not read; a window below the minimum
- * merged changes says so once, and names the changes it has.
- */
 export function writerTierLines(
   w: Pick<FlowReport["writerCost"], "current">,
 ): string[] {

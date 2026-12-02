@@ -3,7 +3,6 @@ import type { LedgerEvent } from "../ledger/index.js";
 import { ideaSpanSeconds } from "./cost-waiting-shares-span.js";
 import { maxOf, minOf } from "./fold.js";
 
-// The event time is mocked: an event's occurredAt is its time in milliseconds.
 vi.mock("./github-waits.js", () => ({
   time: (event: LedgerEvent) => Number(event.occurredAt),
 }));
@@ -11,7 +10,6 @@ vi.mock("./github-waits.js", () => ({
 const event = (idea: string | undefined, at: number): LedgerEvent =>
   ({ kind: "session.launch", occurredAt: String(at), idea }) as LedgerEvent;
 
-// The real fold is spread-free; this double folds the same way, so the site's result is what it passes in.
 const fold = vi.hoisted(() => ({
   least: (values: Iterable<number>) => {
     let m = Infinity;
@@ -45,7 +43,6 @@ describe("an idea's span through minOf and maxOf", () => {
 });
 
 describe("an idea's span: its first event to its last (#2753)", () => {
-  // The caller hands the span the idea's own events, grouped once, so it never filters the list.
   const own = [event("7", 5_000), event("7", 65_000), event("7", 125_000)];
 
   it("is the seconds from the idea's first event to its last among the events it is given", () => {

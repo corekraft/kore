@@ -6,7 +6,6 @@ const HEAD =
   "Two-way door share, from each PR body's declared safety pattern (not a checker's verdict); reverts read from main's commits since 2026-11-08:";
 const NONE = "  no merged change declares a two-way door yet";
 
-/** A share with one week that had four merges, one of them declared a two-way door. */
 const DECLARED: TwoWayDoorShare = {
   revertsFrom: "2026-11-08",
   merged: 4,

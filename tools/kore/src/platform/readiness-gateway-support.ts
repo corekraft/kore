@@ -1,5 +1,3 @@
-// Fakes and fixtures shared by the gateway readiness unit spec. A support file
-// is not a unit, so it needs no spec of its own (ADR 0098).
 import { vi } from "vitest";
 import { featureEnabled, type Repository } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
@@ -14,12 +12,6 @@ export const BASE = [
 ];
 export const GATEWAY = "gateway/kore";
 
-/**
- * The local overlay's Gateway: its in-cluster listener is gateway.port (8443), and
- * the host reaches it on 443, the entry point (ADR 0132, ADR 0176), which the load
- * balancer maps to the node port 30443. Readiness reads that node port from the
- * entry point's mapping.
- */
 export const repository = {
   environment: {
     kubeContext: "k3d-kore-local",
@@ -34,10 +26,6 @@ export const repository = {
 
 type Reply = Record<string, unknown>;
 
-/**
- * A typed runner that answers each kubectl call with the JSON stored under the
- * first key its joined arguments contain; a key mapped to "" answers nothing.
- */
 export function kube(replies: Reply) {
   const run = vi.fn<Runner["run"]>(async (_command, args) => {
     const joined = args.join(" ");
@@ -54,7 +42,6 @@ export function kube(replies: Reply) {
   return { runner: { run } as Runner, run };
 }
 
-/** A Gateway status with the given conditions and listener conditions. */
 export const gateway = (conditions: object[], listeners: object[] = []) => ({
   status: { conditions, listeners },
 });
@@ -68,7 +55,6 @@ export const published = {
     },
   ],
 };
-/** Every step passes: accepted, published, programmed and every listener resolved. */
 export const passing = {
   "gateway/kore": gateway(
     [accepted, programmed],
@@ -77,7 +63,6 @@ export const passing = {
   "--selector": published,
 };
 
-/** The default answers: no ingress flag, no route problem, and a poll that makes one probe. */
 export function primeGatewayFakes(): void {
   vi.mocked(featureEnabled).mockReturnValue(false);
   vi.mocked(routeProblem).mockReturnValue(undefined);

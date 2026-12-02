@@ -1,6 +1,3 @@
-// File rules for Read, Write and Edit. Blocks: secret-path, sops-plaintext,
-// coverage-threshold. Audit mode (warn): append-only, idea-outcome,
-// flag-activation, image-digest, guardrail-demotion, platform-domain-leak.
 import { INVENTORY_PATH } from "../guardrail/index.js";
 import { checkDenyAudit } from "./guard-deny.js";
 import {
@@ -32,11 +29,9 @@ type Input = Record<string, unknown>;
 const text = (value: unknown): string =>
   typeof value === "string" ? value : "";
 
-/** What an edit writes: the new snippet of an Edit, or the whole content of a Write. */
 const written = (tool: string, input: Input): string =>
   text(tool === "Edit" ? input["new_string"] : input["content"]);
 
-/** The file's text before the change: the old snippet of an Edit, or what is on disk; empty when absent. */
 async function before(
   tool: string,
   input: Input,
@@ -61,12 +56,6 @@ const GUARDED_FILES = [INVENTORY_PATH, ".claude/settings.json"];
 const guardedFile = (relative: string): boolean =>
   GUARDED_FILES.includes(relative) || RULESET_FILE.test(relative);
 
-/**
- * A guarded file's text on disk and as the change would leave it: the content of
- * a Write, or the disk text with an Edit's old_string replaced (every
- * occurrence with replace_all). An Edit whose old_string is not on disk would
- * fail, so only its snippets are compared.
- */
 async function guardedChange(
   tool: string,
   input: Input,
@@ -121,9 +110,6 @@ function lowersThresholds(previous: string, after: string): boolean {
 
 const IMAGE_LINE = /^\s*-?\s*image:\s*["']?([^\s"'#]+)/gm;
 
-// Feature flags: turned on only by `harness flag activate`, which requires a recorded live
-// proof (ADR 0077). Warns on any hand edit that sets a flag in an overlay's features map
-// to true. Audit mode (warn) first, per ADR 0080; `harness flag audit` is the CI backstop.
 const OVERLAY_PATH = /^infra\/environments\/[^/]+\/environment\.yaml$/;
 const FEATURES_BLOCK = /["']?features["']?\s*:\s*\{[^}]*\}/s;
 const FLAG_ON = /["']?([a-z][a-z0-9-]*)["']?\s*:\s*true\b/g;
@@ -137,7 +123,6 @@ function flagsOn(source: string, previous: string): Set<string> {
   if (features !== undefined) {
     return flagsIn(features, FLAG_ON);
   }
-  // An edit's snippet may lack the features key; only a flip from false counts.
   const off = flagsIn(previous, FLAG_OFF);
   return new Set([...flagsIn(source, FLAG_ON)].filter((name) => off.has(name)));
 }
@@ -194,8 +179,6 @@ function checkImageDigest(
   );
 }
 
-// Idea records: the outcome is written by `harness outcome record`, never typed
-// into an idea by hand (ADR 0079). Audit mode (warn) first, per ADR 0080.
 const IDEA_PATH = /^docs\/ideas\/[^/]+\.md$/;
 const HAND_WRITTEN_OUTCOME = /^(?:#{1,6}[ \t]+outcome\b|outcome:)/im;
 
@@ -253,7 +236,6 @@ async function checkWrite(
     IDEA_PATH.test(relative) && HAND_WRITTEN_OUTCOME.test(written(tool, input))
       ? ideaOutcomeWarn(relative)
       : null;
-  // Each finding takes its own rule's mode before they are weighed: a block wins over any warning.
   const guarded = await guardedChange(tool, input, relative, ctx);
   const findings = [
     await checkFlagOn(tool, input, relative, ctx),
@@ -264,7 +246,6 @@ async function checkWrite(
     checkGuardrailDemotion(relative, guarded.previous, guarded.after),
     checkSettingsDenyRemoval(relative, guarded.previous, guarded.after, ctx),
     checkRulesetWeakening(relative, guarded.previous, guarded.after),
-    // The text the write adds: the content of a Write, or the new snippet of an Edit (ADR 0164).
     domainLeak(written(tool, input), ctx.platformDomain),
   ];
   return weigh(findings.map((finding) => applyMode(finding, ctx)));

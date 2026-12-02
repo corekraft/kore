@@ -1,4 +1,3 @@
-// ADR: 0132
 import { beforeEach, expect, test, vi } from "vitest";
 import { platformPlan } from "../config/index.js";
 import type { Environment } from "../config/index.js";
@@ -12,8 +11,6 @@ import {
   type ResolverHost,
 } from "./resolver.js";
 
-// The platform domain is read through the config domain's one field; the
-// unit takes that field as given.
 vi.mock("../config/index.js", () => ({ platformPlan: vi.fn() }));
 
 const zonePath = "/etc/resolver/kore.internal";

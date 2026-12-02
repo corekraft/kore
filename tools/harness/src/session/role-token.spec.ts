@@ -39,7 +39,6 @@ const MINT = "https://api.github.com/app/installations/678/access_tokens";
 
 let deps: FakeDeps;
 
-/** A signer whose sign returns the given signature; each call is recorded on the spies. */
 function signer(signature: Buffer) {
   const update = vi.fn((_data: string): Signer => self);
   const sign = vi.fn((_key: string) => signature);
@@ -47,7 +46,6 @@ function signer(signature: Buffer) {
   return { signer: self, update, sign };
 }
 
-/** Answers `security` from the items (a missing one exits 44) and curl with the given reply. */
 function answer(
   items: Record<string, string | undefined>,
   curl: Partial<RunResult> = { stdout: '{"token":"ghs_t"}' },
@@ -65,7 +63,6 @@ function answer(
   });
 }
 
-/** The flag overlay for the local environment, with role-tokens on or off. */
 function flag(on: boolean): void {
   vi.mocked(environments).mockResolvedValue(["local"]);
   vi.mocked(readOverlay).mockResolvedValue({
@@ -222,7 +219,6 @@ describe("roleToken signs and mints for a writer", () => {
   });
 });
 
-/** The grant the minting request sent, parsed from curl's --data argument. */
 function grantSent(): unknown {
   const args = deps.runner.run.mock.calls.at(-1)?.[1] ?? [];
   return JSON.parse(String(args[args.indexOf("--data") + 1]));

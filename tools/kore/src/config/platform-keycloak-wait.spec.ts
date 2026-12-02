@@ -1,4 +1,3 @@
-// ADR: 0111
 import { expect, test } from "vitest";
 import { fakeEnvironment } from "./config-support.js";
 import { keycloakWaitFlag } from "./features.js";

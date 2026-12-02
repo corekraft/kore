@@ -4,11 +4,6 @@ import { promisify } from "node:util";
 import { expect, test } from "vitest";
 import { findRoot } from "../../src/config/index.js";
 
-// Context: issue #1747. The BFF keeps its sign-in session in memory, so while
-// golden-path-signin is on the BFF runs as one pod with no autoscaler until a
-// shared session store lands; the frontend keeps its autoscaling. With sign-in
-// off, both Deployments and both autoscalers render as before.
-
 const run = promisify(execFile);
 const frontendImage = `ghcr.io/corekraft/kore/static-frontend-template@sha256:${"a".repeat(64)}`;
 const bff = `ghcr.io/corekraft/kore/kotlin-bff-template@sha256:${"b".repeat(64)}`;

@@ -1,4 +1,3 @@
-// harness idea new and show for a model-tier idea (#218).
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   FIELDS,

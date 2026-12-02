@@ -1,7 +1,5 @@
 import { describe, expect, test, vi } from "vitest";
 
-// The command handlers have behaviour, so they are mocked; only the command
-// table (a constant) and the usage text (a constant) are read here (ADR 0098).
 vi.mock("./commands-infra.js", () => ({
   clusterCommand: vi.fn(),
   platformCommand: vi.fn(),
@@ -11,7 +9,10 @@ vi.mock("./commands-infra.js", () => ({
   statusCommand: vi.fn(),
 }));
 vi.mock("./commands-dns.js", () => ({ dnsCommand: vi.fn() }));
-vi.mock("./commands-delivery.js", () => ({ evalCommand: vi.fn() }));
+vi.mock("./commands-delivery.js", () => ({
+  evalCommand: vi.fn(),
+  appImagesCommand: vi.fn(),
+}));
 vi.mock("./commands-ops.js", () => ({ opsCommand: vi.fn() }));
 vi.mock("./commands-policy.js", () => ({ policyCommand: vi.fn() }));
 vi.mock("./commands-local.js", () => ({
@@ -29,8 +30,6 @@ vi.mock("./commands-read.js", () => ({
 
 import { COMMANDS } from "./commands.js";
 import { usage } from "./usage.js";
-
-// usage is a constant string: the one unit here is the text itself.
 
 test("usage opens with the product name and the usage heading", () => {
   expect(usage.split("\n").slice(0, 3)).toEqual([
@@ -64,7 +63,6 @@ test("usage states that every mutation requires --environment and that reads def
   expect(usage).toContain("are read-only and default to local.");
 });
 
-/** The command named on each `  kore <command> ...` line of the usage text. */
 const documented = new Set(
   usage
     .split("\n")

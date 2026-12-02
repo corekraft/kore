@@ -3,7 +3,6 @@ import type { CliDeps } from "../runtime/index.js";
 
 export const PLANS_DIR = "infra/plans";
 
-/** Every plan file under infra/plans, by file name; none when the directory is absent. */
 export async function readPlans(
   deps: CliDeps,
 ): Promise<Record<string, string>> {

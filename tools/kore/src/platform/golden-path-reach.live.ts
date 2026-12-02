@@ -1,34 +1,16 @@
 import type { Runner } from "../runtime/index.js";
 
-// Docs: infra/plans/13-agentgateway-ingress.md#golden-path-route-set
-
-// Which Gateway the host reaches for the golden-path Service. A delivered
-// Service with its own Gateway is a LoadBalancer, and on k3d its address stays
-// pending unless the environment publishes one, so its probes take the
-// published address and port or refuse by name before any load is sent. A
-// Service with no Gateway of its own (platform-shared-gateway on) has no
-// Service to read; its HTTPRoute is served by the shared Gateway, which the k3d
-// load balancer maps on loopback at the entry port (gatewayEntryPort). Read-only:
-// the kubectl reads below change nothing.
-
 export interface GoldenPathReachOptions {
   kubeContext: string;
-  /** The service namespace, `<service>--<environment>`. */
   namespace: string;
-  /** The delivered Service, which is also the Gateway's name when it has one. */
   service: string;
-  /** The environment's shared Gateway and the port the k3d load balancer maps to it. */
   sharedGateway: { namespace: string; name: string; port: number };
 }
 
 export interface GoldenPathReach {
-  /** The Gateway the probes reach: the service's own, or the shared one. */
   gateway: { namespace: string; name: string };
-  /** `service` for the service's own Gateway, `shared` for the shared one. */
   via: "service" | "shared";
-  /** The published IP or hostname the probes resolve the service host to; unset is loopback. */
   address?: string;
-  /** The port the probes use. */
   port: number;
 }
 
@@ -82,12 +64,6 @@ export async function goldenPathReach(
   return { gateway, via: "service", address, port };
 }
 
-/**
- * The service has no Gateway of its own: its HTTPRoute must exist on the shared
- * Gateway, and the probes reach that Gateway on loopback, where the k3d load
- * balancer maps the port. Refused by name when the route is absent, so a missing
- * route fails before the load rather than as 404s after the settle wait.
- */
 async function sharedReach(
   runner: Runner,
   options: GoldenPathReachOptions,

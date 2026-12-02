@@ -1,10 +1,6 @@
-// ADR: 0155
-// Reads the age recipients `.sops.yaml` names for an environment's secrets. The
-// parse is pure; loadSopsRecipients reads the one file and no key material.
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
-/** The placeholder a repository holds until the owner names a real recipient. */
 export const PLACEHOLDER_RECIPIENT = "AGE-RECIPIENT-MUST-BE-CONFIGURED";
 const AGE_RECIPIENT = /^age1[023456789acdefghjklmnpqrstuvwxyz]{58}$/;
 
@@ -15,7 +11,6 @@ function unquote(value: string): string {
     .replace(/^(["'])(.*)\1$/, "$2");
 }
 
-/** The raw `age:` value of the first creation rule whose path names the environment, or undefined. */
 function findRecipients(text: string, name: string): string | undefined {
   let inRule = false;
   let matches = false;
@@ -34,16 +29,10 @@ function findRecipients(text: string, name: string): string | undefined {
   return undefined;
 }
 
-/** True for a public age key: `age1` and 58 characters from the bech32 alphabet. */
 export function isAgeRecipient(value: string): boolean {
   return AGE_RECIPIENT.test(value);
 }
 
-/**
- * The age recipients the `.sops.yaml` text names for an environment's secrets,
- * each entry of the comma-separated list trimmed; undefined when no creation
- * rule for the environment names an age recipient.
- */
 export function environmentRecipients(
   text: string,
   name: string,
@@ -54,11 +43,6 @@ export function environmentRecipients(
     : value.split(",").map((entry) => entry.trim());
 }
 
-/**
- * The recipients of an environment read from `.sops.yaml` at the repository
- * root. Undefined when the file does not exist or names none for the
- * environment; any other read failure is thrown, naming the file.
- */
 export async function loadSopsRecipients(
   root: string,
   name: string,

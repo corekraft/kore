@@ -1,14 +1,12 @@
 import type { Component, Repository } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 
-// The live token version an upgrade takes is a read of the cluster, so it is read with the other probes (ADR 0075).
 export { externalDnsSecretVersion } from "./external-dns-token.js";
 
 export function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-/** The Helm release status string from `helm status --output json`. */
 export function releaseStatusOf(stdout: string): string | undefined {
   const parsed = JSON.parse(stdout) as {
     info?: { status?: string | { status?: string } };
@@ -40,7 +38,6 @@ export async function helmReleaseStatus(
   return releaseStatusOf(release.stdout);
 }
 
-/** Throws when any CRD the component owns is absent. */
 export async function assertOwnedCrdsExist(
   repository: Repository,
   runner: Runner,

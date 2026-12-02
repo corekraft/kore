@@ -14,7 +14,6 @@ vi.mock("./judge-shared.js", () => ({
   failed: vi.fn<(context: CommandContext, error: unknown) => number>(),
   repoOf: vi.fn<(context: CommandContext) => Promise<string>>(),
 }));
-// The link has its own unit spec; here the body source is what is under test.
 vi.mock("./pr-link.js", () => ({
   linkPullRequest: vi.fn<(deps: unknown, url: string) => Promise<undefined>>(),
 }));
@@ -40,7 +39,6 @@ const posted = (body: string) => [
   body,
 ];
 
-/** The renderer passes the body through, so the test sees the text the command read. */
 const identity = () =>
   vi
     .mocked(renderPrBody)

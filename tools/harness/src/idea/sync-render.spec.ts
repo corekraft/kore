@@ -13,7 +13,6 @@ import {
   repoName,
 } from "./sync-support.js";
 
-// withoutOutcome is this domain's other unit: mocked.
 vi.mock("./record.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./record.js")>()),
   withoutOutcome: vi.fn(),

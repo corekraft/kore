@@ -1,6 +1,3 @@
-// Which segments of one Bash command post to GitHub or type into a pane without
-// the harness. A pure function over the command text; nothing is mocked.
-
 import { describe, expect, it } from "vitest";
 import { BareTally, bareSends } from "./retro-bare.js";
 

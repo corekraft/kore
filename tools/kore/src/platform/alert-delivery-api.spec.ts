@@ -1,4 +1,3 @@
-// ADR: 0128
 import { expect, test, vi } from "vitest";
 import type { Runner } from "../runtime/index.js";
 import {

@@ -110,10 +110,9 @@ test("the baseline is the mean of the runs' medians and the thresholds follow fr
   assert.throws(() => baselineOf([]), /at least one run/);
 });
 
-const runs = [summaryOf(60, 48), summaryOf(40, 50)]; // baseline 50m, 49MiB
+const runs = [summaryOf(60, 48), summaryOf(40, 50)];
 
 test("the outcome is confirmed on a 20% drop in median CPU or memory, refuted when neither drops", () => {
-  // CPU spread between the runs is 40%, memory 4%.
   assert.equal(judgeOutcome(runs, summaryOf(50, 39), 20), "confirmed");
   assert.equal(judgeOutcome(runs, summaryOf(45, 45), 20), "inconclusive");
   assert.equal(judgeOutcome(runs, summaryOf(50, 49), 20), "refuted");
@@ -121,9 +120,7 @@ test("the outcome is confirmed on a 20% drop in median CPU or memory, refuted wh
 });
 
 test("a drop no larger than the run-to-run spread is not enough to confirm", () => {
-  // CPU 50 -> 38 is a 24% drop, but the baseline runs differ by 40%.
   assert.equal(judgeOutcome(runs, summaryOf(38, 49), 20), "inconclusive");
-  // CPU 50 -> 28 is a 44% drop, beyond the 40% spread.
   assert.equal(judgeOutcome(runs, summaryOf(28, 49), 20), "confirmed");
 });
 

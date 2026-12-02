@@ -12,20 +12,6 @@ import {
 import { assertRbac, proveAdmission } from "./gate-live-support.js";
 import { kubectl } from "./gate-live.js";
 
-// ADR: 0067
-// Live and opt-in (`npm run test:live:gate`, KORE_RUN_LIVE=1):
-// needs a converged local profile (`kore local up`). It proves, with
-// impersonated non-administrator identities (`kubectl --as`):
-//   1. who can and cannot write the gate, readiness evidence and activation;
-//   2. that the shared KoreApplicationAdmission template DENIES application
-//      workloads while a gate is closed and admits them once it opens, and
-//      that cluster controllers are not blocked while closed.
-// Part 2 uses a throwaway constraint of the same template, scoped to a
-// throwaway namespace and set to `deny`, so the platform's own gate is never
-// touched and stays in `dryrun` (promoting it is a separate, deliberate
-// change). Every admission request is a server dry-run; no workload is
-// created, no Secret is read, and the only image is catalog-approved.
-
 const live = {
   concurrency: false,
   skip:
@@ -54,7 +40,6 @@ test(
     await assertRbac(cluster);
     await proveAdmission(cluster, image);
 
-    // The platform's own gate was never touched, and is still audit-only.
     assert.deepEqual(await readAdmissionGate(repository, runner), before);
     const enforcement = await kubectl(cluster, [
       "get",

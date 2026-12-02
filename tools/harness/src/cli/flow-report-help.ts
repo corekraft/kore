@@ -1,5 +1,3 @@
-// The flow report's help record: beside the command in flow-commands.ts, kept here so that file stays
-// within the line budget. It is a record, not logic.
 import type { CommandHelp } from "../runtime/index.js";
 
 export const reportHelp: CommandHelp = {

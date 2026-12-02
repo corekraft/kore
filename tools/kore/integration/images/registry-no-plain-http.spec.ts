@@ -9,8 +9,6 @@ import { localPlatform } from "../local-platform-support.js";
 
 const platform = await localPlatform();
 
-// ADR: 0058
-
 const ca = "/tmp/kore-registry-x/ca.crt";
 const image = {
   reference: `${platform.registryName}/app@sha256:` + "a".repeat(64),

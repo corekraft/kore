@@ -1,4 +1,3 @@
-// ADR: 0043 (the handover values)
 import { readFile } from "node:fs/promises";
 import { beforeEach, expect, test, vi } from "vitest";
 import {
@@ -42,7 +41,6 @@ const delivered = {
   platformHostname: "*.platform.kore.internal",
 };
 const lockText = '{"version":1,"entries":{}}';
-/** readFile answers the lock with its text and each values file from `files`, failing any other path. */
 const readsFiles = (files: Record<string, string | Error>) =>
   vi.mocked(readFile).mockImplementation(async (path) => {
     const name = typeof path === "string" ? path : "";
@@ -221,7 +219,6 @@ const vps = {
   ...fakeRepository({ name: "vps", provider: "managed" }),
   catalog: { components: [] },
 };
-/** A chart lock as the charts jobs write it: its authorized signers declare whose identity signed it. */
 const signedLock = (...signers: string[]) =>
   JSON.stringify({ version: 1, authorizedSigners: signers, entries: {} });
 

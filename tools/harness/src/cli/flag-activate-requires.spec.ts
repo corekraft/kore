@@ -1,4 +1,3 @@
-// ADR: 0148
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   activationProof,
@@ -38,11 +37,9 @@ function command(): Command {
   return found;
 }
 
-/** The flag as the operand, in the local environment, with the fake context's sinks. */
 const flagContext = () =>
   fakeContext({ options: { environment: "local" }, operand: FLAG });
 
-/** The local overlay with the given features. */
 const overlayWith = (features: Record<string, boolean>) => ({
   environment: "local",
   path: OVERLAY,

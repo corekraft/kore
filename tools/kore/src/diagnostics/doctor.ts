@@ -33,7 +33,6 @@ const commands: Record<string, readonly string[]> = {
 };
 const alwaysRequired = ["node", "npm", "kubectl", "helm", "docker", "cosign"];
 
-/** The cluster tool a local provider needs; a managed environment needs none. */
 const providerTool: Record<string, string | undefined> = { k3d: "k3d" };
 const clusterTools = Object.values(providerTool) as string[];
 
@@ -109,7 +108,6 @@ async function toolChecks(
   const required = requiredTools(repository);
   for (const [tool, expected] of Object.entries(repository.versions.tools)) {
     const args = commands[tool];
-    // A provider needs only its own cluster tool, so the other is not a finding.
     if (args && (!clusterTools.includes(tool) || required.has(tool))) {
       checks.push(await toolCheck(tool, expected, args, runner, required));
     }
@@ -224,15 +222,6 @@ async function k3dClusterCheck(
   }
 }
 
-/**
- * Read-only: every probe is a version, list, file read or DNS query, run before
- * anything mutates. A k3d overlay checks k3d, docker, the cluster and the host
- * resolver file (ADR 0132), and with registry-by-name on the registry's name; the host sizing checks apply only to a managed
- * environment, which declares its sizing. The run-time checks (ADR 0164) report
- * the platform domain as placeholder or set, never its value, and the run-time
- * values the flags that are on still need. The environment and the machine's
- * home are injected; a spec passes its own.
- */
 export async function doctor(
   repository: Repository,
   runner: Runner,

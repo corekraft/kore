@@ -1,18 +1,14 @@
-// ADR: 0132
 import { platformPlan } from "../config/index.js";
 import type { Environment } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 
-/** The macOS resolver directory; each file in it names one zone (ADR 0132). */
 export const resolverDirectory = "/etc/resolver";
 
-/** The first line of every file kore writes; only a file carrying it is kore's. */
 export const resolverMarker =
   "# Managed by kore dns install; kore dns uninstall removes this file.";
 
 const platformDnsFlag = "platform-dns";
 
-/** Top-level domains reserved for private use: no public registrant answers them. */
 const privateUseSuffixes = new Set([
   "internal",
   "local",
@@ -32,11 +28,8 @@ export interface ResolverTarget {
 
 export type ResolverState = "absent" | "current" | "outdated" | "foreign";
 
-/** The host reads and probes; every other effect goes through the runner. */
 export interface ResolverHost {
-  /** The file's text, or undefined when it does not exist. */
   read(path: string): Promise<string | undefined>;
-  /** Asks the platform DNS at `server` for `name`; returns the answered addresses. */
   probe(
     name: string,
     server: { address: string; port: number },
@@ -45,7 +38,6 @@ export interface ResolverHost {
 
 export interface ResolverOptions {
   yes: boolean;
-  /** Asks the operator before elevated rights; absent when there is no terminal. */
   confirm?: ((question: string) => Promise<boolean>) | undefined;
 }
 
@@ -54,10 +46,6 @@ export interface ResolverResult<Status extends string> {
   path: string;
 }
 
-/**
- * The one file for the environment's platform domain: the zone and the
- * loopback address and port of the platform-dns UDP mapping in the overlay.
- */
 export function resolverTarget(environment: Environment): ResolverTarget {
   const { domain } = platformPlan(environment);
   const mapping = (environment.k3d?.ports ?? []).find(
@@ -79,7 +67,6 @@ export function resolverTarget(environment: Environment): ResolverTarget {
   };
 }
 
-/** Compares what is on disk with what the environment expects; no write. */
 export function resolverState(
   target: ResolverTarget,
   current: string | undefined,
@@ -90,11 +77,9 @@ export function resolverState(
   if (current === target.content) {
     return "current";
   }
-  // Only a marker on the first line makes a file Kore's; a hand-written file that quotes it does not.
   return current.split("\n")[0] === resolverMarker ? "outdated" : "foreign";
 }
 
-/** Whether a domain sits under a reserved private-use suffix, so no public DNS answers it. */
 export function isPrivateUseDomain(domain: string): boolean {
   return privateUseSuffixes.has(domain.slice(domain.lastIndexOf(".") + 1));
 }

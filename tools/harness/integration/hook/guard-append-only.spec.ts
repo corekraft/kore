@@ -141,8 +141,6 @@ it("append-only: a blocking rule in the same command still blocks", async () => 
   blocked(await bash(`rm ${HISTORY} && kubectl get pods`), "kubectl-context");
 });
 
-// A recorded test pass lets the commit hook skip its tests, so only the test
-// lock may write one: forged or deleted records are warned like the journals.
 const PASS = `.kore/state/test-pass/${"a".repeat(40)}/${"b".repeat(64)}`;
 
 it("append-only: a test-pass record cannot be written, moved or removed by hand", async () => {

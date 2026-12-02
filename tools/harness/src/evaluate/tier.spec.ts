@@ -1,4 +1,3 @@
-// A model-tier change (#218) is judged on cost and judge send-backs together.
 import { describe, expect, it } from "vitest";
 import type { Judgement } from "./judge.js";
 import { judgeTier } from "./tier.js";

@@ -6,7 +6,6 @@ import { sendBackTierReportLines } from "./flow-lines-send-back-split.js";
 vi.mock("./flow-lines-send-back.js");
 
 const AT = "2026-11-16T00:00:00.000Z";
-// Two distinct values of the real type: the lines are told apart by identity, never by content.
 const BASE: SendBackTiers = {
   tiers: {},
   unlinked: {

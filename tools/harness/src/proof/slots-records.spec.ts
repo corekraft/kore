@@ -6,7 +6,6 @@ const HEAD = "0123456789abcdef0123456789abcdef01234567";
 const ROOT = "/repo";
 const DIRECTORY = "/repo/.kore/rehearsal";
 
-/** A record as buildRehearsalRecord writes it: every part passed unless a spec changes it. */
 function record(overrides: Record<string, unknown> = {}): string {
   return JSON.stringify({
     flag: "ingress-agentgateway",
@@ -21,7 +20,6 @@ function record(overrides: Record<string, unknown> = {}): string {
   });
 }
 
-/** A fake file system over the given files; a name not listed is absent. */
 function fakeFs(files: Record<string, string>) {
   return {
     readdir: async (dir: string) => {

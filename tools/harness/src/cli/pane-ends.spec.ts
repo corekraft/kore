@@ -7,7 +7,6 @@ const openRegistry = vi.hoisted(() =>
   vi.fn<(deps: unknown) => Promise<SessionRegistry>>(),
 );
 
-// ADR 0098: the registry and the terminals are other units, so they are mocked; this spec asserts how they are wired.
 vi.mock("../session/index.js", () => ({
   SessionRegistry: { open: openRegistry },
   terminalsFor: vi.fn(),

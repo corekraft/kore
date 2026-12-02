@@ -7,8 +7,6 @@ import { environmentStatePath, type Runner } from "../runtime/index.js";
 
 export const localSigningKeyNamespace = "kore-system";
 export const localSigningKeySecret = "kore-local-signing-key";
-// Policy Controller reads key Secrets from its own namespace and requires
-// exactly one data entry, so it gets a public-key-only copy (ADR 0028).
 export const localSigningPublicNamespace = "cosign-system";
 export const localSigningPublicSecret = "kore-local-signing-pub";
 const localSigningKeyReference = `k8s://${localSigningKeyNamespace}/${localSigningKeySecret}`;
@@ -17,10 +15,6 @@ export interface LocalSigner {
   key: string;
   publicKey: string;
   env: NodeJS.ProcessEnv;
-  /**
-   * The pinned kubeconfig, held in memory. Pass it as the runner's `kubeconfig`
-   * option on every cosign call so it arrives as a file descriptor (ADR 0087).
-   */
   kubeconfig: string;
 }
 
@@ -89,7 +83,6 @@ async function ensureSigningKey(
         capture: false,
         env,
         kubeconfig,
-        // cosign writes cosign.pub into its cwd; keep it out of the user's tree.
         cwd: scratch,
       },
     );
@@ -121,7 +114,6 @@ async function writePublicKey(
   return publicKey;
 }
 
-// Only the public half is ever copied; the manifest is streamed through stdin.
 async function applyPublicSecret(
   runner: Runner,
   kubeContext: string,
@@ -170,7 +162,6 @@ async function withKeyPair<T>(
   const kubeContext = repository.environment.kubeContext;
   await warnAboutLegacyKey(repository);
   const kubeconfig = await minifiedKubeconfig(runner, kubeContext);
-  // Only cosign's public output lands here; the kubeconfig never does.
   const directory = await mkdtemp(join(tmpdir(), "kore-cosign-"));
   try {
     const env = { ...process.env, COSIGN_PASSWORD: "" };
@@ -183,7 +174,6 @@ async function withKeyPair<T>(
   }
 }
 
-/** Ensures the key pair and its public-key-only Secret for Policy Controller. */
 export async function ensureLocalSigningPublicKey(
   repository: Repository,
   runner: Runner,
@@ -191,9 +181,6 @@ export async function ensureLocalSigningPublicKey(
   await withKeyPair(repository, runner, async () => undefined);
 }
 
-// Cosign resolves k8s:// references through the kubeconfig's current context,
-// so the configured context is pinned with a minified kubeconfig held in
-// memory and fed to each cosign process through a file descriptor (ADR 0087).
 export async function withLocalSigner<T>(
   repository: Repository,
   runner: Runner,
@@ -221,16 +208,6 @@ export async function withLocalSigner<T>(
   );
 }
 
-/**
- * Replaces the local signing key pair (ADR 0028's key authority, swapped in
- * place). The old private key Secret is deleted first, then the normal path
- * generates a new pair and republishes the public-key-only Secret, so the old
- * public key stops being trusted the moment the new one is applied. Images
- * signed with the old key are denied afterwards and must be signed again.
- * Rerunning after a failure recovers: a missing private key is regenerated
- * and the public Secret is rewritten from whatever key the cluster holds.
- * Only the local environment trusts the local key; others refuse.
- */
 export async function swapLocalSigningKey(
   repository: Repository,
   runner: Runner,

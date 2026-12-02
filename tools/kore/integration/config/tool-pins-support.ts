@@ -1,17 +1,13 @@
-/** A tool's version as pinned in one file, keyed by that file's tool name. */
 export type ToolPins = Readonly<Record<string, string>>;
 
-/** .mise.toml names a tool differently from the catalog key. */
 const MISE_NAME_TO_CATALOG: Readonly<Record<string, string>> = {
   opentofu: "tofu",
 };
 
-/** Tools the catalog pins that mise does not manage, with the reason each may stay out of .mise.toml. */
 const CATALOG_ONLY_TOOLS: Readonly<Record<string, string>> = {
   docker: "the host Docker CLI is a prerequisite that mise does not install",
 };
 
-/** Tools .mise.toml pins that the catalog does not mirror. */
 const MISE_ONLY_TOOLS: Readonly<Record<string, string>> = {
   "github:theseus-rs/postgresql-binaries":
     "the host psql (libpq 17 or newer) for the database-by-name proof; it is a developer client, not a platform tool, so the platform tool catalog does not mirror it",
@@ -24,7 +20,6 @@ const MISE_ONLY_TOOLS: Readonly<Record<string, string>> = {
 const has = (table: Readonly<Record<string, string>>, name: string): boolean =>
   Object.hasOwn(table, name);
 
-/** Reads the name = "version" pins of the [tools] table of a .mise.toml, and nothing else. */
 export function parseMiseTools(text: string): ToolPins {
   const tools: Record<string, string> = {};
   let inTools = false;
@@ -54,10 +49,6 @@ export function parseMiseTools(text: string): ToolPins {
   return tools;
 }
 
-/**
- * Compares the tool pins of .mise.toml with the tool catalog. Returns one
- * problem per disagreement, naming the tool; an empty list means they agree.
- */
 export function comparePinnedTools(
   mise: ToolPins,
   catalog: ToolPins,

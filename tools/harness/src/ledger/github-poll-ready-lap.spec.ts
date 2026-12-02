@@ -10,7 +10,6 @@ import { asRecord, count, json, list, when, type Raw } from "./github-gh.js";
 import { BudgetSpent } from "./github-rate.js";
 import { readyEvents } from "./github-poll-ready.js";
 
-// A factory, not an automock: an automock loads the real module, which the budget charges to each test.
 vi.mock("./github-gh.js", () => ({
   asRecord: vi.fn(),
   count: vi.fn(),
@@ -21,7 +20,6 @@ vi.mock("./github-gh.js", () => ({
 
 const REPO = "corekraft/kore";
 
-/** The helpers, stubbed to what they promise: records, present times and whole counts. */
 beforeEach(() => {
   vi.mocked(asRecord).mockImplementation((value): Raw =>
     typeof value === "object" && value !== null
@@ -38,7 +36,6 @@ beforeEach(() => {
   );
 });
 
-/** The search and listing doubles answering what `gh` would for `gh`. */
 function setup(gh: ReadyGh) {
   const runner = fakeRunner();
   const refresh = vi.fn(() => Promise.resolve());
@@ -48,15 +45,9 @@ function setup(gh: ReadyGh) {
   return { runner, refresh };
 }
 
-/** The listings that were read, by what each read. */
 const reads = (what: string) =>
   vi.mocked(list).mock.calls.filter((c) => c[1].endsWith(what));
 
-/**
- * One read over `numbers`, each ready and unblocked with an empty timeline, resuming after `after`.
- * The search and the listings share `calls` gh calls, and the next is refused with BudgetSpent as
- * the ready share of the poll's budget refuses it; no limit when `calls` is unset.
- */
 function rotating(numbers: number[], after?: number, calls = Infinity) {
   const { runner, refresh } = setup({
     search: readySearch(numbers.map((n) => readyIssue(n))),
@@ -82,11 +73,9 @@ function rotating(numbers: number[], after?: number, calls = Infinity) {
   return () => readyEvents(runner, refresh, REPO, after);
 }
 
-/** The issues whose timeline was read, in order. */
 const timelinesRead = () =>
   reads("timeline").map((c) => Number(/issue (\d+)/.exec(c[1])?.[1]));
 
-/** The readiness of issue `n` with nothing on its timeline: it is ready since it opened. */
 const createdReady = (n: number) => ({
   id: `github:issue.ready:${n}:created`,
   source: "github",
@@ -119,7 +108,6 @@ describe("readyEvents: one lap in steps, under the ready share of the budget (#2
   });
 
   it("stops when its share is spent, keeps the issues it finished, and names where the next poll resumes", async () => {
-    // The search, then the timeline and blockers of #1 and #2; #3's timeline is refused.
     const read = rotating([1, 2, 3, 4], undefined, 5);
 
     expect(await read()).toEqual({
@@ -128,7 +116,6 @@ describe("readyEvents: one lap in steps, under the ready share of the budget (#2
       warning:
         "The ready pass spent its share of the poll's gh request budget (5 calls) after 2 of 4 unblocked ready-for-agent issues. The next poll resumes after #2, so each issue's readiness is read once a lap of a few polls.",
     });
-    // The unfinished issue's blockers are never read, and nothing of it is kept.
     expect(reads("blockers")).toHaveLength(2);
   });
 
@@ -157,7 +144,6 @@ describe("readyEvents: one lap in steps, under the ready share of the budget (#2
   });
 
   it("covers a backlog larger than one share in two polls, with no gap and no duplicates", async () => {
-    // A share of five calls holds the search and two issues.
     const first = await rotating([1, 2, 3, 4], undefined, 5)();
     if (typeof first === "string") {
       throw new Error(first);

@@ -1,5 +1,3 @@
-// The judge-evidence wiring (ADR 0195, #2206): the findings read onto the judge's report, and the
-// would-refuse and would-pass-missing ledger events. Every collaborator with behaviour is mocked.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { judgeEvidence } from "../evidence/index.js";
 import { JudgeError, type AuditFinding } from "../judge/index.js";

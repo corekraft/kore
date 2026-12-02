@@ -1,11 +1,5 @@
-// Read-only list of the platform Organization and Service objects through the
-// Kubernetes API, with the pod's own token (a ClusterRole that can only get
-// and list these two resources). The user-facing Kubernetes plugin never uses
-// this: it reads as the signed-in user.
 const API = "https://kubernetes.default.svc/apis/platform.kore.dev/v1alpha1";
 
-// The expected failures of a read: the API refuses, is unreachable, or the
-// pod has no token. Anything else is a bug and propagates.
 export class PlatformReadError extends Error {}
 
 async function list(resource, { fetch, token }) {

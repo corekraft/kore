@@ -1,0 +1,14 @@
+[
+  {
+    "name": "web",
+    "context": "web",
+    "dockerfile": "web/Dockerfile",
+    "carriesPlan": false
+  },
+  {
+    "name": "api",
+    "context": "api",
+    "dockerfile": "api/Dockerfile",
+    "carriesPlan": true
+  }
+]

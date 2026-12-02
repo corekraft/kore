@@ -5,8 +5,6 @@ import { lanesReady } from "./lanes-ready.js";
 import { classOf, criticalChainOf, scoreOf } from "./priority.js";
 import { unblockOf } from "./unblock.js";
 
-// The lane rule, the unblock counter and the computed priority belong to other units (ADR 0098):
-// the spec gives each a fixed answer. A lane is read from a `lane:<name>` label here.
 vi.mock("../lanes/index.js", () => ({ laneOf: vi.fn() }));
 vi.mock("./unblock.js", () => ({ unblockOf: vi.fn() }));
 vi.mock("./priority.js", () => ({
@@ -17,7 +15,6 @@ vi.mock("./priority.js", () => ({
 
 const CREATED = "2026-11-01T00:00:00Z";
 
-/** A ranking with one product; the computed step is mocked, so only its presence matters here. */
 const RANKING: Ranking = {
   products: new Map([
     ["ship-an-app", { value: 13, timeCriticality: "urgent" }],
@@ -46,7 +43,6 @@ const edge = (blocker: number, blocked: number): GraphEdge => ({
   hotFile: false,
 });
 
-/** The dependents the mocked counter reports for each item; an item not named has none. */
 function dependentsOf(counts: Record<number, number[]>) {
   vi.mocked(unblockOf).mockImplementation((item) => ({
     dependents: new Set(counts[item] ?? []),

@@ -1,5 +1,3 @@
-// `decision post verdict` (ADR 0191, #2254): a challenger's verdict on a brief, read from stdin, posted and recorded,
-// and its route checked. Moved out of decision-post-commands.ts so that file stays within its line budget (#2777).
 import {
   DecisionError,
   decisionTwoWayCheckOn,
@@ -16,10 +14,8 @@ import { FAILED, USAGE, fail } from "./decision-post-fail.js";
 import { routePorts } from "./decision-post-route.js";
 import { type Opened, openLedger } from "./ledger-commands.js";
 
-/** The ledger openLedger opens, named through its result so this file needs no import of its own. */
 type Ledger = Extract<Opened, { ledger: unknown }>["ledger"];
 
-/** The verdict's ports: the brief and the comment through gh, and decision.verdict through the ledger. */
 function verdictPorts(
   context: CommandContext,
   root: string,
@@ -58,7 +54,6 @@ function verdictPorts(
         root,
         String(issue),
       );
-      // The body goes in on stdin, so a long verdict never reaches the argument list.
       const done = await deps.runner.run(
         "gh",
         ["issue", "comment", number, "--repo", repo, "--body-file", "-"],
@@ -76,7 +71,6 @@ function verdictPorts(
   };
 }
 
-/** Records decision.verdict: the door and flags, and the challenger's session, model and brief digest. */
 function verdictRecord(
   context: CommandContext,
   ledger: Ledger,
@@ -100,7 +94,6 @@ function verdictRecord(
   };
 }
 
-/** The body of a `gh issue view --json body` reply, or undefined when it names none. */
 function briefBodyOf(stdout: string): string | undefined {
   let parsed: unknown;
   try {
@@ -114,10 +107,6 @@ function briefBodyOf(stdout: string): string | undefined {
   return typeof parsed.body === "string" ? parsed.body : undefined;
 }
 
-/**
- * Prints the posted verdict: one object under --json, else one line. With decision-two-way-check off both are
- * main's; on, the object also names whether a rerun found the verdict on the issue and posted nothing.
- */
 function printVerdict(
   context: CommandContext,
   posted: PostedVerdict,
@@ -138,10 +127,6 @@ function printVerdict(
   }
 }
 
-/**
- * `decision post verdict --issue <n>`: a challenger's verdict on brief <n>, read from stdin, posted as a
- * comment under the sender line and the recorded model, then decision.verdict is recorded.
- */
 export async function postOneVerdict(context: CommandContext) {
   const { options, deps } = context;
   const issue =
@@ -161,13 +146,11 @@ export async function postOneVerdict(context: CommandContext) {
     );
   }
   try {
-    // The ledger opens first, so a missing ledger fails before anything is posted.
     const opened = await openLedger(context);
     if ("error" in opened) {
       return fail(context, opened.error, FAILED);
     }
     const root = await deps.root();
-    // With decision-two-way-check off the post is main's: no route is checked and no comment is read (#2254).
     const twoWayCheck = await decisionTwoWayCheckOn(deps.fs, root);
     const links = verdictPorts(context, root, opened.ledger);
     const posted = await postVerdict(links, await deps.stdin(), {
@@ -176,7 +159,6 @@ export async function postOneVerdict(context: CommandContext) {
       twoWayCheck,
     });
     if (twoWayCheck) {
-      // The route is checked once the verdict is on record, so the check reads it back from the issue.
       await recordVerdictRoute(links, {
         issue: posted.number,
         url: posted.url,

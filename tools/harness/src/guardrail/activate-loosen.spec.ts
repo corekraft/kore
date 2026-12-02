@@ -1,7 +1,3 @@
-// Loosening, removing and unrunnable commands.
-// Every port, the inventory parser and the text edits are mocks.
-// Docs: infra/plans/12-self-improving-loop.md#step-4-guardrail-activation-gate
-
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { GuardrailActivate } from "./activate.js";
 import {

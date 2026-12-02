@@ -1,6 +1,3 @@
-// Domain documents read end to end: the real flow, front matter and capability parsers on fake trees, the Prettier forms they accept and the problems they report. The unit specs test each parser alone; this one proves they run together, and that kb-check reports no new finding for a domain document.
-// ADR: 0193
-
 import { expect, test } from "vitest";
 import {
   findings,
@@ -16,7 +13,6 @@ const tree = (docs: Record<string, string>): TreeDeps => ({
   read: (path) => docs[path] ?? null,
 });
 
-/** A charter whose front matter is the given lines, with the usual document fields. */
 function charter(owns: string): string {
   return `---
 status: accepted
@@ -29,7 +25,6 @@ ${owns}
 `;
 }
 
-/** A capability list whose front matter is the given lines, with the usual document fields. */
 function capabilities(list: string): string {
   return `---
 status: accepted
@@ -42,7 +37,6 @@ ${list}
 `;
 }
 
-/** One built capability in the Prettier form (trailing commas), with a flag, a product, an issue and a local environment. */
 const ONE_CAPABILITY = `capabilities: [
   {
     id: kb-check,
@@ -302,7 +296,6 @@ test("a malformed charter and capability list are kb-check findings, each naming
       ),
     }),
   );
-  // The context map has no front matter in this fixture, so its own finding is left out.
   expect(
     withBroken.filter((item) => item.file !== "docs/domains/context-map.md"),
   ).toEqual([

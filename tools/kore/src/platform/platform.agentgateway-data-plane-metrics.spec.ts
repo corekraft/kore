@@ -2,8 +2,6 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { loadRepository } from "../config/index.js";
 
-// Docs: docs/operations/agentgateway-data-plane-series.md (issue #1514, #2118, ADR 0174)
-
 const flag = "agentgateway-data-plane-metrics";
 const bypassFlag = "agentgateway-data-plane-scrape-bypass";
 

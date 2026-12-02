@@ -193,7 +193,6 @@ describe("an unpriced model is named, never read as zero", () => {
 const numbersOf = (count: number) =>
   Array.from({ length: count }, (_, i) => 100 + i);
 
-/** Every change joined by its own writer: launched at minute 0, opened at 5, merged at 30. */
 const eventsOf = (count: number): LedgerEvent[] =>
   numbersOf(count).flatMap((number) => [
     ledger({
@@ -205,7 +204,6 @@ const eventsOf = (count: number): LedgerEvent[] =>
     ledger({ kind: "pr.merged", number, occurredAt: at(30) }),
   ]);
 
-/** Reads the merged changes of `events` with `count` joined changes, each written by `writer-<number>`. */
 const readMerged = (events: LedgerEvent[], count: number) => {
   const row = (number: number): MergedChangeDollars => ({
     number,
@@ -226,7 +224,6 @@ const readMerged = (events: LedgerEvent[], count: number) => {
 };
 
 describe("the first times come from one pass over the events, not a scan per change", () => {
-  /** How many first-time scans reading `count` joined merged changes made. */
   const scansFor = (count: number): number => {
     vi.mocked(firstTime).mockClear();
     readMerged(eventsOf(count), count);

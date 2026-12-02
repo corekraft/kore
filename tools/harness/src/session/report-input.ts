@@ -5,7 +5,6 @@ import { isInsideReportDir, reportDirOf, type Report } from "./report-file.js";
 export const USAGE =
   "session report --outcome done|blocked (--summary <text> | --summary - | --file <path>) [--plan <file> | --plan -]";
 
-/** The summary as the flags gave it: the text itself, or the file that holds it. */
 export type Summary = { text: string } | { file: string } | { stdin: true };
 
 export interface Input {
@@ -16,7 +15,6 @@ export interface Input {
 
 export type Failed = { error: string };
 
-/** A file's text, or why it cannot be read. */
 async function readText(
   deps: CliDeps,
   label: string,
@@ -28,7 +26,6 @@ async function readText(
   return { text: await deps.fs.readFile(path) };
 }
 
-/** The summary text: the flag's own text, stdin's, or a file that must sit under the report directory. */
 async function summaryText(
   deps: CliDeps,
   cwd: string,
@@ -50,17 +47,11 @@ async function summaryText(
   return readText(deps, `--file ${summary.file}`, path);
 }
 
-/** The value that reads standard input for --summary and --plan. */
 export const STDIN = "-";
 
-/** The refusal when --summary and --plan both name stdin, which is read once. */
 export const bothStdinError = (usage: string): string =>
   `--summary and --plan cannot both read stdin, which is read once: ${usage}.`;
 
-/**
- * The text a flag reads from stdin, read once and only when a flag names it: undefined when neither
- * --summary nor --plan does. An empty read is refused, naming the flag that read it.
- */
 export async function stdinOf(
   deps: CliDeps,
   summaryAsks: boolean,
@@ -78,7 +69,6 @@ export async function stdinOf(
   return { text };
 }
 
-/** The summary, and the plan's text when the flags name one, or why either cannot be read. */
 export async function contentOf(
   deps: CliDeps,
   cwd: string,

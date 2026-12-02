@@ -8,7 +8,6 @@ import type { Clock } from "../runtime/index.js";
 import { MemoryFileSystem } from "../testing/index.js";
 import { recordedOutcomeOf, recordedOutcomeReader } from "./recorded.js";
 
-// The idea domain's outcomeSection cuts the section out of an idea's text, and its repository reads the ideas: this unit takes what they give.
 const { repo } = vi.hoisted(() => ({
   repo: { get: vi.fn(), source: vi.fn() },
 }));

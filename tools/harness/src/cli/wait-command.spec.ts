@@ -36,7 +36,6 @@ interface Fixture {
   sleep: ReturnType<typeof vi.fn<(ms: number) => Promise<void>>>;
 }
 
-/** A context whose clock moves only when the wait sleeps, so the bound is measured without a timer. */
 function fixture(
   lists: Record<string, string[]>,
   options: Record<string, string | boolean> = {},
@@ -72,7 +71,6 @@ function report(state: ChecksReport["state"]): ChecksReport {
   return { state, checks: [], failed: [], pending: [] };
 }
 
-/** A session target as openSessionTarget hands it back; the wait never looks inside it. */
 const TARGET = { name: "image-trust-writer" } as never;
 
 beforeEach(() => {

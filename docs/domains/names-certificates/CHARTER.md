@@ -6,6 +6,7 @@ owns:
   [
     "docs/domains/names-certificates/**",
     "infra/charts/platform-certificate/**",
+    "infra/charts/golden-path-workload/templates/certificate.yaml",
     "infra/charts/platform-dns/**",
     "infra/environments/{common,managed-example,vps}/values/cert-manager.yaml",
     "infra/environments/{common,managed-example,vps}/values/mirror/cert-manager.yaml",
@@ -43,6 +44,8 @@ owns:
     "tools/kore/src/platform/fixtures/platform-certificate.local.yaml",
     "tools/kore/integration/local-platform-names.spec.ts",
     "tools/kore/integration/config/acme-*",
+    "tools/kore/integration/config/golden-path-default-host-certificate-chart.spec.ts",
+    "tools/kore/integration/config/fixtures/golden-path-workload-shared-gateway.golden.yaml",
     "tools/kore/integration/config/external-dns-flag.spec.ts",
     "tools/kore/integration/config/platform-dns-*",
     "tools/kore/integration/diagnostics/cloudflare-stack.spec.ts",
@@ -105,8 +108,8 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   `default-host-certificate`). A cert-manager `Certificate` for
   `<service>.<organization>.<platform domain>`, signed by the environment's
   issuer, so every new service gets a certificate with no manual step. The
-  workload chart's `ingress.yaml` renders it today, beside Name serving's
-  Gateway and route; #2553 splits it into a template this domain owns. Decided
+  workload chart renders it from `certificate.yaml`, beside Name serving's
+  Gateway and route; #2553 split it into a template this domain owns. Decided
   by [ADR 0042](decisions/0042-organization-domains-by-delegation.md#consequences)
   and [ADR 0006](../../decisions/0006-istio-ambient-gateway-api.md#decision).
 - **The local domain is `kore.internal`** (capability `local-platform-domain`).
@@ -214,7 +217,7 @@ unless it restates a rule cited beside it.
   owner's token step.
 - **Alerting on a certificate, external-dns or the registration expiry.**
   Names and certificates does not offer it today; the alert rules and the one
-  notify-only path are Signals and alerts' (ADR 0182, `proposed`; #2067).
+  notify-only path are Signals and alerts' (ADR 0182, `accepted`; #2067).
 
 ## Next to other domains
 
@@ -224,8 +227,9 @@ unless it restates a rule cited beside it.
   (`service-default-hostname`) and its ownership audit
   (`hostname-ownership-audit`) read this domain's organization zones, decided
   by this domain's ADR 0042, so both list `names-certificates` among their
-  products (#2554). The default-host certificate sits in Name serving's
-  `ingress.yaml` until #2553 splits it out. The opt-in Gateway proof
+  products (#2554). The default-host certificate is no longer in Name serving's
+  `ingress.yaml`: #2553 split it into `certificate.yaml`, which this domain
+  owns. The opt-in Gateway proof
   (`gateway-proof*`), whose route check the catalog engine's
   `readiness-gateway*` imports, is not claimed here; an open question below
   asks who holds it.
@@ -370,7 +374,7 @@ The `owns:` globs above are the claim; the ownership check reads them.
   ([ADR 0192](../../decisions/0192-work-is-shaped-as-decision-contract-flagged-implementation-live-proof-and-activation.md)).
 - Not claimed:
   - `infra/charts/golden-path-workload/templates/ingress.yaml`: Name serving's
-    until #2553 splits the certificate out.
+    Gateway and route; its certificate is `certificate.yaml`, claimed above.
   - `tools/kore/src/local/host-resolver*`: inside Local environment's
     `tools/kore/src/local/**`; it calls this domain's resolver.
   - `registry-name*` in `config/` and `images/`: Images' (ADR 0145).

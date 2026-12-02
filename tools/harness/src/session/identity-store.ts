@@ -1,20 +1,16 @@
 import type { CliDeps } from "../runtime/index.js";
 
-/** Where the owner runs the wizard that creates the identities and fills the keychain or the Linux store. */
 export const WIZARD = "tools/harness/wizards/identities.sh";
 
 const ACCOUNT = "kore";
 
 export type RoleToken = { token: string } | { error: string };
 
-/** The wizard step that fills the Linux identity store from the Mac keychain. */
 const TRANSFER_STEP = `bash ${WIZARD} --transfer <user@host>`;
 
-/** Where a Linux host keeps its identities, encrypted to its own age key, and the age key sops reads. */
 const STORE_RELATIVE = ".config/kore/identities.sops.json";
 const AGE_KEY_RELATIVE = ".config/sops/age/keys.txt";
 
-/** A non-empty value as a token, or undefined when the read failed or came back empty. */
 const valueOf = (read: {
   stdout: string;
   code: number;
@@ -23,7 +19,6 @@ const valueOf = (read: {
   return read.code === 0 && value !== "" ? { token: value } : undefined;
 };
 
-/** The macOS keychain item's value; an error naming the item and the wizard when it is missing or empty. */
 async function fromMacKeychain(
   deps: CliDeps,
   service: string,
@@ -44,12 +39,6 @@ async function fromMacKeychain(
   );
 }
 
-/**
- * The item's value from the host's sops-encrypted identity store, one key per
- * call through `sops decrypt --extract`, so the value is never written to disk
- * or argv. The error names the item, the store and the transfer step, and never
- * echoes sops's output.
- */
 async function fromSopsStore(
   deps: CliDeps,
   item: string,
@@ -80,7 +69,6 @@ async function fromSopsStore(
   );
 }
 
-/** An identity item's value: the sops store on Linux, the keychain on macOS (and in fakes without a platform). */
 export const identityItem = (
   deps: CliDeps,
   item: string,

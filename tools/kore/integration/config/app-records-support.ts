@@ -1,7 +1,3 @@
-// Fixture repositories for the app record integration specs (app-records*.spec.ts).
-// A fixture copies the chart's Service XRD and the ServiceRelease schema from this
-// repository, so the check reads the same files that ship. Its git is real, and so
-// is the yq the check runs, unless a spec passes withoutYq.
 import { execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -22,7 +18,6 @@ export const commit = "b".repeat(40);
 export const runner: Runner = new ProcessRunner();
 
 const repository = new URL("../../../../", import.meta.url);
-/** The files every fixture copies from this repository. */
 const copied = [
   "infra/charts/platform-apis/templates/service-xrd.yaml",
   "infra/catalog/schemas/service-release.schema.json",
@@ -34,13 +29,11 @@ export interface Fixture {
   remove(): Promise<void>;
 }
 
-/** Under a git hook GIT_DIR names the real repository; the fixture's git must not see it. */
 const withoutGit = () =>
   Object.fromEntries(
     Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_")),
   );
 
-/** A Service spec file: `frontend` only, unless overrides replace the fields. */
 export function record(
   name: string,
   spec: Record<string, unknown> = {},
@@ -62,7 +55,6 @@ export function record(
   );
 }
 
-/** A ServiceRelease file carrying the frontend digest, its attestation and the source commit. */
 export function release(
   name: string,
   spec: Record<string, unknown> = {},
@@ -83,10 +75,6 @@ export function release(
   );
 }
 
-/**
- * A fixture repository. `base` is committed first, and `origin/main` names that
- * commit when `origin` is set, so `files` is the working tree the check reads.
- */
 export async function fixture(
   files: Files,
   { base = {}, origin = true }: { base?: Files; origin?: boolean } = {},
@@ -141,7 +129,6 @@ export async function fixture(
   };
 }
 
-/** A runner whose yq is not installed: its spawn fails the way a missing binary does. */
 export const withoutYq: Runner = {
   run: (command, args, options) =>
     command === "yq"

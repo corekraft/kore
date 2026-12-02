@@ -1,4 +1,3 @@
-// ADR: 0132
 import { beforeEach, expect, test, vi } from "vitest";
 import { ClusterUnavailableError, k3dClusterInfo } from "../cluster/index.js";
 import { isLocalProvider, platformPlan } from "../config/index.js";

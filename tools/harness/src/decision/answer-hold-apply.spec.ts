@@ -7,8 +7,6 @@ import {
   PAUSED_DECISION_LABEL,
 } from "./answer-labels.js";
 
-// The runner is the only collaborator: answer-hold-apply.ts imports constants and types, so no module is mocked.
-
 const DECISION = 2300;
 const REPO = "corekraft/kore";
 const CWD = "/work/issue-2300";
@@ -33,7 +31,6 @@ function failed(stderr: string) {
   return { stdout: "", stderr, code: 1 };
 }
 
-/** The labels the repository has, as gh label list prints them. */
 function listOf(...names: string[]) {
   return ok(JSON.stringify(names.map((name) => ({ name }))));
 }
@@ -47,7 +44,6 @@ function runnerWith(...results: ReturnType<typeof ok>[]) {
   return { runner, run };
 }
 
-/** The gh call that creates one decision label with its description and colour. */
 function createOf(
   name: typeof ONE_WAY_WAIT_LABEL | typeof PAUSED_DECISION_LABEL,
 ) {

@@ -3,10 +3,8 @@ import { resolveTier, undefinedRoleError } from "./agent-definition.js";
 import { writerExperiment } from "./spawn-experiment.js";
 import { tierOf, type TierOrigin } from "./tier-source.js";
 
-/** The model, effort and origin a launch runs on. */
 export type Launch = { model: string; effort: string; origin: TierOrigin };
 
-/** The role's model and effort from the given flags, or the refusal: an undefined role first, then a missing setting. A flag wins over the definition, which is how a writer escalates. */
 async function launchTier(
   deps: CommandContext["deps"],
   role: string,
@@ -19,13 +17,6 @@ async function launchTier(
   return resolveTier(deps, role, flags);
 }
 
-/**
- * The model, effort and origin a launch runs on, or the refusal. A writer that
- * names no model, inside the experiment window, runs at the window effort
- * whatever effort it named: the window draws a share of them onto Sonnet and
- * keeps the rest on their definition's model as the control. A misconfigured
- * window refuses a writer; every other launch keeps the definition or the flags.
- */
 export async function launchOf(
   deps: CommandContext["deps"],
   role: string,

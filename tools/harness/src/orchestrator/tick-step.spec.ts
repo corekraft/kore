@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { IdeaStep, LiveProofPass, StepNotifier } from "./tick-step.js";
 
-// tick-step.ts holds types only; this spec pins the shapes the live-proof pass and the tick share,
-// so a change to them fails to compile here before it reaches a caller.
 describe("tick step types", () => {
   it("lets a live-proof pass answer with a held step that names its bound", async () => {
     const held: IdeaStep = {

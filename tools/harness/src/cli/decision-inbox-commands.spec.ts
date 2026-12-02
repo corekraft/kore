@@ -22,10 +22,6 @@ import {
   context,
 } from "./decision-two-way-digest-support.js";
 
-// The command is the unit: the decision inbox run, the ledger, the gh repository read, the owner's login, the
-// two-way check and the digest's reads are mocked, so each test asserts what the command reads and hands the run.
-// The run's own writes are its spec's (decision/inbox.spec.ts). The flag module stays real for its error class.
-
 vi.mock("../decision/index.js", () => ({
   decisionInboxCounterOn: vi.fn(),
   decisionInboxRecheckOn: vi.fn(),

@@ -1,5 +1,3 @@
-// ADR: 0167
-// ADR: 0168
 import { beforeEach, expect, test, vi } from "vitest";
 import type { Runner } from "../runtime/index.js";
 import { pollUntil } from "./readiness-poll.js";
@@ -7,7 +5,6 @@ import { openbaoCheck } from "./readiness-openbao.js";
 
 vi.mock("./readiness-poll.js");
 
-// One probe, then the reason it gives becomes the failure, as pollUntil does at its bound.
 beforeEach(() => {
   vi.mocked(pollUntil).mockImplementation(async (_timeout, probe) => {
     const reason = await probe();
@@ -23,7 +20,6 @@ const base = ["--context", "vps-kore", "--namespace", "openbao"];
 const status = (state: { initialized: boolean; sealed: boolean }) =>
   JSON.stringify({ type: "static", ...state, t: 1, n: 1 });
 
-/** A runner that answers the status read and the audit file test by the command they run in the pod. */
 function fakeRunner(replies: {
   status: string | Error;
   audit?: string | Error;

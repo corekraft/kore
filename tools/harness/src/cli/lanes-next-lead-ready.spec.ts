@@ -2,9 +2,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { contextWith } from "./command-support.js";
 import { readyLanesOf } from "./lanes-next-lead-ready.js";
 
-// The graph builder, the ranking, the lanes-ready queue, bd's priorities and the products of the graph are mocked
-// (ADR 0098): this spec checks what the reader hands each one and how it orders the product lanes, not what those
-// units answer. The open issues come in from the pass that read them, so GitHub is never read here.
 const mocks = vi.hoisted(() => ({
   buildWorkGraph: vi.fn(),
   readRanking: vi.fn(),
@@ -33,7 +30,6 @@ vi.mock("../lanes/index.js", async (importOriginal) => ({
   laneOf: mocks.laneOf,
 }));
 
-/** The open issues, each with the lane the mocked placement gives it; an issue not listed has no lane. */
 function issuesIn(lanes: Record<number, string>) {
   mocks.laneOf.mockImplementation((number: number) => lanes[number]);
   return Object.keys(lanes).map((number) => ({
@@ -45,7 +41,6 @@ function issuesIn(lanes: Record<number, string>) {
   }));
 }
 
-/** The ready items of each lane, as lanesReady returns them; a lane not listed has none. */
 function readyItems(ready: Record<string, number[]>) {
   mocks.lanesReady.mockImplementation((lane: string) =>
     (ready[lane] ?? []).map((number) => ({ number })),

@@ -6,9 +6,6 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import { findRoot } from "../../src/config/index.js";
 
-// Shared by the platform alert specs (#1619): the chart rendered as helm
-// renders it, the Grafana alerting file it holds, and promtool over the rules.
-
 const run = promisify(execFile);
 
 export const chartPath = "infra/observability/config";
@@ -51,7 +48,6 @@ export interface PlatformGroup {
   rules: PlatformAlert[];
 }
 
-/** The chart rendered with the given --set-json values, as helm template prints it. */
 export async function render(
   chart: string,
   ...sets: string[]
@@ -67,12 +63,10 @@ export async function render(
   return stdout;
 }
 
-/** The chart's absolute path in this checkout. */
 export async function chartDir(): Promise<string> {
   return join(await findRoot(), chartPath);
 }
 
-/** A copy of the chart without the platform alert template: the chart as main holds it. */
 export async function chartWithoutAlerts(chart: string): Promise<string> {
   const copy = await mkdtemp(join(tmpdir(), "kore-observability-config-"));
   await cp(chart, copy, { recursive: true });
@@ -80,7 +74,6 @@ export async function chartWithoutAlerts(chart: string): Promise<string> {
   return copy;
 }
 
-/** The both-flags-on render, the rules the spec reads. */
 export async function renderWithBothFlags(): Promise<string> {
   return render(
     await chartDir(),
@@ -90,7 +83,6 @@ export async function renderWithBothFlags(): Promise<string> {
   );
 }
 
-/** The platform alert ConfigMap's rendered document, or undefined when no flag puts it there. */
 export function alertDocument(rendered: string): string | undefined {
   return rendered
     .split(/^---$/m)
@@ -102,7 +94,6 @@ export interface AlertFile {
   groups: PlatformGroup[];
 }
 
-/** Whether a parsed value has the shape of a Grafana alerting provisioning file. */
 function isAlertFile(value: unknown): value is AlertFile {
   return (
     typeof value === "object" &&
@@ -113,7 +104,6 @@ function isAlertFile(value: unknown): value is AlertFile {
   );
 }
 
-/** The Grafana alerting file the ConfigMap holds, parsed. */
 export function alertFile(rendered: string): AlertFile {
   const doc = alertDocument(rendered);
   assert.ok(doc, "the platform alert ConfigMap is rendered");
@@ -147,11 +137,6 @@ export function thresholdOf(rule: PlatformAlert): Evaluator {
   return evaluator;
 }
 
-/**
- * The Prometheus rule file that tests one rendered Grafana rule: the same
- * expression, with the threshold applied, so promtool evaluates exactly what
- * Grafana renders.
- */
 export function prometheusRules(rules: PlatformAlert[]) {
   return {
     groups: [
@@ -173,7 +158,6 @@ export function prometheusRules(rules: PlatformAlert[]) {
   };
 }
 
-/** Checks the rendered rules with promtool and runs the given unit tests over them. */
 export async function runPromtool(
   rules: PlatformAlert[],
   tests: unknown[],

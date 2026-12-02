@@ -12,7 +12,6 @@ import { reconcileIfNeeded } from "./reconcile.js";
 
 const ok = (stdout = ""): RunResult => ({ stdout, stderr: "", code: 0 });
 
-/** A fake cluster whose single release is deployed with a given description. */
 class DeployedRunner implements Runner {
   calls: { command: string; args: readonly string[] }[] = [];
   constructor(

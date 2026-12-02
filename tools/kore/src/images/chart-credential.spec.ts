@@ -1,4 +1,3 @@
-// ADR: 0034 (stream-only Secrets)
 import { beforeEach, expect, test, vi } from "vitest";
 import { chartRepositoryUrls } from "../config/index.js";
 import {

@@ -1,4 +1,3 @@
-// ADR: 0113
 import { beforeEach, expect, test, vi } from "vitest";
 import type { Runner } from "../runtime/index.js";
 import { pollUntil, timeoutMilliseconds } from "./readiness-poll.js";
@@ -11,7 +10,6 @@ type Run = Runner["run"];
 const BASE = ["--context", "k3d-kore-local", "--namespace", "keycloak"];
 const STATEFULSET = "statefulset/keycloak";
 
-/** A typed runner whose kubectl read succeeds, or fails with the given error. */
 function fakeRunner(failure?: Error) {
   const run = vi.fn<Run>(async (_command, args) => {
     if (failure && args.includes("get")) {
@@ -23,7 +21,6 @@ function fakeRunner(failure?: Error) {
   return { runner, run };
 }
 
-/** The check for a resource, which these tests all expect to exist. */
 function checkFor(resource: string, runner: Runner, capture = false) {
   const check = existenceCheck({ runner, base: BASE, capture }, resource);
   if (check === undefined) {

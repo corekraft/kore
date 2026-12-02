@@ -16,15 +16,8 @@ import {
 } from "./admission-probe.js";
 import { platformStatus } from "./status.js";
 
-// ADR: 0028
-// Live and opt-in: needs a running local profile with the `reference`
-// application up. It scales the registry, then the Policy Controller webhook,
-// to zero and restores each in `finally`.
-// Status commands stay read-only throughout; only this spec mutates.
-
 const namespace = "reference";
 
-/** A component whose outage must deny new workloads and show as degraded. */
 interface Outage {
   component: string;
   namespace: string;
@@ -36,7 +29,6 @@ const registry: Outage = {
   namespace: "kore-registry",
   deployment: "oci-registry",
 };
-// The webhook deployment is the catalog's readiness check for the component.
 const verifier: Outage = {
   component: "policy-controller",
   namespace: "cosign-system",
@@ -154,11 +146,6 @@ async function restore(
   );
 }
 
-/**
- * Takes `outage` down, asserts new signed workloads are denied (fail closed)
- * and status names it degraded, and always brings it back and waits for
- * admission and status to recover.
- */
 async function proveOutage(outage: Outage): Promise<void> {
   const repository = await loadRepository(liveEnvironment(), await findRoot());
   const runner = new ProcessRunner();

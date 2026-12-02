@@ -14,7 +14,6 @@ const lockPath = "/repo/infra/catalog/images.lock.json";
 const signer = "release@kore.dev";
 const digest = "sha256:" + "a".repeat(64);
 
-/** The lock file text: one valid entry, with its fields overridable. */
 function lockWith(
   entry: Record<string, unknown> = {},
   overrides: Record<string, unknown> = {},

@@ -14,7 +14,6 @@ const overlay: K3dCluster = {
   ports: [{ hostAddress: "127.0.0.1", hostPort: 443, loadBalancerPort: 443 }],
 };
 
-/** A cluster entry as `k3d cluster list` reports it, with the given load balancer mappings. */
 function entry(
   portMappings: Record<string, unknown> | undefined,
   overrides: Record<string, unknown> = {},
@@ -65,7 +64,6 @@ test("a listing that reports the host address is readable without docker inspect
   expect(unreadablePorts(listed, overlay)).toEqual([]);
 });
 
-/** The local overlay's entry point: the platform-dns 443 mapping to the shared node port (ADR 0132, ADR 0176). */
 const entryPoint: K3dCluster = {
   ...overlay,
   ports: [{ hostAddress: "127.0.0.1", hostPort: 443, loadBalancerPort: 30443 }],

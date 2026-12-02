@@ -1,6 +1,3 @@
-// The status of each ADR the capabilities list in decided-by. The kb parser reads only the numbers, so the status run resolves each one itself through the ADR lookup, in the folder its classification gives, and reads its status from the ADR's front matter (ADR 0193, #2281).
-// ADR: 0193
-
 import {
   AdrDuplicateError,
   AdrHomeError,
@@ -10,21 +7,18 @@ import {
 import type { Capability, Finding } from "../kb/index.js";
 import type { FileSystem } from "../runtime/index.js";
 
-/** What the lookup reads: the classification list and the decision folders' listings through the file system, and each ADR's text through the tree. */
 export interface AdrDeps {
   fs: Pick<FileSystem, "exists" | "isDirectory" | "readFile" | "readdir">;
   root: string;
   read: (path: string) => string | null;
 }
 
-/** The status of each listed ADR by number, the date its front matter gives it (the day it was accepted, for an accepted ADR), and a problem for each number that names no single ADR. */
 export interface AdrStatuses {
   statuses: Map<number, string>;
   dates: Map<number, Date>;
   problems: Finding[];
 }
 
-/** The largest ADR number: an ADR's number is four digits. */
 const LARGEST_ADR = 9999;
 const FIX_MISSING =
   "name an ADR that exists under docs/decisions or docs/domains/<domain>/decisions, or remove it";
@@ -33,10 +27,8 @@ const FIX_NUMBER =
   "give an ADR's number of up to four digits, such as decided-by: [193]";
 const FENCE = "---";
 const STATUS = "status";
-/** A date written as a calendar day, such as 2026-11-28. */
 const CALENDAR_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
-/** The value of one key on an ADR's front matter, or undefined when its text has none. */
 function frontMatterOf(text: string | null, key: string): string | undefined {
   const lines = text?.split("\n") ?? [];
   const close = lines.indexOf(FENCE, 1);
@@ -48,7 +40,6 @@ function frontMatterOf(text: string | null, key: string): string | undefined {
   return line?.slice(prefix.length).trim() || undefined;
 }
 
-/** The date on an ADR's front matter, read as the UTC day it names; undefined when it names no calendar day. */
 function dateOf(text: string | null): Date | undefined {
   const value = frontMatterOf(text, "date");
   if (value === undefined || !CALENDAR_DAY.test(value)) {
@@ -58,7 +49,6 @@ function dateOf(text: string | null): Date | undefined {
   return Number.isNaN(at.getTime()) ? undefined : at;
 }
 
-/** The ADR's path, or a problem naming why the number names no single ADR; any other failure propagates. */
 async function lookUp(
   capability: Capability,
   number: number,
@@ -101,7 +91,6 @@ async function lookUp(
   }
 }
 
-/** Resolves every decided-by number once, in capability order, to its ADR's status and date, or a problem at the capability's line. */
 export async function decidedByStatuses(
   capabilities: readonly Capability[],
   deps: AdrDeps,

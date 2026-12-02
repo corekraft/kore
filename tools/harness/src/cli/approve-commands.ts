@@ -22,7 +22,6 @@ import { openLedger } from "./ledger-commands.js";
 const FAILED = 1;
 const USAGE = 2;
 
-/** The issue number an idea's `issue` field names: a bare number, `#n` or an issue URL. */
 export function issueNumber(record: IdeaRecord): number | undefined {
   const found = /(\d+)\/?$/.exec(record.issue ?? "")?.[1];
   return found === undefined ? undefined : Number(found);

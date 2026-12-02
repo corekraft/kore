@@ -1,6 +1,5 @@
 import type { CommandHelp } from "../runtime/index.js";
 
-/** The help for `products pr-paths`, the audit of plan 18 Step 4 that a pull request touches only its product's paths (ADR 0193, #2286). */
 export const prPathsHelp: CommandHelp = {
   purpose:
     "Audits one pull request: reads the issue its body links with a Refs, Closes or Fixes line at the start of a line, takes that issue's product-<slug> label, and reports each changed path outside the product's owns, with the domains that own it. A domain product's owns come from its charter; a cross-domain product's come from the cross-domain table of docs/domains/context-map.md. A pull request is reported as not audited, with the fix, not as an error, when its body links no issue or several, its issue has no product label or several, the label is product-none, its product-<slug> label names no product in the products table, or its product has no owns to check against.",

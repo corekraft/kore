@@ -5,10 +5,6 @@ import { helmTemplateArgs } from "../../src/platform/index.js";
 import { withAbsoluteChart } from "../../src/testing/index.js";
 import { render } from "./gateway-service-support.js";
 
-// ADR: 0160
-// Spec #1612, issue 1674: one platform-owned AgentgatewayPolicy limits the external Gateway. Its numbers come
-// from the environment's values, never from an app record, and Override keeps any route policy from loosening it.
-
 const limitFlags = {
   "ingress-agentgateway": true,
   "platform-shared-gateway": true,
@@ -17,7 +13,6 @@ const limitFlags = {
   "external-gateway-limits": true,
 };
 
-/** The repository with the given flags set, the rest as the overlay has them. */
 function withFeatures(
   repository: Repository,
   features: Record<string, boolean>,
@@ -31,7 +26,6 @@ function withFeatures(
   };
 }
 
-/** The AgentgatewayPolicy documents in a render, each without its Helm source comment. */
 function policies(output: string): string[] {
   return output
     .split(/^---$/m)
@@ -77,7 +71,6 @@ spec:
       request: 60s
       responseIdle: 30s`;
 
-/** The render with extra helm arguments, which a missing or invalid value is set by. */
 function renderWith(repository: Repository, extra: string[]): string {
   const component = repository.catalog.components.find(
     (c) => c.name === "kore-platform-config",

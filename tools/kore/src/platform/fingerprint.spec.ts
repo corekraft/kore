@@ -23,14 +23,12 @@ vi.mock("./helm.js");
 
 const prefix = "kore desired-state sha256:";
 
-/** The three chunks the fingerprint feeds the hash for one labelled value. */
 const part = (label: string, value: string) => [
   `${label}\u0000${value.length}\u0000`,
   value,
   "\u0000",
 ];
 
-/** A hash that records each chunk it is fed, so a test can assert the exact input. */
 function recordingHash(chunks: string[]): Hash {
   const hash = {
     update(value: string | Buffer) {
@@ -42,18 +40,15 @@ function recordingHash(chunks: string[]): Hash {
   return hash;
 }
 
-/** A directory entry as readdirSync returns it, with the one cast the Dirent class needs. */
 const entry = (name: string, directory: boolean) =>
   ({
     name,
     isDirectory: () => directory,
   }) as unknown as Dirent<NonSharedBuffer>;
 
-/** A stat result for a path that is or is not a directory. */
 const stats = (directory: boolean) =>
   ({ isDirectory: () => directory }) as unknown as Stats;
 
-/** A chart tree and its files, keyed by absolute path. */
 const tree: Record<string, Dirent<NonSharedBuffer>[]> = {
   "/charts/x": [entry("templates", true), entry("Chart.yaml", false)],
   "/charts/x/templates": [entry("deployment.yaml", false)],

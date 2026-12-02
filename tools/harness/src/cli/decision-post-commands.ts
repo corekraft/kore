@@ -1,6 +1,3 @@
-// `decision post` (ADR 0191, #2251, #2254, #2259): the dispatcher. `brief` files a decision brief from stdin
-// (decision-post-brief.ts), `verdict` posts a challenger's verdict (decision-post-verdict.ts), and `reading` posts a
-// reading on a decision's issue (decision-post-reading.ts). This file reads the operand and the flags, then runs one.
 import { DecisionError, postBrief } from "../decision/index.js";
 import type { Command } from "../runtime/index.js";
 import {
@@ -56,7 +53,6 @@ const post: Command = {
         return fail(context, opened.error, FAILED);
       }
       const root = await deps.root();
-      // With decision-research-first on, the brief's reversibility section must carry its five lines (#2471); off, it is main's.
       const filed = await postBrief(
         briefPorts(context, root, opened.ledger),
         await deps.stdin(),
@@ -77,5 +73,4 @@ const post: Command = {
   },
 };
 
-/** The post command, merged into the `decision` group. */
 export const postCommands: Record<string, Command> = { post };

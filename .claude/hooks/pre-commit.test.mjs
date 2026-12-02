@@ -1,7 +1,3 @@
-// The pre-commit hook runs the typecheck and kore unit tests only when staged
-// files can affect them, and blocks the commit with a one-line message on failure.
-// Docs: AGENTS.md
-
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
@@ -56,9 +52,6 @@ function script(path, body) {
   chmodSync(path, 0o755);
 }
 
-// Stages `files` in a throwaway repo whose lint-staged and npm are fakes that
-// log their calls; `failing` names the npm scripts that exit non-zero. `seed`
-// maps extra repository paths (specs) to contents; they exist but stay unstaged.
 function commit(
   files,
   failing = [],
@@ -68,7 +61,6 @@ function commit(
   try {
     const opts = { cwd: root, env: cleanEnv, encoding: "utf8" };
     spawnSync("git", ["init", "-q"], opts);
-    // The harness around the repo is not part of it; an untracked file would stop a pass being recorded.
     writeFileSync(
       join(root, ".git/info/exclude"),
       "hook.sh\nbin\ncalls.log*\n.kore\ntools/kore/node_modules\ntools/kore/.husky\n",
@@ -111,7 +103,6 @@ function commit(
       `echo "$*" >> "${log}"\necho "$(basename "$PWD") $*" >> "${log}.npm"\ncase " ${failing.join(" ")} " in *" $2 "*|*" $(basename "$PWD"):$2 "*) exit 1;; esac`,
     );
     if (gitCrash) {
-      // `git write-tree` (the tree the test lock keys a pass on) crashes; every other git call is real.
       const realGit = spawnSync("which", ["git"], {
         encoding: "utf8",
       }).stdout.trim();
@@ -127,7 +118,6 @@ function commit(
     spawnSync("git", ["add", "-A", "--", ...files], opts);
     const hookEnv = {
       ...cleanEnv,
-      // A live run on this host (its lease) must not add an audit line to the hook's stderr.
       KORE_HOST_ROOT: root,
       PATH: withMise ? `${bin}:${process.env.PATH}` : `${bin}:/usr/bin:/bin`,
     };
@@ -136,7 +126,6 @@ function commit(
       env: hookEnv,
     });
     if (rerun !== undefined) {
-      // A second commit attempt: forget the first one's calls, optionally stage more.
       rmSync(log, { force: true });
       rmSync(`${log}.npm`, { force: true });
       for (const file of rerun.stage ?? []) {
@@ -152,15 +141,11 @@ function commit(
     let calls = "";
     try {
       calls = readFileSync(log, "utf8");
-    } catch {
-      // npm never ran.
-    }
+    } catch {}
     let npmCalls = "";
     try {
       npmCalls = readFileSync(`${log}.npm`, "utf8");
-    } catch {
-      // npm never ran.
-    }
+    } catch {}
     return { status: result.status, stderr: result.stderr, calls, npmCalls };
   } finally {
     rmSync(root, { recursive: true, force: true });
@@ -174,21 +159,9 @@ test("every tool the hook runs goes through the pinned toolchain", () => {
   const tools = lines.filter((l) => !l.startsWith("mise "));
   assert.deepEqual(
     tools.map((l) => l.split(" ")[0]),
-    [
-      "lint-staged",
-      // The SAST step selects the staged source, checks semgrep, then scans.
-      "node",
-      "semgrep",
-      "semgrep",
-      "run",
-      "node",
-      "node",
-      "run",
-    ],
+    ["lint-staged", "node", "semgrep", "semgrep", "run", "node", "node", "run"],
   );
   assert.equal(lines.length, 15);
-  // Every tool call follows a mise exec, except the test command the lock
-  // starts, which inherits the pinned PATH from the call before it.
   for (const [i, l] of lines.entries()) {
     if (l.startsWith("mise ") || lines[i - 1]?.includes("test-lock.mjs"))
       continue;
@@ -203,7 +176,6 @@ test("a missing mise blocks the commit with one actionable line and runs nothing
   assert.equal(result.calls, "");
 });
 
-// A one-file change runs only the specs that import it; the full suite stays in CI.
 test("staging one kore source file runs only the tests related to it, with a small worker pool", () => {
   const result = commit(["tools/kore/src/a.ts"]);
   assert.equal(result.status, 0);
@@ -215,7 +187,6 @@ test("staging one kore source file runs only the tests related to it, with a sma
   assert.doesNotMatch(result.calls, /test:unit/);
 });
 
-// Config and shared test setup can change every spec, so they run the full suite.
 for (const file of [
   "tools/kore/package.json",
   "tools/kore/package-lock.json",
@@ -232,8 +203,6 @@ for (const file of [
   });
 }
 
-// The repository specs read infra/ and apps/ by path, so a staged file there
-// runs the specs that name its directory, plus the specs that scan the tree.
 test("staging an infra file runs the specs that name its directory and the tree-wide specs", () => {
   const result = commit(["infra/charts/c/values.yaml"], [], {
     seed: {
@@ -304,8 +273,6 @@ test("a failing full unit suite blocks the commit with one actionable line", () 
   assert.match(result.stderr, /^pre-commit: unit tests failed; run .+\n$/);
 });
 
-// Harness sources run their typecheck and only the tests related to them, from
-// tools/harness; kore's checks stay out of it.
 for (const file of ["tools/harness/src/a.ts", "tools/harness/tests/a.ts"]) {
   test(`staging ${file} runs the harness typecheck and only its related tests, not kore's`, () => {
     const result = commit([file]);
@@ -387,7 +354,6 @@ test("staging a .claude/hooks file runs no test command, since hook tests are in
 });
 
 test("staging a workflow, skill, .claude or .codex file runs no harness hook check, since hook checks are integration tests", () => {
-  // The skill links and workflow permissions are checked strictly by CI (mise run test-hooks), never at commit (ADR 0098).
   for (const file of [
     ".github/workflows/a.yml",
     "skills/a/SKILL.md",
@@ -420,8 +386,6 @@ test("staging nothing under skills, .claude or .codex does not check skill links
   assert.doesNotMatch(result.calls, /skill-links/);
 });
 
-// SAST: the committed Semgrep rules run on staged source only, so a
-// kore-dynamic-regexp finding fails here instead of in CI.
 test("staging a scanned source file runs the Semgrep rules on it through the pinned toolchain", () => {
   const result = commit(["tools/kore/src/a.ts"], []);
   assert.equal(result.status, 0);
@@ -467,9 +431,6 @@ test("a missing semgrep blocks the commit by saying to install it, not that SAST
   assert.doesNotMatch(result.calls, /semgrep scan/);
 });
 
-// A tree whose tests already passed runs none again: the test lock records a
-// green run per tree and command, and says so when it skips. A changed tree
-// is a different hash, so its related tests run as before.
 test("committing the same staged tree again runs no tests and says so", () => {
   const result = commit(["tools/kore/src/a.ts"], [], { rerun: {} });
   assert.equal(result.status, 0);

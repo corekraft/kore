@@ -1,4 +1,3 @@
-// ADR: 0015
 import { access } from "node:fs/promises";
 import { join, relative } from "node:path";
 import { beforeEach, expect, test, vi } from "vitest";

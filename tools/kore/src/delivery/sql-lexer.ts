@@ -1,21 +1,9 @@
-// ADR: 0171
-// A small lexer that splits a migration file into statements. It fails closed: anything it cannot
-// read exactly (an unterminated literal, a dollar-quoted body, an E-string) is an error, and the
-// file then classifies as a contract.
-
 export type SplitResult = { statements: string[] } | { error: string };
 
-/** What one read of the text yields: the text it keeps and where to go next, or a statement end. */
 type Piece = { error: string } | { text: string; next: number; ends: boolean };
 
-// A dollar quote opens with $tag$ or $$, the tag an identifier or empty.
 const DOLLAR_QUOTE = /\$(?:[A-Za-z_][A-Za-z0-9_]*)?\$/y;
 
-/**
- * Splits SQL on top-level semicolons. Comments are removed, string literals become '?' and quoted
- * identifiers "?", so keywords inside them can never be read as keywords. Statements are trimmed,
- * and empty ones are dropped.
- */
 export function splitStatements(text: string): SplitResult {
   const statements: string[] = [];
   let current = "";
@@ -49,7 +37,6 @@ function readPiece(text: string, index: number): Piece {
   );
 }
 
-/** A line or block comment, which becomes a space; undefined when the text is not at a comment. */
 function readComment(text: string, index: number): Piece | undefined {
   if (text[index] === "-" && text[index + 1] === "-") {
     const end = text.indexOf("\n", index);
@@ -64,7 +51,6 @@ function readComment(text: string, index: number): Piece | undefined {
   return undefined;
 }
 
-/** A string or quoted identifier, masked to a placeholder; undefined when the text is not at one. */
 function readLiteral(text: string, index: number): Piece | undefined {
   if (text[index] === "'") {
     if (isEscapePrefix(text, index)) {
@@ -98,7 +84,6 @@ function maskedLiteral(
   return { text: mask, next: end + 1, ends: false };
 }
 
-/** A dollar quote, which is an error because its body is not read; undefined for ordinary text. */
 function readDollarQuote(text: string, index: number): Piece | undefined {
   if (text[index] !== "$" || isIdentifierChar(text[index - 1])) {
     return undefined;
@@ -116,7 +101,6 @@ function pushStatement(statements: string[], text: string): void {
   }
 }
 
-/** The index just past the block comment that opens at start, counting nesting as PostgreSQL does. */
 function blockCommentEnd(text: string, start: number): number | undefined {
   let depth = 0;
   let index = start;
@@ -137,7 +121,6 @@ function blockCommentEnd(text: string, start: number): number | undefined {
   return undefined;
 }
 
-/** The index of the quote that closes the literal opened at start; a doubled quote is an escape. */
 function closingQuote(
   text: string,
   start: number,
@@ -157,7 +140,6 @@ function closingQuote(
   return undefined;
 }
 
-/** True for E'...' (or e'...'), where a backslash escapes the next character and the lexer stops. */
 function isEscapePrefix(text: string, quoteIndex: number): boolean {
   const prefix = text[quoteIndex - 1];
   return (

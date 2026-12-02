@@ -1,4 +1,3 @@
-// harness idea show for a harness idea (#214).
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { context, prepareCommands, show } from "./commands-support.js";
 import type { FakeDeps, FakeRepository } from "./idea-support.js";

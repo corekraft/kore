@@ -1,7 +1,3 @@
-// The decision-brief rules the herdr-lab runs found missing (junners/herdr-lab#1): each was added after a lab miss
-// on frozen expectations and held over repeated runs, so these pin the wording that passed.
-// ADR: 0191
-
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";

@@ -1,29 +1,18 @@
-// ADR: 0143
-// (the registry forward pattern); issue #1520 under spec #1510.
 import type { Repository } from "../config/index.js";
 import { CommandError, type Runner } from "../runtime/index.js";
 
-/**
- * The platform's metrics store, as the observability component installs it
- * (infra/catalog/components.yaml). Nothing else is reached.
- */
 const metricsStore = {
   namespace: "observability",
   service: "prometheus-server",
   servicePort: 80,
 };
 
-/**
- * The local end of the forward, on the loopback address only. The registry
- * forward keeps 30500, so the two never share a port.
- */
 const forwardPort = 30090;
 const forwardAddress = `127.0.0.1:${forwardPort}`;
 const apiUrl = `http://${forwardAddress}/api/v1`;
 const buildInfoUrl = `${apiUrl}/status/buildinfo`;
 const rangeUrl = `${apiUrl}/query_range`;
 
-/** curl's exit code for a connection that nothing accepts. */
 const curlConnectionRefused = 7;
 
 const metricName = /^[a-zA-Z_:][a-zA-Z0-9_:]*$/;
@@ -31,41 +20,25 @@ const metricName = /^[a-zA-Z_:][a-zA-Z0-9_:]*$/;
 export interface EvidenceWindow {
   start: Date;
   end: Date;
-  /** Seconds between samples. */
   stepSeconds: number;
 }
 
 export interface EvidenceSample {
-  /** Unix seconds, as Prometheus reports them. */
   time: number;
   value: number;
 }
 
 export interface EvidenceSeries {
-  /** The series' metric name, or the recorded name it was asked for. */
   name: string;
   labels: Record<string, string>;
   samples: EvidenceSample[];
 }
 
 export interface EvidenceReading {
-  /** The recorded series name that was asked for. */
   name: string;
-  /**
-   * Empty when Prometheus matched no samples in the window. The caller judges
-   * that as absent, never as healthy; a failed query is an error, not this.
-   */
   series: EvidenceSeries[];
 }
 
-/**
- * Reads the samples of each named recorded series over `window` from the
- * platform's Prometheus. A kubectl port-forward on the environment's own kube
- * context carries the read, as the registry forward does (ADR 0143). The
- * forward lives for this read only and is stopped when it ends, so it leaves
- * no owner to record. It adds no listener, route or credential; Prometheus,
- * Loki, Tempo and Grafana stay unrouted.
- */
 export async function readEvidence(
   repository: Repository,
   runner: Runner,
@@ -98,7 +71,6 @@ export async function readEvidence(
   }
 }
 
-/** The window in unix seconds, refused when it does not run forward. */
 function windowArgs(window: EvidenceWindow): {
   start: number;
   end: number;
@@ -119,11 +91,6 @@ function windowArgs(window: EvidenceWindow): {
   return { start, end, step: window.stepSeconds };
 }
 
-/**
- * Refuses a local port that already answers. A forward another run left there
- * may reach a different cluster, so this read must never use it. Only a port
- * that refuses the connection is free.
- */
 async function refuseIfAnswering(runner: Runner): Promise<void> {
   try {
     await runner.run(
@@ -147,10 +114,6 @@ async function refuseIfAnswering(runner: Runner): Promise<void> {
   );
 }
 
-/**
- * Starts the port-forward. The promise rejects when kubectl exits, with its
- * cause, and it is stopped by aborting `signal`.
- */
 function startForward(
   runner: Runner,
   context: string,
@@ -185,11 +148,6 @@ function startForward(
     );
 }
 
-/**
- * Resolves once the forward answers as Prometheus. curl retries the connection
- * while kubectl binds the port, so the wait needs no timer here. A forward that
- * answers with anything else never becomes ready.
- */
 async function awaitReady(runner: Runner, signal: AbortSignal): Promise<void> {
   let body: string;
   try {
@@ -231,7 +189,6 @@ function isBuildInfo(body: string): boolean {
   );
 }
 
-/** Reads one series name over the window, and reports a failed query by its cause. */
 async function readRange(
   runner: Runner,
   name: string,
@@ -265,7 +222,6 @@ async function readRange(
   return { name, series: matrixSeries(name, body) };
 }
 
-/** The series in a range query's answer. A refused or unreadable answer throws. */
 function matrixSeries(name: string, body: string): EvidenceSeries[] {
   const answer = parseJson(body);
   if (!isRecord(answer)) {

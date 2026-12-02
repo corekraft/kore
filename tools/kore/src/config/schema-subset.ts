@@ -1,11 +1,3 @@
-// A JSON Schema reader for the keywords the Kore record schemas use: the Service
-// XRD's openAPIV3Schema (read from the platform-apis chart) and the ServiceRelease
-// schema in infra/catalog/schemas. It needs no dependency (AGENTS.md, Minimal
-// dependencies). Every object that declares `properties` is closed: a key it does
-// not declare is an error, at every depth (ADR 0166, "the schema rejects any other
-// field"). An object without `properties` takes any keys, for a reserved field.
-
-/** A JSON Schema node; only the keywords this reader understands are typed. */
 export interface SchemaNode {
   type?: string;
   const?: unknown;
@@ -26,10 +18,6 @@ export interface SchemaNode {
 }
 
 export interface SchemaOptions {
-  /**
-   * Replaces the message for a key the schema does not declare. Returns
-   * undefined for the default message, so a caller can name what a key belongs to.
-   */
   unknownField?: (fieldPath: string, key: string) => string | undefined;
 }
 
@@ -200,11 +188,6 @@ function nodeErrors(
   return errors;
 }
 
-/**
- * The problems of `value` against `schema`, each naming its path from `path`.
- * An empty list means the value conforms. Errors come in schema order, so the
- * same input always reads the same way.
- */
 export function schemaErrors(
   schema: SchemaNode,
   value: unknown,

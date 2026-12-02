@@ -8,7 +8,6 @@ import type {
 
 const INDENT = "  ";
 
-/** Two columns: the left padded to its longest entry, then two spaces, then the right. */
 function columns(rows: readonly (readonly [string, string])[]): string[] {
   const width = Math.max(0, ...rows.map(([left]) => left.length));
   return rows.map(([left, right]) =>
@@ -16,7 +15,6 @@ function columns(rows: readonly (readonly [string, string])[]): string[] {
   );
 }
 
-/** A fixed heading, then its non-blank lines indented; nothing at all when no line has text. */
 function section(heading: string, lines: readonly string[]): string[] {
   const kept = lines.filter((line) => line.trim() !== "");
   if (kept.length === 0) {
@@ -112,7 +110,6 @@ function finish(lines: readonly string[]): string {
   return `${lines.join("\n").trimEnd()}\n`;
 }
 
-/** The prose help at one level: fixed headings, plain string building, exit-code free. */
 export function renderText(view: HelpView): string {
   if (view.level === "root") {
     return finish(rootLines(view));

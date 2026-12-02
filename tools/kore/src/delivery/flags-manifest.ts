@@ -1,7 +1,3 @@
-// ADR: 0169
-// The schema of an application's flags.yaml. The file is JSON-compatible YAML (AGENTS.md),
-// so it parses with JSON.parse and needs no YAML dependency.
-
 export const SAFETY_PATTERNS = [
   "no-behaviour-change",
   "feature-flagged",
@@ -52,7 +48,6 @@ const SERVICE = /^[a-z][a-z0-9-]*$/;
 const SEGMENT = /^[a-z][a-z0-9-]*$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
-/** Parses and validates flags.yaml; every failure is reported, and a manifest is returned only when there are none. */
 export function parseFlagsManifest(text: string): ParsedManifest {
   let value: unknown;
   try {
@@ -276,7 +271,6 @@ function isSoakHours(value: unknown): value is number {
   return typeof value === "number" && Number.isInteger(value) && value >= 1;
 }
 
-/** A real calendar date as YYYY-MM-DD: 2026-02-31 and 2026-6-1 are refused. */
 export function isDate(value: unknown): value is string {
   if (typeof value !== "string" || !DATE.test(value)) {
     return false;

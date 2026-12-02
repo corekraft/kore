@@ -2,8 +2,6 @@ import { describe, expect, it } from "vitest";
 import { castAudit } from "./cast-audit.js";
 import type { ChangedFile } from "./diff.js";
 
-// The cast item is pure over the diff, so no collaborator is mocked: each test states the added
-// lines it reads and the findings it must, and must not, produce.
 const FIX =
   "replace the cast with a type guard or a corrected declared type (AGENTS.md, Strict types)";
 

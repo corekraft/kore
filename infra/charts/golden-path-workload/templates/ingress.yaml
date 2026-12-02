@@ -1,25 +1,3 @@
-{{- /*
-  HTTPS for the service's default host (ADR 0042). The sync owns all three
-  resources, in the service namespace: the Gateway holds the one listener for
-  the host, cert-manager issues its Secret into the same namespace, and the
-  route sends the BFF path to the BFF and the rest to the frontend. While
-  golden-path-signin is on (signin.enabled), the BFF also gets /oauth2 and
-  /login/oauth2, the paths its sign-in flow uses, and the route sets
-  X-Forwarded-Proto to https, because the Gateway terminates TLS and the BFF
-  builds its redirect URI from that header. The
-
-  platform owns the Gateway in kore-system, its listeners and its certificate
-  (ADR 0133). Nothing renders without ingress.host, which only the
-  ApplicationSet sets.
-
-  With platform-shared-gateway on, the ApplicationSet also sets
-  ingress.sharedGateway, and a host under its domain gets a route that attaches
-  to the shared Gateway (ADR 0133). That route replaces this chart's own
-  Gateway, certificate and route for the host: the chart renders none of them.
-  A host outside the domain, which the shared listener does not serve, keeps
-  its own Gateway, certificate and route. Off, the chart renders what it
-  rendered before.
-*/ -}}
 {{- $signinRoutes := .Values.signin.enabled }}
 {{- with .Values.ingress }}
 {{- $ingress := . }}
@@ -50,20 +28,6 @@ spec:
           - {kind: Secret, name: {{ $.Values.service }}-tls}
       allowedRoutes:
         namespaces: {from: Same}
----
-apiVersion: cert-manager.io/v1
-kind: Certificate
-metadata:
-  name: {{ $.Values.service }}-tls
-  labels:
-    app.kubernetes.io/part-of: {{ $.Values.service }}
-spec:
-  secretName: {{ $.Values.service }}-tls
-  dnsNames:
-    - {{ .host | quote }}
-  issuerRef:
-    kind: ClusterIssuer
-    name: {{ .issuer | default "kore-local-ca" }}
 ---
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute

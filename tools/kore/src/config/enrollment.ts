@@ -1,6 +1,5 @@
 import type { Repository } from "./types.js";
 
-/** Problems with the namespaces exempt from enrollment (ADR 0056). */
 export function enrollmentExemptionErrors(repository: Repository): string[] {
   const namespaces = new Set(
     (repository.catalog.components ?? []).map((c) => c.namespace),

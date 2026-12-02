@@ -1,6 +1,3 @@
-// Bare GitHub posts and pane sends the retro scan counts per role session, on
-// synthetic transcripts run through the real session analysis and scan.
-
 import { describe, expect, it } from "vitest";
 import { scan } from "../../src/testing/index.js";
 import { human } from "./retro-scan-support.js";

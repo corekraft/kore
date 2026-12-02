@@ -4,11 +4,6 @@ import { promisify } from "node:util";
 import { expect, test } from "vitest";
 import { findRoot } from "../../src/config/index.js";
 
-// Context: issue #1824 (for #1747). With golden-path-signin on, the BFF's JVM must
-// trust the local cluster CA, or Spring's discovery of the Keycloak issuer fails
-// PKIX path building. The workload renders a Certificate whose Secret carries
-// ca.crt and a truststore init container; with the flag off none of it renders.
-
 const run = promisify(execFile);
 const frontendImage = `ghcr.io/corekraft/kore/static-frontend-template@sha256:${"a".repeat(64)}`;
 const bff = `ghcr.io/corekraft/kore/kotlin-bff-template@sha256:${"b".repeat(64)}`;

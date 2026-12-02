@@ -1,7 +1,3 @@
-// Which lines of a document a harness command check reads: all of a current document, the open steps of a
-// plan, and none of history (ideas, retros, and superseded ADRs).
-// Docs: infra/plans/17-harness-help-guide.md#step-1-help-guide
-
 import { ADR } from "./adr-pattern.js";
 import { frontmatter, proseLines } from "./markdown.js";
 
@@ -11,7 +7,6 @@ const STEP = /^#{2,3}\s+Step\s+\d/;
 const HEADING = /^(#{1,6})\s/;
 const OPEN_BOX = /^\s*[-*] \[ \]/;
 
-/** The lines of a plan's steps that still have an unchecked box; a step with every box ticked is closed. */
 function openStepLines(text: string): Set<number> {
   const open = new Set<number>();
   let lines: number[] = [];
@@ -46,7 +41,6 @@ function openStepLines(text: string): Set<number> {
   return open;
 }
 
-/** Whether a line of the document is one whose harness commands are checked. */
 export function checkedLines(
   file: string,
   text: string,

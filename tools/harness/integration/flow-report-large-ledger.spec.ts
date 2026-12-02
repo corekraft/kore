@@ -1,4 +1,3 @@
-// `harness flow report` over a ledger of 750k events, run as the built bundle reads a real ledger.jsonl in a temp dir (ADR 0098: the integration tier runs the real domains together). The attribution check ran the idea's whole event list once per event, so one long idea took far past any timeout (#2695).
 import { execFile } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -11,16 +10,12 @@ const here = dirname(fileURLToPath(import.meta.url));
 const bundle = resolve(here, "../../../skills/bin/harness.mjs");
 const execFileAsync = promisify(execFile);
 
-/** The report must finish within this, the whole run included. */
 const REPORT_TIMEOUT_MS = 60_000;
 const T0 = Date.parse("2026-01-02T00:00:00.000Z");
 const LARGE = "#1";
-/** The large idea's verifier events before its pr.merged: no stage claims them, so each is unmapped. */
 const BEFORE_MERGE = 100_000;
-/** The large idea's verifier events after its pr.merged: the verify stage claims each. */
 const AFTER_MERGE = 50_000;
 const SMALL_IDEAS = 3_000;
-/** Each small idea: writer events, then its closing issue event. */
 const SMALL_WRITER_EVENTS = 199;
 
 interface ReportOutput {
@@ -40,7 +35,6 @@ interface Outcome {
 
 let seq = 0;
 
-/** One stored ledger line, `seconds` after T0; the fields name the event, and the rest is the stored shape. */
 function line(seconds: number, kind: string, fields: object): string {
   seq += 1;
   const occurredAt = new Date(T0 + seconds * 1000).toISOString();
@@ -55,7 +49,6 @@ function line(seconds: number, kind: string, fields: object): string {
   });
 }
 
-/** A tool.end the schema accepts: the tool and its outcome are required on it. */
 function toolEnd(seconds: number, fields: object): string {
   return line(seconds, "tool.end", {
     tool: "Bash",
@@ -64,7 +57,6 @@ function toolEnd(seconds: number, fields: object): string {
   });
 }
 
-/** The generated ledger: a large idea with a merge in its middle, then SMALL_IDEAS small ideas, each closed. */
 function generate(): { text: string; firstAt: string; lastAt: string } {
   const lines: string[] = [];
   for (let i = 0; i < BEFORE_MERGE; i += 1) {
@@ -101,7 +93,6 @@ function generate(): { text: string; firstAt: string; lastAt: string } {
   };
 }
 
-/** The real `flow report --json` over the ledger, as its own process; a crash or the timeout is an outcome, not a throw. */
 async function runReport(
   work: string,
   ledger: string,
@@ -143,7 +134,6 @@ async function runReport(
   }
 }
 
-/** Why the child did not finish: its timeout kill, or what it printed. */
 function failureOf(error: unknown): string {
   if ((error as { killed?: boolean }).killed === true) {
     return `flow report timed out after ${REPORT_TIMEOUT_MS / 1000} s`;
@@ -171,7 +161,6 @@ describe("flow report over a large ledger (#2695)", () => {
     writeFileSync(ledger, generated.text);
     firstAt = generated.firstAt;
     lastAt = generated.lastAt;
-    // The window is [first, last): its end is exclusive, so it runs one millisecond past the last event.
     const until = new Date(Date.parse(lastAt) + 1).toISOString();
     outcome = await runReport(work, ledger, firstAt, until);
   }, 120_000);

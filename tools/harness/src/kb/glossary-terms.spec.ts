@@ -1,6 +1,3 @@
-// The term reader of a domain glossary: each `**Term**:` line at the start of a line defines one term, with its line. The reader is pure, so it needs no mocks (ADR 0098).
-// ADR: 0193
-
 import { expect, test } from "vitest";
 import { termsOf } from "./glossary-terms.js";
 

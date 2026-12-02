@@ -31,7 +31,6 @@ function describe(plan: ActivePlan): string {
   return lines.join("\n");
 }
 
-/** The active plans, highest-numbered first, each with its open items. */
 export async function readActivePlans(deps: CliDeps): Promise<ActivePlan[]> {
   const plans = await readPlans(deps);
   return activePlans(plans).map((name, index) => {

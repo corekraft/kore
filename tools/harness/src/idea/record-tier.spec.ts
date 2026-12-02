@@ -1,4 +1,3 @@
-// A tier idea's record (#218): its tier block is rendered after the hypothesis block and read back with it.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { parseIdea, renderIdea } from "./record.js";
 import { readTier, renderTier, type Tier } from "./tier.js";

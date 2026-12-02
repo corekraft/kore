@@ -7,10 +7,6 @@ import {
 } from "./two-way-check.js";
 import { decisionRoute } from "./two-way-route.js";
 
-// decisionRoute is the unit: the route check is mocked, so each test hands it the check's route and asserts what
-// decision-two-way-check does to it (#2254, ADR 0191). The flag only ever closes path b: a two-way route turns
-// one-way while it is off, and every other route stands as the check gives it.
-
 vi.mock("./two-way-check.js", () => ({ checkRoute: vi.fn() }));
 
 const INPUT: RouteInput = {

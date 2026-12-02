@@ -2,17 +2,11 @@ import { hostname, uptime } from "node:os";
 import { join } from "node:path";
 import { hostLocksDirectory, type CliDeps } from "../runtime/index.js";
 
-// A live run (`kore local up`, the live specs) holds the exclusive
-// host lease: a lock file in the host lock directory that kore writes as
-// {pid, host, token, acquiredAt}. The harness only reads it, and fails closed:
-// a lease it cannot judge refuses a writer instead of counting as free.
-
 export type HostLeaseStatus =
   | { state: "free" }
   | { state: "held"; pid: number; acquiredAt: string }
   | { state: "unverifiable"; reason: string; path: string };
 
-/** Whether `acquiredAt` predates this host's boot, which a reused pid survives. */
 function predatesBoot(acquiredAt: string): boolean {
   const acquired = Date.parse(acquiredAt);
   return acquired < Date.now() - uptime() * 1000;
@@ -57,10 +51,6 @@ async function hostLeaseStatus(
     : unverifiable(`ps could not check pid ${pid} (exit ${running.code})`);
 }
 
-/**
- * Why a new writer must not start, or undefined when it may: a live run holds
- * the lease, or the lease cannot be judged (it is not treated as free).
- */
 export async function hostLeaseRefusal(
   deps: CliDeps,
 ): Promise<string | undefined> {

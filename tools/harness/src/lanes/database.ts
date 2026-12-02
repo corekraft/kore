@@ -1,8 +1,3 @@
-// `lanes sync`'s bd database: resolved once, with the read-only `bd where`, in
-// the checkout's root. Every later bd call names this path with `--db`, so a
-// write never lands in a database bd found on its own from the cwd or
-// BEADS_DIR, and the command can print the database it writes to.
-
 import type { Runner } from "../runtime/index.js";
 import { LanesError } from "./lanes-error.js";
 
@@ -10,7 +5,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/** A field of `bd where --json`'s object, or undefined when the output is not that object. */
 function whereField(output: string, key: string): unknown {
   try {
     const value: unknown = JSON.parse(output);
@@ -20,7 +14,6 @@ function whereField(output: string, key: string): unknown {
   }
 }
 
-/** The path of the bd database `bd where` names for the checkout, or a LanesError naming why there is none and the fix. */
 export async function resolveBdDatabase(
   runner: Runner,
   root: string,

@@ -16,7 +16,6 @@ function volume(
   };
 }
 
-/** The API answers: `queries` for the two retention lists, `volumes` for the PV list. */
 function clusterWith(
   queries: { postgres?: string; pvc?: string },
   volumes: unknown = { items: [] },

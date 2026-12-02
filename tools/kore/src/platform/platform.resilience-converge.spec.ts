@@ -5,19 +5,9 @@ import { CommandError, type Runner, type RunResult } from "../runtime/index.js";
 import { reconcileComponent } from "./reconcile.js";
 import { healthyClusterOutput } from "../testing/index.js";
 
-// ADR: 0004
-// Offline proof that a reconciliation interrupted at any component converges on
-// the next run with no manual cluster patching (Step 14, "recoverable failures
-// converge"). The fake cluster fails one Helm upgrade once; the rerun must
-// finish every component without uninstalling a release that was deployed.
-
-// Every catalog release is reconciled here, flag or not, so the delivery
-// release gets the values `platform up --platform-chart-lock` would compose.
 const local = await loadRepository("local");
 const repository = {
   ...local,
-  // The fake cluster answers no agentgateway readiness probe, so the gateway
-  // flags are pinned off here, whatever the committed overlay turns on.
   environment: {
     ...local.environment,
     features: {
@@ -45,7 +35,6 @@ const repository = {
 };
 const ordered = orderedComponents(repository.catalog);
 
-/** A healthy cluster whose first Helm upgrade of one release fails transiently. */
 class FlakyCluster implements Runner {
   calls: string[] = [];
   private failed = false;

@@ -1,4 +1,3 @@
-// ADR: 0031
 import { join } from "node:path";
 import { beforeEach, expect, test, vi } from "vitest";
 import {
@@ -24,7 +23,6 @@ vi.mock("./files.js");
 vi.mock("./provider-flag-errors.js");
 vi.mock("./flag-manifest.js", () => ({ flagManifestErrors: vi.fn() }));
 
-/** Paths in this set do not exist; every other path does. */
 let absent = new Set<string>();
 
 beforeEach(() => {

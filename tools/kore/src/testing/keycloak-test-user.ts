@@ -2,12 +2,8 @@ import type { Repository } from "../config/index.js";
 import { gatewayEntryPort, keycloakHostname } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 
-// ADR: 0113
-// ADR: 0034 (stream-only Secrets)
-
 const namespace = "keycloak";
 const adminSecretName = "keycloak-admin";
-/** The realm the throwaway users are created in unless the caller names another: the platform realm, where the golden-path clients are rendered. */
 export const defaultRealm = "platform";
 const operatorsGroupPath = "platform/platform-operators";
 
@@ -17,7 +13,6 @@ interface Reply {
   body: string;
 }
 
-/** One curl config line. The value is JSON-quoted, which curl reads back as the same text. */
 const line = (key: string, value: string): string =>
   `${key} = ${JSON.stringify(value)}`;
 
@@ -39,10 +34,6 @@ function expectStatus(reply: Reply, expected: number, what: string): void {
   }
 }
 
-/**
- * Reads the bootstrap admin credentials from the Secret and asks Keycloak for an
- * admin token. The admin password goes to curl on its stdin only.
- */
 async function adminToken(
   repository: Repository,
   runner: Runner,
@@ -93,13 +84,6 @@ async function adminToken(
   return token;
 }
 
-/**
- * Creates, groups and removes the throwaway users of the sign-in check through
- * the platform Keycloak's admin REST API, reached through the platform gateway.
- * The admin password is read from the bootstrap Secret into memory and sent to
- * curl only on its stdin; every user password travels the same way, never in an
- * argument, on disk or in a message.
- */
 export class KeycloakTestUsers {
   private constructor(
     private readonly runner: Runner,
@@ -109,11 +93,6 @@ export class KeycloakTestUsers {
     private readonly realm: string,
   ) {}
 
-  /**
-   * Signs in as the bootstrap admin, which the platform Keycloak keeps for the life of the install.
-   * The users go to `realm`; the platform-operators group sits in the platform realm, so another
-   * realm must hold its own group at that path or adding a user to it is refused.
-   */
   static async connect(
     repository: Repository,
     runner: Runner,
@@ -124,13 +103,6 @@ export class KeycloakTestUsers {
     return new KeycloakTestUsers(runner, host, await renew(), renew, realm);
   }
 
-  /**
-   * Creates an enabled user with a password, and returns its id. The user has a
-   * name, a verified email and no required actions, so Keycloak's VERIFY_PROFILE
-   * and UPDATE_PASSWORD actions cannot stop the sign-in. The realm's default
-   * required actions stay as they are; only this user is shaped. The email uses
-   * the reserved .invalid domain, so no mail is ever sent.
-   */
   async create(username: string, password: string): Promise<string> {
     const reply = await this.send("POST", `/admin/realms/${this.realm}/users`, {
       username,
@@ -152,7 +124,6 @@ export class KeycloakTestUsers {
     return id;
   }
 
-  /** Adds the user to the platform-operators group, which sits under platform. */
   async addToOperators(userId: string): Promise<void> {
     const group = await this.send(
       "GET",
@@ -170,11 +141,6 @@ export class KeycloakTestUsers {
     expectStatus(put, 204, `add user ${userId} to platform-operators`);
   }
 
-  /**
-   * Removes the user. The admin token can expire while the browser waits, so a 401
-   * gets one retry with a freshly issued token. A refusal after that is an error,
-   * because a leftover user is a finding.
-   */
   async remove(userId: string): Promise<void> {
     const path = `/admin/realms/${this.realm}/users/${userId}`;
     let reply = await this.send("DELETE", path);

@@ -1,8 +1,3 @@
-// The pane figures of the flow report, read per ledger source (#1782). The top level is the
-// herdr reading; `terminal` is the terminal source's, or null when the ledger holds no terminal
-// event, and then the top level is the whole ledger as before. A terminal's finish is noticed
-// almost at once and its stall is a blocked or error event, so each source compares with its own.
-
 import type { LedgerEvent } from "../ledger/index.js";
 import {
   finishDetection,
@@ -23,12 +18,10 @@ import {
 } from "./main-session.js";
 import type { Span } from "./scope.js";
 
-/** The pane figures the terminal source reads: the readers over its view of the ledger. */
 export interface TerminalFigures {
   finishDetection: FinishDetection;
   stalledPanes: StalledPanes;
   leadTime: LeadTime;
-  /** The main session's pane figures for the terminal source: insufficient, with why. */
   mainSession: Pick<
     MainSessionFigures,
     "paneReadsPerFinishedPane" | "signedSendShare"
@@ -42,7 +35,6 @@ export interface SourceFigures {
   terminal: TerminalFigures | null;
 }
 
-/** The terminal source's readings, over the events and ideas that source reads. */
 function terminalReading(
   named: LedgerEvent[],
   byIdea: Map<string, LedgerEvent[]>,
@@ -59,7 +51,6 @@ function terminalReading(
   };
 }
 
-/** The pane figures of one ledger: the herdr reading at the top level, the terminal one under `terminal`. */
 export function sourceFigures(
   events: LedgerEvent[],
   named: LedgerEvent[],

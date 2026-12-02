@@ -1,4 +1,3 @@
-// Fixtures for the test-budget spec: a fake repository, a vitest report and the hook's deps.
 import { vi } from "vitest";
 import type { CliDeps } from "../runtime/index.js";
 import type { BudgetReport } from "./test-budget-reporter.js";
@@ -12,14 +11,11 @@ export interface Case {
   duration: number;
 }
 export interface Spec {
-  /** Path under tools/kore/src. */
   path: string;
   cases: Case[];
-  /** File time in ms, import and collection included; defaults to the sum of the cases. */
   ms?: number;
 }
 
-/** `workers` is omitted when not given, as an older run's report has none. */
 export function reportOf(
   specs: Spec[],
   runMs?: number,
@@ -39,7 +35,6 @@ export function reportOf(
 }
 
 export interface World {
-  /** Contents of files by absolute path; a directory is a key ending in "/". */
   files: Record<string, string>;
 }
 
@@ -47,12 +42,10 @@ const notUsed = (): never => {
   throw new Error("not used by the test-budget hook");
 };
 
-/** An fs error the way node reports it, so the hook can tell not-found from the rest. */
 export function fsError(code: string, path: string): Error {
   return Object.assign(new Error(`${code}: ${path}`), { code });
 }
 
-/** Git's answers for the fake repository: the checkout is ROOT, and its main checkout is ROOT too. */
 export function gitAnswer(args: readonly string[]) {
   if (args.includes("--show-toplevel")) {
     return { code: 0, stderr: "", stdout: `${ROOT}\n` };
@@ -113,10 +106,8 @@ export function depsOf({ files }: World) {
   return { deps, out: () => out.join(""), err: () => err.join("") };
 }
 
-/** The handler the hook gave the wrapper; the wrapper itself is mocked in the spec. */
 export type Handler = (context: HookContext) => Promise<HookResult>;
 
-/** Calls the handler the way the wrapper would, with the options already parsed. */
 export function callHandler(
   handler: Handler,
   deps: CliDeps,
@@ -125,7 +116,6 @@ export function callHandler(
   return handler({ deps, options, operand: undefined, payload: undefined });
 }
 
-/** Runs the handler over a fake repository and a report of the given specs. */
 export async function runHook(
   handler: Handler,
   world: World,
@@ -162,7 +152,6 @@ export const REPO: World = {
   },
 };
 
-/** One spec file holding one test. */
 export const one = (
   path: string,
   title: string,
@@ -174,12 +163,10 @@ export const one = (
   ...(ms === undefined ? {} : { ms }),
 });
 
-/** REPO with the security domain's list replaced. */
 export const withList = (text: string): World => ({
   files: { ...REPO.files, [`${SRC}/security/unconverted.txt`]: text },
 });
 
-/** A package of two domains, each with the given list text, or none. */
 export const twoDomains = (lists: Record<string, string>): World => ({
   files: {
     [`${SRC}/security/`]: "",
@@ -196,7 +183,6 @@ export const twoDomains = (lists: Record<string, string>): World => ({
   },
 });
 
-/** Runs the handler over REPO plus the given files, reading the report at `report`. */
 export function runFiles(
   handler: Handler,
   files: World["files"],

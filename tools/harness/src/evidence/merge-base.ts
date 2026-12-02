@@ -1,4 +1,3 @@
-// Runs the named tests at a pull request's merge base, with only the test files the PR changes applied (ADR 0195).
 import { JudgeError } from "../judge/index.js";
 import type { Runner } from "../runtime/index.js";
 import {
@@ -8,13 +7,10 @@ import {
   runCommands,
   type CheckoutSite,
 } from "./checkout.js";
+import { installDependencies, touchedPackages } from "./dependencies.js";
 import { testFilesOf, verdictOf } from "./proof.js";
 import type { Proof } from "./section.js";
 
-/**
- * The merge base of the head and the PR's base commit, read from this checkout. It is refused,
- * before any command runs, when this checkout cannot name it.
- */
 export async function mergeBaseOf(
   runner: Runner,
   site: CheckoutSite,
@@ -38,7 +34,6 @@ export async function mergeBaseOf(
   return mergeBase;
 }
 
-/** The test files the PR adds or changes between its merge base and its head. */
 async function testFilesChanged(
   runner: Runner,
   site: CheckoutSite,
@@ -58,18 +53,16 @@ async function testFilesChanged(
   return testFilesOf(done.stdout.split("\n").filter((path) => path !== ""));
 }
 
-/**
- * Runs each named test in a detached checkout of the merge base, with only the test files the PR
- * changes applied from its head, after the head's --run commands have run there as setup, and
- * removes the checkout whatever happens. The setup's own runs are not proof. Each test's run carries
- * what it proves (proof.ts).
- */
 export async function runAtMergeBase(
   runner: Runner,
   site: CheckoutSite,
   head: string,
   mergeBase: string,
-  commands: { setup: readonly string[]; tests: readonly string[] },
+  plan: {
+    paths: readonly string[];
+    setup: readonly string[];
+    tests: readonly string[];
+  },
 ): Promise<Proof> {
   const applied = await testFilesChanged(runner, site, mergeBase, head);
   const dir = checkoutDir(site, "base-", mergeBase);
@@ -87,10 +80,17 @@ export async function runAtMergeBase(
         );
       }
     }
-    if (commands.setup.length > 0) {
-      await runCommands(runner, dir, commands.setup);
+    await installDependencies(
+      runner,
+      dir,
+      site.pr,
+      { label: "merge base", commit: mergeBase },
+      touchedPackages(plan.paths),
+    );
+    if (plan.setup.length > 0) {
+      await runCommands(runner, dir, plan.setup);
     }
-    const runs = await runCommands(runner, dir, commands.tests);
+    const runs = await runCommands(runner, dir, plan.tests);
     return {
       base: mergeBase,
       applied,

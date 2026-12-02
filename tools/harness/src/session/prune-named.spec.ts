@@ -92,7 +92,6 @@ const named = (name: string, apply: boolean, json = false): CommandContext => ({
   operand: name,
 });
 
-/** A classifier stub: the second worktree gets `verdict`, every other entry the main checkout's kept verdict. */
 function classifySecond(verdict: WorktreeVerdict) {
   return async (_runner: Runner, entries: readonly WorktreeEntry[]) =>
     entries.map((entry) => (entry.path === SECOND.path ? verdict : KEPT_MAIN));

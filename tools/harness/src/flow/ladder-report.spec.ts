@@ -1,4 +1,3 @@
-// The capability ladder's report: each capability's rung as of the time, its facts as the rung reads them, the revert that drops an item from its rung, the mismatches, the problems and the time to first live. capabilityRung, firstLiveAt, ladderClimbs and firstLiveOf are the same domain's helpers, so they are mocked here (ADR 0098).
 import { beforeEach, expect, it, vi } from "vitest";
 import type { Capability } from "../kb/index.js";
 import { capabilityRung, firstLiveAt } from "./ladder-rungs.js";
@@ -49,7 +48,6 @@ const capability = (overrides: Partial<Capability> = {}): Capability => ({
   ...overrides,
 });
 
-/** The report's input: the items are the decision and the implementation, both merged or closed by DONE. */
 const input = (overrides: Partial<LadderInput> = {}): LadderInput => ({
   capabilities: [capability()],
   items: new Map([

@@ -1,6 +1,3 @@
-// The judge-evidence checklist item's reads and records (ADR 0195, #2206): the change-evidence
-// findings read onto the judge's report, and a ledger event for each would-refuse and for each
-// would-pass with evidence missing, so the advisor can judge every one while the item is in audit.
 import { judgeEvidence, MISSING_ITEM } from "../evidence/index.js";
 import { JudgeError, type AuditFinding, type Report } from "../judge/index.js";
 import type { Kind, Ledger } from "../ledger/index.js";
@@ -9,11 +6,6 @@ import type { CommandContext } from "../runtime/index.js";
 const UNREADABLE_ITEM = "evidence-unreadable";
 const IDEA = /^[\w.:/#@-]{1,128}$/;
 
-/**
- * The report with its change-evidence findings, read for the head the verdict covers. A report that
- * stopped at its declaration is returned as it is. A failed read is a finding, never an error, so an
- * audit item cannot stop the judge.
- */
 export async function withEvidence(
   context: CommandContext,
   root: string,
@@ -48,7 +40,6 @@ export async function withEvidence(
   return { ...report, evidence };
 }
 
-/** Writes one event of the kind for the PR at its head, unless one with the same reasons is there. */
 async function recordOnce(
   context: CommandContext,
   ledger: Ledger,
@@ -82,11 +73,6 @@ async function recordOnce(
   }
 }
 
-/**
- * The judge-evidence ledger events: one evidence.would-refuse naming every reason when the evidence
- * has a finding, and one evidence.would-pass-missing when the verdict passes with the evidence missing.
- * A rerun at the same head with the same reasons writes nothing more.
- */
 export async function recordEvidence(
   context: CommandContext,
   ledger: Ledger,

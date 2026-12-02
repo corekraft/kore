@@ -4,27 +4,16 @@ import { dirname, join } from "node:path";
 import type { Repository } from "../config/index.js";
 import { hostRoot, processAlive } from "../runtime/index.js";
 
-// Docs: AGENTS.md "One owner per resource."
-
 export interface ForwardOwner {
-  /** The forward's process id. */
   pid: number;
-  /** The worktree that started it. */
   root: string;
-  /** The kore process that started it. */
   starter: number;
 }
 
-/**
- * Where the owner of a context's registry port-forward is recorded. The
- * forward is one host process on one port, so its owner is kept at a host
- * path, not in any worktree.
- */
 function ownerFile(context: string): string {
   return join(hostRoot(), ".kore", "registry-forward", `${context}.json`);
 }
 
-/** Records `repository`'s worktree as the owner of the forward it just started. */
 export async function recordForwardOwner(
   repository: Repository,
   pid: number,
@@ -39,7 +28,6 @@ export async function recordForwardOwner(
   await writeFile(file, JSON.stringify(owner));
 }
 
-/** The recorded owner, or undefined when none was recorded or it is unreadable. */
 export async function readForwardOwner(
   context: string,
 ): Promise<ForwardOwner | undefined> {
@@ -67,12 +55,6 @@ export async function clearForwardOwner(context: string): Promise<void> {
   await rm(ownerFile(context), { force: true });
 }
 
-/**
- * Why `root`'s stop must leave the recorded forward alone, or undefined when it
- * may stop it: another worktree that still exists started it, or another kore
- * process still running in this worktree did. A starter that has exited, or a
- * worktree that is gone, no longer owns anything.
- */
 export function ownershipConflict(
   owner: ForwardOwner | undefined,
   root: string,

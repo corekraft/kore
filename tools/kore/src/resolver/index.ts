@@ -1,4 +1,3 @@
-// ADR: 0132
 export { resolverChecks } from "./checks.js";
 export { ensureResolver } from "./ensure.js";
 export type { EnsureResult } from "./ensure.js";

@@ -1,4 +1,3 @@
-// ADR: 0002
 import { expect, test, vi } from "vitest";
 import * as runtime from "./index.js";
 import * as environmentState from "./environment-state.js";
@@ -35,7 +34,6 @@ vi.mock("./retry.js", async (importOriginal) => {
 vi.mock("./runner.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./runner.js")>();
   return {
-    // The error classes stay real; the runner classes and function are mocks.
     CommandError: actual.CommandError,
     CommandTimeoutError: actual.CommandTimeoutError,
     ProcessRunner: vi.fn(),

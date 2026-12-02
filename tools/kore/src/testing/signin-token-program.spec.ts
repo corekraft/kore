@@ -38,7 +38,6 @@ const storedCookie = (overrides: Partial<FakeCookie> = {}): FakeCookie => ({
 const cookieCheck =
   "every session cookie is host-only, HttpOnly, Secure and SameSite";
 
-// A signed-in session that holds no token in any channel, with one session cookie.
 const clean: TokenPageScenario = {
   documents: [
     {

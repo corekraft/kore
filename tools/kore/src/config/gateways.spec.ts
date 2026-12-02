@@ -1,4 +1,3 @@
-// ADR: 0042
 import { expect, test, vi } from "vitest";
 import { fakeEnvironment, malformed } from "./config-support.js";
 import { featureEnabled, serviceListenerSetsFlag } from "./features.js";
@@ -11,9 +10,6 @@ import {
 } from "./gateways.js";
 import type { Environment } from "./types.js";
 
-// featureEnabled is a spy: the validation tests below keep its real reading of the features
-// field, and the gatewayArgs tests pin what it returns (ADR 0098). mockReset restores the real
-// implementation before each test.
 vi.mock("./features.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./features.js")>();
   return { ...actual, featureEnabled: vi.fn(actual.featureEnabled) };
@@ -29,7 +25,6 @@ const external = {
   issuer: "acme-production",
 };
 
-/** An environment named staging with the fields a test sets; a raw shape, as an overlay may declare it. */
 function staging(fields: Record<string, unknown>): Environment {
   return fakeEnvironment(
     malformed<Partial<Environment>>({
@@ -238,11 +233,6 @@ test("an external Gateway with the internal Gateway's name is refused", () => {
   ]);
 });
 
-// Issue 1634: with service-listener-sets on, gatewayArgs hands the platform-apis chart the
-// internal Gateway each suborg's ListenerSet attaches to, and the issuer its wildcard
-// Certificate comes from. featureEnabled is pinned, so the flag reading is not under test here.
-
-/** The internal Gateway arguments gatewayArgs hands a chart, without the set flags. */
 function internalGatewayValues(args: string[]): string[] {
   return args.filter((arg) => arg.startsWith("internalGateway."));
 }

@@ -21,7 +21,6 @@ const environment = { name: "local" } as Environment;
 const services = join(root, "infra/environments/local/services");
 const organizations = join(root, "infra/environments/local/organizations");
 
-/** The text of each file, by absolute path; a path absent here does not exist. */
 let files: Record<string, string>;
 
 beforeEach(() => {

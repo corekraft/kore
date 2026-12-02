@@ -8,13 +8,8 @@ import type { Api } from "./manifest-source.js";
 import { parseExpandPr } from "./parse-expand-pr.js";
 import { parseIssueComments } from "./parse-issue-comments.js";
 
-/** The Idea line's issue, with or without its `#`. */
 const ISSUE = /^#?(\d+)$/;
 
-/**
- * Reads the expand PR's merge time, and the idea issue's comments when the idea names one,
- * through gh; unreadable output is a missing check, not a verdict.
- */
 export async function readExpandStep(
   api: Api,
   facts: Omit<ExpandFacts, "mergedAt" | "comments">,

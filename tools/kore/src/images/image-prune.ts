@@ -3,13 +3,9 @@ import { holdsHostLease, type Runner } from "../runtime/index.js";
 import { shellQuote } from "./local-image-args.js";
 import { requireK3d } from "./local-publish.js";
 
-// ADR: 0094
-
-/** The tags kore builds images under: the per-run tag, and the old shared one. */
 const runTag =
   /^kore-local\/[a-z0-9._-]+:(kore-local|kore-local-[0-9a-f]{12})$/;
 
-/** `docker.io/` is implied for an unqualified name, so compare without it. */
 const bare = (name: string): string => name.replace(/^docker\.io\//, "");
 
 const lines = (text: string): string[] =>
@@ -23,7 +19,6 @@ interface PodSpec {
   initContainers?: { image?: string }[];
 }
 
-/** Every image any pod in the cluster names. Throws when they cannot be listed. */
 export async function imagesInUse(
   repository: Repository,
   runner: Runner,
@@ -103,15 +98,6 @@ async function pruneHost(runner: Runner, inUse: Set<string>): Promise<void> {
   }
 }
 
-/**
- * Removes the build-time tags earlier runs left on the cluster's nodes and the
- * host: kore's own `kore-local-<run>` tags (and the old shared `kore-local`)
- * that no pod in the cluster uses. Workloads deploy by registry digest, so
- * these tags only fed the publish. It refuses unless this process holds the
- * host lease, so no live run's tag is pruned, and removes nothing when the
- * running workloads cannot be listed. Registry tags are not touched: the
- * registry does not allow deleting manifests (ADR 0094).
- */
 export async function pruneStaleImageTags(
   repository: Repository,
   runner: Runner,

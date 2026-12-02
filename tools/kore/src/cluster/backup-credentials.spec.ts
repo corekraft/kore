@@ -3,7 +3,6 @@ import { credentialFromDocument } from "./backup-credentials.js";
 
 const PATH = "/repo/infra/environments/vps/secrets/backup-write.enc.yaml";
 
-/** The decrypted document sops prints as JSON for one backup credential Secret. */
 function document(
   stringData: Record<string, unknown>,
   name = "backup-write",

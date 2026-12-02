@@ -1,5 +1,3 @@
-// The client's ask of the resident server: its output, or why it could not answer. The socket, the timers,
-// the digest and the reply parser are fakes (ADR 0098).
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   askServer,
@@ -25,7 +23,6 @@ const REQUEST: HookRequest = {
 
 type Handler = (...args: unknown[]) => void;
 
-/** A fake socket: records the request sent, and lets the spec emit its events. */
 function fakeSocket() {
   const handlers = new Map<string, Handler>();
   const socket = {
@@ -49,7 +46,6 @@ function fakeSocket() {
   return socket;
 }
 
-/** A fake timer: records the callback, so the spec fires or clears it on purpose. */
 function fakeTimers() {
   const pending: Array<{ callback: () => void; cleared: boolean }> = [];
   return {
@@ -67,7 +63,6 @@ function fakeTimers() {
   };
 }
 
-/** Starts an ask against a fake socket and returns the socket, timers and outcome promise. */
 function askWith(options: { timeoutMs?: number } = {}) {
   const socket = fakeSocket();
   const { timers, pending } = fakeTimers();

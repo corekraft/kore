@@ -6,16 +6,8 @@ import { test } from "vitest";
 import { findRoot, loadServiceRegistrations } from "../../src/config/index.js";
 import { dir, fixture, record, release } from "./app-records-support.js";
 
-// ADR: 0166
-// ADR: 0114
-
-// The service list the chart is handed follows the record move (ADR 0166): the
-// legacy registrations and this environment's spec files, validated by kore validate
-// and rendered by the real chart. The chart itself reads no file.
-
 const run = promisify(execFile);
 
-/** The chart rendered with the given service names, as kore hands them over. */
 async function renderServices(names: string[]): Promise<string> {
   const root = await findRoot();
   const { stdout } = await run("helm", [
@@ -30,7 +22,6 @@ async function renderServices(names: string[]): Promise<string> {
   return stdout;
 }
 
-/** The dashboard ConfigMaps and the Grafana alert group names of a rendered chart. */
 function renderedCounts(rendered: string): {
   dashboards: number;
   groups: string[];
@@ -43,7 +34,6 @@ function renderedCounts(rendered: string): {
   };
 }
 
-/** A legacy registration file under infra/services, as the repository held them before the record move. */
 const legacy = (name: string): string =>
   JSON.stringify({
     apiVersion: "platform.kore.dev/v1alpha1",

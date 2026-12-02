@@ -1,6 +1,3 @@
-// The classification list: its one documented shape, read entry by entry, and the ADR numbers it leaves out.
-// ADR: 0193
-
 import { beforeEach, expect, test, vi } from "vitest";
 import { FlowError, parseFlow, type Flow } from "../kb/index.js";
 import { AdrError } from "./adr.js";
@@ -24,19 +21,16 @@ beforeEach(() => {
 
 const TEXT = "the list text";
 
-/** One entry's value: a map with its home and the reason. */
 const home = (slug: string, why: string): Flow =>
   new Map<string, Flow>([
     ["home", slug],
     ["why", why],
   ]);
 
-/** Make parseFlow return a top-level map of the given entries. */
 function listOf(entries: [string, Flow][]): void {
   vi.mocked(parseFlow).mockReturnValueOnce(new Map(entries));
 }
 
-/** The message parseClassification throws for the parsed value, or null when it parses. */
 function refusal(): string | null {
   try {
     parseClassification(TEXT);

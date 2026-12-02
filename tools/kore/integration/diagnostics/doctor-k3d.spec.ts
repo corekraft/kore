@@ -98,7 +98,6 @@ test("doctor reports a running k3d cluster as passing and a stopped one as a war
   assert.match(check?.message ?? "", /stopped/);
 });
 
-/** Exactly the tools a k3d overlay checks; a pinned tool with no provider must not appear. */
 const EXPECTED = [
   "tool:node",
   "tool:npm",

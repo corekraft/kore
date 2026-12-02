@@ -2,7 +2,6 @@ import { expect, test } from "vitest";
 import type { ContractDeclaration } from "./contract-trailers.js";
 import { migrationReview, type ReviewInput } from "./migration-rules.js";
 
-// The rules are pure: they take the changes and the classified files, so no dependency is mocked.
 const expandFile = (path: string) => ({ path, class: "expand" as const });
 const contractFile = (path: string, reason: string) => ({
   path,
@@ -21,7 +20,6 @@ const CODE: ContractDeclaration = {
   soakHours: 6,
 };
 
-/** A release with nothing changed: every rule reads an empty diff unless a test sets it. */
 const release = (overrides: Partial<ReviewInput> = {}): ReviewInput => ({
   declaration: undefined,
   changes: [],

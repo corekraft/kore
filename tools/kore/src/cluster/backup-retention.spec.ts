@@ -4,13 +4,11 @@ import { DAILY_RETENTION, prunableBackups } from "./backup-retention.js";
 const PREFIX = "vps/golden-path/pg-main/app";
 const PLATFORM = "vps/kore-system/pg-platform/keycloak";
 
-/** The object key of the daily backup taken on one November day at 02:00 UTC. */
 function backupOn(day: number, prefix = PREFIX): string {
   const dd = String(day).padStart(2, "0");
   return `${prefix}/2026-11-${dd}T02-00-00Z.sql.age`;
 }
 
-/** Sixteen daily backups, days 1 to 16, in the order they were taken. */
 function sixteenDays(prefix = PREFIX): string[] {
   return Array.from({ length: 16 }, (_, index) => backupOn(index + 1, prefix));
 }

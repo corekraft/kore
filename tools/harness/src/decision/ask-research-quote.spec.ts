@@ -16,9 +16,6 @@ import { researchRefusal, triedQuoteOf } from "./ask-research.js";
 import { classify } from "./classify.js";
 import { reservedCategory } from "./reserved.js";
 
-// askOwner with decision-research-first on and a researched brief: the comment quotes the five tried lines under
-// "What was tried", before any counter-argument. Every collaborator is a mock (ADR 0098).
-
 vi.mock("../sender/index.js", () => ({ signedBody: vi.fn() }));
 vi.mock("./decision.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./decision.js")>()),

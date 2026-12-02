@@ -14,10 +14,6 @@ import { contextWith } from "./command-support.js";
 import { graphCheckCommand } from "./plan-graph-check.js";
 import { repoName } from "./queue-gh.js";
 
-// `plan graph-check` with --label and --measure: the label source, and the measure lines after the report.
-// The graph, the rules, the measure, the comparison, the gate and the record parser are each another unit's
-// (ADR 0098), so they are mocked. The --json record read back by --baseline, with the real parser and gate,
-// is checked in integration/cli/plan-graph-check-measure.spec.ts.
 vi.mock("../plan/index.js", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   buildWorkGraph: vi.fn(),

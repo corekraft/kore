@@ -7,12 +7,6 @@ import {
 } from "../../src/config/index.js";
 import { render } from "./gateway-service-support.js";
 
-// ADR: 0154
-// The shared gateway proxy gets the app defaults behind gateway-proxy-defaults:
-// two replicas, one surge pod with no unavailable, the readiness gate's
-// minReadySeconds and progressDeadlineSeconds, and a PodDisruptionBudget. Off,
-// the render is the one it was before.
-
 function withProxyDefaults(repository: Repository, on: boolean): Repository {
   return {
     ...repository,
@@ -43,8 +37,6 @@ test("flag off: the Istio class renders no proxy defaults and no budget, as befo
 test("flag on, Istio class: the Gateway's ConfigMap carries the rollout and readiness gate, and the proxy has a budget", async () => {
   const repository = withProxyDefaults(await loadRepository("vps"), true);
   const output = render(repository);
-  // The vps overlay publishes no Service, so the ConfigMap carries only the
-  // deployment overlay; the Gateway points at it.
   assert.match(
     output,
     /parametersRef: \{group: "", kind: ConfigMap, name: kore-gateway-service\}/,
@@ -57,7 +49,6 @@ test("flag on, Istio class: the Gateway's ConfigMap carries the rollout and read
 });
 
 test("flag on, agentgateway class: the overlay keeps its Service and gains the proxy defaults", async () => {
-  // The local overlay runs agentgateway and publishes a NodePort Service.
   const repository = withProxyDefaults(await loadRepository("local"), true);
   const output = render(repository);
   assert.match(

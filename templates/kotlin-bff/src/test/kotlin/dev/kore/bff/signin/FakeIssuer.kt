@@ -6,8 +6,6 @@ import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.util.concurrent.Executors
 
-// A loopback OIDC discovery document, so the sign-in flow starts without the
-// network. Test only.
 internal object FakeIssuer {
     private val server: HttpServer =
         HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0).apply {

@@ -1,6 +1,3 @@
-// ADR: 0171
-// The migration checks of one image. Only the carrier, the image that owns the migrations, reads
-// them and runs the N-1 check; every other image attests the empty plan and reads nothing here.
 import type { AppSource } from "./app-source.js";
 import { contractDeclaration } from "./contract-trailers.js";
 import { classifyMigrationFile } from "./migration-file.js";
@@ -10,7 +7,6 @@ import { migrationReview } from "./migration-rules.js";
 import { n1Check, type N1Inputs } from "./n1-check.js";
 
 export interface CarrierInput {
-  /** True only for the image that carries the migration plan (--carries-plan). */
   carries: boolean;
   source: AppSource;
   message: string;
@@ -27,7 +23,6 @@ export interface CarrierResult {
   plan: MigrationPlan;
 }
 
-/** The migration failures of this release and the plan it attests; a non-carrier fails nothing. */
 export async function migrationCarrier(
   input: CarrierInput,
 ): Promise<CarrierResult> {

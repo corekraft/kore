@@ -4,8 +4,6 @@ import { costWaitingIn } from "./cost-waiting.js";
 import { costWaitingFor } from "./cost-waiting-for.js";
 import { MODEL_PRICES } from "./writer-prices.js";
 
-// Everything outside the unit is mocked: the figures themselves. The published price table and
-// the default minimum are constants and are real.
 vi.mock("./cost-waiting.js", () => ({ costWaitingIn: vi.fn() }));
 
 const EVENTS = [] as LedgerEvent[];

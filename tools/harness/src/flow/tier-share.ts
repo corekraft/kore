@@ -2,20 +2,16 @@ import type { LedgerEvent } from "../ledger/index.js";
 import { time } from "./github-waits.js";
 import { inWindow, type Span } from "./scope.js";
 
-/** One role's launches by where their tier came from. */
 export interface TierShare {
   role: string;
   launches: number;
   definition: number;
   escalation: number;
   override: number;
-  /** Launches from before the tier source was recorded; never backfilled. */
   unknown: number;
-  /** Overrides over the launches that know their source; null when none do. */
   overrideShare: number | null;
 }
 
-/** Launches per role by tier source, roles in name order, so tier tuning can read only definition and escalation launches. */
 export function tierShares(events: LedgerEvent[], window: Span): TierShare[] {
   const byRole = new Map<string, TierShare>();
   for (const e of events) {

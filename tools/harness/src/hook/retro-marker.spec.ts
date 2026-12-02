@@ -1,7 +1,3 @@
-// The `Last retrospective:` marker the scan's window opens at: the latest marker across
-// the plans, a marker's instant, and the window's start. The scan's own tests reach these
-// through retro-scan.ts; this file tests them where they live.
-
 import { describe, expect, it } from "vitest";
 import {
   lastRetrospective,

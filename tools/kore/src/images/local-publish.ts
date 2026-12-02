@@ -17,16 +17,9 @@ import {
   verifiedRegistryAddress,
 } from "./registry-service.js";
 
-// ADR: 0034
-
 const manifestAccept =
   "application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json";
 
-/**
- * The k3d settings a local image operation needs. A provider other than k3d is
- * refused with what a local image needs; a k3d overlay without settings is told which
- * setting to add.
- */
 export function requireK3d(
   repository: Repository,
 ): NonNullable<Repository["environment"]["k3d"]> {
@@ -50,13 +43,12 @@ export interface PublishSession {
   client: RegistryClient;
 }
 
-/** Runs the publish path with kore's push credential and nothing else's. */
 export async function withPublishSession<T>(
   repository: Repository,
   runner: Runner,
   action: (session: PublishSession) => Promise<T>,
 ): Promise<T> {
-  requireK3d(repository); // fail fast, before any command runs
+  requireK3d(repository);
   const credential = await loadRegistryCredential(repository, runner, "push");
   const ca = await loadRegistryCa(repository, runner);
   return await withRegistryClient(
@@ -67,11 +59,6 @@ export async function withPublishSession<T>(
   );
 }
 
-/**
- * Pushes the image `copy.tag` (already in the cluster's nodes) to
- * `<address>/<copy.target>` with the push identity, by the provider's
- * transport: the node's containerd client through docker exec (ADR 0083).
- */
 export async function publishImageCopy(
   repository: Repository,
   runner: Runner,
@@ -84,7 +71,6 @@ export async function publishImageCopy(
     );
   }
   const k3d = requireK3d(repository);
-  // The node reads base64(user:password) from stdin for its Basic header.
   const basic = Buffer.from(
     `${credential.username}:${credential.password}`,
   ).toString("base64");
@@ -111,10 +97,6 @@ export function localRepositoryPath(entry: ImageLockEntry): string {
   return entry.image.slice(separator + 1).replace(/:[^/:]+$/, "");
 }
 
-/**
- * Copies the host image `imageTag` into the registry under the run tag and each
- * extra tag, so the digest is read back from the tag this run pushed.
- */
 export async function publishToLocalRegistry(
   repository: Repository,
   runner: Runner,
@@ -124,7 +106,6 @@ export async function publishToLocalRegistry(
 ): Promise<{ address: string; repositoryPath: string }> {
   const address = await verifiedRegistryAddress(repository, runner);
   const repositoryPath = localRepositoryPath(entry);
-  // The run's own tag, and the source tag a later run finds the image by.
   for (const registryTag of [
     imageTag.slice(imageTag.lastIndexOf(":") + 1),
     ...extraTags,
@@ -158,7 +139,6 @@ async function headManifest(
   );
 }
 
-/** The digest `tag` names in the registry, or undefined when nothing holds the tag. */
 export async function digestIfPublished(
   repositoryPath: string,
   client: Pick<RegistryClient, "address" | "authorization" | "head">,

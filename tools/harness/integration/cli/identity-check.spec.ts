@@ -2,6 +2,14 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { compare } from "./identity-check-support.js";
 
+function fileResult(path: string, language: string, reason?: string) {
+  return {
+    status: reason ? 1 : 0,
+    stdout: `${JSON.stringify({ files: [{ path, result: reason ? "different" : "identical", language, reason }] })}\n`,
+    stderr: "",
+  };
+}
+
 test("proves a YAML comment removal from the commits even with no working copy of the file", (t) => {
   assert.deepEqual(
     compare(
@@ -127,6 +135,28 @@ test.for([
 );
 
 test.for([
+  ["ts", "typescript", ": number"],
+  ["js", "javascript", ""],
+] as const)(
+  "normalizes comment-induced parentheses in .%s without losing annotations",
+  ([extension, language, type], t) => {
+    const path = `sample.${extension}`;
+    const before = `export const f = (e${type}) => ( // note\n e + 1 );\nexport const x = /* @__PURE__ */ effect();`;
+    const after = `export const f = (e${type}) => e + 1;\nexport const x = /* @__PURE__ */ effect();`;
+    for (const [source, reason] of [
+      [after, undefined],
+      [after.replace("+ 1", "+ 2"), "esbuild output differs"],
+      [after.replace("/* @__PURE__ */ ", ""), "esbuild output differs"],
+    ] as const) {
+      assert.deepEqual(
+        compare(t, { [path]: before }, { [path]: source }),
+        fileResult(path, language, reason),
+      );
+    }
+  },
+);
+
+test.for([
   ["unused pure call", "/* @__PURE__ */ effect();", "effect();"],
   [
     "used pure call",
@@ -177,19 +207,42 @@ test("ignores JSON formatting and mapping order", (t) => {
   });
 });
 
-test("refuses to prove identity for an added file or a template outside any chart", (t) => {
-  const result = compare(
-    t,
-    { "templates/values.yaml": "name: cat # note\n" },
-    { "added.json": "{}", "templates/values.yaml": "name: cat\n" },
-  );
-  assert.deepEqual(result, {
+test("refuses to prove identity for an added file", (t) => {
+  assert.deepEqual(compare(t, { "other.yaml": "{}" }, { "added.json": "{}" }), {
     status: 1,
     stdout:
-      '{"files":[{"path":"added.json","result":"different","language":"json","reason":"not a content-only change to an existing regular file"},{"path":"templates/values.yaml","result":"unsupported","language":"helm","reason":"no Chart.yaml encloses templates/values.yaml"}]}\n',
+      '{"files":[{"path":"added.json","result":"different","language":"json","reason":"not a content-only change to an existing regular file"}]}\n',
     stderr: "",
   });
 });
+
+test.for([true, false])(
+  "compares template lines without a render (chart present: %s)",
+  (withChart, t) => {
+    const path = withChart ? "chart/templates/cm.yaml" : "templates/cm.yaml";
+    const files = (body: string) =>
+      withChart ? chart(body) : { [path]: body };
+    const template =
+      'name: {{ required "name required" .Values.name }}\ndata: |2\n  # embedded text\n';
+    const before = files(`# note\n{{/* more\nnotes */}}\n${template}`);
+    for (const [body, reason] of [
+      [template, undefined],
+      [
+        template.replace('required"', 'requireD"'),
+        "text outside comments differs",
+      ],
+      [
+        template.replace("embedded text", "Embedded text"),
+        "text outside comments differs",
+      ],
+    ] as const) {
+      assert.deepEqual(
+        compare(t, before, files(body)),
+        fileResult(path, "helm", reason),
+      );
+    }
+  },
+);
 
 const chart = (body: string) => ({
   "chart/Chart.yaml": "apiVersion: v2\nname: demo\nversion: 0.1.0\n",
@@ -204,24 +257,57 @@ test("proves a chart template comment removal from the rendered output", (t) => 
     ),
     chart("apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: demo\n"),
   );
-  assert.deepEqual(result, {
-    status: 0,
-    stdout:
-      '{"files":[{"path":"chart/templates/cm.yaml","result":"identical","language":"helm"}]}\n',
-    stderr: "",
-  });
+  assert.deepEqual(result, fileResult("chart/templates/cm.yaml", "helm"));
 });
 
+test.for(["yaml", "yml", "json"])(
+  "compares embedded ConfigMap .%s as parsed values without ignoring checksums",
+  (extension, t) => {
+    const path = "chart/templates/cm.yaml";
+    const dataPath = `files/settings.${extension}`;
+    const object = `apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: demo\ndata:\n  settings.${extension}: |\n    {{ .Files.Get ${JSON.stringify(dataPath)} | nindent 4 }}`;
+    const checksum = `\n  annotations:\n    checksum/bundle: {{ .Files.Get ${JSON.stringify(dataPath)} | sha256sum | quote }}`;
+    const source = (data: string, hash: boolean, note: string) => ({
+      ...chart(
+        `# ${note}\n${hash ? object.replace("\ndata:", `${checksum}\ndata:`) : object}`,
+      ),
+      [`chart/${dataPath}`]: data,
+    });
+    const before =
+      extension === "json" ? '{ "key": "a" }' : "# note\nkey: a\n---\nkey: a\n";
+    const after =
+      extension === "json" ? '{"key":"a"}' : "key: a\n---\nkey: a\n";
+    for (const [data, hash, reason] of [
+      [after, false, undefined],
+      [
+        after.replace(/a(?="|\n$)/u, "b"),
+        false,
+        "rendered chart values differ",
+      ],
+      [after, true, "rendered chart values differ"],
+    ] as const) {
+      assert.deepEqual(
+        compare(
+          t,
+          source(before, hash, "before"),
+          source(data, hash, "after"),
+          [path],
+        ),
+        fileResult(path, "helm", reason),
+      );
+    }
+  },
+);
+
 test("reports a chart whose rendered output changes", (t) => {
-  const result = compare(
-    t,
-    chart("apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: demo\n"),
-    chart("apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: other\n"),
+  const configMap = (name: string) =>
+    chart(`apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: ${name}\n`);
+  assert.deepEqual(
+    compare(t, configMap("demo"), configMap("other")),
+    fileResult(
+      "chart/templates/cm.yaml",
+      "helm",
+      "rendered chart values differ",
+    ),
   );
-  assert.deepEqual(result, {
-    status: 1,
-    stdout:
-      '{"files":[{"path":"chart/templates/cm.yaml","result":"different","language":"helm","reason":"rendered chart values differ"}]}\n',
-    stderr: "",
-  });
 });

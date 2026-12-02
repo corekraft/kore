@@ -1,7 +1,3 @@
-// The inventory unit: parsing and checking the text, and reading modes from it.
-// It has no collaborators; GuardrailError is a real error class.
-// Docs: infra/plans/14-test-tiers.md#step-1-foundations
-
 import { describe, expect, it } from "vitest";
 import {
   GuardrailError,

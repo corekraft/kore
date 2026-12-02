@@ -40,7 +40,6 @@ const allPass: DoorTests = {
 
 const digest = briefDigest(brief);
 
-/** The sender domain is stubbed: formatSender writes this fixed line, and each case sets what readSender reads back from it. */
 const SENDER_LINE = "sender: researcher decide-2241 (decision brief)";
 
 beforeEach(() => {

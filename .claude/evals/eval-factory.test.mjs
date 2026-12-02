@@ -1,5 +1,3 @@
-// The factory kind (idea 0090): each lab expectation from .claude/factory/<role>/expectations.md runs
-// against the role's factory definition and is graded by a second model against Expect and Never.
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "../hooks/node-test-shim.mjs";

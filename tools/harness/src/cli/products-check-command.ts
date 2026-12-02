@@ -1,9 +1,3 @@
-// `products check`: the audit that every open issue carries exactly one product-<slug>
-// label (plan 18 Step 4, ADR 0193, #2284). It reads the products table, the exempt list
-// and the open issues, and reports each finding. It runs in audit mode: findings are
-// printed and the run exits 0. Only a refused table or a failed gh read exits 1. It is
-// read-only: the one gh call is a list, and no label changes.
-
 import { join } from "node:path";
 import {
   auditProductLabels,
@@ -20,12 +14,10 @@ const CONTEXT_MAP = "docs/domains/context-map.md";
 const WHY =
   "the check reads a repository's open issues, and a repository is named explicitly, never by default.";
 
-/** `<count> <noun>`, with the noun plural unless the count is one. */
 function counted(count: number, noun: string): string {
   return `${count} ${noun}${count === 1 ? "" : "s"}`;
 }
 
-/** The text report: one line per finding, then the summary line that says audit mode does not fail. */
 function linesOf(report: AuditReport): string[] {
   return [
     ...report.findings.map(
@@ -35,7 +27,6 @@ function linesOf(report: AuditReport): string[] {
   ];
 }
 
-/** Reads the table, the exempt list and the open issues, audits them, and prints the report. */
 async function runCheck(context: CommandContext): Promise<number> {
   const { deps, json, options } = context;
   const repo = repoOf(options, WHY);
@@ -68,7 +59,6 @@ async function runCheck(context: CommandContext): Promise<number> {
   return 0;
 }
 
-/** The check command: `products check`, read-only, audit mode. */
 export const checkCommand: Command = {
   summary:
     "audit that every open issue carries exactly one product-<slug> label the products table lists; reports findings and exits 0 (audit mode)",

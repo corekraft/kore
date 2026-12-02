@@ -1,6 +1,3 @@
-// The string literals of a TypeScript source file, read for the harness commands their text names.
-// Docs: infra/plans/17-harness-help-guide.md#step-1-help-guide
-
 import { expect, test } from "vitest";
 import { sourceTexts } from "./source-texts.js";
 

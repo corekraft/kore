@@ -25,7 +25,6 @@ const STATUS = ["status", "--porcelain", "--ignored"];
 const DELETE = ["branch", "-D", "feat/x"];
 const MERGED_AT = "abc123";
 
-/** What each step answers: a merged PR at a clean HEAD, unless the steps replace `gh`. */
 function runnerWith(steps: { gh?: Partial<RunResult> } = {}) {
   const gh = steps.gh ?? ok(`[{"number":12,"headRefOid":"${MERGED_AT}"}]`);
   return fakeRunner((command, args) => {
@@ -36,7 +35,6 @@ function runnerWith(steps: { gh?: Partial<RunResult> } = {}) {
   });
 }
 
-/** The arguments of each `run` call, in order: the list a test asserts on. */
 const argsOf = (run: { mock: { calls: unknown[][] } }) =>
   run.mock.calls.map((call) => call[1]);
 
@@ -61,7 +59,6 @@ const DETACHED = entry(AGENT("d"), undefined, true);
 const OLD_SIBLING = entry(`${MAIN_ROOT}/.claude/worktrees-old/x`, "feat/old");
 const OUTSIDE = entry("/elsewhere/y", "feat/y");
 
-/** A links fake that resolves no alias: each path is its own real path. */
 const NO_ALIASES: Links = { realpath: (path) => Promise.resolve(path) };
 
 const classifyIt = (
@@ -71,7 +68,6 @@ const classifyIt = (
   links: Links = NO_ALIASES,
 ) => classifyWorktrees(fake.runner, entries, MAIN_ROOT, terminals, links);
 
-/** The arguments of the `gh` calls only, in order: the one list the merge check makes. */
 const ghArgsOf = (run: { mock: { calls: unknown[][] } }) =>
   run.mock.calls.filter((call) => call[0] === "gh").map((call) => call[1]);
 

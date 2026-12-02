@@ -1,4 +1,3 @@
-// Docs: infra/plans/14-test-tiers.md#step-3-convert-everything-else
 import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CommandError } from "../runtime/index.js";

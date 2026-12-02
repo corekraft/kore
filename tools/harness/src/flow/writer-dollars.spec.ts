@@ -11,7 +11,6 @@ import {
 } from "./writer-dollars.js";
 import { event } from "./writer-cost-support.js";
 
-// A fixture price table, so the exact dollars below do not move with the published table.
 const PRICES: Readonly<Record<string, ModelPrice>> = {
   "claude-haiku-5-5": {
     inputPerMTok: 1,
@@ -44,7 +43,6 @@ const ZERO = {
   output: 0,
 };
 
-/** Counts for one model with the low step's and the high step's kinds (each a whole million or part of one). */
 const counts = (
   low: Partial<typeof ZERO>,
   high: Partial<typeof ZERO> = {},
@@ -63,7 +61,6 @@ describe("writer dollars: a request priced at its own step", () => {
       output: 1_000_000,
     });
 
-    // 1 + 2 + 3 + (2 x 0.5) + 5 dollars.
     expect(priceCounts(c, "claude-haiku-5-5", PRICES)).toBeCloseTo(12, 9);
   });
 
@@ -77,7 +74,6 @@ describe("writer dollars: a request priced at its own step", () => {
       },
     );
 
-    // 10 for input, 5 for cache reads at the high step's 5, and 25 for output at its 50.
     expect(priceCounts(c, "claude-haiku-5-5", PRICES)).toBeCloseTo(40, 9);
   });
 
@@ -87,7 +83,6 @@ describe("writer dollars: a request priced at its own step", () => {
       { input: 1_000_000 },
     );
 
-    // Low: 4 + 0.4; high: 4 at the same input rate.
     expect(priceCounts(c, "claude-sonnet-5-5", PRICES)).toBeCloseTo(8.4, 9);
   });
 
@@ -102,7 +97,6 @@ describe("writer dollars: a request priced at its own step", () => {
   });
 });
 
-/** A token.split reading of one model's cumulative counts, as the stop hook writes it. */
 const split = (
   ms: number,
   agent: string,

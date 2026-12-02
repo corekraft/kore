@@ -1,4 +1,3 @@
-// ADR: 0132
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { test } from "vitest";
@@ -9,10 +8,6 @@ import {
   withGatewayFlagsOff,
 } from "../../src/testing/index.js";
 import { escapeRegExp, localPlatform } from "../local-platform-support.js";
-
-// The platform Gateway's wildcard for the platform organization's names: one
-// HTTPS listener beside the existing one, on the same port, with its own
-// certificate from the local CA. The flag off renders none of it.
 
 function render(repository: Repository): string {
   const component = repository.catalog.components.find(
@@ -62,14 +57,12 @@ test("with platform-shared-gateway on the wildcard is a second HTTPS listener on
   );
   const { domain, gatewayPort } = await localPlatform();
   const output = render(repository);
-  // The existing listener is unchanged: the platform name on the Gateway's port.
   assert.match(
     output,
     new RegExp(
       `- name: https\\s+hostname: "${escapeRegExp(domain)}"\\s+port: ${gatewayPort}\\s+protocol: HTTPS`,
     ),
   );
-  // The wildcard is a second listener, same port and protocol, with its own secret.
   assert.match(
     output,
     new RegExp(

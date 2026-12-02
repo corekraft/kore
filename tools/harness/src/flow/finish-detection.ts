@@ -1,32 +1,19 @@
-// Finish detection over the window (#853, parent #818): a session.result the Stop hook
-// recorded is detected when session wait records a pane.finished on the same pane within
-// the threshold. The threshold is a placeholder until the owner sets it.
-
 import type { LedgerEvent } from "../ledger/index.js";
 import { time } from "./github-waits.js";
 import { finishLag, type FinishLag } from "./finish-lag.js";
 import { splitUndetected } from "./finish-late.js";
 import { inWindow, type Span } from "./scope.js";
 
-/** Placeholder threshold: the seconds either side of a result in which its pane.finished must fall. */
 export const DETECTION_WINDOW_SECONDS = 300;
 
 export interface FinishDetection {
-  /** The threshold a finish must fall within, in seconds. */
   windowSeconds: number;
-  /** session.result events in the window that name a pane. */
   results: number;
-  /** Results with a pane.finished on their pane within the threshold, each finish detecting one result. */
   detected: number;
-  /** Results with no such pane.finished: the detector missed them. Equals neverNoticed plus late. */
   undetected: number;
-  /** Undetected results whose pane never had a pane.finished recorded by session wait. */
   neverNoticed: number;
-  /** Undetected results whose pane had a pane.finished outside the threshold, or one already used by an earlier result. */
   late: number;
-  /** The median seconds from a result to the finish that detected it, 0 when the finish came first; null when none did. */
   medianLagSeconds: number | null;
-  /** The median and p90 lag in minutes over the detected and late finishes that have one. */
   lagMinutes: FinishLag;
 }
 
@@ -51,7 +38,6 @@ function median(values: number[]): number | null {
   return round(middle);
 }
 
-/** The unused finish on the same pane nearest the result, within the threshold, or undefined. */
 function nearest(
   finishes: Finish[],
   pane: string,
@@ -63,10 +49,6 @@ function nearest(
     .sort((a, b) => Math.abs(a.at - at) - Math.abs(b.at - at))[0];
 }
 
-/**
- * Pairs each session.result in the window with the pane.finished that detected it.
- * Results are paired in time order, one finish each, so a finish is never counted twice.
- */
 export function finishDetection(
   events: LedgerEvent[],
   window: Span,

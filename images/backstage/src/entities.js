@@ -1,15 +1,8 @@
-// Catalog entities from the platform Organization and Service objects (ADR
-// 0111). An Organization is a System, a Service is a Component of it. Kinds
-// differ, so a Service and an Organization of the same name cannot collide;
-// Service names are cluster-unique DNS labels (the XRD), so Component names
-// cannot collide either. Names Backstage would reject are skipped.
 import { OPERATORS_GROUP } from "./policy.js";
 
 const NAME = /^[a-zA-Z0-9]([-_.a-zA-Z0-9]{0,61}[a-zA-Z0-9])?$/;
 const API = "backstage.io/v1alpha1";
 
-// The entity provider connection requires both managed-by annotations, each in
-// type:target form, naming the entity's own kind and name.
 function managedBy(kind, name) {
   const target = `kore-platform:${kind.toLowerCase()}/${name}`;
   return {

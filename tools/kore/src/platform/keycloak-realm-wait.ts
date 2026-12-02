@@ -4,21 +4,12 @@ import type { Runner } from "../runtime/index.js";
 import { errorMessage } from "./probe.js";
 import { ReadinessTimeout, pollUntil } from "./readiness-poll.js";
 
-// ADR: 0113
-
 const NAMESPACE = "keycloak";
 const BOUND = "5m";
-/**
- * The realm's discovery document, read through the API server's Service proxy
- * to the operator's HTTP Service (keycloak-service on 8080), so it needs no
- * Gateway, DNS, certificate or exec into the Keycloak pod.
- */
 const DISCOVERY_PATH = `/api/v1/namespaces/${NAMESPACE}/services/keycloak-service:8080/proxy/realms/platform/.well-known/openid-configuration`;
-/** What the API server reports while Keycloak has no ready endpoint or is mid-restart. */
 const RESTARTING =
   /ServiceUnavailable|no endpoints available|connection refused|\(503\)|\(502\)|BadGateway|Timeout|timed out/i;
 
-/** Consecutive clean reads of a settled rollout and an answering realm before the portal is applied. */
 export const SETTLED_READS = 3;
 
 interface StatefulSetState {
@@ -47,13 +38,6 @@ function parse<T>(stdout: string, what: string): T {
   }
 }
 
-/**
- * Why the StatefulSet the Keycloak operator runs is still rolling, or
- * undefined when it has settled: its controller has seen the latest spec,
- * every replica is updated and ready, and the current revision is the update
- * revision. The operator rolls it again after the Keycloak release returns, so
- * an old pod can answer while its replacement is not yet ready (issue 2037).
- */
 function statefulSetRolling(state: StatefulSetState): string | undefined {
   const replicas = state.spec?.replicas ?? 1;
   const status = state.status ?? {};
@@ -72,7 +56,6 @@ function statefulSetRolling(state: StatefulSetState): string | undefined {
   return undefined;
 }
 
-/** Why the Keycloak resource is not Ready, or undefined when it is and is not rolling an update. */
 function keycloakNotReady(state: KeycloakState): string | undefined {
   const conditions = state.status?.conditions ?? [];
   const isTrue = (type: string): boolean =>
@@ -86,7 +69,6 @@ function keycloakNotReady(state: KeycloakState): string | undefined {
   return undefined;
 }
 
-/** One read of the rollout and the realm: why it is not settled, or undefined. */
 async function readNotSettled(
   read: (args: string[]) => Promise<string>,
 ): Promise<string | undefined> {
@@ -120,21 +102,6 @@ async function readNotSettled(
     : "the discovery reply carried no issuer";
 }
 
-/**
- * Waits for the Keycloak rollout to settle and the realm the portal signs in
- * against to answer OIDC discovery, before the portal's release is applied
- * (issues 1984 and 2037). The Keycloak release's own readiness is the
- * StatefulSet's rollout, which the Keycloak operator can roll again after
- * kore's check passes, so on an upgrade the portal's proxy started while
- * Keycloak had no endpoint, exited on discovery's 503 and sat in a restart
- * back-off kore's fail-fast then reported as a crash loop. One answer is not
- * enough while the old pod still serves, so the StatefulSet and the Keycloak
- * resource must report the rollout done and discovery must answer on
- * SETTLED_READS reads in a row; any miss starts the count again. Waiting here
- * fails with the cause named, in minutes, instead of as an unnamed rollout
- * timeout. Read-only; a no-op with platform-keycloak-realm-wait off, so the
- * flag off runs what it ran before.
- */
 export async function waitForKeycloakRealm(
   repository: Repository,
   runner: Runner,
@@ -157,8 +124,6 @@ export async function waitForKeycloakRealm(
       try {
         reason = await notSettled();
       } catch (error) {
-        // Only the restart signatures wait; Forbidden or an unreachable
-        // context cannot clear by waiting and fails at once.
         if (!RESTARTING.test(errorMessage(error))) {
           throw error;
         }

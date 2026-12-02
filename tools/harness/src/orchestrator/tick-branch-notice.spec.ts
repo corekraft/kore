@@ -12,7 +12,6 @@ const WRITER = "idea-0034-writer-abc1234";
 const PR = 1234;
 const HEAD = "abc1234def5678";
 const MAIN = "9988776655aabb";
-/** The dedupe key for the default heads: the PR head and main head, each seven characters. */
 const KEY = "branch-notice:1234:abc1234:9988776";
 
 function ports(over: Partial<BranchPorts> = {}): BranchPorts {

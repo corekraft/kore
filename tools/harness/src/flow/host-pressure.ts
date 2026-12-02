@@ -5,7 +5,6 @@ import { inWindow, type Span } from "./scope.js";
 import { median } from "./wip.js";
 
 export const DEFAULT_HOST_DAYS = 7;
-/** Fewer baseline samples than this give no spread worth comparing against. */
 export const MIN_BASELINE_SAMPLES = 3;
 
 const DAY_MS = 86_400_000;
@@ -13,17 +12,13 @@ const DAY_MS = 86_400_000;
 export type HostBaseline =
   | {
       status: "ok";
-      /** Samples at this level in the trailing period. */
       samples: number;
       median: number;
-      /** Population standard deviation of those samples. */
       spread: number;
-      /** The report's median is above the baseline median by more than the spread. */
       worsened: boolean;
     }
   | { status: "insufficient history"; samples: number; needed: number };
 
-/** One reading (swap in bytes, or load) at one level; null when no sample read it. */
 export interface HostFigure {
   median: number | null;
   peak: number | null;
@@ -31,27 +26,21 @@ export interface HostFigure {
 }
 
 export interface HostLevel {
-  /** Delivery-loop sessions live when the samples were taken. */
   sessions: number;
-  /** Whether the local platform was up. */
   platform: boolean;
   samples: number;
   swap: HostFigure;
   load: HostFigure;
 }
 
-/** Host pressure by live-session count, from `host-sample` events. */
 export interface HostPressure {
-  /** The trailing days the baseline covers. */
   trailingDays: number;
-  /** Samples in the report window; 0 means none were taken, not that the host was idle. */
   samples: number;
   levels: HostLevel[];
 }
 
 export interface HostOptions {
   trailingDays: number;
-  /** Where the baseline ends when the report has no start. */
   asOf: Date;
 }
 
@@ -64,7 +53,6 @@ const isSample = (e: LedgerEvent) =>
 
 const keyOf = (e: LedgerEvent) => `${e.sessions}|${e.platform}`;
 
-/** Readings of one field; a sample that could not read it is left out, not counted as zero. */
 const readings = (events: LedgerEvent[], field: Reading): number[] =>
   events.flatMap((e) => (e[field] === undefined ? [] : [e[field] as number]));
 
@@ -104,12 +92,6 @@ function figure(
   };
 }
 
-/**
- * Median and peak swap and load per live-session count, split by whether the
- * platform was up, over the report window. Each is compared with the median of
- * the same level over the trailing days before the window (before as-of when
- * the window has no start), flagged when above it by more than the spread.
- */
 export function hostPressure(
   events: LedgerEvent[],
   window: Span,

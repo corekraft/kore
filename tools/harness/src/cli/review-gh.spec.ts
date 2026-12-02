@@ -5,8 +5,6 @@ import type { Ledger } from "../ledger/index.js";
 import { openJudgeLedger, repoOf } from "./judge-shared.js";
 import { ghReviewIo } from "./review-gh.js";
 
-// The judge barrel is mocked, so no judge module graph loads here. JudgeError is a local
-// stand-in class: the port and the spec both see the same one through the mock.
 vi.mock("../judge/index.js", () => {
   class ErrorStandIn extends Error {}
   return {

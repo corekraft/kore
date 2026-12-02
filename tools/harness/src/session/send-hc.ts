@@ -6,17 +6,11 @@ import { FAILED, fail } from "./output.js";
 import type { SessionRecord } from "./registry.js";
 import { reachOf } from "./send-hc-reach.js";
 
-/** What a confirmed send to an hc session returns: its terminal, and why its ledger event was not recorded, if it was not. */
 export interface SentOnHc {
   terminal: string;
   unrecorded: string | undefined;
 }
 
-/**
- * `session send <name>` on hc: one line to the session's terminal, when the caller may reach it (its parent,
- * a child, or a group sibling). hc carries the sender as its own tag, so no sender line is typed. A send that is
- * not confirmed is never resent: the caller reads the terminal first (plan 16, Step 4 (b)).
- */
 export async function sendOnHc(
   deps: CliDeps,
   terminals: Terminals,
@@ -69,7 +63,6 @@ export async function sendOnHc(
   return { terminal: target.id, unrecorded };
 }
 
-/** `session send` on hc, as the command runs it: prints the send, or the reason it was refused, and returns the exit code. */
 export async function sendHcCommand(
   context: CommandContext,
   terminals: Terminals,
@@ -82,7 +75,6 @@ export async function sendHcCommand(
     return fail(deps, json, FAILED, sent.error);
   }
   if (sent.unrecorded !== undefined) {
-    // Delivery happened, so the exit code stays 0; the missing event is said, not hidden.
     deps.stderr(
       `Sent, but the session.send event was not recorded: ${sent.unrecorded}.\n`,
     );

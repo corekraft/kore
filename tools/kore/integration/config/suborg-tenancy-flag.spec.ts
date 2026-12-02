@@ -10,12 +10,9 @@ import {
 } from "../../src/config/index.js";
 import type { Repository } from "../../src/config/index.js";
 
-// ADR: 0165
-
 const flag = "suborg-tenancy";
 const overlays = ["local", "vps", "managed-example"];
 
-/** The repository of an environment with suborg-tenancy set as given; every other flag is the overlay's own. */
 async function withSuborgTenancy(
   name: string,
   on: boolean,

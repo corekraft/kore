@@ -10,14 +10,6 @@ spec:
   pipeline:
 {{- $features := .Values.features | default dict }}
 {{- if index $features "platform-portal" }}
-    # With platform-portal on, the Organization owns the platform Keycloak's
-    # realm and the groups that mirror it (ADR 0113), so membership has one
-    # owner. The only Organization is `platform`, so the realm and the
-    # organization's group are named for it, and the operators group Argo CD
-    # binds its role to (ADR 0043) is nested under that group. The realm holds
-    # users, so deleting the Organization never deletes it: its management
-    # policies leave out Delete. Groups are only a mirror and go with it. The
-    # provider config `keycloak` is rendered by platform-keycloak.
     - step: compose-keycloak-realm
       functionRef: { name: function-go-templating }
       input:
@@ -97,16 +89,6 @@ spec:
                   name: platform
 {{- end }}
 {{- if index $features "suborg-tenancy" }}
-    # With suborg-tenancy on (ADR 0165, issue 1550), a suborg is the namespace,
-    # quota and trust boundary of its services. This step is the one owner of the
-    # suborg's Namespace, every label on it, and its ResourceQuota and LimitRange;
-    # nothing else creates them. Only an Organization with a parent is a suborg, so
-    # the platform tenant root composes no namespace. The quota has no default (the
-    # XRD requires it), so the LimitRange is derived from it: a container may ask no
-    # more than the suborg's whole requests, and a claim no more than its storage.
-    # The shared-gateway label follows platform-shared-gateway (ADR 0134). The Go
-    # template is wrapped in a Helm raw string so Helm leaves it for Crossplane to
-    # evaluate; the feature flags alone are spliced in by Helm.
     - step: compose-suborg-namespace
       functionRef: { name: function-go-templating }
       input:
@@ -167,13 +149,6 @@ spec:
 {{- if index $features "suborg-delivery-project" }}
 {{- $delivery := .Values.suborgDelivery | default dict }}
 {{- $repoURL := required "suborgDelivery.repoURL is required while suborg-tenancy and suborg-delivery-project are on: kore composes it from the git origin before it renders the platform (platform render, platform up, local up), so this render did not compose it; render through kore, with the origin set to the https URL of the repository" $delivery.repoURL }}
-    # With suborg-tenancy and suborg-delivery-project on (ADR 0165, issue 1553) each suborg
-    # gets one Argo CD AppProject, named after it, in the Argo CD namespace (ADR 0043). Its
-    # only destination is the suborg's namespace on the cluster, its only source is the Kore
-    # repository, and its cluster resource allow-list is empty, so an application it hosts
-    # deploys nothing cluster-scoped and nothing past the suborg. This step is the one owner
-    # of that project. The repository URL is passed by kore from the golden-path delivery's
-    # git origin, so it is spliced in by Helm; the rest is evaluated by Crossplane.
     - step: compose-suborg-appproject
       functionRef: { name: function-go-templating }
       input:
@@ -207,15 +182,6 @@ spec:
 {{- $serviceCidr := required "suborgNetwork.serviceCidr is required while suborg-tenancy and suborg-network-policy are on: set cluster.serviceCidr in the environment overlay, which passes it to this chart" $net.serviceCidr }}
 {{- $podCidr := $net.podCidr | default "10.42.0.0/16" }}
 {{- $excluded := concat (list $podCidr $serviceCidr) ($net.apiServerCidrs | default (list)) }}
-    # With suborg-tenancy on (ADR 0165, issue 1552) the suborg is the trust boundary of
-    # its services, so this step is the one owner of its two NetworkPolicies. The
-    # default-deny ingress admits only pods of the same suborg, the shared gateway,
-    # platform telemetry, kubelet probes (Istio ambient SNATs them to 169.254.7.127)
-    # and DNS on port 53; a grant opens more, in the Service composition. The egress
-    # policy reaches only the same suborg and DNS, and open internet addresses outside
-    # the pod range, the service range and any recorded API address: that is the v1
-    # open-egress default the owner confirmed. The ranges are passed by the environment
-    # and fail closed when the service range is missing.
     - step: compose-suborg-network-policies
       functionRef: { name: function-go-templating }
       input:
@@ -303,13 +269,6 @@ spec:
 {{- end }}
 {{- end }}
 {{- if and (index $features "suborg-tenancy") (index $features "suborg-secret-store") }}
-    # With suborg-tenancy and suborg-secret-store on (ADR 0167, issue 1555) each suborg gets one
-    # External Secrets ClusterSecretStore, named suborg-<name>, which admits only the suborg's own
-    # namespace and reads only its own source namespace, kore-suborg-<name>. That source namespace
-    # is composed here too, so the store's CA reference exists. This step is the one owner of both
-    # objects. The shared platform-secrets store is not touched, and the store's prefix keeps any
-    # suborg from taking its name. Nothing is spliced in by Helm, so the whole step is one raw Go
-    # template, which Crossplane evaluates.
     - step: compose-suborg-secret-store
       functionRef: { name: function-go-templating }
       input:
@@ -355,15 +314,6 @@ spec:
             {{- end }}`}}
 {{- end }}
 {{- if and (index $features "suborg-tenancy") (index $features "service-listener-sets") (index $features "platform-hostname-ownership") }}
-    # With suborg-tenancy, service-listener-sets and platform-hostname-ownership on (ADR 0159,
-    # issue 1634), each suborg gets one ListenerSet and one wildcard Certificate, both in its own
-    # namespace. The ListenerSet attaches to the internal Gateway and serves one HTTPS listener for
-    # the wildcard of the suborg's internal zone, which its record states (spec #1612), and admits
-    # routes from its own namespace only. The certificate comes from the internal Gateway's issuer
-    # and lands in the Secret the listener names. Both belong to the suborg, so removing the suborg
-    # removes both. The platform organization has no parent and composes neither. The Gateway, its
-    # namespace, its port and the issuer are the environment's, passed by kore and spliced in by
-    # Helm; the rest is evaluated by Crossplane.
     - step: compose-suborg-listener-set
       functionRef: { name: function-go-templating }
       input:

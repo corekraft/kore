@@ -1,17 +1,13 @@
-// Fixtures only the infra command unit spec uses. A support file is not a unit,
-// so it needs no spec of its own (ADR 0098).
 import { vi } from "vitest";
 import type { ActionHandler, CommandContext } from "./context.js";
 import { mutateAction } from "./context.js";
 import { boolFlag, stringFlag } from "./flags.js";
 import { fakeContext, parsedArgs } from "./cli-support.js";
 
-/** The action table the last mutation was given. */
 export function actionsOf(): Record<string, ActionHandler> {
   return vi.mocked(mutateAction).mock.calls.at(-1)![1];
 }
 
-/** Flags by name: strings for valued flags, true for standalone ones. */
 export function flags(values: Record<string, string | boolean>): void {
   vi.mocked(stringFlag).mockImplementation((_parsed, name) =>
     typeof values[name] === "string" ? values[name] : undefined,
@@ -21,7 +17,6 @@ export function flags(values: Record<string, string | boolean>): void {
   );
 }
 
-/** A context for `kore app <action> reference`. */
 export function appContext(action: string, json = false): CommandContext {
   return fakeContext({
     command: "app",
@@ -31,7 +26,6 @@ export function appContext(action: string, json = false): CommandContext {
   });
 }
 
-/** Platform status rows, and the exit code the rows give (ADR 0067). */
 export const platformStatusCases: [
   string,
   { name: string; status: string }[],
@@ -61,7 +55,6 @@ export const platformStatusCases: [
   ],
 ];
 
-/** Platform render: the flags, the output directory, the printed report and --json. */
 export const renderCases: [
   string,
   Record<string, string | boolean>,
@@ -92,7 +85,6 @@ export const renderCases: [
   ],
 ];
 
-/** Data restore: the flags it is given and the options it passes on. */
 export const restoreCases: [
   string,
   Record<string, string | boolean>,

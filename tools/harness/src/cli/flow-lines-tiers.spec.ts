@@ -28,7 +28,6 @@ const NO_SEND_BACKS = {
   otherOverThreshold: false,
 };
 
-/** A report literal with only the tier figures the lines read; the line modules are mocked, so no value matters. */
 const REPORT: TierReport = {
   sendBackTiers: {
     tiers: {},

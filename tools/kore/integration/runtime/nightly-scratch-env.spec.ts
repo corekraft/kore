@@ -42,7 +42,7 @@ test("the scratch overlay has its own environment, cluster and context, and the 
   const { status } = run(["test:live:a"], [], {
     KORE_NIGHTLY_KORE: `${join(ctx.dir, "snapshot.sh")}`,
   });
-  expect(status).toBe(1); // the snapshot fake records the overlay, then fails
+  expect(status).toBe(1);
   overlay = readFileSync(outside("overlay-environment"), "utf8");
   expect(overlay).toContain('"name": "nightly"');
   expect(overlay).toContain('"kubeContext": "k3d-kore-nightly"');
@@ -114,7 +114,7 @@ test("plaintext secrets and the age identity never touch disk", () => {
     existsSync(outside("live-hits"))
       ? readFileSync(outside("live-hits"), "utf8")
       : "",
-  ).toBe(""); // nothing leaked mid-run
+  ).toBe("");
   expect(stdout + stderr).not.toContain(value);
   expect(stdout).toContain(`::add-mask::${FAKE_IDENTITY}`);
   expect(

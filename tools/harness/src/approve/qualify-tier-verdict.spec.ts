@@ -1,4 +1,3 @@
-// qualify's verdict for a model-tier idea (#218): reversible when the tier check finds nothing, left for a person otherwise.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CostMetric } from "../flow/index.js";
 import type { IdeaRecord } from "../idea/index.js";

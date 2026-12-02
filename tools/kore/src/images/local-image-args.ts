@@ -15,20 +15,10 @@ export function localDockerBuildArgs(
   ];
 }
 
-/** Imports a locally built image into every node of a k3d cluster. */
 export function k3dImageImportArgs(clusterName: string, tag: string): string[] {
   return ["image", "import", tag, "--cluster", clusterName];
 }
 
-/**
- * Runs registry commands through the k3d node's bundled containerd client
- * (ADR 0083). The caller supplies `${base64(user:password)}\n` as input. The
- * script reads that one line into a shell variable, writes a containerd
- * `hosts.toml` carrying it as an `Authorization` header into a directory on
- * memory-backed storage, and removes the directory on every exit, so the
- * credential is never in an argument or on a persistent disk. Commands refer
- * to that directory as "$d" through `--hosts-dir`.
- */
 export function k3dRegistrySessionArgs(
   clusterName: string,
   registryAddress: string,
@@ -89,8 +79,6 @@ export function k3dImagePublishArgs(
   return k3dRegistrySessionArgs(clusterName, registryAddress, caPem, [
     `ctr --namespace k8s.io images tag --force ${shellQuote(/^[^/]*[.:][^/]*\//.test(tag) ? tag : `docker.io/${tag}`)} ${shellQuote(destination)}`,
     `ctr --namespace k8s.io images push --hosts-dir "$d" ${shellQuote(destination)}`,
-    // CRI synthesizes a digest name only for pulled images, so a digest
-    // reference with pull policy Never needs its own name in the node.
     `g=$(ctr --namespace k8s.io images ls "name==${destination}" | awk 'NR==2{print $3}')`,
     `test -n "$g"`,
     `ctr --namespace k8s.io images tag --force ${shellQuote(destination)} "${digestName}$g"`,
@@ -127,13 +115,6 @@ export function imageDigestFromRegistryHead(
   return digests[0];
 }
 
-/**
- * Policy Controller 0.13 reads key signatures only from the legacy `.sig` tag
- * (its new-bundle path is keyless-only), and cosign 3 defaults to bundles, so
- * the legacy format is requested explicitly. A signing config cannot be
- * combined with it; the local flow has no transparency log anyway (ADR 0032).
- * The registry is TLS-only and cosign verifies it against its CA (ADR 0058).
- */
 export function localSignArgs(
   key: string,
   reference: string,
@@ -153,7 +134,6 @@ export function localSignArgs(
   ];
 }
 
-/** A tag of one build's own, so concurrent builds never share a mutable tag. */
 export function newRunTag(): string {
   return `kore-local-${randomBytes(6).toString("hex")}`;
 }

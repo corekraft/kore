@@ -9,10 +9,6 @@ import {
   type FullScope,
 } from "./queue-merge-full.js";
 
-// The full-suites step of `queue merge` (#2238). Its reads and writes go through queue-gh, the unit
-// that runs gh and parses its rows (ADR 0098), so this spec replaces gh and listRows with scripted
-// fakes, as queue-merge.spec.ts does. It asserts only what the step does with each answer: the calls
-// it makes, what it waits for, and what it lets land. Nothing here waits on a real timer.
 vi.mock("./queue-gh.js", () => ({ gh: vi.fn(), listRows: vi.fn() }));
 
 const BRANCH = "issue-2238-ci-split";
@@ -21,14 +17,12 @@ const OTHER = "b".repeat(40);
 const RUN = 42;
 const RUN_URL = `https://github.com/o/r/actions/runs/${RUN}`;
 
-/** One run row, as listRows returns it for the dispatched branch. */
 const listed = (id: number, headSha: string) => ({
   databaseId: id,
   headSha,
   url: `https://github.com/o/r/actions/runs/${id}`,
 });
 
-/** One run as gh run view returns it: its status, its head and its jobs. */
 const viewed = (
   headSha: string,
   jobs: { name: string; conclusion: string | null }[],
@@ -44,7 +38,6 @@ const viewed = (
 
 const FULL_GREEN = [{ name: "full", conclusion: "success" }];
 
-/** What the fakes answer for one landing; the last answer of a list or a view repeats. */
 interface Script {
   head?: string;
   dispatch?: Error;
@@ -53,7 +46,6 @@ interface Script {
   views: unknown[];
 }
 
-/** gh answers the pull request read, the dispatch and the run views; listRows answers the run lists. */
 function answer(script: Script): void {
   let lists = 0;
   let views = 0;
@@ -87,7 +79,6 @@ function answer(script: Script): void {
   });
 }
 
-/** The step's scope over a fake clock whose sleep only counts its calls. */
 function setup(script: Script) {
   answer(script);
   const base = fakeContext();
@@ -100,7 +91,6 @@ function setup(script: Script) {
   return { scope, sleep };
 }
 
-/** The gh calls that dispatch the workflow, if any. */
 const dispatches = () =>
   vi.mocked(gh).mock.calls.filter(([, args]) => args[0] === "workflow");
 

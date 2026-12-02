@@ -8,19 +8,6 @@ import {
 import { goldenPathReach } from "./golden-path-reach.live.js";
 import { live, setup } from "./identity-live.js";
 
-// ADR: 0113
-// Docs: infra/plans/15-next-horizon.md (Step 7, the browser token test)
-// Live and opt-in; see identity-live.ts. Run: npm run test:live:golden-path-token
-// (in tools/kore), with KORE_RUN_LIVE=1 and KORE_SIGNIN_SERVICE=<service>, the
-// delivered Service's name, one DNS label, such as golden-path-example.
-// The preconditions are the golden-path sign-in check's (golden-path-signin.live.spec.ts):
-// the Service delivered with golden-path-signin on, and on the shared Gateway.
-// It reads the Service and its route first, changes nothing, and refuses before it
-// creates a user. The throwaway user is created in the target's realm and removed,
-// on success and on failure. The output is one JSON line with the seven assertions,
-// and the session cookies' names and attributes. It holds no cookie value, token or
-// page text.
-
 const service = process.env.KORE_SIGNIN_SERVICE;
 
 test(

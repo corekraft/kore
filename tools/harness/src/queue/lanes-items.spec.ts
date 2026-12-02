@@ -4,9 +4,6 @@ import { itemsOf } from "./lanes-ready.js";
 import { unblockOf } from "./unblock.js";
 import { classOf, criticalChainOf, scoreOf } from "./priority.js";
 
-// The class and score come from the ranking's own rules, which priority.ts specs (ADR 0098): this
-// spec gives them fixed answers, so it tests only what itemsOf does with them. The unblock counter
-// is another unit's too, so its dependents are fixed here as well.
 vi.mock("./priority.js", () => ({
   classOf: vi.fn(),
   criticalChainOf: vi.fn(),

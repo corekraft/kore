@@ -1,5 +1,3 @@
-// The help record of `decision approve-all` (plan 18, #2260). It sits beside the command file, which attaches it,
-// so no command file outgrows its size budget.
 import type { CommandHelp } from "../runtime/index.js";
 
 export const decisionApproveAllHelp: CommandHelp = {

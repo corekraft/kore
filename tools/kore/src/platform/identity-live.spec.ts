@@ -18,9 +18,6 @@ import {
   fakeRunner,
 } from "./platform-support.js";
 
-// Live helpers for identity.live.spec.ts. These unit tests fake the cluster,
-// the runner and the filesystem; nothing here reads a Secret or a cluster.
-
 const fs = vi.hoisted(() => ({
   readdir: vi.fn<(dir: string) => Promise<string[]>>(),
   readFile: vi.fn<(path: string) => Promise<string>>(),
@@ -38,7 +35,6 @@ vi.mock("../runtime/index.js", () => ({
   liveEnvironment: vi.fn(),
 }));
 
-/** A fake repository with a gateway and a catalog; the catalog holds the given components. */
 function repositoryWith(components = [fakeComponent({ name: "reference" })]) {
   return Object.assign(fakeRepository({ gateway: { port: 8443 } }), {
     catalog: { components },

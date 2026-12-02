@@ -1,4 +1,3 @@
-// ADR: 0171
 import { beforeEach, expect, test, vi } from "vitest";
 import { databaseRoleSplitArgs } from "./database-role-split-args.js";
 import { postgresqlFlagArgs } from "./postgresql-flag-args.js";

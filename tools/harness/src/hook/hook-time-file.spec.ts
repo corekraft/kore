@@ -1,4 +1,3 @@
-// The hook-times file's lines: one JSON object per hook run, written beside the ledger and read back for one window. Pure: text in, lines out.
 import { describe, expect, it } from "vitest";
 import {
   HOOK_TIMES_FILE,

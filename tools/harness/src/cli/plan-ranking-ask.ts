@@ -1,8 +1,3 @@
-// `plan ranking-ask --ranking <file>`: posts the product ranking to the owner as one decision item on the
-// owner-items issue (#1923), or updates the item it posted before (plan 18 Step 6). It reads the ranking
-// file and the issue's comments and writes one comment through gh; it writes no file and records no
-// ledger event. The item never defaults on silence, so nothing here reads an answer back.
-
 import { resolve } from "node:path";
 import { IdeaError, numberedIssue } from "../idea/index.js";
 import { OWNER_ITEMS_ISSUE } from "../ledger/index.js";
@@ -23,12 +18,10 @@ import {
 } from "../runtime/index.js";
 import { rankingAskHelp } from "./plan-ranking-ask-help.js";
 
-/** The fix every failed gh call names, so a rerun after it is the next step. */
 function ghFailure(what: string, stderr: string): string {
   return `${what}: ${stderr.trim()}. Check \`gh auth status\`, then rerun the same command.`;
 }
 
-/** A gh call's stdout when it exited zero; otherwise the named failure with gh's cause and the fix. */
 export function succeeded(
   done: { code: number; stdout: string; stderr: string },
   what: string,
@@ -39,7 +32,6 @@ export function succeeded(
   return done.stdout;
 }
 
-/** The comment ids the owner-items issue holds with the marker, read from gh's JSON output one per line. */
 function idsOf(stdout: string): number[] {
   return stdout
     .split("\n")
@@ -56,7 +48,6 @@ function idsOf(stdout: string): number[] {
     });
 }
 
-/** The gh-backed ports on one issue, each call run in the checkout and never naming a current repository. */
 function portsOf(
   deps: CliDeps,
   root: string,
@@ -114,7 +105,6 @@ function portsOf(
   };
 }
 
-/** The ranking file read and parsed; a missing or invalid one is refused with its fix. */
 export async function rankingOf(deps: CliDeps, file: string) {
   const path = resolve(deps.cwd, file);
   let text: string;
@@ -138,7 +128,6 @@ export async function rankingOf(deps: CliDeps, file: string) {
   }
 }
 
-/** The owner-items issue's number and repository, as gh reports them from the checkout. */
 export async function ownerIssueOf(deps: CliDeps, root: string) {
   try {
     return await numberedIssue(deps.runner, root, String(OWNER_ITEMS_ISSUE));

@@ -8,12 +8,6 @@ import {
   renderStep,
 } from "./platform.postgresql-chart-support.js";
 
-// ADR: 0139
-// With database-routes on, a database's TLS route is ready only once the observed
-// route has Accepted and ResolvedRefs True for the shared Gateway (issue 1472). A
-// route the Gateway refused stays unready, and the claim projects the reason.
-// Rendered offline with helm and the Go template engine function-go-templating uses.
-
 const gateway = { name: "kore-gateway", namespace: "kore-system" };
 
 function condition(type: string, status: string, reason: string, message = "") {

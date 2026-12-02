@@ -10,17 +10,10 @@ import {
 } from "../../src/config/index.js";
 import type { Repository } from "../../src/config/index.js";
 
-// ADR: 0165 (image admission)
-// Issue 1556: application images in suborg namespaces are admitted only when the platform
-// workflow signed them from their record's repository, in enforce. It has its own flag,
-// which needs suborg-tenancy (the enrolled suborg namespaces), so the flag stays dark until
-// a recorded live outcome (#1559).
-
 const flag = "suborg-image-policy";
 const overlays = ["local", "vps", "managed-example"];
 const digest = `sha256:${"a".repeat(64)}`;
 
-/** The repository of an overlay with the given flags set; every other flag is the overlay's own. */
 async function withFlags(
   name: string,
   set: Record<string, boolean>,
@@ -37,7 +30,6 @@ async function withFlags(
   };
 }
 
-/** The message a validation failure carries. */
 async function refusal(repository: Repository): Promise<string> {
   let message = "";
   await assert.rejects(validateRepository(repository), (error: unknown) => {
@@ -47,7 +39,6 @@ async function refusal(repository: Repository): Promise<string> {
   return message;
 }
 
-/** The flag and suborg-tenancy on, with the flags suborg-tenancy itself requires. */
 const bothOn = {
   [flag]: true,
   "suborg-tenancy": true,

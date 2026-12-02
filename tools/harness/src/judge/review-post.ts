@@ -10,30 +10,19 @@ export interface ReviewRequest {
   pr: number;
   findings: readonly string[];
   dryRun: boolean;
-  /** Who posts the verdict; its line is the first line of the comment. */
   sender: Sender;
 }
 
 export interface ReviewPosted {
   pr: number;
-  /** The head commit the verdict names, at the verdict's length. */
   head: string;
   verdict: string;
   count: number;
-  /** The exact comment body, sender line first, whether or not it was posted. */
   body: string;
-  /** Whether a comment was written by this run. */
   posted: boolean;
-  /** The posted comment's URL; undefined when nothing was posted. */
   url?: string;
 }
 
-/**
- * Formats the verdict for the PR's head, with the sender line first, and posts it, unless the
- * identical verdict is already on that head or this is a dry run. A comment written before
- * sender lines existed is read without its line, so it still counts. `comment` is the only
- * write; it returns the URL.
- */
 export async function postReview(
   request: ReviewRequest,
   view: PrView,

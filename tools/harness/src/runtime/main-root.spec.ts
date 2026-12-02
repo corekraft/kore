@@ -10,11 +10,6 @@ vi.mock("node:url");
 
 const COMMON_DIR = ["rev-parse", "--path-format=absolute", "--git-common-dir"];
 
-/**
- * Typed mocks for the collaborators. The runner answers as `git` does for a
- * checkout whose common dir is /main/.git; the checkout root is `root`, or
- * rejects when `root` is null.
- */
 function deps(
   options: {
     root?: string | null;

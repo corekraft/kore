@@ -1,17 +1,3 @@
-// The dollars of each merged change in a span (#1008, spec #997), attributed as the advisor reading
-// on #1008 decided, under ADR 0125 (proposed):
-// - the writer: the whole-life dollars of the writer sessions that started the change (its linked
-//   session and every launch sharing its idea), to the last merge of those sessions; a session linked
-//   to several merged changes splits that life equally between them;
-// - the reviewer: the whole-life dollars of the session named for the change's PR (pr<N>-reviewer),
-//   to its merge;
-// - the shared part: the judge's and orchestrating session's spend in the span, not the reviewers',
-//   divided equally over every merged change in the span. The orchestrating part is the main session's
-//   spend, priced per recorded model from its token.split readings, or at the assumed model where a
-//   span has no reading (writer-orchestrate.ts, #1041).
-// A model the price table does not price is never read as a zero: the figure that spans it is
-// insufficient, and names the model.
-
 import type { LedgerEvent } from "../ledger/index.js";
 import { time } from "./github-waits.js";
 import { inWindow, type Span } from "./scope.js";
@@ -40,64 +26,40 @@ import {
   type OrchestrateDollars,
 } from "./writer-orchestrate.js";
 
-/** A dollar figure the price table cannot read: a model in its span is not priced, so it is never a zero. */
 export interface InsufficientPrices {
   status: "insufficient prices";
-  /** The models the price table does not price, sorted, each named once. */
   models: string[];
 }
 
-/** One merged change in the span: the tier it joins to, its writer's share and its reviewer's dollars. */
 export interface MergedChangeDollars {
   number: number;
-  /** The tier its linked writer's first launch was on; undefined when the change joins to none. */
   tier: string | undefined;
-  /** The writer sessions' share of this change; undefined when the change joins to none. */
   writer: number | undefined;
-  /** The dollars of the session named for this change's PR, to its merge. */
   reviewer: number;
-  /** The models this change's writer and reviewer ran on that the price table does not price. */
   unpriced: string[];
 }
 
 export interface WriterDollars {
-  /** Every merged change in the span, joined or not. */
   changes: MergedChangeDollars[];
-  /** The judge's and orchestrating session's spend in the span, not the reviewers', shared per change. */
   shared: {
     judge: number;
     orchestrate: number;
-    /** The models the judge sessions ran on that the price table does not price. */
     judgeUnpriced: string[];
-    /** The models the orchestrating spend is priced at that the table does not price, each named (#1041). */
     orchestrateUnpriced: string[];
-    /** What the orchestrating spend is read from: its basis, its recorded models and its tokens with no reading (#1041). */
     orchestrateBasis: Pick<
       OrchestrateDollars,
       "basis" | "recordedModels" | "assumedTokens"
     >;
   };
-  /** Writer sessions with spend before the span's end and no merged change linked to them: left out. */
   unmergedWriterSessions: number;
 }
 
-/**
- * A tier's all-in dollars per merged change (#1008): the means of each part over the tier's merged
- * changes, their sum, and the median of the per-change all-in totals. The parts do not sum to the
- * median.
- */
 export interface TierDollars {
-  /** The writer sessions' dollars per change, the mean over the tier's merged changes. */
   writer: number;
-  /** The change's reviewer session's dollars, the mean over the tier's merged changes. */
   reviewer: number;
-  /** The judge's shared share per merged change, the same for every tier. */
   judge: number;
-  /** The orchestrating session's shared share per merged change, the same for every tier. */
   orchestrate: number;
-  /** The sum of the four parts. */
   allIn: number;
-  /** The median of the per-change all-in totals (writer, reviewer and the shared parts). */
   median: number;
 }
 
@@ -107,7 +69,6 @@ const round = (value: number) => Math.round(value * 10_000) / 10_000;
 
 const unique = (names: string[]) => [...new Set(names)].sort();
 
-/** Dollars of models' counts, and the models the price table does not price (their dollars are not counted). */
 function priceModels(
   models: readonly (readonly [string, Counts])[],
   prices: PriceTable,
@@ -125,14 +86,12 @@ function priceModels(
   return { dollars, unpriced };
 }
 
-/** The dollars one session's spend is worth at the price table, each model priced at its own rates. */
 function dollarsOf(spend: SessionSpend | undefined, prices: PriceTable) {
   return spend === undefined
     ? { dollars: 0, unpriced: [] }
     : priceModels([...spend.byModel], prices);
 }
 
-/** Each writer session's merged changes before the span's end: how many, and its last merge. */
 function mergesBefore(
   merges: Merge[],
   span: Span,
@@ -153,10 +112,6 @@ function mergesBefore(
   return { count, last };
 }
 
-/**
- * The spend of one session up to a time, answered from that session's readings alone (#2765): the
- * readings are grouped by session once, so a query never rescans the whole ledger.
- */
 function sessionSpendReader(readings: readonly Reading[]) {
   const bySession = new Map<string, Reading[]>();
   for (const reading of readings) {
@@ -171,7 +126,6 @@ function sessionSpendReader(readings: readonly Reading[]) {
     spendFromReadings(bySession.get(session) ?? [], at + 1).get(session);
 }
 
-/** What each merged change is read against: the links, the launches, the price table and a session's spend at a time. */
 interface ChangeContext {
   linked: Map<number, string>;
   launches: PricedLaunch[];
@@ -181,7 +135,6 @@ interface ChangeContext {
   last: Map<string, number>;
 }
 
-/** Each merged change in the span: its tier, its writer's share, its reviewer's dollars and any unpriced model. */
 function changesIn(
   merges: Merge[],
   span: Span,
@@ -226,7 +179,6 @@ function changesIn(
     });
 }
 
-/** The judge sessions' spend in the span: each one's growth, priced at its model. */
 function judgeIn(
   start: Map<string, SessionSpend>,
   end: Map<string, SessionSpend>,
@@ -252,10 +204,6 @@ function judgeIn(
   return { judge, judgeUnpriced: unique(judgeUnpriced) };
 }
 
-/**
- * The dollars of the merged changes in the span and of the shared judge and orchestrating spend.
- * A model the price table does not price is named, never counted as zero.
- */
 export function writerDollarsIn(
   events: LedgerEvent[],
   span: Span,
@@ -269,7 +217,6 @@ export function writerDollarsIn(
       ? [{ number: e.number, at: time(e) }]
       : [],
   );
-  // The token.split readings are read once here, however many merged changes the span holds (#2765).
   const readings = readingsOf(events, stageOf);
   const spendAt = sessionSpendReader(readings);
   const start = spendFromReadings(readings, span[0]);
@@ -309,11 +256,6 @@ export function writerDollarsIn(
   };
 }
 
-/**
- * A tier's all-in dollars per merged change; null with no merged change joined to the tier (never
- * zero); insufficient prices when a joined change or the shared spend ran on an unpriced model. The
- * shared parts are divided by every merged change in the span, joined or not.
- */
 export function tierDollarsIn(
   dollars: WriterDollars,
   tier: string,
@@ -354,7 +296,6 @@ export function tierDollarsIn(
   };
 }
 
-/** A shared part of the figure per merged change, or insufficient prices when its span ran on an unpriced model. */
 export function sharedFigure(
   value: number,
   unpriced: string[],

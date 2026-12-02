@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { queueMergeHelp } from "./queue-merge-help.js";
 
-// The help record is text the operator reads; this spec pins what it must say about the land and
-// the writes, so a later edit cannot make it describe a different command (ADR 0098).
 describe("the queue merge help record", () => {
   it("names only the dry-run flag, and describes it in one line", () => {
     expect(Object.keys(queueMergeHelp.flags)).toEqual(["dry-run"]);

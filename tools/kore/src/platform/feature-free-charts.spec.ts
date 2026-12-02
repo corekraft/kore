@@ -1,4 +1,3 @@
-// ADR: 0137
 import { expect, test } from "vitest";
 import { featureFreeCharts } from "./feature-free-charts.js";
 

@@ -6,8 +6,6 @@ import { liveSessionCount } from "./live-sessions.js";
 import { platformUp } from "./platform-up.js";
 import { recordHostSample } from "./spawn-sample.js";
 
-// The ledger, the repository root, the live count and the platform are spies
-// the spec holds, so no file is read or written and no hc process starts.
 const ledger = vi.hoisted(() => ({
   construct: vi.fn<(...args: unknown[]) => void>(),
   record: vi.fn<(event: object) => Promise<unknown>>(),
@@ -39,7 +37,6 @@ const terminals = { list: vi.fn<Terminals["list"]>() };
 
 let deps: FakeDeps;
 
-/** The fake deps with a host reader injected, as the real command has one. */
 function withHost(): FakeDeps & { hostLoad: HostLoad } {
   return { ...deps, hostLoad };
 }

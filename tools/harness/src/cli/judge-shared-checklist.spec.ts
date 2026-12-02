@@ -1,5 +1,3 @@
-// The judge's checklist wiring in judge-shared: item modes read from the inventory,
-// and one ledger event per audit firing. The collaborators outside the unit are mocked.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { GuardrailError, readInventory } from "../guardrail/index.js";
 import {

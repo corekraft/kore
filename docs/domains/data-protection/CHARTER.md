@@ -1,6 +1,6 @@
 ---
 status: active
-summary: Data protection and recovery keeps retained data recoverable. It exports and restores retained databases encrypted, finds retained data so nothing destroys it unseen, declares a recovery objective for every stateful component, reports a backup older than its objective, and defines when a backup is restorable; the vps backup capabilities wait on #2568's decision on ADR 0155.
+summary: Data protection and recovery keeps retained data recoverable. It exports and restores retained databases encrypted, finds retained data so nothing destroys it unseen, declares a recovery objective for every stateful component, reports a backup older than its objective, and defines when a backup is restorable; the vps backup capabilities are decided by accepted ADR 0155 (#2568, 2026-12-02).
 last-verified: 2026-11-29
 owns:
   [
@@ -85,12 +85,11 @@ Decided by accepted ADRs and working in local, each with its capability id:
 
 Decided in
 [ADR 0155](decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md),
-which is still `proposed`, so none of these is a capability yet: a capability
+accepted on 2026-12-02 on #2568, so each of these is decided. A capability
 enters `CAPABILITIES.md` only once it is decided (ADR 0193, Refinements of
-2026-11-29). #2568 asks for the decision. Much of it is built behind
-`database-backups`, which is off everywhere, and
-[CAPABILITIES.md](CAPABILITIES.md#not-yet-a-capability) lists each with its
-items.
+2026-11-29). Much of it is built behind `database-backups`, which is off
+everywhere, and [CAPABILITIES.md](CAPABILITIES.md#not-yet-a-capability) lists
+each with its items.
 
 - **Daily vps backups.** A daily job dumps every backed-up database through
   `age` to public recipients only and writes it, write-only, to a typed target
@@ -104,9 +103,9 @@ items.
   destroy, a rollout that changes a database or OpenBao, and a release that
   carries a migration, which takes one first.
 - **Copies.** A scratch clone of a live database (#1657), a daily OpenBao
-  snapshot and its restore, and a daily copy of the stage ledger. Whether
-  Database change safety's shadow run takes its copy from the clone or from a
-  restored backup is still open under #2505 (ADR 0155 and ADR 0171 differ).
+  snapshot and its restore, and a daily copy of the stage ledger. Database
+  change safety's shadow run takes its copy from the clone, as ADR 0171's
+  refinement of 2026-12-02 (#2505) decides, not from a restored backup.
 - **Proof that restores work.** A weekly canary restore without a person, the
   restore drill and alerts when a backup fails or goes missing.
 
@@ -118,7 +117,8 @@ instead of restating it. A database's newest backup is **restorable** when all
 three hold:
 
 1. its manifest's digest and size agree with the digest and size the backup
-   job recorded for the object it uploaded;
+   job recorded in the freshness record for the object it uploaded, never
+   with the object in the target;
 2. it is under 24 hours old;
 3. the backup mechanism has a recorded passing restore drill in the
    append-only drill evidence younger than 30 days.
@@ -139,9 +139,9 @@ by Database change safety's contract release gate (#1579), which asks this
 rule; a vps destroy (#1654) and a rollout that changes a database or OpenBao
 (#1655) are refused the same way.
 
-The owner approved this rule on #2611 (2026-11-30). ADR 0155 stays `proposed`
-until #2568 decides it. #2535 implements the rule behind the interface #2534
-sets, and it enters `CAPABILITIES.md` as `restorable-backup` once #1652 closes.
+The owner approved this rule on #2611 (2026-11-30), and ADR 0155 records it as
+decided; ADR 0155 is accepted on 2026-12-02 (#2568). #2535 implements the rule
+behind the interface #2534 sets, and it enters `CAPABILITIES.md` as `restorable-backup` once #1652 closes.
 Activation also needs the weekly canary #1663 green. Until then no gate reads
 it. The local export is not a restorable backup; it counts for no gate (ADR
 0155, Commands).
@@ -181,10 +181,9 @@ it. The local export is not a restorable backup; it counts for no gate (ADR
 - **Database change safety** owns migrations and the contract release gate
   (#1579). It asks this domain for the restorable rule (#1652) and the backup
   taken before a migration (#1658, an integration ticket that #2304 splits).
-  Its shadow run needs a copy of the data: the scratch clone (#1657) if #2505
-  settles on the live primary, as ADR 0155 drafts, or a restore of the latest
-  backup, as ADR 0171 drafts. This domain offers the clone either way and
-  does not decide which the shadow run uses.
+  Its shadow run takes its copy of the data from the scratch clone (#1657), as
+  ADR 0171's refinement of 2026-12-02 (#2505) decides, not from a restore of
+  the latest backup. This domain offers the clone.
 - **Data services** owns the PostgreSQL API, its composition and the retention
   labels discovery reads (`infra/apis/postgresql/**`, ADR 0020). The read-only
   `backup` role a dump logs in as is rendered in that composition, so it is a
@@ -337,8 +336,8 @@ Data protection and recovery asks:
   composition, which #2304 files when it splits #1644.
 - **Host and node:** the interim SeaweedFS target (#1668).
 
-#2568, the decision on ADR 0155 that this domain's vps capabilities wait on,
-is filed with them. This corrects the context map's row: the Secrets request
+#2568, the decision on ADR 0155 that this domain's vps capabilities waited on,
+was taken on 2026-12-02: ADR 0155 is accepted. This corrects the context map's row: the Secrets request
 is #2569, not #1659, which is this domain's own snapshot job. Signals and
 alerts needs no request, because #1665 follows its contract. The Data services
 request comes from #2304's split of #1644.
@@ -365,5 +364,5 @@ This domain's ADRs, from
 [ADR 0070](decisions/0070-recovery-objectives-and-offline-ops-checks.md)
 and [ADR 0074](decisions/0074-backup-freshness-row.md) (`accepted`), and
 [ADR 0155](decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md)
-(`proposed`). ADR 0156, the rebuild under a recovery hold, binds this domain
+(`accepted`). ADR 0156, the rebuild under a recovery hold, binds this domain
 but stays platform-wide. They move into `decisions/` here with #2431.

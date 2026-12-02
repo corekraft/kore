@@ -1,6 +1,5 @@
 import type { RootGuide } from "./guide.js";
 
-/** The root guide: what the harness is, the three common flows as data (every step a real command), and how to go deeper. */
 export const rootGuide: RootGuide = {
   what: "The harness is the repository's command-line tool for the delivery loop: ideas, plans, sessions, pull requests, flags and the stage ledger.",
   flows: [

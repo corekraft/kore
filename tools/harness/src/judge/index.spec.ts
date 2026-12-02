@@ -10,6 +10,8 @@ import * as freshness from "./freshness.js";
 import * as judge from "./index.js";
 import * as hostnameValidate from "./hostname-claims-validate.js";
 import * as precheck from "./precheck.js";
+import * as prDiff from "./pr-diff.js";
+import * as prRead from "./pr-read.js";
 import * as prBody from "./pr-body.js";
 import * as reviewFindings from "./review-findings.js";
 import * as reviewPost from "./review-post.js";
@@ -19,8 +21,6 @@ import * as reviewVerdict from "./review-verdict.js";
 import * as reviewers from "./reviewers.js";
 import * as sendBack from "./send-back.js";
 
-// The barrel only re-exports its files, so each is mocked: the barrel is
-// tested as a pass-through, not as the units behind it.
 vi.mock("./author-check.js");
 vi.mock("./checklist.js");
 vi.mock("./checks.js");
@@ -30,6 +30,8 @@ vi.mock("./freshness.js");
 vi.mock("./diff-select.js");
 vi.mock("./errors.js");
 vi.mock("./precheck.js");
+vi.mock("./pr-diff.js");
+vi.mock("./pr-read.js");
 vi.mock("./pr-body.js");
 vi.mock("./review-findings.js");
 vi.mock("./review-post.js");
@@ -63,6 +65,7 @@ it("the judge barrel exposes exactly the names its callers import", () => {
     "postReview",
     "precheck",
     "readPr",
+    "readPrDiff",
     "renderPrBody",
     "reviewBody",
     "reviewCheck",
@@ -89,7 +92,8 @@ it("each export is the unit's own export, not a copy or a wrapper", () => {
   expect(judge.reviewCheck).toBe(checks.reviewCheck);
   expect(judge.precheck).toBe(precheck.precheck);
   expect(judge.renderPrBody).toBe(prBody.renderPrBody);
-  expect(judge.readPr).toBe(precheck.readPr);
+  expect(judge.readPr).toBe(prRead.readPr);
+  expect(judge.readPrDiff).toBe(prDiff.readPrDiff);
   expect(judge.summary).toBe(precheck.summary);
   expect(judge.findingsFrom).toBe(reviewFindings.findingsFrom);
   expect(judge.postReview).toBe(reviewPost.postReview);

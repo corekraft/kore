@@ -6,14 +6,12 @@ const PATH = /^[\w./-]{1,512}$/;
 const BRANCH = /^[\w./-]{1,255}$/;
 const COMMIT = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
 
-/** The worktree.pruned fields of an event: the removed worktree's path, its branch, and the commit it was pruned at. */
 export interface WorktreePrunedOrigin {
   path: string;
   branch: string;
   sha: string;
 }
 
-/** The worktree.pruned payload: the path, the branch and the full commit name. All are required. */
 export const WORKTREE_PRUNED_RULES = [
   {
     field: "path",

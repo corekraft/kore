@@ -8,7 +8,6 @@ import { rehearseFlag } from "./rehearse.js";
 import { recordVerdict } from "./rehearsal-outcome.js";
 import { arrange, HEAD_DIR, REQUEST, ROOT } from "./rehearse-support.js";
 
-// Factory mocks: each collaborator is a unit of its own, so this spec runs only the refusals.
 vi.mock("../evidence/index.js", () => ({ runCommands: vi.fn() }));
 vi.mock("../flag/index.js", () => ({
   FlagError: class FlagFault extends Error {},

@@ -1,4 +1,3 @@
-// The help record of `proof rehearse`, split out of the command so each module stays under the file-size limit.
 import type { CommandHelp } from "../runtime/index.js";
 
 export const proofRehearseHelp: CommandHelp = {

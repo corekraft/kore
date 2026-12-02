@@ -11,7 +11,6 @@ import {
 } from "../../src/runtime/index.js";
 import { FakeRunner } from "../../src/testing/index.js";
 
-/** No GIT_* variable: the guard cannot tell this fake from a process (#368). */
 const gitEnv = Object.fromEntries(
   Object.entries(process.env).filter(
     (entry): entry is [string, string] =>

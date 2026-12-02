@@ -1,4 +1,3 @@
-// ADR: 0012
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { beforeEach, expect, test, vi } from "vitest";
@@ -16,7 +15,6 @@ const hint =
   "move provider names into the environment overlay; applications stay provider-neutral";
 const workload = "/repo/apps/example/charts/workload/templates/deployment.yaml";
 
-/** The files of one application, `name`, whose workload template is `template`. */
 function application(
   name: string,
   template = "kind: Deployment\n",

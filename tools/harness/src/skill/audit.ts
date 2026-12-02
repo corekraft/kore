@@ -8,7 +8,6 @@ export type Verdict = "ok" | "over-budget" | "invalid";
 
 export interface SkillRow {
   name: string;
-  /** The skill's directory under skills/, which is its name unless the frontmatter renames it. */
   directory: string;
   descriptionChars: number;
   bodyLines: number;
@@ -57,7 +56,6 @@ function countLines(body: string): number {
   return body === "" ? 0 : body.replace(/\n$/, "").split("\n").length;
 }
 
-/** Measures one SKILL.md; never throws on malformed content. */
 export function auditSkill(directory: string, text: string): SkillRow {
   const source = text.replaceAll("\r\n", "\n");
   if (!source.startsWith("---\n")) {
@@ -92,7 +90,6 @@ export function auditSkill(directory: string, text: string): SkillRow {
   return over.length > 0 ? { ...row, over } : row;
 }
 
-/** Audits every `<skillsDir>/<name>/SKILL.md`; directories without one are not skills. */
 export async function auditSkills(
   fs: FileSystem,
   skillsDir: string,

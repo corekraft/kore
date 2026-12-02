@@ -1,8 +1,3 @@
-// `decision default [--dry-run] [--json]` (plan 18, #2264; ADR 0191): the default taken on silence for each due
-// two-way decision. It acts only when decision-default-on-silence and decision-two-way-check are both on. With
-// either off it audits: it posts and records what it would default, and closes and relabels nothing; its output
-// says why. A malformed overlay refuses with exit 1. --dry-run decides and prints, writing nothing. The run
-// itself is decision/default.ts; this file reads the flags and what the run needs, and prints what it returns.
 import {
   decisionDefaultOn,
   decisionTwoWayCheckOn,
@@ -25,7 +20,6 @@ import { ownerLogin } from "./poll-helpers.js";
 const FAILED = 1;
 const DRY_RUN = "Dry run: nothing written.\n";
 const NONE = "No open shape:decision issue has a readable brief to default.\n";
-/** Why a run audits, named by the flag that holds it back. */
 const AUDIT_REASON: Record<AuditFlag, string> = {
   "decision-default-on-silence":
     "decision-default-on-silence is off, so this run only audits: it posts and records what it would default, and closes and relabels nothing.",
@@ -33,13 +27,11 @@ const AUDIT_REASON: Record<AuditFlag, string> = {
     "decision-default-on-silence is on, but decision-two-way-check is off, so this run only audits (fail closed): it posts and records what it would default, and closes and relabels nothing.",
 };
 
-/** The two flags a run reads. */
 interface Flags {
   readonly defaultOn: boolean;
   readonly twoWayOn: boolean;
 }
 
-/** Acts only when both flags are on; otherwise the run audits, and it names the flag that is off. */
 function modeOf({
   defaultOn,
   twoWayOn,
@@ -55,7 +47,6 @@ function modeOf({
   };
 }
 
-/** Prints a refusal as the command's message, plus a JSON object first under --json. */
 function fail(
   { json, deps }: CommandContext,
   message: string,
@@ -67,14 +58,12 @@ function fail(
   return code;
 }
 
-/** One decision's line: what the default did or would do, and the reasons the rule gave. */
 function lineOf({ issue, action, reasons }: DefaultResult): string {
   return reasons.length === 0
     ? `#${issue} ${action}\n`
     : `#${issue} ${action}: ${reasons.join("; ")}\n`;
 }
 
-/** Prints what the run returned: one JSON object under --json, else the mode, each skipped and decided line, and the dry-run note. */
 function printRun(
   context: CommandContext,
   dryRun: boolean,
@@ -109,7 +98,6 @@ function printRun(
   }
 }
 
-/** The two flags, read from the local overlay; a malformed overlay is the flag error's message, and any other error is rethrown. */
 async function flagsOf(
   fs: FileSystem,
   root: string,
@@ -189,7 +177,6 @@ const decisionDefault: Command = {
   },
 };
 
-/** The default command, merged into the owner-facing decision group. */
 export const decisionDefaultCommands: Record<string, Command> = {
   default: decisionDefault,
 };

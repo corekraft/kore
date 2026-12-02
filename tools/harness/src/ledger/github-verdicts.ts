@@ -1,12 +1,7 @@
-// The advisor's real-or-false verdict on each judge-evidence would-refuse (#2406, ADR 0195). The
-// advisor posts it with decision make, category evidence-verdict: the question names the pull
-// request and head of one evidence.would-refuse, and the decision starts with REAL: or FALSE:. Only
-// the comment id, the time, the pull request, the head and real or false are kept: never a body.
 import { readSender } from "../sender/index.js";
 import { when, type Raw } from "./github-gh.js";
 import type { EventInput } from "./schema.js";
 
-/** The decision category an advisor's verdict on a would-refuse is posted under. */
 export const VERDICT_CATEGORY = "evidence-verdict";
 
 const CATEGORY_LINE = new RegExp(`^Decision \\(${VERDICT_CATEGORY}\\)$`, "m");
@@ -20,7 +15,6 @@ const isAdvisorDecision = (body: string): boolean => {
   );
 };
 
-/** The verdict one comment records, or undefined when it is not a pairable advisor verdict. */
 function verdictOf(issueComment: Raw): EventInput | undefined {
   const body =
     typeof issueComment["body"] === "string" ? issueComment["body"] : "";
@@ -49,11 +43,6 @@ function verdictOf(issueComment: Raw): EventInput | undefined {
   };
 }
 
-/**
- * The verdicts one issue's comments record, one evidence.verdict per advisor decision of the
- * evidence-verdict category whose question names a PR and head and whose decision says REAL or
- * FALSE. Any other comment records nothing, so an unpaired would-refuse stays unjudged.
- */
 export function verdictEvents(comments: Raw[]): EventInput[] {
   return comments
     .map(verdictOf)

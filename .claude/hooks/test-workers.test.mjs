@@ -1,8 +1,3 @@
-// The unit-test worker cap defaults to two and takes an env override, so no
-// unit path (hook, npm test, mise run test) can start a worker per core. Both
-// vitest configs run the threads pool with that cap (ADR 0106, #405).
-// Docs: docs/guides/contributor.md (Commit hooks)
-
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import { test } from "./node-test-shim.mjs";

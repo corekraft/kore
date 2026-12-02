@@ -12,7 +12,6 @@ import { GITHUB_EVENT, LEDGER_PATH, ctx } from "./ledger-command-support.js";
 import { pollOnce } from "./ledger-poll-once.js";
 import { pollOutcomeSignals } from "./poll-helpers.js";
 
-// The GitHub poll, the outcome signals and the stamp are doubles: their own specs cover them (ADR 0098).
 vi.mock("../ledger/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../ledger/index.js")>()),
   pollBudget: vi.fn(),
@@ -26,7 +25,6 @@ const REPO = "corekraft/kore";
 const LEDGER = { path: LEDGER_PATH } as unknown as Ledger;
 const RECORDS = { ok: true as const, recorded: 1, events: [GITHUB_EVENT] };
 const SIGNALS = { ok: true as const, recorded: 1, events: [GITHUB_EVENT] };
-/** The one request budget a poll makes, as the mocked pollBudget hands it out. */
 const BUDGET = { runner: vi.fn(), spent: vi.fn() } as unknown as PollBudget;
 
 beforeEach(() => {
@@ -181,7 +179,6 @@ describe("pollOnce: a spent share and the warnings (#2517)", () => {
         "The windowed share of the poll's gh request budget (50 calls) ran out before the issue, pull request and label event listings finished, so this poll recorded nothing. The next poll lists them again from the same start.",
       ],
     });
-    // The signals would move the records' start past what they did not list.
     expect(pollOutcomeSignals).not.toHaveBeenCalled();
   });
 

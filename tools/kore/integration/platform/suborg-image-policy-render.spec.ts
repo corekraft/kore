@@ -19,13 +19,6 @@ import {
   subjects,
 } from "./image-policy-render-support.js";
 
-// ADR: 0165 (image admission)
-// ADR: 0166 (admission binds an image to its record).
-// Issue 1556: behind suborg-image-policy, each app record with a release gets its own
-// ClusterImagePolicy over its release digests, in enforce, with one keyless authority
-// (the platform workflow identity of trust) and a Rego policy that binds the signing
-// workflow's repository to the record's repository. Platform images keep their policy.
-
 const run = promisify(execFile);
 
 const checkoutDigest = `sha256:${"a".repeat(64)}`;
@@ -45,7 +38,6 @@ const payments = {
 
 const on = (...images: unknown[]) => [...imagePolicyOn, ...records(images)];
 
-/** The Rego module of a rendered policy: the block under `data: |`, unindented. */
 function regoOf(policy: string): string {
   const lines = policy.split("\n");
   const start = lines.findIndex((line) => /^ +data: \|-?$/.test(line));
@@ -62,10 +54,6 @@ function regoOf(policy: string): string {
   return body.map((line) => line.slice(bodyIndent)).join("\n");
 }
 
-/**
- * Evaluates a rendered module as Policy Controller v0.13.1 does: Rego v0 parsing,
- * data.sigstore.isCompliant over the PolicyResult JSON of one image.
- */
 async function compliant(module: string, input: unknown): Promise<boolean> {
   const directory = await mkdtemp(join(tmpdir(), "kore-image-policy-rego-"));
   try {

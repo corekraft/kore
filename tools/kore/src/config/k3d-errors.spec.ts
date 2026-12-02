@@ -1,4 +1,3 @@
-// ADR: 0076
 import { beforeEach, expect, test, vi } from "vitest";
 import { k3dErrors } from "./k3d-errors.js";
 import { parseCidr } from "./registry-address.js";
@@ -18,7 +17,6 @@ const validK3d = {
   ],
 };
 
-/** A k3d overlay that passes every check, with the given fields replaced. */
 function k3dEnvironment(overrides: Partial<Environment> = {}): Environment {
   return fakeEnvironment({
     k3d: validK3d,
@@ -26,7 +24,6 @@ function k3dEnvironment(overrides: Partial<Environment> = {}): Environment {
   } as Partial<Environment>);
 }
 
-/** A k3d block with one field replaced; a field given undefined is removed. */
 const withK3d = (field: string, value: unknown): Environment =>
   k3dEnvironment(
     malformed<Partial<Environment>>({

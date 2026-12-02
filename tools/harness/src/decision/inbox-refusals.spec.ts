@@ -9,9 +9,6 @@ import { runDecisionInbox } from "./inbox.js";
 import { writeIssueBlocks } from "./issue-blocks-write.js";
 import { digestOf, graph, input } from "./inbox-support.js";
 
-// The run is the unit, as in inbox.spec.ts: its reads are mocked, so each test asserts what the run returns and
-// writes when a read refuses. The reads' own messages are their specs' (inbox-open.spec.ts).
-
 vi.mock("../plan/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../plan/index.js")>()),
   readGraphIssues: vi.fn(),

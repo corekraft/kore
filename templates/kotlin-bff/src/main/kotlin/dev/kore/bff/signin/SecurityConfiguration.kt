@@ -10,12 +10,6 @@ import org.springframework.security.oauth2.client.registration.ClientRegistratio
 import org.springframework.security.oauth2.client.registration.InMemoryClientRegistrationRepository
 import org.springframework.security.web.SecurityFilterChain
 
-/**
- * The one filter chain. Off, it permits every request and sends no security
- * header, so the routes answer as they did before sign-in existed. On, it
- * requires a session for every path outside RoutePolicy and signs in through
- * the OIDC provider.
- */
 @Configuration(proxyBeanMethods = false)
 class SecurityConfiguration {
     @Bean
@@ -59,7 +53,6 @@ class SecurityConfiguration {
         const val REGISTRATION_ID = "golden-path"
     }
 
-    /** With sign-in off there is no provider, and no discovery request is made. */
     private object NoClientRegistrations : ClientRegistrationRepository {
         override fun findByRegistrationId(registrationId: String): ClientRegistration? = null
     }

@@ -88,7 +88,6 @@ test("a held lock is released when the holder's work failed", async () => {
   try {
     throw new Error("spec failed");
   } catch {
-    // the spec failed; its finally still releases
   } finally {
     await held.release();
   }
@@ -107,7 +106,6 @@ test("a kore call nested in a held lock runs instead of deadlocking, and leaves 
       }),
     ).resolves.toBe("nested ran");
     await expect(access(lockPath)).resolves.toBeUndefined();
-    // Another environment is not covered by the holder's token.
     await expect(
       withEnvironmentLock(root, "managed", async () => "independent"),
     ).resolves.toBe("independent");
@@ -118,7 +116,6 @@ test("a kore call nested in a held lock runs instead of deadlocking, and leaves 
 });
 
 test("a nested call does not inherit the lock once the holder released it", async () => {
-  // A live run exports its held token to child processes; start from none.
   const token = (): string | undefined =>
     process.env.KORE_HELD_ENVIRONMENT_LOCK;
   const ambient = token();
@@ -131,7 +128,6 @@ test("a nested call does not inherit the lock once the holder released it", asyn
 
   process.env.KORE_HELD_ENVIRONMENT_LOCK = inherited as string;
   try {
-    // A stale token with no matching lock file must take the lock normally.
     await expect(
       withEnvironmentLock(root, "local", async () => {
         const owner = JSON.parse(
@@ -151,8 +147,6 @@ test("a nested call does not inherit the lock once the holder released it", asyn
 
 test("the holder exports its lock token so child kore processes nest instead of blocking", async () => {
   const root = await mkdtemp(join(tmpdir(), "kore-lock-child-"));
-  // Pin the environment: a lock the surrounding run already holds (a host
-  // lease, the nightly's cluster) is inherited and would be listed too.
   const inherited = process.env.KORE_HELD_ENVIRONMENT_LOCK;
   delete process.env.KORE_HELD_ENVIRONMENT_LOCK;
   let held: Awaited<ReturnType<typeof holdEnvironmentLock>> | undefined;

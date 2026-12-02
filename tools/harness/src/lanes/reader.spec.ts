@@ -18,8 +18,6 @@ import {
   type RowsByRead,
 } from "./reader-support.js";
 
-// The row helpers are stubs: each test sets what they return. Their own spec,
-// reader-rows.spec.ts, holds the parsing and its messages.
 vi.mock("./reader-rows.js", () => ({
   rowsOf: vi.fn(),
   rowsIn: vi.fn(),
@@ -34,7 +32,6 @@ beforeEach(() => {
   answerRowsFrom({});
 });
 
-/** The planner input the full read maps to: one open issue with a closed blocker, one closed issue, one PR and one bd item. */
 const MAPPED = {
   issues: [
     {
@@ -175,7 +172,6 @@ describe("reading in the checkout, and failing closed", () => {
     await expect(attempt).rejects.toThrow(
       /gh issue list failed: HTTP 401.*gh auth status/,
     );
-    // Nothing runs after the failed issue list: no pr list, no blocked_by read.
     const lines = run.mock.calls.map(([, args]) => args.join(" "));
     const failed = lines.findIndex((line) => line.startsWith("issue list"));
     expect(failed).toBeGreaterThanOrEqual(0);

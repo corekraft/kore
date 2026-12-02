@@ -12,7 +12,6 @@ import { ReadinessTimeout, pollUntil } from "./readiness-poll.js";
 
 vi.mock("../config/index.js");
 vi.mock("./probe.js");
-// Only the poll is replaced: ReadinessTimeout stays the real error class.
 vi.mock("./readiness-poll.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./readiness-poll.js")>()),
   pollUntil: vi.fn(),
@@ -30,20 +29,17 @@ function failure(stderr: string): CommandError {
   });
 }
 
-/** Runs the probe the poll was given once and returns what it reported. */
 async function probeOnce(): Promise<string | undefined> {
   const probe = vi.mocked(pollUntil).mock.calls[0]![1];
   return probe();
 }
 
-/** Makes the poll take `seconds`, by moving the clock the wait reads. */
 function pollTakes(seconds: number): void {
   vi.mocked(pollUntil).mockImplementation(async () => {
     vi.setSystemTime(Date.now() + seconds * 1000);
   });
 }
 
-/** Everything written to the step output (stderr), in order. */
 let stepLines: string[] = [];
 
 beforeEach(() => {

@@ -31,7 +31,6 @@ vi.mock("./local-image-base.js", () => ({ resolveBuildInputs: vi.fn() }));
 
 const sourceTagName = "kore-src-0123456789abcdef";
 
-/** The one cast: the lookup hands the repository only to functions this spec fakes. */
 function repository(): Repository {
   return { root: "/repo" } as unknown as Repository;
 }

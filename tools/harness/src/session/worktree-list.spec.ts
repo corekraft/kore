@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseWorktreeList } from "./worktree-list.js";
 
-/** Joins porcelain lines the way `git worktree list --porcelain` prints them. */
 function porcelain(...lines: string[]): string {
   return lines.join("\n");
 }

@@ -2,8 +2,6 @@ import { expect, test } from "vitest";
 import { dataPathGuaranteedQosFlag, valuesGatedOff } from "./features.js";
 import { fakeComponent, fakeEnvironment } from "./config-support.js";
 
-// Issue 1593: a value file that carries only a flag's numbers is passed to Helm only while that flag is on.
-
 const gated = "infra/environments/common/values/policy-controller-qos.yaml";
 const ungated = "infra/environments/common/values/policy-controller.yaml";
 

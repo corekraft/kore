@@ -4,19 +4,16 @@ import { listing } from "./flow-constraint-pulls.js";
 import { prWaitPullsOf } from "./flow-constraint-pr-wait-reads.js";
 import { parseDeclaration } from "../judge/index.js";
 
-// The gh listing is the one side effect this reader has, and the body's declaration is another domain's public parser: both are stubbed, so these specs test only which listings the reader asks for and how it maps each pull request (ADR 0098).
 vi.mock("./flow-constraint-pulls.js", () => ({ listing: vi.fn() }));
 vi.mock("../judge/index.js", () => ({ parseDeclaration: vi.fn() }));
 
 const DAY = 86_400_000;
-/** A window from the 8th to the 20th of November 2026, in UTC: the first week runs to the 14th, the second to the 20th. */
 const WINDOW: [number, number] = [
   Date.parse("2026-11-08T03:50:00Z"),
   Date.parse("2026-11-20T10:00:00Z"),
 ];
 const context = () => contextWith({ runner: { run: vi.fn() } });
 
-/** A gh pull request entry with the fields the reader reads. */
 function raw(
   number: number,
   extra: Record<string, unknown> = {},
@@ -29,7 +26,6 @@ function raw(
   };
 }
 
-/** The declaration the judge reads from a body: a feature-flagged pattern, or none. */
 const declared = (pattern: "feature-flagged") => ({
   ok: true as const,
   pattern,

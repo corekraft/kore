@@ -21,7 +21,6 @@ const RECORD: SessionRecord = {
   createdAt: "2026-01-02T03:04:05.000Z",
 };
 
-/** Opens the registry the way a command does, over the fake deps. */
 async function openWith(deps: FakeDeps): Promise<SessionRegistry> {
   return SessionRegistry.open(deps);
 }

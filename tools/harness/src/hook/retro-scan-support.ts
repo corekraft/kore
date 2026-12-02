@@ -1,11 +1,8 @@
 import { vi } from "vitest";
 import { parseTranscript, timestamps } from "./retro-transcript.js";
-// Fakes for the retro scan unit spec: a session analysis as the scan reads it,
-// and a warning as the analysis records it. Fakes only; no behaviour.
 
 import { SessionAnalysis, type Warning } from "./retro-session.js";
 
-/** The analysis members the scan reads, as the scan reads them. */
 export type Visible = Pick<
   SessionAnalysis,
   | "guards"
@@ -22,7 +19,6 @@ export type Visible = Pick<
   | "main"
 >;
 
-/** A typed analysis as the scan reads it: the one cast stands for the fields the scan never reads. */
 export function analysisOf(parts: Partial<Visible> = {}): SessionAnalysis {
   const visible: Visible = {
     guards: {},
@@ -57,7 +53,6 @@ export const sessions = new Map<
   { analysis: Partial<Visible>; first: string; last: string; skipped: number }
 >();
 
-/** Registers a session the mocks answer for: its analysis, first and last stamps, and skipped lines. */
 export function add(
   id: string,
   analysis: Partial<Visible> = {},
@@ -67,7 +62,6 @@ export function add(
   sessions.set(id, { analysis, first, last, skipped });
 }
 
-/** Makes the mocked transcript and session units answer from the sessions registered with add(). */
 export function wireSessions(): void {
   sessions.clear();
   vi.mocked(parseTranscript).mockImplementation((id) => ({

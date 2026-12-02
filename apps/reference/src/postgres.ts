@@ -1,5 +1,3 @@
-// Minimal PostgreSQL client: startup, optional TLS, SCRAM-SHA-256, simple query.
-// Uses only node:net, node:tls and node:crypto (ADR 0024).
 import {
   createHash,
   createHmac,
@@ -220,7 +218,6 @@ export async function connect(
           "database server does not support TLS but sslmode=require; refusing to send credentials in plaintext",
         );
       raw.removeAllListeners("data");
-      // sslmode=require encrypts without verifying the certificate, as libpq does.
       const secured = tlsConnect({ socket: raw, rejectUnauthorized: false });
       wire.attach(secured as unknown as Socket);
     }

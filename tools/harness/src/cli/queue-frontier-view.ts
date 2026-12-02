@@ -5,7 +5,6 @@ import {
 } from "../queue/index.js";
 import { QueueError } from "./queue-error.js";
 
-/** One frontier line's words: the kind, what it is, its lane and horizon, and when it was queued. */
 const describeFrontierItem = (item: FrontierItem): string => {
   if (item.kind === "send-back") {
     return `send-back PR #${item.pr} lane - horizon - since ${item.since}`;
@@ -17,7 +16,6 @@ const describeFrontierItem = (item: FrontierItem): string => {
   return `${subject} lane ${item.lane} horizon ${item.horizon} since ${item.since}`;
 };
 
-/** Why each exclusion keeps an issue out, in words a person can act on. */
 const REASONS: Record<ExclusionReason, string> = {
   "not-ready": "it lacks the ready-for-agent label",
   assigned: "it has an assignee",
@@ -31,13 +29,11 @@ const REASONS: Record<ExclusionReason, string> = {
   "idea-missing": "no idea record matches this idea issue",
 };
 
-/** A ticket whose PR has merged: it waits on that PR, so it is not queued work (#1431). */
 const isWaiting = (
   item: FrontierItem,
 ): item is FrontierItem & { kind: "ticket"; merged: number } =>
   item.kind === "ticket" && item.merged !== undefined;
 
-/** The steering view: one numbered line per queued item in queue order, a waiting line per merged ticket, or the whole frontier as JSON. */
 export function renderFrontier(frontier: Frontier, json: boolean): string {
   if (json) {
     return `${JSON.stringify({ queue: frontier.queue, excluded: frontier.excluded })}\n`;
@@ -57,7 +53,6 @@ export function renderFrontier(frontier: Frontier, json: boolean): string {
     .join("");
 }
 
-/** The issue `--explain` names: a positive issue number, else a refusal naming the fix. */
 export function explainedIssue(
   raw: string | boolean | undefined,
 ): number | undefined {
@@ -72,7 +67,6 @@ export function explainedIssue(
   return Number(raw);
 }
 
-/** One issue's place in the frontier: waiting on its merged PR, queued at a position, excluded with its reason, or absent. */
 export function explanation(issue: number, frontier: Frontier) {
   const steering = frontier.queue.filter((item) => !isWaiting(item));
   const waiting = frontier.queue.find(

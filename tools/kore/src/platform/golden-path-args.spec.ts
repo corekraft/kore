@@ -1,4 +1,3 @@
-// ADR: 0166
 import { expect, test } from "vitest";
 import { fakeComponent, fakeRepository } from "./platform-support.js";
 import { goldenPathArgs } from "./golden-path-args.js";

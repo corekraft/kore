@@ -2,8 +2,6 @@ import { describe, expect, it, vi } from "vitest";
 import type { Terminal, Terminals } from "../terminal/index.js";
 import { liveSessionCount } from "./live-sessions.js";
 
-// hc is injected through the Terminals port, so this unit starts no process.
-
 const agent = (id: string, state: Terminal["state"] = "live"): Terminal => ({
   id,
   state,

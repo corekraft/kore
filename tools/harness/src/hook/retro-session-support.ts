@@ -1,6 +1,3 @@
-// Transcript event builders for the retro session specs: data only, one event
-// per call, with the line number the scan reports.
-
 import type { Transcript, TranscriptEvent } from "./retro-transcript.js";
 
 export const session = (events: TranscriptEvent[]): Transcript => ({

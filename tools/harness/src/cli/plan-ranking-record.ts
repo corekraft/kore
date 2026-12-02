@@ -1,9 +1,3 @@
-// `plan ranking-record --ranking <file>`: reads the owner's reply to the ranking item that `plan ranking-ask` posted,
-// and writes the ranking file from it, through the schema check (plan 18 Step 6, #2225). It lists the owner-items
-// issue's comments with read-only gh calls and writes one file in the checkout. Its one post to GitHub is a signed
-// refusal on the item for an invalid owner reply, once per reply; it records no ledger event. Silence, a tagged reply
-// and an agent's reply leave the file as it is.
-
 import { join } from "node:path";
 import { OWNER_ITEMS_ISSUE } from "../ledger/index.js";
 import {
@@ -31,12 +25,10 @@ import { ownerLogin } from "./poll-helpers.js";
 import { ownerIssueOf, rankingOf, succeeded } from "./plan-ranking-ask.js";
 import { rankingRecordHelp } from "./plan-ranking-record-help.js";
 
-/** Whether a parsed JSON value is an object, so its fields can be read by name. */
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
-/** One comment's id, author login and body from its JSON line, or undefined when a field is missing. */
 function parseComment(line: string): RecordedComment | undefined {
   let value: unknown;
   try {
@@ -61,7 +53,6 @@ function parseComment(line: string): RecordedComment | undefined {
   return { id, login, body };
 }
 
-/** The owner-items issue's comments, read with one read-only gh call; each is its id, its author's login and its body. */
 async function commentsOf(
   deps: CliDeps,
   root: string,
@@ -102,10 +93,6 @@ type Outcome =
   | { readonly action: "written"; readonly path: string }
   | { readonly action: "none"; readonly reason: string };
 
-/**
- * The owner's reply to the item, or the reason there is none to act on: silence, or a reply the owner's window
- * skips. A missing item is refused, with nothing written.
- */
 function replyOf(
   comments: readonly RecordedComment[],
   owner: string,
@@ -134,10 +121,6 @@ function replyOf(
   return { reply };
 }
 
-/**
- * Posts one signed refusal on the item for an invalid owner reply, naming each problem and quoting the reply. A reply
- * already refused, which has its marker on the item, gets nothing new, so a rerun posts nothing. Nothing is written.
- */
 async function refuse(
   ctx: RefusalContext,
   reply: RecordedComment,
@@ -171,7 +154,6 @@ async function refuse(
   succeeded(done, `gh issue comment failed for issue #${issue.number}`);
 }
 
-/** What a refusal needs: the deps, the checkout, the owner-items issue, and its comments as read. */
 interface RefusalContext {
   readonly deps: CliDeps;
   readonly root: string;
@@ -179,7 +161,6 @@ interface RefusalContext {
   readonly comments: readonly RecordedComment[];
 }
 
-/** The ranking the owner's reply sets over the base; an invalid reply is refused on the item, and nothing is written. */
 async function rankingOfReply(
   ctx: RefusalContext,
   reply: RecordedComment,
@@ -196,7 +177,6 @@ async function rankingOfReply(
   }
 }
 
-/** The ranking file's text, checked through the schema; a refusal by the schema is named, and nothing is posted. */
 function checkedTextOf(ranking: Ranking): string {
   try {
     return rankingText(ranking);

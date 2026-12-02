@@ -10,7 +10,6 @@ import {
 } from "../ledger/index.js";
 import type { CommandContext } from "../runtime/index.js";
 
-/** The login whose actions count as owner time: the harness config, else the repository's owner. There is no flag: an override would let a caller choose whose actions count. */
 export async function ownerLogin(
   context: CommandContext,
   repo: string,
@@ -32,7 +31,6 @@ export async function ownerLogin(
   return repo.split("/")[0] ?? repo;
 }
 
-/** Polls the outcome signals for the owner login this command resolves, under the poll's request budget when given; the events recorded, or an error message. */
 export async function pollOutcomeSignals(
   context: CommandContext,
   ledger: Ledger,
@@ -58,7 +56,6 @@ export async function pollOutcomeSignals(
   return polled.ok ? polled : { ...polled, field: "github" };
 }
 
-/** Why an event may not be recorded by hand, or undefined. GitHub's records are written only by the poller, so an agent cannot add a result or pre-empt one by its id. */
 export function pollerOnly(input: unknown): string | undefined {
   const { source, kind } = (input ?? {}) as Record<string, unknown>;
   if (source === "github" || POLLER_KINDS.includes(kind as Kind)) {
@@ -72,7 +69,6 @@ export function pollerOnly(input: unknown): string | undefined {
 
 export const DEFAULT_REPO = "corekraft/kore";
 
-/** The --repo option as owner/name, or the refusal; the default when absent. */
 export function repoOf(
   options: CommandContext["options"],
 ): string | { error: string } {

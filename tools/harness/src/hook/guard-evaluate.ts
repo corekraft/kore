@@ -1,11 +1,9 @@
-// Decides one tool call: the role bounds first, then the Bash and file rules.
 import { evaluateBash } from "./guard-bash.js";
 import { evaluateFile } from "./guard-file.js";
 import { checkRole } from "./guard-role.js";
 import { allow, type GuardContext, type Verdict } from "./guard-verdict.js";
 import type { Call } from "./feedback.js";
 
-// The writer token budget (idea 0088) is decided on top of these rules by the guard entry; re-exported beside them.
 export { withWriterBudget } from "./writer-budget.js";
 
 export interface GuardCall extends Call {
@@ -16,7 +14,6 @@ export interface GuardCall extends Call {
 export const asCall = (payload: unknown): GuardCall =>
   typeof payload === "object" && payload !== null ? (payload as GuardCall) : {};
 
-/** Decide on one tool call. */
 export async function evaluate(
   payload: unknown,
   ctx: GuardContext,

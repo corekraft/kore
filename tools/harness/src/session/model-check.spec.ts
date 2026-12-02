@@ -20,7 +20,6 @@ async function pane(): Promise<{ terminals: FakeTerminals; id: string }> {
   return { terminals, id: started.id };
 }
 
-/** Stubs the display names the harness knows: Sonnet and Haiku are named, any other model is not. */
 function knowsSonnetAndHaiku(): void {
   vi.mocked(displayName).mockImplementation((model: string) => {
     if (model === "claude-sonnet-5-5") {

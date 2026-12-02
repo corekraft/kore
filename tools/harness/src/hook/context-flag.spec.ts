@@ -1,8 +1,3 @@
-// The context hook's real reader of the pane-result-summary flag: the local
-// overlay decides it, and no overlay or an unwritten flag means off (ADR 0123).
-// The flag domain's overlay reader is mocked; the file system is a typed fake.
-// Docs: infra/plans/4-knowledge.md#step-4-upward-context
-
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { environments, readOverlay } from "../flag/index.js";
 import type { CliDeps, FileSystem } from "../runtime/index.js";
@@ -19,7 +14,6 @@ const ROOT = "/repo";
 const FS = {} as FileSystem;
 const CLI = { fs: FS, env: {} } as unknown as CliDeps;
 
-/** The local overlay as the flag domain reads it, with the given features. */
 const overlay = (
   features: Record<string, boolean>,
 ): Awaited<ReturnType<typeof readOverlay>> => ({

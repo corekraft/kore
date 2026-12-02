@@ -1,8 +1,3 @@
-// The exact gate of each signing job in release.yaml: release, mirror and charts
-// run only on a tag, charts-main only on main, and no other job may hold a
-// signing scope. The rules are the signer guard's (ADR 0138, issue #1370).
-// Plan: infra/plans/2-implementation.md (Step 7), ADR 0044, ADR 0138.
-
 import { describe, expect, it } from "vitest";
 import { permissionProblems } from "./workflow-permissions.js";
 import { SIGNERS, release, signerJob } from "./workflow-permissions-support.js";
@@ -102,8 +97,6 @@ describe("permissionProblems: only the named charts-main job may sign on main", 
 });
 
 describe("permissionProblems: a signing job's if: is one line equal to its gate", () => {
-  // GitHub joins a plain scalar's continuation lines into the condition, so a
-  // deeper-indented line after `if:` must be refused, not ignored.
   const lineMessage = (name: string, runsOn: string, gate: string) =>
     `release.yaml: signing job ${name} must run only for ${runsOn}; its if: spans more than one line, and the gate must be one line equal to the exact condition, so write \`if: ${gate}\` on one line`;
   const CONT = ["\n      || true", "\n      - || true"];

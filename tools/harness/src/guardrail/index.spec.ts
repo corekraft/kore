@@ -1,7 +1,3 @@
-// The guardrail barrel: the public surface other domains import. Each file it
-// re-exports is an automock, so only the wiring is under test.
-// Docs: infra/plans/14-test-tiers.md#step-1-foundations
-
 import { describe, expect, it, vi } from "vitest";
 import * as barrel from "./index.js";
 import * as activate from "./activate.js";

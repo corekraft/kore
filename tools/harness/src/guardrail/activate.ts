@@ -1,11 +1,3 @@
-// Changes a guardrail's mode, or removes it, only with a person's approval on the
-// idea's issue: a comment from a named approver, made after the request comment,
-// with one line `approve <rule>:<from>><to>`. A label never counts, and a
-// refusal changes nothing but leaves a comment on the issue. An approving comment
-// that carries a sender line still approves, but the result carries a warning and
-// a ledger event: such a comment was written by a session, not by the owner.
-// Plan: infra/plans/12-self-improving-loop.md (Step 4).
-
 import {
   GuardrailError,
   INVENTORY_PATH,
@@ -22,7 +14,6 @@ export interface IssueComment {
   body: string;
   author: string;
   createdAt: string;
-  /** The comment's web address, when the issue's comments carry one. */
   url?: string;
 }
 
@@ -30,24 +21,19 @@ type Problem = { code: string; reason: string };
 
 export interface ActivatePorts {
   inventory: Inventory;
-  /** The inventory file as read, which the edit changes by line. */
   inventoryText: string;
   idea: { number: string; title: string; path: string; issue?: string };
-  /** The logins whose comment is a person's approval. */
   approvers: readonly string[];
-  /** The labels of the guardrail.requested events already recorded. */
   events(): Promise<{ label?: string }[]>;
   comments(issue: string): Promise<IssueComment[]>;
   labels(issue: string): Promise<string[]>;
   comment(issue: string, body: string): Promise<string>;
   writeInventory(text: string): Promise<void>;
-  /** Regenerates the settings deny list from the changed inventory. */
   syncDeny(inventory: Inventory): Promise<void>;
   recordEvent(
     label: string,
     idea: string,
   ): Promise<{ ok: true } | { ok: false; message: string }>;
-  /** Records that an approval carrying a sender line was used for the change. */
   recordWarning(
     label: string,
     idea: string,
@@ -64,11 +50,9 @@ export interface ActivateResult {
   reason?: string;
   refusalPosted?: boolean;
   commentUrl?: string;
-  /** Set when the approving comment carries a sender line, so it is not the owner's. */
   warning?: string;
 }
 
-/** The one line a person writes to approve a change. */
 export const approvalLine = (label: string): string => `approve ${label}`;
 
 const refusalMarker = (label: string, code: string): string =>
@@ -76,7 +60,6 @@ const refusalMarker = (label: string, code: string): string =>
 
 const MARKED = /<!--/;
 
-/** The warning for an approving comment that carries a sender line; undefined when it carries none. */
 function senderWarning(
   label: string,
   approver: IssueComment,
@@ -125,7 +108,6 @@ export class GuardrailActivate {
     return { guardrail: found, issue: idea.issue };
   }
 
-  /** The comment that approves the change, or why it is not approved. */
   private async approval(
     label: string,
     rule: string,
@@ -154,7 +136,6 @@ export class GuardrailActivate {
         !MARKED.test(c.body) &&
         c.body.split("\n").some((line) => line.trim().toLowerCase() === wanted),
     );
-    // An untagged approval is the owner's own, so it wins over a tagged one.
     const approver =
       approving.find((c) => readSender(c.body) === undefined) ?? approving[0];
     if (approver !== undefined) {
@@ -197,7 +178,6 @@ export class GuardrailActivate {
     return refused;
   }
 
-  /** Changes the mode only on approval; every refusal leaves the inventory and the ledger as they were. */
   async activate(input: { rule: string; to: string }): Promise<ActivateResult> {
     const { guardrail, issue } = this.check(input);
     const label = requestLabel(input.rule, guardrail.mode, input.to);

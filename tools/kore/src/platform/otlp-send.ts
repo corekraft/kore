@@ -3,17 +3,8 @@ import type { Runner } from "../runtime/index.js";
 import { loadLocalCa } from "../security/index.js";
 import { postOtlpToName } from "./otlp-name.js";
 
-// ADR: 0140
-
-/** One synthetic OTLP/HTTP JSON payload per signal. */
 export type SyntheticPayloads = Record<"traces" | "logs" | "metrics", object>;
 
-/**
- * Posts the three synthetic signals to the OTLP name through the shared Gateway,
- * verified against the local CA's public certificate (ADR 0140). No host caller
- * opens a port-forward to the Collector: with otlp-route off nothing reaches the
- * Collector from the host, so the send is refused before any CA is read.
- */
 export async function sendSyntheticSignals(
   repository: Repository,
   runner: Runner,

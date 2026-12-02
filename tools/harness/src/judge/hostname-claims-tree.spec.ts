@@ -4,7 +4,6 @@ import { CATALOG_PATH, claimKind, fileAt } from "./hostname-claims-tree.js";
 const REPO = "corekraft/kore";
 const SHA = "main0000";
 
-/** An Api fake that answers each `gh api` call from a table keyed by its endpoint. */
 function apiOf(answers: Record<string, string | Error>) {
   return vi.fn(async (args: readonly string[]) => {
     const endpoint = args.find((arg) => arg.startsWith("repos/")) ?? "";

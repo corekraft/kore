@@ -1,5 +1,3 @@
-// File rules for Read, Write and Edit: secret reads, append-only and idea records, sops, digests, thresholds, flags and guarded files. Rule units and verdict helpers are mocked; constants stay real.
-
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { appendOnlyWarn, isAppendOnly } from "./guard-append-only.js";
 import { checkDenyAudit } from "./guard-deny.js";
@@ -56,14 +54,12 @@ const SETTINGS = ".claude/settings.json";
 const OVERLAY = "infra/environments/local/environment.yaml";
 const CONFIG = "tools/kore/vitest.config.ts";
 const HISTORY = ".claude/evals/history.jsonl";
-// A features map is JSON-compatible YAML, so a flag is a quoted key inside braces.
 const FLAG_ON = '"features": { "judge-merge": true }';
 const IMAGE = "  image: ghcr.io/x/web:1.2";
 const DEPLOY = "apps/web/d.yaml";
 const PINNED = "  image: ghcr.io/x/web@sha256:abc";
 const IDEA = "docs/ideas/42.md";
 
-/** The constructor a verdict helper stands in for: the rule's prefixed message, as the real one builds it. */
 const verdictOf =
   (action: "block" | "warn") =>
   (rule: string, message: string): Hit => ({
@@ -78,7 +74,6 @@ type Input = Record<string, unknown>;
 type Files = Record<string, string>;
 const ENOENT = Object.assign(new Error("ENOENT"), { code: "ENOENT" });
 
-/** A context whose files are keyed by path relative to the root; a missing file rejects with ENOENT. */
 function ctxWith(files: Files = {}): GuardContext {
   const readFile = (path: string) => {
     const text = files[path.slice(`${ROOT}/`.length)];
@@ -95,17 +90,14 @@ function ctxWith(files: Files = {}): GuardContext {
   };
 }
 
-/** One file-rule check of a tool call against a context of the given files. */
 const scan = (tool: string, input: Input, path: string, files: Files = {}) =>
   evaluateFile(tool, input, path, ctxWith(files));
 
-/** The rule's warning was raised with a message containing the text. */
 const warned = (rule: string, text: string) =>
   expect(warn).toHaveBeenCalledWith(rule, expect.stringContaining(text));
 
 beforeEach(() => {
   vi.mocked(applyMode).mockImplementation((finding: Finding) => finding);
-  // A stand-in for weighing: the first finding that fires is the verdict; a warning names its rule.
   vi.mocked(weigh).mockImplementation((findings) => {
     const first = findings.find((f): f is Hit => f !== null);
     if (first === undefined) {

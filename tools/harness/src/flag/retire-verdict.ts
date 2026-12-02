@@ -1,42 +1,29 @@
-// ADR: 0149
-
 import type { ManifestEntry } from "./manifest.js";
 import { FLAG_MANIFEST } from "./requirements.js";
 
 const DAY_MS = 86_400_000;
 
-/** What the retirement reads about one environment the flag applies to (ADR 0149). */
 export interface RetireEnvironment {
   name: string;
-  /** Whether the environment has an overlay that can hold the flag. */
   hasOverlay: boolean;
-  /** Whether the overlay turns the flag on. */
   on: boolean;
-  /** Whether the flag has a recorded outcome in this environment: a live run, or a waiver where one counts. */
   proven: boolean;
-  /** When the latest flag.activated event for the flag in this environment was recorded, if one was. */
   activated: string | undefined;
 }
 
-/** The facts an eligibility verdict is read from. Plain data, so the rule is tested without the ledger. */
 export interface RetireFacts {
   flag: string;
-  /** The flag's manifest entry, or undefined when the manifest does not declare it. */
   entry: ManifestEntry | undefined;
   environments: RetireEnvironment[];
-  /** When each revert event was recorded: a main revert or a harness change revert. */
   reverts: string[];
-  /** The soak length .claude/harness.json configures as retireSoakDays, in whole days. */
   soakDays: number;
   now: Date;
 }
 
-/** The environments a flag's entry lists as applicable: its applies, minus its not-applicable marks (ADR 0148). */
 export function retirementEnvironments(entry: ManifestEntry): string[] {
   return entry.applies.filter((name) => !entry.notApplicable.includes(name));
 }
 
-/** The reasons a flag is not eligible to retire; none means it is, and every refusal is named. */
 export function retireRefusals(facts: RetireFacts): string[] {
   const { entry, flag } = facts;
   if (entry === undefined) {
@@ -70,7 +57,6 @@ export function retireRefusals(facts: RetireFacts): string[] {
   return reasons;
 }
 
-/** The refusals one environment the flag applies to adds: no overlay, off, no outcome, or no activation. */
 function environmentRefusals(
   flag: string,
   name: string,
@@ -92,7 +78,6 @@ function environmentRefusals(
   return reasons;
 }
 
-/** The refusals that rest on the soak after the latest activation: it has not elapsed, or a revert fell inside it. */
 function soakRefusals(facts: RetireFacts, latest: number): string[] {
   const since = new Date(latest).toISOString();
   const ends = latest + facts.soakDays * DAY_MS;

@@ -19,7 +19,6 @@ export const OUTCOME_FLAGS = [
   "summary",
 ] as const;
 
-/** Runs passes scoped to one idea until it ends; `orchestrate tick` wires it, so this file never imports the tick. */
 export type RunOnTicks = (
   deps: CliDeps,
   root: string,
@@ -32,11 +31,9 @@ const text = (options: CommandContext["options"], key: string) => {
   return typeof value === "string" ? value : undefined;
 };
 
-/** Whether any of the five outcome flags was given. */
 export const hasOutcomeFlags = (options: CommandContext["options"]) =>
   OUTCOME_FLAGS.some((k) => text(options, k) !== undefined);
 
-/** The outcome flags as one outcome, none when none are given, or an error when only some are. */
 function outcomeOf(
   options: CommandContext["options"],
 ): Measured | undefined | { error: string } {
@@ -50,17 +47,11 @@ function outcomeOf(
       error: `Incomplete outcome: also pass ${missing.map((k) => `--${k}`).join(", ")}, or none of them to stop after the merge.`,
     };
   }
-  // `outcome record` validates the values; the orchestrator only carries them.
   return Object.fromEntries(
     OUTCOME_FLAGS.map((k) => [k, text(options, k)]),
   ) as unknown as Measured;
 }
 
-/**
- * `orchestrate tick --idea <n> --loop`: drives one approved idea to a recorded
- * outcome (ADR 0121). With the orchestrator-tick flag on it runs ticks scoped to
- * the idea; with it off, the idea's writer and judge run through the harness tools.
- */
 export async function runIdea(
   context: CommandContext,
   root: string,

@@ -1,4 +1,3 @@
-// ADR: 0056
 import { beforeEach, expect, test, vi } from "vitest";
 import { approvedImageList } from "../config/index.js";
 import { managedNamespaces } from "./gated-release.js";
@@ -24,7 +23,6 @@ const repository = repositoryOf({
   registry: { address: registry },
 });
 
-/** A pod with containers of each kind, as `kubectl get pods -o json` lists it. */
 function pod(
   namespace: string,
   name: string,

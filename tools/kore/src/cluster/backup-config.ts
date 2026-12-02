@@ -43,11 +43,6 @@ function kindOf(value: string): BackupTargetKind {
   return value;
 }
 
-/**
- * The target and the write credential, read from the environment the job is
- * given. Every value is checked before any dump, so a bad target fails the
- * run and touches nothing.
- */
 export function backupConfigFromEnv(env: NodeJS.ProcessEnv): BackupConfig {
   const sessionToken = env["AWS_SESSION_TOKEN"];
   return {

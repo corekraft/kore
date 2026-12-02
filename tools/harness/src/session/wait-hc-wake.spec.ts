@@ -49,7 +49,6 @@ const FIRST_WRITE = {
 let deps: FakeDeps;
 let registry: FakeRegistry;
 let terminals: FakeTerminals;
-/** What the report file holds now: undefined when the session has not written one. */
 let onDisk: Report | undefined;
 
 function report(seq: number, summary: string): Report {

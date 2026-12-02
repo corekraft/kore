@@ -5,10 +5,6 @@ import { readDigestSource } from "./decision-two-way-digest-reads.js";
 import { readFalls } from "./decision-two-way-digest-falls.js";
 import { REPO, SINCE, context } from "./decision-two-way-digest-support.js";
 
-// The unit is readDigestSource: the reads the two-way digest needs for one window, gathered into the
-// digest's sources. Its dependencies are mocked: the gh and ledger readers, the revert check, and the
-// falls read. Each test asserts what it reads, what it hands back, and that it reads nothing past a failure.
-
 vi.mock("../decision/index.js");
 vi.mock("../ledger/index.js");
 vi.mock("../flow/index.js");

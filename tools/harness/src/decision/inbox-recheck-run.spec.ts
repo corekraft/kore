@@ -19,11 +19,6 @@ import {
   input,
 } from "./inbox-support.js";
 
-// The run is the unit, as in inbox.spec.ts: its reads, the re-check's main head and its block write are mocked.
-// This spec covers what the run does with the re-check's answers: which main it passes to the open-decision read,
-// which briefs it lists and holds, and what it refuses. The re-check's own checks are inbox-recheck.spec.ts's, and
-// the open-decision read's holding is inbox-open.spec.ts's.
-
 vi.mock("../plan/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../plan/index.js")>()),
   readGraphIssues: vi.fn(),

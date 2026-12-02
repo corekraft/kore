@@ -2,8 +2,6 @@ import { expect, test } from "vitest";
 import { CommandError, type Runner } from "../runtime/index.js";
 import { resolveBuildInputs } from "./local-image-base.js";
 
-// Docs: AGENTS.md "Pin everything." (the base image digest is part of the input)
-
 const digestOf = (n: string) => `sha256:${n.repeat(64)}`;
 
 function runnerFor(

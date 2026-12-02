@@ -118,7 +118,6 @@ describe("harness ruleset sync when GitHub refuses evaluate", () => {
     expect(await run(sync("--confirm", "--allow-removal"), h.deps)).toBe(1);
     expect(h.err()).toMatch(/evaluate is unavailable on this plan/i);
     expect(h.err()).toMatch(/nothing was changed/i);
-    // The candidate was tried first, so main was never written.
     expect(sent(h).map(([, id]) => id)).toEqual(["new"]);
   });
 

@@ -26,7 +26,6 @@ export async function assertPlatformReady(
   const unavailable = platform.filter(
     (component) =>
       component.name !== admissionGateStatusName &&
-      // The inventory is checked before the gate opens; the gate is the record.
       component.name !== imageInventoryStatusName &&
       component.status !== "ready" &&
       component.status !== "gated-off",
@@ -38,10 +37,6 @@ export async function assertPlatformReady(
   }
 }
 
-/**
- * Refuses application admission unless the gate is open for the current
- * platform generation (ADR 0054); returns the generation to activate under.
- */
 export async function assertApplicationAdmission(
   repository: Repository,
   runner: Runner,
@@ -49,7 +44,6 @@ export async function assertApplicationAdmission(
   return await assertAdmissionGateOpen(repository, runner);
 }
 
-/** Everything `app up` requires before it touches an application: the expected cluster, a ready platform, an open gate. Returns the generation to activate under. */
 export async function assertAppAdmissible(
   repository: Repository,
   runner: Runner,
@@ -63,7 +57,6 @@ function namespaced(repository: Repository, name: string): string[] {
   return ["--context", repository.environment.kubeContext, "--namespace", name];
 }
 
-/** Blocks until the resources release has produced databases and secrets. */
 export async function waitForResources(
   repository: Repository,
   runner: Runner,
@@ -97,7 +90,6 @@ export async function waitForResources(
   );
 }
 
-/** Blocks until every workload deployment has finished rolling out. */
 export async function waitForRollouts(
   repository: Repository,
   runner: Runner,
@@ -132,7 +124,6 @@ function routeName(document: string): string | undefined {
   return match?.[1] ?? match?.[2];
 }
 
-/** The names of the HTTPRoutes a rendered Helm manifest declares, in order. */
 export function httpRouteNames(manifest: string): string[] {
   return manifest
     .split(MANIFEST_DOCUMENT)
@@ -140,11 +131,6 @@ export function httpRouteNames(manifest: string): string[] {
     .flatMap((document) => routeName(document) ?? []);
 }
 
-/**
- * Blocks until every HTTPRoute the application's releases rendered is Accepted
- * and ResolvedRefs. The routes are read from the installed releases, so a
- * chart may add, rename, or drop routes without a change here.
- */
 export async function waitForRoutes(
   repository: Repository,
   runner: Runner,
@@ -222,15 +208,6 @@ async function externalSecretState(
   };
 }
 
-/**
- * Before a workload release carries a new secret version, the Secret it reads
- * must already hold the rotated value. The source records when it was rotated;
- * this requests an ExternalSecret resync (kore owns that annotation, not the
- * chart) unless the ExternalSecret already refreshed after the rotation, then
- * waits, bounded, for Ready with a later refresh. It reads only annotations and
- * status, never Secret data. Returns the one-way version marker, or "" when the
- * source carries no rotation id.
- */
 export async function waitForSecretSource(
   repository: Repository,
   runner: Runner,
@@ -257,8 +234,6 @@ export async function waitForSecretSource(
   if (!id) {
     return "";
   }
-  // Refresh times have second resolution; round the rotation up so an earlier
-  // refresh within the same second is never mistaken for a later one.
   const since = rotatedAt
     ? Math.ceil(Date.parse(rotatedAt) / 1000) * 1000
     : Number.NEGATIVE_INFINITY;

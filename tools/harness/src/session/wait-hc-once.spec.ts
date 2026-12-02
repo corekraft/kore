@@ -40,7 +40,6 @@ const STOPPED = {
 let deps: FakeDeps;
 let registry: FakeRegistry;
 let terminals: FakeTerminals;
-/** What the report file holds now: undefined when the session has not written one. */
 let onDisk: Report | undefined;
 
 function report(

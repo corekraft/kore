@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from "vitest";
 import { BranchStepNotifier } from "./tick-branch-notice.js";
 import { Tick, type TickPorts } from "./tick.js";
 
-/** A queue with two ideas, each with a running writer, so a pass only waits and never starts a step of its own. */
 function ports(): TickPorts {
   return {
     queue: vi.fn().mockResolvedValue([
@@ -17,7 +16,6 @@ function ports(): TickPorts {
   } as unknown as TickPorts;
 }
 
-/** The attended-pane notifier is a no-op here; the branch check is the one under test. */
 function notifierWith(
   check: (idea: string, issue: number) => Promise<unknown>,
 ) {

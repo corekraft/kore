@@ -1,23 +1,10 @@
-// ADR: 0042
-// Offline mirror of the Organization and Service XRD schemas in
-// infra/charts/platform-apis. The chart stays the runtime owner; the
-// integration test in integration/config fails when the two drift apart. That
-// test holds the chart's pattern and rule messages as literals. It exports
-// platformClaimErrors and serviceNameErrors, the Service name rules the app
-// record check (app-record-rules.ts) reuses, so the name rules live in one place.
-
 const platformApiVersion = "platform.kore.dev/v1alpha1";
 
-/** The DNS label pattern the XRDs use for tenant, parent and environment names. */
 const dnsLabel = /^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$/;
 
 const platformOrganization = "platform";
 const reservedPrefixes = ["kube-", "kore-"];
 const namespaceLimit = 63;
-/**
- * The longest derived label is the Argo Application golden-path-<service>: Argo CD's
- * default label tracking copies its name into a 63-character label value.
- */
 const applicationPrefix = "golden-path-";
 const serviceNameLimit = namespaceLimit - applicationPrefix.length;
 
@@ -28,11 +15,9 @@ const isRecord = (value: unknown): value is Claim =>
 
 const subject = (value: unknown): Claim => (isRecord(value) ? value : {});
 
-/** A claim field as text for a message: a non-string shows as JSON, never as [object Object]. */
 const text = (value: unknown): string =>
   typeof value === "string" ? value : (JSON.stringify(value) ?? "");
 
-/** A suborg's name is at most this long, so <suborg>--preview fits a 63-character namespace (ADR 0165). */
 const suborgNameLimit = 54;
 const quotaFields = ["requests", "pods", "storage"];
 const requestFields = ["cpu", "memory"];
@@ -40,7 +25,6 @@ const cpuPattern = /^[0-9]+(\.[0-9]+)?m?$/;
 const memoryPattern = /^[0-9]+(\.[0-9]+)?(Mi|Gi|Ti)$/;
 const storagePattern = /^[0-9]+(\.[0-9]+)?(Gi|Ti)$/;
 
-/** A suborg's name rules, as the Organization XRD states them (the reserved names are kore validate's). */
 function suborgNameErrors(name: string, path: string): string[] {
   const errors: string[] = [];
   if (!dnsLabel.test(name)) {
@@ -61,7 +45,6 @@ function suborgNameErrors(name: string, path: string): string[] {
   return errors;
 }
 
-/** The requests of a quota: cpu and memory, each named with the form it must take. */
 function requestErrors(requests: unknown, field: string): string[] {
   if (!isRecord(requests)) {
     return [
@@ -101,7 +84,6 @@ function requestErrors(requests: unknown, field: string): string[] {
   return errors;
 }
 
-/** The quota's fields, each named with the form it must take (the XRD's patterns). */
 function quotaErrors(quota: unknown, path: string): string[] {
   const field = `${path}.spec.quota`;
   if (!isRecord(quota)) {
@@ -190,7 +172,6 @@ function organizationErrors(claim: Claim, path: string): string[] {
   return errors;
 }
 
-/** The Service name rules of the XRD, as messages that name `path`. */
 export function serviceNameErrors(name: string, path: string): string[] {
   const errors: string[] = [];
   if (!dnsLabel.test(name)) {
@@ -290,11 +271,6 @@ function claimErrors(claim: unknown, path: string): string[] {
   ];
 }
 
-/**
- * Every rule the Organization and Service XRDs apply to a claims document, as
- * messages that name the field and the fix. Pure: it reads nothing and never
- * consults the feature flag, which the caller checks first.
- */
 export function platformClaimErrors(claims: unknown): string[] {
   if (!Array.isArray(claims)) {
     return [

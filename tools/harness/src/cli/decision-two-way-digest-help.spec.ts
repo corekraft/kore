@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { twoWayDigestHelp } from "./decision-two-way-digest-help.js";
 
-// The two-way digest help record is data. These tests pin what it must say: that the command is
-// read-only, that --since is required and a real day, its exits, and that its examples name the command.
-
 describe("the decision two-way-digest help record", () => {
   it("states its purpose, when and whenNot as text", () => {
     expect(twoWayDigestHelp.purpose.trim()).not.toBe("");

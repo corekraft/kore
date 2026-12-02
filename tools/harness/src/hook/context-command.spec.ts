@@ -1,8 +1,3 @@
-// The context hook's command: what it reads from the host, what it prints, and
-// which faults it lets fail. The hook wrapper, the restore and the real
-// dependencies are mocked; the handler is the one the wrapper registered.
-// Docs: infra/plans/4-knowledge.md#step-4-upward-context
-
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CliDeps } from "../runtime/index.js";
 import "./context-command.js";
@@ -17,7 +12,6 @@ vi.mock("./context-deps.js", () => ({ realContextDeps: vi.fn() }));
 
 type Handler = Parameters<typeof hookCommand>[2];
 
-/** The handler the wrapper registered when the module loaded, as the wrapper typed it. */
 function registeredHandler(): Handler {
   const handler = vi.mocked(hookCommand).mock.calls[0]?.[2];
   if (!handler) {
@@ -26,21 +20,17 @@ function registeredHandler(): Handler {
   return handler;
 }
 
-/** The one assertion: a fake's parts as CliDeps, whose members the spec never reads. */
 const asCliDeps = (parts: object) => parts as CliDeps;
 
-/** A host's CliDeps reduced to what the handler reads: the repository root. The one cast stands for the rest. */
 function fakeDeps(): CliDeps {
   return asCliDeps({ root: () => Promise.resolve("/repo") });
 }
 
-// The wrapper is automocked, so its calls are read at load, before any test resets the mocks.
 const registeredName = vi.mocked(hookCommand).mock.calls[0]?.[0];
 const handler = registeredHandler();
 const deps = fakeDeps();
 const rootedDeps = contextDeps();
 
-/** The hook context the wrapper hands the handler for a payload, with no flags or operand. */
 const run = (payload: unknown) =>
   handler({ deps, payload, options: {}, operand: undefined });
 

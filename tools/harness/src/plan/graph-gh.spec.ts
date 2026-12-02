@@ -35,10 +35,6 @@ const rest = (number: number, overrides: Record<string, unknown> = {}) => ({
 const range = (from: number, to: number) =>
   Array.from({ length: to - from + 1 }, (_, i) => from + i);
 
-/**
- * A fake gh that answers each endpoint from the table and fails the spec on any
- * endpoint it does not know. A blocked-by endpoint it does not know has no blockers.
- */
 function fakeGh(answers: Record<string, RunResult>) {
   const run = vi.fn<Runner["run"]>((_command, args) => {
     const endpoint = args[3] ?? "";

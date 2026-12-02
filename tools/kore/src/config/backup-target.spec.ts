@@ -1,4 +1,3 @@
-// ADR: 0155
 import { beforeEach, expect, test, vi } from "vitest";
 import { backupSchema, backupTargetErrors } from "./backup-target.js";
 import {
@@ -40,7 +39,6 @@ const declaration: BackupDeclaration = {
   schedule: "03:30",
 };
 
-/** The declaration with its target's fields replaced; a test passes the bad field it checks. */
 function withTarget(fields: Record<string, unknown>): BackupDeclaration {
   return malformed<BackupDeclaration>({
     ...declaration,
@@ -48,10 +46,6 @@ function withTarget(fields: Record<string, unknown>): BackupDeclaration {
   });
 }
 
-/**
- * The vps repository: its overlay declares the backup and turns the given flags
- * on, and .sops.yaml names the given recipients. `null` means .sops.yaml names none.
- */
 function vpsRepository(
   backup: BackupDeclaration | undefined,
   features: Record<string, boolean> = {},

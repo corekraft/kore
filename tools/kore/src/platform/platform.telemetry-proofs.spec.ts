@@ -38,7 +38,6 @@ test("each signal reaches its own backend through the Collector OTLP receiver", 
   const names = repository.catalog.components.map(({ name }) => name);
   assert.ok(names.includes(backendOf("otlp_http/loki")));
   assert.ok(names.includes(backendOf("otlp_grpc/tempo")));
-  // Prometheus pulls metrics from the exporter instead of receiving a push.
   const prometheus = await readText(
     "infra/environments/local/values/prometheus.yaml",
   );
@@ -61,10 +60,6 @@ test("Grafana links a trace to its logs and a log to its trace by trace id", asy
 });
 
 test("Istio workload identity reaches Prometheus from ztunnel through the default pod scrape", async () => {
-  // ztunnel pods carry prometheus.io/scrape and port 15020 (verified against the
-  // pinned chart by the opt-in upstream spec); its TCP metrics carry
-  // source_principal and destination_principal. The chart's kubernetes-pods
-  // job must therefore stay in place, never replaced by a custom scrape list.
   const values = await readJson(
     "infra/environments/local/values/prometheus.yaml",
   );

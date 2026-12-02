@@ -1,8 +1,3 @@
-// ADR: 0007
-// Istio derives a workload's identity from where it runs and which
-// ServiceAccount it uses: spiffe://<trust-domain>/ns/<namespace>/sa/<account>.
-// AuthorizationPolicy principals write the same identity without the scheme.
-
 export interface WorkloadPrincipal {
   trustDomain: string;
   namespace: string;
@@ -27,7 +22,6 @@ export const spiffePrincipal = (
   serviceAccount: string,
 ): string => `${trustDomain}/ns/${namespace}/sa/${serviceAccount}`;
 
-/** The parts of a principal, or undefined for anything else (wildcards included). */
 export function parsePrincipal(value: string): WorkloadPrincipal | undefined {
   const match = principal.exec(value);
   const [, trustDomain, , namespace, , serviceAccount] = match ?? [];

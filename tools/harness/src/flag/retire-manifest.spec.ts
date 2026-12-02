@@ -1,4 +1,3 @@
-// ADR: 0148
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FlagError } from "./overlay.js";
 import { removeMember } from "./retire-remove.js";
@@ -42,7 +41,6 @@ const SUBORG_ENTRY = `{
 const ACME_ENTRY =
   '{ "name": "acme-dns01", "kind": "feature", "applies": ["vps"] }';
 
-/** The span of the first occurrence of an entry's text in the manifest, as removeMember is given it. */
 function spanOfEntry(text: string, entry: string): [number, number] {
   const start = text.indexOf(entry);
   if (start === -1) {
@@ -51,7 +49,6 @@ function spanOfEntry(text: string, entry: string): [number, number] {
   return [start, start + entry.length];
 }
 
-/** The text a removal leaves in these tests: fixed, so each test checks what withoutManifestEntry returns. */
 const REMOVED = '{"retireSoakDays":14,"flags":[]}';
 
 beforeEach(() => {

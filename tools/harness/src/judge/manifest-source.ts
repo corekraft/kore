@@ -1,7 +1,8 @@
 import type { ChangedFile } from "./diff.js";
+import type { BaseOverlay, FlagConstant } from "./hints.js";
+import { fileAt } from "./hostname-claims-tree.js";
 import { MANIFEST, VERSIONS } from "./tooling.js";
 
-/** Runs one `gh api` call with these arguments and returns its stdout. */
 export type Api = (args: readonly string[]) => Promise<string>;
 
 export interface ManifestSides {
@@ -11,7 +12,6 @@ export interface ManifestSides {
 
 const RAW = ["api", "-H", "Accept: application/vnd.github.raw"] as const;
 
-/** The manifest at the merge base of the PR and at its head, read whole so a section header is never missing. */
 export async function manifestSides(
   api: Api,
   repo: string,
@@ -19,14 +19,7 @@ export async function manifestSides(
   headSha: string,
   path: string = MANIFEST,
 ): Promise<ManifestSides> {
-  const mergeBase = (
-    await api([
-      "api",
-      `repos/${repo}/compare/${baseSha}...${headSha}`,
-      "--jq",
-      ".merge_base_commit.sha",
-    ])
-  ).trim();
+  const mergeBase = await mergeBaseOf(api, repo, baseSha, headSha);
   const before = await api([
     ...RAW,
     `repos/${repo}/contents/${path}?ref=${mergeBase}`,
@@ -38,13 +31,127 @@ export async function manifestSides(
   return { before, after };
 }
 
+async function mergeBaseOf(
+  api: Api,
+  repo: string,
+  baseSha: string,
+  headSha: string,
+): Promise<string> {
+  return (
+    await api([
+      "api",
+      `repos/${repo}/compare/${baseSha}...${headSha}`,
+      "--jq",
+      ".merge_base_commit.sha",
+    ])
+  ).trim();
+}
+
 const OVERLAY = /^infra\/environments\/[^/]+\/environment\.yaml$/;
 
-/**
- * Attaches the manifest's sides to the diff's manifest entry, and the head text to each environment
- * overlay, whose hunk can start inside `features` with its opening line out of view. A deleted file has
- * no head text, so it is left bare.
- */
+function featuresOf(text: string): Record<string, unknown> | null {
+  try {
+    const features = (JSON.parse(text) as { features?: unknown } | null)
+      ?.features;
+    if (features === undefined) {
+      return {};
+    }
+    return typeof features === "object" &&
+      features !== null &&
+      !Array.isArray(features)
+      ? (features as Record<string, unknown>)
+      : null;
+  } catch (error) {
+    if (error instanceof SyntaxError) {
+      return null;
+    }
+    throw error;
+  }
+}
+
+const lines = (text: string): string[] =>
+  text.split("\n").filter((line) => line.length > 0);
+
+const FEATURES = "tools/kore/src/config/features.ts";
+
+const EXPORTED_STRING =
+  /^export const ([A-Za-z_$][\w$]*)\s*(?::\s*string\s*)?=\s*(["'`])([^"'`\n]*)\2/gm;
+
+function flagConstants(text: string): FlagConstant[] {
+  return [...text.matchAll(EXPORTED_STRING)].flatMap((m) =>
+    m[1] === undefined || m[3] === undefined
+      ? []
+      : [{ name: m[1], flag: m[3] }],
+  );
+}
+
+export async function baseFlagConstants(
+  api: Api,
+  repo: string,
+  baseSha: string,
+  headSha: string,
+): Promise<FlagConstant[]> {
+  const mergeBase = await mergeBaseOf(api, repo, baseSha, headSha);
+  const text = await fileAt(api, repo, FEATURES, mergeBase);
+  return text === undefined ? [] : flagConstants(text);
+}
+
+export async function baseOverlays(
+  api: Api,
+  repo: string,
+  baseSha: string,
+  headSha: string,
+): Promise<BaseOverlay[]> {
+  const mergeBase = await mergeBaseOf(api, repo, baseSha, headSha);
+  const environments = lines(
+    await api([
+      "api",
+      `repos/${repo}/contents/infra/environments?ref=${mergeBase}`,
+      "--jq",
+      '.[] | select(.type == "dir") | .name',
+    ]),
+  );
+  const listed = await Promise.all(
+    environments.map(async (environment) =>
+      (
+        await api([
+          "api",
+          `repos/${repo}/contents/infra/environments/${environment}?ref=${mergeBase}`,
+          "--jq",
+          '.[] | select(.type == "file" and .name == "environment.yaml") | .path',
+        ])
+      ).trim(),
+    ),
+  );
+  const paths = listed.filter((p) => OVERLAY.test(p));
+  return Promise.all(
+    paths.map(async (path) => ({
+      environment: path.split("/")[2] ?? "",
+      features: featuresOf(
+        await api([...RAW, `repos/${repo}/contents/${path}?ref=${mergeBase}`]),
+      ),
+    })),
+  );
+}
+
+export interface FlagSources {
+  overlays: BaseOverlay[];
+  constants: FlagConstant[];
+}
+
+export async function flagSources(
+  api: Api,
+  repo: string,
+  baseSha: string,
+  headSha: string,
+): Promise<FlagSources> {
+  const [overlays, constants] = await Promise.all([
+    baseOverlays(api, repo, baseSha, headSha),
+    baseFlagConstants(api, repo, baseSha, headSha),
+  ]);
+  return { overlays, constants };
+}
+
 export async function withManifestSides(
   files: readonly ChangedFile[],
   api: Api,

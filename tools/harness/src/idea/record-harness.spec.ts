@@ -1,4 +1,3 @@
-// A harness idea's record (#214): rendered, read back, and created from flags.
 import { describe, expect, it } from "vitest";
 import {
   IdeaError,

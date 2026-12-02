@@ -1,8 +1,3 @@
-// ADR: 0104
-// Stubs (ADR 0104) the platform's own ./reconcile.js, which applies releases to
-// the cluster and records each call in `reconciled`, and ./admission-gate.js
-// (gate open and close; covered in platform.admission-gate.spec.ts). It also
-// stubs the images barrel's signing-key publish.
 import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -36,10 +31,6 @@ vi.mock("../../src/platform/reconcile.js", () => ({
 import { loadRepository } from "../../src/config/index.js";
 import type { Runner } from "../../src/runtime/index.js";
 import { platformUp } from "../../src/platform/index.js";
-
-// ADR: 0056
-// Namespaces are labelled after policy-controller and the image policy are
-// ready, and before the inventory and the gate decision.
 
 test("enforce enrolls namespaces after policy-controller and the image policy, before the inventory", async () => {
   const base = await loadRepository("managed-example");

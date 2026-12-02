@@ -1,4 +1,3 @@
-// ADR: 0132
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync, statSync } from "node:fs";
@@ -12,10 +11,6 @@ import {
   internalGateway,
 } from "../../src/config/index.js";
 import { escapeRegExp, localPlatform } from "../local-platform-support.js";
-
-// Pods resolve the platform names to the shared Gateway and verify its
-// certificate. The platform-dns chart owns the k3s custom DNS ConfigMap, and the
-// portal's chart mounts the local CA. Both follow the platform-dns flag.
 
 function helm(args: string[], repository: Repository): string {
   return execFileSync("helm", args, { cwd: repository.root, encoding: "utf8" });
@@ -31,7 +26,6 @@ function withDns(repository: Repository, on: boolean): Repository {
   };
 }
 
-/** Renders the DNS chart the way kore does: its feature flags, then the values kore derives. */
 function renderDns(repository: Repository): string {
   const featureArgs = Object.entries(repository.environment.features ?? {})
     .sort(([a], [b]) => a.localeCompare(b))
@@ -56,7 +50,6 @@ function renderDns(repository: Repository): string {
   );
 }
 
-/** Renders the portal's chart from its value files and the values kore derives. */
 function renderPortal(repository: Repository): string {
   const backstage = repository.catalog.components.find(
     (c) => c.name === "kore-platform-backstage",
@@ -156,20 +149,16 @@ test("with platform-dns off the portal mounts no CA bundle and trusts only the c
 
 test("with platform-dns on the sign-in proxy and the backend read their trust from the local CA ConfigMap, read-only", async () => {
   const output = renderPortal(withDns(await loadRepository("local"), true));
-  // The ConfigMap is a volume of the pod, projecting only the two public keys.
   assert.match(
     output,
     /volumes:\s+(?:#[^\n]*\s+)?- name: local-ca\s+configMap:\s+name: kore-local-ca\s+items:\s+- key: ca\.crt\s+path: ca\.crt\s+- key: bundle\.crt\s+path: bundle\.crt/,
   );
-  // The proxy adds it to the roots it verifies the issuer with.
   assert.match(output, /- --provider-ca-file=\/etc\/kore\/local-ca\/ca\.crt/);
-  // The backend's single extra-CA file is the bundle holding the cluster CA too.
   assert.match(
     output,
     /NODE_EXTRA_CA_CERTS\s+value: \/etc\/kore\/local-ca\/bundle\.crt/,
   );
   assert.doesNotMatch(output, /serviceaccount\/ca\.crt/);
-  // Both containers mount it, read-only.
   const mounts = output.match(
     /- \{?name: local-ca,? mountPath: \/etc\/kore\/local-ca,? readOnly: true\}?|- name: local-ca\s+mountPath: \/etc\/kore\/local-ca\s+readOnly: true/g,
   );

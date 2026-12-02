@@ -10,22 +10,11 @@ import {
 import { withSecretsRedacted } from "../images/index.js";
 import type { Runner } from "../runtime/index.js";
 
-// ADR: 0161
-// ADR: 0162
-// ADR: 0163
-
 export const cloudflareTokenSecretName = "cloudflare-token";
 export const cloudflareTokenKey = "api-token";
-/** The annotation on the token Secret that holds the checksum of its sops document. */
 export const cloudflareTokenChecksumAnnotation =
   "platform.kore.dev/document-sha256";
 
-/**
- * A consumer of a Cloudflare token: the flag that needs it, the namespace its
- * plain Secret lives in, and the sops document under the environment's secrets
- * directory that holds the value. Each consumer has its own document and Secret,
- * so a revoked token fails one consumer and not both.
- */
 export interface TokenConsumer {
   name: string;
   flag: string;
@@ -48,7 +37,6 @@ export const tokenConsumers: readonly TokenConsumer[] = [
   },
 ];
 
-/** The consumers whose flag is on in an environment; a flag the overlay omits is off. */
 export function activeTokenConsumers(
   environment: Pick<Environment, "features">,
   consumers: readonly TokenConsumer[] = tokenConsumers,
@@ -84,11 +72,6 @@ function decryptMessage(path: string, error: unknown): string {
   return `could not decrypt ${path}: ${errorText(error)}; check that SOPS_AGE_KEY_FILE holds this environment's age identity and that .sops.yaml lists its recipient, then rerun kore secrets tokens`;
 }
 
-/**
- * The token a decrypted document holds, refused unless the document is a Secret
- * of the consumer's name and namespace. A refusal names the document and the fix,
- * never a value.
- */
 function tokenFromDocument(
   text: string,
   consumer: TokenConsumer,
@@ -121,7 +104,6 @@ function tokenFromDocument(
   return token;
 }
 
-/** The plain Secret a consumer reads. Its annotation changes only with its document. */
 export function tokenSecretManifest(
   consumer: TokenConsumer,
   token: string,
@@ -146,11 +128,6 @@ interface PreparedToken {
   checksum: string;
 }
 
-/**
- * Reads and decrypts one consumer's document. sops prints the plaintext only on
- * stdout, captured in memory, so it never reaches disk or an argument. The
- * checksum is over the encrypted bytes, so an unchanged document changes nothing.
- */
 async function prepare(
   root: string,
   environmentName: string,
@@ -189,14 +166,6 @@ export interface AppliedCloudflareToken {
   namespace: string;
 }
 
-/**
- * Applies the Cloudflare token Secret of every consumer whose flag is on, from
- * its sops document, streamed to kubectl on stdin. Every document is read and
- * decrypted before the first kubectl call, so a missing or bad document changes
- * nothing in the cluster. A local environment applies nothing: its external-dns
- * runs with the inmemory provider and needs no token. With every flag off the
- * function reads nothing.
- */
 export async function applyCloudflareTokens(
   repository: Repository,
   runner: Runner,

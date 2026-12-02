@@ -4,7 +4,6 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-// GHSA-ghv9-86vm-4v8m is fixed in cross-spawn 7.1.0; the scan fails on any cross-spawn below it.
 const FIXED = "7.1.0";
 const EXACT = /^\d+\.\d+\.\d+$/;
 const CARET = /^\^\d+\.\d+\.\d+$/;
@@ -15,7 +14,6 @@ const lockfile = JSON.parse(
   readFileSync(join(root, "package-lock.json"), "utf8"),
 );
 
-/** True when an exact x.y.z version is at or past the floor, compared part by part. */
 function atLeast(version, floor) {
   const got = version.split(".").map(Number);
   const want = floor.split(".").map(Number);

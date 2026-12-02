@@ -9,9 +9,6 @@ import {
   sample,
 } from "./host-pressure-support.js";
 
-// The baseline is the trailing days before the window, per level: its median and spread, and whether the report's
-// median is worse than it. Plain stubs, not automocks: each mocked module's real code is loaded, and charged to the
-// spec's time, when it is automocked.
 vi.mock("./github-waits.js", () => ({
   time: (e: LedgerEvent) => Number(e.id),
 }));
@@ -19,7 +16,6 @@ vi.mock("./scope.js", () => ({
   inWindow: ([from, to]: [number, number], at: number) => at >= from && at < to,
 }));
 vi.mock("./wip.js", () => ({ median: vi.fn() }));
-// The real fold is spread-free; this double folds the same way, so the site's result is what it passes in.
 const fold = vi.hoisted(() => ({
   greatest: (values: Iterable<number>) => {
     let m = -Infinity;
@@ -35,7 +31,6 @@ beforeEach(() => {
   arrangeMedian();
 });
 
-/** Samples a millisecond apart, two days before the report, with the given swaps and a load of 1. */
 const baseline = (swaps: number[]) =>
   swaps.map((swap, i) => sample(2 * DAY + i, { swap, load: 1 }));
 
@@ -44,7 +39,6 @@ describe("hostPressure baseline", () => {
     const r = run(
       [
         ...baseline([2, 4, 6]),
-        // Outside the three trailing days before the window: not in the baseline.
         sample(DAY, { swap: 900, load: 1 }),
         sample(6 * DAY, { swap: 3, load: 1 }),
       ],
@@ -110,7 +104,6 @@ describe("hostPressure worse than baseline", () => {
       ],
       [-Infinity, Infinity],
     );
-    // The baseline covers the five days before as-of, so it holds every sample here.
     expect(r.levels[0]?.swap.baseline).toMatchObject({ samples: 4 });
   });
 

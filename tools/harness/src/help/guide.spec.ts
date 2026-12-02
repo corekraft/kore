@@ -1,4 +1,3 @@
-// guide.ts declares types only; its contract is the compile-time shape that `tsc` checks.
 import { describe, expectTypeOf, it } from "vitest";
 import type { DomainGuide, RootFlow, RootGuide } from "./guide.js";
 

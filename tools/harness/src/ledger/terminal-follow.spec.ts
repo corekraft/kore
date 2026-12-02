@@ -15,7 +15,6 @@ import { followTerminals } from "./terminal-follow.js";
 import { reconcileTerminals } from "./terminal-reconcile.js";
 import { lastReadings, planTerminals } from "./terminal-watch.js";
 
-// The reconcile and the planner are doubles here: their own specs cover them (ADR 0098).
 vi.mock("./terminal-reconcile.js", () => ({ reconcileTerminals: vi.fn() }));
 vi.mock("./terminal-watch.js", () => ({
   lastReadings: vi.fn(),
@@ -31,7 +30,6 @@ const TERMINAL: Terminal = {
   turn: 0,
 };
 
-/** An event stream that yields these events, then ends (or throws, when given an error). */
 function streamOf(events: (TerminalEvent | TerminalNotice)[], fails?: Error) {
   return (async function* () {
     yield* events;

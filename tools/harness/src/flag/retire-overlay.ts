@@ -1,20 +1,11 @@
-// ADR: 0149
-
 import { featuresSpan, FlagError, type Overlay } from "./overlay.js";
 import { removeMember } from "./retire-remove.js";
 
-/** A features entry as an overlay writes it: optional quote, the name, the same quote, then its boolean. */
 const MEMBER = /(["']?)([a-z][a-z0-9-]*)\1(\s*:\s*)(?:true|false)\b/g;
 
-/**
- * The overlay text with one flag's features entry removed, whether it is on or
- * off, and every other byte kept. The overlay is read again after the removal,
- * so a text left unreadable is refused and never written (ADR 0077).
- */
 export function withoutFlag(overlay: Overlay, flag: string): string {
   const span = featuresSpan(overlay.text);
   const block = span === undefined ? "" : overlay.text.slice(...span);
-  // Compares the captured name by string equality, so a flag named as a prefix of another never matches it.
   const entry = [...block.matchAll(MEMBER)].find((m) => m[2] === flag);
   if (span === undefined || entry === undefined) {
     throw new FlagError(

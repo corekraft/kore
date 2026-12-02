@@ -1,4 +1,3 @@
-// ADR: 0163
 import { expect, test } from "vitest";
 import {
   DomainExpiryError,

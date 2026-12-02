@@ -1,8 +1,3 @@
-// An approving comment that carries a sender line: the change still goes ahead, with a warning
-// that names the comment and a ledger event for it. Refusing is the owner's decision, not this gate's.
-// Every port, the inventory parser and the text edits are mocks.
-// Docs: infra/plans/12-self-improving-loop.md#step-4-guardrail-activation-gate
-
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { approvalLine, type IssueComment } from "./activate.js";
 import {

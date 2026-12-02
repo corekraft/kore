@@ -4,7 +4,6 @@ import type { CliDeps } from "../runtime/index.js";
 import { depsWith } from "./command-support.js";
 import { ensureLedgerWatch } from "./orchestrate-tick-watch.js";
 
-// The watch and the adapter factory are doubles: their own specs cover them (ADR 0098).
 vi.mock("../session/index.js", () => ({
   startLedgerWatch: vi.fn(),
   terminalsFor: vi.fn(),

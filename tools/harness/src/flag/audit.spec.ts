@@ -1,4 +1,3 @@
-// ADR: 0077
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { IdeaRepository } from "../idea/index.js";
 import type { Clock, FileSystem } from "../runtime/index.js";
@@ -31,7 +30,6 @@ const BASE = "/repo";
 const fs: FileSystem = fakeFileSystem();
 const clock: Clock = { now: () => new Date(0), sleep: () => Promise.resolve() };
 
-/** An overlay with the given flags, read from `infra/environments/<environment>`. */
 function overlayFor(
   environment: string,
   features: Record<string, boolean>,
@@ -46,7 +44,6 @@ function overlayFor(
   };
 }
 
-/** Sets which environments exist and what each overlay holds. */
 function overlays(byEnvironment: Record<string, Overlay>): void {
   vi.mocked(environments).mockResolvedValue(Object.keys(byEnvironment));
   vi.mocked(readOverlay).mockImplementation((_fs, _root, environment) =>

@@ -1,6 +1,3 @@
-// The lab-graduated factory roles live in .claude/agents since the owner's decision of 2026-11-30, where
-// session spawn and hc run claude --agent read them: each must start as its role, at a declared tier,
-// sending the agent only to tools it is granted, and keep its lab job beside how it works in Kore.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -9,7 +6,6 @@ import { undeclaredTools } from "./agent-tools.js";
 import { parseAgentEntry } from "./exec-agent.js";
 
 const ROOT = join(import.meta.dirname, "../../../..");
-/** The factory roles with no older live definition: their lab definitions are the live ones. */
 const LAB_ROLES = [
   "answerer",
   "evidence-freshness",

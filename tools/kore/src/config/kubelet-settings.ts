@@ -1,5 +1,3 @@
-// ADR: 0152
-// The memory eviction floor is read through node-capacity.ts, the one quantity grammar, and checked there.
 import type { Environment } from "./types.js";
 
 type Kubelet = NonNullable<NonNullable<Environment["cluster"]>["kubelet"]>;
@@ -10,13 +8,11 @@ const memoryQuantity = /^\d+(Ki|Mi|Gi|Ti)$/;
 const duration = /^(\d+)(s|m|h)$/;
 const durationSeconds: Record<string, number> = { s: 1, m: 60, h: 3600 };
 
-/** A percent from 0 to 100, such as 10% (kubelet's eviction thresholds). */
 function isPercent(text: string): boolean {
   const match = percent.exec(text);
   return match !== null && Number(match[1]) <= 100;
 }
 
-/** Whether a text is a duration kubelet reads, in seconds, or undefined when it is not one. */
 function seconds(text: string): number | undefined {
   const match = duration.exec(text);
   return match
@@ -24,7 +20,6 @@ function seconds(text: string): number | undefined {
     : undefined;
 }
 
-/** The percent-or-quantity eviction signals, and the percent-only ones. */
 function evictionErrors(kubelet: Kubelet): string[] {
   const hard = kubelet.evictionHard ?? {};
   const errors: string[] = [];
@@ -51,7 +46,6 @@ function evictionErrors(kubelet: Kubelet): string[] {
   return errors;
 }
 
-/** The image garbage-collection thresholds: whole percents, low not above high. */
 function imageGcErrors(kubelet: Kubelet): string[] {
   const high = kubelet.imageGCHighThresholdPercent;
   const low = kubelet.imageGCLowThresholdPercent;
@@ -83,7 +77,6 @@ function imageGcErrors(kubelet: Kubelet): string[] {
   return errors;
 }
 
-/** The graceful-shutdown periods: durations, with the critical-pod period not above the whole one. */
 function shutdownErrors(kubelet: Kubelet): string[] {
   const whole = kubelet.shutdownGracePeriod;
   const critical = kubelet.shutdownGracePeriodCriticalPods;
@@ -110,11 +103,6 @@ function shutdownErrors(kubelet: Kubelet): string[] {
   return errors;
 }
 
-/**
- * Errors of the kubelet's eviction, image garbage-collection and graceful-shutdown
- * settings, each naming its field and how to fix it. An overlay that declares none
- * of them reports nothing; an absent setting is judged by the role, not here.
- */
 export function kubeletSettingErrors(environment: Environment): string[] {
   const kubelet = environment.cluster?.kubelet;
   if (kubelet === undefined) {

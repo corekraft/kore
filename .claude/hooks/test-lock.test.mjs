@@ -1,9 +1,3 @@
-// Commit-hook test runs share a host-wide semaphore, so many worktrees
-// committing at once take turns instead of multiplying vitest workers: up to
-// the slot count run together and the rest wait with a message. A dead holder
-// never blocks.
-// Docs: docs/guides/contributor.md (Commit hooks)
-
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import {
@@ -179,9 +173,6 @@ test("a bad KORE_TEST_SLOTS fails the run with the fix instead of running unboun
   );
 });
 
-// Audit first: a hook test run beside a live run is reported, not yet held back.
-// Enforcing it (waiting for the lease) needs the owner's OK. Docs: #340.
-
 function hostWith(t, lease) {
   const host = mkdtempSync(join(tmpdir(), "kore-host-"));
   t.after(() => rmSync(host, { recursive: true, force: true }));
@@ -249,9 +240,6 @@ test("audit can never block: an unwritable audit log does not abort the run", (t
   assert.match(result.stderr, /audit log/);
 });
 
-// A slot is claimed with complete content, and one that cannot be read is
-// someone's claim in progress, never a dead holder's leftover.
-
 test("an unreadable fresh slot is a claim in progress: waited on, never deleted", (t) => {
   const { dir, lock } = setup(t);
   writeFileSync(lock, "");
@@ -299,11 +287,6 @@ test("breaking a dead slot leaves no stray file, and a live slot is never moved"
   assert.equal(readFileSync(lock, "utf8"), live);
 });
 
-// A pass is recorded only by a real green run of the step itself, for the staged
-// tree and the exact command, and only when the working tree has no unstaged
-// change: tests that ran on other content must not vouch for the staged tree.
-
-// Under the commit hook GIT_INDEX_FILE and friends point at the real repository.
 const withoutGit = (env) =>
   Object.fromEntries(
     Object.entries(env).filter(([name]) => !name.startsWith("GIT_")),

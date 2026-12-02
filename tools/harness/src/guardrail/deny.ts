@@ -1,8 +1,3 @@
-// Deny rules in the inventory. Claude Code deny rules cannot warn, so the
-// settings deny list is generated from the enforce rules only, and an audit
-// deny rule becomes a guard warning (ADR 0080). The inventory is the one owner
-// of the list; a hand edit of the generated list is drift.
-// Plan: infra/plans/12-self-improving-loop.md (Step 4).
 import { GuardrailError, type Inventory, type Mode } from "./inventory.js";
 
 export interface DenyRule {
@@ -19,17 +14,14 @@ export function denyRules(inventory: Inventory): DenyRule[] {
   );
 }
 
-/** The settings deny list: every pattern of every enforced deny rule, in inventory order. */
 export function denyList(inventory: Inventory): string[] {
   return denyRules(inventory)
     .filter((r) => r.mode === "enforce")
     .flatMap((r) => [...r.patterns]);
 }
 
-/** A pattern character, or a wildcard that may (or may not) cross a slash. */
 type Item = { literal: string } | { crossesSlash: boolean };
 
-/** Reads a pattern; `**` only has meaning in a path, where `*` stops at a slash. */
 function items(pattern: string, path: boolean): Item[] {
   const found: Item[] = [];
   for (let i = 0; i < pattern.length; i++) {
@@ -46,7 +38,6 @@ function items(pattern: string, path: boolean): Item[] {
   return found;
 }
 
-/** Whether the whole text matches; no regular expression is built from the pattern. */
 function matches(pattern: Item[], text: string): boolean {
   let row = Array.from({ length: text.length + 1 }, (_, j) => j === 0);
   for (const item of pattern) {
@@ -65,7 +56,6 @@ function matches(pattern: Item[], text: string): boolean {
   return row[text.length] === true;
 }
 
-/** A Bash pattern: `cmd:*` is a prefix on word boundaries, `*` matches anything. */
 function bashMatches(body: string, command: string): boolean {
   if (!body.endsWith(":*")) {
     return matches(items(body, false), command);
@@ -77,7 +67,6 @@ function bashMatches(body: string, command: string): boolean {
   );
 }
 
-/** Whether a permission pattern covers a call: a command, or a root-relative path. */
 export function denyMatches(
   pattern: string,
   tool: string,
@@ -103,7 +92,6 @@ function parseSettings(text: string): unknown {
   }
 }
 
-/** The deny patterns the settings hold today. */
 export function settingsDeny(settingsText: string): string[] {
   const permissions = (
     parseSettings(settingsText) as { permissions?: { deny?: unknown } }
@@ -111,7 +99,6 @@ export function settingsDeny(settingsText: string): string[] {
   return Array.isArray(permissions?.deny) ? (permissions.deny as string[]) : [];
 }
 
-/** Problems with the settings deny list against the generated one; none when it is untouched. */
 export function denyDrift(
   inventory: Inventory,
   settingsText: string,
@@ -135,7 +122,6 @@ export function denyDrift(
   return problems;
 }
 
-/** The settings text with its deny list replaced; every other key stays as it was. */
 export function settingsWithDeny(settingsText: string, deny: string[]): string {
   const settings = parseSettings(settingsText) as {
     permissions?: Record<string, unknown>;

@@ -9,14 +9,10 @@ export const REPO = "corekraft/kore";
 export interface Gh {
   issues: unknown[];
   prs: unknown[];
-  /** What `gh api repos/R/issues/events?page=N` prints for page N: one array of events per page, newest first. */
   events: unknown[];
-  /** The exit code and stderr every canned `gh` call returns, except `gh api rate_limit`. */
   code: number;
   stderr: string;
-  /** What `gh api rate_limit` prints. */
   rateLimit: string;
-  /** Runs before each `gh` call answers. */
   onCall: () => void;
 }
 
@@ -26,13 +22,11 @@ export interface Call {
   options: RunOptions | undefined;
 }
 
-/** `count` label events on one day, ids from `first`: a full page as the events API serves it. */
 export const fullPage = (first: number, day: string, count = 100) =>
   Array.from({ length: count }, (_, i) =>
     labelled(first + i, first + i, `${day}T10:00:00Z`, "bug"),
   );
 
-/** The ready-for-agent search when no open issue carries the label. */
 const NO_READY_ISSUES = JSON.stringify({
   data: {
     search: {
@@ -43,7 +37,6 @@ const NO_READY_ISSUES = JSON.stringify({
   },
 });
 
-/** Answers `gh` the way GitHub does: lists, then the events API one page per call. */
 class GhRunner implements Runner {
   readonly calls: Call[] = [];
   constructor(private readonly gh: Gh) {}
@@ -88,7 +81,6 @@ class GhRunner implements Runner {
   }
 }
 
-/** Canned `gh` JSON. Titles and bodies are included on purpose: they must never be stored. */
 export const issue = (
   number: number,
   createdAt: string,
@@ -158,7 +150,6 @@ export function setup(start = "2026-02-01T00:00:00.000Z") {
   const stored = async () => (await ledger.list({})).events;
   const summary = async () =>
     (await stored()).map((e) => `${e.kind}:${e.number}`);
-  /** Moves the clock forward, as a slow `gh` call would. */
   const advance = (ms: number) => {
     skew += ms;
   };

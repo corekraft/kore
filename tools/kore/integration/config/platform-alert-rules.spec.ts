@@ -15,9 +15,6 @@ import {
   ruleTitles,
 } from "./platform-alert-rules-support.js";
 
-// ADR: 0114
-// ADR: 0177
-
 test("with both flags off the chart renders byte-identical to main, which has no platform alert template", async () => {
   const chart = await chartDir();
   const without = await chartWithoutAlerts(chart);

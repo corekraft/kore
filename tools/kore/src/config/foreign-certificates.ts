@@ -1,10 +1,3 @@
-// The foreign names that get a certificate of their own, proven over HTTP-01 (ADR 0157, issue 1678).
-// A name a service claims on the external Gateway under a domain the platform does not own is
-// one name, one Certificate; it never takes a wildcard, and it never takes a credential, since
-// the platform holds none for a zone it does not control.
-// ADR: 0161
-// Only kore reads the spec files here; validation refuses a malformed name before any mutation.
-
 import { createHash } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -17,26 +10,12 @@ import {
 const specSuffix = ".json";
 const releaseSuffix = ".release.json";
 
-/**
- * The name of the Certificate a foreign name gets, derived as the platform certificate
- * chart derives it (infra/charts/platform-certificate/templates/foreign-certificates.yaml):
- * `foreign-`, the name's dots as dashes cut to forty characters with one trailing dash
- * removed, and eight hex digits of its SHA-256. Readiness waits on this name, so the two
- * must agree; the chart's integration spec checks them against each other.
- */
 export function foreignCertificateName(host: string): string {
   const label = host.replaceAll(".", "-").slice(0, 40).replace(/-$/, "");
   const digest = createHash("sha256").update(host).digest("hex").slice(0, 8);
   return `foreign-${label}-${digest}`;
 }
 
-/**
- * The foreign names the services claim on the external Gateway, sorted and unique.
- * A name on the internal Gateway, a name under the platform domain, a bare label and a
- * name the form rules refuse (a wildcard, an uppercase name) are not listed: a foreign
- * name is served only on the external Gateway (ADR 0157), and validation refuses a
- * malformed one before anything renders.
- */
 export function foreignCertificateNames(
   services: readonly ServiceClaim[],
   domain: string,
@@ -62,7 +41,6 @@ export function foreignCertificateNames(
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-/** The claim fields of one spec file's text, or undefined when the text is not JSON. */
 function claimOf(
   name: string,
   file: string,
@@ -72,7 +50,6 @@ function claimOf(
   try {
     manifest = JSON.parse(text);
   } catch {
-    // Validate reports a spec that is not strict JSON, so the foreign names skip it.
     return undefined;
   }
   const spec =
@@ -86,10 +63,6 @@ function claimOf(
   };
 }
 
-/**
- * The foreign names of the spec files in one services directory (relative to the
- * root). Release files are not specs and are skipped; a missing directory has none.
- */
 export async function loadForeignCertificateNames(
   root: string,
   directory: string,

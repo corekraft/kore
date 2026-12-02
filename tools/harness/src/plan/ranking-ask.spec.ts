@@ -1,5 +1,3 @@
-// The ranking ask's item and its post: the item lists each product's value and time-criticality, pre-fills the capabilities and never defaults on silence. The post is the sender domain's signed body, passed through unchanged; a refused signature posts nothing. The sender domain is mocked, so this spec tests only the ask's own steps (ADR 0098).
-
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { carriesApproval, signedBody } from "../sender/index.js";
 import {
@@ -34,7 +32,6 @@ const SIGNED = "sender: writer fix-x (plan ranking-ask)\nthe signed item";
 const POSTED = "https://github.com/corekraft/kore/issues/1923#issuecomment-9";
 const UPDATED = "https://github.com/corekraft/kore/issues/1923#issuecomment-42";
 
-/** Ports whose calls the spec reads back: a typed mock for each, with the given existing items. */
 function portsWith(existing: readonly number[] = []) {
   return {
     env: ENV,

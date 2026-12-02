@@ -1,7 +1,3 @@
-// Docs: infra/plans/14-test-tiers.md#step-2-pilots
-// The cluster domain's flows over real files: a repository's .kore/exports, a real
-// host trust directory, and a real manifest read back from disk. Real units run
-// together with a fake runner, so no cluster or network is touched (ADR 0098).
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
@@ -37,7 +33,6 @@ async function exportedFiles(): Promise<string[]> {
   return (await readdir(exportsDirectory())).sort();
 }
 
-/** A k3d cluster that reports `running` servers and no retained volumes. */
 function clusterRunner(running: number) {
   const { runner: base, calls } = fakeRunner(running);
   const runner: Runner = {

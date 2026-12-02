@@ -1,16 +1,10 @@
-// What a request to change a guardrail's mode presents: four figures read from
-// a retro-scan report. Counts only, never transcript text.
-// Plan: infra/plans/12-self-improving-loop.md (Step 4).
-
 import { GuardrailError, type Mode } from "./inventory.js";
 
-/** Warnings an audit rule needs before its record can show it is safe to enforce. */
 export const MIN_WARNINGS = 5;
 
 export type Classification =
   "insufficient-evidence" | "promotable" | "not-promotable";
 
-/** The retro scan's verdict on an audit rule; the scan and a request share this one rule. */
 export function classifyAudit(
   warnings: number,
   heeded: number,
@@ -21,7 +15,6 @@ export function classifyAudit(
   return heeded === warnings ? "promotable" : "not-promotable";
 }
 
-/** The four summary figures. Null means the scan cannot measure it for that mode. */
 export interface Evidence {
   fired: number;
   heeded: number | null;
@@ -44,11 +37,6 @@ function auditRows(report: unknown): Record<string, unknown>[] | undefined {
   return Array.isArray(rows) ? rows.filter(isRecord) : undefined;
 }
 
-/**
- * Evidence for one rule from a retro-scan report. A rule in audit mode needs its
- * `rules.audit` row; an enforced rule is measured by the blocks in `guards`, and
- * a rule the scan saw no block of fired zero times.
- */
 export function requestEvidence(
   report: unknown,
   rule: string,

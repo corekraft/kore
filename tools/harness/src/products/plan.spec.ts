@@ -23,10 +23,6 @@ const NONE: ProductRow = {
 };
 const ROWS: ProductRow[] = [IMAGES, FACTORY, NONE];
 
-/**
- * A plan input over the fixture table, with no open issues, no repository labels and no overrides
- * unless given. A table item that is not open is reported as skipped, so each test names the rows it covers.
- */
 function input(overrides: Partial<LabelPlanInput> = {}): LabelPlanInput {
   return {
     rows: ROWS,

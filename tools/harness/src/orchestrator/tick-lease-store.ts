@@ -7,7 +7,6 @@ type LeaseFiles = Pick<
   "createFile" | "writeFile" | "readFile" | "exists" | "remove"
 >;
 
-/** The tick lease as one file in the host lock directory, shared by every worktree on the machine. */
 export class FileLeaseStore implements LeaseStore {
   constructor(
     private readonly fs: LeaseFiles,
@@ -31,9 +30,7 @@ export class FileLeaseStore implements LeaseStore {
       ) {
         return record as LeaseRecord;
       }
-    } catch {
-      // Falls through to the actionable error below.
-    }
+    } catch {}
     throw new HarnessCliError(
       `${this.path} is not a tick lease; if no tick is running, remove it, then rerun.`,
     );

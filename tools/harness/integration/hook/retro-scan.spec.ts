@@ -1,7 +1,3 @@
-// Deterministic retrospective scan: counts over session transcripts that the
-// retro skill interprets.
-// Docs: infra/plans/5-self-maintenance.md#step-2-deterministic-retrospective-scan
-
 import { describe, expect, it } from "vitest";
 import {
   lastRetrospective,

@@ -1,4 +1,3 @@
-// ADR: 0043 (one owner per release)
 import { beforeEach, expect, test, vi } from "vitest";
 import { enabledComponents, featureEnabled } from "./features.js";
 import { helmInstalledComponents, releaseOwner } from "./ownership.js";

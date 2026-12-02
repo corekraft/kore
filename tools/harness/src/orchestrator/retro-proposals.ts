@@ -1,16 +1,12 @@
-/** The most ideas one retro files; the rest are dropped and counted. */
 export const RETRO_CAP = 5;
 
-/** The lines that fence the retro pane's JSON, so the filing tool finds it among the pane's other output. */
 export const PROPOSALS_BEGIN = "PROPOSALS-JSON";
 export const PROPOSALS_END = "END-PROPOSALS-JSON";
 
 const MAX_LENGTH = 500;
 const WINDOW = /^[1-9]\d*d$/;
-/** A frontmatter scalar must not start like YAML syntax; the idea domain refuses it too. */
 const YAML_START = /^[[{|>&*!-]/;
 
-/** One idea a retro proposes, with the fields `idea new` takes. */
 export interface Proposal {
   title: string;
   hypothesis: string;
@@ -36,7 +32,6 @@ const FIELDS = [
 const BEGIN_LINE = /^[ \t]*(?:[●⏺][ \t]+)?PROPOSALS-JSON[ \t\r]*$/;
 const END_LINE = /^[ \t]*(?:[●⏺][ \t]+)?END-PROPOSALS-JSON[ \t\r]*$/;
 
-/** The JSON between the last pair of markers in the pane's text, parsed but not yet trusted. */
 export function readProposals(
   pane: string,
 ): { ok: true; batch: unknown } | { ok: false; error: string } {
@@ -109,11 +104,6 @@ function itemError(
   return undefined;
 }
 
-/**
- * Treats the pane's JSON as untrusted: the whole batch is checked, and one bad
- * item refuses it all with what to fix. `metrics` and `patterns` are what the
- * idea domain accepts.
- */
 export function checkBatch(
   batch: unknown,
   metrics: readonly string[],
@@ -138,7 +128,6 @@ export function checkBatch(
   return { ok: true, proposals: batch as Proposal[] };
 }
 
-/** The text an idea is keyed on: every field in a fixed order, so the same proposal is always the same text. */
 export function contentOf(proposal: Proposal): string {
   return JSON.stringify(FIELDS.map((field) => proposal[field]));
 }

@@ -35,7 +35,6 @@ vi.mock("./output.js");
 const repository = fakeRepository({ name: "local" });
 const runner = sharedRunner;
 
-/** Two journal operations, the first interrupted. */
 const operations = [
   {
     op: "a",

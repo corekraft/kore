@@ -4,14 +4,7 @@ import { join } from "node:path";
 import { test } from "vitest";
 import { findRoot } from "../../src/config/index.js";
 
-// Docs: infra/plans/15-next-horizon.md (Step 7, item 3); parent issue #1116.
-// The sign-in flow in the Kotlin BFF template sits behind the golden-path-signin
-// flag. It is on in local, the activation recorded for #1747, and off in every
-// other environment overlay. Its issuer, client id and client secret come from
-// environment variables supplied at run time.
-
 const template = "templates/kotlin-bff";
-/** The value golden-path-signin must hold in each environment overlay. */
 const expectedSigninFlag: Record<string, boolean> = {
   local: true,
   "managed-example": false,
@@ -22,7 +15,6 @@ async function read(path: string): Promise<string> {
   return readFile(join(await findRoot(), path), "utf8");
 }
 
-/** The value a flag holds in an overlay's features map, or undefined when the map omits it. */
 function flagIn(overlay: unknown, flag: string): unknown {
   if (
     typeof overlay !== "object" ||

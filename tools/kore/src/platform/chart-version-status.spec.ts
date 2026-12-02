@@ -1,4 +1,3 @@
-// ADR: 0150
 import { beforeEach, expect, test, vi } from "vitest";
 import {
   enabledComponents,

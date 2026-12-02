@@ -1,5 +1,3 @@
-// The guardrail inventory and settings deny list protect themselves: demotions, weakened deny patterns and rewrites warn. `writtenPath` and `warn` are mocked.
-
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { writtenPath } from "./guard-append-only.js";
 import {

@@ -1,9 +1,3 @@
-/**
- * The graph-check rules index (ADR 0192): runs every rule over the work graph and lists the
- * findings sorted by rule, then issue, then message, so the same graph always reads the same way.
- * Pure: the caller reads GitHub and passes the issues in.
- */
-
 import type { IssueInput, WorkGraph } from "../graph.js";
 import { activationFindings } from "./activation.js";
 import { crossProductFindings } from "./cross-product.js";
@@ -23,11 +17,6 @@ export {
 } from "./finding.js";
 export { criticalPathOf, type CriticalPath } from "./critical-path.js";
 
-/**
- * Every graph-check rule over the graph. The decision rule reads each issue's body through `parse`,
- * which the caller passes as decide's brief parser, so this module does not import the decision
- * domain: that import would close a loop through the hook domain back to plan.
- */
 export function checkGraph(
   graph: WorkGraph,
   issues: readonly IssueInput[],

@@ -1,7 +1,3 @@
-// Docs: infra/plans/14-test-tiers.md (the kore-backup program, spec #1610)
-// The entrypoint the backup image runs. It holds no shell: pg_dump and age are
-// spawned directly, plaintext stays in memory, and the process prints the object
-// and manifest names it wrote, never the dump or the credential.
 import { parseArgs } from "node:util";
 import { ProcessRunner, type Runner } from "../runtime/index.js";
 import { backupConfigFromEnv } from "./backup-config.js";
@@ -23,7 +19,6 @@ function requiredFlag(value: string | undefined, name: string): string {
   return value;
 }
 
-/** Runs one backup as the flags and environment describe it. */
 export async function backupProgram(
   input: BackupProgramInput,
 ): Promise<BackupOutcome> {
@@ -46,7 +41,6 @@ export async function backupProgram(
     cluster: requiredFlag(values.cluster, "cluster"),
     database: requiredFlag(values.database, "database"),
   };
-  // The target is checked before anything is dumped, so a bad one touches nothing.
   const config = backupConfigFromEnv(input.env);
   const { runner } = input;
   return await runBackup(

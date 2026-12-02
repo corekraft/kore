@@ -10,7 +10,6 @@ import {
   toChanges,
 } from "./plan-edit.js";
 
-// The parser and the trim helper are typed automocks; CommandError stays real.
 vi.mock("./parser.js");
 vi.mock("./edits.js");
 

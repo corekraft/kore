@@ -1,45 +1,27 @@
 import { resolve } from "node:path";
 
-/**
- * A free-text option that a command also takes from a file: `--<name> <value>` inline, or
- * `--<name>-file <path>` with the text the agent wrote with the Write tool.
- */
 export interface TextOption {
-  /** The inline flag's name without dashes, such as "reason" for --reason. */
   readonly name: string;
-  /** What the inline flag shows in the refusal, such as "<why>". */
   readonly value: string;
-  /** What the text is, for the messages, such as "reason" or "body". */
   readonly noun: string;
-  /** The command the owner reruns, quoted for the messages, such as "`harness judge send-back 42`". */
   readonly rerun: string;
 }
 
-/** The two forms as the command line gave them: the inline value and the file path. */
 export interface TextOptionValues {
   readonly inline: string | boolean | undefined;
   readonly file: string | boolean | undefined;
 }
 
-/** What the file is read through: the injected file system and the working directory. */
 export interface TextOptionSource {
   readonly fs: { readFile(path: string): Promise<string> };
   readonly cwd: string;
 }
 
-/** The text the command should use, or the one refusal that stops it before anything is posted. */
 export type TextOptionResult =
   { readonly text: string } | { readonly error: string };
 
-/** Error codes that mean the file is there but cannot be read as text. */
 const UNREADABLE_CODES = ["EACCES", "EPERM", "EISDIR"];
 
-/**
- * The text of one option, read from the inline value or from the file. The file text comes back
- * exactly as the file holds it; the caller trims it the way it trims inline text. Refuses, with a
- * message that names the flag and the fix, both forms together, a file flag with no path, and a
- * missing, unreadable or empty file. Reads only; writes nothing.
- */
 export async function readTextOption(
   option: TextOption,
   values: TextOptionValues,

@@ -1,4 +1,3 @@
-// ADR: 0174
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Clock } from "../runtime/index.js";
 import { errno, fakeFileSystem } from "./flag-support.js";
@@ -39,10 +38,6 @@ const INPUT: AppWindowInput = {
 
 const clock: Clock = { now: () => NOW, sleep: () => Promise.resolve() };
 
-/**
- * A file system that keeps every record it is given, and refuses a create over
- * an existing path with EEXIST, as the real one does with its exclusive flag.
- */
 function store(initial: Record<string, string> = {}) {
   const files: Record<string, string> = { ...initial };
   const fs = fakeFileSystem(files, {
@@ -57,7 +52,6 @@ function store(initial: Record<string, string> = {}) {
   return { fs, files };
 }
 
-/** The window the record module is asked to validate and render, as the writer builds it. */
 function asked(): AppWindow {
   return vi.mocked(renderWindow).mock.calls[0]?.[0] as AppWindow;
 }

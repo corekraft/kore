@@ -7,11 +7,6 @@ import {
 } from "./admission-gate.js";
 import type { ComponentStatus } from "./status.js";
 
-/**
- * The readiness manifest (infra/catalog/readiness.yaml, ADR 0067) says what
- * must be ready before the application admission gate opens. This module
- * evaluates it against status rows and records the result as evidence.
- */
 export const readinessEvidenceName = "kore-platform-readiness";
 export const readinessEvidenceNamespace = "kore-system";
 const generationLabel = "platform.kore.dev/generation";
@@ -26,7 +21,6 @@ export interface RequirementResult {
   name: string;
   step: number;
   capability: string;
-  /** `skipped` when every component is gated off by its feature flag. */
   status: "ready" | "failed" | "skipped";
   checks: PrerequisiteResult[];
 }
@@ -40,14 +34,12 @@ export interface ReadinessEvidence {
   environment: string;
   context: string;
   generation: string;
-  /** `open` only when every prerequisite of every requirement was ready. */
   state: "open" | "closed";
   evaluatedAt: string;
   requirements: RequirementResult[];
   failures: ReadinessFailure[];
 }
 
-/** `skipped` only when the requirement names components and every one is gated off. */
 function requirementStatus(
   named: number,
   checks: PrerequisiteResult[],
@@ -58,10 +50,6 @@ function requirementStatus(
   return checks.every(({ status }) => status === "ready") ? "ready" : "failed";
 }
 
-/**
- * Evaluates the manifest against status rows read in this run. A prerequisite
- * with no row is missing, so an incomplete status read can never open the gate.
- */
 export function evaluateReadiness(
   repository: Repository,
   rows: readonly ComponentStatus[],
@@ -74,7 +62,6 @@ export function evaluateReadiness(
   );
   const requirements: RequirementResult[] =
     repository.readiness.requirements.map((requirement) => {
-      // A component its feature flag gates off is not a prerequisite.
       const names = [
         ...(requirement.components ?? []),
         ...(requirement.platformChecks ?? []),
@@ -143,10 +130,6 @@ export function readinessEvidenceObject(evidence: ReadinessEvidence) {
   };
 }
 
-/**
- * Records the evidence under the gate's field manager, the same single writer.
- * The `kore-readiness-evidence` Role lets only bootstrap automation write it.
- */
 export async function recordReadinessEvidence(
   repository: Repository,
   runner: Runner,
@@ -167,7 +150,6 @@ export async function recordReadinessEvidence(
   );
 }
 
-/** Like {@link recordReadinessEvidence}, but a failure is reported, never thrown. */
 export async function tryRecordReadinessEvidence(
   repository: Repository,
   runner: Runner,

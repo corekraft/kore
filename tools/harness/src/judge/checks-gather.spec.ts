@@ -91,7 +91,6 @@ describe("gatherChecks reads CI, scan and the review", () => {
   });
 });
 
-/** The URL of one run of a workflow, by its run id. */
 const runUrl = (id: number) =>
   `https://github.com/corekraft/kore/actions/runs/${id}/job/1`;
 

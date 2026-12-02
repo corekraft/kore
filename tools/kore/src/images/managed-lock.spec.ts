@@ -12,7 +12,6 @@ const SIGNER =
   "https://github.com/corekraft/kore/.github/workflows/release.yaml@refs/tags/v0.3.1";
 const approved = [{ name: "grafana" }, { name: "loki" }];
 
-/** A managed environment whose overlay admits the given signers. */
 function managed(subjects: string[] = [SIGNER]): Repository {
   return {
     ...fakeRepository({ name: "managed-example", platformMirror: MIRROR }),
@@ -20,7 +19,6 @@ function managed(subjects: string[] = [SIGNER]): Repository {
   } as unknown as Repository;
 }
 
-/** A lock as the release emits it: both approved images mirrored and signed. */
 function lock(overrides: Record<string, unknown> = {}) {
   const entries = Object.fromEntries(
     approved.map(({ name }) => [

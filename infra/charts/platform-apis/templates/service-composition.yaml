@@ -7,16 +7,6 @@ spec:
   compositeTypeRef: { apiVersion: platform.kore.dev/v1alpha1, kind: Service }
   mode: Pipeline
   pipeline:
-    # One Namespace per service environment (ADR 0037), labelled with only the
-    # tenant and organization (ADR 0038). The platform organization is the
-    # tenant root, so its name is also the tenant. The namespace is
-    # <service>--<environment>; the XRD forbids a double hyphen in either part, so
-    # the join is unambiguous and cannot equal a platform namespace. The go template is wrapped in
-    # a Helm raw string so Helm leaves it for Crossplane to evaluate; the platform
-    # domain alone is spliced in by Helm from chart values.
-    # The default host is <service>.<organization>.<platform domain> (ADR 0042):
-    # the Service's status.defaultHost, and an annotation on each namespace. The
-    # XRD proves the service name is one DNS label; the chart schema bounds the domain.
     - step: compose-namespaces
       functionRef: { name: function-go-templating }
       input:
@@ -50,15 +40,6 @@ spec:
                 policy.sigstore.dev/include: "true"{{ end }}{{`
             {{- end }}`}}{{- end }}
 {{- if and .Values.features (index .Values.features "suborg-tenancy") (index .Values.features "suborg-network-policy") }}
-    # With suborg-tenancy on (ADR 0165, issue 1552) a grant in allowFrom
-    # (<suborg>/<service>) to a service in another suborg opens that service to the
-    # grantee, and this step is the one owner of those rules. An AuthorizationPolicy in
-    # the owner's suborg allows the grantees' identities (the ServiceAccount named after
-    # the grantee service in its suborg, ADR 0007) and, beside them, the owner's own
-    # suborg, platform telemetry and the shared gateway, so that a grant cuts none of
-    # them off. A NetworkPolicy per grant opens the owner's pods to the grantee's
-    # namespace only. A grant to the same suborg adds nothing, since the suborg is
-    # open inside. Removing a grant removes its rules at the next sync.
     - step: compose-grant-policies
       functionRef: { name: function-go-templating }
       input:

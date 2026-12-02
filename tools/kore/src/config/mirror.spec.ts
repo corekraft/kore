@@ -1,4 +1,3 @@
-// ADR: 0044
 import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -12,7 +11,6 @@ vi.mock("node:fs/promises");
 vi.mock("node:path");
 vi.mock("./manifest-images.js");
 
-// readdir is overloaded; the typed view is the one the manifest reader calls.
 const listDir =
   vi.mocked<
     (path: string, options?: { recursive?: boolean }) => Promise<string[]>
@@ -144,8 +142,6 @@ test("a plain manifest whose references are all matched by an approved digest pa
     }),
   ).toEqual([]);
 });
-
-// managedMirrorErrors reads the environment's overlays and manifest sources.
 
 const files: Record<string, string> = {};
 

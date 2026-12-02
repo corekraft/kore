@@ -33,7 +33,6 @@ const WRITER = {
 let deps: FakeDeps;
 let random: Mock<() => number>;
 
-/** A complete spawn request over the shared deps; a test overrides what it covers. */
 function request(
   options: Record<string, string | boolean> = {},
 ): CommandContext {

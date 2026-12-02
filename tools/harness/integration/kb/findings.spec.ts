@@ -1,7 +1,3 @@
-// Knowledge health check: links, the index, frontmatter, upward `Docs:`
-// markers, and README coverage of CLI commands.
-// Docs: infra/plans/4-knowledge.md#step-3-knowledge-health-check
-
 import assert from "node:assert/strict";
 import { it } from "vitest";
 import { format, slug } from "../../src/kb/index.js";

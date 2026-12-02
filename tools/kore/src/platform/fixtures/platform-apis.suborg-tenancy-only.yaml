@@ -1,6 +1,5 @@
 ---
 # Source: platform-apis/templates/namespace-rbac.yaml
-# Cluster-wide: the Service composition creates cluster-scoped Namespaces (ADR 0115).
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
@@ -29,7 +28,6 @@ subjects:
 
 ---
 # Source: platform-apis/templates/organization-xrd.yaml
-# Cluster scope: ADR 0115 (the namespace composition creates cluster-scoped Namespaces).
 apiVersion: apiextensions.crossplane.io/v2
 kind: CompositeResourceDefinition
 metadata:
@@ -50,11 +48,6 @@ spec:
         openAPIV3Schema:
           type: object
           required: [spec]
-          # A suborg is an Organization one level below the tenant root `platform` (ADR 0165).
-          # Its name is its namespace, so it is a DNS label of at most 54 characters
-          # (<suborg>--preview fits 63), with no double hyphen; its quota has no default,
-          # so an unbounded suborg cannot be written. Reserved names are refused by
-          # kore validate, which holds the platform namespaces (ADR 0165).
           x-kubernetes-validations:
             - rule: "self.metadata.name.matches('^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$')"
               message: "metadata.name must be a single DNS label (lowercase letters, digits and hyphens, at most 63 characters, no dots)"
@@ -70,10 +63,6 @@ spec:
               message: 'spec.parent must be "platform", the tenant root: v1 places a suborg one level below it; set it to "platform"'
             - rule: "self.metadata.name == 'platform' || has(self.spec.quota)"
               message: "spec.quota is required for a suborg, and has no default: set requests.cpu, requests.memory, pods and storage"
-          # No object here sets additionalProperties beside properties: Crossplane cannot
-          # render that into a CRD ("additionalProperties and properties are mutual
-          # exclusive"), and the XRD still reads Established (#2047). kore validate closes
-          # every object that has properties, so an unknown field is refused there.
           properties:
             spec:
               type: object
@@ -85,9 +74,6 @@ spec:
                 parent:
                   type: string
                   pattern: "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$"
-                # The quota of a suborg: requests for cpu and memory, a pod count and the
-                # storage it may request. Required for a suborg by the rules above, with no
-                # default; the platform organization carries none.
                 quota:
                   type: object
                   required: [requests, pods, storage]
@@ -109,18 +95,6 @@ spec:
 
 ---
 # Source: platform-apis/templates/service-xrd.yaml
-# Cluster scope: ADR 0115 (the namespace composition creates cluster-scoped Namespaces).
-# metadata.name is the base of every name derived from a Service. The longest
-# derived label is the Argo Application golden-path-<service>, 12 characters
-# longer: Argo CD's default label tracking copies the Application's name into
-# the app.kubernetes.io/instance label, and a label value is at most 63
-# characters. So the name is at most 51 characters (63 - 12) and starts with a
-# letter (a Kubernetes Service name is a DNS-1035 label). The other derived
-# names are the workload <service>-frontend (9 characters longer, 60 at the
-# cap), the workload <service>-bff, the certificate secret <service>-tls, the
-# Gateway routes named <service>, the namespace <service>--<environment> (at
-# most 63, checked per environment below), and the host label <service> in
-# <service>.<organization>.<platform domain>.
 apiVersion: apiextensions.crossplane.io/v2
 kind: CompositeResourceDefinition
 metadata:
@@ -156,20 +130,11 @@ spec:
               message: "the namespace name <service>--<environment> must be at most 63 characters; shorten metadata.name or spec.environments"
             - rule: "!self.metadata.name.startsWith('kube-') && !self.metadata.name.startsWith('kore-')"
               message: "metadata.name must not use a reserved prefix (kube-, kore-): it would collide with a namespace owned elsewhere"
-          # No object here sets additionalProperties beside properties: Crossplane cannot
-          # render that into a CRD ("additionalProperties and properties are mutual
-          # exclusive"), and the XRD still reads Established (#2047). kore validate closes
-          # every object that has properties, so an unknown field is refused there.
           properties:
             spec:
               type: object
               required: [organization, environments]
               properties:
-                # The tenant name (ADR 0165): platform, or a suborg. It takes the
-                # Organization name rules in organization-xrd.yaml: a DNS label of
-                # at most 54 characters with no double hyphen, so <suborg>--preview
-                # fits 63. The pattern has no lookahead, so the double hyphen is
-                # ruled out by its shape. Whether a suborg exists is kore validate's to say.
                 organization:
                   {
                     type: string,
@@ -186,10 +151,6 @@ spec:
                     type: string
                     maxLength: 61
                     pattern: "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$"
-                # The app record fields (ADR 0166). Every one is optional, so a
-                # Service without them, and the legacy infra/services directory,
-                # still validate. Image digests, the source commit and flag state
-                # are not here: only the ServiceRelease file carries them.
                 repository:
                   {
                     type: string,
@@ -205,11 +166,6 @@ spec:
                   description: "frontend, bff or both: a service with neither is refused"
                   minProperties: 1
                   properties:
-                    # The sizing fields (#1525, ADR 0152): optional and additive, judged at
-                    # kore validate only while app-sizing is on. A memory limit must equal the
-                    # memory request, and there is no CPU limit. The autoscaler's minimum is
-                    # at least two; its defaults are two and five. Nothing is defaulted in a
-                    # record that does not write them.
                     frontend:
                       type: object
                       properties:
@@ -256,9 +212,6 @@ spec:
                               { type: integer, minimum: 2, default: 2 }
                             maxReplicas:
                               { type: integer, minimum: 1, default: 5 }
-                # The per-rollout soak (#1535, ADR 0171): optional, and nothing is
-                # defaulted here, so a record that writes none is unchanged. The
-                # verdict in app-soak.ts gives it 24h and no request count.
                 soak:
                   type: object
                   description: "the time a contract step waits after this app's release is activated: duration defaults to 24h; minRequests is off unless written"
@@ -276,12 +229,6 @@ spec:
                   enum: [internal, external]
                   default: internal
                   description: "internal by default; external is accepted here, and the ingress work enforces it"
-                # The databases the service claims (ADR 0155, ADR 0166). An entry is one
-                # PostgreSQL claim: its name, PostgreSQL major, storage size and
-                # retentionPolicy. backup is the opt-in: off unless written, and silence is
-                # never an error. kore validate refuses backup on a Delete claim and with no
-                # backup.target in the overlay (database-backup.ts). A platform database is
-                # always backed up.
                 databases:
                   type: array
                   description: "the databases the service claims; each entry is one PostgreSQL claim"
@@ -315,9 +262,6 @@ spec:
                           default: false,
                           description: "opt in to the scheduled backup; a Retain database with it off is allowed and reported unprotected"
                         }
-                # Reserved for their own decisions: the ingress decision owns the
-                # hostnames shape, the backup decision owns backup, and the access
-                # decision owns allowFrom. Loose placeholders until then.
                 hostnames:
                   {
                     type: array,
@@ -362,16 +306,6 @@ spec:
     { apiVersion: platform.kore.dev/v1alpha1, kind: Organization }
   mode: Pipeline
   pipeline:
-    # With suborg-tenancy on (ADR 0165, issue 1550), a suborg is the namespace,
-    # quota and trust boundary of its services. This step is the one owner of the
-    # suborg's Namespace, every label on it, and its ResourceQuota and LimitRange;
-    # nothing else creates them. Only an Organization with a parent is a suborg, so
-    # the platform tenant root composes no namespace. The quota has no default (the
-    # XRD requires it), so the LimitRange is derived from it: a container may ask no
-    # more than the suborg's whole requests, and a claim no more than its storage.
-    # The shared-gateway label follows platform-shared-gateway (ADR 0134). The Go
-    # template is wrapped in a Helm raw string so Helm leaves it for Crossplane to
-    # evaluate; the feature flags alone are spliced in by Helm.
     - step: compose-suborg-namespace
       functionRef: { name: function-go-templating }
       input:
@@ -442,16 +376,6 @@ spec:
   compositeTypeRef: { apiVersion: platform.kore.dev/v1alpha1, kind: Service }
   mode: Pipeline
   pipeline:
-    # One Namespace per service environment (ADR 0037), labelled with only the
-    # tenant and organization (ADR 0038). The platform organization is the
-    # tenant root, so its name is also the tenant. The namespace is
-    # <service>--<environment>; the XRD forbids a double hyphen in either part, so
-    # the join is unambiguous and cannot equal a platform namespace. The go template is wrapped in
-    # a Helm raw string so Helm leaves it for Crossplane to evaluate; the platform
-    # domain alone is spliced in by Helm from chart values.
-    # The default host is <service>.<organization>.<platform domain> (ADR 0042):
-    # the Service's status.defaultHost, and an annotation on each namespace. The
-    # XRD proves the service name is one DNS label; the chart schema bounds the domain.
     - step: compose-namespaces
       functionRef: { name: function-go-templating }
       input:

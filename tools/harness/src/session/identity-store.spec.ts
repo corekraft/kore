@@ -10,7 +10,6 @@ const ITEM = "kore.reviewer.app-id";
 
 let deps: FakeDeps;
 
-/** The error for an item sops could not hand back. */
 const unreadable = (identity: string, item: string): string =>
   `The ${identity} identity is missing: item ${item} could not be read from ${STORE} (it is absent, or sops could not decrypt it with the age key ${AGE_KEY}). ${TRANSFER}`;
 

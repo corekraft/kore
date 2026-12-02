@@ -1,4 +1,3 @@
-// ADR: 0149
 import { describe, expect, it } from "vitest";
 import { run } from "../src/cli/index.js";
 import { Ledger } from "../src/ledger/index.js";
@@ -17,7 +16,6 @@ const IDEA = "docs/ideas/0001-proof.md";
 const ACTIVATED = "2026-02-01T00:00:00.000Z";
 const SOAKED = "2026-03-04T05:06:07.000Z";
 
-/** The flag manifest with two feature flags that apply to local. */
 const MANIFEST_TEXT = `${JSON.stringify(
   {
     flags: [
@@ -29,18 +27,15 @@ const MANIFEST_TEXT = `${JSON.stringify(
   2,
 )}\n`;
 
-/** The harness config, which sets the soak retirement waits for (ADR 0149). */
 const HARNESS_CONFIG_TEXT = `${JSON.stringify({ retireSoakDays: 14 }, null, 2)}\n`;
 
 type Harness = ReturnType<typeof harness>;
 
-/** A command's deps with its clock at the given time; everything else is the fixture's. */
 const at = (h: Harness, when: string) => ({
   ...h.deps,
   clock: { now: () => new Date(when), sleep: () => Promise.resolve() },
 });
 
-/** The ledger's events, read back as the ledger holds them; the fixture's get takes a path under its root. */
 function eventsOf(h: Harness): Record<string, unknown>[] {
   return (h.get(".kore/state/ledger.jsonl") ?? "")
     .split("\n")
@@ -48,7 +43,6 @@ function eventsOf(h: Harness): Record<string, unknown>[] {
     .map((line) => JSON.parse(line) as Record<string, unknown>);
 }
 
-/** A repository in which the flag was turned on at ACTIVATED, with its live-run proof recorded. */
 async function activatedRepository(): Promise<Harness> {
   const h = repository({
     [IDEA]: provenIdea(),
@@ -59,7 +53,6 @@ async function activatedRepository(): Promise<Harness> {
   return h;
 }
 
-/** The retire command for a flag, reading the shared ledger the fixture holds at LEDGER. */
 const retireArgs = (flag: string) => [
   "flag",
   "retire",
@@ -117,7 +110,6 @@ describe("harness flag retire on a flag that has soaked", () => {
 
   it("prints the same retirement as one JSON object with --json", async () => {
     const h = await activatedRepository();
-    // The fixture's output holds the activation's text too, so only what the retirement printed is read.
     const printedBefore = h.out().length;
     expect(await run([...RETIRE, "--json"], at(h, SOAKED))).toBe(0);
     expect(JSON.parse(h.out().slice(printedBefore).trim())).toEqual({

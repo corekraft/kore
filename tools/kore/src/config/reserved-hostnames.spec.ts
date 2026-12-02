@@ -1,4 +1,3 @@
-// ADR: 0159
 import { expect, test } from "vitest";
 import {
   reservedCoverageErrors,
@@ -8,7 +7,6 @@ import {
 
 const file = "infra/catalog/reserved-hostnames.json";
 
-/** The list's shape, as the catalog schema states it: an object of names, nothing else. */
 const schema: SchemaNode = {
   type: "object",
   required: ["names"],

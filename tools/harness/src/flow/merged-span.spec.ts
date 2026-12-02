@@ -7,7 +7,6 @@ import {
   trailingBefore,
 } from "./merged-span.js";
 
-/** An event whose occurredAt is `ms` after the epoch. */
 const ev = (ms: number, kind: Kind): LedgerEvent => ({
   schema: 1,
   id: String(ms),

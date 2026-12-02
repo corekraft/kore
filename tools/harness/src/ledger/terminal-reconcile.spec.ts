@@ -10,7 +10,6 @@ import { reconcileTerminals } from "./terminal-reconcile.js";
 import { lastReadings, planTerminals } from "./terminal-watch.js";
 import type { EventInput } from "./schema.js";
 
-// The planner is a double here: its own spec reads what it plans (ADR 0098).
 vi.mock("./terminal-watch.js", () => ({
   lastReadings: vi.fn(),
   planTerminals: vi.fn(),

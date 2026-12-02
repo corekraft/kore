@@ -4,14 +4,10 @@ import { loadRecovery } from "../ops/index.js";
 import type { Runner } from "../runtime/index.js";
 import { errorMessage } from "./probe.js";
 
-// Docs: docs/operations/backups.md
-// ADR: 0074
-
 export const backupStatusName = "backups";
 
 export interface BackupFindings {
   rpoMinutes: number;
-  /** Whole minutes since the newest verified export; null when there is none. */
   ageMinutes: number | null;
 }
 
@@ -23,12 +19,6 @@ export interface BackupStatus {
   backup?: BackupFindings;
 }
 
-/**
- * Compares the newest verified export with the retained-data RPO declared in
- * infra/catalog/recovery.yaml. Read-only and audit-only: it reads manifest
- * metadata and `kubectl get`, never decrypts, and never fails `platform up`.
- * Environments with no data-export objective (managed, until Step 7) get no row.
- */
 export async function backupStatus(
   repository: Repository,
   runner: Runner,

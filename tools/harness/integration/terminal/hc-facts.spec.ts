@@ -1,7 +1,3 @@
-// The facts plan 16 relies on, settled against a real hc core (plan 16, Step 2).
-// Each is an assertion. Where hc behaves other than the plan assumed, the assertion
-// says what hc does, and the plan records it. A release gate, never a commit gate:
-// it starts its own scratch core under a scratch HC_SESSION and XDG dirs.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { RunResult } from "../../src/runtime/index.js";
 import {
@@ -12,12 +8,10 @@ import {
 
 const missing = await hcMissingReason();
 
-/** The JSON hc printed, as a record. */
 function json(result: RunResult): Record<string, unknown> {
   return JSON.parse(result.stdout) as Record<string, unknown>;
 }
 
-/** The terminal hc lists under this address, from its full listing. */
 async function listed(core: ScratchCore, address: string) {
   const all = json(await core.hc(["ls", "--json", "--all"]));
   const rows = all.terminals as {
@@ -28,7 +22,6 @@ async function listed(core: ScratchCore, address: string) {
   return rows.find((row) => row.address === address);
 }
 
-/** Waits until a predicate holds on hc's own record of the terminal, polling its get. */
 async function until(
   core: ScratchCore,
   address: string,
@@ -116,7 +109,6 @@ if (missing !== undefined) {
     });
 
     it("a plain shell parent receives no exit note from its child", async () => {
-      // No positive control here: a note needs an agent parent, which only a live claude run gives (see the todos).
       const parent = json(
         await core.hc(["run", "--json", "--bg", "--cwd", core.dir, "--", "sh"]),
       ).address as string;

@@ -18,7 +18,6 @@ function fakeHeld() {
   return { release: vi.fn(async () => undefined), releaseSync: vi.fn() };
 }
 
-/** Process hooks that record each listener, so a test can fire one. */
 function fakeProcess() {
   const listeners = new Map<string, () => void>();
   return {

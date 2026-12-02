@@ -1,6 +1,3 @@
-// The domain-checks entry point: every check reads the same documents, glossaries and sorted tracked paths, its findings, warnings and details come back apart, and the ownership check and the capability and glossary check are the ones registered (ADR 0098).
-// ADR: 0193
-
 import { beforeEach, expect, test, vi } from "vitest";
 import { capabilityGlossaryCheck } from "./capability-glossary-check.js";
 import {

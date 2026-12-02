@@ -1,11 +1,6 @@
 import type { BackupManifest } from "./backup-manifest.js";
 import { sha256 } from "./export-manifest.js";
 
-/**
- * Decrypts a stored backup only after its bytes match the manifest and the
- * server has the PostgreSQL major the dump came from. `decrypt` is the one
- * place age runs; the checks above it never let a bad object reach it.
- */
 export async function decryptBackup(
   manifest: BackupManifest,
   serverMajor: number,

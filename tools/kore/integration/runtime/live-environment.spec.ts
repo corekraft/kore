@@ -5,16 +5,12 @@ import { fileURLToPath } from "node:url";
 import { afterEach, expect, test } from "vitest";
 import { liveEnvironment } from "../../src/runtime/index.js";
 
-// Docs: AGENTS.md "Mutations are serialized per environment."
-// Real temporary repositories and the real source tree, so this is an integration spec.
-
 afterEach(() => {
   delete process.env.KORE_LIVE_ENVIRONMENT;
   delete process.env.KORE_INTEGRATION_ENVIRONMENT;
   delete process.env.KORE_ROOT;
 });
 
-/** A repository root defining the named environments (plus a shared `common`). */
 async function repositoryWith(...names: string[]): Promise<string> {
   const root = await mkdtemp(join(tmpdir(), "kore-live-env-"));
   await mkdir(join(root, "infra/catalog"), { recursive: true });
@@ -65,7 +61,6 @@ test("an unknown environment is refused naming the variable and the valid enviro
   expect(() => liveEnvironment()).not.toThrow(/common/);
 });
 
-/** A `loadRepository("local"`, an `--environment`, "local"` pair or an `environment: "local"` field. */
 function hardcodesLocal(text: string): boolean {
   return [
     /loadRepository\(\s*"local"/,
@@ -82,7 +77,6 @@ test("hardcodesLocal sees each way code can pin the environment", () => {
   expect(hardcodesLocal('environment: "local" | "managed";')).toBe(false);
 });
 
-/** Unit specs and fixtures build their own repositories; everything else may run live. */
 function isGuarded(file: string): boolean {
   const unitSpec = file.endsWith(".spec.ts") && !file.endsWith(".live.spec.ts");
   const fixture = /[.-]fixtures\.ts$/.test(file);

@@ -65,7 +65,6 @@ export const clusterModule = () => ({
   }),
 });
 
-/** The base ref each app record check was given: undefined when --record-base was not passed. */
 export const recordBases: (string | undefined)[] = [];
 
 export const configModule = () => ({
@@ -134,7 +133,6 @@ export const runtimeModule = () => ({
 
 export const platformModule = () => ({
   chartVersionRowPrefix: "chart:",
-  // The testing barrel's app fixtures read this at import time; the dispatch specs never use its value.
   platformGeneration: () => "dispatch-generation",
   readinessFailureSummary: (evidence: {
     failures: { requirement: string; name: string; detail: string }[];
@@ -162,7 +160,6 @@ export const platformModule = () => ({
   platformStop: vi.fn(async () => void dispatch.push("platformStop")),
   platformUp: vi.fn(async () => void dispatch.push("platformUp")),
   composeChartDelivery: vi.fn(async (given: unknown) => given),
-  // The preflight passes through any environment but vps, which these dispatches never name.
   platformPreflight: vi.fn(async () => undefined),
   upChartLockDrift: vi.fn(async (): Promise<unknown[]> => []),
   chartLockDriftMessage: vi.fn(() => ""),
@@ -181,14 +178,12 @@ export const platformModule = () => ({
   ),
   composeGoldenPathDelivery: vi.fn(async (given: unknown) => given),
   composeSuborgDelivery: vi.fn(async (given: unknown) => given),
-  // platform up and platform render compose through this; it passes the repository through, as the three above do.
   composePlatformDelivery: vi.fn(async (given: unknown) => given),
 });
 
 export const securityModule = () => ({
   syncLocalSecrets: vi.fn(async () => (dispatch.push("syncLocalSecrets"), 2)),
   installLocalTrust: vi.fn(async () => void dispatch.push("installLocalTrust")),
-  // The local internal Gateway's name; the trust install reads it as the issuer.
   trustIssuer: vi.fn(() => "kore-gateway"),
 });
 
@@ -198,7 +193,6 @@ export const localModule = () => ({
       void dispatch.push(`localDown:${options.prune}:${options.purgeData}`),
   ),
   localUp: vi.fn(async () => void dispatch.push("localUp")),
-  // The platform-dns flag is off in the fixture, so the wrapper only runs the work.
   withHostResolver: vi.fn(async (_repo, _runner, work) => await work()),
 });
 

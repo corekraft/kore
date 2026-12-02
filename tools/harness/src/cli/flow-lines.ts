@@ -14,10 +14,6 @@ export {
 } from "./flow-lines-writer-cost.js";
 import type { CostMetric, FlowReport } from "../flow/index.js";
 
-/**
- * The main session's handovers in the range, by reason (#1036): the count with every
- * reason, or insufficient with why it is not read. Never a zero for a window not read.
- */
 export function handoverLine(handovers: FlowReport["handovers"]): string {
   if (handovers.status === "insufficient") {
     return `Handovers from the main session: insufficient, ${handovers.reason}`;
@@ -28,10 +24,6 @@ export function handoverLine(handovers: FlowReport["handovers"]): string {
   return `Handovers from the main session: ${handovers.handovers} (${byReason})`;
 }
 
-/**
- * The compactions in the range (#1037): the total over the sessions seen and each session's
- * count, or insufficient with why it is not read. Never a zero for a window with no session.
- */
 export function compactionLine(compactions: FlowReport["compactions"]): string {
   if (compactions.status === "insufficient") {
     return `Compactions: insufficient, ${compactions.reason}`;
@@ -42,7 +34,6 @@ export function compactionLine(compactions: FlowReport["compactions"]): string {
   return `Compactions: ${compactions.compactions} over ${compactions.sessions} session(s) (${perSession})`;
 }
 
-/** One human line for a per-idea metric: its latest value against the trailing average, or why it has none. */
 export function metricLine(
   label: string,
   metric: CostMetric,
@@ -61,7 +52,6 @@ const REWORK_LABELS = {
   frictionPerIdea: "Friction events per idea",
 } as const;
 
-/** One line per rework metric, in the order the report lists them. */
 export const reworkLines = (rework: FlowReport["rework"]) =>
   Object.entries(REWORK_LABELS).map(([key, label]) =>
     metricLine(
@@ -78,10 +68,6 @@ export { reviewHandoffLines } from "./flow-lines-review-handoff.js";
 export { reReviewLines } from "./flow-lines-re-review.js";
 export { leadLines, seconds } from "./flow-lines-lead.js";
 
-/**
- * The owner questions per merged change, with the trailing average (#859). With
- * no merged change the line says how many questions there were, never a zero rate.
- */
 export function questionLines(q: FlowReport["ownerQuestions"]): string[] {
   if (q.perMerged === null) {
     return [
@@ -97,7 +83,6 @@ export function questionLines(q: FlowReport["ownerQuestions"]): string[] {
   ];
 }
 
-/** The advisor's overturn figure against the refuting share, or that none was made (ADR 0120, #862). */
 export function advisorLines(a: FlowReport["advisorQuality"]): string[] {
   if (a.perMade === null) {
     return [
@@ -109,7 +94,6 @@ export function advisorLines(a: FlowReport["advisorQuality"]): string[] {
   ];
 }
 
-/** Owner-routed questions in total, the advisor's own count, and each owner signal's count (ADR 0120, #862). */
 export function routeLines(r: FlowReport["ownerRoutes"]): string[] {
   const signals = Object.entries(r.bySignal)
     .map(([signal, count]) => `${signal} ${count}`)
@@ -119,7 +103,6 @@ export function routeLines(r: FlowReport["ownerRoutes"]): string[] {
   ];
 }
 
-/** The advisor, route and waiting lines of the report, in that order (ADR 0120, #862). */
 export function advisorFigureLines(report: FlowReport): string[] {
   return [
     ...advisorLines(report.advisorQuality),
@@ -132,7 +115,6 @@ export function advisorFigureLines(report: FlowReport): string[] {
   ];
 }
 
-/** The seconds questions waited on a person, apart from any stage's waiting, or that none was asked (ADR 0120, #862). */
 export function waitLines(w: FlowReport["waitingOnPerson"]): string[] {
   if (w.questions === 0) {
     return ["Waiting on a person: no question asked in this range"];
@@ -145,15 +127,10 @@ export function waitLines(w: FlowReport["waitingOnPerson"]): string[] {
 const ratePercent = (rate: number | null) =>
   rate === null ? "n/a" : `${Math.round(rate * 100)}%`;
 
-/**
- * The passed-then-rule-break ratio and the found-violation share, each against its
- * trailing average (#851). The re-review figure is in the JSON report only (#852).
- */
 export function reviewMissLines(m: FlowReport["reviewMisses"]): string[] {
   return ratioLines(m);
 }
 
-/** The ratio and share lines (#851). With no review in the range the line says so, never a rate. */
 function ratioLines(m: FlowReport["reviewMisses"]): string[] {
   const left =
     m.unrecorded === 0
@@ -177,7 +154,6 @@ function ratioLines(m: FlowReport["reviewMisses"]): string[] {
   ];
 }
 
-/** The friction total with its sources, and how many unknown record kinds were ignored. */
 export function frictionLine({
   total,
   sources,
@@ -190,10 +166,6 @@ export function frictionLine({
     : `Friction: ${total} (${sources.map((s) => `${s.source} ${s.events}`).join(", ")})${ignored}`;
 }
 
-/**
- * Send-backs per merged change over the range, with the trailing average (#830). A
- * figure below the minimum merged changes says it is not read, never a zero.
- */
 export function sendBacksPerMergedChangeLine(
   s: FlowReport["sendBacksPerMergedChange"],
 ): string {
@@ -209,10 +181,6 @@ export function sendBacksPerMergedChangeLine(
   return `Send-backs per merged change: ${now}; ${before}`;
 }
 
-/**
- * The median lead time per merged change over the range, with the trailing average
- * (#830), and how many merged changes had a measured opening. Never a zero when unread.
- */
 export function leadTimePerMergedChangeLine(
   l: FlowReport["leadTimePerMergedChange"],
 ): string {
@@ -230,10 +198,6 @@ export function leadTimePerMergedChangeLine(
   return `Lead time per merged change: ${now}; ${before}`;
 }
 
-/**
- * The tokens, send-backs and lead time per merged change, then the writer dollars per merged change
- * by tier (#1008), in the order the report names them.
- */
 export const perMergedChangeLines = (
   report: Pick<
     FlowReport,
@@ -252,10 +216,6 @@ export const perMergedChangeLines = (
   ...writerArmLines(report.writerArms),
 ];
 
-/**
- * Tokens per merged change over the range, with the trailing average (#829). A
- * figure below the minimum merged changes says it is not read, never a zero.
- */
 export function tokensPerMergedChangeLine(
   t: FlowReport["tokensPerMergedChange"],
 ): string {

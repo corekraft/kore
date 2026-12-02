@@ -3,15 +3,11 @@ import { uncovered, type Span } from "./intervals.js";
 
 export type ToilKind = "starting" | "stopping" | "waiting" | "retrying";
 
-/** What one spawn-to-close life of an actor has done so far. */
 export interface Life {
-  /** The life began at a spawn or session start, so its first tool ends a startup. */
   began: boolean;
   lastToolAt: number | undefined;
   failed: { tool: string | undefined; at: number } | undefined;
-  /** Spans the pane waited on a person; toil gaps leave them out, so kinds never overlap. */
   waits: Span[];
-  /** Toil gaps are clipped to this range. */
   window: Span;
 }
 
@@ -23,7 +19,6 @@ export const newLife = (first: LedgerEvent, window: Span): Life => ({
   window,
 });
 
-/** Charges the toil one event closes: starting, stopping, or a retry gap. */
 export function chargeToil(
   add: (kind: ToilKind, ms: number) => void,
   event: LedgerEvent,
@@ -53,7 +48,6 @@ export function chargeToil(
   } else if (
     (event.kind === "pane.closed" ||
       event.kind === "session.stop" ||
-      // A terminal's pane.finished closes the life too (#2785); a herdr one is no close.
       (event.kind === "pane.finished" && event.source === "terminal")) &&
     life.lastToolAt !== undefined
   ) {

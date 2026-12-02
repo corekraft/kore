@@ -14,9 +14,6 @@ async function readJson(path: string): Promise<Json> {
 const gateway = "infra/observability/collector/values.yaml";
 
 test("Grafana queries Tempo on the HTTP API port the pinned chart serves", async () => {
-  // `helm template tempo grafana/tempo --version 1.24.4` serves the query API on
-  // `server.http_listen_port: 3200` (4317/4318 are OTLP, never the query API).
-  // Re-check this when the pinned version changes.
   const chartVersion = "1.24.4";
   const tempoHttpPort = 3200;
   const repository = await loadRepository("local");
@@ -49,8 +46,6 @@ test("delta request counters are made cumulative before the Prometheus exporter"
 });
 
 test("the reference dashboard queries the metric name Prometheus actually stores", async () => {
-  // OTLP `http.server.request.count` (monotonic sum, unit `{request}`) becomes
-  // `http_server_request_count_total` in the Collector's Prometheus exporter.
   const dashboard = await readJson(
     "infra/observability/config/files/dashboards/reference.json",
   );
@@ -65,8 +60,6 @@ test("the reference dashboard queries the metric name Prometheus actually stores
 });
 
 test("every reference dashboard panel names the provisioned datasource for its signal", async () => {
-  // A panel without a datasource falls back to Grafana's default (Prometheus),
-  // which cannot run LogQL or TraceQL, so the logs and traces panels stay empty.
   const repository = await loadRepository("local");
   const grafana = await readFile(
     join(repository.root, "infra/environments/local/values/grafana.yaml"),
@@ -103,9 +96,6 @@ test("every reference dashboard panel names the provisioned datasource for its s
 });
 
 test("the single-node local Loki gateway drops the chart's hard anti-affinity and replaces its pod without a surge", async () => {
-  // The chart requires one gateway pod per node. On one node the surge pod of
-  // any gateway rollout can never schedule, and the upgrade times out. Helm
-  // merges maps, so only null (not {}) removes the default.
   const repository = await loadRepository("local");
   const values = await readFile(
     join(repository.root, "infra/environments/local/values/loki.yaml"),
@@ -113,8 +103,6 @@ test("the single-node local Loki gateway drops the chart's hard anti-affinity an
   );
   assert.match(values, /^gateway:/m);
   assert.match(values, /^\s+affinity: null$/m);
-  // Anti-affinity is symmetric: the old pod still carries the chart's rule and
-  // rejects a surge pod, so the single replica must be replaced, never surged.
   assert.match(values, /maxSurge: 0/);
   assert.match(values, /maxUnavailable: 1/);
 });

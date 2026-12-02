@@ -10,8 +10,6 @@ import {
   validateRepository,
 } from "../../src/config/index.js";
 
-// ADR: 0008
-
 const component = "kore-platform-apis";
 
 function withFlag<T extends Awaited<ReturnType<typeof loadRepository>>>(
@@ -137,7 +135,6 @@ test("the Organization composition is a skeleton that composes no resource until
   );
   assert.match(source, /^  name: organization-local$/m);
   assert.match(source, /function-auto-ready/);
-  // The suborg namespace is composed only behind suborg-tenancy (ADR 0165), after the skeleton.
   const [beforeSuborg = "", suborg = ""] = source.split(
     /^\{\{- if index \$features "suborg-tenancy" \}\}$/m,
   );
@@ -175,28 +172,21 @@ test("the Service XRD rejects an ambiguous, overlong or reserved namespace name 
   const xrd = await read(
     "infra/charts/platform-apis/templates/service-xrd.yaml",
   );
-  // Ambiguous join: the namespace is <service>--<environment>, so neither
-  // part may contain a double hyphen (a-b + c must differ from a + b-c).
   assert.match(xrd, /rule: "!self\.metadata\.name\.contains\('--'\)"/);
   assert.match(
     xrd,
     /rule: "self\.spec\.environments\.all\(e, !e\.contains\('--'\)\)"/,
   );
-  // Overlong: service + "--" + environment must fit the 63-character limit.
   assert.match(
     xrd,
     /rule: "self\.spec\.environments\.all\(e, self\.metadata\.name\.size\(\) \+ 2 \+ e\.size\(\) <= 63\)"/,
   );
   assert.match(xrd, /namespace name .*at most 63 characters/);
-  // Reserved: Kubernetes' kube- and Kore's kore- prefixes. Every composed name
-  // contains "--", which no platform namespace (kore-system, crossplane-system,
-  // default) does, so these two prefixes are the only remaining collisions.
   assert.match(
     xrd,
     /rule: "!self\.metadata\.name\.startsWith\('kube-'\) && !self\.metadata\.name\.startsWith\('kore-'\)"/,
   );
   assert.match(xrd, /reserved prefix/);
-  // Environments are unique and bounded so the rules stay within CEL cost.
   assert.match(xrd, /x-kubernetes-list-type: set/);
   assert.match(xrd, /maxItems: 16/);
 });

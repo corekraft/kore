@@ -13,11 +13,6 @@ vi.mock("./markers.js", () => ({ parseWriterMarker: vi.fn() }));
 vi.mock("./verdict-ports.js", () => ({ resumeCommand: vi.fn() }));
 vi.mock("./verdict-route.js", () => ({ checkVerdictRoute: vi.fn() }));
 
-// recordVerdictRoute runs after a verdict is posted (#2254): it reads the brief and the comments on the
-// brief issue from GitHub, checks the brief against its writer, and records decision.route-checked beside
-// the challenger's door, once per verdict. The writer marker, the verdict's route check and the resume
-// command are mocked, and the ports are fakes (ADR 0098).
-
 const ISSUE = 2241;
 const URL = "https://github.com/corekraft/kore/issues/2241#issuecomment-3";
 const BRIEF = "the brief issue body as GitHub holds it";

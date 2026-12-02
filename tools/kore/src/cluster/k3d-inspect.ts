@@ -1,16 +1,10 @@
 import { CommandError, type Runner } from "../runtime/index.js";
 import type { PortMappings } from "./k3d-drift.js";
 
-/** The name k3d gives a cluster's load balancer container. */
 export function loadBalancerContainer(clusterName: string): string {
   return `k3d-${clusterName}-serverlb`;
 }
 
-/**
- * The load balancer's port bindings as docker inspect reports them: the second
- * source for host addresses when `k3d cluster list` omits them. Read-only.
- * Undefined when the container cannot be inspected, so the caller names the gap.
- */
 export async function inspectPortMappings(
   runner: Runner,
   clusterName: string,

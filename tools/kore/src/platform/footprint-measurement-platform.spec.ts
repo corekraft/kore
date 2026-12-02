@@ -17,9 +17,6 @@ import {
 import { judgeFootprint } from "./footprint-verdict.js";
 import { summarizeFootprint } from "./footprint-summary.js";
 
-// The platform's swap read is what these tests cover. The parsers, the
-// arithmetic and the verdict are same-domain units, so they are stubs here; their
-// own specs prove what they read, compute and judge.
 vi.mock("./footprint-parse.js", () => ({
   parseContainerStats: vi.fn(),
   parseLinuxSwapMiB: vi.fn(),

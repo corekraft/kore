@@ -1,9 +1,3 @@
-// Integration: the real shell parser, the real write detection and a real filesystem in a
-// temporary worktree. It lives outside src/ and tests/ so neither the unit run nor the commit
-// hook's related tests include it; run it with `npm --prefix tools/harness run test:integration`
-// (see vitest.integration.config.ts). It proves a writer may remove or move a plain hook test
-// file, which the unit spec can only prove against a mock. The writer's refusals on the guard
-// files were retired with the read-only guard (#2676 G8b, #2770 option e), so none are asserted.
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

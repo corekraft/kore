@@ -48,10 +48,8 @@ import { retroProposalsDropped } from "./retro-dropped.js";
 import { inWindow, type Span } from "./scope.js";
 import { median } from "./wip.js";
 
-/** Seconds from each completed idea's first event to its outcome event. */
 export interface LeadTime {
   ideas: { idea: string; seconds: number }[];
-  /** Null when no idea has an outcome. */
   medianSeconds: number | null;
   maxSeconds: number | null;
 }
@@ -59,7 +57,6 @@ export interface LeadTime {
 export const firstClosed = (own: LedgerEvent[]) =>
   firstTime(own, (e) => e.kind === "issue.closed");
 
-/** Each idea completed in the range, from its first event to its first issue.closed, with median and maximum. */
 export function leadTime(
   byIdea: Map<string, LedgerEvent[]>,
   window: Span,
@@ -83,7 +80,6 @@ export function leadTime(
   };
 }
 
-/** Lead time and the cost metrics of the covered ideas, as the report names them. */
 export function ideaMetrics(
   byIdea: Map<string, LedgerEvent[]>,
   window: Span,
@@ -95,17 +91,11 @@ export function ideaMetrics(
   };
 }
 
-/** Rework per closed idea, and friction by source, as the report names them. */
 export interface FrictionMetrics {
-  /** Escalations, send-backs and friction per closed idea. */
   rework: ReworkMetrics;
-  /** Friction events in range by source. */
   friction: Friction;
-  /** Retro proposals the per-retro cap dropped in range. */
   retroProposalsDropped: number;
-  /** Qualifier warnings over ideas filed in range, so a check that only warns still has a figure (#866). */
   qualifierWarnings: QualifierWarnings;
-  /** Judge send-backs by category, per PR head and per merged change. */
   sendBackCategories: SendBackCategoryReport;
 }
 

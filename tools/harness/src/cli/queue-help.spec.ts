@@ -8,8 +8,6 @@ import {
 } from "./queue-help.js";
 import { queueMergeHelp } from "./queue-merge-help.js";
 
-// The queue commands are collaborators: the records are checked against the flags each
-// command declares, and the composition keeps each command's own run.
 vi.mock("./queue-commands.js", () => ({
   nextCommand: {
     summary: "next",
@@ -45,7 +43,6 @@ const records: [string, CommandHelp, string[]][] = [
   ["merge", queueMergeHelp, ["dry-run"]],
 ];
 
-/** The flags an example names, without the -- prefix. */
 const flagsNamed = (command: string): string[] =>
   command
     .split(/\s+/)

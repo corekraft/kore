@@ -5,7 +5,6 @@ import { describe, expect, it } from "vitest";
 const ROOT = join(import.meta.dirname, "../../../..");
 const writer = readFileSync(join(ROOT, ".claude/agents/writer.md"), "utf8");
 
-/** Step 3 of the writer prompt, the one line that describes the evidence profiles. */
 const step = writer.split("\n").find((line) => line.startsWith("3. ")) ?? "";
 
 describe("the evidence profiles in the writer prompt", () => {

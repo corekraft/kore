@@ -1,20 +1,9 @@
-// ADR: 0193 (the classification list)
-
-/** The classification list's path from the repository root (ADR 0193). */
 export const CLASSIFICATION = "docs/decisions/classification.yaml";
 
-/** The home of an ADR that stays at the root, in docs/decisions. */
 export const PLATFORM = "platform";
 
-/** A string literal, kept whole, or a comma that sits directly before a closing brace or bracket. */
 const TOKEN = /("(?:\\.|[^"\\])*")|,(\s*[}\]])/g;
 
-/**
- * Each ADR number's home in the classification list, in list order. The list
- * is one flow map that Prettier may end with trailing commas, so the commas
- * before a closing brace or bracket are dropped, outside string literals, and
- * the rest parses as JSON. Pure: the caller reads the file.
- */
 export function adrHomes(text: string): Map<string, string> {
   let value: unknown;
   try {

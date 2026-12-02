@@ -1,10 +1,8 @@
 import { registryRouteHelmArgs } from "./registry-name.js";
 import type { Environment, Repository } from "./types.js";
 
-/** Port the in-cluster registry listens on when the address names none. */
 export const defaultRegistryPort = "5000";
 
-/** Components that receive the registry address as a platform value. */
 export const registryConsumers = ["oci-registry", "kore-image-policy"];
 
 const cidrPattern = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})\/(\d{1,2})$/;
@@ -39,14 +37,9 @@ function inRange(ip: string, cidr: { base: number; size: number }): boolean {
 }
 
 export interface RegistryPlan {
-  /** The environment's registry.address, verbatim: the single source of truth. */
   address: string;
   host: string;
   port?: string;
-  /**
-   * Set when the address is an IPv4 literal: the environment provides the
-   * in-cluster registry and its Service is pinned to this ClusterIP.
-   */
   clusterIP?: string;
 }
 
@@ -71,7 +64,6 @@ function parseAddress(address: unknown): RegistryPlan | undefined {
   };
 }
 
-/** Derives everything registry-shaped from the environment's one address. */
 export function registryPlan(environment: Environment): RegistryPlan {
   const plan = parseAddress(
     (environment as { registry?: { address?: unknown } }).registry?.address,
@@ -84,11 +76,6 @@ export function registryPlan(environment: Environment): RegistryPlan {
   return plan;
 }
 
-/**
- * Helm arguments that hand the registry address to a consuming component: the
- * platform value every chart reads, plus the Service pin and port the local
- * registry chart derives from an in-cluster address.
- */
 export function registryHelmArgs(
   environment: Environment,
   component?: string,
@@ -160,11 +147,6 @@ function hardcodedErrors(repository: Repository, host: string): string[] {
   );
 }
 
-/**
- * registry.address is the one place the registry location is chosen. An IPv4
- * address means the environment provides the in-cluster registry, so it must
- * lie inside the cluster service range; a hostname pins nothing.
- */
 export function registryAddressErrors(repository: Repository): string[] {
   const { environment } = repository;
   const k3d = environment.provider === "k3d";

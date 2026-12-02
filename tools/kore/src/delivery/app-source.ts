@@ -1,28 +1,18 @@
 import { join } from "node:path";
 import { CommandError, type Runner } from "../runtime/index.js";
 
-/** One path changed between the base and HEAD, with git's status letter for it. */
 export interface AppChange {
-  /** A added, M modified, D deleted, T type changed. Renames are shown as a delete and an add. */
   status: string;
   path: string;
 }
 
-/** What the eval reads from an application repository. */
 export interface AppSource {
-  /** The working tree's flags.yaml, or undefined when the file is missing. */
   flagsText(): Promise<string | undefined>;
-  /** The base commit's flags.yaml, or undefined when the base has none. */
   baseFlagsText(): Promise<string | undefined>;
-  /** The paths git tracks in the repository. */
   trackedPaths(): Promise<string[]>;
-  /** The paths changed between the base and HEAD. */
   changedPaths(): Promise<string[]>;
-  /** The paths changed between the base and HEAD, each with its git status. */
   changes(): Promise<AppChange[]>;
-  /** A file's text at HEAD. */
   headText(path: string): Promise<string>;
-  /** The full message of the head commit. */
   headMessage(): Promise<string>;
 }
 
@@ -30,11 +20,9 @@ export interface GitAppSourceOptions {
   runner: Runner;
   dir: string;
   base: string;
-  /** Reads a file, or resolves undefined when it does not exist. */
   readText: (path: string) => Promise<string | undefined>;
 }
 
-/** Reads an application repository with git, through the injected runner only. */
 export function gitAppSource(options: GitAppSourceOptions): AppSource {
   const { runner, dir, base } = options;
   return {
@@ -88,7 +76,6 @@ async function git(
   }
 }
 
-/** A file's text at HEAD. Git cannot read a path that is not in HEAD, which is named in the error. */
 async function headText(
   runner: Runner,
   dir: string,
@@ -107,7 +94,6 @@ async function headText(
   }
 }
 
-/** A file at a git revision, or undefined when git reports that it is not there. */
 async function showOrUndefined(
   runner: Runner,
   dir: string,
@@ -124,12 +110,10 @@ async function showOrUndefined(
   }
 }
 
-/** The NUL-terminated names git prints with -z; a name is never quoted, so it is read as is. */
 function nulFields(text: string): string[] {
   return text.split("\0").filter((field) => field !== "");
 }
 
-/** The status and path pairs of `git diff --name-status -z`, each status followed by its path. */
 function statusPairs(text: string): AppChange[] {
   const fields = nulFields(text);
   const changes: AppChange[] = [];

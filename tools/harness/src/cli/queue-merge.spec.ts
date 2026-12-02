@@ -15,22 +15,16 @@ import { repoName } from "./queue-gh.js";
 import { dispatchFull, runFullSuites } from "./queue-merge-full.js";
 import { readMergeQueue } from "./queue-merge-read.js";
 
-// The reads, the planner, the run and judge merge are each another unit's (ADR 0098): this spec
-// fixes what each returns and checks what the command asks of each, and that every write goes
-// through the run's two actions. Nothing here touches GitHub or merges anything.
-vi.mock("../queue/index.js", async (importOriginal) => ({
-  ...(await importOriginal<Record<string, unknown>>()),
+vi.mock("../queue/index.js", () => ({
   planMergeQueue: vi.fn(),
   runMergeQueue: vi.fn(),
 }));
 vi.mock("./queue-merge-read.js", () => ({ readMergeQueue: vi.fn() }));
-// The full suites are another unit's (#2238): this spec fixes what the step returns and what the land waits for.
 vi.mock("./queue-merge-full.js", () => ({
   runFullSuites: vi.fn(),
   dispatchFull: vi.fn(),
 }));
 vi.mock("./queue-gh.js", () => ({ repoName: vi.fn() }));
-// judge merge's run is the land: a hoisted fake, so the spec can read it without naming a method.
 const judgeRun = vi.hoisted(() =>
   vi.fn((_context: CommandContext) => Promise.resolve(0)),
 );
@@ -58,7 +52,6 @@ const RUN: MergeQueueRun = {
   landed: 7,
 };
 
-/** The command's context, with its output captured and its gh runner a fake. */
 function setup(options: Record<string, string | boolean> = {}, json = false) {
   const base = fakeContext({ json, options });
   const run = vi.fn<Runner["run"]>(() =>
@@ -71,7 +64,6 @@ function setup(options: Record<string, string | boolean> = {}, json = false) {
   return { context, run, out: base.out, err: base.err };
 }
 
-/** The actions the command handed the run, which the spec then drives as the run would. */
 function actionsOf(): MergeQueueActions {
   const call = vi.mocked(runMergeQueue).mock.calls[0];
   if (call === undefined) {
@@ -106,7 +98,6 @@ beforeEach(() => {
   vi.mocked(judgeRun).mockResolvedValue(0);
 });
 
-/** The planned step that dispatches the full job for PR #3, which is ready except coverage. */
 const DISPATCH: QueueStep = {
   pr: 3,
   action: "dispatch-full",
@@ -282,7 +273,6 @@ describe("queue merge, a failed land", () => {
 });
 
 describe("queue merge, a failed branch update names its next step", () => {
-  /** Runs the command, then has gh fail the next update-branch with this stderr; returns the error. */
   async function updateError(stderr: string): Promise<string> {
     const { context, run } = setup();
     await queueMerge.run(context);

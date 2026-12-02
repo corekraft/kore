@@ -15,7 +15,6 @@ vi.mock("./main-session.js");
 
 const WINDOW: [number, number] = [0, 1000];
 const ASOF = 500;
-/** A pane event with the id given; the mocks tell event lists apart by identity, not content. */
 function ev(id: string): LedgerEvent {
   return {
     schema: 1,
@@ -41,7 +40,6 @@ const LEAD_HERDR = { medianSeconds: 1 };
 const LEAD_TERMINAL = { medianSeconds: 2 };
 const MAIN_TERMINAL = { mainSession: "terminal" };
 
-/** A split with the given terminal flag; its view returns the herdr or the terminal events, and is returned beside it. */
 function splitOf(terminal: boolean) {
   const view = vi.fn((_events: LedgerEvent[], source: string) =>
     source === "herdr" ? HERDR_VIEW : TERMINAL_VIEW,

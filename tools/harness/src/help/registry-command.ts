@@ -5,7 +5,6 @@ import type {
   CommandHelp,
 } from "../runtime/index.js";
 
-/** Finds a command by its path (`plan tick`, or a domain alone for its only command); undefined when there is none. */
 export type Lookup = (path: string) => Command | undefined;
 
 const isBlank = (text: string | undefined): boolean =>
@@ -13,14 +12,12 @@ const isBlank = (text: string | undefined): boolean =>
 
 const isSingleLine = (text: string): boolean => !/[\r\n]/.test(text);
 
-/** Fields a writer must fill in, each a sentence or two. */
 function fieldProblems(path: string, help: CommandHelp): string[] {
   return (["purpose", "when", "whenNot"] as const)
     .filter((field) => isBlank(help[field]))
     .map((field) => `${path}: help has an empty ${field}`);
 }
 
-/** Every declared flag has one description, no other flag has one, and each is one line. */
 function flagProblems(
   path: string,
   command: Command,
@@ -45,7 +42,6 @@ function flagProblems(
   return [...missing, ...undeclared, ...multiLine];
 }
 
-/** A declared operand has a description, and an operand description needs a declared operand. */
 function operandProblems(
   path: string,
   command: Command,
@@ -64,7 +60,6 @@ function operandProblems(
   return [];
 }
 
-/** The path a command line names: `harness <domain> <command>`, or the domain alone when no command word follows. */
 function targetPath(words: readonly string[]): string {
   const domain = words[1] ?? "";
   const word = words[2];
@@ -73,7 +68,6 @@ function targetPath(words: readonly string[]): string {
     : `${domain} ${word}`;
 }
 
-/** One example: it starts `harness`, names a command the table has, uses only that command's flags, and says what it shows. */
 function oneExampleProblems(
   path: string,
   example: CommandExample,
@@ -157,7 +151,6 @@ function effectProblems(path: string, help: CommandHelp): string[] {
   return problems;
 }
 
-/** Every check on one command's help record, in the order a writer meets them. */
 export function commandProblems(
   path: string,
   command: Command,

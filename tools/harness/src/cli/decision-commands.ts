@@ -1,5 +1,3 @@
-// `decision make`: the advisor's tool. It posts one decision on the idea's issue under the
-// sender line and records decision.made, behind the decision-advisor flag (ADR 0120).
 import {
   DecisionError,
   decisionFlagOn,
@@ -22,7 +20,6 @@ import { openLedger } from "./ledger-commands.js";
 const FAILED = 1;
 const USAGE = 2;
 
-/** The `harness decision make` form, quoted in the usage error. */
 const FORM =
   "harness decision make (--idea <number or slug> | --issue <number>) --category <name> --question <text> --decision <text>";
 
@@ -31,7 +28,6 @@ function text(options: CommandContext["options"], key: string): string {
   return typeof value === "string" ? value.trim() : "";
 }
 
-/** Prints an expected failure as the command's message, plus a JSON object first under --json. */
 function fail({ json, deps }: CommandContext, message: string, code: number) {
   deps.stderr(
     `${json ? `${JSON.stringify({ error: message })}\n` : ""}${message}\n`,
@@ -154,7 +150,6 @@ const make: Command = {
       );
     }
     try {
-      // The ledger opens first, so a missing ledger fails before anything is posted.
       const opened = await openLedger(context);
       if ("error" in opened) {
         return fail(context, opened.error, FAILED);
@@ -188,7 +183,6 @@ const make: Command = {
   },
 };
 
-/** The decision tool: the advisor's way to record a decision on an idea's issue. */
 export const decisionCommands: Record<string, Command> = {
   make,
   ...ownerCommands,

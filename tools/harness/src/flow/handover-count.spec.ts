@@ -1,6 +1,3 @@
-// The handover count in the flow report: the main session's sends that name a handover
-// reason, read over the window. Real modules; the events are fixtures.
-
 import { describe, expect, it } from "vitest";
 import type { HandoverReason, Kind, LedgerEvent } from "../ledger/index.js";
 
@@ -8,10 +5,8 @@ import { handoverCount } from "./handover-count.js";
 import type { Span } from "./scope.js";
 
 const DAY = 86_400_000;
-/** The report window is the eleventh day, open at the start and closed at the end. */
 const WINDOW: Span = [10 * DAY, 11 * DAY];
 
-/** An event at `ms`; its id and times read back as `ms`. */
 function event(
   ms: number,
   kind: Kind,
@@ -28,7 +23,6 @@ function event(
   } satisfies LedgerEvent;
 }
 
-/** A send from the main session (no sender role) that names a handover reason. */
 const handover = (ms: number, reason: HandoverReason) =>
   event(ms, "session.send", {
     pane: "w3:p9",
@@ -41,7 +35,6 @@ const merged = (ms: number) => event(ms, "pr.merged", { number: 1 });
 const MIN_MERGED = 2;
 const COST = { minMergedChanges: MIN_MERGED };
 
-/** Two merged changes inside the window, enough to read the count. */
 const mergedInWindow = () => [merged(10 * DAY + 1), merged(10 * DAY + 2)];
 
 describe("handoverCount counts the main session's handovers", () => {

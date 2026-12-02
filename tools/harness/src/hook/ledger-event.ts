@@ -9,7 +9,6 @@ import {
 import { mainRoot, type CliDeps } from "../runtime/index.js";
 import { hcTerminalId, sessionIdentity } from "./guard-identity.js";
 
-/** What a ledger event takes from the host's payload. */
 export interface EventCall {
   tool_name?: unknown;
   session_id?: unknown;
@@ -17,7 +16,6 @@ export interface EventCall {
 
 const ledgerRoots = new WeakMap<CliDeps, Promise<string | undefined>>();
 
-/** The ledger root, asked once per run: a block records twice and git is the slow part. */
 function ledgerRoot(deps: CliDeps): Promise<string | undefined> {
   let root = ledgerRoots.get(deps);
   if (root === undefined) {
@@ -32,7 +30,6 @@ async function holds(ledger: Ledger, kind: Kind, id: string): Promise<boolean> {
   return events.some((e) => e.id === id);
 }
 
-/** The session and idea an event names: only the record hc confirmed, never the environment. Outside an hc terminal, none. */
 async function identityOf(deps: CliDeps): Promise<Partial<LedgerEvent>> {
   if (hcTerminalId(deps) === undefined) {
     return {};
@@ -48,12 +45,6 @@ async function identityOf(deps: CliDeps): Promise<Partial<LedgerEvent>> {
   };
 }
 
-/**
- * Appends one Claude event to the ledger. Best effort by contract: a missing
- * ledger root or a rejected event never changes a hook's verdict or output.
- * An `extra.id` makes the event unique: the ledger already holding that id
- * of this kind records nothing.
- */
 export async function recordEvent(
   deps: CliDeps,
   kind: Kind,
@@ -92,7 +83,5 @@ export async function recordEvent(
       return;
     }
     await ledger.record(event);
-  } catch {
-    // Recording is best effort by contract.
-  }
+  } catch {}
 }

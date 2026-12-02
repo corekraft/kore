@@ -8,8 +8,6 @@ import {
   validateRepository,
 } from "../../src/config/index.js";
 
-// ADR: 0152
-
 const overlays = ["local", "managed-example", "vps"] as const;
 
 for (const overlay of overlays) {

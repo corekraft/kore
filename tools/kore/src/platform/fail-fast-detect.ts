@@ -10,9 +10,7 @@ const PERSISTING = new Set([
   "CreateContainerError",
   "RunContainerError",
 ]);
-/** Waiting reasons of a pod whose containers have not started yet. */
 const CREATING = new Set(["ContainerCreating", "PodInitializing"]);
-/** Events that say the kubelet cannot create the pod's sandbox or containers. */
 const CREATE_FAILURES = new Set([
   "FailedCreatePodSandBox",
   "FailedCreatePodContainer",
@@ -58,21 +56,16 @@ interface EventItem {
   involvedObject?: { kind?: string; name?: string };
 }
 
-/** A fatal state found in one pod; `key` identifies it across looks. */
 export interface Finding {
   key: string;
   pod: string;
   subject: string;
   state: string;
   detail: string;
-  /** Container whose previous logs explain the state, if any. */
   logs?: { container: string };
   hint: string;
-  /** Needs to persist past the grace period before it is fatal. */
   persists: boolean;
-  /** Full description of where the pod is stuck, replacing `pod <p> <subject>`. */
   where?: string;
-  /** Needs 1.5x the grace period: the evidence is thinner (a lone event). */
   slow?: boolean;
 }
 
@@ -137,7 +130,6 @@ function podFindings(pod: PodItem): Finding[] {
   return found.flatMap((finding) => (finding ? [finding] : []));
 }
 
-/** The state a scheduled pod is stuck in before its containers run, if any. */
 function creatingState(pod: PodItem): string | undefined {
   const statuses = [
     ...(pod.status?.initContainerStatuses ?? []),
@@ -155,7 +147,6 @@ function creatingState(pod: PodItem): string | undefined {
 const MESSAGE_HEAD = 200;
 const MESSAGE_TAIL = 240;
 
-/** Drops per-attempt IDs and whitespace noise; keeps head and tail of a long message. */
 function tidyMessage(message: string): string {
   const text = message
     .replace(/\\?"?[0-9a-f]{64}\\?"?/g, "<id>")
@@ -170,11 +161,6 @@ function recency(event: EventItem): string {
   return event.lastTimestamp ?? event.eventTime ?? "";
 }
 
-/**
- * The pod's latest create-failure event, with the occurrences of its reason
- * summed. Kubelet puts a unique sandbox ID in each message, so attempts are
- * separate events of count 1 rather than one event with a rising count.
- */
 function createFailure(
   pod: PodItem,
   events: EventItem[],
@@ -219,7 +205,6 @@ function createFinding(
   };
 }
 
-/** The release's pods; unlabelled pods count because not every chart sets the label. */
 function belongsToRelease(pod: PodItem, release: string): boolean {
   const instance = pod.metadata.labels?.[INSTANCE_LABEL];
   return instance === undefined || instance === release;
@@ -236,7 +221,6 @@ async function kubectlJson<T>(
     });
     return (JSON.parse(stdout) as { items: T[] }).items;
   } catch (error) {
-    // Namespace not created yet, or a passing API error: look again next time.
     if (error instanceof CommandError || NOT_YET_THERE.test(String(error))) {
       return undefined;
     }

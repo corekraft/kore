@@ -10,15 +10,11 @@ import {
 } from "../../src/config/index.js";
 import type { Repository } from "../../src/config/index.js";
 
-// ADR: 0028 (exit criterion: unsigned
-// and unauthorized-identity images are rejected)
-
 const run = promisify(execFile);
 const issuer = "https://token.actions.githubusercontent.com";
 const workflow =
   "https://github.com/corekraft/kore/.github/workflows/release.yaml";
 
-/** Identity forms that must never be admitted. Tests only; never an overlay. */
 const unauthorizedSubjects = {
   "a developer's workflow on a branch": `${workflow}@refs/heads/main`,
   "a feature branch build": `${workflow}@refs/heads/feat/anything`,
@@ -58,12 +54,9 @@ async function renderPlatformImages(
     .split(/^---$/m)
     .find((d) => d.includes("name: kore-platform-images"));
   assert.ok(document, "the chart renders kore-platform-images");
-  // helm renders flow-free JSON-compatible YAML only for the keys below, so
-  // the authority list is read from the rendered text without a YAML parser.
   return parseAuthorities(document);
 }
 
-/** Minimal reader for the authorities block this chart renders. */
 function parseAuthorities(document: string): Authority[] {
   const block = document.split(/^ {2}authorities:\n/m)[1] ?? "";
   const authorities: Authority[] = [];
@@ -103,7 +96,6 @@ function parseAuthorities(document: string): Authority[] {
   return authorities;
 }
 
-/** What the verifier does with an identity: exact issuer and subject match only. */
 function admits(identities: Identity[], candidate: Identity): boolean {
   return identities.some(
     (allowed) =>

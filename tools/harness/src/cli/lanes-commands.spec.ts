@@ -14,8 +14,6 @@ const lead = vi.hoisted(() => ({
   renderLead: vi.fn(),
 }));
 
-// The next-lead proposal reads hc, GitHub and the ranking; lanes-next-lead.spec.ts and lanes-next-lead-ready.spec.ts
-// cover that (#2234). Here it is mocked, so this spec checks only where the command puts the proposal.
 vi.mock("./lanes-next-lead.js", () => ({
   leadReportOf: lead.leadReportOf,
   renderLead: lead.renderLead,
@@ -35,16 +33,11 @@ const graph = vi.hoisted(() => ({
   renderGraph: vi.fn(),
 }));
 
-// The reader, planner and applier are mocked (ADR 0098); the error class stays real so `instanceof` holds.
 vi.mock("../lanes/index.js", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   ...lanes,
 }));
 
-// The graph report reads GitHub, checks the graph and prints it as text; lanes-graph.spec.ts covers all three (#2202).
-// Here all three are mocked, so this spec checks only where the command puts the report, not what the text says.
-// The real module is not imported at all: it pulls in the whole plan-graph check, which alone took over 2 s
-// to load and broke the 1 s file budget (#2524).
 vi.mock("./lanes-graph.js", () => ({
   openGraphOf: graph.openGraphOf,
   graphReportOf: graph.graphReportOf,
@@ -64,24 +57,18 @@ const CREATE: BdWrite = {
 const CLOSE: BdWrite = { op: "close", id: "kore-2", reason: "closed" };
 const DB = "/repo/.beads/embeddeddolt";
 const NAMED = `bd database: ${DB}\n`;
-/** The database line under --json: one JSON object on stderr, like the error object. */
 const NAMED_JSON = `${JSON.stringify({ database: DB })}\n`;
 const CLEAN: GraphReport = { findings: 0, legacy: 0, top: [] };
-/** The open graph a pass reads once, which the next-lead line and the graph report then share. */
 const OPEN = { issues: [] };
-/** What the stubbed renderGraph returns: the text every pass ends with. */
 const GRAPH_TEXT = "graph text\n";
-/** The graph report under --json: one JSON object on stderr, after the database line. */
 const graphJson = (report: GraphReport) =>
   `${JSON.stringify({ graph: report })}\n`;
-/** What the stubbed renderLead returns: the next-lead line that sits between the writes and the graph report. */
 const LEAD_TEXT = "lead text\n";
 const LEAD: LeadReport = {
   start: { next: "none", reason: "x" },
   stop: [],
   stopLeads: [],
 };
-/** The next-lead proposal under --json: one JSON object on stderr, after the database line and before the graph. */
 const leadJson = (report: LeadReport) =>
   `${JSON.stringify({ lead: report })}\n`;
 

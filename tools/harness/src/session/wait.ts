@@ -9,7 +9,6 @@ import { formatReportWait, waitForReport } from "./wait-hc.js";
 
 export const DEFAULT_TIMEOUT_MS = 60 * 60 * 1000;
 
-/** A timeout in milliseconds from the flag, or an error message. */
 export function parseTimeout(
   value: string | boolean | undefined,
 ): number | { error: string } {
@@ -22,7 +21,6 @@ export function parseTimeout(
     : { error: "--timeout must be a positive whole number of milliseconds." };
 }
 
-/** `session wait <name>`: waits for a spawned session to settle on its report, then prints its outcome. */
 export async function wait(context: CommandContext): Promise<number> {
   const { json, deps, options } = context;
   const name = context.operand;
@@ -69,7 +67,6 @@ export async function wait(context: CommandContext): Promise<number> {
   );
 }
 
-/** Settles an hc session by its report, and prints the outcome it settles on. */
 async function settleOnReport(
   context: CommandContext,
   terminals: Terminals,

@@ -1,17 +1,8 @@
 import type { Repository } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 
-// ADR: 0007
-// A throwaway in-mesh client for the opt-in live reference spec. It runs the
-// application's own signed image (a catalog-approved, digest-qualified image
-// that admission already accepts) under a chosen ServiceAccount and reports
-// one HTTP status, so the mesh's answer to an identity the application never
-// declared can be observed. It reads no Secret and leaves no pod behind.
-
 export interface MeshProbe {
-  /** The digest-qualified, signed image the workload already runs. */
   image: string;
-  /** The identity the probe presents to the mesh. */
   serviceAccount: string;
   url: string;
 }
@@ -73,7 +64,6 @@ export function parseProbeOutcome(logs: string): ProbeOutcome {
   );
 }
 
-/** Runs the probe to completion and deletes its pod whatever happens. */
 export async function runMeshProbe(
   repository: Repository,
   runner: Runner,

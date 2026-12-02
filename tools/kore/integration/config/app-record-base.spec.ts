@@ -1,7 +1,3 @@
-// The app record check's base ref and yq: an existing service's organization is
-// compared with origin/main (or --record-base), a check that cannot run is a warning
-// or a named failure, and a missing yq names the pinned version to install. Real git
-// and yq; the record rules are in app-records.spec.ts.
 import { afterEach, expect, test } from "vitest";
 import {
   dir,

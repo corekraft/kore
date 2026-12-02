@@ -1,23 +1,4 @@
 {{- if index .Values.features "acme-dns01" }}
-{{- /*
-Let's Encrypt staging and production ClusterIssuers that solve DNS-01 through
-Cloudflare for one zone (ADR 0161). Each selects only the platform zone through
-dnsZones, so it never handles another domain, and reads its token from the
-consumer's own cloudflare-token Secret in cert-manager, which cert-manager reads
-when it solves a challenge. Neither issuer carries an email: none is committed.
-
-While acme-issuers is on (ADR 0157), each issuer also lists an HTTP-01 solver first.
-It is chosen only by the Certificate label in acmeIssuers.http01, and routes the
-challenge through the external Gateway's port 80 listener, so a name the public
-reaches is proved over HTTP and needs no DNS token. The HTTP-01 solver is listed
-first: cert-manager's docs rank dnsNames above dnsZones and do not rank a label
-match against dnsZones, so the first live proof must show a labelled Certificate
-under the platform zone taking HTTP-01.
-
-The same HTTP-01 solver serves a foreign name (issue 1678): it renders while there is
-a foreign name even with acme-issuers off, since the foreign Certificates select it by
-the same label and the platform zone's DNS-01 solver never matches a foreign name.
-*/}}
 {{- $zone := required "set acmeDns01.zone, which kore passes as the platform domain while acme-dns01 is on" .Values.acmeDns01.zone }}
 {{- range .Values.acmeDns01.issuers }}
 ---

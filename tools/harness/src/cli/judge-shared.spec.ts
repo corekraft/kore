@@ -59,13 +59,11 @@ function contextOf(
   return { context, stderr, run, exists, readFile };
 }
 
-/** Makes `new Ledger(...)` in the unit return a fake that lists these events and records to `write`. */
 function ledgerWith(
   events: { label: string; number?: number }[] = [],
   result?: Parameters<typeof fakeLedger>[1],
 ) {
   const fake = fakeLedger(events, result);
-  // A plain function, so `new Ledger(...)` in the unit returns this fake.
   vi.mocked(Ledger).mockImplementation(function () {
     return fake.ledger;
   });

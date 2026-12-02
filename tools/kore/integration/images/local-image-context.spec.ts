@@ -12,8 +12,6 @@ import { join } from "node:path";
 import { afterEach, expect, test } from "vitest";
 import { contextInputs } from "../../src/testing/index.js";
 
-// Docs: AGENTS.md "Deploy what was verified." (a stale tag must never be reused)
-
 const roots: string[] = [];
 
 afterEach(async () => {

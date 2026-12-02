@@ -1,7 +1,3 @@
-// `decision approve-all [--dry-run] [--json]` (plan 18, #2260): approves each open decision the decision inbox listed
-// when an untagged approve all on #1923 was written, read from the body's edit history. A decision added later is
-// never touched; a closed one is skipped; a tagged approve all does nothing. The rules are decision/approve-all.ts;
-// this file reads what they need, closes through applyAnswer, and prints. --dry-run writes nothing.
 import {
   applyAnswer,
   approvedInputOf,
@@ -34,19 +30,12 @@ import {
 
 const FAILED = 1;
 
-/** What every approve all is resolved against: the owner-items body's edit history, and the open issues. */
 interface Board {
   readonly edits: readonly BodyEdit[];
   readonly graph: readonly IssueInput[];
-  /** The open issues carrying the decision brief label, in ascending order. */
   readonly decisions: readonly IssueInput[];
 }
 
-/**
- * One run's inputs: the context it prints through, the repository it names, whether it writes, its board, and the
- * open set. The open set starts as the board's open decisions and loses each one this run closes (or would close
- * under --dry-run), so a later approve all in the same run never reads or closes it again.
- */
 interface Session {
   readonly context: CommandContext;
   readonly repo: string;
@@ -55,7 +44,6 @@ interface Session {
   readonly open: Set<number>;
 }
 
-/** Prints a refusal as the command's message, plus a JSON object first under --json. */
 function fail(
   { json, deps }: CommandContext,
   message: string,
@@ -67,7 +55,6 @@ function fail(
   return code;
 }
 
-/** The report of a close the command makes, or would make under --dry-run: completed, with the labels it changes. */
 function closedOf(action: AnswerClose) {
   return {
     issue: action.issue,
@@ -82,7 +69,6 @@ function closedOf(action: AnswerClose) {
   };
 }
 
-/** Closes one decision through applyAnswer, or reports the close it would make under --dry-run. */
 async function close(
   session: Session,
   action: AnswerClose,
@@ -110,10 +96,6 @@ async function close(
   };
 }
 
-/**
- * What one decision's answer does with an approve all. Only a close is performed. An answer that is not an approve
- * is reported and left as it is; a decision with nothing to act on is counted without a line.
- */
 async function performed(
   session: Session,
   issue: number,
@@ -141,7 +123,6 @@ async function performed(
   }
 }
 
-/** The approve all's approve on one open decision, read through its own comments; undefined when it has nothing to act on. */
 async function approveOne(
   session: Session,
   decision: IssueInput,
@@ -181,7 +162,6 @@ async function approveOne(
   return performed(session, decision.number, action);
 }
 
-/** An approve all that could not be read at its time: nothing listed, nothing approved, and why, for the next step. */
 function unresolvedAt(at: string, message: string): Approval {
   return {
     at,
@@ -193,11 +173,6 @@ function unresolvedAt(at: string, message: string): Approval {
   };
 }
 
-/**
- * Resolves one approve all to the decisions its inbox listed at its time, and approves each one still open. An approve
- * all whose body or inbox cannot be read at its time is returned unresolved, not as an error: it is skipped, and the
- * run goes on. Only a failed gh read or close is an error, which stops the run.
- */
 async function approvalAt(
   session: Session,
   at: string,
@@ -248,7 +223,6 @@ async function approvalAt(
   };
 }
 
-/** The board an approve all is resolved against: the edit history and the open issues, read from gh. */
 async function boardOf(
   context: CommandContext,
   repo: string,
@@ -317,7 +291,6 @@ const approveAll: Command = {
   },
 };
 
-/** The approve all command, merged into the owner-facing decision group. */
 export const decisionApproveAllCommands: Record<string, Command> = {
   "approve-all": approveAll,
 };

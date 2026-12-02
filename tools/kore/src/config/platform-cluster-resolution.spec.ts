@@ -1,4 +1,3 @@
-// ADR: 0132
 import { beforeEach, expect, test, vi } from "vitest";
 import { fakeEnvironment } from "./config-support.js";
 import {
@@ -34,7 +33,6 @@ beforeEach(() => {
   } as ReturnType<typeof internalGateway>);
 });
 
-/** Only the two suborg flags are answered; featureEnabled is mocked, so each flag is set here. */
 function suborgFlags(tenancy: boolean, network: boolean): void {
   vi.mocked(featureEnabled).mockImplementation((_environment, flag) => {
     if (flag === suborgTenancyFlag) {
@@ -54,7 +52,6 @@ const cluster = {
   diskSize: "300g",
 };
 
-/** A managed overlay whose cluster block records the given service range, or none. */
 function managed(serviceCidr?: string): Environment {
   return fakeEnvironment({
     name: "managed-example",

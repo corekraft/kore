@@ -1,6 +1,3 @@
-// The hc writes the guard can only warn on, and the herdr launch it still blocks (plan 16, Step 4). The hook runs in
-// process with the committed guardrail inventory; a session record in the main checkout names the writer of an hc
-// terminal, and hc confirms that terminal live under the record's name.
 import { describe, expect, it } from "vitest";
 import { run } from "../../src/cli/index.js";
 import { HC_AUDIT, HC_LAUNCH_AUDIT } from "../../src/hook/index.js";
@@ -31,7 +28,6 @@ const LIVE_WRITER = JSON.stringify({
   labels: { "kore-session": "hc-writer", role: "writer" },
   cwd: ROOT,
 });
-/** hc answers the terminal t7 as the live writer the record names. */
 const HC_CONFIRMS_WRITER: FakeResponse[] = [
   {
     match: (command, args) => command === "hc" && args[0] === "get",
@@ -39,7 +35,6 @@ const HC_CONFIRMS_WRITER: FakeResponse[] = [
   },
 ];
 
-/** The hook guard for one Bash command, run with these env vars, extra files and hc answers. */
 async function guard(
   command: string,
   env: Record<string, string>,
@@ -64,13 +59,11 @@ async function guard(
   return { code, out: h.out(), err: h.err() };
 }
 
-/** The guard for one Bash command, run in the hc terminal t7 whose session record names the writer. */
 const inWriterTerminal = (command: string) =>
   guard(
     command,
     { HC_TERMINAL_ID: "t7" },
     {
-      // The in-memory filesystem has no directories, so the state directory is an entry here and the registry lists the record.
       [ROOT + "/.kore/state/sessions"]: "",
       [ROOT + "/.kore/state/sessions/hc-writer.json"]: WRITER_RECORD,
     },

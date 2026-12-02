@@ -1,4 +1,3 @@
-// The ladder report's accepted-ADR facts: each capability gets the accept date of each accepted ADR it lists in decided-by, and no other. capabilityRung, firstLiveAt, ladderClimbs and firstLiveOf are the same domain's helpers, so they are mocked here (ADR 0098).
 import { beforeEach, expect, it, vi } from "vitest";
 import type { Capability } from "../kb/index.js";
 import { capabilityRung, firstLiveAt } from "./ladder-rungs.js";
@@ -48,7 +47,6 @@ const capability = (overrides: Partial<Capability> = {}): Capability => ({
   ...overrides,
 });
 
-/** The report's input with no items, no reverts and no flag records; the ADR accept dates are the ones given. */
 const input = (overrides: Partial<LadderInput> = {}): LadderInput => ({
   capabilities: [capability()],
   items: new Map(),

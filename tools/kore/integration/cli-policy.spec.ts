@@ -12,7 +12,6 @@ import {
 } from "../src/testing/index.js";
 import type { CommandContext } from "../src/testing/index.js";
 
-// ADR: 0072
 const roots: string[] = [];
 
 beforeEach(() => {

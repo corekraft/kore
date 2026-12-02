@@ -1,5 +1,3 @@
-// The host shell check: a pure function of the hook's environment. It has no dependencies to mock.
-
 import { homedir } from "node:os";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { environments, FlagError, readOverlay } from "../flag/index.js";
@@ -60,7 +58,6 @@ describe("verifiedBash", () => {
 
 const BASH = { HOME: "/home/test", CLAUDE_CODE_SHELL: "/bin/bash" };
 
-/** Typed stand-ins for the file system and overlay, whose members the unit never reads itself. */
 const fs = {} as FileSystem;
 type Overlay = Awaited<ReturnType<typeof readOverlay>>;
 const overlay = (features: Record<string, boolean>): Overlay => ({
@@ -168,7 +165,6 @@ describe("hostFacts", () => {
 });
 
 describe("terminalRoleFacts: the role of the hc terminal this hook runs in", () => {
-  // The one assertion: the unit reads the identity it is handed, and nothing else of the deps.
   const deps = (parts: object) => parts as CliDeps;
 
   it("names the role the terminal's identity names", async () => {

@@ -10,7 +10,6 @@ import {
 import { pages } from "./github-gh.js";
 import { fromStretch } from "./github-runs.js";
 
-// Factories, not automocks: an automock loads the real module, which the budget charges to each test.
 vi.mock("./github-gh.js", () => ({
   asRecord: vi.fn(),
   count: vi.fn(),
@@ -19,7 +18,6 @@ vi.mock("./github-gh.js", () => ({
   when: vi.fn(),
 }));
 
-/** The ids a stretch from `since` returned, or its message. */
 async function ids(since = SINCE, until?: string) {
   const got = await fromStretch(fakeRunner(), REPO, {
     have: new Set(),

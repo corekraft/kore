@@ -29,7 +29,6 @@ export interface ComponentStatus {
   namespace: string;
   status: "ready" | "missing" | "degraded" | "gated-off";
   detail: string;
-  /** Present on the image-inventory row: every inventoried image and finding. */
   inventory?: ImageInventory;
 }
 
@@ -54,8 +53,6 @@ async function componentStatus(
     if (component.kind === "manifest") {
       await assertOwnedCrdsExist(repository, runner, component);
     } else if (releaseOwner(repository.environment, component) !== "argocd") {
-      // An Argo CD owned release has no Helm release on a profile Helm never
-      // installed it on, so its resources' readiness is the check (ADR 0043).
       const releaseStatus = await helmReleaseStatus(
         repository,
         runner,
@@ -78,7 +75,6 @@ async function componentStatus(
     : { ...identity, status: "ready", detail: "installed and ready" };
 }
 
-/** Reports every component, or only the named ones when `only` is given. */
 export async function platformStatus(
   repository: Repository,
   runner: Runner,
@@ -92,8 +88,6 @@ export async function platformStatus(
     }
     result.push(await componentStatus(repository, runner, component, budget));
   }
-  // The gate and the inventory are platform-wide rows, not components: a
-  // filtered query omits them.
   if (!only) {
     result.push(await registryTrustStatus(repository, runner));
     result.push(await imageInventoryStatus(repository, runner));
@@ -104,7 +98,6 @@ export async function platformStatus(
 
 export const registryTrustStatusName = "registry-trust";
 
-/** Fails closed: a missing CA is a degraded row, which keeps the gate shut. */
 async function registryTrustStatus(
   repository: Repository,
   runner: Runner,
@@ -118,5 +111,4 @@ async function registryTrustStatus(
   };
 }
 
-// Callers that read the inventory row by name need no second import.
 export { imageInventoryStatusName } from "./image-inventory.js";

@@ -1,4 +1,3 @@
-// ADR: 0132
 import { beforeEach, expect, test, vi } from "vitest";
 import { k3dClusterInfo } from "../cluster/index.js";
 import { resolverChecks, systemResolverHost } from "../resolver/index.js";

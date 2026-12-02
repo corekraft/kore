@@ -1,4 +1,3 @@
-// ADR: 0055
 import { randomBytes } from "node:crypto";
 import { beforeEach, expect, test, vi } from "vitest";
 import {
@@ -27,7 +26,6 @@ const next = {
 };
 const fast = { yes: true, attempts: 2, sleep: vi.fn(async () => undefined) };
 
-/** The proxy's view: what the last applied htpasswd holds, one line per identity. */
 let served: string[] = [];
 
 beforeEach(() => {
@@ -64,7 +62,6 @@ beforeEach(() => {
   );
 });
 
-/** The proxy serves `served`, the namespaces are a and b, and the old read line is the only retained one. */
 function clusterReplies(args: readonly string[]): string {
   if (args.includes("exec")) {
     return served.join("\n");

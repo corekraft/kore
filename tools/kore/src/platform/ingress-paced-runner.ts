@@ -1,13 +1,5 @@
 import type { RunOptions, RunResult, Runner } from "../runtime/index.js";
 
-// Docs: infra/plans/13-agentgateway-ingress.md#measurement-method
-
-/**
- * Paces the request load of the ingress measurement from outside it: after
- * each curl load call (the one that runs `--parallel`) it sleeps out the rest
- * of the call's time slot, so the offered rate holds near a target. Every
- * other command, the latency probes included, passes straight through.
- */
 export class PacedRunner implements Runner {
   constructor(
     private readonly inner: Runner,

@@ -1,9 +1,5 @@
-// Line-range edits to a Markdown file, and trimming them to the lines that differ.
-
 export interface Edit {
-  /** Zero-based index of the first line replaced. */
   start: number;
-  /** Zero-based index one past the last line replaced. */
   end: number;
   lines: string[];
 }

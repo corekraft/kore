@@ -9,8 +9,6 @@ import {
 } from "../../src/testing/index.js";
 import { evaluate } from "../../src/hook/index.js";
 
-// The hook as the host runs it, in process: exit code, stdout, stderr and the
-// ledger events it records beside the verdict.
 async function guard(
   payload: unknown,
   env: Record<string, string> = {
@@ -82,7 +80,6 @@ describe("hook guard", () => {
       undefined,
       git,
     );
-    // The worktree root's own top-level lookup is a separate, cheap call.
     expect(git.filter((args) => args[1] !== "--show-toplevel")).toHaveLength(1);
   });
 

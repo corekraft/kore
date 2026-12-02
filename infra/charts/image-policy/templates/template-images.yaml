@@ -1,21 +1,3 @@
-{{- /*
-The golden-path template images (ADR 0045, ADR 0046) are signed keylessly by the
-release workflow and never by the environment's signing key. The policy has its
-own keyless authority, templates.trust (issue 1884), separate from the platform's
-trust, so a platform on key trust (local) still renders it. Its identities are
-templates.trust.subjects: the exact release subjects that signed the template
-lock, which kore validates (ADR 0181, image-trust.ts).
-
-The policy exists only while the golden-path-template-admission feature flag is
-on, and it starts in templates.trust.mode (warn while auditing, enforce after a
-recorded live outcome). Its glob is the template repository and nothing else, so
-no other image matches it.
-
-The release signs each template image twice, keyless under the same identity: the
-Sigstore bundle, and the legacy sha256-<digest>.sig tag (issue 1884). Policy
-Controller reads only the legacy tag, so the authority keeps the default signature
-format.
-*/ -}}
 {{- $features := .Values.features | default dict }}
 {{- $template := .Values.templates.trust | default dict }}
 {{- if and (eq $template.type "keyless") (index $features "golden-path-template-admission") }}

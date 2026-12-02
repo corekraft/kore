@@ -1,4 +1,3 @@
-// ADR: 0033 (ADR 0033, seeds and evidence)
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { beforeEach, expect, test, vi } from "vitest";
@@ -23,7 +22,6 @@ const digest = "a".repeat(64);
 const image = `docker.io/library/registry:2@sha256:${digest}`;
 const issuer = "https://token.actions.githubusercontent.com";
 
-/** A repository whose files are the given text, by path relative to the root. */
 function repositoryWith(options: {
   seeds?: unknown;
   components?: Component[];
@@ -31,7 +29,6 @@ function repositoryWith(options: {
   files?: Record<string, string>;
 }): Repository {
   vi.mocked(readFile).mockImplementation(async (path) => {
-    // The unit only reads string paths, built by join, so the cast is exact.
     const text = (options.files ?? {})[path as string];
     if (text === undefined) {
       throw Object.assign(new Error("missing"), { code: "ENOENT" });

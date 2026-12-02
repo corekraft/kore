@@ -265,7 +265,6 @@ test.each([
   },
 );
 
-/** The component's own check reads the platform Applications while the sign-in waits for the portal (issue 1880). */
 describe("the component's Application check under the golden-path sign-in", () => {
   const keycloak = fakeComponent({ name: "kore-platform-keycloak" });
   const labelled = (name: string, health: string) => ({
@@ -279,7 +278,6 @@ describe("the component's Application check under the golden-path sign-in", () =
   const apps = (...items: unknown[]) =>
     runnerReturning(JSON.stringify({ items }));
 
-  /** Runs the component's check over the given Applications with the given deferral and Keycloak. */
   function componentCheck(
     deferred: boolean,
     enabled: unknown[],

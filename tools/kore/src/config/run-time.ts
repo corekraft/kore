@@ -3,13 +3,6 @@ import { join } from "node:path";
 import { featureEnabled } from "./features.js";
 import type { Environment } from "./types.js";
 
-// ADR: 0164
-
-/**
- * The public facts the repository never holds (ADR 0164). Each is an
- * environment variable, which overrides the owner-only run-time file on the
- * machine. The platform domain has its own variable, read by platformPlan().
- */
 export const runTimeVariables = {
   publicIPv4: "KORE_PUBLIC_IPV4",
   cloudflareZoneId: "KORE_CLOUDFLARE_ZONE_ID",
@@ -18,28 +11,20 @@ export const runTimeVariables = {
 export type RunTimeName =
   (typeof runTimeVariables)[keyof typeof runTimeVariables];
 
-/** A run-time value a flag needs while the flag is on. */
 export interface RunTimeNeed {
   flag: string;
   name: RunTimeName;
 }
 
-/**
- * The run-time values each flag needs while it is on. Empty until the flag
- * tickets that consume a value add their needs, so doctor lists none yet.
- */
 export const runTimeNeeds: Readonly<Record<string, readonly RunTimeName[]>> =
   {};
 
-/** A run-time file that cannot be used, named by its path and the fix. */
 export class RunTimeFileError extends Error {}
 
-/** The owner-only file under the machine's kore home, never inside the repository. */
 export function runTimeFilePath(home: string): string {
   return join(home, ".kore", "runtime.env");
 }
 
-/** The file as read: its path, its permission bits and its text. */
 export interface RunTimeFile {
   path: string;
   mode: number;
@@ -48,10 +33,6 @@ export interface RunTimeFile {
 
 const assignment = /^([A-Z][A-Z0-9_]*)=(.*)$/;
 
-/**
- * The values a file holds, one NAME=value per line; blank lines and # comments
- * are skipped. A malformed line is refused by its number, never by its text.
- */
 export function parseRunTimeFile(
   text: string,
   path: string,
@@ -76,10 +57,6 @@ export function parseRunTimeFile(
 
 const othersBits = 0o077;
 
-/**
- * The file's values, read only when no one but its owner can read the file. No
- * file is no values, and that is not an error.
- */
 export function runTimeValues(
   file: RunTimeFile | undefined,
 ): Record<string, string> {
@@ -94,7 +71,6 @@ export function runTimeValues(
   return parseRunTimeFile(file.text, file.path);
 }
 
-/** The two reads the loader makes: the file's mode and its text. The machine reads them from disk; a spec passes its own. */
 export type RunTimeReads = {
   stat(path: string): Promise<{ mode: number }>;
   readFile(path: string): Promise<string>;
@@ -105,7 +81,6 @@ const machineReads: RunTimeReads = {
   readFile: (path) => readFile(path, "utf8"),
 };
 
-/** The file at a path, or undefined when there is none; other read failures are rethrown. */
 export async function loadRunTimeFile(
   path: string,
   reads: RunTimeReads = machineReads,
@@ -124,7 +99,6 @@ export async function loadRunTimeFile(
   }
 }
 
-/** The environment variable's value, or the file's when the variable is unset or empty. */
 export function runTimeValue(
   name: RunTimeName,
   env: NodeJS.ProcessEnv,
@@ -133,7 +107,6 @@ export function runTimeValue(
   return env[name] || values[name] || undefined;
 }
 
-/** Each run-time value a flag that is on needs, in flag order. */
 export function runTimeNeededBy(
   environment: Pick<Environment, "features">,
   needs: Readonly<Record<string, readonly RunTimeName[]>> = runTimeNeeds,
@@ -143,7 +116,6 @@ export function runTimeNeededBy(
     .flatMap(([flag, names]) => names.map((name) => ({ flag, name })));
 }
 
-/** The needs that neither the environment nor the file supplies. */
 export function missingRunTimeValues(
   needed: readonly RunTimeNeed[],
   env: NodeJS.ProcessEnv,

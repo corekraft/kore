@@ -1,7 +1,3 @@
-// The writer tokens and follow-ups a span holds, by tier: each writer's cumulative token
-// readings in the span, weighted by its tier's price, and the sends to each tier's writer
-// panes. The orchestrating session's tokens are weighted at the main-session model.
-
 import type { LedgerEvent } from "../ledger/index.js";
 import { time } from "./github-waits.js";
 import { countsBefore, tokenSession } from "./merged-tokens.js";
@@ -10,14 +6,8 @@ import { tokenStageResolver } from "./stage-of.js";
 import { pricedLaunches } from "./writer-join.js";
 import { priceWeight } from "./writer-prices.js";
 
-/**
- * The model the orchestrating session runs on. Its token.usage holds no model, so its
- * tokens are weighted at this one, and its dollars use it only where a span has no
- * token.split reading (writer-orchestrate.ts, #1041); an assumption to re-check.
- */
 export const MAIN_SESSION_MODEL = "claude-opus-5-5";
 
-/** The latest token reading's event for each session, which names its agent and stage. */
 function latestReadings(events: LedgerEvent[]): Map<string, LedgerEvent> {
   const latest = new Map<string, { at: number; event: LedgerEvent }>();
   for (const event of events) {
@@ -34,7 +24,6 @@ function latestReadings(events: LedgerEvent[]): Map<string, LedgerEvent> {
   return new Map([...latest].map(([key, v]) => [key, v.event]));
 }
 
-/** Each priced writer's tier, by session name. */
 function tierByAgent(events: LedgerEvent[]): Map<string, string> {
   const tierOf = new Map<string, string>();
   for (const l of pricedLaunches(events)) {
@@ -45,7 +34,6 @@ function tierByAgent(events: LedgerEvent[]): Map<string, string> {
   return tierOf;
 }
 
-/** Each tier's weighted tokens in the span, and the orchestrating session's, weighted at the main-session model. */
 export function weightedTokensIn(events: LedgerEvent[], span: Span) {
   const tierOf = tierByAgent(events);
   const stageOf = tokenStageResolver(events);
@@ -82,7 +70,6 @@ export function weightedTokensIn(events: LedgerEvent[], span: Span) {
   return { byTier, orchestrate, spent };
 }
 
-/** Each session's latest result before the span's end, by session name: the outcome word it last wrote. */
 export function latestResults(
   events: LedgerEvent[],
   end: number,
@@ -101,7 +88,6 @@ export function latestResults(
   return latest;
 }
 
-/** Follow-ups sent in the span to each tier's writer panes. */
 export function sendsIn(
   events: LedgerEvent[],
   span: Span,

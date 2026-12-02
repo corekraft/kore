@@ -1,4 +1,3 @@
-// ADR: 0042
 import { expect, test } from "vitest";
 import { platformClaimErrors } from "./platform-claims.js";
 

@@ -4,7 +4,6 @@ import { flagStatesOf } from "./flow-constraint-flags.js";
 import { limitReadsOf } from "./flow-constraint-limit-reads.js";
 import { pullRequestsOf } from "./flow-constraint-pulls.js";
 
-// The two readers are units of their own (ADR 0098): each is stubbed here, so these specs test only how the flow limits' reads are combined and refused.
 vi.mock("./flow-constraint-flags.js", () => ({ flagStatesOf: vi.fn() }));
 vi.mock("./flow-constraint-pulls.js", () => ({ pullRequestsOf: vi.fn() }));
 

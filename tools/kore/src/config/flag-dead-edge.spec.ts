@@ -1,10 +1,8 @@
-// ADR: 0148
 import { expect, test } from "vitest";
 import { fakeEnvironment, fakeRepository } from "./config-support.js";
 import { flagManifestErrors } from "./flag-manifest.js";
 import type { FlagManifest, Repository } from "./types.js";
 
-/** A repository whose manifest is the given one; the overlay turns on no flags. */
 function repositoryOf(flags: FlagManifest): Repository {
   return fakeRepository({
     environment: fakeEnvironment({ name: "local" }),

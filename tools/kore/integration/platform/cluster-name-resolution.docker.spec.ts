@@ -1,4 +1,3 @@
-// ADR: 0135
 import assert from "node:assert/strict";
 import { execFile, execFileSync } from "node:child_process";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -11,12 +10,9 @@ import { loadRepository, platformPlan } from "../../src/config/index.js";
 
 const run = promisify(execFile);
 
-// Opt-in: it needs docker and dig, and runs the pinned CoreDNS image. Run with
-// `npm run test:coredns-rewrite` when changing the custom DNS ConfigMap.
 const enabled = process.env["KORE_CHECK_COREDNS_REWRITE"] === "1";
 const gatewayService = "kore-gateway.kore-system.svc.cluster.local";
 
-/** The rendered `platform.override` text, as CoreDNS would import it. */
 async function renderedOverride(): Promise<{ text: string; image: string }> {
   const repository = await loadRepository("local");
   const { domain } = platformPlan(repository.environment);
@@ -81,7 +77,6 @@ test.runIf(enabled)(
       (await loadRepository("local")).environment,
     );
     try {
-      // `hosts` stands in for the cluster's Service record the rewrite points at.
       await writeFile(
         join(dir, "Corefile"),
         `.:1053 {\n${text.replace(/^/gm, "    ")}\n    hosts {\n        10.1.2.3 ${gatewayService}\n    }\n    errors\n}\n`,

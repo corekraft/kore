@@ -1,14 +1,9 @@
-// What every role-bound pane may not touch, however it asks (#335, ADR 0091): the host's
-// credentials, and for a writer the commands that decide what ships. These are hints, not a
-// boundary (ADR 0091): each check is a cheap match over path-like words and the file tools' path
-// fields. Known limits, not chased: a path or command built through a variable or a `cd`.
 import { posix } from "node:path";
 import { expand, withSubstitutions } from "./guard-role-merge.js";
 import { bundleHelpRequest } from "./guard-role-writes.js";
 import { commandOf, splitSegments } from "./guard-shell.js";
 import { block, type Finding } from "./guard-verdict.js";
 
-/** Whether `pattern` (`*` any run, `?` and `[...]` one character) matches `text`; a leading dot needs a literal dot, as in a shell. */
 function globMatches(pattern: string, text: string): boolean {
   if (text.startsWith(".") && !pattern.startsWith(".")) {
     return false;
@@ -35,11 +30,9 @@ function globMatches(pattern: string, text: string): boolean {
   return units.slice(p).replace(/\*/g, "") === "";
 }
 
-/** How many characters of a glob are literal, so `.*` is too thin a match to name a protected path. */
 const literals = (part: string): number => part.replace(/[*?[\]]/g, "").length;
 const MIN_LITERALS = 3;
 
-/** Whether the path's leading components name `target`, with globs in the path read as the shell would expand them. */
 function namesPath(
   parts: readonly string[],
   target: readonly string[],
@@ -54,29 +47,23 @@ function namesPath(
   );
 }
 
-/** The components of a path with `//`, `.` and `..` collapsed and a leading `./` or `~/` dropped. */
 const componentsOf = (word: string): string[] =>
   posix
     .normalize(word.replace(/^~(?=\/)/, "~home"))
     .split("/")
     .filter((part) => part !== "" && part !== ".");
 
-/** The words a path could be written as: the word, the value of `--opt=value`, and without a redirect operator. */
 function pathForms(word: string): string[] {
   const bare = word.replace(/^\d*[<>][>|]?|^&>>?/, "");
   const value = bare.startsWith("-") ? bare.slice(bare.indexOf("=") + 1) : bare;
   return [bare, value];
 }
 
-/** `~/.ssh`, `~/.kube/config` and `~/.config/gh`: key, cluster and GitHub token material that no pane has a task for. */
 const HOST_SECRETS = [[".ssh"], [".kube", "config"], [".config", "gh"]];
 
-/** A home folder as a search root: it holds `.ssh`, `.kube` and `.config`. */
 const HOME_DIR = /^(?:~|\$HOME|\$\{HOME\}|\/Users\/[^/]+|\/home\/[^/]+)\/*$/;
-/** Folders that hold credential material without being it. */
 const SECRET_PARENTS = [".kube", ".config"];
 
-/** Whether searching from this path reaches credential material: it names one, or it is the folder that holds one. */
 function searchesHostSecret(path: string): boolean {
   const last = componentsOf(path).at(-1) ?? "";
   return (
@@ -88,7 +75,6 @@ function searchesHostSecret(path: string): boolean {
   );
 }
 
-/** Whether a path, wherever it starts, passes through host credential material. */
 function namesHostSecret(path: string): boolean {
   const parts = componentsOf(path);
   return parts.some((_, from) =>
@@ -96,14 +82,11 @@ function namesHostSecret(path: string): boolean {
   );
 }
 
-/** The fields that hold a path; a Glob's pattern is one too, but a Grep's pattern is text to search for. */
 const PATH_FIELDS = ["file_path", "notebook_path", "path"];
 
 const SEARCHERS = new Set(["grep", "egrep", "fgrep", "rg", "ag"]);
-/** Commands that read every file under the folders they are given. */
 const WALKERS = new Set([...SEARCHERS, "find"]);
 
-/** The words of a segment that can be paths: for a search command, not the pattern it looks for (its first operand, or the value of -e). */
 function operands(segment: readonly string[]): string[] {
   const { name, args } = commandOf(segment);
   if (!SEARCHERS.has(name)) {
@@ -121,7 +104,6 @@ function operands(segment: readonly string[]): string[] {
   });
 }
 
-/** The folders a Grep, Glob or searching command starts from. */
 function searchRoots(tool: string, input: Record<string, unknown>): string[] {
   const command = input["command"];
   if (tool === "Bash" && typeof command === "string") {
@@ -135,7 +117,6 @@ function searchRoots(tool: string, input: Record<string, unknown>): string[] {
     : [];
 }
 
-/** The paths a call names: a file tool's path fields, and a command's words with no whitespace (a commit message or `--body` text has some). */
 function pathsNamed(tool: string, input: Record<string, unknown>): string[] {
   const fields = tool === "Glob" ? [...PATH_FIELDS, "pattern"] : PATH_FIELDS;
   const fromFields = fields.flatMap((field) => {
@@ -166,13 +147,11 @@ const gated = (what: string): Finding =>
       "Instead, report that it is ready, and the person runs it.",
   );
 
-/** The command lines a Bash call may run: its segments, those inside substitutions, and those inside env, `bash -c`, xargs and eval. */
 const linesOf = (command: string): string[][] =>
   withSubstitutions(command).flatMap((segment) => expand(segment));
 
 const WITHOUT_VALUE = new Set(["-R", "--repo"]);
 
-/** `gh workflow run`, or an API call to a dispatches route, with `-R <repo>` allowed anywhere before the verb. */
 function dispatchesWorkflow(args: readonly string[]): boolean {
   const plain = args.filter(
     (arg, i) =>
@@ -191,7 +170,6 @@ const GATED_HARNESS = ["flag activate", "outcome record"];
 const INTERPRETERS = new Set(["node", "bash", "sh", "zsh", "dash", "ksh"]);
 const HARNESS_SCRIPT = /(?:^|\/)harness\.(?:mjs|sh)$/;
 
-/** The words after the harness, run as the bundle or the launcher (through an interpreter and its flags) or by name; undefined when the line is not the harness. */
 function harnessWords(line: readonly string[]): readonly string[] | undefined {
   const { name, args } = commandOf(line);
   if (INTERPRETERS.has(name)) {
@@ -201,7 +179,6 @@ function harnessWords(line: readonly string[]): readonly string[] | undefined {
   return /^harness(?:\.mjs|\.sh)?$/.test(name) ? args : undefined;
 }
 
-/** A line that activates a flag, records an outcome or dispatches a workflow; with the help exemption on (#973), the bundle's help request for one of them is not. */
 function runsGated(line: readonly string[], helpExempt: boolean): boolean {
   const { name, args } = commandOf(line);
   const harness = harnessWords(line);
@@ -213,7 +190,6 @@ function runsGated(line: readonly string[], helpExempt: boolean): boolean {
   );
 }
 
-/** The refusal for one role-bound call; null when it names nothing protected. */
 export function checkProtected(
   role: string,
   tool: string,

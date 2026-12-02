@@ -1,8 +1,3 @@
-// The figures a writer tier reads beside its cost (#1009, spec #997), each from events the ledger
-// already holds: the rework sent to the tier's writer panes, the owner's minutes on the tier's
-// merged changes, the share of its requests over the 100K prompt step, and the first request's
-// prompt size. None of them reads prompt or reply text: only counts and sizes.
-
 import type { LedgerEvent } from "../ledger/index.js";
 import { time } from "./github-waits.js";
 import { ownerMinutes } from "./outcomes.js";
@@ -20,36 +15,22 @@ export type { PricedLaunch } from "./writer-join.js";
 
 const round = (value: number) => Math.round(value * 10_000) / 10_000;
 
-/** Requests a writer tier made in a span, and how many of them ran over the 100K prompt step. */
 export interface RequestSplit {
   requests: number;
   over100k: number;
 }
 
-/** The figures one tier reads beside its cost; each is null (not zero) where nothing can be read. */
 export interface TierFigureFields {
-  /** Rework sent to the tier's writer panes in the span. */
   rework: number;
-  /** The rework over the tier's merged changes; null with none joined. */
   reworkPerMergedChange: number | null;
-  /** The owner's minutes on the tier's joined merged changes in the span (an upper bound, as outcomes.ts). */
   ownerMinutes: number;
-  /** The owner's minutes over the tier's merged changes; null with none joined. */
   ownerMinutesPerMergedChange: number | null;
-  /** The tier's requests in the span: the growth of its writer sessions' request counts. */
   requests: number;
-  /** The share of the tier's requests over the 100K prompt step; null with no request in the span. */
   over100kShare: number | null;
-  /**
-   * The median first-request prompt size of the tier's writer sessions launched in the span whose first
-   * request is in it; null with none.
-   */
   firstPromptP50: number | null;
-  /** The 90th percentile (nearest rank) of the same sessions' first-request prompt sizes; null with none. */
   firstPromptP90: number | null;
 }
 
-/** A tier with nothing in the span: no rework, no owner minutes, and every figure that needs a change or a request not read. */
 export const NO_TIER_FIELDS: TierFigureFields = {
   rework: 0,
   reworkPerMergedChange: null,
@@ -61,11 +42,6 @@ export const NO_TIER_FIELDS: TierFigureFields = {
   firstPromptP90: null,
 };
 
-/**
- * Rework sent to each tier's writer panes in the span. A send is rework when a judge send-back
- * for a pull request came before it and its writer started that pull request (the linked session
- * or a relaunch sharing its idea). Interrupts never reach the ledger as sends, so they never count.
- */
 export function reworkSendsIn(
   events: LedgerEvent[],
   span: Span,
@@ -108,10 +84,6 @@ export function reworkSendsIn(
   return counts;
 }
 
-/**
- * Minutes of owner time on the given merged changes in the span: each sitting from its first to its
- * last owner action, a sitting ten minutes or more after the last one starting a new one (outcomes.ts).
- */
 export function ownerMinutesIn(
   events: LedgerEvent[],
   span: Span,
@@ -131,7 +103,6 @@ export function ownerMinutesIn(
   );
 }
 
-/** Each writer session's cumulative request counts per model, before a time; the latest reading per model wins. */
 function requestsBefore(
   events: LedgerEvent[],
   tierOf: Map<string, string>,
@@ -168,11 +139,6 @@ function requestsBefore(
   return latest;
 }
 
-/**
- * Each tier's requests in the span, and how many ran over the 100K step: the growth of each writer
- * session's cumulative counts between the span's start and end. A tier with no writer spend in the
- * span has no entry.
- */
 export function requestSplitIn(
   events: LedgerEvent[],
   span: Span,
@@ -205,10 +171,6 @@ export function requestSplitIn(
   return split;
 }
 
-/**
- * Each writer session's first request: the firstPrompt of its earliest reading in the whole ledger,
- * with that reading's time. Whether that request falls in a span is the caller's to read.
- */
 export function firstRequestsByAgent(
   events: LedgerEvent[],
 ): Map<string, { at: number; prompt: number }> {
@@ -230,7 +192,6 @@ export function firstRequestsByAgent(
   return earliest;
 }
 
-/** The first request's prompt size of one writer session, or undefined when it has no reading. */
 export function firstPromptOf(
   events: LedgerEvent[],
   agent: string,
@@ -238,7 +199,6 @@ export function firstPromptOf(
   return firstRequestsByAgent(events).get(agent)?.prompt;
 }
 
-/** The 90th percentile of the prompt sizes by nearest rank: the size one prompt in ten reaches or passes. */
 export function promptSizeP90(prompts: number[]): number | null {
   if (prompts.length === 0) {
     return null;
@@ -247,12 +207,6 @@ export function promptSizeP90(prompts: number[]): number | null {
   return sorted[Math.ceil(0.9 * sorted.length) - 1] ?? null;
 }
 
-/**
- * Every tier's figures beside its cost over the span, with the merged-change join they divide by:
- * `joined` counts each tier's merged changes, `unjoinable` those that join to no tier, and
- * `launches` are every priced writer launch of the ledger, for the caller to span-filter; the prompt
- * figures read only the span's own launches, whatever the caller passes.
- */
 export function tierJoinsIn(
   events: LedgerEvent[],
   span: Span,
@@ -268,13 +222,6 @@ export function tierJoinsIn(
   };
 }
 
-/**
- * Every tier's figures over the span. `launches` are the priced writer launches, and `numbers` each
- * tier's joined merged-change pull requests; a tier's per-change figures divide by its joined count,
- * and read null when it has none. A prompt figure reads a writer only when it launched in the span
- * and its first request (its earliest reading) is in the span too: a writer launched before the span,
- * or whose first request is outside it, is left out.
- */
 function tierFiguresIn(
   events: LedgerEvent[],
   span: Span,
@@ -292,7 +239,6 @@ function tierFiguresIn(
       const rework = reworked.get(tier) ?? 0;
       const minutes = ownerMinutesIn(events, span, joined);
       const split = splits.get(tier) ?? { requests: 0, over100k: 0 };
-      // The prompt figures read only the writer sessions launched in the span whose first request is in it.
       const prompts = launches.flatMap((l) => {
         const first =
           l.tier === tier && l.agent !== undefined

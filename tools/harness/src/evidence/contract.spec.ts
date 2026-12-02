@@ -48,7 +48,6 @@ const RENDERED = {
   output: "same",
 };
 
-/** The checkout directory each render checkout is made at, by its name prefix. */
 function dirOf(_site: unknown, name: string): string {
   if (name === "render-base-") {
     return BASE_DIR;

@@ -1,7 +1,3 @@
-// Locations the retro scan reports per rule under --evidence: capped per rule,
-// kept in the order they were added, and rules listed in name order.
-// Unit spec: the class has no collaborators, so nothing is mocked.
-
 import { describe, expect, it } from "vitest";
 import { RuleLocations } from "./retro-locations.js";
 

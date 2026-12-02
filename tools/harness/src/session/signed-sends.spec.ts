@@ -1,7 +1,3 @@
-// The session commands' reader of the signed-main-sends flag: the local overlay of
-// the main checkout decides it, and no overlay, no checkout or an unwritten flag means
-// off, so delivery keeps today's confirmation (ADR 0123).
-
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { environments, FlagError, readOverlay } from "../flag/index.js";
 import { mainRoot, type CliDeps, type FileSystem } from "../runtime/index.js";
@@ -21,7 +17,6 @@ const ROOT = "/repo";
 const FS = {} as FileSystem;
 const DEPS = { fs: FS } as unknown as CliDeps;
 
-/** The local overlay as the flag domain reads it, with the given features. */
 const overlay = (
   features: Record<string, boolean>,
 ): Awaited<ReturnType<typeof readOverlay>> => ({

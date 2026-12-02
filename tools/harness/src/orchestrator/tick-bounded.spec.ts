@@ -50,7 +50,6 @@ function ports(over: Partial<TickPorts> = {}): TickPorts {
   } as unknown as TickPorts;
 }
 
-/** A gate that reads the given bounds and records the bound hits it is told of. */
 function gate(bounds: PassBounds = { saver: false }) {
   return {
     read: vi.fn<PassGate["read"]>().mockResolvedValue(bounds),

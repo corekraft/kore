@@ -15,17 +15,11 @@ import {
 } from "./registry-auth.js";
 import type { RegistryCredentials } from "./registry-auth.js";
 
-// ADR: 0055
-
-// The label `kore app up` puts on every namespace it enrolls in image
-// admission (ADR 0032); each such namespace holds a `kore-registry-read` Secret.
 const enrollmentLabel = "policy.sigstore.dev/include=true";
 const htpasswdPath = "/etc/nginx/auth/htpasswd";
 
 export interface RotationOptions {
-  /** Consent: rotation invalidates every credential issued so far. */
   yes: boolean;
-  /** Proxy checks before giving up; the kubelet syncs a mounted Secret in ~1 minute. */
   attempts?: number;
   sleep?: (milliseconds: number) => Promise<void>;
 }
@@ -85,13 +79,6 @@ async function enrolledNamespaces(
   return stdout.split(/\s+/).filter((name) => name !== "");
 }
 
-/**
- * Waits until the proxy's mounted htpasswd holds exactly `expected`. nginx
- * reads `auth_basic_user_file` on every request, so it needs no reload; the
- * only delay is the kubelet syncing the Secret volume. Reading the file back
- * from the proxy proves what it serves instead of assuming a sleep was long
- * enough. The file holds hashes only.
- */
 async function waitForProxy(
   repository: Repository,
   runner: Runner,
@@ -169,24 +156,6 @@ async function applyPullSecret(
   );
 }
 
-/**
- * Replaces the registry's push and read passwords, keeping signature access
- * for admission throughout. The order is the guarantee (ADR 0055):
- *
- * 1. Apply the new credentials with the new read identity under a new
- *    username, while the htpasswd keeps every earlier read line. The proxy
- *    accepts old and new read identities side by side. The old push identity
- *    ends here; only kore, under the environment lock, uses it.
- * 2. Wait until the proxy serves that file.
- * 3. Replace each enrolled namespace's pull Secret, one at a time. Whether a
- *    namespace holds the old or the new read credential, the proxy accepts it.
- * 4. Drop the earlier read lines and wait again, so on return the old
- *    passwords are refused.
- *
- * The new passwords are persisted at step 1, before anything depends on them,
- * so a rerun after any failure continues from the cluster's state: it retains
- * whatever read lines the proxy still holds and rotates again.
- */
 export async function rotateRegistryCredentials(
   repository: Repository,
   runner: Runner,

@@ -1,4 +1,3 @@
-// ADR: 0114
 import { expect, test } from "vitest";
 import {
   alertContactPoint,
@@ -26,7 +25,6 @@ const configured: Partial<Environment> = {
     smtp,
   },
 };
-/** The operator's shell: the address and SMTP settings, from outside git. */
 const operatorEnv: NodeJS.ProcessEnv = {
   KORE_ALERT_EMAIL_ADDRESSES: "ops@example.invalid; oncall@example.invalid",
   KORE_ALERT_SMTP_HOST: "smtp.example.invalid",

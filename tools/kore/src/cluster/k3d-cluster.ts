@@ -16,15 +16,10 @@ import { activePorts, checkHostPorts, type PortProbe } from "./k3d-ports.js";
 export type { PortProbe };
 import { type ReadinessOptions, waitForClusterReady } from "./readiness.js";
 
-/** The state of a k3d cluster as `k3d cluster list` reports it. */
 export type K3dState = "absent" | "stopped" | "running";
 
 export interface K3dClusterInfo {
   state: K3dState;
-  /**
-   * The cluster's entry from `k3d cluster list`; absent when there is none.
-   * Internal: it carries the k3s join token, so it is never reported.
-   */
   entry?: Record<string, unknown>;
 }
 
@@ -39,7 +34,6 @@ const reportedFields = [
 const missingK3d =
   "k3d is not available; install k3d (mise install) and check that Docker is running";
 
-/** The k3d settings of an environment, publishing only its active ports; fails with the cause when it has none. */
 export function k3dCluster(environment: Environment): K3dCluster {
   if (environment.k3d === undefined) {
     throw new Error(
@@ -49,24 +43,12 @@ export function k3dCluster(environment: Environment): K3dCluster {
   return { ...environment.k3d, ports: activePorts(environment) };
 }
 
-/** Bounds create and start, so a stuck server fails named (create rolls back). */
 const k3dWaitArgs = ["--wait", "--timeout", "300s"];
 
-/** The kube context k3d writes for a cluster name. */
 export function k3dContext(clusterName: string): string {
   return `k3d-${clusterName}`;
 }
 
-/**
- * The `k3d cluster create` arguments: the pinned image, Traefik, ServiceLB
- * and the bundled metrics-server disabled (Kore owns the gateway and the
- * metrics-server release), the overlay service CIDR, the load
- * balancer port mappings, and kubeconfig flags that add the cluster's context
- * without switching the person's current one. When Kore provides the
- * registry, the host trust directory is mounted into every node with the k3s
- * registry configuration, so nodes verify the registry's TLS (ADR 0084); no
- * k3d registry is created.
- */
 export function k3dCreateArgs(
   repository: Repository,
   trustDirectory: string = k3dTrustDirectory(
@@ -102,7 +84,6 @@ export function k3dCreateArgs(
       "--port",
       `${port.hostAddress}:${port.hostPort}:${port.loadBalancerPort}${port.protocol === "udp" ? "/udp" : ""}@loadbalancer`,
     ]),
-    // k3d picks the API port's host port at random, on the declared address (ADR 0131).
     "--api-port",
     `${apiHostAddress(cluster)}:random`,
     ...(koreManagesRegistryAuth(repository)
@@ -118,7 +99,6 @@ export function k3dStartArgs(clusterName: string): string[] {
   return ["cluster", "start", clusterName, ...k3dWaitArgs];
 }
 
-/** Looks the configured cluster up in `k3d cluster list`; read-only. */
 export async function k3dClusterInfo(
   environment: Environment,
   runner: Runner,
@@ -154,7 +134,6 @@ export async function k3dClusterInfo(
   return { state: running ? "running" : "stopped", entry };
 }
 
-/** Runs k3d; a binary that cannot be spawned is the install remedy. */
 export async function runK3d(
   runner: Runner,
   args: readonly string[],
@@ -261,7 +240,6 @@ export async function clusterUpK3d(
     );
   }
   if (state === "absent") {
-    // Refused before any write or create: a taken host port fails here, named (#1198).
     await checkHostPorts(
       repository.environment.name,
       k3dCluster(repository.environment),
@@ -270,8 +248,6 @@ export async function clusterUpK3d(
     );
   }
   if (state !== "running" && koreManagesRegistryAuth(repository)) {
-    // Both create and start bind-mount these files; a missing source would
-    // become a Docker-created directory.
     await writeK3dRegistriesConfig(
       k3dTrustDirectory(clusterName, home),
       registryAddress(repository),
@@ -293,14 +269,6 @@ export async function clusterUpK3d(
   await assertExpectedK3dCluster(repository, runner);
 }
 
-/**
- * With drift-listing-mappings on, refuses a running cluster that differs from the
- * overlay, before anything reads it. `kore local up` uses a running cluster as it
- * is and never reaches clusterUpK3d, so without this check a cluster created
- * before a published port (the 443 entry point) would be used silently (#1683).
- * Read-only. An absent or stopped cluster is left to clusterUpK3d, which checks it
- * before it creates or starts anything.
- */
 export async function assertRunningK3dMatchesOverlay(
   repository: Repository,
   runner: Runner,

@@ -6,7 +6,6 @@ import { HarnessCli, HarnessCliError, type PaneEnds } from "./harness-cli.js";
 
 const FS = {} as FileSystem;
 
-// ADR 0098: endOnHc is another unit, so the HarnessCli specs stand it in; harness-cli-close.spec.ts asserts it.
 vi.mock("../session/index.js", () => ({
   endOnHc: vi.fn(),
   briefArgs: vi.fn(
@@ -46,7 +45,6 @@ function setup(
   return { cli: new HarnessCli(runner, "/repo", FS, ends), calls };
 }
 
-/** The pane ends a HarnessCli holds: a registry and terminals that are stand-ins, and a stderr that records its lines. */
 function paneEnds(): PaneEnds {
   return {
     registry: {} as SessionRegistry,

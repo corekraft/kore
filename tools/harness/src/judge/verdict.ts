@@ -3,14 +3,12 @@ import type { Pattern } from "./declaration.js";
 import { NONE_PROVEN, type ProvenPaths } from "./identity.js";
 import { clusterFacing, type FlagChange, type Hints } from "./hints.js";
 
-// Defined beside the image exemption in hints.ts, which it must not import from here (no cycle); re-exported for callers.
 export { clusterFacing };
 
 export interface Assessment {
   patternMatches: boolean;
   patternMismatch?: string;
   clusterFacing: boolean;
-  /** What the precheck cannot establish; the judge or a live run must. */
   unverified: string[];
 }
 
@@ -22,7 +20,7 @@ const MISMATCH: Record<Pattern, (hints: Hints) => string | undefined> = {
   "feature-flagged": (h) =>
     h["flagPresentAndOff"] === true
       ? undefined
-      : "feature-flagged, but the diff adds no flag that is off in an environment overlay",
+      : "feature-flagged, but the diff adds no flag that is off in an environment overlay, and reads no declared flag that is off in every overlay",
   "dark-launched": (h) => {
     if (h["flagOnlyInLocal"] === true) {
       return undefined;
@@ -72,14 +70,6 @@ function afterIdentity(
   };
 }
 
-/**
- * Compares the hints to the declared pattern, and lists what remains to be verified.
- * `expandProven` is set only when the precheck has proven a contract's expand step; it
- * excuses a removing diff of expand-contract and nothing else. `identityProven` holds the
- * paths whose parsed or compiled output is identical between base and head; for
- * no-behaviour-change each is no longer behavioural, and a diff left with no unproven
- * cluster-facing path needs no live run.
- */
 export function assess(
   pattern: Pattern,
   hints: Hints,

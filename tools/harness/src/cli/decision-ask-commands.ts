@@ -1,7 +1,3 @@
-// `decision ask`: a pane's reserved question. It posts the question on the idea's issue, or a plain
-// ticket's issue with --issue, under the sender line with the needs-info label, and records
-// decision.routed to the owner, behind the decision-advisor flag (ADR 0120). A consent prompt is
-// refused here and never routed.
 import { askOwner, DecisionError } from "../decision/index.js";
 import { FlagError } from "../flag/index.js";
 import { IdeaError } from "../idea/index.js";
@@ -14,7 +10,6 @@ import * as help from "./decision-help.js";
 const FAILED = 1;
 const USAGE = 2;
 
-/** The `harness decision ask` form, quoted in the usage error. */
 const FORM =
   "harness decision ask (--idea <number or slug> | --issue <number>) --category <name> (--question <text> | --question-file <path>) (--action <text> | --action-file <path>) [--ledger]";
 
@@ -23,10 +18,6 @@ function text(options: CommandContext["options"], key: string): string {
   return typeof value === "string" ? value.trim() : "";
 }
 
-/**
- * The question or the action, from its inline flag or from its file, trimmed as inline text is.
- * A refusal names the flag and the fix; nothing is asked when one comes back.
- */
 async function askedText(
   { options, deps }: CommandContext,
   name: "question" | "action",
@@ -39,7 +30,6 @@ async function askedText(
   return "error" in read ? read : { text: read.text.trim() };
 }
 
-/** Prints an expected failure as the command's message, plus a JSON object first under --json. */
 function fail({ json, deps }: CommandContext, message: string, code: number) {
   deps.stderr(
     `${json ? `${JSON.stringify({ error: message })}\n` : ""}${message}\n`,
@@ -81,7 +71,6 @@ const ask: Command = {
       if ("error" in action) {
         return fail(context, action.error, FAILED);
       }
-      // The ledger opens first, so a missing ledger fails before anything is posted.
       const opened = await openLedger(context);
       if ("error" in opened) {
         return fail(context, opened.error, FAILED);
@@ -115,5 +104,4 @@ const ask: Command = {
   },
 };
 
-/** The ask command, merged into the `decision` group. */
 export const askCommands: Record<string, Command> = { ask };

@@ -10,10 +10,6 @@ import {
   printed,
 } from "./decision-default-support.js";
 
-// The skipped list is the unit's: the command prints each decision the reads skipped, with its reason, and the
-// due ones under --json. The default run is mocked, so each test asserts what the command prints. Each module
-// with behaviour the command imports is mocked here; the flag module stays real for its error class (#2836).
-
 vi.mock("../decision/index.js", () => ({
   decisionDefaultOn: vi.fn(),
   decisionTwoWayCheckOn: vi.fn(),

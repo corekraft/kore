@@ -4,11 +4,6 @@ export type Freshness =
 const CHANGED_HARNESS_FILES =
   '[.files[].filename | select(startswith("tools/harness/"))] | length';
 
-/**
- * Compares the commit the harness bundle was built at with origin/main, through GitHub
- * (the judge cannot fetch). Behind means main changed a file under tools/harness since.
- * When the comparison is impossible the result is unknown, never behind.
- */
 export async function harnessFreshness(
   api: (args: readonly string[]) => Promise<string>,
   repo: string,

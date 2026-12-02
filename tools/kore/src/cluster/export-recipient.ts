@@ -9,7 +9,6 @@ import {
 
 export { isAgeRecipient, PLACEHOLDER_RECIPIENT };
 
-/** Each entry is checked alone, so one bad entry is named, never the whole list. */
 function checkRecipient(entry: string, name: string): void {
   if (entry === PLACEHOLDER_RECIPIENT) {
     throw new Error(
@@ -23,11 +22,6 @@ function checkRecipient(entry: string, name: string): void {
   }
 }
 
-/**
- * Reads the age recipients that `.sops.yaml` names for this environment's
- * secrets, a comma-separated list of public keys. Every entry is checked, and
- * the export encrypts to all of them. No key material is read.
- */
 export async function exportRecipients(
   repository: Repository,
 ): Promise<string[]> {

@@ -1,4 +1,3 @@
-// ADR: 0015
 export { imageForApplication, loadImageLock } from "./image-lock.js";
 export type { ImageLockEntry, LockedImage } from "./image-lock.js";
 export { platformImageLockErrors } from "./platform-image-lock.js";
@@ -44,6 +43,8 @@ export {
   writeK3dRegistriesConfig,
 } from "./k3d-registry-trust.js";
 export { withRegistryClient } from "./registry-client.js";
+export { copyAndVerifyCandidate } from "./registry-copy.js";
+export type { CopyCandidate, CopyVerdict } from "./registry-copy.js";
 export {
   publishedDigest,
   publishImageCopy,

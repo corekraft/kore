@@ -1,4 +1,3 @@
-// ADR: 0149
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { featuresSpan, FlagError, type Overlay } from "./overlay.js";
 import { removeMember } from "./retire-remove.js";
@@ -12,10 +11,8 @@ vi.mock("./retire-remove.js");
 
 const PATH = "infra/environments/local/environment.yaml";
 const OPEN = '"features": {';
-/** What the removal returns for any span, so the test checks what withoutFlag does with it. */
 const REMOVED = '{"name":"local","features":{}}';
 
-/** A local overlay as prettier writes it, with the features map the given text lays out. */
 function overlayOf(features: string): Overlay {
   const text = `{\n  "name": "local",\n  ${OPEN}\n${features}\n  },\n  "imageInventory": "audit"\n}\n`;
   return {
@@ -27,7 +24,6 @@ function overlayOf(features: string): Overlay {
   };
 }
 
-/** The span of the first occurrence of a member's text in the overlay, as removeMember is given it. */
 function spanOfMember(text: string, member: string): [number, number] {
   const start = text.indexOf(member);
   if (start === -1) {
@@ -36,7 +32,6 @@ function spanOfMember(text: string, member: string): [number, number] {
   return [start, start + member.length];
 }
 
-/** featuresSpan as the overlay reads it: the text between a features map's braces, or undefined without one. */
 function featuresSpanStub(text: string): [number, number] | undefined {
   const open = text.indexOf(OPEN);
   if (open === -1) {

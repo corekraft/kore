@@ -1,5 +1,3 @@
-// Guard verdicts: block and warn hits, the mode step, and the weighing of findings. No dependencies to mock.
-
 import { describe, expect, it } from "vitest";
 import type { Mode } from "../guardrail/index.js";
 import {
@@ -12,7 +10,6 @@ import {
   type GuardContext,
 } from "./guard-verdict.js";
 
-/** A guard context whose only behaviour is each rule's mode; every other member is inert. */
 const ctxWithModes = (modes: Record<string, Mode>): GuardContext => ({
   root: "/repo",
   readFile: () => Promise.reject(new Error("no file in this unit")),

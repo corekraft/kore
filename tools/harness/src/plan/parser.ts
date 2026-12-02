@@ -1,6 +1,3 @@
-// Plan-file parser shared by `plan active`, `plan next`, `plan tick` and the
-// context hook; pure functions over Markdown text.
-
 const FRONTMATTER = /^---\n([\s\S]*?)\n---\n/;
 const UPCOMING_STEPS = 3;
 
@@ -21,7 +18,6 @@ function planNumber(name: string): number {
   return Number.parseInt(name, 10);
 }
 
-/** The frontmatter `status:` value, or undefined without frontmatter or status. */
 export function planStatus(markdown: string): string | undefined {
   const frontmatter = FRONTMATTER.exec(markdown)?.[1];
   return frontmatter === undefined
@@ -30,13 +26,10 @@ export function planStatus(markdown: string): string | undefined {
 }
 
 export interface ItemSpan extends ListItem {
-  /** Zero-based index of the item's first line. */
   line: number;
-  /** Zero-based index one past the item's last wrapped line. */
   end: number;
 }
 
-/** Group a Markdown list into items, joining wrapped lines, with their line spans. */
 export function listItemSpans(markdown: string): ItemSpan[] {
   const items: ItemSpan[] = [];
   let heading = "";
@@ -58,7 +51,6 @@ export function listItemSpans(markdown: string): ItemSpan[] {
   return items;
 }
 
-/** Group a Markdown list into items, joining wrapped lines. */
 export function listItems(markdown: string): ListItem[] {
   return listItemSpans(markdown).map(({ heading, text }) => ({
     heading,
@@ -66,7 +58,6 @@ export function listItems(markdown: string): ListItem[] {
   }));
 }
 
-/** Unchecked plan items, each prefixed with the step heading it belongs to. */
 export function openItems(markdown: string): string[] {
   return listItems(markdown)
     .filter((item) => item.text.startsWith("- [ ]"))
@@ -84,7 +75,6 @@ function openSteps(markdown: string): Map<string, number> {
   return counts;
 }
 
-/** Open item counts per step, in plan order; `step` is the heading before its first colon. */
 export function openCounts(markdown: string): StepCount[] {
   return [...openSteps(markdown)].map(([heading, count]) => ({
     step: heading.split(":")[0] ?? heading,
@@ -93,20 +83,13 @@ export function openCounts(markdown: string): StepCount[] {
 }
 
 export interface NextBlock extends NextStep {
-  /** Zero-based index of the `Next:` line. */
   line: number;
-  /** Zero-based index one past the paragraph's last wrapped line. */
   end: number;
 }
 
 const FENCE = /^\s*(```|~~~)/;
 const LIST_MARKER = /^\s*([-*+]|\d+\.)\s/;
 
-/**
- * Every `Next:` paragraph with the step it sits under. A paragraph runs to the
- * next blank line, heading, list item or code fence; lines inside a code fence
- * are never read.
- */
 export function nextBlocks(markdown: string): NextBlock[] {
   const lines = markdown.split("\n");
   const blocks: NextBlock[] = [];
@@ -140,16 +123,11 @@ export function nextBlocks(markdown: string): NextBlock[] {
   return blocks;
 }
 
-/** The plan's first `Next:` line and the step it sits under, or null. */
 export function nextStep(markdown: string): NextStep | null {
   const first = nextBlocks(markdown)[0];
   return first ? { step: first.step, text: first.text } : null;
 }
 
-/**
- * Titles of the next steps with open items after the current one: the step
- * holding the `Next:` line, or else the first step with open items.
- */
 export function upcomingSteps(markdown: string): string[] {
   const open = [...openSteps(markdown).keys()];
   const current = nextStep(markdown)?.step ?? open[0];
@@ -163,11 +141,6 @@ export function upcomingSteps(markdown: string): string[] {
     .slice(0, UPCOMING_STEPS);
 }
 
-/**
- * Every plan the session brief covers, highest-numbered first: each plan whose
- * frontmatter says `status: active`, plus the highest-numbered plan without
- * frontmatter that still has open items.
- */
 export function activePlans(plans: Record<string, string>): string[] {
   const active: string[] = [];
   let legacy: string | undefined;

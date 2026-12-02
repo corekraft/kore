@@ -8,7 +8,6 @@ import {
 
 type WriterCost = FlowReport["writerCost"];
 
-/** A writer cost figure in a window below the minimum merged changes, and its trailing average. */
 const NOT_READ: WriterCost = {
   pricesAsOf: "2026-11-17",
   trailingDays: 7,

@@ -5,15 +5,10 @@ import { promisify } from "node:util";
 import { test } from "vitest";
 import { findRoot } from "../../src/config/index.js";
 
-// ADR: 0114
-// ADR: 0177
-// Issue: #1516 (node disk and volume fill, notify-only, and the free-space series for the activation floor)
-
 const run = promisify(execFile);
 
 type Json = Record<string, any>;
 
-/** The flag that puts the disk rules, their free-space series and their ConfigMap in the render. */
 const diskOn = "features.prometheus-disk-alerts=true";
 
 async function renderChart(...sets: string[]): Promise<string> {
@@ -29,7 +24,6 @@ async function renderChart(...sets: string[]): Promise<string> {
   return stdout;
 }
 
-/** The disk rule file the ConfigMap kore-prometheus-disk-rules carries, parsed from its JSON block. */
 function diskRuleFile(rendered: string): Json {
   const lines = rendered
     .slice(rendered.indexOf("name: kore-prometheus-disk-rules"))
@@ -46,7 +40,6 @@ function diskRuleFile(rendered: string): Json {
   return JSON.parse(body.join("\n"));
 }
 
-/** The alert or record rules of a rule file, in group order. */
 function rulesNamed(file: Json, kind: "alert" | "record"): Json[] {
   const groups: Json[] = file["groups"];
   return groups.flatMap((group) => {

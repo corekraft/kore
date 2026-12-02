@@ -5,7 +5,6 @@ import { fakeRunner } from "./runtime-support.js";
 
 const margin = 120_000;
 
-/** Sends one call through the decorator and returns the inner runner's mock. */
 async function throughDecorator(
   command: string,
   args: string[],

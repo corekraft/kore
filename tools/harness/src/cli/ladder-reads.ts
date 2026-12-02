@@ -1,8 +1,6 @@
-// The ledger's reopens and closes of listed issues, read for flow ladder: a reopen of a listed issue, and the first close the ledger recorded for each. Pure: the events come in as values, and nothing is read from the ledger.
 import type { Reopen } from "../flow/index.js";
 import type { LedgerEvent } from "../ledger/index.js";
 
-/** Each reopen of a listed issue the ledger recorded, with when it landed; a reopen of any other issue is left out. */
 export function reopensOf(
   events: readonly LedgerEvent[],
   listed: ReadonlySet<number>,
@@ -16,7 +14,6 @@ export function reopensOf(
   );
 }
 
-/** The first close the ledger recorded for each listed issue, by number: the close a reopen undoes when the issue is open now. */
 export function closesOf(
   events: readonly LedgerEvent[],
   listed: ReadonlySet<number>,

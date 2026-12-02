@@ -1,15 +1,11 @@
-// Whether an Evidence section carries the parts its profile requires (ADR 0195): the judge-evidence
-// item would refuse a section that states a skip where its profile needs the part.
 import type { AuditFinding } from "../judge/index.js";
 import type { Profile } from "./profile.js";
 import { PROOF_SKIP } from "./section.js";
 
 export const PROFILE_ITEM = "evidence-profile";
 
-/** A Diagram part that opens with a mermaid fence: three or more backticks, then `mermaid`, whatever width the writer's fence was. */
 const MERMAID_FENCE = /^`{3,}mermaid(?![\w-])/;
 
-/** The text of one `### <name>` part of a section, trimmed; empty when the section has no such part. */
 function partOf(section: string, name: string): string {
   const lines = section.split("\n");
   const at = lines.findIndex((line) => line.trim() === `### ${name}`);
@@ -21,11 +17,6 @@ function partOf(section: string, name: string): string {
   return (end < 0 ? rest : rest.slice(0, end)).join("\n").trim();
 }
 
-/**
- * The profile findings of a section: one for each part its profile requires that the section
- * skips or leaves out. A live proof or an activation records its outcome elsewhere, so only
- * a code profile's Diagram and tests and a decision's brief are read.
- */
 export function profileFindings(
   pr: number,
   profile: Profile,

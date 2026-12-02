@@ -19,7 +19,6 @@ import { isTimestamp } from "./schema.js";
 import { readyEvents } from "./github-poll-ready.js";
 import { pollGithub } from "./github-poll.js";
 
-// Factories, not automocks: an automock loads the real module, which the budget charges to each test. The poll's same-domain helpers with behaviour are mocked (ADR 0098); its constant stays real.
 vi.mock("./poll-lock.js", () => ({ acquire: vi.fn() }));
 vi.mock("./schema.js", () => ({ isTimestamp: vi.fn() }));
 vi.mock("./github-poll-ready.js", () => ({ readyEvents: vi.fn() }));
@@ -30,7 +29,6 @@ vi.mock("./github-rate.js", async (importOriginal) => ({
 
 const REPO = "corekraft/kore";
 
-/** One poll over fakes, whose ledger already holds the given events. */
 function setup(gh: Gh, held: ReturnType<typeof known>[] = []) {
   const runner = fakeRunner();
   answerGh(runner, gh);

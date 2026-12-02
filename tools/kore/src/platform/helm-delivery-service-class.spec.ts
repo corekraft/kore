@@ -1,4 +1,3 @@
-// ADR: 0154
 import { beforeEach, expect, test, vi } from "vitest";
 import type { ChartDeliveryValues } from "../config/index.js";
 import { helmUpgradeArgs } from "./helm.js";

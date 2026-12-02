@@ -6,7 +6,6 @@ import { isSessionClosed } from "./session-closed.js";
 import { sessionStuckStartFreesFor } from "./stuck-start-flag.js";
 import { place, type Worktree } from "./worktree.js";
 
-/** What a session reserves before it starts: the registry that holds its record, the directory it runs in, and the main checkout. */
 export interface Reserved {
   registry: SessionRegistry;
   cwd: string;
@@ -14,12 +13,6 @@ export interface Reserved {
   worktree?: Worktree;
 }
 
-/**
- * A record that isSessionClosed reads as closed (its hc terminal finished or gone, or a starting record stuck past
- * STUCK_START_AGE_MS with no live labelled terminal, #2848) frees its name: it is written back with closedAt now, which
- * the registry's own check reads. This is the reserve call that writes closedAt. A live terminal, or any other lookup
- * error, leaves the record as it is.
- */
 async function settleClosedTerminal(
   deps: CliDeps,
   registry: SessionRegistry,
@@ -45,10 +38,6 @@ async function settleClosedTerminal(
   }
 }
 
-/**
- * Reserves a session's name and place: refused while a record for the name is open, else the worktree (or the caller's
- * directory) and the main checkout. Nothing is started here, so a refusal leaves no terminal behind.
- */
 export async function reserve(
   deps: CliDeps,
   options: Record<string, string | boolean>,

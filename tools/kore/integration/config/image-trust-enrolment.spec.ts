@@ -4,8 +4,6 @@ import { join } from "node:path";
 import { test } from "vitest";
 import { findRoot, loadRepository } from "../../src/config/index.js";
 
-// ADR: 0181
-
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
@@ -73,11 +71,6 @@ test("local keeps its key platform trust untouched", async () => {
 
 const enrolmentLabel = "policy.sigstore.dev/include";
 
-// The only files that may carry the enrolment label: the two creators of the
-// golden-path namespaces, behind golden-path-template-admission (ADR 0181), and
-// the Organization composition, which enrols each suborg namespace behind
-// suborg-tenancy (ADR 0165, issue 1550). Any other chart or overlay that carries
-// it fails this guard.
 const flagGatedEnrolmentFiles = [
   "infra/charts/golden-path-delivery/templates/applicationset.yaml",
   "infra/charts/platform-apis/templates/service-composition.yaml",

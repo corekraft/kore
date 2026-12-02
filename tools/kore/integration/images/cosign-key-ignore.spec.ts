@@ -6,7 +6,6 @@ import { loadRepository } from "../../src/config/index.js";
 
 const run = promisify(execFile);
 
-/** No GIT_* variable: under a git hook GIT_DIR names the real repository, which git would read (#368). */
 const gitEnv = Object.fromEntries(
   Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_")),
 );

@@ -4,7 +4,6 @@ import type { Repository, SeedEvidence } from "./types.js";
 
 const digest = /@sha256:[0-9a-f]{64}$/;
 
-/** One image the release mirror may copy, whether a seed or only approved. */
 export interface ApprovedEntry {
   name: string;
   image: string;
@@ -12,10 +11,6 @@ export interface ApprovedEntry {
   seed: boolean;
 }
 
-/**
- * The full approved list (ADR 0033): the seeds, which stay the bootstrap
- * exception, then the images that are approved but not seeds.
- */
 export function approvedImageList(repository: Repository): ApprovedEntry[] {
   return [
     ...repository.seeds.seeds.map((seed) => ({
@@ -77,14 +72,12 @@ function approvedErrors(repository: Repository): string[] {
   });
 }
 
-/** Problems with the whole approved list: the seeds and the other images. */
 export async function imageListErrors(
   repository: Repository,
 ): Promise<string[]> {
   return [
     ...(await seedErrors(repository)),
     ...approvedErrors(repository),
-    // A malformed list is already reported above; there is nothing to rewrite.
     ...(Array.isArray(repository.approved?.images)
       ? await managedMirrorErrors(repository, approvedImageList(repository))
       : []),

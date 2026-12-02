@@ -1,8 +1,3 @@
-// ADR: 0035
-// Real units together, no cluster: app status reads the real platform status
-// for the admission components. Only the runner is faked. A new managed
-// workload is denied while the registry or signature verifier is unavailable,
-// so app status says so rather than showing only Helm's view.
 import { copyFile, mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

@@ -1,4 +1,3 @@
-// ADR: 0114
 import { expect, test, vi } from "vitest";
 import { dashboardSidecarHelmArgs } from "./dashboard-sidecar.js";
 import { fakeEnvironment } from "./config-support.js";

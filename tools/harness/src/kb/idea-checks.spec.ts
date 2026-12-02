@@ -1,6 +1,3 @@
-// Frontmatter checks for idea records (ADR 0079): required fields, enumerations, workflow state, links and the Outcome section.
-// Docs: infra/plans/4-knowledge.md#step-3-knowledge-health-check
-
 import { beforeEach, expect, test, vi } from "vitest";
 import { checkIdea, IDEA_NAME } from "./idea-checks.js";
 import { finding, frontmatter, type Finding } from "./markdown.js";

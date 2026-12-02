@@ -1,9 +1,3 @@
-// Runs typecheck, lint and the related unit tests for the files given, by hand.
-// Usage: mise run test-related <files>   (paths from the repository root)
-// The commit hook's related-tests.mjs picks the tests, so one script owns that
-// logic. Nothing here starts a cluster or an integration run (ADR 0098).
-// Docs: docs/guides/contributor.md (Commit hooks)
-
 import { spawnSync } from "node:child_process";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -15,7 +9,6 @@ const PACKAGES = [
   { name: "harness", dir: "tools/harness" },
 ];
 
-/** The npm steps to run for these repository-relative files, in order. */
 export function commands(files) {
   const steps = [];
   for (const { name, dir } of PACKAGES) {
@@ -40,7 +33,6 @@ export function commands(files) {
   return steps;
 }
 
-/** Runs every step, reporting each failure; returns the first non-zero exit code. */
 export function run(files, exec = spawnSync) {
   let first = 0;
   for (const step of commands(files)) {

@@ -30,12 +30,6 @@ import { escapeRegExp, localPlatform } from "../local-platform-support.js";
 
 const platform = await localPlatform();
 
-// ADR: 0042
-// The platform domain is written once, in the environment's platform field.
-// These specs render the real charts to prove every copy follows it, and that
-// every route host on the platform Gateway has a listener hostname that serves
-// it, without a cluster.
-
 const derived = [
   "kore-platform-apis",
   "kore-platform-keycloak",
@@ -57,8 +51,6 @@ function render(repository: Repository, name: string): string {
   );
 }
 
-// The Backstage chart's schema is closed to the feature flags kore passes the
-// other charts, so it renders from its value files and the derived domain.
 function renderBackstage(repository: Repository): string {
   const component = repository.catalog.components.find(
     (c) => c.name === "kore-platform-backstage",
@@ -82,8 +74,6 @@ function renderBackstage(repository: Repository): string {
   );
 }
 
-// The shared Gateway adds the organization's wildcard listener, so the route
-// host specs state the flag instead of reading the local overlay's default.
 const sharedGatewayFlag = "platform-shared-gateway";
 
 function withSharedGateway(repository: Repository, on: boolean): Repository {
@@ -214,7 +204,6 @@ test("every route host on the platform Gateway has a listener hostname that serv
       render(repository, "kore-platform-config"),
       renderReferenceRoute(repository, domain),
     ].join("\n---\n");
-    // Every route host must have a listener on the internal Gateway.
     const gateway = internalGateway(repository.environment);
     const errors = routeHostErrors(rendered, gateway);
     assert.deepEqual(errors, []);
@@ -239,12 +228,6 @@ test("a route host the platform Gateway has no listener for fails the check, nam
   );
 });
 
-// The charts, namespaces and platform wildcard kore composes for the six
-// releases the flags-off handover hands over, from the same lock and catalog
-// the release renders with, so the render takes what production composes.
-// The flags-off handover: argocd delivery on, every other catalog flag off, so
-// six releases are handed over. Production composes the values from a lock
-// that covers each of them.
 async function composedDelivery() {
   const repository = await loadRepository("local");
   const flags = new Set([

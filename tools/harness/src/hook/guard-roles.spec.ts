@@ -7,7 +7,6 @@ import {
   REPORTING_ROLES,
 } from "./guard-roles.js";
 
-/** The eleven factory roles (idea 0090), listed here and not imported, so a role dropped from the registry fails this spec. */
 const FACTORY = [
   "orchestrator",
   "griller",

@@ -260,7 +260,7 @@ test("an interrupted process frees its lock on exit instead of leaving it for st
   await vi.waitFor(() => expect(handlers).toHaveLength(1));
   await expect(access(lockPath)).resolves.toBeUndefined();
 
-  handlers[0]?.(); // the process exits mid-operation
+  handlers[0]?.();
 
   await expect(access(lockPath)).rejects.toThrow();
   pending();

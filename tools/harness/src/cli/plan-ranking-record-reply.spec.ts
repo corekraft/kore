@@ -1,9 +1,3 @@
-// `plan ranking-record` on the owner's reply: an invalid reply gets one signed refusal on the ranking item and writes
-// nothing; a rerun posts nothing new; a schema refusal posts nothing, since the owner's reply is not at fault; and a
-// duplicate item is refused cleanly. The ranking reader, the issue resolver and the gh-result check (plan-ranking-ask),
-// the plan reply functions, the refusal helpers, the sender and the owner login are faked (ADR 0098), so this spec
-// asserts the command's own wiring. The gh runner is faked and answers every call, so nothing is posted.
-
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   RankingError,
@@ -78,7 +72,6 @@ interface Reply {
 
 const OK: Reply = { code: 0, stdout: "", stderr: "" };
 
-/** The comments the gh listing prints, one JSON object per line, as the jq filter writes them. */
 function listingOf(comments: readonly Comment[]): string {
   return comments
     .map((c) =>
@@ -87,7 +80,6 @@ function listingOf(comments: readonly Comment[]): string {
     .join("\n");
 }
 
-/** A runner that answers the listing with the comments, and every other call with nothing; nothing is sent. */
 function runnerWith(comments: readonly Comment[]) {
   return vi.fn(
     (
@@ -125,14 +117,12 @@ function contextFor(runner: Runner) {
   return { context, stdout, writeFile };
 }
 
-/** The gh issue comments a run posted, each as its arguments and its body. */
 function postsOf(runner: Runner) {
   return runner.mock.calls
     .filter(([, args]) => args[0] === "issue" && args[1] === "comment")
     .map(([, args, options]) => ({ args, body: options?.input ?? "" }));
 }
 
-/** Makes the owner's reply invalid: the reply is read, and applying it raises the refusal. */
 function invalidReply(reply: { id: number; login: string; body: string }) {
   vi.mocked(ownerReplyTo).mockReturnValueOnce(reply);
   vi.mocked(applyReply).mockImplementationOnce(() => {

@@ -1,28 +1,17 @@
-// The stop hook's priced token split (#1001, spec #997): per model and prompt step, the
-// requests and their input, cache-write (5 minute and 1 hour), cache-read and output
-// tokens, and the first request's prompt size. Since #1032 it also holds the largest prompt
-// and, when a compaction cap is set, the count of requests over it. The ledger holds these
-// numbers and the model name only; the prices are applied where the reading is read
-// (flow/writer-prices.ts). token.usage is counted beside it by feedback-tokens.ts and is
-// not changed by this file.
-
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promptStepOf, type PromptStep } from "../flow/index.js";
 import { isName, type SplitOrigin } from "../ledger/index.js";
 import type { FileSystem } from "../runtime/index.js";
 
-/** The compaction cap the stop hook reads with the split; see compaction-cap.ts (#1032). */
 export { compactionCapOf } from "./compaction-cap.js";
 
-/** Where a session keeps its split position between stops. */
 export const splitStateFile = (session: unknown): string =>
   join(
     tmpdir(),
     `kore-split-${(typeof session === "string" ? session : "default").replace(/[^\w.-]/g, "_")}.json`,
   );
 
-/** One request's tokens by kind, as the transcript's usage gives them. */
 export interface Usage {
   input: number;
   cacheWrite5m: number;
@@ -31,16 +20,13 @@ export interface Usage {
   output: number;
 }
 
-/** One assistant message's usage, with the id that replaces it when it streams again. */
 export interface Request {
   id?: string;
   model: string;
-  /** Input, cache writes and cache reads together: the length of the request's prompt. */
   prompt: number;
   usage: Usage;
 }
 
-/** The requests of one prompt step, by kind of token. */
 export interface StepTotals {
   requests: number;
   input: number;
@@ -50,11 +36,6 @@ export interface StepTotals {
   output: number;
 }
 
-/**
- * One model's totals: its first request's prompt size, and each prompt step's totals. The
- * largest prompt and the over-cap count cover its requests before the last one counted
- * (`SplitState.last`), so that request can be replaced exactly when it streams in again.
- */
 export interface ModelSplit {
   model: string;
   firstPrompt: number;
@@ -64,11 +45,6 @@ export interface ModelSplit {
   high: StepTotals;
 }
 
-/**
- * The split so far, and the complete lines it has read (`offset`). `last` is the last
- * request counted, so a copy of it that streams in later replaces its count; `lastOver`
- * is whether it was over the compaction cap when it was read.
- */
 export interface SplitState {
   offset: number;
   models: ModelSplit[];
@@ -90,7 +66,6 @@ const zero = (): StepTotals => ({
 const count = (v: unknown): number =>
   Number.isSafeInteger(v) && (v as number) >= 0 ? (v as number) : 0;
 
-/** One assistant line's request, or undefined for a line with no usage, no name or no JSON. */
 function requestOf(raw: string): Request | undefined {
   try {
     const value = JSON.parse(raw) as {
@@ -133,7 +108,6 @@ function requestOf(raw: string): Request | undefined {
       usage: tokens,
     };
   } catch {
-    // A line that is not JSON carries no usage.
     return undefined;
   }
 }
@@ -147,7 +121,6 @@ const addTo = (t: StepTotals, u: Usage, sign: 1 | -1): StepTotals => ({
   output: t.output + sign * u.output,
 });
 
-/** Adds (+1) or takes back (-1) one request in its model's totals for its prompt step. */
 function applied(models: ModelSplit[], r: Request, sign: 1 | -1): ModelSplit[] {
   const found = models.find((m) => m.model === r.model);
   const base: ModelSplit = found ?? {
@@ -168,10 +141,6 @@ function applied(models: ModelSplit[], r: Request, sign: 1 | -1): ModelSplit[] {
     : models.map((m) => (m === found ? next : m));
 }
 
-/**
- * Folds the last counted request into its model's largest prompt and over-cap count, because
- * a newer request now follows it and it can no longer stream in again.
- */
 function folded(models: ModelSplit[], r: Request, over: boolean): ModelSplit[] {
   return models.map((m) =>
     m.model === r.model
@@ -184,13 +153,6 @@ function folded(models: ModelSplit[], r: Request, over: boolean): ModelSplit[] {
   );
 }
 
-/**
- * Adds the complete lines of `text` (the transcript from `state.offset`) to the split. A
- * request whose prompt is over `cap` counts toward the over-cap count; a prompt equal to the
- * cap is not over it. A half-written last line is left for the next stop. A copy of the last
- * message that streams in again replaces its earlier count, as token.usage does. Only numbers
- * and model names are kept; no text leaves this function.
- */
 export function advanceSplit(
   state: SplitState,
   text: string,
@@ -226,10 +188,6 @@ export function advanceSplit(
   };
 }
 
-/**
- * A model's largest prompt and over-cap count, with the last request counted included when
- * it is this model's.
- */
 function figuresOf(
   m: ModelSplit,
   state: SplitState,
@@ -266,15 +224,10 @@ const flat = (m: ModelSplit, state: SplitState, cap?: number): SplitOrigin => {
   };
 };
 
-/**
- * The ledger reading of each model in the split: its cumulative numbers, no text. The
- * over-cap count is left out when no cap is given, so a session with no cap never reads zero.
- */
 export function readingsOf(state: SplitState, cap?: number): SplitOrigin[] {
   return state.models.map((m) => flat(m, state, cap));
 }
 
-/** A model's figures in a saved state; a state saved before #1032 has none, so it is read again. */
 const isCounted = (m: unknown): boolean => {
   const { priorLargest, priorOver } = (m ?? {}) as Partial<ModelSplit>;
   return Number.isSafeInteger(priorLargest) && Number.isSafeInteger(priorOver);
@@ -300,12 +253,6 @@ function parseSplit(text: string): SplitState {
   }
 }
 
-/**
- * The readings of the models whose numbers grew since the last stop, each cumulative,
- * and the state saved for the next stop. Only the transcript from the saved offset is
- * read, against the compaction cap when one is set. Best effort: an unreadable transcript
- * reports nothing rather than failing the stop.
- */
 export async function readSplit(
   fs: FileSystem,
   path: unknown,

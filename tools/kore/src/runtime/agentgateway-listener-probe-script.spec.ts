@@ -3,12 +3,6 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-// Docs: docs/operations/agentgateway-listener-probe.md
-// The probe answers one question for #1195: can agentgateway serve a TLS
-// passthrough listener and an HTTPS terminating listener on one port, and can
-// a listener set add one of them? The script is opt-in and creates a cluster,
-// so these specs read it as text and pin the order of its phases.
-
 const script = readFileSync(
   join(
     dirname(fileURLToPath(import.meta.url)),
@@ -156,7 +150,6 @@ describe("agentgateway listener probe, what counts as working", () => {
   it("records a failed variant instead of stopping, and names the registry fallback for a failed mixed variant", () => {
     expect(script).toContain("registry gets its own loopback port");
     expect(script).toContain("#1195");
-    // a failing variant must never abort the run before the results file
     expect(script).toMatch(/check_variant[\s\S]*\|\| true/);
   });
 

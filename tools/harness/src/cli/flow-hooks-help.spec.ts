@@ -1,4 +1,3 @@
-// The `flow hooks` help record: it names each flag the command takes, its three exit codes, and that it writes nothing.
 import { describe, expect, it } from "vitest";
 import { hooksHelp } from "./flow-hooks-help.js";
 

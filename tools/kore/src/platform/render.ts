@@ -36,7 +36,6 @@ async function validateManifest(
   );
 }
 
-/** The options of a render. Offline renders without a cluster: no kubectl call at all. */
 export interface RenderOptions {
   offline?: boolean;
 }
@@ -72,7 +71,6 @@ async function renderChart(
   return result.stdout;
 }
 
-/** Validates a rendered chart with a client dry-run; the cluster-free render never calls this. */
 async function validateRendered(
   runner: Runner,
   rendered: string,
@@ -84,12 +82,6 @@ async function validateRendered(
   );
 }
 
-/**
- * Renders the platform's components. The default render validates each one with
- * a kubectl client dry-run. The offline render makes no cluster call: it renders
- * each chart the same way and skips the kubectl step, and skips a manifest
- * component, which nothing but that step reads.
- */
 export async function platformRender(
   repository: Repository,
   runner: Runner,
@@ -102,7 +94,6 @@ export async function platformRender(
   if (target) {
     await mkdir(target, { recursive: true });
   }
-  // The render composes what up composes, so a read-only render hands each chart the same values (issue 1553).
   const composed = await composeSuborgDelivery(repository, runner);
   for (const component of orderedComponents(composed.catalog)) {
     if (component.kind === "manifest") {

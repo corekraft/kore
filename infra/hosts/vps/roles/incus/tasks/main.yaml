@@ -26,7 +26,6 @@
   ansible.builtin.command: incus storage list --format csv
   register: incus_pools
   changed_when: false
-  # A dry run on a host without Incus yet has nothing to read.
   failed_when: incus_pools.rc != 0 and not ansible_check_mode
   check_mode: false
 

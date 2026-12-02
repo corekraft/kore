@@ -10,11 +10,6 @@ import {
 } from "./answer-reading.js";
 import { READING_COMMAND } from "./post.js";
 
-// The reading rules' pure helpers (#2259): which reading a session posted after the owner's latest free-text
-// reply, the option a reading names with "read as option <X>", and an option's letter. The reply classifier and
-// the sender reader are mocked, so this spec tests only how the rules read what those return.
-
-// The option readers are answer-reading.ts's re-export of option-name.ts, which option-name.spec.ts tests.
 vi.mock("./option-name.js");
 vi.mock("../ledger/index.js", () => ({
   classifyDecisionReply: vi.fn(),

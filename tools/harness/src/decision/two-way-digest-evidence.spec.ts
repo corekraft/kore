@@ -6,10 +6,6 @@ import { readSender } from "../sender/index.js";
 import { twoWayDigestItems } from "./two-way-digest.js";
 import { HEAD, OWNER, REPO, SINCE, pull } from "./two-way-digest-support.js";
 
-// The gatherer's evidence link: one kore/evidence status read per unasked merge, through the runner, and
-// the link or reason the evidence resolver gives for it. The resolver, the status parser, the judge and
-// the sender are mocked, so each test sets what they return and asserts only what the gatherer hands them.
-
 vi.mock("../evidence/index.js");
 vi.mock("../judge/index.js");
 vi.mock("../sender/index.js");
@@ -22,7 +18,6 @@ const FAILED_READ = {
   stderr: "HTTP 404: Not Found",
 };
 
-/** The gatherer for the given pull requests: the items, or the message of the read that refused. */
 function gather(pulls: ReturnType<typeof pull>[]) {
   return twoWayDigestItems({
     since: SINCE,

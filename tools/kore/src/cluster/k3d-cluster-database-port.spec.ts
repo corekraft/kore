@@ -14,8 +14,6 @@ import { waitForClusterReady } from "./readiness.js";
 import { READINESS, TRUST, TRUST_VOLUMES } from "./k3d-cluster-support.js";
 import { checkHostPorts } from "./k3d-ports.js";
 
-// ADR: 0136
-
 vi.mock("../images/index.js");
 vi.mock("./readiness.js");
 vi.mock("./k3d-drift.js", async (importOriginal) => ({

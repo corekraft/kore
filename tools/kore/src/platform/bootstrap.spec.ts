@@ -43,7 +43,6 @@ const gate = fakeComponent({ name: "gate", phase: "core" });
 const policy = fakeComponent({ name: "policy", phase: "configuration" });
 const enforce = fakeComponent({ name: "enforce", phase: "enforcement" });
 
-/** Every collaborator records its name, so a test can assert the whole order. */
 let order: string[];
 
 beforeEach(() => {
@@ -80,7 +79,6 @@ test("a local cluster that is up is used as it is, with nothing created", async 
   expect(order[0]).toBe("cluster");
 });
 
-/** A running kore-local entry in the shape `k3d cluster list --output json` reports, with its load balancer's mappings. */
 function listedCluster(portMappings: Record<string, Binding[]>): string {
   return JSON.stringify([
     {
@@ -106,7 +104,6 @@ interface Binding {
   HostPort: string;
 }
 
-/** The mappings of a cluster created before the 443 cutover: 8443 on the entry point and no 443 (#1683). */
 const preCutoverMappings: Record<string, Binding[]> = {
   "30443/tcp": [{ HostIp: "127.0.0.1", HostPort: "8443" }],
   "31053/tcp": [{ HostIp: "127.0.0.1", HostPort: "1053" }],
@@ -115,13 +112,11 @@ const preCutoverMappings: Record<string, Binding[]> = {
   "6443/tcp": [{ HostIp: "127.0.0.1", HostPort: "41234" }],
 };
 
-/** The same cluster after the cutover: the 443 entry point published. */
 const cutoverMappings: Record<string, Binding[]> = {
   ...preCutoverMappings,
   "30443/tcp": [{ HostIp: "127.0.0.1", HostPort: "443" }],
 };
 
-/** The local overlay's published ports, with platform-dns and database-routes on, as the running cluster is compared. */
 const localWithPorts = fakeRepository({
   provider: "k3d",
   k3d: {
@@ -158,7 +153,6 @@ const localWithPorts = fakeRepository({
   },
 });
 
-/** Sets the flags the running-cluster check reads: the ports' flags on, and drift-listing-mappings as given. */
 function setDriftFlag(on: boolean): void {
   vi.mocked(featureEnabled).mockImplementation(
     (_environment, flag) =>
@@ -168,7 +162,6 @@ function setDriftFlag(on: boolean): void {
   );
 }
 
-/** A runner whose `k3d cluster list` answers the given listing, and whose every other command answers nothing. */
 function listingRunner(listing: string) {
   return fakeRunner((command) => (command === "k3d" ? listing : "")).runner;
 }

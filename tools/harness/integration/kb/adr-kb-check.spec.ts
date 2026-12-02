@@ -20,7 +20,6 @@ async function kbFindings(fs: MemoryFs) {
   });
 }
 
-/** The fixture with a domain's ADR 0150 in its decisions folder, and its index line when `indexed`. */
 function withDomainAdr(indexed: boolean) {
   const f = fixture();
   f.fs.files.set(DOMAIN, adrFile("0150", "sessions"));

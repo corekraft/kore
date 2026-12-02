@@ -16,14 +16,12 @@ const IDEA_0015 = readFileSync(
   "utf8",
 );
 
-/** The #849 cut on #803, as idea 0015 records it: the counts before and after #553, and the owner. */
 const CUT_LINES: readonly string[] = [
   "- Before #553: 33 sessions with habit follow-ups, 2 with real breaks; 54 follow-ups counted: 49 habit, 2 real break, 3 dropped.",
   "- After #553: 4 sessions with habit follow-ups, 1 with real breaks; 19 follow-ups counted: 6 habit, 4 real break, 9 dropped.",
   '- Owner of "run related tests, not the full suite": writer.md, alone (advisor decision on #803, 2026-11-17).',
 ];
 
-/** Each standing writer rule, as the sentence that states it in writer.md. */
 const STANDING_RULES: Record<string, string> = {
   "merge origin/main, never rebase or force-push":
     "Merge `origin/main` into your branch; never rebase or force-push.",
@@ -39,7 +37,6 @@ const STANDING_RULES: Record<string, string> = {
     "You never merge: only the judge merges, through its merge tool, after re-running the precheck.",
 };
 
-/** How many times the sentence appears in the text, so a rule stated twice shows as 2. */
 function occurrences(text: string, sentence: string): number {
   return text.split(sentence).length - 1;
 }

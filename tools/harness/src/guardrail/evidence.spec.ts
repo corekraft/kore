@@ -1,7 +1,3 @@
-// The request evidence unit: four summary figures for one guardrail, read from a
-// retro-scan report. Pure; the report is plain data, so nothing is mocked.
-// Docs: infra/plans/12-self-improving-loop.md#step-4-guardrail-activation-gate
-
 import { describe, expect, it } from "vitest";
 import { classifyAudit, requestEvidence } from "./evidence.js";
 import { GuardrailError } from "./inventory.js";

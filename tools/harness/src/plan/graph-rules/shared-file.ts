@@ -1,11 +1,6 @@
 import type { GraphNode, WorkGraph } from "../graph.js";
 import type { Finding } from "./finding.js";
 
-/**
- * Two open tickets that nothing blocks, and that touch the same file or one inside the other's
- * directory, need a blocked-by link between them (ADR 0192): built in parallel, they collide. A
- * ticket with an open blocker is not compared, since it is not ready to run beside the other yet.
- */
 export function sharedFileFindings(graph: WorkGraph): Finding[] {
   const linked = new Set(
     graph.edges.map((edge) => pairKey(edge.blocker, edge.blocked)),
@@ -28,7 +23,6 @@ export function sharedFileFindings(graph: WorkGraph): Finding[] {
   return found;
 }
 
-/** Whether an open ticket blocks this one: a blocked-by link to a ticket that is still open. */
 function isBlocked(number: number, graph: WorkGraph): boolean {
   return graph.edges.some(
     (edge) =>
@@ -37,7 +31,6 @@ function isBlocked(number: number, graph: WorkGraph): boolean {
   );
 }
 
-/** The first pair of paths, one from each ticket, that name the same file or a directory holding the other. */
 function sharedPath(
   first: GraphNode,
   second: GraphNode,
@@ -52,19 +45,16 @@ function sharedPath(
   return undefined;
 }
 
-/** Whether two paths name the same file, or one names a directory that holds the other. */
 function overlaps(a: string, b: string): boolean {
   const x = normalize(a);
   const y = normalize(b);
   return x === y || x.startsWith(`${y}/`) || y.startsWith(`${x}/`);
 }
 
-/** A path without a leading `./` or a trailing slash, so `dir` and `dir/` name one directory. */
 function normalize(path: string): string {
   return path.replace(/^\.\//, "").replace(/\/+$/, "");
 }
 
-/** A pair of issues in one fixed order, so either direction of a link reads the same. */
 function pairKey(a: number, b: number): string {
   return `${Math.min(a, b)}-${Math.max(a, b)}`;
 }
@@ -78,7 +68,6 @@ function findingOf(
   const b = second.number;
   const message = `#${a} touches ${mine} and #${b} touches ${theirs}, which share a file or a directory, and no blocked-by link joins them.`;
   if (crossesProducts(first, second)) {
-    // The cross-product rule refuses a hot-file link between two products, so the advice cannot be that link.
     return {
       rule: "shared-file",
       severity: "error",
@@ -96,7 +85,6 @@ function findingOf(
   };
 }
 
-/** Whether both tickets are labelled, and with different products; an unlabelled ticket is not judged across products. */
 function crossesProducts(first: GraphNode, second: GraphNode): boolean {
   return (
     first.product !== undefined &&

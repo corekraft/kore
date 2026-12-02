@@ -1,11 +1,6 @@
-// ADR: 0043 (the handover values)
 import { expect, test } from "vitest";
 import { fakeRepository, fakeRunner } from "./platform-support.js";
 import { koreRepositoryURL } from "./kore-repository.js";
-
-// Issue 1553: the Kore repository URL is the git origin, read the same way by every command
-// that composes a delivery value from it, so the golden-path sync and the suborg AppProjects
-// name one repository, and a read-only render sees the same URL that up does.
 
 const repository = fakeRepository();
 

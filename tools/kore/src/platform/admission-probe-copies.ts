@@ -15,17 +15,10 @@ import {
 } from "../images/index.js";
 import type { Runner } from "../runtime/index.js";
 
-// ADR: 0028
-// Probe images for the opt-in live admission specs: throwaway copies pushed to
-// a repository no application uses.
-
-/** Repositories the live specs write to; never used by an application. */
 const probeRepository = "kore-admission-probe";
 
 export interface UntrustedImages {
-  /** Pushed to the internal registry; nobody signed it. */
   unsigned: string;
-  /** Signed with a throwaway key whose public half no policy trusts. */
   foreignSigned: string;
 }
 
@@ -36,7 +29,6 @@ export interface ProbeDependencies {
 
 type PublishSession = Parameters<Parameters<typeof withPublishSession>[2]>[0];
 
-/** Copies `source` into probe repository `name` with the push identity. */
 async function pushProbeCopy(
   repository: Repository,
   runner: Runner,
@@ -61,11 +53,6 @@ async function pushProbeCopy(
   return `${copy.address}/${path}@${await digestOf(path, session.client)}`;
 }
 
-/**
- * Copies `source` into its own probe repository and signs it with the
- * cluster's current local signing key through kore's own signer; the private
- * key is only ever named by its k8s:// reference.
- */
 export async function publishSignedCopy(
   repository: Repository,
   runner: Runner,
@@ -106,13 +93,6 @@ export async function publishSignedCopy(
   );
 }
 
-/**
- * Copies the already-staged `source` image into two probe repositories with
- * the push identity (a signature belongs to its repository, so a copy under a
- * new name carries none), then signs one of them with a key generated in a
- * temporary directory and deleted afterwards. The key never reaches the
- * cluster, the repository, or an argument other than its temporary path.
- */
 export async function publishUntrustedCopies(
   repository: Repository,
   runner: Runner,

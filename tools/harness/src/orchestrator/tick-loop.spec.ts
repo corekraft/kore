@@ -8,7 +8,6 @@ import {
 const OK = { stdout: "Idea 1: waiting.\n", stderr: "", code: 0 };
 const THREW = { stdout: "", stderr: "TypeError: boom\n", code: 1 };
 
-/** Fake ports, each its own spy, with one call log across all of them. */
 function fakes(passes: Array<typeof OK | typeof THREW>, flags: boolean[] = []) {
   const calls: string[] = [];
   const queue = [...passes];

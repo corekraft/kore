@@ -20,7 +20,6 @@ vi.mock("./judge-shared.js", async (importOriginal) => ({
   repoOf: vi.fn(),
 }));
 
-/** A send-back whose --reason-file is read through a mock file system, from the working directory /work. */
 function fromFile(
   file: string | NodeJS.ErrnoException,
   options: Record<string, string | boolean> = {
@@ -47,7 +46,6 @@ function fromFile(
   return { context, run, readFile, write: ledger.write };
 }
 
-/** The refusal message the command handed to `failed`, from its first call. */
 function refusalOf(): string {
   const [, error] = vi.mocked(failed).mock.calls[0] ?? [];
   return (error as Error).message;

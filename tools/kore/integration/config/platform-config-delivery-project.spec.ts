@@ -15,8 +15,6 @@ import {
   type Resource,
 } from "../platform-config-delivery-resources-support.js";
 
-// ADR: 0043 (the AppProject admits only what the handed-over releases render)
-
 const group = (resource: Pick<Resource, "group" | "kind">) =>
   `${resource.group}/${resource.kind}`;
 
@@ -91,7 +89,6 @@ test("the AppProject whitelists exactly the cluster-scoped kinds the argocd-owne
   );
 }, 120_000);
 
-/** The local repository with platform-sync-window set as given; every other flag is the overlay's own. */
 async function withSyncWindow(on: boolean): Promise<Repository> {
   const base = await loadRepository("local");
   return {

@@ -1,4 +1,3 @@
-// ADR: 0138
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { parseCharts, renderCharts } from "../flag/index.js";
 import { IdeaError } from "../idea/index.js";

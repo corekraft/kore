@@ -5,8 +5,6 @@ metadata:
   namespace: {{ .Release.Namespace }}
   labels: {app.kubernetes.io/managed-by: Helm}
 spec:
-  # Cluster-internal only: nodes and pods reach the pinned ClusterIP, and kore
-  # reaches it through a port-forward (ADR 0034).
   type: ClusterIP
   {{- with .Values.service.clusterIP }}
   clusterIP: {{ . | quote }}
@@ -23,7 +21,6 @@ metadata:
   name: oci-registry
   namespace: {{ .Release.Namespace }}
   labels: {app.kubernetes.io/name: oci-registry, app.kubernetes.io/managed-by: Helm}
-# Neither the registry nor the proxy calls the Kubernetes API.
 automountServiceAccountToken: false
 ---
 apiVersion: apps/v1
@@ -40,8 +37,6 @@ spec:
     metadata:
       labels: {app.kubernetes.io/name: oci-registry}
       annotations:
-        # nginx does not reload and a subPath mount never refreshes, so a changed
-        # proxy configuration must replace the pod.
         checksum/proxy-config: {{ include (print $.Template.BasePath "/proxy-config.yaml") . | sha256sum }}
     spec:
       serviceAccountName: oci-registry
@@ -50,19 +45,13 @@ spec:
       priorityClassName: {{ .Values.priorityClass.name }}
       {{- end }}
       containers:
-        # The registry listens on loopback only; the proxy is the sole way in
-        # and enforces who may read and who may write (ADR 0034).
         - name: registry
           image: {{ .Values.image.repository }}:{{ .Values.image.tag }}@{{ .Values.image.digest }}
           imagePullPolicy: IfNotPresent
           env:
             - {name: REGISTRY_HTTP_ADDR, value: "127.0.0.1:5080"}
-            # The stock config runs a debug server on :5001 on every interface;
-            # keep it on loopback so /metrics never bypasses the proxy.
             - {name: REGISTRY_HTTP_DEBUG_ADDR, value: "127.0.0.1:5081"}
             {{- if index .Values.features "registry-tag-pruning" }}
-            # Manifest deletes, so `kore local up` can prune old per-run tags
-            # (ADR 0094). Only kore-push passes the proxy's method rules.
             - {name: REGISTRY_STORAGE_DELETE_ENABLED, value: "true"}
             {{- end }}
           readinessProbe:
@@ -89,8 +78,6 @@ spec:
           securityContext:
             allowPrivilegeEscalation: false
             capabilities: {drop: [ALL]}
-          # A TCP check stays bounded and independent of the 401 that /v2/
-          # returns without credentials.
           readinessProbe:
             tcpSocket: {port: registry}
             initialDelaySeconds: 2
@@ -113,11 +100,8 @@ spec:
           persistentVolumeClaim: {claimName: oci-registry}
         - name: proxy-config
           configMap: {name: oci-registry-proxy}
-        # Hashes only; kore generates it and streams it through stdin.
         - name: auth
           secret: {secretName: oci-registry-auth}
-        # Issued by cert-manager from the kore-owned CA (ADR 0058); the pod
-        # waits here until the certificate exists, so it never serves plain HTTP.
         - name: tls
           secret: {secretName: oci-registry-tls}
 ---

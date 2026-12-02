@@ -8,10 +8,8 @@ const read = (path: string) => readFileSync(join(ROOT, path), "utf8");
 
 const FORM = ".github/ISSUE_TEMPLATE/decision-brief.yml";
 
-/** The four two-way-door tests of ADR 0191, in the form's order. */
 const TESTS_ID = "two-way-tests";
 
-/** The fields a decision brief carries, in the order the owner reads them (ADR 0191). */
 const FIELD_IDS = [
   "question",
   "category",
@@ -30,11 +28,6 @@ interface FormItem {
   readonly text: string;
 }
 
-/**
- * The top-level entries of a GitHub issue form's `body:` list. The form is
- * a YAML file and the harness has no YAML parser, so the structure is read
- * from the layout this file uses: each entry opens with `  - type:`.
- */
 function formItems(yaml: string): FormItem[] {
   const lines = yaml.split("\n");
   const bodyAt = lines.indexOf("body:");
@@ -128,7 +121,6 @@ describe("the decision brief issue form", () => {
 });
 
 describe("the decision terms in the glossary", () => {
-  // The shared decision terms are defined once, in the context map; the roles stay in the factory glossary.
   const contextMap = read("docs/domains/context-map.md");
   const glossary = read("docs/domains/factory/GLOSSARY.md");
 

@@ -1,6 +1,3 @@
-// The capability and glossary check: every problem the parser found in a domain document is a finding, and a term one glossary defines twice is a finding at its second definition. A term two glossaries define is not one (ADR 0193). The check is pure over its input, so it needs no mocks (ADR 0098).
-// ADR: 0193
-
 import { expect, test } from "vitest";
 import { capabilityGlossaryCheck } from "./capability-glossary-check.js";
 import type { DomainInput } from "./domain-checks.js";
@@ -13,7 +10,6 @@ const CAPABILITIES = "docs/domains/images/CAPABILITIES.md";
 const FIX_TERM =
   "keep one definition; a term with two meanings is listed as a pair in docs/domains/context-map.md";
 
-/** A check input with the given parser problems and glossaries, and no tracked paths the check reads. */
 const input = (
   problems: DomainInput["documents"]["problems"],
   glossaries: Glossary[],

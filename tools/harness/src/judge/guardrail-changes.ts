@@ -1,6 +1,3 @@
-// The inventory changes a PR makes that need a person's approval on record: a rule landing in
-// enforce, a rule loosened, a rule removed. The judge's guardrail-activation item looks each up
-// among the guardrail.activated events. Plan: infra/plans/12-self-improving-loop.md (Step 4).
 import {
   GuardrailError,
   INVENTORY_PATH,
@@ -24,10 +21,6 @@ function read(text: string, side: string): Inventory {
   }
 }
 
-/**
- * Each `rule:from>to` change that needs an activation. A rule new in the diff has the
- * from-mode "new", which no activation event can have, so a new rule must start in audit.
- */
 export function guardrailChanges(before: string, after: string): string[] {
   const was = new Map(
     read(before, "base").guardrails.map((g) => [g.rule, g.mode]),
@@ -50,10 +43,6 @@ export function guardrailChanges(before: string, after: string): string[] {
 
 const RAW = ["api", "-H", "Accept: application/vnd.github.raw"] as const;
 
-/**
- * The changes the PR's diff makes to the inventory, read at the merge base and at the head;
- * undefined when the diff leaves the inventory alone.
- */
 export async function gatherGuardrailChanges(
   files: readonly ChangedFile[],
   api: Api,

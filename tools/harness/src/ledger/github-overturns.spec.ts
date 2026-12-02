@@ -8,7 +8,6 @@ import {
   overturnEvents,
 } from "./github-overturns.js";
 
-// Factories, not automocks: an automock loads the real module, which the budget charges to each test.
 vi.mock("./github-gh.js", () => ({
   asRecord: (value: unknown) =>
     typeof value === "object" && value !== null ? value : {},
@@ -32,12 +31,9 @@ const OWNER = "junners";
 const REPO = "corekraft/kore";
 const ISSUE = 862;
 
-/** Today's value: the sender line of an advisor's decision, which fromOverturns passes for every issue. */
 const ADVISOR_DECISION = { role: "advisor", command: "decision make" };
-/** The sender line of a writer's review post, measured the same way as a decision. */
 const WRITER_REVIEW = { role: "writer", command: "review post" };
 
-/** Comment bodies, keyed so the mocked sender reader can answer for each. */
 const DECISION = "decision body";
 const ADVISOR_OTHER_COMMAND = "advisor other body";
 const WRITER = "writer body";
@@ -68,7 +64,6 @@ const SENDERS = new Map<string, Sender>([
   ],
 ]);
 
-/** One issue comment as GitHub lists it: an id, a body, a time and a login. */
 function comment(
   id: number,
   body: string,

@@ -1,24 +1,14 @@
-// Whether a pull request's changed path is documentation, and whether a documentation diff alters a plan's or ADR's structure or a flow (ADR 0195, #2405). Pure: profile.ts reads them through changeOf.
-
-/** A documentation path: a Markdown file, outside the agent and skill prompts the harness runs. */
 export function isDocPath(path: string): boolean {
   return /\.md$/i.test(path) && !/^(\.claude|skills)\//.test(path);
 }
 
-/** Where a plan's or ADR's structure is its headings and steps. */
 const STRUCTURE_DIR = /^(infra\/plans|docs\/decisions)\//;
 const HEADING = /^\s*#{1,6}\s/;
 const STEP = /^\s*[-*+]\s+\[[ xX]\]/;
 const CHECKBOX = /\[[ xX]\]/;
-/** A flow: a Mermaid fence or diagram keyword, or an arrow, on a changed line. */
 const FLOW =
   /```mermaid|\b(flowchart|sequenceDiagram|stateDiagram(-v2)?|classDiagram|erDiagram)\b|\bgraph (TD|TB|LR|RL)\b|-->|->>|==>/;
 
-/**
- * Whether a unified diff of documentation alters a flow (a changed Mermaid or arrow line, in any
- * file), or a plan's or ADR's structure. A step's tick box is not structure: a step whose text
- * changes only its box nets to zero, and so does a heading moved without its text changing.
- */
 export function structuralIn(diff: string): boolean {
   let file = "";
   const net = new Map<string, number>();

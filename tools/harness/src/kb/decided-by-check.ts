@@ -1,6 +1,3 @@
-// kb-check's decided-by check: each ADR number a capability lists in decided-by must resolve through the ADR lookup to one ADR at its classified home. The parser reads the numbers only, so a reader whose tree holds no ADRs, such as measure's ladder, keeps the capability (ADR 0193).
-// ADR: 0193
-
 import {
   AdrDuplicateError,
   AdrHomeError,
@@ -12,7 +9,6 @@ import { readDomainDocuments } from "./domain-documents.js";
 import type { TreeDeps } from "./findings.js";
 import { finding, type Finding } from "./markdown.js";
 
-/** The largest ADR number: an ADR's number is four digits. */
 const LARGEST_ADR = 9999;
 const FIX_MISSING =
   "name an ADR that exists under docs/decisions or docs/domains/<domain>/decisions, or remove it";
@@ -20,7 +16,6 @@ const FIX_DUPLICATE = "renumber one so each ADR number names one file";
 const FIX_NUMBER =
   "give an ADR's number of up to four digits, such as decided-by: [193]";
 
-/** The finding one decided-by number has, or null when it resolves to one ADR; a lookup failure that is not an ADR error propagates. */
 async function numberProblem(
   capability: Capability,
   number: number,
@@ -62,10 +57,6 @@ async function numberProblem(
   }
 }
 
-/**
- * A finding for each decided-by number that names no ADR, or more than one, at its capability's
- * line. Async because the lookup reads the file system, like the bare ADR marker check.
- */
 export async function decidedByFindings(
   deps: TreeDeps,
   adrPath: AdrPathOf,

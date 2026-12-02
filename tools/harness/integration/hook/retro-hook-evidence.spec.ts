@@ -1,6 +1,3 @@
-// `harness hook retro-scan --evidence`: guard-block locations on top of the default report.
-// Docs: infra/plans/5-self-maintenance.md#step-2-deterministic-retrospective-scan
-
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -17,7 +14,6 @@ afterEach(removeTemps);
 
 const STAMP = "2026-11-03T00:00:00.000Z";
 
-/** A Bash call the guard blocked: its tool_use line, then its error result line. */
 const blocked = (id: string, rule: string): string[] => [
   JSON.stringify({
     type: "assistant",
@@ -40,7 +36,6 @@ const blocked = (id: string, rule: string): string[] => [
   }),
 ];
 
-/** A transcript folder holding one session, `bravo`, made of the given lines. */
 function transcripts(lines: string[]): string {
   const dir = join(temp(), "transcripts");
   mkdirSync(dir, { recursive: true });

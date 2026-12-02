@@ -31,7 +31,6 @@ const CONCLUDED: Concluded = {
   published: { commented: true, labelled: true, closed: true },
 };
 
-/** The outcome parseOutcome returns for the record flags below; a fixture, not behaviour. */
 function parsedOutcome() {
   return {
     kind: "experiment",
@@ -42,7 +41,6 @@ function parsedOutcome() {
   } as ReturnType<typeof parseOutcome>;
 }
 
-/** The deps a command reads, every one a fake the spec can assert on. */
 function fakeDeps() {
   return {
     root: vi.fn(() => Promise.resolve(ROOT)),
@@ -58,13 +56,11 @@ function fakeDeps() {
   };
 }
 
-/** A context for `outcome record` with the given flags. */
 function context(options: Record<string, string | boolean>, json = false) {
   const deps = fakeDeps();
   return { ctx: contextWith(deps, options, json), deps };
 }
 
-/** Makes the ledger the command opens: its list and record are mocks. */
 function withLedger(
   listed: Partial<LedgerEvent>[] = [],
   record: RecordResult = { ok: true, event: STORED },

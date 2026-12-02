@@ -12,7 +12,6 @@ import { pollEveryPeriod } from "./ledger-poll-every.js";
 import { pollOnce } from "./ledger-poll-once.js";
 import { repoOf } from "./poll-helpers.js";
 
-// The ledger, the root, the poll and its loop are doubles: their own specs cover them (ADR 0098).
 vi.mock("../ledger/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../ledger/index.js")>()),
   Ledger: vi.fn(function fakeLedger() {

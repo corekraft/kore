@@ -1,17 +1,13 @@
 import { nodeFileSystem, type FileSystem } from "./filesystem.js";
 import type { Runner } from "./runner.js";
 
-/** Where the host draws its power: the mains, its battery, or neither could be read. */
 export type Power = "ac" | "battery" | "unknown";
 
-// The quoted source name alone: pmset prints "Now drawing from '<source>'", and the
-// bundle's import scan would read that whole phrase as an import specifier.
 const AC = /'AC Power'/;
 const BATTERY = /'Battery Power'/;
 
 const SUPPLIES = "/sys/class/power_supply";
 
-/** The kernel's report for one supply: `Discharging` is the only status that is on battery. */
 async function batteryPower(
   fs: Pick<FileSystem, "readFile">,
   supply: string,
@@ -31,10 +27,6 @@ async function batteryPower(
   }
 }
 
-/**
- * Reads /sys/class/power_supply on Linux: no battery is the mains (a server or desktop),
- * any discharging battery is battery, and a supply that cannot be read is `unknown`.
- */
 async function readLinuxPower(
   fs: Pick<FileSystem, "readdir" | "readFile">,
 ): Promise<Power> {
@@ -51,11 +43,6 @@ async function readLinuxPower(
   return readings.includes("unknown") ? "unknown" : "ac";
 }
 
-/**
- * Reads the power source: `pmset -g batt` on macOS, /sys/class/power_supply on Linux.
- * Anything that cannot be read, including any other host, is `unknown`, which callers
- * treat as battery.
- */
 export async function readPower(
   runner: Runner,
   platform: NodeJS.Platform = process.platform,

@@ -1,7 +1,3 @@
-// Makes the throwaway copy the local external-dns proof converges from (issue #1617). Run it from tools/kore:
-//   npm run external-dns:proof-root -- <new directory>
-// It adds a detached worktree of HEAD at that directory and turns the proof flags on in the copy's local
-// environment only; the checkout's tracked overlay is never edited.
 import { readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";

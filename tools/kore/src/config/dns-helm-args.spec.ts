@@ -1,4 +1,3 @@
-// ADR: 0161
 import { beforeEach, expect, test, vi } from "vitest";
 import { acmeDns01HelmArgs } from "./acme-dns01.js";
 import { dnsHelmArgs } from "./dns-helm-args.js";

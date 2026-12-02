@@ -71,7 +71,6 @@ function rootProblems(root: RootGuide, lookup: Lookup): string[] {
   return [...text, ...flowProblems(root, lookup)];
 }
 
-/** The guides: a guide per domain, one-line purposes and flows, related commands that resolve, and root flow steps that are commands. */
 export function guideProblems(input: GuideInput, lookup: Lookup): string[] {
   return [
     ...domainProblems(input, lookup),

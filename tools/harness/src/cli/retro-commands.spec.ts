@@ -1,4 +1,3 @@
-// The retro commands: flags in, the Retro unit and the report builder mocked, output out.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { buildReport } from "../flow/index.js";
 import { Retro, RetroError, metricsOf } from "../retro/index.js";

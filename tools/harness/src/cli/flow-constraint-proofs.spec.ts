@@ -14,7 +14,6 @@ import { contextWith } from "./command-support.js";
 import { releaseLock, root } from "./flag-command-helpers.js";
 import { verificationProofs } from "./flow-constraint-proofs.js";
 
-// The flag domain owns which outcome is a proof (its own rule, as activation applies it); it is stubbed, so these specs test only what this reader hands it and how it maps the result.
 vi.mock("../flag/index.js", async (importOriginal) => ({
   FlagError: (await importOriginal<typeof import("../flag/index.js")>())
     .FlagError,

@@ -8,7 +8,6 @@ import {
 import { bareAssignment, harnessAllowed } from "./guard-role-writes.js";
 import { commandOf } from "./guard-shell.js";
 
-// The shape checks of the seven reads are collaborators: guard-role-reads.spec.ts tests them.
 vi.mock("./guard-shell.js");
 vi.mock("./guard-role-reads.js");
 vi.mock("./guard-role-writes.js", async (importOriginal) => ({

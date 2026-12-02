@@ -6,7 +6,6 @@ import { block } from "./guard-verdict.js";
 vi.mock("./guard-shell.js");
 vi.mock("./guard-verdict.js");
 
-/** Fake of commandOf's contract: skips NAME=value words and the env wrapper, then names the command. */
 function fakeCommandOf(tokens: readonly string[]) {
   let index = 0;
   while (
@@ -21,7 +20,6 @@ function fakeCommandOf(tokens: readonly string[]) {
     : { name: tokens[index] ?? "", args: tokens.slice(index + 1) };
 }
 
-/** The message the writer's refusal names, for the segment it refuses. */
 const MESSAGE = (what: string) =>
   what +
   " drives or relabels a terminal by hand: a raw hc send, label, run or exec, or an HC_TERMINAL_ID prefix, can type into or relabel a terminal, and a label is what names a role. " +

@@ -5,7 +5,6 @@ import { lanesReady, type ReadyItem } from "../queue/index.js";
 import { productsOf } from "./queue-lanes-ready.js";
 import { positionsOf } from "./proof-slots-lanes.js";
 
-// Factory mocks: the lane placement, the lanes-ready order and the product map are units of their own, so this spec runs only the position mapping.
 vi.mock("../lanes/index.js", () => ({ laneOf: vi.fn() }));
 vi.mock("../queue/index.js", () => ({ lanesReady: vi.fn() }));
 vi.mock("./queue-lanes-ready.js", () => ({ productsOf: vi.fn() }));
@@ -29,7 +28,6 @@ const ISSUES: IssueInput[] = [
   { number: 20, state: "open", labels: [], body: "", blockedBy: [] },
 ];
 
-/** A ready item as lanesReady returns it: every field present, the mapping reads only the number. */
 function ready(number: number): ReadyItem {
   return { number, priority: 2, unblocks: 0, class: "standard", score: 0 };
 }

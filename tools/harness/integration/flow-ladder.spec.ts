@@ -1,4 +1,3 @@
-// `harness flow ladder` through command dispatch, with the fake runner answering GitHub and git: a capability whose implementation merges, whose decision closes, and whose implementation a revert on main undoes (ADR 0098 keeps the unit specs apart; this one runs the real domains together).
 import { describe, expect, it } from "vitest";
 import { testHarness } from "../src/testing/index.js";
 import { run } from "../src/cli/index.js";
@@ -10,7 +9,6 @@ const ASOF = "2026-12-10T00:00:00.000Z";
 const SUPERSEDING =
   "superseding decisions: a default that a later decision supersedes is not counted as reverted, since the supersedes link is not read until #2777";
 
-/** A capability read from CAPABILITIES.md: one implementation, one decision, and an item with no role. */
 const DOCUMENT = [
   "---",
   "status: current",
@@ -31,13 +29,11 @@ const DOCUMENT = [
   "",
 ].join("\n");
 
-/** The same capability, decided by ADR 193, which the tree the ladder reads does not hold. */
 const DECIDED_BY_DOCUMENT = DOCUMENT.replace(
   '"items":',
   '"decided-by":[193],"items":',
 );
 
-/** The ledger: one revert on main, which the ladder reads by its id's commit. */
 const LEDGER = `${JSON.stringify({
   schema: 1,
   id: `github:main.revert:${REVERT}`,
@@ -50,7 +46,6 @@ const LEDGER = `${JSON.stringify({
 const gh = (endpoint: string) => (command: string, args: readonly string[]) =>
   command === "gh" && args.join(" ") === `api --method GET ${endpoint}`;
 
-/** The GitHub answers: 2278 merged on 1 December, 2343 closed on 2 December, 2402 an open live proof, and the revert's commit. */
 const responses = [
   {
     match: (command: string, args: readonly string[]) =>
@@ -111,7 +106,6 @@ const responses = [
       }),
     },
   },
-  // The two-way door share reads the merged listing and main's commits too. Neither holds a change the assertions below read, so both are empty.
   {
     match: (command: string, args: readonly string[]) =>
       command === "gh" && args[0] === "pr" && args[1] === "list",
@@ -125,7 +119,6 @@ const responses = [
         .startsWith("api --method GET repos/corekraft/kore/commits?"),
     result: { stdout: "[]" },
   },
-  // The default share lists the closed shape:decision issues. None is closed by default here, so the list is empty.
   {
     match: (command: string, args: readonly string[]) =>
       command === "gh" && args[0] === "issue" && args[1] === "list",
@@ -133,7 +126,6 @@ const responses = [
   },
 ];
 
-/** The harness with the documents, the ledger and a clock after every event, so the ladder reads them as of ASOF. */
 function harnessWithLadderFiles(document = DOCUMENT) {
   const h = testHarness({
     responses,

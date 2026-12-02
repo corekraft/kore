@@ -12,9 +12,6 @@ import {
   imageInventoryStatus,
 } from "../../src/testing/index.js";
 
-// Docs: infra/plans/2-implementation.md#step-7-bootstrap-registry-image-trust-controllers-and-crd-ownership
-// ADR: 0056
-
 interface PodSpec {
   namespace: string;
   name: string;

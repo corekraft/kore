@@ -3,7 +3,6 @@ import { parseDeclaration, type Pattern } from "../judge/index.js";
 import type { RecordedOutcome } from "../outcome/index.js";
 import { liveProofOf } from "./profile.js";
 
-// The precheck's parser belongs to the judge domain; this unit takes the declaration it is given.
 vi.mock("../judge/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../judge/index.js")>()),
   parseDeclaration: vi.fn(),

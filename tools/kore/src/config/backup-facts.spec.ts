@@ -1,9 +1,7 @@
-// ADR: 0155
 import { beforeEach, expect, test, vi } from "vitest";
 import { backupFacts } from "./backup-facts.js";
 import { serviceHasData } from "./service-data.js";
 
-// The has-data rule is its own unit (service-data.spec.ts), so it is mocked here (ADR 0098).
 vi.mock("./service-data.js", () => ({ serviceHasData: vi.fn(() => false) }));
 
 const leads = { spec: { databases: [{ name: "leads-db" }] } };

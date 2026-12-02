@@ -6,7 +6,6 @@ import { fromStretch } from "./github-runs.js";
 import type { EventInput } from "./schema.js";
 import { readWindowed } from "./github-windowed.js";
 
-// Factories, not automocks: an automock loads the real module, which the budget charges to each test.
 vi.mock("./github-gh.js", () => ({ DAY_MS: 86_400_000 }));
 vi.mock("./github-owner-actions.js", () => ({ fromActions: vi.fn() }));
 vi.mock("./github-runs.js", () => ({ fromStretch: vi.fn() }));
@@ -15,10 +14,8 @@ const REPO = "corekraft/kore";
 const OWNER = "junners";
 const NOW = "2026-02-15T00:00:00.000Z";
 
-/** A recorded signal of `kind` at `occurredAt`. */
 const known = (kind: string, occurredAt: string) => ({ kind, occurredAt });
 
-/** The owner's comment, as fromActions returns it. */
 const COMMENT: EventInput = {
   id: "github:owner.action:comment:5",
   source: "github",
@@ -27,7 +24,6 @@ const COMMENT: EventInput = {
   number: 7,
 };
 
-/** One read at NOW over the recorded signals given, resuming at the cursor's points; `since` when given. */
 function read(
   signals = [known("ci.main", "2026-02-14T00:00:00Z")],
   resume: { signals?: string; actions?: string } = {},
@@ -47,7 +43,6 @@ function read(
   );
 }
 
-/** The start and end of each stretch read, in order. */
 const stretches = () =>
   vi.mocked(fromStretch).mock.calls.map(([, , s]) => [s.since, s.until]);
 

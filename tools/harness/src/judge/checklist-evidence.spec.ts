@@ -1,6 +1,3 @@
-// The judge-evidence checklist item (ADR 0195, #2206): it would refuse a PR whose change evidence is
-// missing, stale or does not match its profile, and in audit it never changes the verdict. The
-// inventory is mocked; only types and constants are real.
 import { describe, expect, it, vi } from "vitest";
 import { applyChecklist, type ItemModes } from "./checklist.js";
 import type { AuditFinding, Checks } from "./checks.js";

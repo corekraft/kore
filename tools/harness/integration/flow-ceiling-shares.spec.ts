@@ -11,7 +11,6 @@ const SONNET = "claude-sonnet-5-5";
 const RATE = "of the weekly ceiling";
 const SIZE = "of one week's ceiling";
 
-/** A session's cumulative reading of input tokens on a model (Haiku weighs 1 a token, Sonnet 20). */
 const split = (seconds: number, agent: string, model: string, input: number) =>
   at(seconds, "token.split", {
     source: "claude",
@@ -46,9 +45,6 @@ const link = (agent: string, number: number, idea: string) =>
     idea,
   });
 
-// Two roles: two Sonnet writers (1M and 2M input = 20M and 40M plan-weighted tokens) and one Haiku
-// judge (4M). Two merged changes, one per writer, the judge's 4M shared equally: 20M + 2M = 22M
-// and 40M + 2M = 42M. One idea, #7, stamped on the first writer: 20M.
 const EVENTS: LedgerEvent[] = [
   launch(0, "a-writer", "writer", SONNET, { idea: "#7" }),
   launch(1, "b-writer", "writer", SONNET),

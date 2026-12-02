@@ -1,8 +1,5 @@
-// ADR: 0149
-
 import type { CommandHelp } from "../runtime/index.js";
 
-/** The help record for `flag retire`: removes a soaked feature flag, and only a soaked one. */
 export const retireHelp: CommandHelp = {
   purpose:
     "Retires a feature flag that has soaked on in every environment it applies to: removes it from every environment overlay that declares it and from the flag manifest, records one flag.retired ledger event, and prints every remaining reference to the flag's name for the writer to delete. A flag is eligible when it is a feature flag on in every environment its manifest entry lists, each with its own recorded outcome, and its soak has elapsed since the latest activation with no revert in that window. The soak is configured by retireSoakDays in .claude/harness.json, in whole days (ADR 0149). An ineligible flag is refused with every reason, and nothing is written.",

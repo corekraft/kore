@@ -21,10 +21,6 @@ import {
 import { openLedger } from "./ledger-commands.js";
 import { ownerLogin } from "./poll-helpers.js";
 
-// The command is the unit: the ledger, the gh reads, the owner's login, the reverts and the digest
-// functions are mocked, so each test asserts what the command reads and hands them, what it prints,
-// and that it writes nothing. The merges and reverts from GitHub are in decision-two-way-digest-gh.spec.ts.
-
 vi.mock("../decision/index.js");
 vi.mock("../ledger/index.js");
 vi.mock("../flow/index.js");

@@ -1,5 +1,3 @@
-// The Retro unit: reads recorded data, appends through the ledger, moves the marker.
-// Everything it depends on is mocked; the decision and marker rewrite are their own units.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { lastRetrospective, markerInstant } from "../hook/index.js";
 import type { Ledger, LedgerEvent } from "../ledger/index.js";
@@ -42,7 +40,6 @@ function setup(
   const writeFile = vi.fn().mockResolvedValue(undefined);
   const readFile = vi.fn().mockResolvedValue("plan text\n");
   const retro = new Retro({
-    // The casts stand in for the parts of the ledger and file system a retro never calls.
     ledger: { list, record } as unknown as Ledger,
     fs: { writeFile, readFile } as unknown as FileSystem,
     clock: { now: () => NOW } as Clock,

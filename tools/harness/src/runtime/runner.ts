@@ -3,20 +3,9 @@ import { spawn } from "node:child_process";
 export interface RunOptions {
   cwd?: string;
   input?: string;
-  /** The child's whole environment; the parent's when omitted. */
   env?: Record<string, string>;
-  /** Kills the child after this long; the result then has code 124 and says it timed out. */
   timeoutMs?: number;
-  /**
-   * Starts the child in its own process group with no pipes and lets the parent exit
-   * without it. The result is code 0 with no output at once: nothing waits for the
-   * child, and nothing of it is read back. A command that cannot start is dropped.
-   */
   detached?: boolean;
-  /**
-   * The child takes the parent's standard input, output and error, so it can read and draw
-   * the terminal itself. Nothing is captured: the result has no output, only the exit code.
-   */
   inherit?: boolean;
 }
 export interface RunResult {
@@ -32,7 +21,6 @@ export interface Runner {
   ): Promise<RunResult>;
 }
 
-/** Runs real processes. A command that cannot start resolves with a non-zero code. */
 export class ProcessRunner implements Runner {
   async run(
     command: string,

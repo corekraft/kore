@@ -5,13 +5,7 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import { expect, test } from "vitest";
 import { findRoot } from "../../src/config/index.js";
-
-// ADR: 0166
-// ADR: 0172
-// While app-delivery is on, the golden-path ApplicationSet gives each Application its
-// release file as an optional values file, and the workload deploys the release's
-// digest for each component that has one. With no release the lock images render as
-// before. No cluster: helm template only.
+import { withoutSourceHeaders } from "./golden-source-headers.js";
 
 const run = promisify(execFile);
 const frontend = `ghcr.io/corekraft/kore/static-frontend-template@sha256:${"a".repeat(64)}`;
@@ -49,7 +43,6 @@ async function helm(
   return stdout.split("\n---\n").filter((doc) => /^kind:/m.test(doc));
 }
 
-/** The workload render, with the release file at repository path `release` as its values file when given. */
 async function workload(release?: string, ...set: string[]) {
   const root = await findRoot();
   return helm(
@@ -91,15 +84,15 @@ test("with no release the workload render is byte-identical to its default golde
   const root = await findRoot();
   const docs = await workload();
   assert.equal(
-    docs.join("\n---\n").trimEnd(),
-    (
+    withoutSourceHeaders(docs.join("\n---\n")).trimEnd(),
+    withoutSourceHeaders(
       await readFile(
         join(
           root,
           "tools/kore/integration/config/fixtures/golden-path-workload-default.golden.yaml",
         ),
         "utf8",
-      )
+      ),
     ).trimEnd(),
   );
 });
@@ -114,16 +107,20 @@ async function goldenFixture(name: string): Promise<string> {
 test("a frontend-only release renders as its golden fixture, so a missing digest or lock image cannot recur unnoticed", async () => {
   const docs = await workload(frontendOnly);
   assert.equal(
-    docs.join("\n---\n").trimEnd(),
-    await goldenFixture("golden-path-workload-release-frontend-only"),
+    withoutSourceHeaders(docs.join("\n---\n")).trimEnd(),
+    withoutSourceHeaders(
+      await goldenFixture("golden-path-workload-release-frontend-only"),
+    ).trimEnd(),
   );
 });
 
 test("a frontend-and-BFF release renders as its golden fixture, so each component's digest is checked", async () => {
   const docs = await workload(frontendAndBff);
   assert.equal(
-    docs.join("\n---\n").trimEnd(),
-    await goldenFixture("golden-path-workload-release-frontend-and-bff"),
+    withoutSourceHeaders(docs.join("\n---\n")).trimEnd(),
+    withoutSourceHeaders(
+      await goldenFixture("golden-path-workload-release-frontend-and-bff"),
+    ).trimEnd(),
   );
 });
 

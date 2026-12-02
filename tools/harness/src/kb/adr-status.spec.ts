@@ -1,6 +1,3 @@
-// The ADR lookup behind the vision check: status and replacement by ADR number.
-// Docs: infra/plans/4-knowledge.md#step-3-knowledge-health-check
-
 import { beforeEach, expect, test, vi } from "vitest";
 import { adrLookup } from "./adr-status.js";
 import { frontmatter } from "./markdown.js";

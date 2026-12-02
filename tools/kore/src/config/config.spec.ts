@@ -1,4 +1,3 @@
-// Docs: infra/plans/2-implementation.md#step-6-repository-and-local-cluster-foundation
 import { readFile } from "node:fs/promises";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -31,7 +30,6 @@ import {
 
 vi.mock("node:fs/promises");
 vi.mock("node:path");
-// Factories, not automocks: the collaborators' real modules never load here.
 vi.mock("./files.js", () => ({ exists: vi.fn() }));
 vi.mock("./service-registrations.js", () => ({
   loadForeignNames: vi.fn(),
@@ -51,7 +49,6 @@ vi.mock("./exemption-check.js", () => ({
   ),
 }));
 vi.mock("./exemption-source.js", () => ({ FileExemptionSource: vi.fn() }));
-// registryConsumers is a constant list: kept real so the test names its members.
 vi.mock("./registry-address.js", () => ({
   registryConsumers: ["kore-registry", "kore-ui"],
 }));
@@ -60,7 +57,6 @@ const repository = fakeRepository({
   versions: fakeVersions({ istio: "v1.2.0", kube: "1.31.0" }),
 });
 
-/** The files a local repository has on disk, by absolute path. */
 const localFiles = (): Record<string, string> => ({
   "/repo/infra/catalog/versions.yaml": '{"components":{"istio":"v1.2.0"}}',
   "/repo/infra/catalog/seeds.yaml": '{"seeds":[]}',
@@ -72,10 +68,8 @@ const localFiles = (): Record<string, string> => ({
     '{"name":"local","componentValues":{}}',
 });
 
-/** The text of each file read in this test; a test edits its own copy. */
 let files: Record<string, string> = {};
 
-/** Only the listed paths exist. */
 function filesPresent(...present: string[]): void {
   vi.mocked(exists).mockImplementation(async (path) => present.includes(path));
 }
@@ -95,7 +89,6 @@ beforeEach(() => {
   vi.mocked(dirname).mockImplementation(
     (path: string) => path.slice(0, path.lastIndexOf("/")) || "/",
   );
-  // The unit only ever reads string paths, built by join, so the cast is exact.
   vi.mocked(readFile).mockImplementation(async (path) => {
     const text = files[path as string];
     if (text === undefined) {

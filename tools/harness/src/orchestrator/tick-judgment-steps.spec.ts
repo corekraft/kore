@@ -40,7 +40,6 @@ const pane = (name: string, state: IdeaPane["state"]): IdeaPane => ({
   state,
 });
 
-/** A judgment flow's answers. `port` is what a Tick takes; the mocks are what the spec asserts on. */
 interface Fake {
   port: TickJudgment;
   begun: Mock;
@@ -48,7 +47,6 @@ interface Fake {
   consume: Mock;
 }
 
-/** A judgment flow whose calls answer as given; `begin` may also call its admission, as the real one does. */
 function judgment(over: {
   begun?: boolean;
   begin?: JudgmentOutcome | ((...args: unknown[]) => Promise<JudgmentOutcome>);

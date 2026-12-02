@@ -11,11 +11,6 @@ import { postCommands } from "./decision-post-commands.js";
 import { routePorts } from "./decision-post-route.js";
 import { openLedger } from "./ledger-commands.js";
 
-// `decision post verdict` with decision-two-way-check off (#2254): the command posts as main does, makes no route
-// check and prints main's line and main's --json object; a flag that cannot be read posts nothing. postVerdict,
-// recordVerdictRoute, the flag reader, the route's ports and the ledger are mocked, so each test asserts what the
-// command hands them and prints (ADR 0098). The flag-on command is in decision-post-verdict-on.spec.ts.
-
 vi.mock("../decision/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../decision/index.js")>()),
   postVerdict: vi.fn(),
@@ -49,14 +44,12 @@ const POSTED = {
   digest: DIGEST,
 };
 
-/** A runner whose gh calls answer with a verdict URL, as `gh issue comment` prints it. */
 function runnerReplying() {
   return vi.fn((_command: string, _args: readonly string[], _options: object) =>
     Promise.resolve({ code: 0, stdout: `${VERDICT_URL}\n`, stderr: "" }),
   );
 }
 
-/** The verdict command's context, with its filesystem, runner and output captured. */
 function contextFor(run: ReturnType<typeof runnerReplying>, json = false) {
   const fs = { marker: "the checkout's filesystem" };
   const deps = {

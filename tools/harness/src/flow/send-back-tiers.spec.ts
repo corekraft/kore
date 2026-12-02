@@ -36,7 +36,6 @@ const NONE = Object.fromEntries(
   SEND_BACK_CATEGORIES.map((c) => [c, 0]),
 ) as Record<SendBackCategory, number>;
 
-/** Counts as the send-back categories module reads them: each send-back in its category, none without one. */
 function countsOf(events: LedgerEvent[]): CategoryCounts {
   const byCategory = { ...NONE };
   let uncategorised = 0;
@@ -62,7 +61,6 @@ function countsOf(events: LedgerEvent[]): CategoryCounts {
 const EMPTY = countsOf([]);
 
 let seq = 0;
-/** A judge send-back on a pull request, or with no pull request when no number is given. */
 function sendBack(
   number: number | undefined,
   category?: SendBackCategory,
@@ -80,7 +78,6 @@ function sendBack(
   };
 }
 
-/** Pull requests linked to writer sessions; each session joins to the tier WRITER_TIER names for it. */
 function linkWriters(links: [number, string][]) {
   vi.mocked(linkedAgents).mockReturnValue(new Map(links));
   vi.mocked(tierOfLinked).mockImplementation(
@@ -128,7 +125,6 @@ describe("send-backs by writer tier: a send-back counts on the tier its pull req
 
     sendBackTiersIn([sendBack(100), sendBack(300)], SPAN, TIERS, MINIMUM);
 
-    // Two tier rows and the unlinked row: three reads, each against the minimum.
     expect(vi.mocked(sendBackCategories).mock.calls.map((c) => c[2])).toEqual([
       MINIMUM,
       MINIMUM,

@@ -7,26 +7,13 @@ import {
 import { CommandError, type Runner } from "../runtime/index.js";
 import { declaredGateParameters } from "./admission-gate-schema.js";
 
-/**
- * The application admission gate (ADR 0054) is one Gatekeeper constraint of
- * the `KoreApplicationAdmission` template per environment. Bootstrap creates it
- * closed for the current platform generation and is its only owner (field
- * manager `kore-bootstrap-gate`); opening it belongs to the complete bootstrap
- * generation (plan Step 13) and is not implemented here.
- */
 export const admissionGateResource =
   "koreapplicationadmission.constraints.gatekeeper.sh";
 export const admissionGateName = "kore-application-admission";
 export const admissionGateFieldManager = "kore-bootstrap-gate";
-/** Namespace metadata that activates an application namespace for one generation. */
 export const activationLabel = "platform.kore.dev/activation-generation";
 export const bootstrapGroup = "kore:bootstrap";
 
-/**
- * Kubernetes' own workload controllers. A closed gate refuses new application
- * mutations but must not stop these replacing a Pod of a workload admitted
- * while it was open (ADR 0067).
- */
 export const controllerIdentities = [
   "system:kube-controller-manager",
   ...[
@@ -47,7 +34,6 @@ export interface AdmissionGate {
   kind: "KoreApplicationAdmission";
   metadata: { name: string };
   spec: {
-    // Audit before enforce (ADR 0054): promoted to `deny` after a clean audit.
     enforcementAction: "dryrun";
     match: { kinds: { apiGroups: string[]; kinds: string[] }[] };
     parameters: {
@@ -55,21 +41,12 @@ export interface AdmissionGate {
       state: "closed" | "open";
       platformNamespaces: string[];
       bootstrapGroups: string[];
-      /** Controllers that keep already-admitted workloads running while closed. */
       controllerIdentities: string[];
     };
   };
 }
 
-/**
- * Identifies one bootstrap generation: the environment and everything the
- * catalog installs into it. A change to the desired platform state moves the
- * generation on, which makes the previous gate and every namespace activated
- * under it stale until bootstrap revalidates and replaces them.
- */
 export function platformGeneration(repository: Repository): string {
-  // A flag that gates a component changes what is installed, so its value moves
-  // the generation; a catalog with no gated component hashes as before.
   const gated = repository.catalog.components
     .filter(({ featureFlag }) => featureFlag !== undefined)
     .map(
@@ -127,9 +104,6 @@ export function admissionGate(
         generation: platformGeneration(repository),
         state,
         platformNamespaces,
-        // The local kubeconfig identity is the cluster admin certificate
-        // (the k3s client certificate of k3d), so locally bootstrap
-        // is also system:masters (ADR 0054).
         bootstrapGroups: isLocalProvider(repository.environment)
           ? [bootstrapGroup, "system:masters"]
           : [bootstrapGroup],
@@ -156,9 +130,6 @@ async function writeGate(
         `the KoreApplicationAdmission template in ${repository.environment.kubeContext} does not declare controllerIdentities yet: kore-policy-templates has not been applied or Gatekeeper has not regenerated the constraint CRD. The gate stays closed; rerun kore platform up --environment ${repository.environment.name}`,
       );
     }
-    // Closed with the parameters the old template declares: it still refuses
-    // every application mutation, and the run's own template update, followed
-    // by the final write, restores the controller exemption.
     const { controllerIdentities: _omitted, ...parameters } =
       gate.spec.parameters;
     void _omitted;
@@ -179,7 +150,6 @@ async function writeGate(
   );
 }
 
-/** Creates the gate closed, or closes it again. */
 export async function ensureClosedAdmissionGate(
   repository: Repository,
   runner: Runner,
@@ -187,10 +157,6 @@ export async function ensureClosedAdmissionGate(
   await writeGate(repository, runner, "closed");
 }
 
-/**
- * Opens the gate for the current generation. Callers must have proved every
- * platform prerequisite ready in the same run (ADR 0054).
- */
 export async function openAdmissionGate(
   repository: Repository,
   runner: Runner,
@@ -198,11 +164,6 @@ export async function openAdmissionGate(
   await writeGate(repository, runner, "open");
 }
 
-/**
- * Closes an existing gate that is open or belongs to another generation, at the
- * start of a run. An absent gate (a fresh cluster) is left for the end of the
- * run to create.
- */
 export async function closeExistingAdmissionGate(
   repository: Repository,
   runner: Runner,
@@ -222,7 +183,6 @@ export interface AdmissionGateState {
   state: string;
 }
 
-/** Reads the gate from the configured context; undefined when it does not exist. */
 export async function readAdmissionGate(
   repository: Repository,
   runner: Runner,
@@ -268,11 +228,6 @@ export async function readAdmissionGate(
   };
 }
 
-/**
- * Refuses application admission unless the gate is open for the current
- * generation. Supplements the cluster-side policy and does not replace it.
- * Returns the generation to activate namespaces under.
- */
 export async function assertAdmissionGateOpen(
   repository: Repository,
   runner: Runner,
@@ -306,7 +261,6 @@ export interface GateStatus {
   detail: string;
 }
 
-/** The gate as a status row: ready only when open for the current generation. */
 export async function admissionGateStatus(
   repository: Repository,
   runner: Runner,

@@ -6,12 +6,6 @@ import {
   renderGoldenPathWorkload,
 } from "../../src/testing/index.js";
 
-// ADR: 0036
-// ADR: 0154
-// Opt-in: it renders the golden-path-workload chart with helm and parses it
-// with yq, and fast tests run offline (AGENTS.md). Run with
-// `npm run test:upstream-charts` when bumping the chart or changing its defaults.
-
 for (const overlay of ["local", "managed-example", "vps"]) {
   test.runIf(process.env["KORE_CHECK_UPSTREAM_CHARTS"] === "1")(
     `the flag-on golden-path workload can roll out and drain on the ${overlay} overlay's declared node count`,

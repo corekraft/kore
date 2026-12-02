@@ -1,4 +1,3 @@
-// ADR: 0166
 import { readFile, readdir } from "node:fs/promises";
 import { beforeEach, expect, test, vi } from "vitest";
 import { loadApplicationImages } from "./application-image-records.js";
@@ -6,10 +5,6 @@ import { applicationImagesOf } from "./application-images.js";
 import { servicesDirectory } from "./app-records.js";
 import { fakeEnvironment } from "./config-support.js";
 import { featureEnabled } from "./features.js";
-
-// Issue 1556: while suborg-image-policy is on, loadRepository reads each app record's
-// spec and release file from the environment's services directory and hands them to
-// applicationImagesOf. Read-only: it reads the working tree and nothing else.
 
 vi.mock("node:fs/promises", () => ({ readFile: vi.fn(), readdir: vi.fn() }));
 vi.mock("./application-images.js", () => ({ applicationImagesOf: vi.fn() }));
@@ -27,7 +22,6 @@ const image = {
   digests: ["sha256:x"],
 };
 
-/** The services directory as the file system lists and reads it. */
 function directory(files: Record<string, string>): void {
   vi.mocked(readdir).mockResolvedValue(
     Object.keys(files) as unknown as Awaited<ReturnType<typeof readdir>>,

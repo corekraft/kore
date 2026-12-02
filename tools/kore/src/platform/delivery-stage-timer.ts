@@ -10,28 +10,15 @@ import {
 export { deliveryStages } from "./delivery-stage-timeline.js";
 export type { DeliveryStage, StageTime } from "./delivery-stage-timeline.js";
 
-// Docs: infra/plans/15-next-horizon.md (Step 7)
-//
-// The delivery-stage timer (#1113): times a merged Service change to a working
-// HTTPS address in six stages, each end read from cluster state. The clock starts
-// at the merge, so the tenant build is never counted; a stage with no readable time
-// source fails the run by name. Read-only: `kubectl get`.
-
 export interface DeliveryTimerOptions {
-  /** The Service's name, for example `shop`. */
   service: string;
-  /** The Kore environment, for example `local`; the namespace is `<service>--<environment>`. */
   environment: string;
-  /** The kubectl context the reads go to, for example `k3d-kore-local`. */
   kubeContext: string;
-  /** The HTTPS address the Service answers on, reported as is. */
   host: string;
-  /** The merge time of the Service change, RFC 3339. The clock starts here. */
   mergedAt: string;
 }
 
 export interface DeliveryTimerDeps {
-  /** Milliseconds since the epoch, for the run's measuredAt. */
   now: () => number;
 }
 
@@ -46,7 +33,6 @@ export interface DeliveryRun {
   excluded: readonly ["tenant build"];
 }
 
-/** The two series, kept apart: a redeploy never hides a slow first delivery. */
 export interface DeliveryReport {
   cold: DeliveryRun[];
   redeploy: DeliveryRun[];
@@ -69,7 +55,6 @@ export class DeliveryStageTimer {
     private readonly deps: DeliveryTimerDeps,
   ) {}
 
-  /** Reads the six time sources and returns the run in its series. */
   async measure(): Promise<DeliveryReport> {
     const merged = mergedMilliseconds(this.options.mergedAt);
     const ends = await this.stageEnds();
@@ -107,7 +92,6 @@ export class DeliveryStageTimer {
     ];
   }
 
-  /** The namespace's creation time: the namespace stage's end, and the cold or redeploy test. */
   private async namespaceEnd(namespace: string): Promise<number> {
     const ns = await this.read<Resource>(
       "namespace",
@@ -121,7 +105,6 @@ export class DeliveryStageTimer {
     );
   }
 
-  /** The Argo CD sync that delivered the Service: its operation's finish. */
   private async syncEnd(service: string): Promise<number> {
     const application = `golden-path-${service}`;
     const app = await this.read<Resource>(
@@ -136,7 +119,6 @@ export class DeliveryStageTimer {
     );
   }
 
-  /** The first pod stored: the admission chain accepted it before the apiserver stored it. */
   private async admissionEnd(
     service: string,
     namespace: string,
@@ -154,13 +136,6 @@ export class DeliveryStageTimer {
     );
   }
 
-  /**
-   * The certificate stage's end. A Service on the shared Gateway has no
-   * certificate of its own: its end is the shared HTTPRoute's Accepted=True
-   * transition. A Service with no shared route (a host outside the platform
-   * domain) ends at its own Certificate's Ready=True transition. The platform
-   * wildcard Certificate is never read: it predates every merge.
-   */
   private async certificateEnd(
     service: string,
     namespace: string,
@@ -201,7 +176,6 @@ export class DeliveryStageTimer {
     );
   }
 
-  /** A source that may be absent: kubectl's NotFound is undefined; any other failed read still fails. */
   private async present<T>(
     stage: DeliveryStage,
     subject: string,
@@ -217,10 +191,6 @@ export class DeliveryStageTimer {
     }
   }
 
-  /**
-   * The rollout's end is the latest Progressing update across the Service's
-   * deployments; readiness's end is the latest Available transition.
-   */
   private async rolloutEnds(
     service: string,
     namespace: string,
@@ -249,7 +219,6 @@ export class DeliveryStageTimer {
     };
   }
 
-  /** Runs one read-only kubectl get; a failed read names the stage and what it was reading. */
   private async read<T>(
     stage: DeliveryStage,
     subject: string,
@@ -299,7 +268,6 @@ export class DeliveryStageTimer {
     );
   }
 
-  /** The latest transition of the named condition across the Service's deployments. */
   private latestCondition(
     stage: DeliveryStage,
     service: string,
@@ -326,7 +294,6 @@ export class DeliveryStageTimer {
     );
   }
 
-  /** The time of the named condition's transition, when its status is True. */
   private condition(
     stage: DeliveryStage,
     what: string,

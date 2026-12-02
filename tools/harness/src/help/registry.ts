@@ -12,7 +12,6 @@ export interface RegistryInput {
 const isOneLine = (text: string): boolean =>
   text.trim() !== "" && !/[\r\n]/.test(text);
 
-/** A command's path, and the domain alone for a domain's only command. */
 function pairsIn(
   domains: Record<string, Record<string, Command>>,
 ): [string, Command][] {
@@ -24,7 +23,6 @@ function pairsIn(
   );
 }
 
-/** Finds a command by path, using own keys only so a prototype name never resolves. */
 function lookupIn(domains: Record<string, Record<string, Command>>): Lookup {
   return (path) => {
     const words = path.split(" ");
@@ -39,7 +37,6 @@ function lookupIn(domains: Record<string, Record<string, Command>>): Lookup {
   };
 }
 
-/** One command: its summary, then either the rule that it has help, or its help checks. */
 function pathProblems(
   path: string,
   command: Command,
@@ -55,10 +52,6 @@ function pathProblems(
   return [...summary, ...commandProblems(path, command, help, lookup)];
 }
 
-/**
- * The registry checks over a command table: every command has help and passes its checks,
- * and the guides and root flows resolve. Returns each problem; an empty list passes.
- */
 export function registryProblems(input: RegistryInput): string[] {
   const lookup = lookupIn(input.domains);
   const commands = pairsIn(input.domains).flatMap(([path, command]) =>

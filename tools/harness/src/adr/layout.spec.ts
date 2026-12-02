@@ -1,6 +1,3 @@
-// The ADR folders and the error class every ADR command refuses with (ADR 0193).
-// ADR: 0193
-
 import { describe, expect, it } from "vitest";
 import { AdrError, DECISIONS, DOMAINS } from "./layout.js";
 

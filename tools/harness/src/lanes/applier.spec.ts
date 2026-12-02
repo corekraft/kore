@@ -5,8 +5,6 @@ import { LanesError } from "./lanes-error.js";
 import type { BdWrite } from "./plan.js";
 import { describeWrite } from "./render.js";
 
-// render.ts is a same-domain helper with behaviour, so the applier's unit test
-// stubs it and asserts only what the applier does with its text.
 vi.mock("./render.js", () => ({
   describeWrite: vi.fn(() => "the stubbed write"),
 }));
@@ -32,12 +30,10 @@ const BLOCKS: BdWrite = {
 const CLOSE: BdWrite = { op: "close", id: "kore-7", reason: "why" };
 const DB = "/repo/.beads/embeddeddolt";
 
-/** Lets a write of an op the planner never makes reach the applier, as a bug would, without a cast. */
 function passesAsWrite(value: unknown): value is BdWrite {
   return typeof value === "object" && value !== null && "op" in value;
 }
 
-/** A runner that answers each call with the next result, or success once the results run out. */
 function runnerReturning(...results: Partial<RunResult>[]) {
   const run = vi.fn<Runner["run"]>(() => {
     const next = results.shift();
@@ -133,7 +129,6 @@ describe("applying the writes through the runner", () => {
   });
 
   it("applies a close of an item whose bd mirror still has an open blocker, since GitHub closed it, instead of stopping", async () => {
-    // bd refuses a plain close of a blocked item and accepts the same close with --force.
     const run = vi.fn<Runner["run"]>((_command, args) => {
       const blockedRefusal =
         args.includes("close") && !args.includes("--force");

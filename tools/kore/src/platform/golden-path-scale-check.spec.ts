@@ -40,25 +40,14 @@ const BEFORE = { load: { oneMinute: 1 } } as unknown as HostSnapshot;
 const AFTER = { load: { oneMinute: 2 } } as unknown as HostSnapshot;
 
 interface Shape {
-  /** The HorizontalPodAutoscaler's bounds on the BFF. */
   minReplicas?: number;
   maxReplicas?: number;
-  /** Deployments the autoscalers target; [] is a chart with no autoscaler. */
   autoscaled?: string[];
-  /** Ready replicas the Deployment cannot grow past, as a full cluster holds it. */
   stuckAt?: number;
-  /** Ready replicas a scale-in stops at once the Deployment has grown past them, as a stalled scale-in holds it. */
   stallAt?: number;
-  /** The autoscaler's behavior; unset is the Kubernetes default, a 300 s scale-down window. */
   behavior?: { scaleDown?: { stabilizationWindowSeconds?: number } };
 }
 
-/**
- * A fake cluster whose clock the check's sleeps advance. A read after load grows
- * the Deployment by one replica to its maximum; a read shrinks it by one to its
- * minimum only once the scale-down window has passed since the last load. Every
- * call the check makes must be a read.
- */
 function cluster(shape: Shape = {}) {
   const minimum = shape.minReplicas ?? 2;
   const maximum = shape.maxReplicas ?? 5;
@@ -79,7 +68,6 @@ function cluster(shape: Shape = {}) {
       : undefined,
   );
   const run = vi.fn<Runner["run"]>(async (_command, args) => {
-    // The listing is parsed by autoscalerOf, mocked above; the check only reads it.
     if (args.includes("hpa")) {
       return { stdout: "{}", stderr: "", code: 0 };
     }
@@ -107,7 +95,6 @@ function cluster(shape: Shape = {}) {
 
 type Fake = ReturnType<typeof cluster>;
 
-/** A load round that answers stdout, and marks the cluster as loaded at the clock's time. */
 function answer(fake: Fake, stdout: string): Runner["run"] {
   return async () => {
     fake.state.loaded = true;
@@ -116,7 +103,6 @@ function answer(fake: Fake, stdout: string): Runner["run"] {
   };
 }
 
-/** Seconds on the fake clock since the last load round, which is since the load stopped. */
 const sinceLoadSeconds = (fake: Fake) =>
   (fake.clock.ms - fake.state.lastLoadMs) / 1000;
 

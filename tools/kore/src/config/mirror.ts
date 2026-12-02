@@ -4,24 +4,11 @@ import { manifestImages } from "./manifest-images.js";
 import type { ApprovedEntry } from "./approved.js";
 import type { Repository } from "./types.js";
 
-/**
- * A managed environment pulls every approved platform image from the release
- * mirror (ADR 0044). The mirror copy is bit-identical, so an overlay rewrites
- * only the image repository; the digest stays where it is already pinned.
- * Charts that take a single `repo:tag@digest` field, or a tag or digest field
- * beside the repository, repeat it, so any digest an overlay carries is
- * checked against the approved one.
- */
-
 export interface MirrorRewriteInput {
   approved: ApprovedEntry[];
-  /** Mirror repository prefix, host included (environment.platformMirror). */
   mirror: string;
-  /** Parsed values overlays of the environment. */
   overlays: unknown[];
-  /** Text of the environment's plain manifests (image and package fields). */
   manifests?: string[];
-  /** Approved images with no managed rewrite yet, each with its reason. */
   exempt: Record<string, string>;
 }
 
@@ -32,7 +19,6 @@ interface Rewrite {
 
 const sha = /sha256:[0-9a-f]{64}/g;
 
-/** The image name in `<prefix>/<name>[:tag][@digest]`, with or without the host. */
 function nameOf(leaf: string, mirror: string): string | undefined {
   const path = mirror.slice(mirror.indexOf("/") + 1);
   for (const prefix of [mirror, path]) {
@@ -49,7 +35,6 @@ function nameOf(leaf: string, mirror: string): string | undefined {
   return undefined;
 }
 
-/** Every rewrite in a value tree, with the digests found in its own object. */
 function rewritesIn(value: unknown, mirror: string): Rewrite[] {
   if (Array.isArray(value)) {
     return value.flatMap((item) => rewritesIn(item, mirror));
@@ -67,7 +52,6 @@ function rewritesIn(value: unknown, mirror: string): Rewrite[] {
   return [...own, ...children.flatMap((child) => rewritesIn(child, mirror))];
 }
 
-/** Rewrites in a plain manifest: each image or package reference is one. */
 function manifestRewrites(mirror: string): (text: string) => Rewrite[] {
   return (text) =>
     manifestImages(text).flatMap((ref) => {
@@ -116,10 +100,6 @@ export function mirrorRewriteErrors(input: MirrorRewriteInput): string[] {
   ];
 }
 
-/**
- * Approved images a managed environment cannot roll yet. An entry is removed
- * as soon as an overlay rewrites it (the check fails on a stale entry).
- */
 export const unmirroredImages: Record<string, string> = {
   "cnpg-postgresql-16":
     "chosen by the local PostgreSQL composition's image table; no managed composition exists yet",
@@ -131,7 +111,6 @@ export const unmirroredImages: Record<string, string> = {
     "nothing deploys the backup image until the scheduled backup job is built (ADR 0155); the release's mirror job copies it, and an overlay rewrites it when the job lands",
 };
 
-/** The YAML text under an environment's own manifest source directory. */
 function manifestText(
   repository: Repository,
 ): (source: string) => Promise<string[]> {
@@ -145,12 +124,11 @@ function manifestText(
           .map(async (name) => readFile(join(root, name), "utf8")),
       );
     } catch {
-      return []; // a missing directory is reported elsewhere
+      return [];
     }
   };
 }
 
-/** Overlay and approved-list problems of an environment that declares a mirror. */
 export async function managedMirrorErrors(
   repository: Repository,
   approved: ApprovedEntry[],
@@ -169,7 +147,7 @@ export async function managedMirrorErrors(
       try {
         return JSON.parse(await readFile(join(repository.root, file), "utf8"));
       } catch {
-        return undefined; // missing or unparseable files are reported elsewhere
+        return undefined;
       }
     }),
   );

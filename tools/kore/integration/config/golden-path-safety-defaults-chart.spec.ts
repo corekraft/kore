@@ -5,13 +5,7 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import { expect, test } from "vitest";
 import { findRoot } from "../../src/config/index.js";
-
-// ADR: 0154
-// While golden-path-safety-defaults is on, the golden-path ApplicationSet passes
-// safetyDefaults=true and each workload renders two replicas (unless sign-in
-// keeps the BFF at one), an explicit rolling update, a PodDisruptionBudget, its
-// own readiness endpoint, and the termination settings. Off, every render is the
-// render it was before.
+import { withoutSourceHeaders } from "./golden-source-headers.js";
 
 const run = promisify(execFile);
 const frontend = `ghcr.io/corekraft/kore/static-frontend-template@sha256:${"a".repeat(64)}`;
@@ -100,8 +94,8 @@ test("with safety defaults off the workload render is byte-identical to the gold
   const root = await findRoot();
   const docs = await workload("--set", "safetyDefaults=false");
   assert.equal(
-    docs.join("\n---\n").trimEnd(),
-    (await readFile(join(root, golden), "utf8")).trimEnd(),
+    withoutSourceHeaders(docs.join("\n---\n")).trimEnd(),
+    withoutSourceHeaders(await readFile(join(root, golden), "utf8")).trimEnd(),
   );
 });
 
@@ -109,8 +103,10 @@ test("with safety defaults on the render is byte-identical to its golden fixture
   const root = await findRoot();
   const docs = await workload(...safe);
   assert.equal(
-    docs.join("\n---\n").trimEnd(),
-    (await readFile(join(root, flagOnGolden), "utf8")).trimEnd(),
+    withoutSourceHeaders(docs.join("\n---\n")).trimEnd(),
+    withoutSourceHeaders(
+      await readFile(join(root, flagOnGolden), "utf8"),
+    ).trimEnd(),
   );
 });
 

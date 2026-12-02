@@ -18,13 +18,10 @@ interface MutationScope {
   runner: Runner;
 }
 
-/** Ten minutes: long enough for an ordinary mutation already running to finish. */
 const DEFAULT_LOCK_WAIT_MS = 10 * 60 * 1000;
 
-/** Thirty minutes: a first-time `kore local up` takes 15-20, so a queued `up` outlasts it. */
 const LOCAL_UP_LOCK_WAIT_MS = 30 * 60 * 1000;
 
-/** How long a mutation waits for the cluster's lock before it is refused naming the holder. */
 export function lockWaitMs(
   command: string,
   action: string | undefined,
@@ -47,7 +44,6 @@ export function createMutate(scope: MutationScope): Mutate {
   const { command, action, mutations, repository, runner } = scope;
   const environment = scope.environmentName;
   return async (label, work) => {
-    // Reject an unknown action before the lock, so it never reaches the journal.
     if (!mutations.includes(action ?? "")) {
       throw new Error(`unknown ${command} action: ${action ?? ""}`);
     }
@@ -69,7 +65,6 @@ export function createMutate(scope: MutationScope): Mutate {
           ),
         { waitMs },
       );
-    // A live run is exclusive on the host (the lease), then on its cluster.
     return command === "local" && action === "up"
       ? await withHostLease(locked, { waitMs })
       : await locked();

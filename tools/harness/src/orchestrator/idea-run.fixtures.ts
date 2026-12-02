@@ -22,13 +22,11 @@ export const OUTCOME: Measured = {
   summary: "The fixture idea merged.",
 };
 
-/** A scripted Harness: records every call in order, answers from the script. */
 export class ScriptedHarness implements Harness {
   readonly calls: string[] = [];
   readonly launches: Launch[] = [];
   readonly recorded: Measured[] = [];
   readonly reasons: string[] = [];
-  /** The category each send-back was recorded with, in order. */
   readonly categories: SendBackCategory[] = [];
   private judged = 0;
   private reviews = 0;
@@ -36,13 +34,10 @@ export class ScriptedHarness implements Harness {
   constructor(
     private readonly script: {
       queue?: QueueItem[];
-      /** What `delivery` reports after each judge pane, in order. */
       deliveries?: Delivery[];
       waits?: ("done" | "blocked")[];
       counts?: number[];
-      /** What `precheck` answers on each call, in order; a pass once the script runs out. */
       prechecks?: PrecheckVerdict[];
-      /** Makes `review` throw on its Nth call (1-based), as a Reviewer with no verdict does. */
       reviewFailsOn?: number;
     } = {},
   ) {}

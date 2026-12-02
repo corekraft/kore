@@ -10,28 +10,22 @@ const JWT_LIFETIME_SECONDS = 540;
 const CLOCK_SKEW_SECONDS = 60;
 const MINT_TIMEOUT_SECONDS = 20;
 
-/** Keychain service (account `kore`) holding the judge's PAT. */
 const JUDGE_PAT_SERVICE = "kore.judge.pat";
 
-/** A GitHub App identity: its keychain items, its name, and the grant its installation token asks for. */
 interface AppIdentity {
-  /** The identity's name, as the missing-item and wizard messages say it. */
   readonly label: "writer" | "reviewer" | "orchestrator" | "judge";
-  /** The App's name, as the mint error says it. */
   readonly app: string;
   readonly service: {
     readonly appId: string;
     readonly installationId: string;
     readonly privateKey: string;
   };
-  /** What the installation token may do; nothing beyond the App's own grant. */
   readonly grant: {
     readonly repositories: readonly string[];
     readonly permissions: Readonly<Record<string, string>>;
   };
 }
 
-/** The GitHub Apps. Each one is installed on the repository only, and its grant is its own. */
 const APPS = {
   writer: {
     label: "writer",
@@ -104,7 +98,6 @@ const APPS = {
   },
 } as const satisfies Record<string, AppIdentity>;
 
-/** The identity a role's pane gets: one GitHub App's token, or the judge's PAT. A role not listed gets none. */
 const IDENTITY_OF_ROLE: ReadonlyMap<string, keyof typeof APPS> = new Map([
   ["writer", "writer"],
   ["judge", "judge"],
@@ -115,14 +108,12 @@ const IDENTITY_OF_ROLE: ReadonlyMap<string, keyof typeof APPS> = new Map([
 
 export type { RoleToken };
 
-/** Whether a role has a GitHub identity of its own, so it gets a token when the role-tokens flag is on. */
 export const hasIdentity = (role: string): boolean =>
   IDENTITY_OF_ROLE.has(role);
 
 const base64url = (value: string | Buffer): string =>
   Buffer.from(value).toString("base64url");
 
-/** The App's JWT: RS256, signed in this process so the key never reaches a child or argv. */
 function appJwt(appId: string, pem: string, now: Date): string {
   const issued = Math.floor(now.getTime() / 1000) - CLOCK_SKEW_SECONDS;
   const unsigned = `${base64url(JSON.stringify({ alg: "RS256", typ: "JWT" }))}.${base64url(
@@ -136,7 +127,6 @@ function appJwt(appId: string, pem: string, now: Date): string {
   return `${unsigned}.${base64url(signature)}`;
 }
 
-/** curl's status line plus GitHub's own `message` when the body has one; never the raw body, which could hold a token. */
 function githubReason(result: { stdout: string; stderr: string }): string {
   let message = "";
   try {
@@ -148,7 +138,6 @@ function githubReason(result: { stdout: string; stderr: string }): string {
   return `${result.stderr.trim()}${message}`;
 }
 
-/** A GitHub App's installation token, minted with its own JWT and narrowed to its own grant. */
 async function mintApp(deps: CliDeps, app: AppIdentity): Promise<RoleToken> {
   const { service, label } = app;
   const [appId, installationId, key] = [
@@ -176,7 +165,6 @@ async function mintApp(deps: CliDeps, app: AppIdentity): Promise<RoleToken> {
       error: `The ${label} App private key in keychain item ${service.privateKey} could not sign a token. Recreate it with \`bash ${WIZARD}\`.`,
     };
   }
-  // The JWT goes through curl's config on stdin, never argv.
   const minted = await deps.runner.run(
     "curl",
     [
@@ -219,14 +207,11 @@ async function mintApp(deps: CliDeps, app: AppIdentity): Promise<RoleToken> {
       };
 }
 
-/** The feature flag (ADR 0077) that turns role tokens on, in the local environment overlay; off unless true. */
 export const ROLE_TOKENS_FLAG = "role-tokens";
 const FLAG_ENVIRONMENT = "local";
 
-/** The feature flag (ADR 0077) that makes writer panes act as the owner and judge panes use the kore-judge App; off unless true. */
 export const OWNER_WRITER_FLAG = "owner-writer";
 
-/** Whether the local overlay turns a flag on. No overlay means off; a malformed one throws a FlagError. */
 async function localFlag(deps: CliDeps, flag: string): Promise<boolean> {
   const root = await deps.root();
   if (!(await environments(deps.fs, root)).includes(FLAG_ENVIRONMENT)) {
@@ -236,11 +221,9 @@ async function localFlag(deps: CliDeps, flag: string): Promise<boolean> {
   return overlay.features[flag] === true;
 }
 
-/** Whether the local overlay turns role tokens on. No overlay means off; a malformed one throws a FlagError. */
 export const roleTokensOn = (deps: CliDeps): Promise<boolean> =>
   localFlag(deps, ROLE_TOKENS_FLAG);
 
-/** The owner's own gh login token, read in the main session; an error telling the owner to log in when there is none. */
 async function ownerToken(deps: CliDeps): Promise<RoleToken> {
   const read = await deps.runner.run("gh", ["auth", "token"]);
   const value = read.stdout.trim();
@@ -252,17 +235,6 @@ async function ownerToken(deps: CliDeps): Promise<RoleToken> {
       };
 }
 
-/**
- * The GitHub token a role's pane gets: a minted installation token for the
- * writer, the reviewer and the orchestrator Apps (the advisor pane uses the
- * orchestrator's, ADR 0120), the keychain PAT for the judge. Items come from
- * the macOS keychain, or on Linux from the sops-encrypted identity store. With the
- * owner-writer flag also on, the writer gets the owner's own gh login token
- * and the judge a minted kore-judge installation token instead. Every other
- * role, the main session included, gets none (undefined)
- * and the keychain is not read. So does every role while the role-tokens flag
- * is off, so spawn behaves as it did before.
- */
 export async function roleToken(
   deps: CliDeps,
   role: string,

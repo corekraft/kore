@@ -1,42 +1,4 @@
 #!/usr/bin/env bash
-# Probe for agentgateway v1.7.0 (issue #1218, part of #1195): can one Gateway
-# serve a TLS passthrough listener and an HTTPS terminating listener on one
-# port, told apart by hostname, and can a listener set add one of them?
-#
-# Opt-in: it creates a throwaway k3d cluster, so it runs only with
-# KORE_RUN_AGENTGATEWAY_PROBE=1:
-#
-#   KORE_RUN_AGENTGATEWAY_PROBE=1 tools/kore/scripts/agentgateway-listener-probe.sh
-#
-# It installs only the Gateway API definitions and the agentgateway controller.
-# It does not run `kore local up`, so it needs no worktree, no overlay and no
-# age key, and it touches neither .kore/state nor any other Kore cluster.
-# Certificates and the stub backend's files live in a temporary directory
-# outside git, removed on exit.
-#
-# Phases, on one cluster:
-#   preflight  refuse an existing cluster of the same name and a taken host port.
-#   phase 1    create the cluster, with the host port on node port 30443.
-#   phase 2    install the Gateway API definitions and the agentgateway charts,
-#              at the versions pinned in infra/catalog/versions.yaml.
-#   phase 3    make two certificates from a throwaway CA and start a stub TLS
-#              backend that presents the passthrough certificate.
-#   phase 4    one Gateway, port 443: an HTTPS listener that terminates
-#              terminate.probe.test with the terminate certificate and a TLS
-#              passthrough listener for passthrough.probe.test. Connect once
-#              with each name and compare the certificate that comes back.
-#   phase 5    the same, but the passthrough listener comes from a listener set
-#              on a Gateway that carries only the HTTPS listener.
-#   results    write what each variant did, with the certificate seen for each
-#              name, to a file outside git, and print it.
-# A variant that does not work is a result, not an error: it is recorded and the
-# run continues. Only a refusal or a broken setup exits non-zero.
-#
-# Environment:
-#   KORE_PROBE_CLUSTER   cluster name, ^[a-z0-9-]+$ (default kore-probe-agentgateway)
-#   KORE_PROBE_PORT      host port the cluster listens on (default 18443)
-#   KORE_PROBE_KEEP=1    skip teardown, keep the cluster
-#   KORE_PROBE_RESULTS   results file (default under $TMPDIR)
 set -euo pipefail
 
 if [ "${KORE_RUN_AGENTGATEWAY_PROBE:-}" != "1" ]; then
@@ -59,7 +21,7 @@ results="${KORE_PROBE_RESULTS:-${TMPDIR:-/tmp}/agentgateway-listener-probe-$clus
 versions="infra/catalog/versions.yaml"
 
 k() { mise exec -- kubectl --context "$context" "$@"; }
-pin() { # JSON path in versions.yaml, for example components.gateway-api
+pin() { 
   mise exec -- node -e '
     const versions = JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8"));
     const value = process.argv[2].split(".").reduce((node, key) => node?.[key], versions);
@@ -105,7 +67,6 @@ agentgateway_version="$(pin components.agentgateway)"
 k3s_image="$(pin images.k3s)"
 backend_image="$(pin images.oci-registry-proxy)"
 
-# The trap is set before the cluster is created.
 trap cleanup EXIT
 work="$(mktemp -d)"
 
@@ -134,7 +95,6 @@ k -n agentgateway-system rollout status deploy/agentgateway --timeout=180s
 k get gatewayclass agentgateway >/dev/null || fail "no GatewayClass named agentgateway after the install"
 
 step "phase 3: certificates from a throwaway CA and the stub TLS backend"
-# A CA of its own: nothing is added to any trust store, and the real mkcert CA is untouched.
 export CAROOT="$work/ca"
 mkdir -p "$CAROOT"
 mise exec -- mkcert -cert-file "$work/terminate.crt" -key-file "$work/terminate.key" terminate.probe.test
@@ -204,11 +164,10 @@ spec:
 EOF
 k -n probe rollout status deploy/probe-backend --timeout=180s
 
-seen_certificate() { # name: connect with SNI, print "<sha256 fingerprint> <subject>" of the certificate that came back, or nothing
+seen_certificate() { 
   name="$1"
   out="$work/seen-$name.pem"
   : > "$out"
-  # openssl has no timeout of its own; a watchdog bounds a hung connection.
   openssl s_client -connect "127.0.0.1:$port" -servername "$name" </dev/null >"$out" 2>"$out.err" &
   client=$!
   { sleep 15; kill "$client" 2>/dev/null; } &
@@ -220,7 +179,7 @@ seen_certificate() { # name: connect with SNI, print "<sha256 fingerprint> <subj
   [ -z "$seen" ] || echo "$seen $(openssl x509 -in "$out" -noout -subject 2>/dev/null | sed 's/^subject= *//')"
 }
 
-check_variant() { # label, detail file: 0 when each name returns the certificate it must carry
+check_variant() { 
   label="$1"
   detail="$2"
   ok=1
@@ -242,7 +201,7 @@ check_variant() { # label, detail file: 0 when each name returns the certificate
   [ "$ok" = 1 ]
 }
 
-status_of() { # kind name: the status conditions the controller put on the object, one line each
+status_of() { 
   k -n probe get "$1" "$2" -o jsonpath='{range .status.listeners[*]}{.name}{": "}{range .conditions[*]}{.type}={.status}({.reason}) {end}{"\n"}{end}' 2>&1 || true
 }
 
@@ -295,7 +254,6 @@ k -n probe wait --for=condition=Programmed --timeout=120s gateway/probe || echo 
 mixed_ok=0
 check_variant "mixed listeners" "$work/mixed.txt" && mixed_ok=1 || true
 status_of gateway probe > "$work/mixed-status.txt"
-# Delete the Gateway and its routes; the next phase reuses the name.
 k -n probe delete httproute,tlsroute --all
 k -n probe delete gateway probe
 k -n probe wait --for=delete --timeout=120s deploy/probe || true

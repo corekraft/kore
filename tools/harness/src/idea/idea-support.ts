@@ -1,6 +1,3 @@
-// Fakes and fixtures the idea unit specs share. Not a unit, so it has no spec of
-// its own. Every fake is a typed object whose methods are vi.fn spies, so a spec
-// sets the behaviour it needs and asserts the whole call list.
 import { vi, type Mock } from "vitest";
 import type {
   CliDeps,
@@ -12,7 +9,6 @@ import type {
 import type { IdeaRecord } from "./record.js";
 import type { IdeaRepository } from "./repository.js";
 
-/** Every FileSystem method as a spy, so an unstubbed call returns undefined and fails the spec. */
 export type FakeFileSystem = { [K in keyof FileSystem]: Mock<FileSystem[K]> };
 
 export function fakeFileSystem(): FakeFileSystem {
@@ -34,7 +30,6 @@ export function fakeFileSystem(): FakeFileSystem {
   };
 }
 
-/** A clock fixed on 2026-03-04 UTC; sleep is a spy, so no real timer runs. */
 export function fakeClock(): {
   now: Mock<Clock["now"]>;
   sleep: Mock<Clock["sleep"]>;
@@ -47,7 +42,6 @@ export function fakeClock(): {
 
 export type FakeRunner = { run: Mock<Runner["run"]> };
 
-/** A process runner whose calls the spec answers one by one. */
 export function fakeRunner(): FakeRunner {
   return { run: vi.fn<Runner["run"]>() };
 }
@@ -58,7 +52,6 @@ export type FakeRepository = {
   ]: Mock<IdeaRepository[K]>;
 };
 
-/** Every IdeaRepository method a command calls, as spies. */
 export function fakeRepository(): FakeRepository {
   return {
     list: vi.fn<IdeaRepository["list"]>(),
@@ -70,10 +63,6 @@ export function fakeRepository(): FakeRepository {
   };
 }
 
-/**
- * The repository fake as the class a constructor returns. The fake carries only
- * the methods commands call, so this is the one cast a spec needs.
- */
 export function asRepository(fake: FakeRepository): IdeaRepository {
   return fake as unknown as IdeaRepository;
 }
@@ -91,7 +80,6 @@ export interface FakeDeps {
   stderr: Mock<CliDeps["stderr"]>;
 }
 
-/** Everything a command may touch, as spies; the repository root resolves to /repo. */
 export function fakeDeps(): FakeDeps {
   return {
     runner: fakeRunner(),
@@ -107,7 +95,6 @@ export function fakeDeps(): FakeDeps {
   };
 }
 
-/** A complete idea record, as parseIdea builds one; a spec overrides only the fields it asserts on. */
 export function recordFixture(over: Partial<IdeaRecord> = {}): IdeaRecord {
   return {
     number: "0001",

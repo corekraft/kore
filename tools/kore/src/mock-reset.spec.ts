@@ -1,6 +1,3 @@
-// Mocks reset between tests by configuration (vitest `mockReset` and `restoreMocks`), so no test resets them by hand.
-// Docs: infra/plans/14-test-tiers.md#step-1-foundations
-
 import { expect, it, vi } from "vitest";
 
 const shared = vi.fn((): string => "original");

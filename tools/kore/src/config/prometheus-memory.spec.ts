@@ -1,4 +1,3 @@
-// Docs: infra/plans/15-next-horizon.md (issue #1705: prometheus-server is OOMKilled at its 1Gi limit with platform-portal installed)
 import { expect, test, vi } from "vitest";
 import { prometheusPortalHelmArgs } from "./prometheus-memory.js";
 import { fakeEnvironment } from "./config-support.js";

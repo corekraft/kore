@@ -22,7 +22,6 @@ import {
   readDefaultShare,
 } from "./flow-ladder-default-share.js";
 
-// Each read is one unit: the modules it depends on are stubbed, and their answers are the cases' inputs.
 vi.mock("../flow/index.js", () => ({ defaultShare: vi.fn() }));
 vi.mock("../ledger/index.js", () => ({
   DEFAULT_DECISION: { command: "decision default" },
@@ -38,8 +37,6 @@ vi.mock("./decision-default-reads.js", () => ({ repoOf: vi.fn() }));
 const RUNNER = { run: vi.fn() };
 const ROOT = "/repo";
 
-// The modules that read the file system are mocked, so no file is read. Each method throws, so a call that
-// reached the file system would fail the test.
 const untouched = (): never => {
   throw new Error("the default share reads no file: its modules are mocked");
 };
@@ -67,7 +64,6 @@ const CONTEXT = contextWith({
 const REPO = "corekraft/kore";
 const OWNER = "junners";
 
-/** A ledger whose list answers each kind from a table. */
 function ledgerOf(events: Record<string, Record<string, unknown>[]>): {
   list: (query: { kind: string }) => Promise<unknown>;
 } {

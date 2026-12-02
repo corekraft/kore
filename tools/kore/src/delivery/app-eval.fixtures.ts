@@ -1,5 +1,3 @@
-// Shared by app-eval.spec.ts: the candidate, flags and source data the orchestration cases run on.
-// Kept out of the spec so the spec stays within the max-lines rule; it holds data only, no behaviour.
 import type { AppSource } from "./app-source.js";
 import type { FlagDeclaration, FlagsManifest } from "./flags-manifest.js";
 
@@ -40,7 +38,6 @@ export const source: AppSource = {
   baseFlagsText: async () => BASE_TEXT,
   trackedPaths: async () => ["flags.yaml", "src/app.ts"],
   changedPaths: async () => ["src/app.ts", "flags.yaml"],
-  // The carrier reads these; a non-carrier run never calls them, and the carrier is mocked here.
   changes: async () => [],
   headText: async () => "",
   headMessage: async () => "feat: add\n\nSafety-pattern: feature-flagged\n",

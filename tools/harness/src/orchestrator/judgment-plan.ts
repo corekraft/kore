@@ -27,10 +27,6 @@ const READ_FIELDS = ["question", "paths"];
 export type PlanRead =
   { ok: true; raw: unknown } | { ok: false; error: string };
 
-/**
- * Treats the plan as untrusted model text: the whole plan is checked, and one bad
- * item refuses it all, naming the item and the field to fix. Nothing is started by a refusal.
- */
 export function checkPlan(raw: unknown): PlanCheck {
   if (!isRecord(raw)) {
     return refuse(
@@ -62,10 +58,6 @@ export function checkPlan(raw: unknown): PlanCheck {
   return checkStop(raw["stop"]);
 }
 
-/**
- * A work plan whose piece pane name `session spawn` would refuse is refused whole, as any bad plan is, so
- * the judgment gets its one retry before the idea is labelled. Other plans and refusals pass unchanged.
- */
 export function checkNames(idea: string, checked: PlanCheck): PlanCheck {
   if (!checked.ok || checked.plan.kind !== "work") {
     return checked;

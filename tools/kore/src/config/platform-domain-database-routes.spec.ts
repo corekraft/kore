@@ -1,4 +1,3 @@
-// ADR: 0139
 import { expect, test } from "vitest";
 import { fakeEnvironment } from "./config-support.js";
 import { platformHelmArgs } from "./platform-domain.js";

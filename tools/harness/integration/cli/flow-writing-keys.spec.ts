@@ -14,7 +14,6 @@ import {
 
 const SONNET = "claude-sonnet-5-5";
 
-/** `count` writers, each linked to a pull request with idea #7, with one reading apiece. */
 async function writing(count: number) {
   const h = harness();
   const events = Array.from({ length: count }, (_, i) => {

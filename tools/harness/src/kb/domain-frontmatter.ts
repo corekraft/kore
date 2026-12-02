@@ -1,10 +1,6 @@
-// The front matter block of a domain document: its key entries, the flow lists among them, and the usual document fields. A malformed block is a finding that names its file and its fix.
-// ADR: 0193
-
 import { FlowError, parseFlow, type Flow } from "./flow-value.js";
 import { DATE, finding, type Finding } from "./markdown.js";
 
-/** One front matter entry: its key, the line of the key, and the value's text including its continuation lines. */
 export interface Entry {
   key: string;
   line: number;
@@ -18,7 +14,6 @@ const FIX_FRONTMATTER =
 export const isList = (value: Flow | undefined): value is readonly Flow[] =>
   Array.isArray(value);
 
-/** How many flow brackets are still open in `text`, ignoring any inside a quoted string. */
 function openDepth(text: string): number {
   let depth = 0;
   let quote: string | null = null;
@@ -36,7 +31,6 @@ function openDepth(text: string): number {
   return depth;
 }
 
-/** The front matter entries of a file, each key once; null when the file has no closed front matter. */
 export function entriesOf(
   file: string,
   markdown: string,
@@ -52,7 +46,6 @@ export function entriesOf(
   let current: Entry | null = null;
   for (let index = 1; index < close; index++) {
     const text = lines[index] ?? "";
-    // A flow value still open takes every line until its brackets close, even a closing ] at column 0.
     const open: boolean = current !== null && openDepth(current.text) > 0;
     const match: RegExpExecArray | null = open ? null : KEY.exec(text);
     if (match) {
@@ -88,7 +81,6 @@ export function entriesOf(
   return entries;
 }
 
-/** A flow list from an entry, or null after reporting that it is not one or is malformed. */
 export function listOf(
   file: string,
   entry: Entry,
@@ -126,7 +118,6 @@ export function listOf(
   }
 }
 
-/** The usual document fields: status and summary as text, last-verified as a date. */
 export function documentProblems(
   file: string,
   entries: Map<string, Entry>,

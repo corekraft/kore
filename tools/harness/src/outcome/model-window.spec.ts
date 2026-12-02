@@ -1,4 +1,3 @@
-// ADR: 0174
 import { describe, expect, it } from "vitest";
 import { IdeaError } from "../idea/index.js";
 import { parseOutcome } from "./model.js";

@@ -8,7 +8,6 @@ type ChartComponent = Pick<
   "name" | "kind" | "namespace" | "repository" | "chart" | "values"
 >;
 
-/** Remote Helm charts; a local chart changes with the repository, so git diff covers it. */
 export function helmChartComponents<T extends ChartComponent>(
   components: T[],
 ): T[] {
@@ -38,10 +37,6 @@ function templateArgs(
   ];
 }
 
-/**
- * The CRDs a chart renders at `version`. Read-only: `helm template` renders
- * locally and `yq` converts, so no cluster is contacted.
- */
 export async function chartCrds(
   runner: Runner,
   root: string,

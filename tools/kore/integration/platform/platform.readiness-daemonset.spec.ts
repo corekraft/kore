@@ -20,7 +20,6 @@ const healthy: DaemonSetStatus = {
   updatedNumberScheduled: 2,
 };
 
-/** `kubectl rollout status` passes in every case, as it does for zero pods. */
 function cluster(status: DaemonSetStatus) {
   const calls: string[][] = [];
   const runner: Runner = {

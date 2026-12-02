@@ -38,8 +38,6 @@ test_denies_other_paths_for_developer if {
   not allow with input as {"attributes":{"request":{"http":{"path":"/api/other","headers":{"x-kore-authenticated-role":"developer"}}}}}
 }
 
-# The ambient waypoint synthesizes x-forwarded-client-cert from ztunnel's authenticated
-# peer identity (ambient.istio.io/xfcc-include-client-identity); ADR 0066.
 _sample_xfcc := "By=spiffe://cluster.local/ns/app/sa/reference-api-waypoint;URI=spiffe://cluster.local/ns/app/sa/reference-frontend"
 
 _request(headers) := {"attributes": {"request": {"http": {"path": "/api/protected", "headers": headers}}}}

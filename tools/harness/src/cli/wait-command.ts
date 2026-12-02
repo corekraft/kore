@@ -1,10 +1,3 @@
-// `harness wait` (ADR 0123): one background wait over pull request checks, pane results and idea
-// states (#1033). It takes repeatable --pr <n>, --session <name> and --idea <name> targets, and
-// --any-idea, checks each once, and returns on the first to settle, or when the bound passes. It
-// reuses `pr checks` (readChecks), `session wait` (settleSessionTarget), and the ledger's idea
-// states (readIdeaTarget), so each target reads exactly what its own command reads.
-// Docs: docs/guides/contributor.md
-
 import type { CliDeps, Command, CommandContext } from "../runtime/index.js";
 import {
   openSessionTarget,
@@ -23,7 +16,6 @@ import {
 
 const USAGE_ERROR = 2;
 const FAILED = 1;
-/** The exit code when the bound passes before any target settles: neither a result nor a failure. */
 const BOUND_EXIT = 3;
 const MISSING =
   "Missing a target: name one or more with --pr <n>, --session <name>, --idea <name> or --any-idea, such as harness wait --pr 942.";
@@ -33,19 +25,16 @@ type Target =
   | { kind: "session"; target: string; session: SessionWaitTarget }
   | { kind: "idea"; target: string; wait: IdeaWaitTarget };
 
-/** One target's read: still pending, settled with its state (and, for an idea, the idea that changed), or a failure to read it. */
 type Read =
   | { kind: "pending" }
   | { kind: "settled"; state: string; idea?: string }
   | { kind: "error"; message: string };
 
-/** A refusal before any waiting: its exit code and the message to print. */
 interface Refused {
   code: number;
   message: string;
 }
 
-/** Where a pull request is read: the checkout root and the repository it belongs to. */
 interface Scope {
   root: string;
   repo: string;
@@ -53,7 +42,6 @@ interface Scope {
 
 const PENDING: Read = { kind: "pending" };
 
-/** Prints a refusal to stderr (a JSON error with --json) and returns its exit code. */
 function refuse(
   context: CommandContext,
   code: number,
@@ -66,7 +54,6 @@ function refuse(
   return code;
 }
 
-/** The pull request targets from --pr, or the refusal naming the first value that is not a number. */
 function prTargets(values: readonly string[]): Target[] | Refused {
   const bad = values.find((value) => !/^\d+$/.test(value) || Number(value) < 1);
   if (bad !== undefined) {
@@ -82,7 +69,6 @@ function prTargets(values: readonly string[]): Target[] | Refused {
   }));
 }
 
-/** The session targets from --session, opened and checked for a spawned record; the first that is not is refused. */
 async function sessionTargets(
   deps: CliDeps,
   names: readonly string[],
@@ -101,7 +87,6 @@ async function sessionTargets(
   return targets;
 }
 
-/** The text a target is named by in output: PR #5, session x, idea 0007, or any idea. */
 const labelOf = (target: Target): string => {
   if (target.kind === "pr") {
     return `PR #${target.target}`;
@@ -114,7 +99,6 @@ const labelOf = (target: Target): string => {
     : `idea ${target.wait.idea}`;
 };
 
-/** The flags that name a target again, as the main session restarts the wait with them. */
 const flagOf = (target: Target): string => {
   if (target.kind === "pr") {
     return `--pr ${target.target}`;
@@ -127,17 +111,14 @@ const flagOf = (target: Target): string => {
     : `--idea ${target.wait.idea}`;
 };
 
-/** The flag form of every target in a list, space separated. */
 const flagsOf = (targets: readonly Target[]): string =>
   targets.map(flagOf).join(" ");
 
-/** The JSON form of a target: its kind and the value the flag took. */
 const refOf = (target: Target) => ({
   kind: target.kind,
   target: target.target,
 });
 
-/** The read-only command that shows where a pending target stands, with its exact next step. */
 const stepOf = (target: Target): string => {
   if (target.kind === "pr") {
     return `read PR #${target.target} with \`harness pr checks ${target.target}\``;
@@ -150,7 +131,6 @@ const stepOf = (target: Target): string => {
   return `read the ledger with \`harness ledger list${idea}\``;
 };
 
-/** Reads one target once: a PR's checks, a session's pane, or an idea's state changes since the wait began. */
 async function readTarget(
   deps: CliDeps,
   target: Target,
@@ -184,7 +164,6 @@ async function readTarget(
   return { kind: "settled", state: read.outcome };
 }
 
-/** The first line a settled target prints: the PR's state, the session's report, or the idea that moved. */
 function headOf(
   target: Target,
   settled: { state: string; idea?: string },
@@ -198,7 +177,6 @@ function headOf(
   return `settled: idea ${settled.idea ?? target.target} is now ${settled.state}.`;
 }
 
-/** Prints the settled target and its state (an idea's, with the idea that moved), and the targets left to restart with; exits 0. */
 function settle(
   context: CommandContext,
   target: Target,
@@ -229,7 +207,6 @@ function settle(
   return 0;
 }
 
-/** Prints that the bound passed with nothing settled, naming each pending target and the next step; exits 3. */
 function passBound(
   context: CommandContext,
   targets: readonly Target[],
@@ -250,11 +227,6 @@ function passBound(
   return BOUND_EXIT;
 }
 
-/**
- * Checks every target once per poll, in the order given, and returns on the first to settle.
- * Between polls the pause waits (the checks interval on the injected clock, or the caller's children on hc),
- * and it passes the bound when the next poll would run past it, so the last read is at the bound.
- */
 async function poll(
   context: CommandContext,
   targets: readonly Target[],

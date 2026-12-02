@@ -56,7 +56,6 @@ const CHANGED = [
   "AGENTS.md",
 ];
 
-/** A command context over fake deps whose file system holds the context map. */
 function contextWith(
   options: Record<string, string | boolean> = { repo: REPO },
   json = false,
@@ -66,7 +65,6 @@ function contextWith(
   return { h, context: { deps: h.deps, json, options, operand } };
 }
 
-/** An audit report for PR #12, as the audit returns it when it checks the paths. */
 function auditedReport(outside: PrPathsReport["outside"]): PrPathsReport {
   return {
     pr: 12,
@@ -80,7 +78,6 @@ function auditedReport(outside: PrPathsReport["outside"]): PrPathsReport {
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(repoOf).mockReturnValue(REPO);
-  // The command's refusals are guardRefusals' work, so this double only passes the run through.
   vi.mocked(guardRefusals).mockImplementation((context, run) => run(context));
   vi.mocked(parseProductTable).mockReturnValue(ROWS);
   vi.mocked(parseCrossDomainTable).mockReturnValue(CROSS);

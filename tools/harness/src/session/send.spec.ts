@@ -117,9 +117,7 @@ describe("session send to an hc session", () => {
     open.mockResolvedValue({
       read: vi.fn().mockResolvedValue({ ...HC_RECORD, terminal: undefined }),
     } as unknown as SessionRegistry);
-    // The flag is on here, so the refusal names the free name.
     vi.mocked(sessionStuckStartFreesFor).mockResolvedValueOnce(true);
-    // The real isSessionClosed reads a non-starting hc record with no terminal id as closed.
     vi.mocked(isSessionClosed).mockResolvedValue(true);
 
     const code = await send(ctx("child-reader", "Check it"));

@@ -1,6 +1,3 @@
-// The adapter from a capability's evidence to the facts the shared rung function reads: its items by role, its accepted ADRs, and its vps proofs and activations, all as of the time given (ADR 0098: pure, so nothing is mocked).
-// ADR: 0193
-
 import { describe, expect, it } from "vitest";
 import type { Capability } from "../kb/index.js";
 import {

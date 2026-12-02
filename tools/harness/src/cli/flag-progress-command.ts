@@ -10,9 +10,6 @@ import {
 } from "../flag/index.js";
 import { guarded, releaseLock, root, text } from "./flag-command-helpers.js";
 
-// ADR: 0148
-
-/** The help record for `flag progress`: the read-only report of an environment's flags and the next one to prove. */
 const progressHelp: CommandHelp = {
   purpose:
     "Reports, for one environment, every flag that applies to it: whether it is on, which proof it rests on (a live run, an owner waiver, or none), which requirements it still waits on, and the next flag to prove. Environment flags are reported apart from feature flags and never counted as features (ADR 0148). The flags the manifest marks not applicable or pending, and a harness flag outside local, are excluded with the reason. In a production environment an owner waiver does not count (ADR 0147).",
@@ -56,7 +53,6 @@ const progressHelp: CommandHelp = {
   seeAlso: ["flag audit", "flag activate"],
 };
 
-/** Reports an environment's flags, as text or as one JSON object, and changes nothing. */
 async function progressFlags(context: CommandContext): Promise<number> {
   const { deps, json } = context;
   const environment = text(context.options, "environment");

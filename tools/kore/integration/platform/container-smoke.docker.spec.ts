@@ -15,8 +15,6 @@ import {
 const run = promisify(execFile);
 const uptimeMs = 5_000;
 
-// Opt-in: it needs docker and pulls images. Run with
-// `npm run test:container-smoke` when adding or changing a kore-owned chart.
 test.runIf(process.env["KORE_CHECK_CONTAINER_SMOKE"] === "1")(
   "every container in a kore-owned local chart stays up and logs no bind or fatal error",
   async () => {

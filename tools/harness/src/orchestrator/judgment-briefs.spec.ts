@@ -6,7 +6,6 @@ import {
   rebriefBrief,
 } from "./judgment-briefs.js";
 
-/** Lines a brief would print as a marker on a line of their own, which a pane echo could read as its plan or result. */
 const bareLines = (brief: string) =>
   brief.split("\n").filter((line) => /^\s*(?:[●⏺]\s+)?[A-Z-]+\s*$/.test(line));
 

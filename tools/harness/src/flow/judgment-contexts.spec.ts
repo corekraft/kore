@@ -13,7 +13,6 @@ vi.mock("./scope.js");
 const WINDOW: [number, number] = [1_000, 2_000];
 const PANE = "idea-7-judgment-r1";
 
-/** An event whose id is its time in milliseconds, so the mocked clock reads it back. */
 function event(
   ms: number,
   kind: Kind,
@@ -30,7 +29,6 @@ function event(
   };
 }
 
-/** A judgment pane's launch, as session spawn writes it. */
 const launch = (ms: number, name: string, idea?: string): LedgerEvent =>
   event(ms, "session.launch", {
     agent: name,
@@ -38,7 +36,6 @@ const launch = (ms: number, name: string, idea?: string): LedgerEvent =>
     ...(idea === undefined ? {} : { idea }),
   });
 
-/** A token reading: the session's cumulative tokens so far. */
 const reading = (ms: number, name: string, tokens: number): LedgerEvent =>
   event(ms, "token.usage", { agent: name, tokens });
 

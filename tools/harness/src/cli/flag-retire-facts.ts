@@ -1,5 +1,3 @@
-// The facts a flag's retirement is judged on, read from the overlays, the idea records and the ledger (ADR 0149). Split out of flag-retire-command.ts to keep each module within the lint cap.
-
 import { IdeaRepository } from "../idea/index.js";
 import {
   environments,
@@ -15,7 +13,6 @@ import type { Ledger, LedgerEvent } from "../ledger/index.js";
 import type { Clock, FileSystem } from "../runtime/index.js";
 import { readRetireSoakDays } from "./flag-retire-soak.js";
 
-/** The ledger kinds that stop a soak: a revert of main, or of a harness change (ADR 0149). */
 const REVERT_KINDS = ["main.revert", "harness-change-reverted"] as const;
 
 export interface RetireFactsInput {
@@ -28,7 +25,6 @@ export interface RetireFactsInput {
   entry: ManifestEntry | undefined;
 }
 
-/** When the latest event with this label was recorded, or undefined when none carries it. */
 function latestAt(events: LedgerEvent[], label: string): string | undefined {
   let latest: string | undefined;
   for (const event of events) {
@@ -43,7 +39,6 @@ function latestAt(events: LedgerEvent[], label: string): string | undefined {
   return latest;
 }
 
-/** One applicable environment's state: its overlay, its recorded outcome, and its latest activation. */
 async function environmentFacts(
   input: RetireFactsInput,
   name: string,
@@ -71,7 +66,6 @@ async function environmentFacts(
   };
 }
 
-/** Everything the retirement rule reads about a flag, gathered once; no file or ledger is written. */
 export async function retireFactsOf(
   input: RetireFactsInput,
 ): Promise<RetireFacts> {

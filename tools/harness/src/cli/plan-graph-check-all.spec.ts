@@ -19,10 +19,6 @@ import { contextWith } from "./command-support.js";
 import { graphCheckCommand } from "./plan-graph-check.js";
 import { issuesOf, sourceOf } from "./plan-graph-check-source.js";
 
-// The whole-graph mode of `plan graph-check --all` (ADR 0192, plan 18 Step 3). The graph builder, the
-// rules, the decision parser, the source of the issues and the inventory are each another unit's
-// (ADR 0098): this spec fixes what the command passes to them and what it prints and exits with.
-// The real GuardrailError stays, so a refusal from the inventory reads as the command's own.
 vi.mock("../plan/index.js", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   buildWorkGraph: vi.fn(),
@@ -76,7 +72,6 @@ const OWNER: Finding = {
   fix: "Close #14 or unblock #15 from it.",
 };
 
-/** The inventory as read: it lists the whole-graph rule, which the mode the test sets belongs to. */
 const LISTED: Inventory = {
   guardrails: [
     {
@@ -115,7 +110,6 @@ function run(options: RunOptions = {}) {
   };
 }
 
-/** Sets the mode the inventory gives the whole-graph rule, as the command reads it. */
 const modeIs = (mode: "audit" | "enforce") =>
   vi.mocked(modeOf).mockReturnValue(mode);
 

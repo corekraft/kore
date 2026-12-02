@@ -16,11 +16,6 @@ import { contextWith, fakeLedger } from "./command-support.js";
 import { postOneVerdict } from "./decision-post-verdict.js";
 import { openLedger } from "./ledger-commands.js";
 
-// The command is the unit for the --supersedes flag, so every sibling it imports that has behaviour is mocked:
-// the brief's ports and the flag's reader, the verdict and the reading, the print helper, the help record and
-// the ledger. postBrief is mocked too, so each test asserts what the command hands each of them and what it refuses
-// (ADR 0098). The ports and the flag's reader are tested directly in decision-post-brief.spec.ts.
-
 vi.mock("../decision/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../decision/index.js")>()),
   postBrief: vi.fn(),
@@ -49,7 +44,6 @@ const ENV = {
   KORE_MODEL: "claude-haiku-5-5",
 };
 const BRIEF = "the brief text read from stdin";
-// The brief's ports are handed through, never called here, so each method is a bare spy.
 const PORTS: BriefPorts = {
   env: ENV,
   file: vi.fn(),

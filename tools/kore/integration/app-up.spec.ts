@@ -1,8 +1,3 @@
-// ADR: 0063
-// Real units together, no cluster: app up through its own units, the platform
-// gate, the image lock and verification. Only the runner (a recorded fake
-// cluster) and the registry lookup are faked. The unit specs in src/app cover
-// each unit alone.
 import { withGatewayFlagsOff } from "../src/testing/index.js";
 import { afterEach, expect, test, vi } from "vitest";
 import { appUp, appUpRelease } from "../src/app/index.js";
@@ -46,7 +41,6 @@ const isNodeShell = (c: Call) =>
   c.args[0] === "tunnel" ||
   (c.command === "docker" && c.args[0] === "exec");
 
-/** A healthy cluster whose admission gate reads back as `gate`. */
 function withGate(calls: Call[], gate: string | undefined): Runner {
   const inner = healthyRunner(calls);
   return {
@@ -77,8 +71,6 @@ test.each([
       }),
     ).rejects.toThrow(message);
 
-    // The gate read is the last thing app up does: no signature check, image
-    // staging, namespace write, or release follows it.
     expect(calls.findLastIndex(isGateRead)).toBe(calls.length - 1);
   },
 );
@@ -113,7 +105,6 @@ test("app up proceeds once platform up has opened the gate it left behind", asyn
   const repository = withGatewayFlagsOff(await loadRepository("local"));
   const calls: Call[] = [];
   localRegistryReferenceMock.mockImplementation(passthroughRegistry);
-  // The gate as `platform up` writes it when every component is ready.
   const opened = JSON.stringify(admissionGate(repository, "open"));
 
   await appUp(repository, withGate(calls, opened), "reference", lockedImage(), {
@@ -240,10 +231,6 @@ test("a release-signed entry from an identity the environment does not trust is 
   expect(helmUpgrades(calls)).toEqual([]);
 });
 
-/**
- * A healthy cluster that remembers each release's revision description, as
- * Helm does, so a second `kore app up` sees what the first one deployed.
- */
 function statefulCluster(calls: Call[]): Runner {
   const descriptions = new Map<string, string>();
   const healthy = healthyRunner(calls);

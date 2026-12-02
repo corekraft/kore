@@ -82,7 +82,6 @@ function context(
   return { ctx: contextWith(deps, options, json), deps };
 }
 
-/** The ports the command handed to makeDecision. */
 function portsOf(): DecisionPorts {
   return vi.mocked(makeDecision).mock.calls[0]?.[0] as DecisionPorts;
 }

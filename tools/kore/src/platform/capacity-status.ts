@@ -2,10 +2,7 @@ import type { Repository } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 import { errorMessage } from "./probe.js";
 
-// Docs: docs/operations/resource-budgets.md
-
 export const capacityStatusName = "capacity";
-/** Requests at or above this share of allocatable resources are a warning. */
 export const capacityWarningPercent = 80;
 
 export interface CapacityFindings {
@@ -22,7 +19,6 @@ export interface CapacityStatus {
   capacity?: CapacityFindings;
 }
 
-/** CPU cores from a Kubernetes quantity such as `250m` or `2`. */
 export function parseCpu(quantity: string): number {
   return quantity.endsWith("m")
     ? Number(quantity.slice(0, -1)) / 1000
@@ -40,7 +36,6 @@ const memoryUnits: Record<string, number> = {
   T: 1e12,
 };
 
-/** Memory in MiB from a Kubernetes quantity such as `512Mi` or `1073741824`. */
 export function parseMemory(quantity: string): number {
   const match = /^(\d+(?:\.\d+)?)([A-Za-z]{0,2})$/.exec(quantity);
   const unit = match?.[2] ?? "";
@@ -99,7 +94,6 @@ function allocatable(nodes: NodeList): Totals {
   return total;
 }
 
-/** Init containers are excluded: their requests are released before the workload runs. */
 function requested(pods: PodList): Totals {
   const total = { cpu: 0, memory: 0 };
   const running = (pods.items ?? []).filter(
@@ -135,11 +129,6 @@ function warnings(capacity: CapacityFindings): string[] {
   return found;
 }
 
-/**
- * Compares the CPU and memory that scheduled pods request with what the nodes
- * can allocate, and warns at `capacityWarningPercent`. Read-only and
- * audit-only: it never fails `platform up`.
- */
 export async function capacityStatus(
   repository: Repository,
   runner: Runner,

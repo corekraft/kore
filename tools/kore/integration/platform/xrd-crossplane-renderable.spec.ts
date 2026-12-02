@@ -1,11 +1,3 @@
-// ADR: 0166
-// Crossplane renders an XRD's schema into a CRD and refuses a schema node that has both
-// `properties` and `additionalProperties` ("additionalProperties and properties are
-// mutual exclusive", an EstablishComposite event on the #2033 live run). The XRD object
-// still reads Established=True, so the cluster CRD silently keeps the old fields. The
-// chart is rendered with helm and read with yq, so the proof is the chart's own output
-// and no cluster is touched. `kore validate` closes every object that has `properties`
-// itself (schema-subset.ts), so a node does not need `additionalProperties: false`.
 import { execFileSync } from "node:child_process";
 import { expect, test } from "vitest";
 
@@ -25,7 +17,6 @@ interface Xrd {
   };
 }
 
-/** The XRDs the chart renders with the given extra Helm arguments, one per document. */
 function xrds(...extra: string[]): Xrd[] {
   const rendered = execFileSync(
     "helm",
@@ -54,7 +45,6 @@ function xrds(...extra: string[]): Xrd[] {
     .map((line) => JSON.parse(line) as Xrd);
 }
 
-/** The paths of every node that sets `additionalProperties` beside `properties`. */
 function mixedNodes(node: Node, path: string): string[] {
   const here =
     node.properties !== undefined && node.additionalProperties !== undefined

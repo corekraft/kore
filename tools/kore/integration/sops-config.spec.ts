@@ -11,7 +11,6 @@ async function read(path: string): Promise<string> {
   return readFile(join(root, path), "utf8");
 }
 
-/** The public recipients the local creation rule names: a comma-separated `age:` list. */
 function localRecipients(config: string): string[] {
   const rule = config
     .split(/^\s*-\s+path_regex:/m)

@@ -1,6 +1,3 @@
-// Harness commands and flags a current document names, checked through the knowledge health check on a fake tree.
-// Docs: infra/plans/17-harness-help-guide.md#step-1-help-guide
-
 import { describe, expect, it } from "vitest";
 import {
   check,

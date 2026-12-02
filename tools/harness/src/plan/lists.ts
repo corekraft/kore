@@ -1,6 +1,3 @@
-// Edits to a plan's "Where each open item can be done" section: drop a ticked
-// item from its list entry, lower the entry's count and the class totals.
-
 import { trimCommon, type Edit } from "./edits.js";
 import { totalsEdits } from "./totals.js";
 
@@ -23,7 +20,6 @@ const NUMBERS = [
   "ten",
 ];
 const MIN_SCORE = 0.6;
-/** A runner-up this close to the best segment makes the placement a guess. */
 const MARGIN = 0.15;
 
 interface Entry {
@@ -34,10 +30,8 @@ interface Entry {
 }
 
 interface Segment {
-  /** Offsets into the entry's raw text, trimmed of surrounding whitespace. */
   start: number;
   end: number;
-  /** Where the item text begins, after any exit-criteria lead. */
   itemStart: number;
   exit: boolean;
 }
@@ -141,10 +135,6 @@ function lowered(raw: string, segment: Segment): string {
   );
 }
 
-/**
- * The parenthetical note that also speaks for the segment at `index`: "both"
- * covers the noted segment and the one before it, "all" every segment.
- */
 function sharedNote(
   raw: string,
   segments: Segment[],
@@ -162,7 +152,6 @@ function sharedNote(
   return undefined;
 }
 
-/** The entry's text without the segment at `index`, or null when it was the only one. */
 function without(
   raw: string,
   segments: Segment[],
@@ -203,7 +192,6 @@ interface Placement {
   score: number;
 }
 
-/** The one segment of `entries` the item belongs to, or an error when it is a guess. */
 function locate(
   entries: Entry[],
   step: string,
@@ -232,11 +220,6 @@ function locate(
   return best;
 }
 
-/**
- * Edits that remove the ticked item from its list entry and recount. The
- * item is located by word overlap, because list entries abbreviate the plan's
- * wording. No edits when the plan has no such section.
- */
 export function listEdits(
   lines: string[],
   step: string,

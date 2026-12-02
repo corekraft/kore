@@ -1,27 +1,20 @@
-// Fixtures only the k3d-cluster spec reads: the arguments the overlay produces, and
-// the host trust directory. A support file is not a unit, so it needs no spec of
-// its own (ADR 0098).
 import type { Repository } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 import { clusterUpK3d } from "./k3d-cluster.js";
 import { fakeRepository, pinnedK3s } from "./cluster-support.js";
 import type { PortProbe } from "./k3d-ports.js";
 
-/** Every declared host port reads as free, so no spec binds a real port. */
 export const FREE_PORTS: PortProbe = async () => true;
 
 export const TRUST = "/home/u/.kore/k3d/kore-local/registry-trust";
 
-/** The readiness bound the spec's ups run under; the readiness wait itself is mocked. */
 export const READINESS = { timeoutMs: 1000 };
 
-/** A k3d up with the spec's readiness bound and home, against the given repository. */
 export const up = (
   runner: Runner,
   env: Repository = fakeRepository(),
 ): Promise<void> => clusterUpK3d(env, runner, READINESS, "/home/u", FREE_PORTS);
 
-/** The registry trust mounts k3dTrustVolumeArgs returns for `TRUST`. */
 export const TRUST_VOLUMES = [
   "--volume",
   `${TRUST}:/etc/kore/registry-ca@all`,
@@ -29,7 +22,6 @@ export const TRUST_VOLUMES = [
   `${TRUST}/registries.yaml:/etc/rancher/k3s/registries.yaml@all`,
 ];
 
-/** The `k3d cluster create` arguments the overlay produces, with the given volumes. */
 export function createArgs(
   volumes: readonly string[] = TRUST_VOLUMES,
 ): string[] {
@@ -69,7 +61,6 @@ export const LIST = "k3d cluster list --output json";
 export const NAMESPACE_CHECK =
   "kubectl --context k3d-kore-local get namespace kube-system -o jsonpath={.metadata.name}";
 
-/** What `k3d cluster list` reports for the running cluster, as clusterStatusK3d returns it, less its environment name. */
 export const RUNNING_STATUS = {
   cluster: "kore-local",
   context: "k3d-kore-local",
@@ -83,7 +74,6 @@ export const RUNNING_STATUS = {
   },
 };
 
-/** The exact errors a person reads, named by the case they describe. */
 export const MESSAGES = {
   unpinned:
     "versions.images.k3s is not pinned; add the digest-pinned k3s image to infra/catalog/versions.yaml",

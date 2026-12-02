@@ -10,8 +10,6 @@ import { HarnessCli, HarnessCliError, type PaneEnds } from "./harness-cli.js";
 
 const FS = {} as FileSystem;
 
-// ADR 0098: endOnHc and settleEnded are other units, so they are mocked here; the session domain's specs assert
-// what they do, and the integration spec closes a pane through both and reads it back through the tick.
 vi.mock("../session/index.js", () => ({
   endOnHc: vi.fn(),
   settleEnded: vi.fn(),

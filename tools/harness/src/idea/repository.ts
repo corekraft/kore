@@ -22,12 +22,10 @@ export interface Created {
   record: IdeaRecord;
 }
 
-/** The idea records under docs/ideas and their entries in the knowledge index. */
 export class IdeaRepository {
   constructor(
     private readonly fs: FileSystem,
     private readonly clock: Clock,
-    /** Absolute repository root; every path below hangs from it, never the working directory. */
     private readonly root: string,
   ) {}
 
@@ -35,10 +33,8 @@ export class IdeaRepository {
     return await Promise.all((await this.listNames()).map((n) => this.read(n)));
   }
 
-  /** Finds an idea by number (`1` or `0001`), slug, or file stem. */
   async get(ref: string): Promise<IdeaRecord> {
     const wanted = /^\d+$/.test(ref) ? ref.padStart(4, "0") : ref;
-    // Match on file names so one malformed record never blocks reading another.
     const name = (await this.listNames()).find((n) => {
       const [, number, slug] = IDEA_FILE.exec(n) ?? [];
       return (
@@ -53,11 +49,6 @@ export class IdeaRepository {
     return await this.read(name);
   }
 
-  /**
-   * Creates the next numbered idea and indexes it; an existing slug is returned untouched.
-   * The file is created exclusively, so a competing writer's file is never overwritten:
-   * on a collision the listing is read again and the call retries.
-   */
   async create(slug: string, idea: NewIdea): Promise<Created> {
     if (!(await this.fs.exists(this.abs(INDEX)))) {
       throw new IdeaError(
@@ -102,12 +93,10 @@ export class IdeaRepository {
     );
   }
 
-  /** The raw markdown of an idea. */
   async source(record: IdeaRecord): Promise<string> {
     return await this.fs.readFile(this.abs(record.path));
   }
 
-  /** Records the idea's issue link in its frontmatter, touching nothing else. */
   async recordIssue(record: IdeaRecord, issue: string): Promise<void> {
     await this.fs.writeFile(
       this.abs(record.path),
@@ -115,7 +104,6 @@ export class IdeaRepository {
     );
   }
 
-  /** Records the outcome in the idea's frontmatter and as its `## Outcome` section, touching nothing else. */
   async recordOutcome(
     record: IdeaRecord,
     result: string,
@@ -136,7 +124,6 @@ export class IdeaRepository {
     return parseIdea(path, await this.fs.readFile(this.abs(path)));
   }
 
-  /** Lists the idea in the index unless an entry already points at it, so a rerun repairs a half-finished create. */
   private async ensureIndexed(record: IdeaRecord): Promise<void> {
     const index = await this.fs.readFile(this.abs(INDEX));
     if (!index.includes(`](${record.path.replace(/^docs\//, "")})`)) {
@@ -156,7 +143,6 @@ export class IdeaRepository {
   }
 }
 
-/** Appends an entry to the Ideas section, creating it before Operations and Guides when absent. */
 function addEntry(index: string, path: string, summary: string): string {
   const entry = `- [\`${path}\`](${path.replace(/^docs\//, "")}) — ${summary}`;
   const lines = index.split("\n");

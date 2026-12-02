@@ -1,8 +1,3 @@
-// Every body `harness pr open` renders must read back through the precheck's own
-// declaration parser and audit with the pattern, idea and expand step it was given.
-// Integration tier: the renderer and the parser run together, with no gh and no cluster
-// (ADR 0098).
-
 import { describe, expect, it } from "vitest";
 import {
   PATTERNS,

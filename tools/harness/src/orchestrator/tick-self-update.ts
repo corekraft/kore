@@ -1,9 +1,7 @@
 import type { RunResult, Runner } from "../runtime/index.js";
 
-/** The ledger kind a failed harness-build writes; its label names the head and the exit code. */
 export const TICK_SELF_UPDATE_FAILED = "tick.self-update-failed";
 
-/** The loop's own files: a pull that changes one means the running loop is stale until it restarts. */
 const LOOP_FILES: readonly string[] = [
   "tools/harness/src/cli/orchestrate-tick-loop.ts",
   "tools/harness/src/orchestrator/tick-loop.ts",
@@ -12,7 +10,6 @@ const LOOP_FILES: readonly string[] = [
 
 const KEEPS = "The tick keeps the bundle it has.\n";
 
-/** How to fix a git step that failed outright: the checkout or the repository is unhealthy. */
 const FIX_GIT =
   "Check that the checkout is a healthy git repository (git status), then the next pass retries.\n";
 const FIX_FETCH =
@@ -23,17 +20,11 @@ const FIX_DIVERGED =
 export interface SelfUpdatePorts {
   runner: Pick<Runner, "run">;
   root: string;
-  /** Writes the tick.self-update-failed event; the message is its label. */
   recordFailure(message: string): Promise<void>;
   stdout(text: string): void;
   stderr(text: string): void;
 }
 
-/**
- * The step between passes that moves a clean checkout on main up to origin/main and rebuilds
- * the harness bundle. Each refusal is reported and the old bundle keeps running; a failed build
- * is recorded, and the next attempt waits until origin/main moves.
- */
 export class TickSelfUpdate {
   constructor(private readonly ports: SelfUpdatePorts) {}
 
@@ -56,12 +47,10 @@ export class TickSelfUpdate {
     await this.build(before, after);
   }
 
-  /** Whether a clean main on a fast-forward of origin/main is behind it; reports every other refusal. */
   private async preflight(): Promise<boolean> {
     return (await this.onCleanMain()) && (await this.behindFastForward());
   }
 
-  /** Whether the checkout is on main with a clean tree; reports the refusal otherwise. */
   private async onCleanMain(): Promise<boolean> {
     const branch = await this.git(["rev-parse", "--abbrev-ref", "HEAD"]);
     if (branch.code !== 0) {
@@ -93,7 +82,6 @@ export class TickSelfUpdate {
     return true;
   }
 
-  /** Whether origin/main is ahead and this checkout is a fast-forward of it; reports a failed fetch or a refusal. */
   private async behindFastForward(): Promise<boolean> {
     const fetch = await this.git(["fetch", "--quiet", "origin", "main"]);
     if (fetch.code !== 0) {
@@ -176,7 +164,6 @@ export class TickSelfUpdate {
   }
 }
 
-/** The stderr of a failed command, on the line after its label; nothing when it printed none. */
 function detail(stderr: string): string {
   const text = stderr.trim();
   return text === "" ? "\n" : `: ${text}\n`;

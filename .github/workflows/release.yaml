@@ -1,20 +1,3 @@
-# Tags releases with release-please and signs the reference image with keyless
-# Cosign. Both live in this one file because the keyless certificate identity is
-# this workflow file at the ref the run started from (ADR 0028).
-#
-# release-please creates the vX.Y.Z tag with the default GITHUB_TOKEN, and a tag
-# pushed with that token starts no workflow. A signing job run from main would
-# carry the identity ...release.yaml@refs/heads/main, which is not a release tag.
-# So the `dispatch` job re-runs this workflow at the new tag (workflow_dispatch is
-# exempt from the GITHUB_TOKEN restriction), and only that tag-ref run signs: its
-# identity is ...release.yaml@refs/tags/vX.Y.Z, the exact subject the managed
-# environment lists. No GitHub App or personal token is needed.
-#
-# Version tags MUST be protected by a repository ruleset (restrict creation,
-# updates, and deletion of v* tags to maintainers, with the github-actions
-# integration allowed to create them): the repository cannot configure that
-# itself, and without it anyone who can push a tag can mint a trusted signature.
-
 on:
   push:
     branches: [main]
@@ -25,10 +8,6 @@ permissions:
   contents: read
 
 jobs:
-  # The integration tier (ADR 0098) on every push to main. release-please waits
-  # for it, so a red main creates no tag and leaves the release pull request
-  # as it was (#404). `needs` cannot name a job in another workflow, so this job
-  # repeats the tier steps of integration.yml and nightly.yml.
   integration:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
@@ -45,8 +24,6 @@ jobs:
         with:
           install: true
           install_args: node npm opa gator helm promtool opentofu
-          # No cache: this workflow publishes tags, and zizmor's cache-poisoning
-          # audit fails a cache restored into a release run (as the release jobs do).
           cache: false
       - name: Install CLI dependencies
         run: npm ci --prefix tools/kore
@@ -65,7 +42,7 @@ jobs:
       cancel-in-progress: false
     permissions:
       contents: write
-      issues: write # release-please labels its pull requests
+      issues: write
       pull-requests: write
     outputs:
       release_created: ${{ steps.release.outputs.release_created }}
@@ -102,7 +79,6 @@ jobs:
       id-token: write
     env:
       MISE_TASK_RUN_AUTO_INSTALL: "false"
-      # The one place the release registry is chosen.
       IMAGE: ghcr.io/corekraft/kore/reference
       ISSUER: https://token.actions.githubusercontent.com
       IDENTITY: https://github.com/corekraft/kore/.github/workflows/release.yaml@refs/tags/${{ github.ref_name }}
@@ -116,8 +92,6 @@ jobs:
           install: true
           install_args: cosign
           cache: false
-      # Gradle builds the Kotlin BFF template image; it is installed apart from
-      # the signing tools above, at the version `.mise.toml` pins.
       - name: Install Gradle
         run: mise install gradle
       - name: Check the tag is a release version
@@ -153,11 +127,6 @@ jobs:
           name: images.lock.json
           path: images.lock.json
           if-no-files-found: error
-      # The golden-path static frontend template image (ADR 0045), signed by the
-      # same keyless identity. It is published only: the image lock above stays
-      # the reference image's, because nothing deploys the template yet. The
-      # template steps follow the lock, so a template failure cannot leave the
-      # signed reference image without it.
       - name: Build, push, sign and verify the static frontend template image
         env:
           TEMPLATE_IMAGE: ghcr.io/corekraft/kore/templates/static-frontend
@@ -177,9 +146,6 @@ jobs:
           # Controller reads only this form; the bundle above is cosign 3's default.
           # Both flags are deprecated in cosign 3.1.x and accepted until it drops them.
           mise exec -- cosign sign --yes --new-bundle-format=false --use-signing-config=false "${TEMPLATE_IMAGE}@${TEMPLATE_DIGEST}"
-      # The golden-path Kotlin BFF template image (ADR 0046), built by Jib with the
-      # agent and the AOT cache, and signed by the same keyless identity. Published
-      # only: nothing deploys the template yet, so the lock stays the reference's.
       - name: Build, push, sign and verify the Kotlin BFF template image
         env:
           BFF_TEMPLATE_IMAGE: ghcr.io/corekraft/kore/templates/kotlin-bff
@@ -202,9 +168,6 @@ jobs:
           # Controller reads only this form; the bundle above is cosign 3's default.
           # Both flags are deprecated in cosign 3.1.x and accepted until it drops them.
           mise exec -- cosign sign --yes --new-bundle-format=false --use-signing-config=false "${BFF_TEMPLATE_IMAGE}@${BFF_TEMPLATE_DIGEST}"
-      # The record a later deploy reads (ADR 0045, 0046). It is separate from the
-      # reference image lock above, which stays the reference's own, and it is
-      # written only after both template images are signed.
       - name: Write the template image lock
         run: |
           # Step-level env does not carry over, so stop on an empty value
@@ -221,8 +184,6 @@ jobs:
               "kotlin-bff": {image: $bff, digest: $bffDigest, signer: $signer}}}' \
             > template-images.lock.json
           cat template-images.lock.json
-      # Verifies what the lock records, not what the steps above held, so a
-      # deploy that reads the lock refers only to a digest that verified.
       - name: Verify every template lock entry
         run: |
           set -euo pipefail
@@ -237,11 +198,6 @@ jobs:
           name: template-images.lock.json
           path: template-images.lock.json
           if-no-files-found: error
-      # The platform Backstage image (plan 15 step 6): the backend with the
-      # Keycloak OIDC module, the Kubernetes plugin and the catalog, signed by the
-      # same keyless identity. Published and recorded in its own lock only:
-      # nothing deploys it yet (the chart stays behind platform-portal), so it
-      # follows every earlier lock and cannot lose them.
       - name: Build, push, sign and verify the Backstage image
         env:
           BACKSTAGE_IMAGE: ghcr.io/corekraft/kore/backstage
@@ -279,12 +235,6 @@ jobs:
           name: backstage-image.lock.json
           path: backstage-image.lock.json
           if-no-files-found: error
-      # The kore-backup image (issue 1639, spec 1610): the kore-backup program on a
-      # distroless runtime with pg_dump and age (ADR 0116), built from the program's
-      # context with its own Dockerfile and signed by the same keyless identity.
-      # Published and recorded in its own lock only: nothing deploys it, and its
-      # digest is pinned in the catalog by a later pull request, as the Backstage
-      # image's is.
       - name: Build, push, sign and verify the kore-backup image
         env:
           KORE_BACKUP_IMAGE: ghcr.io/corekraft/kore/kore-backup
@@ -323,11 +273,6 @@ jobs:
           path: kore-backup-image.lock.json
           if-no-files-found: error
 
-  # Mirrors the approved platform images (infra/catalog/seeds.yaml and
-  # approved-images.yaml, the owners of the digest pins) into the internal
-  # registry (ADR 0033). Same tag-only gate and minimal permissions as
-  # `release`; it runs beside it, not after it, so an upstream outage cannot
-  # block the reference image.
   mirror:
     if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
@@ -338,7 +283,6 @@ jobs:
       id-token: write
     env:
       MISE_TASK_RUN_AUTO_INSTALL: "false"
-      # The one place the mirror namespace is chosen.
       MIRROR: ghcr.io/corekraft/kore/mirror
       ISSUER: https://token.actions.githubusercontent.com
       IDENTITY: https://github.com/corekraft/kore/.github/workflows/release.yaml@refs/tags/${{ github.ref_name }}
@@ -427,12 +371,6 @@ jobs:
           path: platform-images.lock.json
           if-no-files-found: error
 
-  # Attaches the platform image lock to the GitHub release release-please
-  # created, so a committed overlay can be checked against it with
-  # `kore validate --platform-image-lock` (ADR 0044). The lock is evidence, not
-  # authority: admission still verifies each image's signature, so this job
-  # holds only the scope to write release assets, none of the signing job's. A rerun may
-  # repeat an identical upload; a different lock never replaces a published one.
   attach-lock:
     needs: mirror
     if: github.ref_type == 'tag'
@@ -462,10 +400,6 @@ jobs:
             gh release upload "$TAG" platform-images.lock.json
           fi
 
-  # Attaches the template image lock to the GitHub release, as attach-lock does
-  # for the platform lock (ADR 0044): evidence for a later deploy-by-digest, from
-  # a job with only the scope to write release assets. A rerun may repeat an
-  # identical upload; a different lock never replaces a published one.
   attach-template-lock:
     needs: release
     if: github.ref_type == 'tag'
@@ -495,10 +429,6 @@ jobs:
             gh release upload "$TAG" template-images.lock.json
           fi
 
-  # Attaches the Backstage image lock to the GitHub release, as
-  # attach-template-lock does: from a job with only the scope to write release
-  # assets. A rerun may repeat an identical upload; a different lock never
-  # replaces a published one.
   attach-backstage-lock:
     needs: release
     if: github.ref_type == 'tag'
@@ -528,10 +458,6 @@ jobs:
             gh release upload "$TAG" backstage-image.lock.json
           fi
 
-  # Attaches the kore-backup image lock to the GitHub release, as
-  # attach-backstage-lock does: from a job with only the scope to write release
-  # assets. A rerun may repeat an identical upload; a different lock never
-  # replaces a published one.
   attach-kore-backup-lock:
     needs: release
     if: github.ref_type == 'tag'
@@ -561,12 +487,6 @@ jobs:
             gh release upload "$TAG" kore-backup-image.lock.json
           fi
 
-  # Packages the configuration-phase releases Argo CD takes over (ADR 0043) as
-  # Helm charts and pushes them to the platform OCI registry under immutable,
-  # content-addressed versions. Each digest is signed keylessly by this tag's
-  # identity, verified, and recorded in a lock that is a separate artifact from
-  # the image locks above. A rerun finds the version already published and keeps
-  # it; a different digest under a published version fails.
   charts:
     if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
@@ -580,7 +500,6 @@ jobs:
       id-token: write
     env:
       MISE_TASK_RUN_AUTO_INSTALL: "false"
-      # The one place the chart namespace is chosen.
       CHARTS: ghcr.io/corekraft/kore/charts
       ISSUER: https://token.actions.githubusercontent.com
       IDENTITY: https://github.com/corekraft/kore/.github/workflows/release.yaml@refs/tags/${{ github.ref_name }}
@@ -640,8 +559,6 @@ jobs:
             '{version: 1, authorizedSigners: [$signer], entries: from_entries}' entries.ndjson \
             > platform-charts.lock.json
           cat platform-charts.lock.json
-      # Verifies what the lock records, so a deploy that reads it refers only to
-      # a digest that verified.
       - name: Verify every chart lock entry
         run: |
           set -euo pipefail
@@ -658,12 +575,6 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-  # Publishes the platform configuration charts from main on every push, so a
-  # local live proof can install a chart fix without a release (ADR 0138). It
-  # signs with the main workflow identity, which the signer guard admits only
-  # behind this job's exact main gate, and it uploads the lock as a 30-day
-  # artifact named by commit, never as a release asset. Only the release chart
-  # lock counts for activation.
   charts-main:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
@@ -677,10 +588,8 @@ jobs:
       id-token: write
     env:
       MISE_TASK_RUN_AUTO_INSTALL: "false"
-      # The one place the chart namespace is chosen, as in charts.
       CHARTS: ghcr.io/corekraft/kore/charts
       ISSUER: https://token.actions.githubusercontent.com
-      # This job runs only on main, so the workflow file's ref is refs/heads/main.
       IDENTITY: https://github.com/corekraft/kore/.github/workflows/release.yaml@refs/heads/main
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -737,7 +646,6 @@ jobs:
             '{version: 1, authorizedSigners: [$signer], entries: from_entries}' entries.ndjson \
             > platform-charts.lock.json
           cat platform-charts.lock.json
-      # Every entry must verify against the main identity before the lock is uploaded.
       - name: Verify every chart lock entry
         run: |
           set -euo pipefail
@@ -754,10 +662,6 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-  # Attaches the chart lock to the GitHub release, as attach-lock does for the
-  # platform image lock (ADR 0044): evidence, from a job with only the scope to
-  # write release assets. A rerun may repeat an identical upload; a different
-  # lock never replaces a published one.
   attach-chart-lock:
     needs: charts
     if: github.ref_type == 'tag'

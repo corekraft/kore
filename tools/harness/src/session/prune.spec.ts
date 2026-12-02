@@ -56,7 +56,6 @@ const KEPT_MAIN: WorktreeVerdict = {
 };
 const WOULD_REMOVE: WorktreeVerdict = { verdict: "would remove" };
 const TERMINALS = new FakeTerminals();
-/** Every member of the file system as a stub: prune reads no file, so none is ever called. */
 const FILE_SYSTEM: FileSystem = {
   readFile: vi.fn(),
   readLines: vi.fn(),

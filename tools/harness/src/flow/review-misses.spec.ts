@@ -8,12 +8,10 @@ vi.mock("./github-waits.js");
 vi.mock("./scope.js");
 
 const DAY = 86_400_000;
-/** The report window is the eleventh day; the trailing day before it is the tenth. */
 const WINDOW: [number, number] = [10 * DAY, 11 * DAY];
 const ONE_DAY = 1;
 const ASOF = new Date(20 * DAY);
 
-/** An event whose id is its time in milliseconds, so the mocked clock reads it back. */
 function event(ms: number, kind: Kind): LedgerEvent {
   return {
     schema: 1,
@@ -25,7 +23,6 @@ function event(ms: number, kind: Kind): LedgerEvent {
   } satisfies LedgerEvent;
 }
 
-/** A review.run on a PR with its label; a findings count only when the verdict was recorded. */
 function review(
   ms: number,
   number: number,
@@ -40,7 +37,6 @@ function review(
   };
 }
 
-/** A judge send-back on a PR, with a category when it has one. */
 function sendBack(
   ms: number,
   number: number,

@@ -40,7 +40,6 @@ const openEvidence: ReadinessEvidence = {
   failures: [],
 };
 
-/** Every collaborator records its step, so a test can assert the whole order. */
 let order: string[];
 
 beforeEach(() => {

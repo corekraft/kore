@@ -10,6 +10,16 @@ export interface FlagChange {
 
 export type Hints = Record<string, unknown>;
 
+export interface BaseOverlay {
+  environment: string;
+  features: Record<string, unknown> | null;
+}
+
+export interface FlagConstant {
+  name: string;
+  flag: string;
+}
+
 const OVERLAY = /^infra\/environments\/([^/]+)\/environment\.yaml$/;
 const ENTRY = /"?([\w.-]+)"?\s*:\s*(true|false)\b/g;
 const INLINE = /^\s*"?features"?\s*:\s*\{(.*)\}\s*,?\s*$/;
@@ -22,7 +32,6 @@ export const NOT_BEHAVIOUR =
 
 const CLUSTER = /^(apps|infra|catalog)\/|(^|\/)charts?\//;
 
-/** Whether the diff touches what runs in a cluster: apps, infra, catalog or chart files, on either side of a rename. */
 export function clusterFacing(files: readonly ChangedFile[]): boolean {
   return files.some(
     (f) =>
@@ -33,11 +42,6 @@ export function clusterFacing(files: readonly ChangedFile[]): boolean {
   );
 }
 
-/**
- * An image's package manifest and lockfile, and its own tests (`src/*.test.js`, already quiet by NOT_BEHAVIOUR),
- * exactly as named. Quiet under no-behaviour-change only, and only while the diff is not cluster-facing (ADR 0203).
- * Both sides of a rename must match.
- */
 const IMAGE_QUIET =
   /^images\/[A-Za-z0-9][\w.-]*\/(package\.json|package-lock\.json|src\/[^/]+\.test\.js)$/;
 const imageQuiet = (f: ChangedFile) =>
@@ -51,7 +55,6 @@ function entries(text: string, environment: string): FlagChange[] {
   );
 }
 
-/** The `features` object of the overlay at the head, or undefined when the file is absent or not JSON. */
 function headFeatures(file: ChangedFile): Record<string, unknown> | undefined {
   const text = file.sides?.after;
   if (text === undefined) {
@@ -70,7 +73,6 @@ function headFeatures(file: ChangedFile): Record<string, unknown> | undefined {
   }
 }
 
-/** Flags added to the `features` object of an overlay, placed by the head file when it is known, else by the hunk. */
 function overlayFlags(file: ChangedFile, environment: string): FlagChange[] {
   const features = headFeatures(file);
   if (features !== undefined) {
@@ -81,7 +83,6 @@ function overlayFlags(file: ChangedFile, environment: string): FlagChange[] {
   return hunkFlags(file, environment);
 }
 
-/** Flags added to the `features` object of an overlay, written inline or over several lines, read from the hunk alone. */
 function hunkFlags(file: ChangedFile, environment: string): FlagChange[] {
   const found: FlagChange[] = [];
   let inside = false;
@@ -114,7 +115,6 @@ function hunkFlags(file: ChangedFile, environment: string): FlagChange[] {
   return found;
 }
 
-/** Flags a diff adds to the environment overlays, where a feature flag is declared. */
 function flagChanges(files: readonly ChangedFile[]): FlagChange[] {
   return files.flatMap((file) => {
     const environment = OVERLAY.exec(file.path)?.[1];
@@ -125,7 +125,6 @@ function flagChanges(files: readonly ChangedFile[]): FlagChange[] {
 const deletedFiles = (files: readonly ChangedFile[]) =>
   files.filter((f) => f.deleted).map((f) => f.path);
 
-/** The bundle is built from the sources, so its removed lines say nothing about the change. */
 const GENERATED = new Set(["skills/bin/harness.mjs"]);
 const authored = (files: readonly ChangedFile[]) =>
   files.filter((f) => !GENERATED.has(f.path));
@@ -136,18 +135,77 @@ const removedLines = (files: readonly ChangedFile[]) =>
 const netRemovedLines = (files: readonly ChangedFile[]) =>
   authored(files).reduce((sum, f) => sum + f.netRemoved, 0);
 
-/** A file's path, or `old -> new` for a rename, so a message says what moved from where. */
 const named = (f: ChangedFile) =>
   f.path === f.previousPath ? f.path : `${f.previousPath} -> ${f.path}`;
 
-/** Docs and specs on both sides of a rename: moving a file into a doc name does not make it one. */
 const allQuiet = (f: ChangedFile) =>
   [f.path, f.previousPath].every((p) => NOT_BEHAVIOUR.test(p));
 
-const BUILDERS: Record<Pattern, (files: readonly ChangedFile[]) => Hints> = {
+const TEST_SUPPORT =
+  /(\.fixtures\.[cm]?[jt]sx?$|-fixtures\.[cm]?[jt]sx?$|-support\.[cm]?[jt]sx?$|\.live\.[cm]?[jt]sx?$)/;
+
+const TESTING_DIR = /(^|\/)testing\//;
+
+const testSupport = (f: ChangedFile) =>
+  [f.path, f.previousPath].every(
+    (p) => TEST_SUPPORT.test(p) || TESTING_DIR.test(p),
+  );
+
+const quoted = (name: string) => [`"${name}"`, `'${name}'`, `\`${name}\``];
+
+const IDENTIFIER = /[\w$]+/g;
+
+const identifiersIn = (line: string): string[] => line.match(IDENTIFIER) ?? [];
+
+function existingFlags(
+  files: readonly ChangedFile[],
+  overlays: readonly BaseOverlay[],
+  constants: readonly FlagConstant[],
+): string[] {
+  const edited = files.some((f) =>
+    [f.path, f.previousPath].some((p) => OVERLAY.test(p)),
+  );
+  if (
+    edited ||
+    overlays.length === 0 ||
+    overlays.some((o) => o.features === null)
+  ) {
+    return [];
+  }
+  const values = new Map<string, unknown[]>();
+  for (const { features } of overlays) {
+    for (const [name, value] of Object.entries(features ?? {})) {
+      values.set(name, [...(values.get(name) ?? []), value]);
+    }
+  }
+  const source = files
+    .filter((f) => !allQuiet(f) && !testSupport(f))
+    .flatMap((f) => f.added);
+  const usesFlag = (name: string) => {
+    const names = constants.filter((c) => c.flag === name).map((c) => c.name);
+    return source.some(
+      (line) =>
+        quoted(name).some((q) => line.includes(q)) ||
+        identifiersIn(line).some((id) => names.includes(id)),
+    );
+  };
+  const read = [...values.keys()].filter(usesFlag);
+  return read.length > 0 &&
+    read.every((name) => values.get(name)?.every((v) => v === false))
+    ? read
+    : [];
+}
+
+const BUILDERS: Record<
+  Pattern,
+  (
+    files: readonly ChangedFile[],
+    overlays: readonly BaseOverlay[],
+    constants: readonly FlagConstant[],
+  ) => Hints
+> = {
   "no-behaviour-change": (files) => {
     const toolingPaths = files.filter(isTooling).map(named);
-    // A cluster-facing diff gets no image exemption at all, whatever else it touches.
     const exempt = clusterFacing(files) ? () => false : imageQuiet;
     const behaviouralPaths = files
       .filter((f) => !isTooling(f) && !allQuiet(f) && !exempt(f))
@@ -158,12 +216,15 @@ const BUILDERS: Record<Pattern, (files: readonly ChangedFile[]) => Hints> = {
       noBehaviouralDiff: behaviouralPaths.length === 0,
     };
   },
-  "feature-flagged": (files) => {
+  "feature-flagged": (files, overlays, constants) => {
     const flags = flagChanges(files);
-    return {
-      flags,
-      flagPresentAndOff: flags.length > 0 && flags.every((f) => !f.value),
-    };
+    if (flags.length > 0) {
+      return { flags, flagPresentAndOff: flags.every((f) => !f.value) };
+    }
+    const read = existingFlags(files, overlays, constants);
+    return read.length > 0
+      ? { flags, flagPresentAndOff: true, existingFlags: read }
+      : { flags, flagPresentAndOff: false };
   },
   "dark-launched": (files) => {
     const flags = flagChanges(files);
@@ -190,10 +251,11 @@ const BUILDERS: Record<Pattern, (files: readonly ChangedFile[]) => Hints> = {
   },
 };
 
-/** Facts a judge needs to check the declared pattern against the diff; hints, not a verdict. */
 export function hintsFor(
   pattern: Pattern,
   files: readonly ChangedFile[],
+  overlays: readonly BaseOverlay[] = [],
+  constants: readonly FlagConstant[] = [],
 ): Hints {
-  return BUILDERS[pattern](files);
+  return BUILDERS[pattern](files, overlays, constants);
 }

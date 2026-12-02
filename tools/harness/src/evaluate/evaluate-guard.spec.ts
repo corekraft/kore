@@ -1,5 +1,3 @@
-// evaluateIdea for a harness idea with a guard metric and no tier change (#2406): the outcome
-// summary prints the guard's figures beside the primary metric's, and the primary alone decides.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { IdeaRecord } from "../idea/index.js";
 import type { Concluded } from "../outcome/index.js";

@@ -22,8 +22,6 @@ export function verifyLockedImageArgs(
 ): string[] {
   return [
     "verify",
-    // The internal registry is TLS-only; cosign verifies it against its CA
-    // (ADR 0058). External registries use the system roots.
     ...(registryCaFile ? ["--registry-cacert", registryCaFile] : []),
     ...(publicKey
       ? ["--insecure-ignore-tlog", "--key", publicKey]
@@ -51,11 +49,6 @@ function localPublicKey(
     : undefined;
 }
 
-/**
- * An image is verified only against signers the environment's image policy
- * admits, so a managed environment never accepts the local key and a stray
- * lock entry fails here, naming the signer, instead of in cosign.
- */
 export function assertTrustedSigner(
   repository: Repository,
   image: LockedImage,
@@ -67,7 +60,6 @@ export function assertTrustedSigner(
   }
 }
 
-/** Verifies the image signature against the registry-resolved reference. */
 export async function verifyImage(
   repository: Repository,
   runner: Runner,

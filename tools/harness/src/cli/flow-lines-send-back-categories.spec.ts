@@ -16,7 +16,6 @@ const ZERO = {
 const LEGACY =
   "legacy 20 (recorded before 2026-11-16, when a category became required)";
 
-/** Counts as the report gives them when `other` has been read over the minimum sample. */
 const OVER = {
   byCategory: { ...ZERO, "failed-check": 2, other: 1 },
   legacy: 20,

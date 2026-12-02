@@ -8,7 +8,6 @@ const T1 = "2026-01-02T01:00:00.000Z";
 const T2 = "2026-01-02T02:00:00.000Z";
 const T3 = "2026-01-02T03:00:00.000Z";
 
-/** A stored ledger event with the given kind, time and fields; the rest is the ledger's own. */
 function event(
   input: Partial<LedgerEvent> & Pick<LedgerEvent, "kind" | "occurredAt">,
 ): LedgerEvent {

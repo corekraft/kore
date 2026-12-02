@@ -13,16 +13,12 @@ import {
 } from "../../src/help/index.js";
 import type { Command } from "../../src/runtime/index.js";
 
-// The registry specs read the real command table. They run in the integration
-// tier because importing every domain costs more than a unit test's budget.
 const real: RegistryInput = {
   domains,
   guides: domainGuides,
   root: rootGuide,
 };
 
-// A command with no help record cannot compile, so these cast one past the type to show
-// the registry also reports it at run time.
 const bareCommand = (summary: string): Command =>
   ({ summary, run: () => Promise.resolve(0) }) as unknown as Command;
 
@@ -65,15 +61,12 @@ describe("the command registry over the real command table", () => {
   });
 });
 
-// The session hints (#1803) name one command each and send the reader to its help for flags:
-// no hint lists a flag, and each help pointer names a command that has help.
 const sessionHints = [
   MAIN_SESSION_WAIT_LINE,
   RESULT_SUMMARY_LINE,
   SIGNED_SEND_LINE,
 ];
 
-/** The [domain, command] of each `harness <domain> <command> --help` pointer in a line. */
 const pointersIn = (line: string): [string, string][] =>
   [...line.matchAll(/harness ([a-z-]+) ([a-z-]+) --help/g)].map((match) => [
     match[1] ?? "",
@@ -104,7 +97,6 @@ describe("the session hints point at the help guide", () => {
   });
 });
 
-// The nine commands whose summaries this change shortens: one line each, the detail in help.
 const shortened: [domain: string, name: string][] = [
   ["guardrail", "status"],
   ["guardrail", "deny"],

@@ -1,4 +1,3 @@
-// ADR: 0133
 import { beforeEach, expect, test, vi } from "vitest";
 import { featureHelmArgs } from "../config/index.js";
 import { helmUpgradeArgs } from "./helm.js";

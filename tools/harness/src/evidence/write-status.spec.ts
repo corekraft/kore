@@ -13,7 +13,6 @@ import { mergeBaseOf, runAtMergeBase } from "./merge-base.js";
 import { missingPartsOf, profileOf } from "./profile.js";
 import { runsOf } from "./write-runs.js";
 
-// The status binding of writeEvidence, split from write.spec.ts to keep both under the line budget.
 vi.mock("./write-runs.js", () => ({
   runsOf: vi.fn(),
 }));
@@ -63,7 +62,6 @@ const view = (): FakeResponse => ({
   },
 });
 
-// A diagram and a named test, the parts the stubbed code profile needs.
 const input = (commands: string[]): EvidenceInput => ({
   pr: PR,
   repo: REPO,

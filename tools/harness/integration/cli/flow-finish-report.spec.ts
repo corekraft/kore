@@ -16,17 +16,13 @@ const result = (ms: number, session: string, pane: string) =>
 const finished = (ms: number, pane: string) =>
   at(ms, "pane.finished", { source: "herdr", pane, result: "done" });
 
-/** Three results: one noticed, one late, one never noticed; then one recorded stall. */
 function finishFixture() {
   const h = harness();
   const events = [
-    // Noticed: the finish follows the result by 30 seconds, inside the window.
     result(0, "s1", "w3:p9"),
     finished(30, "w3:p9"),
-    // Late: the pane's only finish follows the result by 20 minutes.
     result(60, "s2", "w3:p2"),
     finished(1260, "w3:p2"),
-    // Never noticed: no pane.finished on its pane at all.
     result(120, "s3", "w3:p3"),
     at(130, "pane.stalled", { source: "herdr", pane: "w3:p5" }),
   ];
@@ -34,7 +30,6 @@ function finishFixture() {
   return h;
 }
 
-/** The herdr fixture plus one terminal session: its result and its finish, on a terminal pane (#1782). */
 function bothSourcesFixture() {
   const h = finishFixture();
   const events = [

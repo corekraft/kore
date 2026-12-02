@@ -4,7 +4,6 @@ import { diffStat, selectDiff } from "./diff-select.js";
 
 vi.mock("./diff.js");
 
-/** A parsed file with the counts the stat reads; the rest is empty. */
 const file = (
   path: string,
   added: number,
@@ -31,7 +30,6 @@ const DIFF = [chunk("src/a.ts"), chunk("docs/b.md"), chunk("src/deep/c.ts")];
 const TEXT = DIFF.join("");
 
 beforeEach(() => {
-  // Each chunk is parsed alone, so its header line names its one file.
   vi.mocked(parseDiff).mockImplementation((text) => {
     const path = /^diff --git a\/(\S+) b\//.exec(text)?.[1];
     if (path === undefined) {

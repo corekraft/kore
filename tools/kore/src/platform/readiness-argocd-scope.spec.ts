@@ -4,9 +4,6 @@ import type { Runner } from "../runtime/index.js";
 import { waitForApplications } from "./readiness-argocd.js";
 import { pollUntil } from "./readiness-poll.js";
 
-// The scope of the Application gate (issue 1880): platform Applications are the
-// ones without the service label; golden-path Services carry it.
-
 vi.mock("./readiness-poll.js");
 
 const repository = {
@@ -40,7 +37,6 @@ function runnerReturning(stdout: string): Runner {
   return { run } as unknown as Runner;
 }
 
-/** Gates like the real poll: one probe, and any reason fails the wait. */
 beforeEach(() => {
   vi.mocked(pollUntil).mockReset();
   vi.mocked(pollUntil).mockImplementation(async (_timeout, probe) => {

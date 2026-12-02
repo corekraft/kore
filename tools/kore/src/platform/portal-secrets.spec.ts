@@ -1,4 +1,3 @@
-// ADR: 0034 (stream-only Secrets)
 import { expect, test, vi } from "vitest";
 import { ensureBackstageOidc } from "./backstage-oidc.js";
 import { ensureKeycloakAdmin } from "./keycloak-admin.js";

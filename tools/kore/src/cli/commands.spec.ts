@@ -9,7 +9,6 @@ import * as policy from "./commands-policy.js";
 import { COMMANDS, isMutating, usage as commandsUsage } from "./commands.js";
 import { usage } from "./usage.js";
 
-/** A handler read off its module by name, typed as unknown so it is compared, not called. */
 function handlerOf(module: object, name: string): unknown {
   return (module as Record<string, unknown>)[name];
 }
@@ -42,6 +41,7 @@ test("the command table names every command, in dispatch order", () => {
     "trust",
     "dns",
     "eval",
+    "app-images",
   ]);
 });
 
@@ -69,10 +69,10 @@ test("each command's mutating actions are exactly the actions that change its en
     trust: ["install"],
     dns: ["install", "uninstall"],
     eval: [],
+    "app-images": [],
   });
 });
 
-/** The handler a command's table entry runs, read as unknown so it is compared, not called. */
 function runOf(name: string): unknown {
   return (COMMANDS.get(name) as unknown as Record<string, unknown> | undefined)
     ?.run;
@@ -97,6 +97,7 @@ test("each command runs its own handler", () => {
   expect(runOf("trust")).toBe(handlerOf(local, "trustCommand"));
   expect(runOf("dns")).toBe(handlerOf(dns, "dnsCommand"));
   expect(runOf("eval")).toBe(handlerOf(delivery, "evalCommand"));
+  expect(runOf("app-images")).toBe(handlerOf(delivery, "appImagesCommand"));
 });
 
 test("a read-only command never mutates, whatever action it is given", () => {

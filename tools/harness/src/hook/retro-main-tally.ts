@@ -1,10 +1,5 @@
-// The retro scan's roll-up of the main session's own figures (#940): summed over the
-// main sessions only. A session with a spawn-brief name is a role's, and its figures
-// are left out, whatever its transcript shows.
-
 import type { SessionAnalysis } from "./retro-session.js";
 
-/** The main session's figures in the scan report: poll minutes to four places, and whole counts. */
 export interface MainSessionReport {
   sessions: number;
   pollMinutes: number;

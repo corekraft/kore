@@ -1,4 +1,3 @@
-// ADR: 0063
 import { beforeEach, expect, test, vi } from "vitest";
 import { retainedResources } from "../cluster/index.js";
 import { recoverRelease } from "../platform/index.js";
@@ -11,7 +10,6 @@ vi.mock("../platform/index.js");
 const repository = fakeRepository();
 const { runner } = fakeRunner();
 
-/** The pre-uninstall guard the resources release is recovered with. */
 function resourcesGuard(): () => Promise<void> {
   const guard = vi.mocked(recoverRelease).mock.calls[0]?.[3];
   if (!guard) {

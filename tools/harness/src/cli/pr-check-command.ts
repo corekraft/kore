@@ -14,13 +14,11 @@ const USAGE = "Run `harness pr check <pr> [--json]`.";
 
 const IDEA = /^[\w.:/#@-]{1,128}$/;
 
-/** What the writer reads: the failures it owns to fix, and the pending items the judge waits on. */
 function render(view: AuthorCheck): string {
   const pending =
     view.pending.length === 0
       ? ""
       : `pending, the judge waits on these: ${view.pending.join(", ")}\n`;
-  // An audit item is shown with its file, its count and its fix, and is never a failure.
   const audits = (view.audits ?? [])
     .map(
       (a) =>
@@ -41,10 +39,6 @@ function render(view: AuthorCheck): string {
   return `PR #${view.pr}: fix these, push, then run harness pr check once more\n${lines}${pending}${audits}`;
 }
 
-/**
- * Appends one pr.checked event at the shared ledger, naming the failure categories it found
- * ("none" when it found none). It never records a send-back: the check is the writer's own.
- */
 async function recordChecked(
   context: CommandContext,
   idea: string | undefined,
@@ -67,12 +61,6 @@ async function recordChecked(
   }
 }
 
-/**
- * `harness pr check <pr>`: the judge's precheck, read the way the writer must act on it. Exits 0
- * when no failure the writer owns remains (pending CI or review is listed, not failed) and 1 when
- * one does. Reads the same report the judge reads, and warns about the change-evidence findings the
- * judge-evidence item read onto it as audit items; records one pr.checked event.
- */
 export async function prCheckRun(context: CommandContext): Promise<number> {
   const { deps, json } = context;
   try {

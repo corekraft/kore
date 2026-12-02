@@ -17,13 +17,10 @@ import {
   reportBaselineOf,
 } from "./spawn-record.js";
 
-/** How long a session start waits for hc's run to settle before it gives up (#2874). hc's run may still finish later. */
 export const START_TIMEOUT_MS = 5 * 60_000;
 
-/** The age at which a starting record counts as stuck and frees its name (#2848). Defined in stuck-start.ts, re-exported here. */
 export { STUCK_START_AGE_MS } from "./stuck-start.js";
 
-/** The exec wrapper's argv: the main checkout's bundle, the role, the session name, its model and effort, and what follows: the brief, or --hold. */
 function execArgv(
   bundle: string,
   launch: readonly string[],
@@ -51,7 +48,6 @@ function execArgv(
   ];
 }
 
-/** The record a session starts with: no terminal yet, and no pane. */
 function startingRecord(admitted: Admitted, createdAt: string): SessionRecord {
   const { values } = admitted.requested;
   const { worktree } = admitted.reserved;
@@ -70,7 +66,6 @@ function startingRecord(admitted: Admitted, createdAt: string): SessionRecord {
   };
 }
 
-/** Records what a started session launched with: its launch event, and for a writer its issue labels and any unstamped mark. */
 async function recordStarted(
   deps: CliDeps,
   admitted: Admitted,
@@ -92,7 +87,6 @@ async function recordStarted(
   }
 }
 
-/** Runs the exec wrapper as one hc run under the session's parent, labelled, in the placed directory. */
 function runWrapper(
   admitted: Admitted,
   main: string,
@@ -115,10 +109,6 @@ function runWrapper(
   });
 }
 
-/**
- * Runs the exec wrapper, and gives up once the start timeout passes first. The timer is unref'd, so a start that
- * settles in time does not keep the process open for the rest of the timeout (#2874).
- */
 async function runBounded(
   deps: CliDeps,
   admitted: Admitted,
@@ -131,7 +121,6 @@ async function runBounded(
   return Promise.race([runWrapper(admitted, main, launch), timedOut]);
 }
 
-/** Closes a record as blocked with its summary, keeping its starting mark, so a record with no terminal stays readable. */
 async function closeBlocked(
   base: SessionRecord,
   summary: string,
@@ -145,7 +134,6 @@ async function closeBlocked(
   });
 }
 
-/** Settles a record with the terminal it runs in, sends a checked role its brief, and records the launch. */
 async function settleStarted(
   deps: CliDeps,
   admitted: Admitted,
@@ -168,11 +156,6 @@ async function settleStarted(
     : { terminal, verified: values.model };
 }
 
-/**
- * Settles a start whose run did not settle in time (#2874). hc's run may still finish late, so a live terminal that
- * the session labels is the session's, and settles it as an ordinary start. Otherwise, or when the listing fails,
- * the record closes as blocked, naming the timeout.
- */
 async function settleTimedOut(
   deps: CliDeps,
   admitted: Admitted,
@@ -211,13 +194,6 @@ async function settleTimedOut(
   };
 }
 
-/**
- * Starts an admitted session: writes its starting record first, runs the exec wrapper as one hc run under the parent,
- * then settles the record with the terminal and records the launch. A run hc refuses closes the record as blocked, and so
- * does a run that does not settle within the start timeout (#2874). A checked role's pane is verified and sent its brief
- * before the launch is recorded. `product` is the product documents an on-demand role's brief names, when its item carries
- * a product (plan 18 Step 6, #2352).
- */
 export async function startSession(
   deps: CliDeps,
   admitted: Admitted,
@@ -231,7 +207,6 @@ export async function startSession(
     return { error: unknown };
   }
   const createdAt = deps.clock.now().toISOString();
-  // The report already in the checkout under this name is a leftover of an earlier session: this one's wait settles only above it.
   const baseline = await reportBaselineOf(deps.fs, reserved.cwd, values.name);
   const base: SessionRecord = {
     ...startingRecord(admitted, createdAt),
@@ -252,7 +227,6 @@ export async function startSession(
   }
   if ("error" in started) {
     const message = hcMessage(started);
-    // It never got a terminal, so it keeps the starting mark: a record with neither terminal nor mark is unreadable.
     await closeBlocked(
       base,
       `hc did not start the session: ${message}`,

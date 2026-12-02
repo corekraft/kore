@@ -6,7 +6,6 @@ import { REPO, fakeRunner } from "./ruleset-support.js";
 const ok = (stdout: string) => ({ stdout, stderr: "", code: 0 });
 const api = (...args: string[]) => ["gh", ["api", ...args], {}] as const;
 
-/** A client over a fake runner, with the answers given in call order. */
 function clientAnswering(...answers: ReturnType<typeof ok>[]) {
   const runner = fakeRunner();
   for (const answer of answers) {

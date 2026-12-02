@@ -8,17 +8,12 @@ import {
 } from "../../src/config/index.js";
 import { render } from "./gateway-service-support.js";
 
-// ADR: 0160
-// ADR: 0159
-// Spec #1612, issue 1633: the external Gateway and the ListenerSet admission render behind two dark flags.
-
 const externalFlags = [
   "platform-shared-gateway",
   "service-listener-sets",
   "external-gateway",
 ];
 
-/** The repository with the given flags set on or off, the rest as the overlay has them. */
 function withFeatures(
   repository: Repository,
   features: Record<string, boolean>,
@@ -32,7 +27,6 @@ function withFeatures(
   };
 }
 
-/** The one rendered document of a kind and name, or undefined when none renders. */
 function documentNamed(
   output: string,
   kind: string,
@@ -246,8 +240,6 @@ test("the two flags are listed false in every overlay", async () => {
   }
 });
 
-// Issue 1637 (ADR 0157): the HTTP-01 solver's route is admitted only from kore-system, so the
-// external Gateway's HTTP listener must keep allowedRoutes from Same rather than widen to other namespaces.
 test("the external Gateway's HTTP listener still admits routes from its own namespace only, so an HTTP-01 solver's route must live in kore-system", async () => {
   const base = await loadRepository("vps");
   const output = render(

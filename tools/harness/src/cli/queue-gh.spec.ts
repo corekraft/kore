@@ -6,7 +6,6 @@ import { approvedIssues, gh, openPullRequests, repoName } from "./queue-gh.js";
 const ROOT = "/repo";
 const ok = (stdout: string) => ({ code: 0, stdout, stderr: "" });
 
-/** A command context whose runner answers each call through `answer`. */
 function context(answer: (args: string[]) => unknown) {
   const run = vi.fn((_command: string, args: string[]) =>
     Promise.resolve(answer(args)),

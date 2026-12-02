@@ -1,4 +1,3 @@
-// Refuses a command that reaches a cluster, before `pr evidence` runs anything (ADR 0195).
 import {
   commandOf,
   firstPositional,
@@ -6,7 +5,6 @@ import {
   splitSegments,
 } from "../hook/index.js";
 
-/** The commands that reach a cluster by name, whatever their arguments. */
 export const CLUSTER_TOOLS: ReadonlySet<string> = new Set([
   "k3d",
   "kind",
@@ -20,10 +18,6 @@ export const CLUSTER_TOOLS: ReadonlySet<string> = new Set([
   "argocd",
 ]);
 
-/**
- * Whether a command, or a script a shell runs with -c, names a command that reaches a
- * cluster. `kore local` reaches one whatever its subcommand, so every `kore local` is refused.
- */
 export function reachesCluster(command: string): boolean {
   return splitSegments(command).some((segment) => {
     const { name, args } = commandOf(segment);

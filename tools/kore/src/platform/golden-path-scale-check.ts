@@ -4,53 +4,25 @@ import { goldenPathRouteSet } from "./golden-path-routes.js";
 import type { HostReader, HostSnapshot } from "./ingress-host.js";
 import { countRound, loadArgs } from "./route-load.js";
 
-// Docs: infra/plans/13-agentgateway-ingress.md#golden-path-route-set
-//
-// The scale check of plan 15 Step 3: the golden-path BFF scales out under the
-// golden-path routes' load until it reaches the peak, the load stops, and it
-// scales back in to its HorizontalPodAutoscaler's minimum (ADR 0047). Any failed
-// request fails the check. The autoscaler moves the replica count, so the check
-// writes nothing to the cluster: every call it makes is a read. It stops the load
-// once the peak is reached, because the autoscaler scales in only after the CPU
-// has fallen. Sequential rounds count requests the way the ingress measurement
-// does (`route-load.ts`).
-
 export interface ScaleCheckOptions {
   kubeContext: string;
-  /** The service namespace, `<service>--<environment>`. */
   namespace: string;
-  /** The BFF Deployment, `<service>-bff`. */
   deployment: string;
-  /**
-   * N: the ready replica count the run waits to see under load. It must be above
-   * the autoscaler's minimum and at most its maximum.
-   */
   peakReplicas: number;
-  /** The golden-path Service's default host, `<service>.<organization>.<platformDomain>`. */
   hostname: string;
   port: number;
-  /** The mkcert CAROOT directory; the load verifies the local CA. */
   caRoot: string;
-  /** The published address the hostname resolves to; unset is loopback. */
   address?: string;
   requestsPerRoute: number;
   concurrency: number;
-  /** The check is refused at or above this host 1-minute load average. */
   maxLoadAverage: number;
-  /** Reads of the Deployment before a replica count is given up on. */
   maxPolls: number;
   pollIntervalSeconds: number;
 }
 
-/** Seconds past the scale-down window the scale-in waits before it may conclude. */
 export const scaleInMarginSeconds = 60;
-/** Seconds past that for the Pods to terminate, after which the scale-in is given up on. */
 export const scaleInAllowanceSeconds = 120;
 
-/**
- * The fixed method of the recorded baseline. The start and peak waits read
- * `maxPolls` times; the scale-in waits for the autoscaler's scale-down window.
- */
 export const scaleCheckDefaults = {
   requestsPerRoute: 50,
   concurrency: 4,
@@ -62,7 +34,6 @@ export const scaleCheckDefaults = {
 export interface ScaleCheckDeps {
   sleep: (seconds: number) => Promise<void>;
   loadAverage: () => number;
-  /** Milliseconds on a monotonic clock. */
   now: () => number;
 }
 
@@ -74,18 +45,14 @@ export interface ScaleCheckResult {
     requestsPerRoute: number;
     concurrency: number;
   };
-  /** The HorizontalPodAutoscaler's bounds and scale-down window on the BFF; the run starts and ends at its minimum. */
   autoscaler: {
     minReplicas: number;
     maxReplicas: number;
     scaleDownWindowSeconds: number;
   };
-  /** Ready replicas: where the run began, the most it saw under load, and where it ended. */
   replicas: { start: number; peak: number; end: number };
-  /** Every request answered its expected status, or the check failed. */
   load: { requests: number; failedRequests: 0; elapsedSeconds: number };
   loadAverage: { start: number };
-  /** The host's load, swap, free VM memory and agent panes before and after. */
   host?: { before: HostSnapshot; after: HostSnapshot };
 }
 
@@ -111,7 +78,6 @@ export class GoldenPathScaleCheck {
     private readonly host?: HostReader,
   ) {}
 
-  /** Refuses a busy host or a missing autoscaler, then scales out and back under the golden-path load. */
   async run(): Promise<ScaleCheckResult> {
     const { maxLoadAverage } = this.options;
     const loadAverage = this.deps.loadAverage();
@@ -135,7 +101,6 @@ export class GoldenPathScaleCheck {
     loadAverage: number,
   ): Promise<ScaleCheckResult> {
     const { minReplicas } = autoscaler;
-    // The run starts only once the autoscaler has settled the BFF at its minimum.
     const start = await this.waitFor(
       minReplicas,
       "settled",
@@ -167,12 +132,6 @@ export class GoldenPathScaleCheck {
     return this.result(autoscaler, start.ready, end, loadAverage, began);
   }
 
-  /**
-   * Reads the Deployment until the autoscaler has settled it at its minimum. The
-   * scale-in cannot begin before the scale-down window has passed since the load
-   * stopped, so the wait never concludes before the window plus a margin; it fails
-   * once the window, the margin and the termination allowance have all passed.
-   */
   private async scaleIn(
     { minReplicas, scaleDownWindowSeconds }: Autoscaler,
     stopped: number,
@@ -270,11 +229,6 @@ export class GoldenPathScaleCheck {
     );
   }
 
-  /**
-   * Reads the HorizontalPodAutoscaler that targets the BFF and refuses before any
-   * load when none does: the chart creates one only while autoscaling-defaults is
-   * on, and without one no scale-out can be measured.
-   */
   private async requireAutoscaler(): Promise<Autoscaler> {
     const { stdout } = await this.kubectl(["get", "hpa", "--output", "json"]);
     const autoscaler = autoscalerOf(stdout, this.options.deployment);
@@ -286,7 +240,6 @@ export class GoldenPathScaleCheck {
     return autoscaler;
   }
 
-  /** Refuses a peak the autoscaler could never reach, or one that is no scale-out at all. */
   private requirePeak({ minReplicas, maxReplicas }: Autoscaler): void {
     const { peakReplicas } = this.options;
     if (peakReplicas <= minReplicas) {
@@ -318,11 +271,6 @@ export class GoldenPathScaleCheck {
     };
   }
 
-  /**
-   * Reads the Deployment until it has `count` ready replicas (`ready`) or exactly
-   * `count` with none still starting or stopping (`settled`), noting the most
-   * ready replicas it has seen. A failed request ends the wait early.
-   */
   private async waitFor(
     count: number,
     until: "ready" | "settled",
@@ -347,7 +295,6 @@ export class GoldenPathScaleCheck {
     throw new Error(message(seen));
   }
 
-  /** Repeats the golden-path rounds until `running` turns false; the first failure ends the load. */
   private async loadUntil(running: () => boolean): Promise<void> {
     const { requestsPerRoute } = this.options;
     try {

@@ -14,13 +14,6 @@ import {
   withQos,
 } from "./data-path-qos-support.js";
 
-// ADR: 0152
-// Issue 1593: with data-path-guaranteed-qos on, the gateway proxy, platform DNS and the registry (both
-// containers) request exactly their limits, so each pod is Guaranteed. Off, each keeps the sizes it renders
-// today. The policy controller is checked by its opt-in upstream spec, which pulls the pinned chart.
-
-// Flag off: the sizes each release renders today, unchanged.
-
 test("flag off: the gateway proxy overlay sets no resources on either class, as before", async () => {
   for (const name of overlays) {
     const repository = withQos(await loadRepository(name), false);
@@ -70,8 +63,6 @@ test("flag off: the registry keeps its sizes on both containers", async () => {
   });
   assert.equal(guaranteed(containers), false);
 });
-
-// Flag on: every container of each data-path pod requests its limit.
 
 test("flag on: the gateway proxy requests its limit for CPU and memory, on each class", async () => {
   for (const name of overlays) {

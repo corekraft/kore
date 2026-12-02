@@ -1,8 +1,3 @@
-// Deterministic retrospective scan: counts over session transcripts that the
-// retro skill interprets. Reports rule names, tool names, and short error
-// summaries; never user or assistant text.
-// Docs: infra/plans/5-self-maintenance.md#step-2-deterministic-retrospective-scan
-
 import { createHash } from "node:crypto";
 import { classifyAudit } from "../guardrail/index.js";
 import { BareTally } from "./retro-bare.js";
@@ -24,13 +19,10 @@ export interface SessionText {
 }
 
 export interface ScanOptions {
-  /** A retrospective marker; sessions active before the window opens are left out. */
   since?: string | undefined;
   knownSkills?: readonly string[];
   auditRules?: readonly string[];
-  /** Add the location of each guard block per rule; off by default so the default report is unchanged. */
   evidence?: boolean;
-  /** The role each session name was launched as, from the ledger. A name it does not hold is counted as an unknown role. */
   roles?: Readonly<Record<string, string>>;
 }
 
@@ -62,7 +54,6 @@ const emptyStats = (): RuleStats => ({
   unresolved: 0,
 });
 
-/** Counts added up across the sessions in the window. */
 class Tally {
   readonly guards: Record<string, GuardCounts> = {};
   readonly guardEvidence = new RuleLocations();
@@ -73,9 +64,7 @@ class Tally {
   readonly subagents = new Map<string, number>();
   readonly phraseSessions = new Map<string, Evidence[]>();
   readonly ruleStats: Map<string, RuleStats>;
-  /** Bare sends per role session, rolled up per role. */
   readonly bare: BareTally;
-  /** The main session's own figures, summed over the main sessions only (#940). */
   readonly main = new MainSessionTally();
 
   constructor(
@@ -174,7 +163,6 @@ class Tally {
       .slice(0, 10);
   }
 
-  /** Phrases from the same messages are one correction, so identical evidence merges. */
   corrections(): { id: string; sessions: number; evidence: Evidence[] }[] {
     const byEvidence = new Map<
       string,
@@ -233,7 +221,6 @@ class Tally {
   }
 }
 
-/** Scan sessions into the report the retro skill reads. */
 export function scan(
   inputs: readonly SessionText[],
   {

@@ -1,4 +1,3 @@
-// ADR: 0164
 import {
   loadRunTimeFile,
   missingRunTimeValues,
@@ -14,7 +13,6 @@ import {
 import type { Environment } from "../config/index.js";
 import type { Check } from "./doctor.js";
 
-/** Reads the run-time file at a path; the default reads the machine's file. */
 export type RunTimeFileLoader = (
   path: string,
 ) => Promise<RunTimeFile | undefined>;
@@ -22,11 +20,6 @@ export type RunTimeFileLoader = (
 const domainName = "platform-domain";
 const valuesName = "run-time values";
 
-/**
- * The platform domain as doctor reports it, never with its value: placeholder
- * while the managed overlay's placeholder is in force, set otherwise. A malformed
- * run-time value fails, because validate refuses it too.
- */
 function domainCheck(environment: Environment, env: NodeJS.ProcessEnv): Check {
   if (platformDomainOrigin(environment, env) === "run-time") {
     const [refusal] = runTimeDomainErrors(environment, env);
@@ -59,11 +52,6 @@ function domainCheck(environment: Environment, env: NodeJS.ProcessEnv): Check {
       };
 }
 
-/**
- * The run-time values the flags that are on need, and whether the environment
- * or the owner-only file supplies each one. The file is read only when a flag
- * that is on needs a value, so a machine with none reads nothing.
- */
 async function valuesCheck(
   environment: Environment,
   env: NodeJS.ProcessEnv,
@@ -110,7 +98,6 @@ async function valuesCheck(
       };
 }
 
-/** The run-time checks doctor appends: the platform domain and the run-time values. */
 export async function runTimeChecks(
   environment: Environment,
   env: NodeJS.ProcessEnv,

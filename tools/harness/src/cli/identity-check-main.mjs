@@ -1,14 +1,5 @@
-import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { IdentityCheck } from "./identity-check.ts";
-import { runIdentityCommand } from "./identity-command.ts";
-import { IdentityConfigComparer } from "./identity-config.ts";
-import {
-  diskChartMaterializer,
-  IdentityHelmComparer,
-} from "./identity-helm.ts";
-import { IdentityOtherComparer } from "./identity-other.ts";
-import { IdentityScriptComparer } from "./identity-script.ts";
+import { checkIdentity } from "./identity-check-wiring.mjs";
 
 function main(args) {
   const {
@@ -23,17 +14,7 @@ function main(args) {
       "Usage: mise run identity-check -- [--json] <base> <head> [--] [<path>...]",
     );
   }
-  const report = new IdentityCheck(runIdentityCommand, [
-    new IdentityOtherComparer(runIdentityCommand),
-    new IdentityConfigComparer(runIdentityCommand),
-    new IdentityHelmComparer(runIdentityCommand, diskChartMaterializer),
-    new IdentityScriptComparer(
-      runIdentityCommand,
-      fileURLToPath(
-        new URL("../../node_modules/.bin/esbuild", import.meta.url),
-      ),
-    ),
-  ]).check(base, head, paths);
+  const report = checkIdentity(base, head, paths);
   console.log(JSON.stringify(report));
   return report.files.every(({ result }) => result === "identical") ? 0 : 1;
 }

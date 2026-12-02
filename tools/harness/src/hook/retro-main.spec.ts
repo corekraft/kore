@@ -1,6 +1,3 @@
-// The main session's figures from one Bash command (#940): which command is a poll,
-// which reads a pane result, and which types into a pane, signed or raw.
-
 import { describe, expect, it } from "vitest";
 import { mainCommand } from "./retro-main.js";
 

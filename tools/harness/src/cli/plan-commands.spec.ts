@@ -1,8 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
 
-// The plan domain's extra commands are a plain spread of the ranking's two and the resume, so this spec checks only the
-// keys and that each one is the command its module exports. Both command modules are faked (ADR 0098).
-
 const fakes = vi.hoisted(() => ({
   rankingAsk: { name: "ranking-ask" },
   rankingRecord: { name: "ranking-record" },

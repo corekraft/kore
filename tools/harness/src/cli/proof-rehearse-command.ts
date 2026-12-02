@@ -1,4 +1,3 @@
-// The `proof rehearse` command: rehearses a flag at the head commit, locally, and writes its evidence record (plan 18, Step 7; #2210).
 import {
   ProofError,
   rehearseFlag,
@@ -8,7 +7,6 @@ import type { Command, CommandContext } from "../runtime/index.js";
 import { refusalsOf } from "./pr-evidence-command.js";
 import { proofRehearseHelp } from "./proof-rehearse-help.js";
 
-/** The environment every rehearsal renders; the report names it, and it is never the default context (ADR 0194). */
 const ENVIRONMENT = "local";
 
 const NO_TEST =
@@ -65,7 +63,6 @@ function jsonOf(flag: string, result: RehearseResult): string {
   })}\n`;
 }
 
-/** Runs the rehearsal and prints its report. Exits 0 when every part passes, 1 when a part fails or a refusal stops it. */
 export async function proofRehearseRun(
   context: CommandContext,
 ): Promise<number> {

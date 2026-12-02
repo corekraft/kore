@@ -1,6 +1,3 @@
-# Audit-mode rules: `mise run scan-sast-audit` reports them and never fails the
-# build (no --error, severity INFO). Promote a rule to kore-node.yaml, at
-# severity ERROR, once the repository is clean of it.
 rules:
   - id: kore-harness-process-cwd
     languages: [typescript, javascript]

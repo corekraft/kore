@@ -1,10 +1,3 @@
-// The platform's own pod requests, summed from the releases the catalog renders (#1596). The sum
-// is the platformRequests input of capacityFit, which subtracts it from allocatable before the
-// committed share is taken (config/capacity-fit.ts). Read-only: it renders charts and reads no
-// cluster. A release it cannot render offline, or a pod it cannot size, is named as missing, so
-// the budget is never judged on a guess.
-// ADR: 0152
-
 import {
   type Amount,
   type Component,
@@ -23,7 +16,6 @@ import {
 
 type Json = Record<string, unknown>;
 
-/** Renders one catalog component to its parsed manifests. Injected, so unit tests mock the render. */
 export type RenderComponent = (component: Component) => Promise<unknown[]>;
 
 const obj = (value: unknown): Json =>
@@ -40,10 +32,6 @@ const text = (value: unknown): string | undefined =>
 const count = (value: unknown, fallback: number): number =>
   typeof value === "number" ? value : fallback;
 
-/**
- * The pods a manifest runs, with the pod spec each one carries. A DaemonSet runs one pod per node;
- * a Job runs its parallelism; a kind that holds no pods has none.
- */
 function podsOf(
   manifest: Json,
   nodes: number,
@@ -65,10 +53,6 @@ function podsOf(
   }
 }
 
-/**
- * One request of one container, in its own unit. An absent or unreadable request is named in
- * `missing` and counts as nothing, so the caller never reads a pod as sized when it is not.
- */
 function quantity(
   value: unknown,
   label: "cpu" | "memory",
@@ -91,7 +75,6 @@ function quantity(
   return amount;
 }
 
-/** The requests of a list of containers, summed; each one's missing request is named. */
 function sumContainers(
   containers: Json[],
   owner: string,
@@ -119,11 +102,6 @@ function sumContainers(
   return total;
 }
 
-/**
- * One pod's requests. The app containers and the sidecar init containers (restartPolicy Always)
- * run together, so they add up; each regular init container runs alone before them, so only the
- * largest of those counts. A pod's requests are the larger of the two (the scheduler's rule).
- */
 function onePodRequests(spec: Json, owner: string, missing: string[]): Amount {
   const initContainers = list(spec["initContainers"]);
   const sidecars = initContainers.filter(
@@ -144,11 +122,6 @@ function onePodRequests(spec: Json, owner: string, missing: string[]): Amount {
   };
 }
 
-/**
- * The summed requests of every pod the rendered manifests run, each workload counted by its
- * replicas, and every pod it cannot size named in `missing`. A kind that holds no pods adds
- * nothing. `nodes` is the environment's node count, which a DaemonSet multiplies by.
- */
 export function podRequests(
   manifests: readonly unknown[],
   nodes: number,
@@ -169,12 +142,6 @@ export function podRequests(
   return { requests: total, missing };
 }
 
-/**
- * The pod requests of the components given: the caller passes the enabled ones, so a release
- * gated off adds nothing. A chart is rendered through `render`; a manifest component is named as
- * unread, since it is a URL that cannot be rendered offline. A render that fails rejects the whole
- * sum: a partial sum would read as a full one.
- */
 export async function platformRequests(
   components: readonly Component[],
   nodes: number,
@@ -194,11 +161,6 @@ export async function platformRequests(
   return { requests: summed.requests, missing: [...unread, ...summed.missing] };
 }
 
-/**
- * The real renderer: `helm template` on the component exactly as the platform renders it, and
- * `yq` turning each document into one JSON line. It reads the repository and contacts no cluster;
- * a remote chart is fetched by helm, so it needs the network the render needs.
- */
 export function helmRenderer(
   repository: Repository,
   runner: Runner,

@@ -1,4 +1,3 @@
-// ADR: 0171
 import { expect, test } from "vitest";
 import { fakeEnvironment } from "./config-support.js";
 import { databaseRoleSplitArgs } from "./database-role-split-args.js";

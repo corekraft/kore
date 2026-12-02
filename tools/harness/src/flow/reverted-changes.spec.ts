@@ -5,7 +5,6 @@ import {
   revertedChanges,
 } from "./reverted-changes.js";
 
-/** A merged pull request; its merge commit is the squash commit that landed it on main. */
 function pull(
   number: number,
   mergedAt: string,
@@ -16,12 +15,10 @@ function pull(
     : { number, mergedAt, mergeCommit };
 }
 
-/** A commit on main with its full message, subject first. */
 function commit(sha: string, at: string, message: string): MainCommit {
   return { sha, at, message };
 }
 
-/** A revert commit as GitHub's revert button and `git revert` write it. */
 function revertOf(
   sha: string,
   at: string,
@@ -35,7 +32,7 @@ function revertOf(
   );
 }
 
-const MERGED = "2026-11-02T10:00:00Z"; // a Monday
+const MERGED = "2026-11-02T10:00:00Z";
 const LATER = "2026-12-20T10:00:00Z";
 
 describe("revertedChanges: a merged revert marks its pull request (plan 18, measure)", () => {
@@ -126,7 +123,7 @@ describe("revertedChanges: a pull request is listed once (plan 18, measure)", ()
 
 describe("revertedChanges: the week of the original merge (plan 18, measure)", () => {
   it("counts the revert against the week the pull request merged in, not the week of the revert", () => {
-    const merge = pull(12, "2026-11-04T23:30:00Z"); // a Wednesday
+    const merge = pull(12, "2026-11-04T23:30:00Z");
     const changes = revertedChanges(
       [merge],
       [revertOf("x", LATER, "feat: thing (#12)", merge.mergeCommit ?? "")],
@@ -137,7 +134,7 @@ describe("revertedChanges: the week of the original merge (plan 18, measure)", (
   });
 
   it("starts the week on the Monday in UTC, so a Sunday merge belongs to the week before", () => {
-    const merge = pull(12, "2026-11-08T23:59:59Z"); // a Sunday
+    const merge = pull(12, "2026-11-08T23:59:59Z");
     const changes = revertedChanges(
       [merge],
       [revertOf("x", LATER, "feat: thing (#12)", merge.mergeCommit ?? "")],
@@ -146,7 +143,7 @@ describe("revertedChanges: the week of the original merge (plan 18, measure)", (
   });
 
   it("puts a merge at the first instant of a Monday in the week that Monday starts", () => {
-    const merge = pull(12, "2026-11-09T00:00:00Z"); // a Monday
+    const merge = pull(12, "2026-11-09T00:00:00Z");
     const changes = revertedChanges(
       [merge],
       [revertOf("x", LATER, "feat: thing (#12)", merge.mergeCommit ?? "")],

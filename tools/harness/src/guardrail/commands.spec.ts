@@ -1,9 +1,3 @@
-// The guardrail commands unit: `status` and `deny`, run with fake deps. The deny
-// and read units are same-domain collaborators, so they are automocks; GuardrailError
-// and the inventory path are real. Real files and the real cli are integration
-// tests (integration/guardrail).
-// Docs: infra/plans/14-test-tiers.md#step-1-foundations
-
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Command } from "../runtime/index.js";
 import { guardrailCommands, statusWith } from "./commands.js";
@@ -36,7 +30,6 @@ function command(name: string): Command {
   return found;
 }
 
-/** A command with fresh fake deps, and a `run` that invokes it with the given flags. */
 function invoke(
   name: string,
   options: Record<string, string | boolean> = {},

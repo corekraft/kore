@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { SCAN_ARGS, findingMessage, findingsOf } from "./scan.js";
 
-// A token-shaped fake, joined at run time so the literal never sits in the repository for the secret scan.
 const RAW = ["ghp", "a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8"].join("_");
 const LOG =
   '{"level":"info-0","ts":"2026-11-29T01:25:40Z","logger":"trufflehog","msg":"finished scanning","chunks":1}';

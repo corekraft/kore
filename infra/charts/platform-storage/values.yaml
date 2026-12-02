@@ -1,4 +1,2 @@
-# The provisioner is chosen by the environment overlay; the chart names none so
-# it stays provider-neutral and refuses to render without one.
 storage:
   provisioner: ""

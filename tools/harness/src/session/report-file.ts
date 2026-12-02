@@ -2,16 +2,13 @@ import { isAbsolute, join, relative, sep } from "node:path";
 import { CommandError } from "../runtime/index.js";
 import type { FileSystem, Links } from "../runtime/index.js";
 
-/** Where a session's report lives: under the checkout its terminal was launched in. */
 export const REPORT_DIR = ".kore/report";
 
-/** One report file, as session report writes it. A rising seq tells a rework's report from the one before it. */
 export interface Report {
   seq: number;
   outcome: "done" | "blocked";
   summary: string;
   at: string;
-  /** The text of the plan file, when the session named one. */
   plan?: string;
 }
 
@@ -23,17 +20,11 @@ export function reportPath(cwd: string, name: string): string {
   return join(reportDirOf(cwd), `${name}.json`);
 }
 
-/** True when an absolute path is strictly inside `dir`, judged by its text alone. */
 function isStrictlyInside(dir: string, path: string): boolean {
   const rel = relative(dir, path);
   return rel !== "" && rel.split(sep)[0] !== ".." && !isAbsolute(rel);
 }
 
-/**
- * True for an absolute path that is a file inside the report directory. The path must sit inside the
- * directory as written, and, when it exists, its real location (every link followed) must sit inside the
- * directory's real location, so a link in the report directory cannot reach outside it.
- */
 export async function isInsideReportDir(
   fs: Pick<FileSystem, "exists">,
   links: Links | undefined,
@@ -75,7 +66,6 @@ function isReport(value: unknown): value is Report {
   );
 }
 
-/** The report the file holds, or undefined when there is none yet. A file that is not a report is refused, naming it. */
 export async function readReport(
   fs: Pick<FileSystem, "exists" | "readFile">,
   path: string,
@@ -98,7 +88,6 @@ export async function readReport(
   return parsed;
 }
 
-/** The fixed one-line notice a parent receives: the name, outcome, seq and report path, never the summary. */
 export function noticeLine(
   name: string,
   outcome: Report["outcome"],

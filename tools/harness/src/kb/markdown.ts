@@ -1,13 +1,8 @@
-// Markdown helpers for the knowledge health check: heading anchors, links, and
-// flat frontmatter.
-// Docs: infra/plans/4-knowledge.md#step-3-knowledge-health-check
-
 import { posix } from "node:path";
 
 export const DATE = /^\d{4}-\d{2}-\d{2}$/;
 export const LINK = /\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g;
 
-/** One knowledge-base problem: where it is, what is wrong, and how to fix it. */
 export interface Finding {
   file: string;
   line: number;
@@ -24,7 +19,6 @@ export function finding(
   return { file, line, message, fix };
 }
 
-/** The GitHub anchor slug of a heading's text. */
 export function slug(heading: string): string {
   return heading
     .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
@@ -34,7 +28,6 @@ export function slug(heading: string): string {
     .replace(/\s/g, "-");
 }
 
-/** Lines outside fenced code blocks, with inline code removed. */
 export function proseLines(markdown: string): { line: number; text: string }[] {
   const lines: { line: number; text: string }[] = [];
   let fence: string | null = null;
@@ -55,7 +48,6 @@ export function proseLines(markdown: string): { line: number; text: string }[] {
   return lines;
 }
 
-/** Every heading anchor in a Markdown file, numbering duplicates as GitHub does. */
 export function anchors(markdown: string): string[] {
   const seen = new Map<string, number>();
   const result: string[] = [];
@@ -72,7 +64,6 @@ export function anchors(markdown: string): string[] {
   return result;
 }
 
-/** Resolve a link target against the directory of `from`; null when it leaves the repository. */
 export function resolve(from: string, target: string): string | null {
   const joined = posix.normalize(posix.join(posix.dirname(from), target));
   if (joined === ".." || joined.startsWith("../")) {
@@ -90,7 +81,6 @@ export interface Frontmatter {
   errors: Finding[];
 }
 
-/** Parse flat frontmatter, or null when absent. */
 export function frontmatter(
   file: string,
   markdown: string,

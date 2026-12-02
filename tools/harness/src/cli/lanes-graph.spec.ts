@@ -11,8 +11,6 @@ import {
 import { wholeGraphOf, type WholeGraph } from "./plan-graph-check.js";
 import { issuesOf } from "./plan-graph-check-source.js";
 
-// The graph report `lanes sync` appends (#2202). The whole-graph check and the source of its issues are
-// each another unit's (ADR 0098): this spec fixes what the report reads, what it counts and how it prints.
 vi.mock("./plan-graph-check.js", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   wholeGraphOf: vi.fn(),

@@ -1,16 +1,13 @@
-// Detached checkouts under the evidence directory, where a named command runs at one commit (ADR 0195).
 import { join } from "node:path";
 import { JudgeError } from "../judge/index.js";
 import type { Runner } from "../runtime/index.js";
 import type { Run } from "./section.js";
 
-/** The pull request and the repository root a checkout is made for. */
 export interface CheckoutSite {
   pr: number;
   root: string;
 }
 
-/** Where the checkout of one commit lives: under the root's evidence directory, named by PR and commit. */
 export function checkoutDir(
   site: CheckoutSite,
   name: string,
@@ -24,7 +21,6 @@ export function checkoutDir(
   );
 }
 
-/** Runs each command in order in the directory, its stderr joined to its stdout in one stream. */
 export async function runCommands(
   runner: Runner,
   dir: string,
@@ -44,7 +40,6 @@ export async function runCommands(
   return runs;
 }
 
-/** Adds a detached checkout of a commit in the directory, or names why it cannot. */
 export async function addCheckout(
   runner: Runner,
   site: CheckoutSite,
@@ -64,7 +59,6 @@ export async function addCheckout(
   }
 }
 
-/** Removes a checkout made by addCheckout. */
 export async function removeCheckout(
   runner: Runner,
   site: CheckoutSite,

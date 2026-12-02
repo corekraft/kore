@@ -1,4 +1,3 @@
-// Semgrep rule tests for kore-node.yaml: `mise run scan-sast-test`.
 import * as cp from "node:child_process";
 import { exec, execSync } from "node:child_process";
 import * as fs from "node:fs";

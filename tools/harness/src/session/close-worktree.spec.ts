@@ -24,18 +24,15 @@ const DELETE = ["branch", "-D", "feat/x"];
 const MERGED_AT = "abc123";
 const MERGEABLE: Mergeable = { mergeable: MERGED_AT };
 
-/** What each step answers. A test overrides only the step it is about. */
 interface Steps {
   remove: Partial<RunResult>;
   branch: Partial<RunResult>;
 }
 const SAFE: Steps = { remove: ok(), branch: ok() };
 
-/** The name a runner call is known by in the call-order specs. */
 const stepOf = (args: readonly string[]): string =>
   args[0] === "worktree" ? "REMOVE" : "DELETE";
 
-/** A fake runner that answers each step from `SAFE`, with the given steps replaced; each call's step name goes to `log`. */
 function runnerWith(steps: Partial<Steps> = {}, log: string[] = []) {
   const all = { ...SAFE, ...steps };
   return fakeRunner((_command, args) => {
@@ -44,18 +41,15 @@ function runnerWith(steps: Partial<Steps> = {}, log: string[] = []) {
   });
 }
 
-/** The arguments of each `run` call, in order: the list a test asserts on. */
 const argsOf = (run: { mock: { calls: unknown[][] } }) =>
   run.mock.calls.map((call) => call[1]);
 
-/** A fake recorder for the worktree.pruned write: it succeeds, or refuses with `error`; a call is logged as "record". */
 const recorder = (error?: string, log: string[] = []) =>
   vi.fn((_pruned: PrunedWorktree) => {
     log.push("record");
     return Promise.resolve(error);
   });
 
-/** The merge check's answer: a refusal, or `{ mergeable }`; each call is logged as "CHECK" when `log` is given. */
 function checkSays(answer: Stop | Mergeable, log: string[] = []) {
   vi.mocked(checkMergedWorktree).mockImplementation(async () => {
     log.push("CHECK");

@@ -7,15 +7,12 @@ import { ceilingSharesIn } from "./cost-waiting-ceiling-shares.js";
 import { maxOf } from "./fold.js";
 import type { MergedChangeFigure } from "./cost-waiting-types.js";
 
-// Everything outside the unit is mocked: each level's shares. The event time is mocked too: an
-// event's occurredAt is its time in milliseconds.
 vi.mock("./cost-waiting-shares-agents.js", () => ({ agentSharesIn: vi.fn() }));
 vi.mock("./cost-waiting-shares-merged.js", () => ({ mergedSharesIn: vi.fn() }));
 vi.mock("./cost-waiting-shares-ideas.js", () => ({ ideaSharesIn: vi.fn() }));
 vi.mock("./github-waits.js", () => ({
   time: (event: LedgerEvent) => Number(event.occurredAt),
 }));
-// The real fold is spread-free; this double folds the same way, so the site's result is what it passes in.
 const fold = vi.hoisted(() => ({
   greatest: (values: Iterable<number>) => {
     let m = -Infinity;

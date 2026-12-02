@@ -2,8 +2,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { LedgerEvent } from "../ledger/index.js";
 import { proofActivationWaits, type ProofStart } from "./proof-activation.js";
 
-// A plain counting stub for the event time, not a spy: a spy records each call, and the large
-// case reads 30k stamps. An event's stamp is its time in milliseconds.
 const clock = vi.hoisted(() => ({ calls: 0 }));
 vi.mock("./github-waits.js", () => ({
   time: (e: { occurredAt: string }) => {
@@ -16,12 +14,10 @@ beforeEach(() => {
   clock.calls = 0;
 });
 
-/** The window is [0, 1000000) milliseconds; the as-of time is 900000. */
 const WINDOW: [number, number] = [0, 1_000_000];
 const ASOF = new Date(900_000);
 const FLAG = "export";
 
-/** A recorded live outcome or clearance for a flag in an environment, at a time in milliseconds. */
 function proof(
   ms: number,
   environment: string,
@@ -31,7 +27,6 @@ function proof(
   return { idea, flag, environment, at: new Date(ms) };
 }
 
-/** A flag.activated event at a time in milliseconds, labelled `<flag>@<environment>` as flag activate writes it. */
 function activation(ms: number, environment: string, flag = FLAG): LedgerEvent {
   return {
     schema: 1,
@@ -46,8 +41,6 @@ function activation(ms: number, environment: string, flag = FLAG): LedgerEvent {
 }
 
 describe("proofActivationWaits over 30k marks on one label", () => {
-  // Copying a label's marks on each append is quadratic: 30k appends take about 5 s, so this
-  // fails at its 2000 ms timeout there, and takes milliseconds appending in place.
   it("ends the proof's span at the first of 30k activations on its label, reading each stamp once and without copying the label's marks", () => {
     const events = Array<LedgerEvent>(30_000).fill(
       activation(200_000, "local"),

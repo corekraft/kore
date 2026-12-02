@@ -1,4 +1,3 @@
-// The pull requests the PR wait reads from GitHub (#2321): the open ones, and the ones merged in the window, read a week at a time so that each gh call stays under its listing limit. Read-only: gh pr list calls through the injected runner. The flow domain takes them as plain values (flow/pr-wait.ts), and the safety pattern is the judge's own reading of the body.
 import type { PrWaitPull, Span } from "../flow/index.js";
 import { parseDeclaration } from "../judge/index.js";
 import type { CommandContext } from "../runtime/index.js";
@@ -16,10 +15,8 @@ type Raw = Record<string, unknown>;
 
 const isoDay = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
 
-/** The UTC day a time falls on, as milliseconds at its midnight. */
 const dayOf = (ms: number): number => Math.floor(ms / DAY_MS) * DAY_MS;
 
-/** The weeks a window covers, each as the first and last day of a gh search range; the last week ends at the window's last day. */
 export function weeksOf([from, to]: Span): [string, string][] {
   const last = dayOf(to);
   const weeks: [string, string][] = [];
@@ -30,13 +27,11 @@ export function weeksOf([from, to]: Span): [string, string][] {
   return weeks;
 }
 
-/** A GitHub time as a date; undefined when it is not a time. */
 const timeOf = (value: unknown): Date | undefined => {
   const time = typeof value === "string" ? Date.parse(value) : Number.NaN;
   return Number.isNaN(time) ? undefined : new Date(time);
 };
 
-/** One gh entry as the PR wait reads it, or undefined when gh printed no number or opening time. */
 function pullOf(raw: Raw): PrWaitPull | undefined {
   const number = raw["number"];
   const createdAt = timeOf(raw["createdAt"]);
@@ -56,11 +51,6 @@ function pullOf(raw: Raw): PrWaitPull | undefined {
   };
 }
 
-/**
- * The pull requests the PR wait reads: those open now, then those merged in the window, a week per gh call. A number that
- * appears twice keeps its first reading, so a merge that landed between the two listings counts as merged. A refusal from
- * gh comes back as its message.
- */
 export async function prWaitPullsOf(
   context: CommandContext,
   window: Span,

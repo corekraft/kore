@@ -1,7 +1,3 @@
-// The release tag waits for the integration tier on the same commit (#404). The
-// spec reads the real release workflow, since no cluster or process is needed.
-// Docs: infra/plans/14-test-tiers.md (Step 4), ADR 0098.
-
 import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -13,7 +9,6 @@ const release = readFileSync(
   "utf8",
 );
 
-/** One top-level job of release.yaml: its name line through the lines before the next job. */
 function jobBlock(name: string): string {
   const lines = release.split("\n");
   const start = lines.indexOf(`  ${name}:`);
@@ -26,7 +21,6 @@ function jobBlock(name: string): string {
   return [lines[start], ...body].join("\n");
 }
 
-/** The value of a job-level key, or undefined when the job does not set it. */
 function jobKey(name: string, key: string): string | undefined {
   return new RegExp(`^    ${key}: (.+)$`, "m").exec(jobBlock(name))?.[1];
 }

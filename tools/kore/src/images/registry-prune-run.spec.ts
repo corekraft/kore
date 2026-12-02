@@ -15,8 +15,6 @@ import { ensureRegistryForward } from "./registry-service.js";
 import { readRevertRecord } from "./lock-digests.js";
 import { asFake } from "./images-support.js";
 
-// ADR: 0094
-
 vi.mock("../config/index.js");
 vi.mock("../runtime/index.js");
 vi.mock("./registry-admin.js");
@@ -35,7 +33,6 @@ const admin = asFake<RegistryAdmin>({});
 
 let given: RegistryPruneDependencies | undefined;
 
-/** The dependencies the prune was handed. */
 function handed(): RegistryPruneDependencies {
   if (given === undefined) {
     throw new Error("the prune was never called");

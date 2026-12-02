@@ -8,14 +8,12 @@ import {
 
 vi.mock("node:fs");
 
-/** The three kinds of path the unit asks about; a stat that is neither reports so. */
 interface Kind {
   link?: boolean;
   folder?: boolean;
   file?: boolean;
 }
 
-/** A stat for a path of the given kind. The one cast is this fake's: it carries only the kind tests the unit reads. */
 const statOf = ({ link = false, folder = false, file = false }: Kind) =>
   ({
     isSymbolicLink: () => link,
@@ -23,7 +21,6 @@ const statOf = ({ link = false, folder = false, file = false }: Kind) =>
     isFile: () => file,
   }) as Stats;
 
-/** A failure from lstat, as the file system reports it. */
 const errno = (code: string) => () => {
   throw Object.assign(new Error(code), { code });
 };

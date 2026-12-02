@@ -12,15 +12,6 @@ import { describeSigners, isReleaseLock } from "./release-lock.js";
 import { featureFreeCharts } from "./feature-free-charts.js";
 import { backupFactsValueText } from "./backup-facts-values.js";
 
-// ADR: 0043 (the handover values)
-
-/**
- * The text of the values a delivered release takes on the Helm path, in that
- * order: its values files, then the environment's feature flags for a local
- * chart as one JSON document. Kore never parses the files, since the delivery
- * chart's Helm render does and merges them as `--values` would; they are
- * repository files, so none holds a secret.
- */
 async function valuesTexts(
   repository: Repository,
   component: Component,
@@ -51,7 +42,6 @@ async function valuesTexts(
   return texts;
 }
 
-/** Each delivered release's values-file texts, leaving out a release that takes none. */
 async function releaseValues(
   repository: Repository,
   releases: string[],
@@ -79,12 +69,6 @@ async function readLock(lockPath: string): Promise<unknown> {
   }
 }
 
-/**
- * A managed environment takes only a lock that release automation signed at a
- * version tag, the one attached to a release. A main chart lock (ADR 0138), a
- * developer key's lock, or a lock that names no signer is refused before any
- * cluster call (see `isReleaseLock`).
- */
 function assertReleaseLock(
   lock: unknown,
   lockPath: string,
@@ -98,15 +82,6 @@ function assertReleaseLock(
   );
 }
 
-/**
- * Composes the kore-config-delivery chart's values from the release's chart
- * lock and the catalog, so a bad lock fails before `platform up` touches a
- * cluster. A managed environment refuses a lock the release did not sign,
- * whether or not the flag is on, since the lock is handed in for the run. The
- * composition itself happens only while the release is installed (the flag is
- * on); otherwise the repository is returned untouched and a local run reads no
- * file.
- */
 export async function composeChartDelivery(
   repository: Repository,
   lockPath: string | undefined,

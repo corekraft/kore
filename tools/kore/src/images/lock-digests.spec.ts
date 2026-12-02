@@ -5,8 +5,6 @@ import { environmentStatePath } from "../runtime/index.js";
 import { loadImageLock, type ImageLock } from "./image-lock.js";
 import { lockedDigests } from "./lock-digests.js";
 
-// ADR: 0094
-
 vi.mock("node:fs/promises");
 vi.mock("../runtime/index.js");
 vi.mock("./image-lock.js");

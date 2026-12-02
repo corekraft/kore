@@ -1,6 +1,5 @@
 import { parseDefinition } from "./agent-definition.js";
 
-/** Tool names no prose uses as an ordinary word, so a bare mention names the tool. */
 const DISTINCT = [
   "Monitor",
   "ToolSearch",
@@ -13,14 +12,8 @@ const DISTINCT = [
   "TodoWrite",
 ];
 
-/** Tool names that are also ordinary words, so only a backticked mention names the tool. */
 const COMMON = ["Agent", "Bash", "Edit", "Glob", "Grep", "Read", "Write"];
 
-/**
- * The tools a definition's body sends the agent to that its `tools:` line
- * leaves out, in first-mention order. A definition with no `tools:` line
- * inherits every tool, so it names none that are missing.
- */
 export function undeclaredTools(markdown: string): string[] {
   const { tools } = parseDefinition(markdown);
   if (tools === undefined) {

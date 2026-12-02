@@ -18,11 +18,6 @@ const HARNESS = "skills/bin/harness.mjs";
 const FLAG_OFF =
   "The orchestrator-tick flag is off in the local overlay, so no idea was advanced.\n";
 
-/**
- * `orchestrate tick --loop`: the loop wired to the machine. Each pass is this
- * checkout's `orchestrate tick` in a child process; the heartbeat and stop events
- * go to the main checkout's ledger, where status reads them.
- */
 export async function runTickLoop(
   deps: CliDeps,
   root: string,
@@ -56,7 +51,7 @@ export async function runTickLoop(
         await updater.run();
       }
     },
-    updateFailed: (error) => deps.stderr(describeUpdateFailure(error)), // rethrows an unexpected error
+    updateFailed: (error) => deps.stderr(describeUpdateFailure(error)),
     heartbeat: () => beat(TICK_STARTED),
     stopped: () => beat(TICK_STOPPED),
     pass: () => deps.runner.run(process.execPath, args, { cwd: root }),
@@ -83,7 +78,6 @@ export async function runTickLoop(
 
 const UPDATE_KEEPS = "The tick keeps the bundle it has and runs the pass";
 
-/** The caught update error's own message with the fix for its kind; only the expected kinds are handled, any other error is rethrown. */
 function describeUpdateFailure(error: unknown): string {
   if (error instanceof HarnessCliError) {
     return `The self-update step could not write the ledger: ${error.message}\n${UPDATE_KEEPS}; fix the ledger file it names, then the next pass retries the update.\n`;
@@ -98,7 +92,6 @@ function describeUpdateFailure(error: unknown): string {
   throw error;
 }
 
-/** The step the loop runs before each pass: the tick-self-update flag gates it, and a failed build is recorded on the ledger. */
 function selfUpdater(
   deps: CliDeps,
   root: string,

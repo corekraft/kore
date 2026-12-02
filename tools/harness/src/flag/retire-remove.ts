@@ -1,6 +1,3 @@
-// ADR: 0149
-
-/** The last character before `index` that is not whitespace, as its index; -1 when there is none. */
 function previousNonSpace(text: string, index: number): number {
   for (let i = index - 1; i >= 0; i--) {
     if (!/\s/.test(text.charAt(i))) {
@@ -10,12 +7,6 @@ function previousNonSpace(text: string, index: number): number {
   return -1;
 }
 
-/**
- * The text with one JSON-compatible member removed: the span [start, end)
- * and the comma that separates it from its neighbour. A member that stands
- * alone on its line takes the whole line with it. Every other byte is kept, so
- * a retirement changes only what it names.
- */
 export function removeMember(text: string, start: number, end: number): string {
   const trailingComma = /^[ \t]*,[ \t]*/.exec(text.slice(end));
   const hasTrailingComma = trailingComma !== null;
@@ -27,12 +18,10 @@ export function removeMember(text: string, start: number, end: number): string {
     text.slice(lineStart, start).trim() === "" &&
     text.slice(to, lineEnd).trim() === "";
   const comma = previousNonSpace(text, start);
-  // The last member has no comma of its own, so the comma before it goes.
   const takesPrecedingComma = !hasTrailingComma && text.charAt(comma) === ",";
   if (alone) {
     const cut = newline === -1 ? text.length : newline + 1;
     if (takesPrecedingComma) {
-      // The comma ends an earlier line, so it goes with the member's line.
       return (
         text.slice(0, comma) +
         text.slice(comma + 1, lineStart) +

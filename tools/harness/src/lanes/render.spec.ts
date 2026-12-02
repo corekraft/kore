@@ -3,7 +3,6 @@ import { LanesError } from "./lanes-error.js";
 import type { BdWrite } from "./plan.js";
 import { describeWrite } from "./render.js";
 
-/** Lets a write of an op the planner never makes reach the renderer, as a bug would, without a cast. */
 function passesAsWrite(value: unknown): value is BdWrite {
   return typeof value === "object" && value !== null && "op" in value;
 }

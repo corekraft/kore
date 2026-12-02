@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseEvent } from "./schema.js";
 
-// The route and verdict events name the challenger's session and the digest of the brief the verdict was
-// given on, so a rerun of decision post verdict finds the route it already recorded (#2254).
-
 const stamp = { source: "claude", occurredAt: "2026-11-29T10:00:00.000Z" };
 const DIGEST = "b".repeat(64);
 const VERDICT = {

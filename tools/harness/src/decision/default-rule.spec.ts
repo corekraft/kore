@@ -25,11 +25,8 @@ vi.mock("./two-way-route.js", () => ({
 const ISSUE = 2263;
 const AUTHOR = "decide-2263";
 const POSTED = "2026-11-29T10:00:00.000Z";
-/** Posting time plus the 24-hour period: the instant the period alone makes it due. */
 const PERIOD_END = "2026-11-30T10:00:00.000Z";
-/** A default date that has already begun, so the period is what makes the decision due. */
 const DATE_PASSED = "2026-11-20";
-/** A default date still ahead, so the date is what keeps the decision waiting. */
 const DATE_AHEAD = "2026-12-20";
 const CURRENT = "c".repeat(64);
 const OLD = "d".repeat(64);
@@ -66,7 +63,6 @@ function comment(
   return { body, at, issue };
 }
 
-/** A decision that is due, silent and passes every check unless a test changes one field. */
 function input(overrides: Partial<DefaultInput> = {}): DefaultInput {
   return {
     issue: ISSUE,
@@ -93,7 +89,6 @@ const PASS: GatedRoute = {
   ],
 };
 
-/** A verdict as parseVerdict reads it back, given against the brief digest it names. */
 function readVerdict(digest: string) {
   const verdict: Verdict = {
     brief: ISSUE,

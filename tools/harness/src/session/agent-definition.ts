@@ -2,7 +2,6 @@ import { join } from "node:path";
 import type { CliDeps } from "../runtime/index.js";
 import { definitionPath } from "./role-source.js";
 
-/** The launch settings an agent definition's frontmatter declares. */
 export interface Definition {
   model?: string;
   effort?: string;
@@ -20,7 +19,6 @@ function field(frontmatter: string, key: string): string | undefined {
     : value.replace(/^(["'])(.*)\1$/, "$2");
 }
 
-/** Reads model, effort, tools and disallowedTools from a definition's frontmatter; never throws on malformed content. */
 export function parseDefinition(markdown: string): Definition {
   const frontmatter = FRONTMATTER.exec(markdown)?.[1] ?? "";
   const model = field(frontmatter, "model");
@@ -45,16 +43,10 @@ export function parseDefinition(markdown: string): Definition {
 
 const ROLE = /^[a-z][a-z0-9-]*$/;
 
-/** The definition file a role is read from, relative to the root (role-source.ts). */
 function sourceOf(role: string): string {
   return definitionPath(role);
 }
 
-/**
- * The tier a role's definition declares, the one place a role's model and
- * effort live (ADR 0078). Empty when the role has no definition file or its
- * name could point outside the agents directory.
- */
 export async function readTier(
   deps: CliDeps,
   role: string,
@@ -74,11 +66,6 @@ export async function readTier(
   }
 }
 
-/**
- * The model and effort to launch a role at: an explicit flag wins, which is
- * how a writer escalates; otherwise the definition's frontmatter. An error
- * names the missing setting and the file to fix.
- */
 export async function resolveTier(
   deps: CliDeps,
   role: string,
@@ -101,11 +88,6 @@ export async function resolveTier(
   return { model: model as string, effort: effort as string };
 }
 
-/**
- * The refusal for a role with no agent definition, naming the roles that have
- * one; undefined when the role is defined. Without a definition a caller could
- * pick any model by flag, so no session starts.
- */
 export async function undefinedRoleError(
   deps: CliDeps,
   role: string,

@@ -5,7 +5,6 @@ import { join } from "node:path";
 import { test } from "vitest";
 import { loadRepository } from "../../src/config/index.js";
 
-/** No GIT_* variable: under a git hook GIT_DIR names the real repository, which a fixture's git would read or rewrite (#368). */
 const gitEnv = Object.fromEntries(
   Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_")),
 );

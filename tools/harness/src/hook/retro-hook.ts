@@ -1,7 +1,3 @@
-// `harness hook retro-scan`: the deterministic retrospective scan the retro
-// skill runs first. Prints a JSON report of counts; never user or assistant text.
-// Docs: infra/plans/5-self-maintenance.md#step-2-deterministic-retrospective-scan
-
 import { homedir } from "node:os";
 import {
   CommandError,
@@ -59,7 +55,6 @@ async function transcripts(
   }
 }
 
-/** The audit-mode rules, from the guardrail inventory; a missing or invalid one is an expected error with its fix. */
 async function auditRules(deps: CliDeps, root: string): Promise<string[]> {
   try {
     return auditRuleNames(
@@ -88,8 +83,6 @@ async function report(
     try {
       effective = lastRetrospective(await readPlans(deps)) ?? undefined;
     } catch (error) {
-      // The plan's author fixes this one, so it fails the scan by name
-      // instead of failing open with no report.
       if (error instanceof MarkerError) {
         return { code: 2, stderr: `${error.message}\n` };
       }
@@ -112,7 +105,6 @@ async function report(
     evidence,
     roles: await sessionRoles(deps),
   });
-  // The repository's own transcripts only: a scan of another folder is not the flow's window.
   if (!dir) {
     await recordScanFigures(deps, root, effective, result.mainSession);
   }

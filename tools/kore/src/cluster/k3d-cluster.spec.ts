@@ -56,7 +56,6 @@ beforeEach(() => {
   vi.mocked(waitForClusterReady).mockResolvedValue(undefined);
 });
 
-/** The holder check the create runs before it publishes the privileged host port 443 (k3d-ports.ts). */
 const LSOF_443 = "lsof -nP -iTCP:443 -sTCP:LISTEN -Fpc";
 
 test("a k3d create pins the k3s image, disables the bundled ingress and load balancer, and mounts the registry trust", () => {

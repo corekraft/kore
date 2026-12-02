@@ -1,4 +1,3 @@
-// ADR: 0033
 import { expect, test } from "vitest";
 import { manifestImages } from "./manifest-images.js";
 

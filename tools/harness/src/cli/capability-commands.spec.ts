@@ -1,6 +1,3 @@
-// The `capability status` command's own steps: its flags pick the mode, a ledger it cannot open refuses, and its output and exit code follow the run's report (ADR 0098, #2281). The status run, the evidence source and the ledger are mocked.
-// ADR: 0193
-
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   capabilityStatus,
@@ -38,7 +35,6 @@ beforeEach(() => {
   });
 });
 
-/** A report with one built capability and one whose evidence says built, with the given written files and problems. */
 function report(overrides: Partial<StatusReport> = {}): StatusReport {
   return {
     mode: "read-only",

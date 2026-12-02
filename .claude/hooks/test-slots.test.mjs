@@ -1,7 +1,3 @@
-// How many commit-hook test runs may share a host: sized to the cores and the
-// current load average, so a busy host admits fewer and an idle one more.
-// Docs: docs/guides/contributor.md (Commit hooks)
-
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import { test } from "./node-test-shim.mjs";

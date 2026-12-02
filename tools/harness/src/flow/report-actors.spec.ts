@@ -3,10 +3,6 @@ import type { LedgerEvent } from "../ledger/index.js";
 import { githubWaits } from "./github-waits.js";
 import { buildReport } from "./report.js";
 
-// Every collaborator is mocked (ADR 0098) with plain functions, not spies: a spy records each
-// call, and the case below makes several calls for each of its 30k events. An event's id is
-// its time in milliseconds; each event maps to the write stage, and none is in the window, so
-// only the pane's own time is charged.
 const state = vi.hoisted((): { events: LedgerEvent[] } => ({ events: [] }));
 vi.mock("./github-waits.js", () => ({
   time: (e: { id: string }) => Number(e.id),
@@ -71,7 +67,6 @@ vi.mock("./idea-metrics.js", () => ({
 }));
 vi.mock("./source-figures.js", () => ({ sourceFigures: () => ({}) }));
 
-/** A writer pane's event at a time in milliseconds. */
 const writer = (ms: number, kind: LedgerEvent["kind"]): LedgerEvent => ({
   schema: 1,
   id: String(ms),
@@ -83,10 +78,7 @@ const writer = (ms: number, kind: LedgerEvent["kind"]): LedgerEvent => ({
 });
 
 describe("buildReport actor time over 30k events of one pane", () => {
-  // Copying a pane's list on each append is quadratic: 30k appends take about 5 s, so this fails
-  // at its 2000 ms timeout there, and takes milliseconds appending in place.
   it("gathers a pane's 30k events into its one life, without copying the pane's list", () => {
-    // A spawn, then 29,999 closes: the first close ends the life, and the rest find it closed.
     const events = Array<LedgerEvent>(30_000).fill(writer(30, "pane.closed"));
     events[0] = writer(0, "pane.spawned");
     state.events = events;

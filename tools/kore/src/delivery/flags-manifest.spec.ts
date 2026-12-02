@@ -1,7 +1,6 @@
 import { expect, test } from "vitest";
 import { parseFlagsManifest } from "./flags-manifest.js";
 
-// flags.yaml is JSON-compatible YAML (AGENTS.md): these tests write JSON text.
 const flag = (overrides: Record<string, unknown> = {}) => ({
   name: "leads.new-checkout",
   default: false,

@@ -2,10 +2,6 @@ import { describe, expect, it, vi } from "vitest";
 import { contextWith, fakeLedger } from "./command-support.js";
 import { resumePorts } from "./decision-post-brief.js";
 
-// The resume ports a rerun of a brief reads GitHub and the ledger through (#2777), each with its collaborators
-// supplied (ADR 0098): the runner and the ledger are plain objects, and the decision barrel is mocked to the
-// one constant the brief carries.
-
 vi.mock("../decision/index.js", () => ({ BRIEF_LABEL: "shape:decision" }));
 
 const ROOT = "/repo";
