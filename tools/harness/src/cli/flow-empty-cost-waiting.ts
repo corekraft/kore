@@ -7,6 +7,10 @@ import type { FlowReport } from "../flow/index.js";
  */
 export const EMPTY_REPORT_FIELDS = {
   terminal: null,
+  reviewHandoff: {
+    openToStart: { count: 0, p50Seconds: null, p60Seconds: null },
+    startToVerdict: { count: 0, p50Seconds: null, p60Seconds: null },
+  },
   finishDetection: {
     windowSeconds: 300,
     results: 0,

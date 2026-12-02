@@ -1,0 +1,20 @@
+id: bash-comment
+snapshots:
+  "#!/usr/bin/env sh\n# leading\necho ok\n":
+    labels:
+      - source: "# leading"
+        style: primary
+        start: 18
+        end: 27
+  "echo ok\n#!/not/a/shebang\n":
+    labels:
+      - source: "#!/not/a/shebang"
+        style: primary
+        start: 8
+        end: 24
+  "echo ok # trailing\n":
+    labels:
+      - source: "# trailing"
+        style: primary
+        start: 8
+        end: 18

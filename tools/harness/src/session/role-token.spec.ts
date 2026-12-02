@@ -14,8 +14,8 @@ const crypto = vi.hoisted(() => ({
 }));
 
 vi.mock("node:crypto", () => crypto);
-vi.mock("../flag/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../flag/index.js")>()),
+vi.mock("../flag/index.js", () => ({
+  FlagError: class extends Error {},
   environments: vi.fn(),
   readOverlay: vi.fn(),
 }));

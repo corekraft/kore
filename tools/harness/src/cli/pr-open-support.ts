@@ -26,6 +26,8 @@ export function fixture(
   run.mockResolvedValue({ code: 0, stdout: `${URL}\n`, stderr: "" });
   const readFile = vi.fn<(path: string) => Promise<string>>();
   readFile.mockResolvedValue("Summary.\n");
+  const exists = vi.fn<(path: string) => Promise<boolean>>();
+  exists.mockResolvedValue(true);
   const stdout = vi.fn<(text: string) => void>();
   const stderr = vi.fn<(text: string) => void>();
   const context = {
@@ -35,12 +37,12 @@ export function fixture(
     deps: {
       runner: { run },
       root: () => Promise.resolve("/repo"),
-      fs: { readFile },
+      fs: { readFile, exists },
       cwd: "/work",
       stdout,
       stderr,
       env,
     },
   } as unknown as CommandContext;
-  return { context, run, readFile, stdout, stderr };
+  return { context, run, readFile, exists, stdout, stderr };
 }

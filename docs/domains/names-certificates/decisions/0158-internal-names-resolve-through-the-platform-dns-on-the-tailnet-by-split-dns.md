@@ -1,8 +1,8 @@
 ---
-status: proposed
+status: accepted
 summary: On vps the platform DNS answers the internal zone on UDP and TCP 53 on the tailnet address only, with its answer address read from a host-written ConfigMap instead of a committed value, and Tailscale split DNS sends the internal zone to it through one documented owner step that a preflight checks.
-date: 2026-11-20
-last-verified: 2026-11-20
+date: 2026-11-30
+last-verified: 2026-11-30
 ---
 
 # ADR 0158: Internal names resolve through the platform DNS on the tailnet by split DNS
@@ -10,6 +10,10 @@ last-verified: 2026-11-20
 Source: [issue #1482](https://github.com/corekraft/kore/issues/1482), under the platform v1 interview record [#1478](https://github.com/corekraft/kore/issues/1478) (decision 5 and the naming section).
 
 Refines: [ADR 0132](0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md) (the platform DNS is local-only and answers the loopback address) and [ADR 0135](0135-pods-resolve-platform-names-through-the-bundled-dns-and-trust-the-local-ca-from-a-configmap.md) (its chart's answer).
+
+## Status
+
+Accepted on 2026-11-30 by the owner on [issue #2633](https://github.com/corekraft/kore/issues/2633), as written. Proposed 2026-11-20.
 
 ## Context
 

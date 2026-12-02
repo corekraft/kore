@@ -5,6 +5,7 @@ export {
   type DecisionInput,
   type DecisionPorts,
   type DecisionTarget,
+  type IssueTarget,
   type Made,
 } from "./decision.js";
 export { decisionFlagOn } from "./flag.js";

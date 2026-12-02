@@ -191,7 +191,7 @@ items.
 - **Names and certificates** also owns the tailnet's DNS: the split DNS
   that sends the internal zone to the platform DNS
   ([ADR 0158](../names-certificates/decisions/0158-internal-names-resolve-through-the-platform-dns-on-the-tailnet-by-split-dns.md),
-  `proposed`), and any DNS resource that lands in the tailnet OpenTofu stack,
+  accepted on #2633), and any DNS resource that lands in the tailnet OpenTofu stack,
   which ADR 0141 names as a later account-level item ("later DNS"). Such a
   resource goes in its own file in the stack, which this charter does not
   claim; this domain keeps only the access policy and the machine tags.

@@ -1,0 +1,17 @@
+id: kotlin-comment
+valid:
+  - |
+    val a = "// not a comment"
+  - |
+    val b = """
+    /* nor this */
+    """
+invalid:
+  - |
+    val a = 1 // trailing
+  - |
+    /** doc */
+    val a = 1
+  - |
+    /* block */
+    val a = 1
