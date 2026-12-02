@@ -27,8 +27,14 @@ it.each([
     "--legal-comments=none",
     "--sourcefile=dir/sample.ts",
   ];
+  const install = "esbuild is not installed; run npm ci --prefix tools/harness";
   expect(run.mock.calls).toEqual([
-    ["/pinned/esbuild", args, "/*! notice */\nconst value: number = 1;"],
-    ["/pinned/esbuild", args, "const value: number = 2;"],
+    [
+      "/pinned/esbuild",
+      args,
+      "/*! notice */\nconst value: number = 1;",
+      install,
+    ],
+    ["/pinned/esbuild", args, "const value: number = 2;", install],
   ]);
 });

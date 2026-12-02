@@ -35,8 +35,15 @@ export class IdentityScriptComparer implements IdentityComparer {
       "--legal-comments=none",
       `--sourcefile=${path}`,
     ];
-    const beforeOutput = this.run(this.esbuild, args, readBlob(before));
-    const afterOutput = this.run(this.esbuild, args, readBlob(after));
+    const compile = (blob: string) =>
+      this.run(
+        this.esbuild,
+        args,
+        readBlob(blob),
+        "esbuild is not installed; run npm ci --prefix tools/harness",
+      );
+    const beforeOutput = compile(before);
+    const afterOutput = compile(after);
     return beforeOutput === afterOutput ? null : "esbuild output differs";
   }
 
