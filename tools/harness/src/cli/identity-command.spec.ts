@@ -50,7 +50,7 @@ it("names the npm install command when the pinned esbuild binary is missing", ()
   ).toThrow(new Error(message));
 });
 
-it("reports the full failed command and only the first stderr line", () => {
+it("reports the exit status, failed command and first stderr line", () => {
   vi.mocked(spawnSync).mockReturnValue(
     processResult({
       status: 1,
@@ -61,9 +61,11 @@ it("reports the full failed command and only the first stderr line", () => {
   expect(() =>
     runIdentityCommand("yq", ["-o=json", "-I=0", "sort_keys(..)", "-"]),
   ).toThrow(
-    new Error(
-      "yq -o=json -I=0 sort_keys(..) - failed (exit 1): Error: yaml: line 2: did not find expected key",
-    ),
+    expect.objectContaining({
+      message:
+        "yq -o=json -I=0 sort_keys(..) - failed (exit 1): Error: yaml: line 2: did not find expected key",
+      exitStatus: 1,
+    }),
   );
 });
 
@@ -72,7 +74,10 @@ it("names the signal and command even when there is no stderr", () => {
     processResult({ status: null, signal: "SIGTERM" }),
   );
   expect(() => runIdentityCommand("yq", ["-o=json", "-"])).toThrow(
-    new Error("yq -o=json - failed (SIGTERM)"),
+    expect.objectContaining({
+      message: "yq -o=json - failed (SIGTERM)",
+      exitStatus: null,
+    }),
   );
 });
 
@@ -109,7 +114,12 @@ it("does not echo committed source from ast-grep arguments if launch fails", () 
       output: "stderr",
       acceptExitCodes: [1, 8],
     }),
-  ).toThrow(new Error("ast-grep failed (E2BIG)"));
+  ).toThrow(
+    expect.objectContaining({
+      message: "ast-grep failed (E2BIG)",
+      exitStatus: null,
+    }),
+  );
 });
 
 it("streams the input and returns stdout without reformatting it", () => {
