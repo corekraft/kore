@@ -50,6 +50,10 @@ interface IdentityFileResult {
   reason?: string;
 }
 
+function expectedVerdict(error: unknown): error is Error {
+  return error instanceof Error && "verdict" in error && error.verdict === true;
+}
+
 export class IdentityCheck {
   private readonly run: IdentityCommand;
   private readonly comparers: readonly IdentityComparer[];
@@ -165,7 +169,7 @@ export class IdentityCheck {
           ? { path, result: "identical", language }
           : { path, result: "different", language, reason };
       } catch (error) {
-        if (!(error instanceof Error)) {
+        if (!expectedVerdict(error)) {
           throw error;
         }
         return { path, result: "unsupported", language, reason: error.message };
