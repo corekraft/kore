@@ -76,6 +76,42 @@ it("names the signal and command even when there is no stderr", () => {
   );
 });
 
+it.each([1, 8])(
+  "returns ast-grep diagnostics after query exit %d",
+  (status) => {
+    const stderr = "Debug CST:\nprogram (0,0)-(0,4)\n";
+    vi.mocked(spawnSync).mockReturnValue(processResult({ status, stderr }));
+    expect(
+      runIdentityCommand(
+        "ast-grep",
+        ["run", "--pattern=true", "--debug-query=cst"],
+        "",
+        {
+          output: "stderr",
+          acceptExitCodes: [1, 8],
+        },
+      ),
+    ).toBe(stderr);
+  },
+);
+
+it("does not echo committed source from ast-grep arguments if launch fails", () => {
+  vi.mocked(spawnSync).mockReturnValue(
+    processResult({
+      status: null,
+      error: Object.assign(new Error("spawn ast-grep E2BIG"), {
+        code: "E2BIG",
+      }),
+    }),
+  );
+  expect(() =>
+    runIdentityCommand("ast-grep", ["--pattern=source from commit"], "", {
+      output: "stderr",
+      acceptExitCodes: [1, 8],
+    }),
+  ).toThrow(new Error("ast-grep failed (E2BIG)"));
+});
+
 it("streams the input and returns stdout without reformatting it", () => {
   vi.mocked(spawnSync).mockReturnValue(processResult({ stdout: '{"a":1}\n' }));
   expect(runIdentityCommand("yq", ["-"], "a: 1\n")).toBe('{"a":1}\n');

@@ -26,6 +26,12 @@ const HEAD = "0123456789abcdef0123456789abcdef01234567";
 const BASE = "fedcba9876543210fedcba9876543210fedcba98";
 const MERGE_BASE = "1111222233334444555566667777888899990000";
 const DIR = "/repo/.kore/evidence/pr-2195-base-111122223333";
+const TEST_ONLY = { setup: [], tests: ["npx vitest run a"] };
+const NONE = { setup: [], tests: [] };
+const SETUP_THEN_TEST = {
+  setup: ["npm ci --prefix tools/harness"],
+  tests: ["npx vitest run a"],
+};
 
 const git = (
   name: string,
@@ -96,7 +102,7 @@ describe("runAtMergeBase applies the changed test files at the merge base and ru
     vi.mocked(runCommands).mockResolvedValue([
       { command: "npx vitest run a", code: 1, output: "AssertionError\n" },
     ]);
-    await runAtMergeBase(runner, SITE, HEAD, MERGE_BASE, ["npx vitest run a"]);
+    await runAtMergeBase(runner, SITE, HEAD, MERGE_BASE, TEST_ONLY);
     expect(testFilesOf).toHaveBeenCalledWith(["src/a.spec.ts", "src/a.ts"]);
     expect(gitCalls(runner, "diff")[0]?.args).toEqual([
       "diff",
@@ -113,7 +119,7 @@ describe("runAtMergeBase applies the changed test files at the merge base and ru
 
   it("adds the merge-base checkout before the tests run, and removes it after", async () => {
     const runner = new FakeRunner([git("diff", { stdout: "" })]);
-    await runAtMergeBase(runner, SITE, HEAD, MERGE_BASE, ["npx vitest run a"]);
+    await runAtMergeBase(runner, SITE, HEAD, MERGE_BASE, TEST_ONLY);
     expect(addCheckout).toHaveBeenCalledWith(
       runner,
       SITE,
@@ -127,7 +133,7 @@ describe("runAtMergeBase applies the changed test files at the merge base and ru
 
   it("applies no file when the PR changes no test file, so the tests run unchanged", async () => {
     const runner = new FakeRunner([git("diff", { stdout: "src/a.ts\n" })]);
-    const proof = await runAtMergeBase(runner, SITE, HEAD, MERGE_BASE, []);
+    const proof = await runAtMergeBase(runner, SITE, HEAD, MERGE_BASE, NONE);
     expect(gitCalls(runner, "checkout")).toEqual([]);
     expect(proof).toEqual({ base: MERGE_BASE, applied: [], runs: [] });
   });
@@ -138,9 +144,13 @@ describe("runAtMergeBase applies the changed test files at the merge base and ru
     ]);
     vi.mocked(verdictOf).mockReturnValue("passes");
     const runner = new FakeRunner([git("diff", { stdout: "" })]);
-    const proof = await runAtMergeBase(runner, SITE, HEAD, MERGE_BASE, [
-      "npx vitest run a",
-    ]);
+    const proof = await runAtMergeBase(
+      runner,
+      SITE,
+      HEAD,
+      MERGE_BASE,
+      TEST_ONLY,
+    );
     expect(proof.runs).toEqual([
       {
         command: "npx vitest run a",
@@ -152,13 +162,42 @@ describe("runAtMergeBase applies the changed test files at the merge base and ru
   });
 });
 
+describe("runAtMergeBase runs the --run setup at the merge base before the tests, and keeps no setup run", () => {
+  it("runs each setup command in the merge-base checkout before the named tests, in order", async () => {
+    const runner = new FakeRunner([git("diff", { stdout: "" })]);
+    vi.mocked(runCommands).mockImplementation(async (_runner, _dir, commands) =>
+      commands.map((command) => ({ command, code: 0, output: "ok\n" })),
+    );
+    await runAtMergeBase(runner, SITE, HEAD, MERGE_BASE, SETUP_THEN_TEST);
+    expect(vi.mocked(runCommands).mock.calls).toEqual([
+      [runner, DIR, ["npm ci --prefix tools/harness"]],
+      [runner, DIR, ["npx vitest run a"]],
+    ]);
+  });
+
+  it("keeps only the named tests' runs as the proof, not the setup's", async () => {
+    const runner = new FakeRunner([git("diff", { stdout: "" })]);
+    vi.mocked(runCommands).mockImplementation(async (_runner, _dir, commands) =>
+      commands.map((command) => ({ command, code: 0, output: "ok\n" })),
+    );
+    const proof = await runAtMergeBase(
+      runner,
+      SITE,
+      HEAD,
+      MERGE_BASE,
+      SETUP_THEN_TEST,
+    );
+    expect(proof.runs.map((run) => run.command)).toEqual(["npx vitest run a"]);
+  });
+});
+
 describe("runAtMergeBase refuses what it cannot apply, and always removes its checkout", () => {
   it("refuses when git cannot list the PR's changed paths, before any checkout", async () => {
     const runner = new FakeRunner([
       git("diff", { code: 128, stderr: "bad revision" }),
     ]);
     await expect(
-      runAtMergeBase(runner, SITE, HEAD, MERGE_BASE, ["npx vitest run a"]),
+      runAtMergeBase(runner, SITE, HEAD, MERGE_BASE, TEST_ONLY),
     ).rejects.toThrow("Cannot list the paths PR #2195 changes");
     expect(addCheckout).not.toHaveBeenCalled();
   });
@@ -169,7 +208,7 @@ describe("runAtMergeBase refuses what it cannot apply, and always removes its ch
       git("checkout", { code: 1, stderr: "pathspec did not match" }),
     ]);
     await expect(
-      runAtMergeBase(runner, SITE, HEAD, MERGE_BASE, ["npx vitest run a"]),
+      runAtMergeBase(runner, SITE, HEAD, MERGE_BASE, TEST_ONLY),
     ).rejects.toThrow(/Cannot apply the test files of PR #2195/);
     expect(runCommands).not.toHaveBeenCalled();
     expect(removeCheckout).toHaveBeenCalledWith(runner, SITE, DIR);

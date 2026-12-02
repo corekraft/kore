@@ -44,6 +44,21 @@ function expectKind(result: unknown, kind: TerminalErrorKind): void {
   expect(result).toMatchObject({ error: { kind } });
 }
 
+/** A terminal without hc's turn counter, which a backend may omit; when present it is a count, never anything else. */
+function withoutTurn(terminal: Terminal): Omit<Terminal, "turn"> {
+  const { turn, ...rest } = terminal;
+  if (turn !== undefined) {
+    expect(turn).toBeGreaterThanOrEqual(0);
+  }
+  return rest;
+}
+
+function finishedOf(result: { finished: readonly Terminal[] }): {
+  finished: Omit<Terminal, "turn">[];
+} {
+  return { finished: result.finished.map(withoutTurn) };
+}
+
 function idsOf(terminals: readonly Terminal[]): string[] {
   return terminals.map((terminal) => terminal.id).sort();
 }
@@ -59,7 +74,7 @@ function runsAndGets(make: Make): void {
         labels: { role: "writer" },
       }),
     );
-    expect(ok(await terminals.get(id))).toEqual({
+    expect(withoutTurn(ok(await terminals.get(id)))).toEqual({
       id,
       name: "alpha",
       state: "live",
@@ -114,7 +129,7 @@ function waitsAndEnds(make: Make): void {
     const { id } = ok(await terminals.run({ argv: PROGRAM, cwd: dir }));
     expectKind(await terminals.wait({ terminal: id }, 0), "timeout");
     await finish(id, 3);
-    expect(ok(await terminals.wait({ terminal: id }, 0))).toEqual({
+    expect(finishedOf(ok(await terminals.wait({ terminal: id }, 0)))).toEqual({
       finished: [{ id, state: "finished", exitCode: 3, labels: {}, cwd: dir }],
     });
   });
@@ -124,7 +139,7 @@ function waitsAndEnds(make: Make): void {
     const { id } = ok(await terminals.run({ argv: PROGRAM, cwd: dir }));
     const waiting = terminals.wait({ terminal: id }, 60_000);
     await finish(id, 0);
-    expect(ok(await waiting)).toEqual({
+    expect(finishedOf(ok(await waiting))).toEqual({
       finished: [{ id, state: "finished", exitCode: 0, labels: {}, cwd: dir }],
     });
   });

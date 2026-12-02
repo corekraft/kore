@@ -420,6 +420,8 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0107-suborg-mesh-default-deny.md`](ideas/0107-suborg-mesh-default-deny.md) — A per-suborg-namespace Istio default-deny with explicit allows, behind its own off flag, as ADR 0037's second isolation layer (#2944)
 - [`docs/ideas/0108-review-delta-works-in-local-owner-waiver.md`](ideas/0108-review-delta-works-in-local-owner-waiver.md) — review-delta works in local (owner waiver)
 - [`docs/ideas/0109-judge-checks-evidence-is-valid.md`](ideas/0109-judge-checks-evidence-is-valid.md) — The judge reads the Evidence section's run, diagram, tests and proof and sends back a PR whose evidence does not prove the change
+- [`docs/ideas/0110-adr-invokes-domain-modeling.md`](ideas/0110-adr-invokes-domain-modeling.md) — The write-adr skill tells the writer to invoke the domain-modeling skill, so each ADR also updates its domain's glossary and context
+- [`docs/ideas/0111-agent-roles-use-mattpocock-skills.md`](ideas/0111-agent-roles-use-mattpocock-skills.md) — Roles beyond the griller invoke the mattpocock skills that fit them, such as grill-with-docs and domain-modeling, as a complement to their own definitions
 
 ## Operations and Guides
 

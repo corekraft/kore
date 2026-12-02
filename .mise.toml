@@ -1,5 +1,5 @@
 [tools]
-node = "26.13.0"
+node = "26.14.0"
 npm = "12.2.2"
 k3d = "5.9.0"
 kubectl = "1.37.2"
@@ -96,6 +96,10 @@ run = "tools/kore/node_modules/.bin/prettier --write"
 [tasks.identity-check]
 description = "Report per-file identity as JSON: mise run identity-check -- [--json] <base> <head> [<repo-relative path>...]"
 run = "node tools/harness/src/cli/identity-check-main.mjs"
+
+[tasks."lint:comments"]
+description = "Report comments in code and config as JSON, in audit (exit 0): mise run lint:comments [files...]. Matches per language and per file, and the tracked files no rule covers and no exemption names. ast-grep/lint-comments.mjs holds the switch that makes a match exit non-zero"
+run = "node ast-grep/lint-comments-main.mjs"
 
 [tasks.test-hooks]
 description = "Check skill links and workflow permissions with the harness hooks, and that the settings deny list is the one the inventory generates. full.yml static-checks runs kb-check --strict, dispatched once per landing by harness queue merge. The hook and eval tests are integration tests (#373), run by test-integration and the integration merge check. Runs the kore barrel-rule test first, so full.yml static-checks covers it until integration tests have their own step (#418)"

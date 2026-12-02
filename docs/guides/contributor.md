@@ -262,6 +262,10 @@ so harness PRs conflict only when a source file does. Hooks run it through
 - A worktree made by hand with `git worktree add` runs no git hook. Run
   `npm ci --prefix tools/kore`, `npm ci --prefix tools/harness` and
   `mise run harness-build` in it; `session spawn` does this itself for a worktree (`harness session spawn --help` names its options).
+- A brief longer than 100 KiB cannot go on the command line: `--brief` with a
+  200 000-byte brief fails with `spawn E2BIG`. Write it to a file under
+  `.kore/brief/` and pass `session spawn --brief-file <path>`, which reads the
+  whole file as the brief (`harness session spawn --help` names the option).
 - A branch that committed a rebuilt bundle hits a one-time modify/delete
   conflict when it rebases onto the change that stopped tracking it. Resolve it
   with `git rm --cached skills/bin/harness.mjs`, then `git rebase --continue`.

@@ -2,7 +2,7 @@
   "$schema": "./schemas/versions.schema.json",
   "tools":
     {
-      "node": "26.13.0",
+      "node": "26.14.0",
       "npm": "12.2.2",
       "k3d": "5.9.0",
       "kubectl": "1.37.2",

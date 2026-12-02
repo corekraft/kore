@@ -136,3 +136,40 @@ test("leaves Markdown and ast-grep languages outside the line-start scope", () =
     assert.equal(scanLineStartComments(path, "# text"), undefined, path);
   }
 });
+
+test("finds hash comments in TOML and gitattributes configuration", () => {
+  for (const [path, language] of [
+    ["tools/x/osv-scanner.toml", "Toml"],
+    [".mise.toml", "Toml"],
+    ["nested/.gitattributes", "Gitattributes"],
+  ]) {
+    assert.deepEqual(
+      scanLineStartComments(path, '  # comment\nkey = "# data"\n; not here'),
+      { language, lines: [1] },
+      path,
+    );
+  }
+});
+
+test("finds hash and semicolon comments in npmrc and ansible.cfg", () => {
+  for (const [path, language] of [
+    ["tools/kore/.npmrc", "Npmrc"],
+    ["infra/hosts/vps/ansible.cfg", "AnsibleCfg"],
+  ]) {
+    assert.deepEqual(
+      scanLineStartComments(path, "# one\n; two\nkey=a;b\nkey=#c"),
+      { language, lines: [1, 2] },
+      path,
+    );
+  }
+});
+
+test("finds slash comments in the apt 20auto-upgrades file only", () => {
+  assert.deepEqual(
+    scanLineStartComments(
+      "infra/hosts/vps/roles/base/files/20auto-upgrades",
+      '// one\n  // two\nAPT::Periodic::Update "1"; // trailing\n# not apt',
+    ),
+    { language: "AptConf", lines: [1, 2] },
+  );
+});

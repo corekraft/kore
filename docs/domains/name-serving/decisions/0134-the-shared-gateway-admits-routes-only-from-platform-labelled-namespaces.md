@@ -1,8 +1,8 @@
 ---
-status: proposed
+status: accepted
 summary: The shared Gateway's listeners admit routes only from namespaces labelled platform.kore.dev/shared-gateway="true", which the platform charts and the delivery ApplicationSet set while platform-shared-gateway is on.
-date: 2026-11-19
-last-verified: 2026-11-19
+date: 2026-11-30
+last-verified: 2026-12-02
 ---
 
 # ADR 0134: The shared Gateway admits routes only from platform-labelled namespaces
@@ -10,6 +10,10 @@ last-verified: 2026-11-19
 Source: issue #1207, under #1194 (local names, shared Gateway).
 
 Refines: [ADR 0133](0133-the-platform-owns-the-gateway-its-listeners-and-its-certificate-charts-own-routes-only.md), which left the narrowing of allowed routes to a later step before the flag turns on.
+
+## Status
+
+Accepted on 2026-11-30 by the owner on [issue #2551](https://github.com/corekraft/kore/issues/2551), as written, including the section "Proposed change: who labels the reference namespace and the portal", and confirmed on 2026-12-02. Proposed 2026-11-19.
 
 ## Context
 

@@ -1,0 +1,51 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { inlineCode, renderOutput } from "./output.js";
+import { missingCommandOf } from "./proof.js";
+import { renderSection } from "./section.js";
+
+vi.mock("./output.js", () => ({
+  inlineCode: vi.fn(),
+  mermaid: vi.fn(),
+  renderOutput: vi.fn(),
+}));
+
+vi.mock("./proof.js", () => ({
+  missingCommandOf: vi.fn(),
+}));
+
+const HEAD = "0123456789abcdef0123456789abcdef01234567";
+const BASE = "fedcba9876543210fedcba9876543210fedcba98";
+const DIAGRAM =
+  "### Diagram\n\nSkipped: this profile needs no diagram, and none was given (ADR 0195).\n\n";
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.mocked(inlineCode).mockImplementation((text) => `<code ${text}>`);
+  vi.mocked(renderOutput).mockImplementation((output) => `<output ${output}>`);
+  vi.mocked(missingCommandOf).mockReturnValue("vitest");
+});
+
+describe("renderSection says a named test that could not run at the merge base does not prove the change", () => {
+  it("names the command that was not found, and shows its output, in place of a proof", () => {
+    expect(
+      renderSection({
+        head: HEAD,
+        runs: [{ command: "npm test", code: 0, output: "ok\n" }],
+        proof: {
+          base: BASE,
+          applied: [],
+          runs: [
+            {
+              command: "npx vitest run a",
+              code: 127,
+              output: "bash: line 2: vitest: command not found\n",
+              verdict: "not-run",
+            },
+          ],
+        },
+      }),
+    ).toBe(
+      `## Evidence\n\nHead: <code ${HEAD}>\n\n### Run\n\n<code npm test> exits 0\n\n<output ok\n>\n\n${DIAGRAM}### Proof\n\nNo test file changed, so each named test runs unchanged at the merge base <code ${BASE}>.\n\n<code npx vitest run a> could not run at the merge base: <code vitest> (exit 127). Its assertions never ran, so it does not prove the change.\n\n<output bash: line 2: vitest: command not found\n>\n`,
+    );
+  });
+});

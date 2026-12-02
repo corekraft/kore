@@ -39,10 +39,13 @@ same day added the scope table and decisions 9 and 10, which follow from them.
    | `*.sh`, and extensionless scripts with a shell shebang (`tools/kore/.husky/*`, `infra/hosts/vps/**/files/*`)               | ast-grep Bash, through `languageGlobs`                    |
    | `*.tf`, `*.hcl`                                                                                                            | ast-grep Hcl                                              |
    | `*.yaml`, `*.yml` outside `**/templates/**`                                                                                | ast-grep Yaml                                             |
-   | `*.json`                                                                                                                   | ast-grep Json                                             |
+   | `*.json`, `.manifest` (OPA bundles)                                                                                        | ast-grep Json                                             |
    | Helm `**/templates/**`, `*.tpl`, `*.gotmpl`                                                                                | line-start: `#`, `{{/*`, `{{- /*`, outside a block scalar |
    | `Dockerfile*`, `*.rego`, `*.conf`, `.gitignore`, `.prettierignore`, `.dockerignore`, `.helmignore`, `.trufflehog-exclude*` | line-start: `#`                                           |
    | `*.j2`                                                                                                                     | line-start: `{#`                                          |
+   | `*.toml`, `.gitattributes`                                                                                                 | line-start: `#`                                           |
+   | `.npmrc`, `ansible.cfg`                                                                                                    | line-start: `#`, `;`                                      |
+   | `20auto-upgrades` (apt conf)                                                                                               | line-start: `//`                                          |
 
 2. **Doc comments are comments.** JSDoc goes with the rest.
 3. **Suppressions are comments.** Each moves into its tool's config file or is
