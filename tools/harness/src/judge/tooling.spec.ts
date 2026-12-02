@@ -13,10 +13,6 @@ describe("isTooling: paths", () => {
     "tools/kore/vitest.config.ts",
     "tools/kore/lint-staged.config.js",
     "tools/kore/.oxlintrc.json",
-    "sgconfig.yml",
-    "ast-grep/rules/no-comments.yml",
-    "infra/policies/semgrep/rules.yaml",
-    "infra/policies/semgrep/tests/fixture.ts",
     ".github/workflows/check.yml",
     ".github/workflows/full.yml",
     ".github/workflows/nightly.yml",
@@ -75,6 +71,23 @@ describe("isTooling: paths", () => {
     "tools/kore/src/ops/integration/ops.ts",
   ])("%s is product", (path) => {
     expect(isTooling(file(path))).toBe(false);
+  });
+});
+
+describe("isTooling: lint and scanner config", () => {
+  it.each([
+    "sgconfig.yml",
+    "ast-grep/rules/no-comments.yml",
+    "infra/policies/semgrep/rules.yaml",
+    "infra/policies/semgrep/tests/fixture.ts",
+  ])("%s is tooling", (path) => {
+    expect(isTooling(file(path))).toBe(true);
+  });
+
+  it("leaves an admission policy outside semgrep as product", () => {
+    expect(isTooling(file("infra/policies/gatekeeper/limits.yaml"))).toBe(
+      false,
+    );
   });
 });
 
