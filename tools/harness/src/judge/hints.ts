@@ -152,8 +152,12 @@ const allQuiet = (f: ChangedFile) =>
 const TEST_SUPPORT =
   /(\.fixtures\.[cm]?[jt]sx?$|-fixtures\.[cm]?[jt]sx?$|-support\.[cm]?[jt]sx?$|\.live\.[cm]?[jt]sx?$)/;
 
+const TESTING_DIR = /(^|\/)testing\//;
+
 const testSupport = (f: ChangedFile) =>
-  [f.path, f.previousPath].every((p) => TEST_SUPPORT.test(p));
+  [f.path, f.previousPath].every(
+    (p) => TEST_SUPPORT.test(p) || TESTING_DIR.test(p),
+  );
 
 const quoted = (name: string) => [`"${name}"`, `'${name}'`, `\`${name}\``];
 

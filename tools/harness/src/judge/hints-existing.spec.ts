@@ -141,12 +141,16 @@ describe("hintsFor feature-flagged refuses a diff whose source names no such fla
 });
 
 describe("hintsFor feature-flagged reads no flag from test support", () => {
-  it("is a mismatch when the name is quoted only in a fixture, a support file or a live helper", () => {
+  it("is a mismatch when the name is quoted only in a fixture, a support file, a live helper or a testing directory", () => {
     const onlySupport = [
       source("tools/kore/src/images/registry.fixtures.ts", `"${FLAG}"`),
       source("tools/kore/src/images/registry-fixtures.ts", `"${FLAG}"`),
       source("tools/kore/src/images/registry-support.ts", `"${FLAG}"`),
       source("tools/kore/src/images/registry.live.ts", `"${FLAG}"`),
+      source("apps/reference/src/testing/fake-postgres.ts", `"${FLAG}"`),
+      source("tools/kore/src/testing/headless-browser.ts", `"${FLAG}"`),
+      source("tools/harness/src/testing/index.ts", `"${FLAG}"`),
+      source("testing/registry.ts", `"${FLAG}"`),
     ];
     for (const support of onlySupport) {
       expect(hintsFor("feature-flagged", [support], DECLARED_OFF)).toEqual({

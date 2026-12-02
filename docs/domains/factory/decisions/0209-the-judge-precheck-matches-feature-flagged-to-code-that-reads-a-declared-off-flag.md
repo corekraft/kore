@@ -36,7 +36,8 @@ matches when all of the following hold.
    unreadable and fails the match. An overlay with no features object declares no flag.
 3. **The source names a declared flag.** An added line of non-test source, that is
    a file that is not Markdown, not under `docs/`, not a spec or test, and not test
-   support (`*.fixtures.ts`, `*-fixtures.ts`, `*-support.ts`, `*.live.ts`), contains
+   support (`*.fixtures.ts`, `*-fixtures.ts`, `*-support.ts`, `*.live.ts`, or any
+   path with a `testing/` directory segment, such as `src/testing/`), contains
    the flag's name as a quoted literal: `"name"`, `'name'` or `` `name` ``. A name
    inside another identifier does not count.
 4. **Each read flag is off wherever it is declared.** At least one declared flag is
