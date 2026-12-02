@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { JudgeError } from "../judge/errors.js";
-import { FakeRunner } from "../testing/index.js";
+import type { RunOptions, RunResult, Runner } from "../runtime/index.js";
 import {
   evidenceAudits,
   MISSING_ITEM,
@@ -9,12 +8,35 @@ import {
 } from "./audit.js";
 import { digestOf, sectionIn } from "./section.js";
 
-vi.mock("../judge/index.js", async () => ({
-  JudgeError: (await import("../judge/errors.js")).JudgeError,
+const { JudgeError } = vi.hoisted(() => ({
+  JudgeError: class extends Error {},
 }));
-vi.mock("../testing/index.js", async () => ({
-  FakeRunner: (await import("../testing/runner-support.js")).FakeRunner,
-}));
+vi.mock("../judge/index.js", () => ({ JudgeError }));
+
+interface FakeResponse {
+  match: (command: string, args: readonly string[]) => boolean;
+  result: Partial<RunResult>;
+}
+
+class FakeRunner implements Runner {
+  readonly calls: {
+    command: string;
+    args: readonly string[];
+    options: RunOptions | undefined;
+  }[] = [];
+
+  constructor(private readonly responses: readonly FakeResponse[] = []) {}
+
+  run(
+    command: string,
+    args: readonly string[],
+    options?: RunOptions,
+  ): Promise<RunResult> {
+    this.calls.push({ command, args, options });
+    const hit = this.responses.find((r) => r.match(command, args));
+    return Promise.resolve({ stdout: "", stderr: "", code: 0, ...hit?.result });
+  }
+}
 vi.mock("./section.js", () => ({
   digestOf: vi.fn<(section: string) => string>(),
   sectionIn: vi.fn<(body: string) => string | undefined>(),
