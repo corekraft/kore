@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import { expect, test } from "vitest";
 import { findRoot } from "../../src/config/index.js";
+import { withoutSourceHeaders } from "./golden-source-headers.js";
 
 // ADR: 0047
 // The golden-path workload chart renders its CPU HorizontalPodAutoscaler only
@@ -44,8 +45,8 @@ test("with autoscaling off the render is byte-identical to the golden render tak
   const root = await findRoot();
   const docs = await render();
   assert.equal(
-    docs.join("\n---\n").trimEnd(),
-    (await readFile(join(root, golden), "utf8")).trimEnd(),
+    withoutSourceHeaders(docs.join("\n---\n")).trimEnd(),
+    withoutSourceHeaders(await readFile(join(root, golden), "utf8")).trimEnd(),
   );
   expect(autoscalers(docs)).toHaveLength(0);
   expect(

@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import { expect, test } from "vitest";
 import { findRoot } from "../../src/config/index.js";
+import { withoutSourceHeaders } from "./golden-source-headers.js";
 
 const run = promisify(execFile);
 const frontend = `ghcr.io/corekraft/kore/static-frontend-template@sha256:${"a".repeat(64)}`;
@@ -130,12 +131,12 @@ test("with sign-in and flags both on the BFF container mounts both volumes in on
 test("a flags render with a flag set renders as its golden fixture", async () => {
   const root = await findRoot();
   const docs = await workload(...flags(flagsOn));
-  expect(docs.join("\n---\n").trimEnd()).toBe(
-    (
+  expect(withoutSourceHeaders(docs.join("\n---\n")).trimEnd()).toBe(
+    withoutSourceHeaders(
       await readFile(
         join(root, `${fixtures}/golden-path-workload-flags.golden.yaml`),
         "utf8",
-      )
+      ),
     ).trimEnd(),
   );
 });

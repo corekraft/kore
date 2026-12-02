@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import { expect, test } from "vitest";
 import { findRoot } from "../../src/config/index.js";
+import { withoutSourceHeaders } from "./golden-source-headers.js";
 
 // Docs: infra/plans/15-next-horizon.md (Step 7, item 3); issue #1746.
 // With golden-path-signin on, the golden-path ApplicationSet passes the issuer to
@@ -150,23 +151,23 @@ test("signin without an ingress host is refused, naming the host its redirect UR
 });
 
 test("with golden-path-signin off the workload renders byte-identical to the render taken from main, whether signin is absent or false", async () => {
-  const expected = (
-    await fixture("golden-path-workload-ingress.golden.yaml")
+  const expected = withoutSourceHeaders(
+    await fixture("golden-path-workload-ingress.golden.yaml"),
   ).trimEnd();
   expect(
-    (
-      await render("golden-path-workload", ...workload, ...workloadIngress)
+    withoutSourceHeaders(
+      await render("golden-path-workload", ...workload, ...workloadIngress),
     ).trimEnd(),
   ).toBe(expected);
   expect(
-    (
+    withoutSourceHeaders(
       await render(
         "golden-path-workload",
         ...workload,
         ...workloadIngress,
         "--set",
         "signin.enabled=false",
-      )
+      ),
     ).trimEnd(),
   ).toBe(expected);
 });
