@@ -134,15 +134,15 @@ spec:
               value: framework
             - name: JAVA_TOOL_OPTIONS
               value: "-Djavax.net.ssl.trustStore=/truststore/cacerts -Djavax.net.ssl.trustStorePassword=changeit"
-          {{- end }}
-          {{- if or (and $signin.enabled (eq $name "bff")) $flagsMount }}
           volumeMounts:
-          {{- if and $signin.enabled (eq $name "bff") }}
             - {name: truststore, mountPath: /truststore, readOnly: true}
-          {{- end }}
           {{- if $flagsMount }}
             - {name: flags, mountPath: /etc/kore/flags, readOnly: true}
           {{- end }}
+          {{- end }}
+          {{- if and $flagsMount (not (and $signin.enabled (eq $name "bff"))) }}
+          volumeMounts:
+            - {name: flags, mountPath: /etc/kore/flags, readOnly: true}
           {{- end }}
           {{- if $autoscaling.enabled }}
           resources:
@@ -167,9 +167,8 @@ spec:
             allowPrivilegeEscalation: false
             capabilities:
               drop: [ALL]
-      {{- if or (and $signin.enabled (eq $name "bff")) $flagsMount }}
-      volumes:
       {{- if and $signin.enabled (eq $name "bff") }}
+      volumes:
         - name: truststore
           emptyDir: {}
         - name: bff-ca
@@ -177,12 +176,17 @@ spec:
             secretName: {{ $.Values.service }}-bff-ca
             items:
               - {key: ca.crt, path: ca.crt}
-      {{- end }}
-      {{- if $flagsMount }}
+          {{- if $flagsMount }}
         - name: flags
           configMap:
             name: {{ $.Values.service }}-flags
+          {{- end }}
       {{- end }}
+      {{- if and $flagsMount (not (and $signin.enabled (eq $name "bff"))) }}
+      volumes:
+        - name: flags
+          configMap:
+            name: {{ $.Values.service }}-flags
       {{- end }}
 ---
 apiVersion: v1

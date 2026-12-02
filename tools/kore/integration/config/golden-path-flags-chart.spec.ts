@@ -104,6 +104,34 @@ test("a change to flags alone changes the ConfigMap and no field of any Deployme
   );
 });
 
+test("with sign-in and flags both on the BFF keeps one volumeMounts and one volumes list carrying both mounts", async () => {
+  const docs = await workload(
+    ...flags(flagsOn),
+    "--set",
+    "signin.enabled=true",
+    "--set",
+    "signin.issuerUri=https://issuer.kore.internal",
+    "--set",
+    "ingress.host=auth.kore.internal",
+    "--set",
+    "ingress.gatewayClassName=agentgateway",
+    "--set",
+    "ingress.issuer=kore-local-ca",
+  );
+  const bffDeployment = named(docs, "Deployment", "auth-bff");
+  expect(bffDeployment.match(/^ {10}volumeMounts:$/gm)).toHaveLength(1);
+  expect(bffDeployment.match(/^ {6}volumes:$/gm)).toHaveLength(1);
+  expect(bffDeployment).toContain(
+    "{name: truststore, mountPath: /truststore, readOnly: true}",
+  );
+  expect(bffDeployment).toContain(
+    "{name: flags, mountPath: /etc/kore/flags, readOnly: true}",
+  );
+  expect(bffDeployment).toMatch(
+    /- name: flags\n\s+configMap:\n\s+name: auth-flags/,
+  );
+});
+
 test("a flags render with a flag set renders as its golden fixture", async () => {
   const root = await findRoot();
   const docs = await workload(...flags(flagsOn));
