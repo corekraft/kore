@@ -5,7 +5,7 @@ import {
   readOverlay,
   type Overlay,
 } from "../flag/index.js";
-import { startReviewAtOpen } from "./pr-open-review.js";
+import { localFlagOn, startReviewAtOpen } from "./pr-open-review.js";
 import { fixture, URL } from "./pr-open-support.js";
 
 vi.mock("../flag/index.js", async (importOriginal) => ({
@@ -112,5 +112,27 @@ describe("pr open starts no review when it should not", () => {
     expect(warning).toContain("bad overlay");
     expect(warning).toContain("harness review run 9");
     expect(f.run).not.toHaveBeenCalled();
+  });
+});
+
+describe("localFlagOn reads a named flag from the local overlay the way review-at-open is read", () => {
+  it("is true only for the flag named, when the overlay has it on", async () => {
+    vi.mocked(environments).mockResolvedValue(["local"]);
+    vi.mocked(readOverlay).mockResolvedValue({
+      environment: "local",
+      path: "infra/environments/local/environment.yaml",
+      text: "",
+      features: { "review-delta": true, "review-at-open": false },
+    });
+    const { context } = fixture({});
+    expect(await localFlagOn(context, "review-delta")).toBe(true);
+    expect(await localFlagOn(context, "review-at-open")).toBe(false);
+  });
+
+  it("is false for a flag the overlay does not have, and with no local environment", async () => {
+    flag(undefined);
+    expect(await localFlagOn(fixture({}).context, "review-delta")).toBe(false);
+    vi.mocked(environments).mockResolvedValue(["vps"]);
+    expect(await localFlagOn(fixture({}).context, "review-delta")).toBe(false);
   });
 });
