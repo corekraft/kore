@@ -18,7 +18,7 @@ A **Reserved name** in Name serving is a hostname label
 ([its glossary](../name-serving/GLOSSARY.md)); a **Reserved suborg name**
 below is a different list. The **Suborg store** and its source namespace are
 Secrets' ([its glossary](../secrets/GLOSSARY.md)). Terms marked _proposed_
-rest on ADR 0165, which is still `proposed` (#2595).
+rest on ADR 0165, which is `accepted` (2026-11-30, #2595).
 
 **Tenant**:
 One customer of the shared platform, isolated from every other by namespace in

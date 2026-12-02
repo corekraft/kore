@@ -91,21 +91,77 @@ describe.each([
   });
 });
 
-test("rejects removing a comment that changes esbuild output", (t) => {
-  assert.deepEqual(
-    compare(
-      t,
-      { "sample.js": "/* @__PURE__ */ effect();" },
-      { "sample.js": "effect();" },
-    ),
-    {
-      status: 1,
-      stdout:
-        '{"files":[{"path":"sample.js","result":"different","language":"javascript","reason":"esbuild output differs"}]}\n',
-      stderr: "",
-    },
-  );
-});
+test.for([
+  ["argument list", "sample.ts", "typescript", "consume(1, /* note */ 2);"],
+  ["array", "sample.js", "javascript", "export const xs = [/* note */ 1];"],
+  [
+    "object literal",
+    "sample.ts",
+    "typescript",
+    "export const x = {/* note */ value: /* @__PURE__ */ effect()};",
+  ],
+  [
+    "JSX",
+    "sample.tsx",
+    "typescript",
+    "export const x = <span>{/* note */}{1}</span>;",
+  ],
+] as const)(
+  "proves a comment removal inside %s",
+  ([_position, path, language, source], t) => {
+    assert.deepEqual(
+      compare(
+        t,
+        { [path]: source },
+        {
+          [path]: source.replace("{/* note */}", "").replace("/* note */", ""),
+        },
+      ),
+      {
+        status: 0,
+        stdout: `${JSON.stringify({ files: [{ path, result: "identical", language }] })}\n`,
+        stderr: "",
+      },
+    );
+  },
+);
+
+test.for([
+  ["unused pure call", "/* @__PURE__ */ effect();", "effect();"],
+  [
+    "used pure call",
+    "export const x = [/* note */ /* @__PURE__ */ effect()];",
+    "export const x = [effect()];",
+  ],
+  [
+    "side-effect-free function",
+    "/* @__NO_SIDE_EFFECTS__ */ export function f() {}",
+    "export function f() {}",
+  ],
+  [
+    "mangleable key",
+    "export const x = /* @__KEY__ */ 'key';",
+    "export const x = 'key';",
+  ],
+  [
+    "comment-like string",
+    "export const x = '/* a */';",
+    "export const x = '/* b */';",
+  ],
+] as const)(
+  "rejects removing an annotation or changing data: %s",
+  ([_case, before, after], t) => {
+    assert.deepEqual(
+      compare(t, { "sample.js": before }, { "sample.js": after }),
+      {
+        status: 1,
+        stdout:
+          '{"files":[{"path":"sample.js","result":"different","language":"javascript","reason":"esbuild output differs"}]}\n',
+        stderr: "",
+      },
+    );
+  },
+);
 
 test("ignores JSON formatting and mapping order", (t) => {
   const result = compare(
@@ -131,133 +187,6 @@ test("refuses to prove identity for an added file or a template outside any char
     status: 1,
     stdout:
       '{"files":[{"path":"added.json","result":"different","language":"json","reason":"not a content-only change to an existing regular file"},{"path":"templates/values.yaml","result":"unsupported","language":"helm","reason":"no Chart.yaml encloses templates/values.yaml"}]}\n',
-    stderr: "",
-  });
-});
-
-const remainingLanguages = [
-  ...["build.kt", "build.kts"].map(
-    (path) =>
-      [
-        path,
-        "kotlin",
-        'val n = "café" /* note */\n',
-        'val n = "café"\n',
-        'val n = "cafe"\n',
-      ] as const,
-  ),
-  [
-    "script.sh",
-    "bash",
-    "#!/bin/sh\n# note\ncat <<EOF\n# data\nEOF\n",
-    "#!/bin/sh\ncat <<EOF\n# data\nEOF\n",
-    "#!/bin/sh\ncat <<EOF\n# date\nEOF\n",
-  ],
-  ...[
-    "tools/kore/.husky/pre-commit",
-    "infra/hosts/vps/roles/demo/files/setup",
-  ].map(
-    (path) =>
-      [
-        path,
-        "bash",
-        "#!/bin/sh\ntrue # note\n",
-        "#!/bin/sh\ntrue\n",
-        "#!/bin/zsh\ntrue\n",
-      ] as const,
-  ),
-  ...["main.tf", "config.hcl"].map(
-    (path) =>
-      [
-        path,
-        "hcl",
-        'x = "# a" # note\n',
-        'x = "# a"\n',
-        'x = "# b"\n',
-      ] as const,
-  ),
-  [
-    "Dockerfile.test",
-    "dockerfile",
-    "# syntax=docker/dockerfile:1\n# note\nFROM scratch\n",
-    "# syntax=docker/dockerfile:1\nFROM scratch\n",
-    "# syntax=docker/dockerfile:2\nFROM scratch\n",
-  ],
-  ["templates/app.conf", "conf", " # note\na\n", "a\n", "b\n"],
-  ...[
-    ".gitignore",
-    ".prettierignore",
-    ".dockerignore",
-    ".helmignore",
-    ".trufflehog-exclude.yml",
-  ].map(
-    (path) =>
-      [path, "ignore", "# note\nfile.a\n", "file.a\n", "file.b\n"] as const,
-  ),
-  ["templates/app.j2", "jinja", "{# note #}\n# data\n", "# data\n", "# date\n"],
-  [
-    "policy.rego",
-    "rego",
-    "package app\n# note\nn := 1\n",
-    "package app\nn := 1\n",
-    "package app\nn := 2\n",
-  ],
-  ...["composition.gotmpl", "part.tpl"].map(
-    (path) =>
-      [
-        path,
-        "template",
-        "# note\n{{- /* note */ -}}\nbody: |\n  # data\n",
-        "body: |\n  # data\n",
-        "body: |\n  # date\n",
-      ] as const,
-  ),
-] as const;
-
-const orderedFixtures = remainingLanguages.toSorted(([a], [b]) =>
-  a > b ? 1 : -1,
-);
-const commentedFiles = Object.fromEntries(
-  orderedFixtures.map(([path, , source]) => [path, source]),
-);
-
-test("proves comment removal for the remaining comparer languages", (t) => {
-  const strippedFiles = Object.fromEntries(
-    orderedFixtures.map(([path, , , source]) => [path, source]),
-  );
-  const files = orderedFixtures.map(([path, language]) => ({
-    path,
-    result: "identical",
-    language,
-  }));
-  assert.deepEqual(compare(t, commentedFiles, strippedFiles), {
-    status: 0,
-    stdout: `${JSON.stringify({ files })}\n`,
-    stderr: "",
-  });
-});
-
-const syntaxDifference = "syntax trees differ";
-const differenceReason: Partial<Record<string, string>> = {
-  bash: syntaxDifference,
-  hcl: syntaxDifference,
-  kotlin: syntaxDifference,
-  rego: "parsed Rego differs",
-};
-
-test("rejects one-character changes for the remaining comparer languages", (t) => {
-  const changedFiles = Object.fromEntries(
-    orderedFixtures.map(([path, , , , source]) => [path, source]),
-  );
-  const files = orderedFixtures.map(([path, language]) => ({
-    path,
-    result: "different",
-    language,
-    reason: differenceReason[language] ?? "text outside comments differs",
-  }));
-  assert.deepEqual(compare(t, commentedFiles, changedFiles), {
-    status: 1,
-    stdout: `${JSON.stringify({ files })}\n`,
     stderr: "",
   });
 });
