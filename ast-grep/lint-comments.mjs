@@ -1,4 +1,4 @@
-import { extname } from "node:path";
+import { basename, extname } from "node:path";
 
 export const enforce = false;
 
@@ -19,6 +19,7 @@ const astGrepExtensions = new Set([
   ".yml",
   ".json",
 ]);
+const astGrepNames = new Set([".manifest"]);
 const yamlExtensions = new Set([".yaml", ".yml"]);
 const shellShebang = /^#!.*\b(?:ba|da|z)?sh\b/u;
 
@@ -33,7 +34,8 @@ function classify(path, deps) {
   if (yamlExtensions.has(extension)) {
     return lineStart() ?? { kind: "astGrep" };
   }
-  if (astGrepExtensions.has(extension)) return { kind: "astGrep" };
+  if (astGrepExtensions.has(extension) || astGrepNames.has(basename(path)))
+    return { kind: "astGrep" };
   const lineStartMatch = lineStart();
   if (lineStartMatch) return lineStartMatch;
   if (extension === "" && shellShebang.test(deps.readHead(path))) {

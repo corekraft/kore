@@ -64,6 +64,17 @@ test("merges line-start matches into the same report", () => {
   assert.equal(report.total, 2);
 });
 
+test("scans a .manifest file with ast-grep", () => {
+  const { deps, exemptions, astGrepCalls } = harness();
+  const { report } = lintComments({
+    files: ["bundle/.manifest"],
+    deps,
+    exemptions,
+  });
+  assert.deepEqual(astGrepCalls.flat(), ["bundle/.manifest"]);
+  assert.deepEqual(report.uncovered, []);
+});
+
 test("lists a file no rule covers and no exemption names", () => {
   const { deps, exemptions } = harness();
   const { report } = lintComments({

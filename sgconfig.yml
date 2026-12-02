@@ -9,3 +9,5 @@ languageGlobs:
     - "**/post-checkout"
     - "**/post-merge"
     - "**/pre-commit"
+  Json:
+    - "**/.manifest"
