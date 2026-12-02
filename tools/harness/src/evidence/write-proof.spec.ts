@@ -183,7 +183,7 @@ describe("writeEvidence hands the named tests to the merge base with the head's 
       SITE,
       HEAD,
       MERGE_BASE,
-      ["npx vitest run cluster"],
+      { setup: ["npm test"], tests: ["npx vitest run cluster"] },
     );
   });
 });

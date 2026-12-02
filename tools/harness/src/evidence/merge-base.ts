@@ -60,15 +60,16 @@ async function testFilesChanged(
 
 /**
  * Runs each named test in a detached checkout of the merge base, with only the test files the PR
- * changes applied from its head, and removes the checkout whatever happens. Each run carries what
- * it proves (proof.ts).
+ * changes applied from its head, after the head's --run commands have run there as setup, and
+ * removes the checkout whatever happens. The setup's own runs are not proof. Each test's run carries
+ * what it proves (proof.ts).
  */
 export async function runAtMergeBase(
   runner: Runner,
   site: CheckoutSite,
   head: string,
   mergeBase: string,
-  tests: readonly string[],
+  commands: { setup: readonly string[]; tests: readonly string[] },
 ): Promise<Proof> {
   const applied = await testFilesChanged(runner, site, mergeBase, head);
   const dir = checkoutDir(site, "base-", mergeBase);
@@ -86,7 +87,10 @@ export async function runAtMergeBase(
         );
       }
     }
-    const runs = await runCommands(runner, dir, tests);
+    if (commands.setup.length > 0) {
+      await runCommands(runner, dir, commands.setup);
+    }
+    const runs = await runCommands(runner, dir, commands.tests);
     return {
       base: mergeBase,
       applied,
