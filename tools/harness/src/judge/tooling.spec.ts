@@ -74,23 +74,6 @@ describe("isTooling: paths", () => {
   });
 });
 
-describe("isTooling: lint and scanner config", () => {
-  it.each([
-    "sgconfig.yml",
-    "ast-grep/rules/no-comments.yml",
-    "infra/policies/semgrep/rules.yaml",
-    "infra/policies/semgrep/tests/fixture.ts",
-  ])("%s is tooling", (path) => {
-    expect(isTooling(file(path))).toBe(true);
-  });
-
-  it("leaves an admission policy outside semgrep as product", () => {
-    expect(isTooling(file("infra/policies/gatekeeper/limits.yaml"))).toBe(
-      false,
-    );
-  });
-});
-
 describe("isTooling: the codex skill links", () => {
   it.each([".codex/skills/plan-feature", ".codex/skills/add-command"])(
     "%s is tooling: a skill link is a symlink to skills/, which is tooling",

@@ -4,19 +4,15 @@ import { add, file, withSides } from "./tooling.fixtures.js";
 
 const path = "infra/catalog/versions.yaml";
 
-const versions = (doc: Record<string, unknown>) => JSON.stringify(doc, null, 2);
+const versions = (doc: object) => JSON.stringify(doc, null, 2);
 
 const base = {
   tools: { node: "26.13.0", helm: "4.3.1" },
   actions: { checkout: "v4" },
 };
 
-const changedFile = (before: unknown, after: unknown) =>
-  withSides(
-    file(path, [[add("x")]]),
-    versions(before as Record<string, unknown>),
-    versions(after as Record<string, unknown>),
-  );
+const changedFile = (before: object, after: object) =>
+  withSides(file(path, [[add("x")]]), versions(before), versions(after));
 
 describe("isTooling: infra/catalog/versions.yaml, judged on the parsed file", () => {
   it("is tooling when the diff only adds a tools key", () => {
