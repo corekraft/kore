@@ -7,7 +7,8 @@ import {
 } from "./merge-queue-run.js";
 
 // The actions are the only effects: each is a fake here. These cases pin the full-dispatch step: it
-// makes one write, settles as a full dispatch, lands nothing, and a failed dispatch stops the run.
+// makes one write, settles as a full dispatch, lands nothing, and a failed dispatch is reported on its
+// line while the run goes on.
 
 const DISPATCH: QueueStep = {
   pr: 3,
@@ -55,11 +56,49 @@ describe("runMergeQueue: a full dispatch step", () => {
     expect(run.landed).toBe(4);
   });
 
-  it("stops the run at a failed dispatch, names its pull request, and never lands", async () => {
-    const actions = actionsWith({ dispatchFull: () => fail("gh refused") });
+  it("reports a failed dispatch on its pull request and goes on, so the next pull request in order still gets its dispatch", async () => {
+    const actions = actionsWith({
+      dispatchFull: (pr) =>
+        pr === 3 ? fail("gh workflow run failed: HTTP 422") : ok(),
+    });
+    const next: QueueStep = { ...DISPATCH, pr: 5 };
+    const run = await runMergeQueue(plan([DISPATCH, next]), actions);
+    expect(actions.dispatchFull.mock.calls).toEqual([[3], [5]]);
+    expect(run.steps).toEqual([
+      {
+        ...DISPATCH,
+        outcome: "failed",
+        error: "gh workflow run failed: HTTP 422",
+      },
+      { ...next, outcome: "full-dispatched" },
+    ]);
+    expect(run.failed).toBeUndefined();
+  });
+
+  it("goes on past a failed dispatch to the pull request it lands, and lands it", async () => {
+    const actions = actionsWith({
+      dispatchFull: () => fail("does not have 'workflow_dispatch' trigger"),
+    });
     const run = await runMergeQueue(plan([DISPATCH, LAND], 4), actions);
-    expect(run.failed).toEqual({ pr: 3, error: "gh refused" });
-    expect(actions.land).not.toHaveBeenCalled();
-    expect(run.steps[1]?.outcome).toBe("not-run");
+    expect(actions.land.mock.calls).toEqual([[4]]);
+    expect(run.landed).toBe(4);
+    expect(run.failed).toBeUndefined();
+  });
+
+  it("stops at a failed land, names its pull request and error, and dispatches nothing after it", async () => {
+    const actions = actionsWith({
+      land: () => fail("PR #4 was not merged: the precheck did not pass."),
+    });
+    const after: QueueStep = { ...DISPATCH, pr: 5 };
+    const run = await runMergeQueue(plan([LAND, after], 4), actions);
+    expect(run.failed).toEqual({
+      pr: 4,
+      error: "PR #4 was not merged: the precheck did not pass.",
+    });
+    expect(actions.dispatchFull).not.toHaveBeenCalled();
+    expect(run.steps.map((step) => step.outcome)).toEqual([
+      "failed",
+      "not-run",
+    ]);
   });
 });
