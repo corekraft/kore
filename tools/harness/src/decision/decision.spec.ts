@@ -94,7 +94,9 @@ describe("makeDecision", () => {
     await expect(refusal).rejects.toThrow(
       /matches the reserved category "destruction".*belongs to the owner/s,
     );
-    expect(reservedCategory).toHaveBeenCalledWith(INPUT.question);
+    expect(reservedCategory).toHaveBeenCalledWith(INPUT.question, {
+      llmSizeRelease: false,
+    });
     expect(p.post).not.toHaveBeenCalled();
     expect(p.record).not.toHaveBeenCalled();
   });

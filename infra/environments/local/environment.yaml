@@ -116,6 +116,7 @@
       "workload-defaults-admission": false,
       "pvc-ownership-admission": false,
       "decision-two-way-check": true,
+      "decision-llm-size-release": false,
       "decision-ask-outside-product": true,
       "decision-default-on-silence": false,
       "decision-research-first": true,

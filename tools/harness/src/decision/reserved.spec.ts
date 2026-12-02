@@ -70,29 +70,89 @@ describe("reservedCategory", () => {
   });
 });
 
-describe("reservedCategory for an LLM size question (ADR 0120, refined)", () => {
-  it.each([
-    "Should a Haiku session be split once it passes about 100K tokens?",
-    "Does the context budget of 200K tokens fit the Sonnet pane?",
-    "Set the output token limit to 8K for the advisor?",
-    "Is the prompt past 100,000 tokens?",
-  ])(
-    "releases the LLM size question %j, which names a count and no credential word",
+const RELEASE_ON = { llmSizeRelease: true };
+
+// The eight questions the brief traced by hand (brief #2756). Four are released when the flag is on.
+const BRIEF_RELEASED = [
+  "Should a Haiku session be split once it passes about 100K tokens?",
+  "Does the context budget of 200K tokens fit the Sonnet pane?",
+  "Set the output token limit to 8K for the advisor?",
+  "Is the prompt past 100,000 tokens?",
+];
+
+const BRIEF_RESERVED = [
+  "Which token should the Reviewer use?",
+  "Should we rotate the gh token on kore-agents?",
+  "Should the advisor's token budget include the Reviewer's api token?",
+  "Should the parser emit tokens or raw characters?",
+];
+
+// Credential questions from each domain that holds credentials (ADR 0206). Each names an LLM count
+// and a term from its domain's glossary or charter, and each must stay reserved with the release on.
+const DOMAIN_RESERVED = [
+  // Secrets: docs/domains/secrets/GLOSSARY.md and CHARTER.md
+  "Should the Sonnet pane get an OpenBao token?",
+  "Should the Haiku session unseal with the static seal key past 100K tokens?",
+  "Should the Opus pane's recovery shares cover its 100K tokens?",
+  "Does the Sonnet pane's SOPS document hold a 200K token budget?",
+  "Should the Haiku session's token source change at 8K tokens?",
+  "Should the Haiku session fetch its service path for 100K tokens?",
+  // Identity and access: docs/domains/identity/GLOSSARY.md, context-map.md
+  "Should the Sonnet pane carry a SPIFFE principal in its 100K tokens budget?",
+  "Should the Opus prompt's Keycloak session hold 200K tokens?",
+  "Does the Haiku pane's OIDC context need 8K tokens?",
+  "Should the Sonnet pane's certificate authority issue 100K tokens?",
+  // Policy: docs/domains/policy/GLOSSARY.md
+  "Should the Haiku pane sign its 100K tokens with cosign?",
+  // Named by the owner on 2026-12-02, not yet in a glossary
+  "Should the Haiku prompt's root token count against 8K tokens?",
+  "Does the Opus session need a generate-root step for 200K tokens?",
+  "Should the Sonnet pane mount KV for its 100K tokens?",
+  "Should the Sonnet pane read the kubeconfig at 100K tokens?",
+  "Should the Haiku session's service account token carry 100K tokens?",
+  "Should the Sonnet pane use an App token for its 100K budget?",
+];
+
+// Credential questions that name an LLM count and a credential word (the owner's list, ADR 0206).
+const GUARD_RESERVED = [
+  "Should the Haiku session rotate its key once it passes 100K tokens?",
+  "Should the Sonnet pane's gh token be capped at 200K tokens?",
+  "Does the Opus session's api token count against its 100K budget?",
+  "Should the Haiku prompt carry the OAuth token past 8K tokens?",
+  "Should the context window hold the login secret for 100K tokens?",
+];
+
+describe("reservedCategory with the LLM size release off (ADR 0206)", () => {
+  it.each([...BRIEF_RELEASED, ...BRIEF_RESERVED, ...DOMAIN_RESERVED])(
+    "keeps the question %j reserved as credentials, as it is today",
     (question) => {
-      expect(reservedCategory(question)).toBeUndefined();
+      expect(reservedCategory(question)).toBe("credentials");
+      expect(reservedCategory(question, { llmSizeRelease: false })).toBe(
+        "credentials",
+      );
     },
   );
 
-  it.each([
-    "Should the Haiku session rotate its key once it passes 100K tokens?",
-    "Should the Sonnet pane's gh token be capped at 200K tokens?",
-    "Does the Opus session's api token count against its 100K budget?",
-    "Should the Haiku prompt carry the OAuth token past 8K tokens?",
-    "Should the context window hold the login secret for 100K tokens?",
-  ])(
-    "keeps the credential question %j reserved when a credential word sits beside an LLM count",
+  it.each([...GUARD_RESERVED])(
+    "keeps the guard question %j reserved as credentials",
     (question) => {
       expect(reservedCategory(question)).toBe("credentials");
+    },
+  );
+});
+
+describe("reservedCategory with the LLM size release on (ADR 0206)", () => {
+  it.each(BRIEF_RELEASED)(
+    "releases the LLM size question %j, which names a count and no credential word",
+    (question) => {
+      expect(reservedCategory(question, RELEASE_ON)).toBeUndefined();
+    },
+  );
+
+  it.each([...BRIEF_RESERVED, ...DOMAIN_RESERVED, ...GUARD_RESERVED])(
+    "keeps the credential question %j reserved with the release on",
+    (question) => {
+      expect(reservedCategory(question, RELEASE_ON)).toBe("credentials");
     },
   );
 });
