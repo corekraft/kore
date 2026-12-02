@@ -3,7 +3,7 @@ import type { ChangedFile, TrailLine } from "./diff.js";
 
 /** Developer tooling: what builds, tests, guards and ships the code, never what a user or cluster runs. ADR 0099. */
 const TOOLING_PATH =
-  /^(tools\/harness\/|\.claude\/|skills\/|\.codex\/skills\/|tools\/kore\/(tests\/|\.husky\/|scripts\/|[^/]+\.config\.[^/]+$)|tools\/kore\/integration\/|tools\/kore\/integration-setup\.ts$|tools\/kore\/\.oxlintrc\.json$|\.github\/workflows\/(check|full|nightly|integration)\.yml$|\.github\/workflows\/release\.yaml$|\.github\/workflows\/pr-declaration\.yml$|\.github\/workflows\/live\.yml$|\.mise\.toml$|\.github\/rulesets\/[^/]+\.json$|\.github\/ISSUE_TEMPLATE\/[^/]+\.ya?ml$)/;
+  /^(tools\/harness\/|\.claude\/|skills\/|\.codex\/skills\/|tools\/kore\/(tests\/|\.husky\/|scripts\/|[^/]+\.config\.[^/]+$)|tools\/kore\/integration\/|tools\/kore\/integration-setup\.ts$|tools\/kore\/\.oxlintrc\.json$|sgconfig\.yml$|ast-grep\/|infra\/policies\/semgrep\/|\.github\/workflows\/(check|full|nightly|integration)\.yml$|\.github\/workflows\/release\.yaml$|\.github\/workflows\/pr-declaration\.yml$|\.github\/workflows\/live\.yml$|\.mise\.toml$|\.github\/rulesets\/[^/]+\.json$|\.github\/ISSUE_TEMPLATE\/[^/]+\.ya?ml$)/;
 
 /** Test support kept inside `tools/kore/src`, recognised by name; a production file with such a name slips past and the judge reads the diff. */
 const TEST_SUPPORT =
@@ -19,6 +19,7 @@ const MEASUREMENT_HELPER =
 /** A list of unconverted sources, which every conversion edits (ADR 0098 and plan 14). */
 const UNCONVERTED = /(^|\/)unconverted\.txt$/;
 export const MANIFEST = "tools/kore/package.json";
+export const VERSIONS = "infra/catalog/versions.yaml";
 const GITIGNORE = ".gitignore";
 const TEST_RESULTS_IGNORE = "test-results/";
 const LOCKFILE = "tools/kore/package-lock.json";
@@ -62,6 +63,46 @@ function manifestIsTooling(file: ChangedFile): boolean {
   const rest = withoutToolingSections(before);
   return (
     rest !== undefined && isDeepStrictEqual(rest, withoutToolingSections(after))
+  );
+}
+
+function parseObject(text: string): Record<string, unknown> | undefined {
+  try {
+    const parsed: unknown = JSON.parse(text);
+    return typeof parsed === "object" &&
+      parsed !== null &&
+      !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>)
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function versionsIsTooling(file: ChangedFile): boolean {
+  const { before, after } = file.sides ?? {};
+  if (before === undefined || after === undefined) {
+    return false;
+  }
+  const was = parseObject(before);
+  const now = parseObject(after);
+  if (was === undefined || now === undefined) {
+    return false;
+  }
+  const { tools: wasTools, ...wasRest } = was;
+  const { tools: nowTools, ...nowRest } = now;
+  return (
+    isDeepStrictEqual(wasRest, nowRest) &&
+    isPlainObject(wasTools) &&
+    isPlainObject(nowTools) &&
+    Object.keys(wasTools).every(
+      (key) =>
+        key in nowTools && isDeepStrictEqual(wasTools[key], nowTools[key]),
+    )
   );
 }
 
@@ -175,6 +216,9 @@ export function isTooling(file: ChangedFile): boolean {
   }
   if (file.path === MANIFEST) {
     return manifestIsTooling(file);
+  }
+  if (file.path === VERSIONS) {
+    return versionsIsTooling(file);
   }
   if (file.path === GITIGNORE) {
     return gitignoreIsTooling(file.trail);
