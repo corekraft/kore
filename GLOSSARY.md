@@ -70,6 +70,11 @@ domain's glossary ([ADR 0193](docs/decisions/0193-each-domain-keeps-its-own-char
 
 - [Help guide](docs/domains/factory/GLOSSARY.md#harness-commands): Factory delivery loop
 
+## Code text
+
+- [Comment](docs/domains/factory/GLOSSARY.md#code-text): Factory delivery loop
+- [Directive](docs/domains/factory/GLOSSARY.md#code-text): Factory delivery loop
+
 ## Testing
 
 - [Unit](docs/domains/context-map.md#testing): shared (context map)
