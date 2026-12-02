@@ -24,7 +24,7 @@ jobs:
       - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b
         with:
           install: true
-          install_args: node npm opa gator helm promtool opentofu
+          install_args: node npm opa gator helm promtool opentofu ast-grep
           cache: true
       - name: Install CLI dependencies
         run: npm ci --prefix tools/kore
@@ -43,6 +43,8 @@ jobs:
             exit 0
           fi
           printf '%s\n' "$files" | xargs -d '\n' mise run test-related
+      - name: Audit code comments
+        run: mise run lint:comments
 
   scan:
     runs-on: ubuntu-latest
