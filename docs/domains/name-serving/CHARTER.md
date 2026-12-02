@@ -115,11 +115,12 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
 - **Each delivered service at its default host** (capability
   `service-default-hostname`). A service gets
   `<service>.<organization>.<platform domain>`. The golden-path workload chart
-  renders, for that host, a Gateway, a certificate request and a route in the
-  service namespace, or, with `platform-shared-gateway` on and the host inside
-  the platform domain, only a route on the shared Gateway. The certificate
-  request is Names and certificates' rule, rendered in the same file until
-  #2553 splits it out; this domain owns the Gateway and the route. Decided by
+  renders, for that host, a Gateway and a route in the service namespace, plus
+  a certificate request from `templates/certificate.yaml`, or, with
+  `platform-shared-gateway` on and the host inside the platform domain, only a
+  route on the shared Gateway. The certificate request is Names and
+  certificates' rule, which that domain owns (#2553 split it out of
+  `ingress.yaml`); this domain owns the Gateway and the route. Decided by
   [ADR 0042](../names-certificates/decisions/0042-organization-domains-by-delegation.md#decision),
   "Every organization gets one default zone", Names and certificates' ADR,
   whose zones this domain reads (#2554).
