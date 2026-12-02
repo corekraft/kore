@@ -79,31 +79,14 @@ test("full.yml runs every full-suite check the commit and stop hooks run, in ord
   ]);
 });
 
-test("check.yml runs the scans, the fast related tests, the full suites and the static checks", () => {
+test("check.yml runs the fast set and the scans only", () => {
   const text = check();
   assert.match(
     text,
     /^ {10}printf '%s\\n' "\$files" \| xargs -d '\\n' mise run test-related$/m,
   );
   const runs = [...text.matchAll(/^\s+run: ([^|].*)$/gm)].map((m) => m[1]);
-  assert.deepEqual(runs, [
-    ...installSteps,
-    ...installSteps,
-    "mise run test-kore",
-    ...installSteps,
-    "mise run harness-test",
-    ...installSteps,
-    "npm --prefix tools/kore run check",
-    "mise run test-hooks",
-    "mise run harness-check",
-    "mise run test-opa",
-    "mise run test-gatekeeper",
-    "mise run test-promtool",
-    "mise run validate",
-    "mise run validate-tofu",
-    "mise run kb-check -- --strict",
-    "mise run scan",
-  ]);
+  assert.deepEqual(runs, [...installSteps, "mise run scan"]);
 });
 
 test("full.yml is dispatch-only, so a pull request or a push never runs the full suites", () => {
@@ -111,11 +94,8 @@ test("full.yml is dispatch-only, so a pull request or a push never runs the full
   assert.doesNotMatch(full(), /^ {2}(?:push|pull_request|schedule):/m);
 });
 
-test("check needs fast and the three full-suite jobs, and check.yml has no dispatch trigger, so a dispatch never posts a check", () => {
-  assert.match(
-    check(),
-    /^ {4}needs: \[fast, unit-kore, unit-harness, static-checks\]$/m,
-  );
+test("check needs fast and scan, and check.yml has no dispatch trigger, so a dispatch never posts a check", () => {
+  assert.match(check(), /^ {4}needs: \[fast, scan\]$/m);
   assert.doesNotMatch(check(), /workflow_dispatch/);
 });
 
@@ -139,7 +119,7 @@ test("the workflows never call a model", () => {
 
 test("mise tasks cannot install tools beyond the ones each job installed", () => {
   for (const [text, count] of [
-    [check(), 5],
+    [check(), 2],
     [full(), 3],
   ]) {
     const jobs = text
