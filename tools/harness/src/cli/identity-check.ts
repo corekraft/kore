@@ -1,8 +1,13 @@
+export interface IdentityCommandOptions {
+  output: "stderr";
+  acceptExitCodes: readonly number[];
+}
+
 export type IdentityCommand = (
   command: string,
   args: string[],
   input?: string,
-  missingCommandMessage?: string,
+  options?: IdentityCommandOptions | string,
 ) => string;
 
 export interface IdentityChange {
