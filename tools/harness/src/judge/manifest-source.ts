@@ -3,7 +3,6 @@ import type { BaseOverlay, FlagConstant } from "./hints.js";
 import { fileAt } from "./hostname-claims-tree.js";
 import { MANIFEST, VERSIONS } from "./tooling.js";
 
-/** Runs one `gh api` call with these arguments and returns its stdout. */
 export type Api = (args: readonly string[]) => Promise<string>;
 
 export interface ManifestSides {
@@ -13,7 +12,6 @@ export interface ManifestSides {
 
 const RAW = ["api", "-H", "Accept: application/vnd.github.raw"] as const;
 
-/** The manifest at the merge base of the PR and at its head, read whole so a section header is never missing. */
 export async function manifestSides(
   api: Api,
   repo: string,
@@ -154,11 +152,6 @@ export async function flagSources(
   return { overlays, constants };
 }
 
-/**
- * Attaches the manifest's sides to the diff's manifest entry, and the head text to each environment
- * overlay, whose hunk can start inside `features` with its opening line out of view. A deleted file has
- * no head text, so it is left bare.
- */
 export async function withManifestSides(
   files: readonly ChangedFile[],
   api: Api,
