@@ -87,13 +87,14 @@ test("the lanes-sync wrapper is installed into the lanes directory, executable b
 });
 
 test("the lanes-sync wrapper runs the harness's lanes sync from the agent's checkout, against the lanes database", async () => {
+  const wrapper = await readRoot(`${filesDir}/lanes-sync`);
   assert.equal(
-    await readRoot(`${filesDir}/lanes-sync`),
+    wrapper
+      .split("\n")
+      .filter((line) => !/^#(?!!)/.test(line))
+      .join("\n"),
     [
       "#!/usr/bin/env bash",
-      "# Mirrors GitHub's open issues and PRs into the lanes' bd database. It replaces",
-      "# bd-sync.py: the harness's `lanes sync`, run from the agent's checkout. Flags",
-      "# pass through, so --dry-run and --json work as they do in the harness.",
       "set -euo pipefail",
       'export BEADS_DIR="$HOME/lanes/beads/.beads"',
       'cd "$HOME/development/corekraft/kore"',
