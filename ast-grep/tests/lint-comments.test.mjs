@@ -40,7 +40,7 @@ test("reports matches per language and per file with one-based lines", () => {
     exemptions,
   });
   assert.deepEqual(report, {
-    mode: "audit",
+    mode: "enforce",
     total: 3,
     languages: {
       TypeScript: { matches: 2, files: { "a.ts": [1, 5] } },
@@ -156,30 +156,31 @@ test("without files, scans every tracked file", () => {
   assert.deepEqual(astGrepCalls.flat(), ["a.ts", "b.ts"]);
 });
 
-test("audit exits 0 on a match, and the single switch decides enforcement", () => {
+test("a match exits 1 in enforce, and the single switch decides the mode", () => {
   const { deps, exemptions } = harness({
     astGrepOutput: match("a.ts", 0, "TypeScript"),
   });
-  const { exitCode } = lintComments({ files: ["a.ts"], deps, exemptions });
-  assert.equal(enforce, false);
-  assert.equal(exitCode, 0);
-  const enforced = lintComments({
+  const { report, exitCode } = lintComments({
     files: ["a.ts"],
     deps,
     exemptions,
-    enforce: true,
   });
-  assert.equal(enforced.report.mode, "enforce");
-  assert.equal(enforced.exitCode, 1);
+  assert.equal(enforce, true);
+  assert.equal(report.mode, "enforce");
+  assert.equal(exitCode, 1);
+  const audited = lintComments({
+    files: ["a.ts"],
+    deps,
+    exemptions,
+    enforce: false,
+  });
+  assert.equal(audited.report.mode, "audit");
+  assert.equal(audited.report.total, 1);
+  assert.equal(audited.exitCode, 0);
 });
 
-test("enforcing exits 0 when nothing matches", () => {
+test("enforce exits 0 when nothing matches", () => {
   const { deps, exemptions } = harness();
-  const { exitCode } = lintComments({
-    files: ["a.ts"],
-    deps,
-    exemptions,
-    enforce: true,
-  });
+  const { exitCode } = lintComments({ files: ["a.ts"], deps, exemptions });
   assert.equal(exitCode, 0);
 });
