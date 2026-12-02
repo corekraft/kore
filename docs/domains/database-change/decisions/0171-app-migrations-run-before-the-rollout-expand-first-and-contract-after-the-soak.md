@@ -56,8 +56,9 @@ soak (record 7).
   the release's migrations against it, and checks that they succeed and that the
   previous and the new release's suites still pass against the result. The real
   migration hook runs only when the shadow run passed. The shadow run needs the
-  clone of concept 3 (#1481, #1657) and room on the single node (concept 2, #1480); an
-  application without a backup has no shadow run and so cannot ship a contract.
+  clone of concept 3 (#1481, #1657) and room on the single node (concept 2, #1480). It
+  needs no backup; an application without a restorable backup still cannot ship a
+  contract, by the contract's own precondition.
 - **Break-glass bypasses the shadow run, recorded and owner-visible.** An emergency
   primitive lets a release skip the shadow run. Every use is recorded with who,
   when, which release and why, and appears in the owner digest. It bypasses nothing
