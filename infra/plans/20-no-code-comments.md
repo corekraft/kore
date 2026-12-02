@@ -28,19 +28,19 @@ same day added the scope table and decisions 9 and 10, which follow from them.
 1. **Scope** is every tracked file in the table below. Markdown is out of scope,
    HTML comments and code fences included.
 
-   | Files                                                                                                                       | Rule                                                  |
-   | --------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
-   | `*.ts`, `*.mts`, `*.cts`                                                                                                     | ast-grep TypeScript                                   |
-   | `*.tsx`                                                                                                                     | ast-grep Tsx                                          |
-   | `*.js`, `*.mjs`, `*.cjs`                                                                                                     | ast-grep JavaScript                                   |
-   | `*.kt`, `*.kts`                                                                                                             | ast-grep Kotlin                                       |
-   | `*.sh`, and extensionless scripts with a shell shebang (`tools/kore/.husky/*`, `infra/hosts/vps/**/files/*`)                | ast-grep Bash, through `languageGlobs`                |
-   | `*.tf`, `*.hcl`                                                                                                             | ast-grep Hcl                                          |
-   | `*.yaml`, `*.yml` outside `**/templates/**`                                                                                 | ast-grep Yaml                                         |
-   | `*.json`                                                                                                                    | ast-grep Json                                         |
-   | Helm `**/templates/**`, `*.tpl`, `*.gotmpl`                                                                                 | line-start: `#`, `{{/*`, `{{- /*`, outside a block scalar |
-   | `Dockerfile*`, `*.rego`, `*.conf`, `.gitignore`, `.prettierignore`, `.dockerignore`, `.helmignore`, `.trufflehog-exclude*` | line-start: `#`                                       |
-   | `*.j2`                                                                                                                      | line-start: `{#`                                      |
+   | Files                                                                                                                      | Rule                                                      |
+   | -------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+   | `*.ts`, `*.mts`, `*.cts`                                                                                                   | ast-grep TypeScript                                       |
+   | `*.tsx`                                                                                                                    | ast-grep Tsx                                              |
+   | `*.js`, `*.mjs`, `*.cjs`                                                                                                   | ast-grep JavaScript                                       |
+   | `*.kt`, `*.kts`                                                                                                            | ast-grep Kotlin                                           |
+   | `*.sh`, and extensionless scripts with a shell shebang (`tools/kore/.husky/*`, `infra/hosts/vps/**/files/*`)               | ast-grep Bash, through `languageGlobs`                    |
+   | `*.tf`, `*.hcl`                                                                                                            | ast-grep Hcl                                              |
+   | `*.yaml`, `*.yml` outside `**/templates/**`                                                                                | ast-grep Yaml                                             |
+   | `*.json`                                                                                                                   | ast-grep Json                                             |
+   | Helm `**/templates/**`, `*.tpl`, `*.gotmpl`                                                                                | line-start: `#`, `{{/*`, `{{- /*`, outside a block scalar |
+   | `Dockerfile*`, `*.rego`, `*.conf`, `.gitignore`, `.prettierignore`, `.dockerignore`, `.helmignore`, `.trufflehog-exclude*` | line-start: `#`                                           |
+   | `*.j2`                                                                                                                     | line-start: `{#`                                          |
 
 2. **Doc comments are comments.** JSDoc goes with the rest.
 3. **Suppressions are comments.** Each moves into its tool's config file or is
