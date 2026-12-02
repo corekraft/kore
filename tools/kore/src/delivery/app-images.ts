@@ -1,11 +1,4 @@
-// Docs: docs/domains/images/decisions/0170-app-images-are-trusted-by-the-platform-workflow-identity-and-three-attestations.md
-// The images an application declares for the platform's reusable workflow (ADR 0170, #1565): the
-// one-line semver in VERSION and the list in images.json, both at the app root. The planner reads
-// nothing itself; the caller passes the file texts and the kind of each path it names, so every rule
-// is observed over plain values.
-
 const VERSION = /^\d+\.\d+\.\d+$/;
-// A lower-case OCI repository component: letters and digits, with . _ or - only between them.
 const IMAGE_NAME = /^[a-z0-9]+(?:[._-][a-z0-9]+)*$/;
 
 export interface AppImage {
@@ -24,21 +17,12 @@ export interface AppImagesPlan {
 export type PathKind = "file" | "directory";
 
 export interface AppImagesInput {
-  /** The text of VERSION at the app root, or undefined when the file is absent. */
   versionText: string | undefined;
-  /** The text of images.json at the app root, or undefined when the file is absent. */
   imagesText: string | undefined;
-  /** Whether the app has a migrations/ directory at its root. */
   migrations: boolean;
-  /** The kind of a path inside the app, or undefined when nothing exists there. */
   kindOf(path: string): Promise<PathKind | undefined>;
 }
 
-/**
- * Validates the app's version and image declaration. Fails closed: every problem is reported
- * together, and a plan is returned only when the declaration is usable. The one image that carries
- * the migration plan is required when migrations/ exists, and allowed at most once otherwise.
- */
 export async function planAppImages(
   input: AppImagesInput,
 ): Promise<AppImagesPlan> {
@@ -113,7 +97,6 @@ function entriesOf(
   return parsed;
 }
 
-/** One declared image, or undefined when its fields are unusable; each problem is named by its index. */
 function imageOf(
   entry: unknown,
   index: number,
@@ -165,7 +148,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/** A relative path that stays inside the app: no absolute start, no parent step, not empty. */
 function isInsideApp(value: unknown): value is string {
   return (
     typeof value === "string" &&

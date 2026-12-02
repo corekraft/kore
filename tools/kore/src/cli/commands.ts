@@ -68,7 +68,6 @@ export const COMMANDS: ReadonlyMap<string, CommandSpec> = new Map<
   ["trust", { mutations: ["install"], alwaysMutates: true, run: trustCommand }],
   ["dns", { mutations: ["install", "uninstall"], run: dnsCommand }],
   ["eval", { mutations: [], noAction: true, run: evalCommand }],
-  // Reads one application's VERSION and images.json (ADR 0170); it never touches an environment.
   ["app-images", { mutations: [], noAction: true, run: appImagesCommand }],
 ]);
 
