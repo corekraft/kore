@@ -13,9 +13,6 @@ import { repoName } from "./queue-gh.js";
 import { dispatchFull } from "./queue-merge-full.js";
 import { readMergeQueue } from "./queue-merge-read.js";
 
-// A failed full dispatch is reported on its pull request's line and the run goes on (ticket #2971).
-// The planner, the run, the reads and the writes are each another unit's (ADR 0098): this spec fixes
-// what the command prints for a run that ended as the run returns it, and nothing here touches GitHub.
 vi.mock("../queue/index.js", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   planMergeQueue: vi.fn(),
@@ -43,7 +40,6 @@ const HEAD = "a".repeat(40);
 const REFUSAL =
   "PR #2150 cannot be dispatched: its branch predates full.yml's workflow_dispatch trigger. Next step: gh pr update-branch it, then rerun `harness queue merge`.";
 
-/** The command's context, with its output captured and its gh runner a fake. */
 function setup(options: Record<string, string | boolean> = {}) {
   const base = fakeContext({ json: false, options });
   const run = vi.fn<Runner["run"]>(() =>
@@ -114,6 +110,9 @@ describe("queue merge, a failed full dispatch is reported and the run goes on", 
     });
     expect(result).toMatchObject({
       error: expect.stringContaining("needs update-branch"),
+    });
+    expect(result).not.toMatchObject({
+      error: expect.stringContaining("422"),
     });
   });
 });
