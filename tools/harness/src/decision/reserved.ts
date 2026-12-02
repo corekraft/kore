@@ -39,9 +39,11 @@ const LLM_SIZE =
  *    store, runtime, migration and dynamic credential.
  *  - Identity and access, docs/domains/identity/GLOSSARY.md and docs/domains/context-map.md:
  *    principal, SPIFFE, Keycloak, OIDC, certificate authority.
- *  - Policy, docs/domains/policy/GLOSSARY.md, and the owner's list: signing key (key), cosign.
+ *  - Policy, docs/domains/policy/GLOSSARY.md: signing key, and service account (the "Controller
+ *    identity" entry, line 55).
+ *  - Images, docs/domains/images/decisions/0028-image-trust-authority.md: cosign (keyless Cosign).
  *  - Named by the owner on 2026-12-02, no glossary writes them yet: root token, generate-root,
- *    KV, kubeconfig, service account, app token.
+ *    KV, kubeconfig, app token.
  */
 const CREDENTIAL_WORD =
   /\b(?:credentials?|secrets?|passwords?|apis?|access\w*|auth(?:entic\w*|oriz\w*)?|bearer|oauth\w*|gh|github|login\w*|identit\w*|rotat\w*|revok\w*|leak\w*|expir\w*|keys?|session\s+(?:tokens?|cookies?)|openbao|vault|seal\s+keys?|unseal\w*|recovery\s+(?:shares?|recipients?)|sops|token\s+source|rotation\s+markers?|service\s+paths?|suborg\s+store|(?:runtime|migration|dynamic)\s+credentials?|principals?|spiffe|keycloak|oidc|certificate\s+authority|cosign|root\s+tokens?|generate-root|kv|kubeconfig|service\s+accounts?|app\s+tokens?)\b/i;

@@ -39,19 +39,22 @@ when that question matches both of these:
 - no credential word anywhere in it. The credential words are the owner's list
   (credential, secret, password, api, access, auth, bearer, oauth, gh, github,
   login, identity, rotate, revoke, leak, expire, key, "session token",
-  "session cookie") and the credential vocabulary `DOMAIN_CREDENTIAL_WORDS` in
-  `reserved.ts`. That vocabulary is cited there by source: the secrets glossary
-  and charter (OpenBao, seal key, unseal, recovery shares, SOPS, token source,
-  rotation marker, service path, suborg store, runtime, migration and dynamic
-  credential); the identity glossary and the context map (principal, SPIFFE,
-  Keycloak, OIDC, certificate authority); the policy glossary and the owner's
-  list (signing key, cosign); and the words the owner named that no glossary
-  writes yet (root token, generate-root, KV, kubeconfig, service account, app
-  token). The credential words match their inflections, so a longer form such as
-  "rotated" or "expiry" still keeps the question reserved.
+  "session cookie") and the domain vocabulary, both held in the regex
+  `CREDENTIAL_WORD` in `reserved.ts`. That vocabulary is cited there by source:
+  the secrets glossary and charter (OpenBao, seal key, unseal, recovery shares,
+  SOPS, token source, rotation marker, service path, suborg store, runtime,
+  migration and dynamic credential); the identity glossary and the context map
+  (principal, SPIFFE, Keycloak, OIDC, certificate authority); the policy
+  glossary (signing key, and service account, its "Controller identity" entry at
+  line 55); the images decision 0028 (cosign, keyless Cosign); and the words the
+  owner named that no glossary writes yet (root token, generate-root, KV,
+  kubeconfig, app token). The credential words match their inflections, so a
+  longer form such as "rotated" or "expiry" still keeps the question reserved.
 
 With the flag off, or when no reader is given, every question keeps today's
-result. The flag is in the flag manifest (`infra/catalog/flags.yaml`, a harness
+result: the spec checks the flag-off result against the pre-change matcher for
+every question it samples and for every pair of a fragment pool and a seeded
+generated set. The flag is in the flag manifest (`infra/catalog/flags.yaml`, a harness
 flag that applies to local, ADR 0148) and is off in the local overlay, the only
 environment it applies to. A person activates it only after a live outcome is
 recorded (ADR 0077 and `harness flag activate`).
