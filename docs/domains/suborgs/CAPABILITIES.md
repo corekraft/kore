@@ -1,7 +1,7 @@
 ---
 status: active
-summary: The capabilities Suborg tenancy offers, each with its status written by harness capability status from its evidence; the Organization and Service APIs, tenant and organization labels, tenant namespace guardrails, default deny between tenant namespaces and owner grants are decided, and the suborg layout waits on #2595's decision on ADR 0165.
-last-verified: 2026-11-29
+summary: The capabilities Suborg tenancy offers, each with its status written by harness capability status from its evidence; the Organization and Service APIs, tenant and organization labels, tenant namespace guardrails, default deny between tenant namespaces and owner grants are decided, and the suborg layout is decided by ADR 0165 (accepted 2026-11-30).
+last-verified: 2026-12-02
 capabilities:
   [
     {
@@ -54,6 +54,67 @@ capabilities:
       decided-by: [39],
       environments: {},
     },
+    {
+      id: suborg-records,
+      title: "A suborg is an Organization one level below the tenant root, named by its record, with a required quota and cross-file rules across records",
+      status: decided,
+      flag: none,
+      flag-reason: Additive record fields and kore validate change nothing a cluster runs by themselves so no flag guards them,
+      products: [suborgs, suborg-sandbox, host-node],
+      items: [1547, 1549],
+      decided-by: [165],
+      environments: {},
+    },
+    {
+      id: suborg-namespace,
+      title: "One namespace per suborg, named exactly like it, composed by the Organization composition, which creates no other",
+      status: decided,
+      flag: suborg-tenancy,
+      products: [suborgs, suborg-sandbox, app-release],
+      items: [1550, 1559],
+      decided-by: [165],
+      environments: {},
+    },
+    {
+      id: suborg-delivery-project,
+      title: "One Argo CD AppProject per suborg, whose only destination is its namespace and whose only source is the Kore repository",
+      status: decided,
+      flag: suborg-delivery-project,
+      products: [suborgs, app-release, portal, suborg-sandbox],
+      items: [1553, 1559],
+      decided-by: [165],
+      environments: {},
+    },
+    {
+      id: suborg-delivery,
+      title: "Services are delivered from the records into their suborg's namespace and project, with no namespace creation",
+      status: decided,
+      flag: suborg-tenancy,
+      products: [suborgs, app-release, ship-an-app],
+      items: [1554],
+      decided-by: [165],
+      environments: {},
+    },
+    {
+      id: safe-suborg-removal,
+      title: "Deleting a suborg record prunes only its workloads, and a suborg that still holds services or data cannot be removed",
+      status: decided,
+      flag: suborg-tenancy,
+      products: [suborgs, data-protection],
+      items: [1557],
+      decided-by: [165],
+      environments: {},
+    },
+    {
+      id: sandbox-teardown,
+      title: "One change removes a suborg with every record of its services, and a read-only check names anything left behind",
+      status: decided,
+      flag: suborg-tenancy,
+      products: [suborgs, suborg-sandbox],
+      items: [1582],
+      decided-by: [165],
+      environments: {},
+    },
   ]
 ---
 
@@ -65,11 +126,13 @@ from its evidence, never by hand
 Refinements of 2026-11-29). What each one offers and refuses is in the
 [charter](CHARTER.md).
 
-The five below are decided by accepted ADRs. The suborg layout rests on ADR
-0165, which is `proposed`, so it is listed under
-[Not yet a capability](#not-yet-a-capability) until #2595 decides it. The
-built items (#1549, #1550, #1552) carry no `shape:impl` label, and the status
-command counts only `shape:impl` items toward `built`.
+The first five are decided by accepted ADRs 0037, 0038, 0039 and 0115. The
+six after them, from `suborg-records` on, are the suborg layout, decided by
+[ADR 0165](decisions/0165-a-suborg-is-the-namespace-quota-and-trust-boundary-of-its-services.md#decision)
+(accepted 2026-11-30, #2595). Their built and open items are stated under each
+one. The built items (#1547, #1549, #1550, #1552, #1553) carry no `shape:impl`
+label, and the status command counts only `shape:impl` items toward `built`, so
+none of these is `built` yet. Nothing here is proven or live.
 
 ## organization-service-apis
 
@@ -127,7 +190,7 @@ on it.
   [ADR 0037](decisions/0037-tenant-isolation-by-namespace.md#decision)
   (accepted): each namespace gets quotas and limit ranges, Gatekeeper
   constraints and the restricted Pod Security level. That the namespace is
-  per suborg is ADR 0165's (`proposed`).
+  per suborg is ADR 0165's (accepted 2026-11-30).
 - **Flag:** `suborg-tenancy` (requires `platform-organization-service-apis`,
   `platform-argocd-delivery` and `platform-portal`). With it off the Service
   composition still creates its `<service>--<environment>` namespaces, with
@@ -184,49 +247,94 @@ service of the environment, or names the service itself.
   policies).
 - **Environments:** none activated.
 
+## suborg-records
+
+A suborg is an `Organization` one level below the tenant root `platform`,
+written as `infra/environments/<env>/organizations/<suborg>.json`. Its name is a
+DNS label of at most 54 characters with no `--`, not a platform namespace, and
+not `kube-*`, `kore-*`, `default`, `internal`, `www` or `reference`. Its quota is
+required. The cross-file rules check that each service names a declared suborg,
+that its requests fit the suborg's quota, and that the suborg quotas together
+fit the environment's capacity.
+
+- **Decided by** [ADR 0165](decisions/0165-a-suborg-is-the-namespace-quota-and-trust-boundary-of-its-services.md#decision) (accepted 2026-11-30).
+- **Flag:** none. Additive record fields and `kore validate` need no flag.
+- **Products:** Suborg tenancy itself, A suborg is a safe sandbox, Host node.
+- **Built:** #1547 and #1549 (the cross-file rules). **Open:** none.
+- **Items:** #1547, #1549.
+
+## suborg-namespace
+
+One namespace per suborg, named exactly like it. The Organization composition
+owns it and every label on it, and the Service composition creates none.
+
+- **Decided by** [ADR 0165](decisions/0165-a-suborg-is-the-namespace-quota-and-trust-boundary-of-its-services.md#decision) (accepted 2026-11-30).
+- **Flag:** `suborg-tenancy`.
+- **Products:** Suborg tenancy itself, A suborg is a safe sandbox, App release
+  pipeline.
+- **Built:** #1550, behind `suborg-tenancy`. **Open:** #1559, the live proof
+  (the Suborg sandbox's).
+- **Items:** #1550, #1559.
+
+## suborg-delivery-project
+
+One Argo CD AppProject per suborg. Its only destination is the suborg's
+namespace, its only source the Kore repository, and its cluster resource
+allow-list is empty.
+
+- **Decided by** [ADR 0165](decisions/0165-a-suborg-is-the-namespace-quota-and-trust-boundary-of-its-services.md#decision) (accepted 2026-11-30).
+- **Flag:** `suborg-delivery-project`.
+- **Products:** Suborg tenancy itself, App release pipeline, Portal, A suborg is
+  a safe sandbox.
+- **Built:** #1553, behind `suborg-delivery-project`. **Open:** #1559, the live
+  proof.
+- **Items:** #1553, #1559.
+
+## suborg-delivery
+
+A records Application applies each environment's records, and the workload
+ApplicationSet deploys into the suborg's namespace under its project, with no
+namespace creation.
+
+- **Decided by** [ADR 0165](decisions/0165-a-suborg-is-the-namespace-quota-and-trust-boundary-of-its-services.md#decision) (accepted 2026-11-30).
+- **Flag:** `suborg-tenancy`.
+- **Products:** Suborg tenancy itself, App release pipeline, Ship an app.
+- **Built:** none. **Open:** #1554.
+- **Items:** #1554.
+
+## safe-suborg-removal
+
+Deleting a record prunes only its workloads. A suborg that still holds services
+or data cannot be removed, by validation and by a guard in the cluster.
+
+- **Decided by** [ADR 0165](decisions/0165-a-suborg-is-the-namespace-quota-and-trust-boundary-of-its-services.md#decision) (accepted 2026-11-30).
+- **Flag:** `suborg-tenancy`.
+- **Products:** Suborg tenancy itself, Data protection.
+- **Built:** none. **Open:** #1557.
+- **Items:** #1557.
+
+## sandbox-teardown
+
+One change removes a suborg with every record of its services. Its workloads,
+quota, namespace, project and store go with it, and a read-only check names
+anything left behind.
+
+- **Decided by** [ADR 0165](decisions/0165-a-suborg-is-the-namespace-quota-and-trust-boundary-of-its-services.md#decision) (accepted 2026-11-30).
+- **Flag:** `suborg-tenancy`.
+- **Products:** Suborg tenancy itself, A suborg is a safe sandbox.
+- **Built:** none. **Open:** #1582.
+- **Items:** #1582.
+
 ## Not yet a capability
 
-These capabilities rest on
-[ADR 0165](decisions/0165-a-suborg-is-the-namespace-quota-and-trust-boundary-of-its-services.md),
-which is `proposed`. A capability enters the list above only once an accepted
-ADR or a closed `shape:decision` item decides it. #2595 asks for that
-decision. Once it closes, each entry below is added with its `decided-by`, and
-the status command writes its rung.
+Declared egress is not a capability yet. An app declares the destinations it
+may reach, and the platform enforces the list; an app that declares none keeps
+open egress. ADR 0165 (accepted 2026-11-30, #2595) defers a per-app egress
+allow-list to a later `horizon:then` addition, so the capability waits for its
+own ADR, which #1583 writes first. Its entry is added above, with its
+`decided-by`, once that ADR is accepted.
 
-- **`suborg-records`**: a suborg is an `Organization` one level below the
-  tenant root `platform`, written as
-  `infra/environments/<env>/organizations/<suborg>.json`. Its name is a DNS
-  label of at most 54 characters with no `--`, not a platform namespace, and
-  not `kube-*`, `kore-*`, `default`, `internal`, `www` or `reference`. Its
-  quota is required. The cross-file rules check that each service names a
-  declared suborg, that its requests fit the suborg's quota, and that the
-  suborg quotas together fit the environment's capacity. No flag: additive
-  record fields and `kore validate` need none. Products: suborgs,
-  suborg-sandbox, host-node. Items: #1547, #1549 (closed).
-- **`suborg-namespace`**: one namespace per suborg, named exactly like it, and
-  the Service composition creates none. Flag `suborg-tenancy`. Products:
-  suborgs, suborg-sandbox, app-release. Items: #1550 (closed), #1559.
-- **`suborg-delivery-project`**: one Argo CD AppProject per suborg. Its only
-  destination is the suborg's namespace, its only source the Kore repository,
-  and its cluster resource allow-list is empty. Flag
-  `suborg-delivery-project`. Products: suborgs, app-release, portal,
-  suborg-sandbox. Items: #1553 (closed), #1559.
-- **`suborg-delivery`**: a records Application applies each environment's
-  records, and the workload ApplicationSet deploys into the suborg's namespace
-  under its project, with no namespace creation. Flag `suborg-tenancy`.
-  Products: suborgs, app-release, ship-an-app. Items: #1554.
-- **`safe-suborg-removal`**: deleting a record prunes only its workloads. A
-  suborg that still holds services or data cannot be removed, by validation
-  and by a guard in the cluster. Flag `suborg-tenancy`. Products: suborgs,
-  data-protection. Items: #1557.
-- **`sandbox-teardown`**: one change removes a suborg with every record of
-  its services. Its workloads, quota, namespace, project and store go with it,
-  and a read-only check names anything left behind. Flag `suborg-tenancy`.
-  Products: suborgs, suborg-sandbox. Items: #1582.
-- **`declared-egress`**: an app declares the destinations it may reach, and
-  the platform enforces the list; an app that declares none keeps open
-  egress. Its own ADR comes first. A new flag. Products: suborgs,
-  mesh-security. Items: #1583.
-
-The per-suborg secret store is Secrets' (`suborg-secret-store`), and suborg
-image admission is Images' (`suborg-image-policy`).
+Nothing else of the suborg layout is left here: ADR 0165 decides the six
+capabilities above. The per-suborg secret store is Secrets'
+(`suborg-secret-store`), and suborg image admission is Images'
+(`suborg-image-policy`).

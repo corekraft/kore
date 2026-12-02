@@ -108,7 +108,7 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
 - **Suborg tenancy** isolates tenants per namespace by mesh, NetworkPolicy,
   quotas and admission ([ADR 0037](../suborgs/decisions/0037-tenant-isolation-by-namespace.md)).
   It owns the Organization composition that creates and labels each suborg's
-  namespace (ADR 0165, proposed), its NetworkPolicy (`suborg-network-policy`)
+  namespace (ADR 0165, accepted), its NetworkPolicy (`suborg-network-policy`)
   and declared egress (#1583). This domain owns what the ambient label means
   and the rule that audits it. #1238, which proves on a live cluster whether
   NetworkPolicy is enforced for enrolled and unenrolled pairs, sits here as the

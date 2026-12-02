@@ -1,8 +1,8 @@
 ---
-status: proposed
+status: accepted
 summary: The platform turns an app flag on only after an activation window over platform-produced series, never series the app pushes; the window's verdict and an evidence summary are recorded in a platform-written outcome bound to the signed image digest, availability-only until request metrics are proven, and a missing series makes a window inconclusive, not confirmed.
-date: 2026-11-20
-last-verified: 2026-11-20
+date: 2026-11-30
+last-verified: 2026-12-02
 ---
 
 # ADR 0174: The platform turns an app flag on from evidence it collected itself
@@ -10,6 +10,10 @@ last-verified: 2026-11-20
 Source: [GitHub issue #1486](https://github.com/corekraft/kore/issues/1486), under #1478 (decisions 12, 14 and 15).
 
 Refines: [ADR 0077](../../../decisions/0077-live-proof-gates-activation-not-merge.md), which makes a recorded live proof the gate for turning a flag on, and [ADR 0127](0127-an-owner-waiver-recorded-in-an-outcome-counts-as-proof-for-a-flag.md), which names the sources an outcome may carry. Builds on [ADR 0140](../../telemetry/decisions/0140-otlp-is-routed-by-name-to-the-standard-collector-receiver-behind-otlp-route.md) and [ADR 0128](../../signals-alerts/decisions/0128-forward-fired-service-alerts-from-the-metrics-store-to-grafana-s-alert-manager.md).
+
+## Status
+
+Accepted on 2026-11-30 by the owner on [issue #2560](https://github.com/corekraft/kore/issues/2560), as written, and confirmed again on 2026-12-02. Its thresholds are the starting thresholds, tuned after the vps soak, as the ADR says. Proposed 2026-11-20.
 
 ## Context
 

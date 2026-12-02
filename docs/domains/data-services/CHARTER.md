@@ -147,7 +147,7 @@ unless it restates a rule cited beside it.
   ([ADR 0115](../suborgs/decisions/0115-scope-the-organization-and-service-platform-apis-to-the-cluster.md#decision))
   and the suborg namespace a claim lives in
   ([ADR 0165](../suborgs/decisions/0165-a-suborg-is-the-namespace-quota-and-trust-boundary-of-its-services.md),
-  proposed).
+  accepted).
 - **Name serving** owns the shared Gateway and the `postgres` listener on it
   ([ADR 0136](../name-serving/decisions/0136-the-shared-gateway-serves-database-routes-on-a-loopback-5432-passthrough-listener-behind-database-routes.md),
   proposed). This domain owns each database's TLS route on that listener
