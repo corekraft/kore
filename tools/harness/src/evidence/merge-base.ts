@@ -8,6 +8,7 @@ import {
   runCommands,
   type CheckoutSite,
 } from "./checkout.js";
+import { installDependencies, touchedPackages } from "./dependencies.js";
 import { testFilesOf, verdictOf } from "./proof.js";
 import type { Proof } from "./section.js";
 
@@ -69,7 +70,11 @@ export async function runAtMergeBase(
   site: CheckoutSite,
   head: string,
   mergeBase: string,
-  commands: { setup: readonly string[]; tests: readonly string[] },
+  plan: {
+    paths: readonly string[];
+    setup: readonly string[];
+    tests: readonly string[];
+  },
 ): Promise<Proof> {
   const applied = await testFilesChanged(runner, site, mergeBase, head);
   const dir = checkoutDir(site, "base-", mergeBase);
@@ -87,10 +92,17 @@ export async function runAtMergeBase(
         );
       }
     }
-    if (commands.setup.length > 0) {
-      await runCommands(runner, dir, commands.setup);
+    await installDependencies(
+      runner,
+      dir,
+      site.pr,
+      head,
+      touchedPackages(plan.paths),
+    );
+    if (plan.setup.length > 0) {
+      await runCommands(runner, dir, plan.setup);
     }
-    const runs = await runCommands(runner, dir, commands.tests);
+    const runs = await runCommands(runner, dir, plan.tests);
     return {
       base: mergeBase,
       applied,
