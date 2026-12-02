@@ -168,7 +168,6 @@ lacks its label).
 | ----- | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | #1122 | grilling-source | Filed for a grilling session: its body opens "Filed by the main session at the owner's request, for a grilling session"; it spans products and specs specify it |
 | #1146 | grilling-source | Filed for a grilling session, as #1122: spans products and specs specify it                                                                                     |
-| #1171 | grilling-source | Filed for a grilling session, as #1122: spans products and specs specify it                                                                                     |
 | #1221 | grilling-source | Filed for a grilling session, as #1122: spans products and specs specify it                                                                                     |
 | #1404 | delivery-rollup | Delivery rollup of three gaps across Names and certificates, Host and node, and Images; no body marker                                                          |
 | #1483 | concept         | Platform v1 concept 5; lacks the concept label, so it is listed here until #2285 adds the label                                                                 |
