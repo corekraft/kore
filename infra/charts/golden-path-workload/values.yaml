@@ -80,3 +80,10 @@ migration:
 # and a service with no release, keep the lock image. The release file is the source; do not
 # set this by hand. Off, no release is passed and nothing here is read.
 # spec: {}
+
+externalCertificates:
+  issuer: ""
+  names: []
+  http01:
+    labelKey: platform.kore.dev/acme-challenge
+    labelValue: "http01"

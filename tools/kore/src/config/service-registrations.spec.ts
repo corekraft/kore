@@ -5,6 +5,7 @@ import {
   acmeDns01Flag,
   externalGatewayFlag,
   featureEnabled,
+  serviceListenerSetsFlag,
 } from "./features.js";
 import { platformPlan } from "./platform-domain.js";
 import { fakeEnvironment } from "./config-support.js";
@@ -287,8 +288,10 @@ test("with acme-dns01 on but external-gateway and acme-issuers off, no spec is r
   expect(vi.mocked(loadForeignCertificateNames)).not.toHaveBeenCalled();
 });
 
-test("with acme-dns01 on, the foreign names are those of this environment's services, against the platform domain in force", async () => {
-  vi.mocked(featureEnabled).mockReturnValue(true);
+test("with acme-dns01 and external-gateway on, the foreign names are those of this environment's services, against the platform domain in force", async () => {
+  vi.mocked(featureEnabled).mockImplementation(
+    (_environment, flag) => flag !== serviceListenerSetsFlag,
+  );
   vi.mocked(platformPlan).mockReturnValue({
     domain: "example.com",
     organizationId: "platform",
@@ -299,6 +302,19 @@ test("with acme-dns01 on, the foreign names are those of this environment's serv
     ["/repo", "infra/environments/vps/services", "example.com"],
   ]);
   expect(vi.mocked(platformPlan)).toHaveBeenCalledWith(vps, process.env);
+});
+
+test("with service-listener-sets on, no spec is read and there are no foreign names, so the platform chart renders no foreign Certificate and readiness waits on none", async () => {
+  vi.mocked(featureEnabled).mockReturnValue(true);
+  files = {
+    "/repo/infra/environments/vps/services/pay.json": record("pay"),
+  };
+  expect(await loadForeignNames("/repo", vps)).toEqual([]);
+  expect(vi.mocked(featureEnabled)).toHaveBeenCalledWith(
+    vps,
+    serviceListenerSetsFlag,
+  );
+  expect(vi.mocked(loadForeignCertificateNames)).not.toHaveBeenCalled();
 });
 
 test("any other component gets no names, and the flag is never consulted for it", () => {
