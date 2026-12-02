@@ -1,4 +1,4 @@
-// Docs: docs/decisions/0170-app-images-are-trusted-by-the-platform-workflow-identity-and-three-attestations.md
+// Docs: docs/domains/images/decisions/0170-app-images-are-trusted-by-the-platform-workflow-identity-and-three-attestations.md
 // The images an application declares for the platform's reusable workflow (ADR 0170, #1565): the
 // one-line semver in VERSION and the list in images.json, both at the app root. The planner reads
 // nothing itself; the caller passes the file texts and the kind of each path it names, so every rule
