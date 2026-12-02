@@ -113,3 +113,46 @@ it("filters changed paths literally before invoking any comparer", () => {
   });
   expect(language.mock.calls).toEqual([["a[1].json"]]);
 });
+
+it("reports a path the template split proves identical without asking a per-file comparer", () => {
+  const run = vi
+    .fn<(command: string, args: string[], input?: string) => string>()
+    .mockReturnValueOnce(`${base}\n`)
+    .mockReturnValueOnce(`${head}\n`)
+    .mockReturnValueOnce(
+      `:000000 100644 ${"0".repeat(40)} ${after} A\0charts/app/templates/cert.yaml\0`,
+    );
+  const compare = vi.fn<IdentityComparer["compare"]>(() => "different");
+  const split = {
+    proven: vi.fn(() => new Set(["charts/app/templates/cert.yaml"])),
+  };
+  expect(
+    new IdentityCheck(run, [{ language: () => "helm", compare }], split).check(
+      "base",
+      "head",
+      ["charts/app/templates/cert.yaml"],
+    ),
+  ).toEqual({
+    files: [
+      {
+        path: "charts/app/templates/cert.yaml",
+        result: "identical",
+        language: "helm",
+      },
+    ],
+  });
+  expect(compare).not.toHaveBeenCalled();
+  expect(split.proven).toHaveBeenCalledWith(
+    [
+      {
+        path: "charts/app/templates/cert.yaml",
+        beforeMode: "000000",
+        afterMode: "100644",
+        before: "0".repeat(40),
+        after,
+        status: "A",
+      },
+    ],
+    { base, head, readBlob: expect.any(Function) },
+  );
+});

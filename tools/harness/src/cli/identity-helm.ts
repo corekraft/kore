@@ -107,6 +107,15 @@ export class IdentityHelmComparer implements IdentityComparer {
       : "text outside comments differs";
   }
 
+  renderChart(
+    commit: string,
+    root: string,
+    values: readonly string[],
+    readBlob: (id: string) => string,
+  ): string {
+    return this.helm(this.chartFiles(commit, root, readBlob), values);
+  }
+
   private render(
     commit: string,
     root: string,
@@ -117,6 +126,17 @@ export class IdentityHelmComparer implements IdentityComparer {
     if (!files.some((file) => file.path === path.slice(root.length))) {
       throw new Error(`${path} is not in the chart at ${commit}`);
     }
+    try {
+      return this.helm(files, []);
+    } catch (error) {
+      if (exitedWithFailure(error)) {
+        return null;
+      }
+      throw error;
+    }
+  }
+
+  private helm(files: ChartFile[], values: readonly string[]): string {
     const workspace = this.charts.materialize(files);
     try {
       return this.run("helm", [
@@ -125,12 +145,8 @@ export class IdentityHelmComparer implements IdentityComparer {
         workspace.dir,
         "--namespace",
         "identity-check",
+        ...values,
       ]);
-    } catch (error) {
-      if (exitedWithFailure(error)) {
-        return null;
-      }
-      throw error;
     } finally {
       workspace.dispose();
     }
