@@ -39,6 +39,7 @@ export {
   type ReviewRunResult,
 } from "./review-run.js";
 export { reviewerBrief } from "./review-run.js";
+export { BranchReview, type BranchReviewPorts } from "./review-branch.js";
 export { hasSentBack, sendBackBody } from "./send-back.js";
 export { reviewersFor, type ReviewerSources } from "./reviewers.js";
 export { diffStat, selectDiff, type FileStat } from "./diff-select.js";

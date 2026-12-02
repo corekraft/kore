@@ -110,17 +110,31 @@ const postHelp: CommandHelp = {
 
 const runHelp: CommandHelp = {
   purpose:
-    "Reviews a PR's head with a principles-review Reviewer pane and posts the verdict for that head itself. It spawns the Reviewer through session spawn, collects its verdict with session wait, and posts it with the code review post uses; a head that moves during a review is reviewed again, up to three reviews.",
-  when: "When a PR has no principles-review verdict on its head yet, so the judge's precheck can read one. The orchestrator runs it; the judge pane may not, since its role list has no review command.",
+    "Run harness review run <pr> [--json] to review and post on a PR, harness review run --branch <ref> [--json] to review a committed branch against main, or harness review run --worktree <path> [--json] to review that worktree's HEAD. All use the same principles-review pane through session spawn. Branch forms print the verdict and findings, post nothing, and record review.run keyed by the full commit in its branch:<sha> label. The PR form retries moving heads up to three times.",
+  when: "Before a writer opens a PR, use --branch HEAD, fix findings and rerun up to MAX_REVIEW_RUNS (3). For an open PR with no principles-review verdict, the orchestrator runs the PR form. The judge pane may not run this command.",
   whenNot:
     "When a Reviewer has already reported and you hold its findings, use review post, which posts them without spawning a pane.",
-  flags: {},
-  operand: "The pull request number, a positive whole number.",
+  flags: {
+    branch:
+      "Review a committed ref against main; print the verdict without posting a PR comment.",
+    worktree:
+      "Review HEAD in this worktree against main; print the verdict without posting.",
+  },
+  operand:
+    "The pull request number, a positive whole number; omit with --branch or --worktree.",
   examples: [
     {
       command: "harness review run 942",
       shows:
         "the verdict posted for PR 942's head, with how many reviews it took when the head moved",
+    },
+    {
+      command: "harness review run --branch HEAD --json",
+      shows: "the branch head, verdict and findings without posting anything",
+    },
+    {
+      command: "harness review run --worktree /path/to/worktree",
+      shows: "the verdict for that worktree's committed HEAD against main",
     },
     {
       command: "harness review run 942 --json",
@@ -162,7 +176,9 @@ export const reviewCommands: Record<string, Command> = {
     run: (context) => reviewPostRun(context, () => ghReviewIo(context)),
   },
   run: {
-    summary: "review a PR's head with a Reviewer pane and post its verdict",
+    summary:
+      "review a PR's head, --branch <ref>, or --worktree <path> with a Reviewer pane",
+    options: { branch: "string", worktree: "string" },
     operand: "pr",
     help: runHelp,
     run: reviewRunRun,
