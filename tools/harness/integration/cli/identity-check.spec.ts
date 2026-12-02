@@ -2,33 +2,30 @@ import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { test, type TestContext } from "vitest";
+import { cleanGitEnv } from "../../src/testing/index.js";
 
-const script = fileURLToPath(new URL("./identity-check.mjs", import.meta.url));
+const script = fileURLToPath(
+  new URL("../../src/cli/identity-check-main.mjs", import.meta.url),
+);
 
-function cleanGitEnv() {
-  return { PATH: process.env.PATH ?? "", GIT_CONFIG_NOSYSTEM: "1" };
-}
+type Files = Readonly<Record<string, string>>;
 
-function compare(t, before, after) {
+function compare(t: TestContext, before: Files, after: Files) {
   const cwd = mkdtempSync(join(process.cwd(), ".identity-check-test-"));
-  t.after(() => rmSync(cwd, { recursive: true, force: true }));
-  const git = (...args) =>
+  t.onTestFinished(() => rmSync(cwd, { recursive: true, force: true }));
+  const git = (...args: string[]) =>
     execFileSync("git", args, {
       cwd,
       env: cleanGitEnv(),
       encoding: "utf8",
     }).trim();
-  const commit = (files, message) => {
+  const commit = (files: Files, message: string) => {
     for (const [path, text] of Object.entries(files)) {
       const target = join(cwd, path);
-      if (text === null) {
-        rmSync(target);
-      } else {
-        mkdirSync(dirname(target), { recursive: true });
-        writeFileSync(target, text);
-      }
+      mkdirSync(dirname(target), { recursive: true });
+      writeFileSync(target, text);
     }
     git("add", "--all");
     git(
