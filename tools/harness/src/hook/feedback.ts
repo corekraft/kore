@@ -158,6 +158,24 @@ async function stopFor(
   return OK;
 }
 
+async function commentCheck(
+  call: Call,
+  deps: FeedbackDeps,
+): Promise<HookResult> {
+  const filePath = call.tool_input?.file_path;
+  if (typeof filePath !== "string") {
+    return OK;
+  }
+  const comments = await deps.run("mise", ["run", "lint:comments", filePath]);
+  if (comments.status === 0) {
+    return OK;
+  }
+  const details = bound(comments.output, `mise run lint:comments ${filePath}`);
+  return fail(
+    `${filePath} carries a comment. Code and config carry no comments; remove it.\n${details}`,
+  );
+}
+
 export async function postEdit(
   payload: unknown,
   deps: FeedbackDeps,
@@ -165,6 +183,10 @@ export async function postEdit(
   const call = asCall(payload);
   if (!isEdit(call)) {
     return OK;
+  }
+  const comments = await commentCheck(call, deps);
+  if (comments.code !== undefined) {
+    return comments;
   }
   const kore = await postEditFor(
     call,
