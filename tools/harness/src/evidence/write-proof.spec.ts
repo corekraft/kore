@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { FakeRunner, type FakeResponse } from "../testing/index.js";
+import { FakeRunner, type FakeResponse } from "./write-support.js";
 import { JudgeError } from "../judge/index.js";
 import { mergeBaseOf, runAtMergeBase } from "./merge-base.js";
 import { writeEvidence, type EvidenceInput } from "./write.js";

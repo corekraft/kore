@@ -11,19 +11,34 @@ const parserOptions = {} as Parameters<typeof babel.parse>[1];
 const esbuildAnnotation = /^@__(?:PURE|NO_SIDE_EFFECTS|KEY)__$/u;
 type EmittedComment = Readonly<{ start: number; end: number; value: string }>;
 
-function emittedAnnotations(output: string): string {
-  const { comments } = babel.parse(output, parserOptions) as {
-    comments: EmittedComment[];
-  };
+function emittedComments(output: string): EmittedComment[] {
+  return (babel.parse(output, parserOptions) as { comments: EmittedComment[] })
+    .comments;
+}
+
+function withoutOrdinaryComments(output: string): string {
+  let source = "";
+  let cursor = 0;
+  for (const { start, end, value } of emittedComments(output)) {
+    if (!esbuildAnnotation.test(value.trim())) {
+      source +=
+        output.slice(cursor, start) +
+        output.slice(start, end).replace(/[^\r\n\u2028\u2029]/gu, " ");
+      cursor = end;
+    }
+  }
+  return source + output.slice(cursor);
+}
+
+function annotationPositions(output: string): string {
   const annotations: [number, string][] = [];
-  let previousEnd = 0;
+  let cursor = 0;
   let codeWidth = 0;
-  for (const { start, end, value } of comments) {
-    codeWidth += output.slice(previousEnd, start).replace(/\s/gu, "").length;
-    previousEnd = end;
-    const name = value.trim();
-    if (esbuildAnnotation.test(name)) {
-      annotations.push([codeWidth, name]);
+  for (const { start, end, value } of emittedComments(output)) {
+    codeWidth += output.slice(cursor, start).replace(/\s/gu, "").length;
+    cursor = end;
+    if (esbuildAnnotation.test(value.trim())) {
+      annotations.push([codeWidth, value.trim()]);
     }
   }
   return JSON.stringify(annotations);
@@ -54,33 +69,46 @@ export class IdentityScriptComparer implements IdentityComparer {
     { path, before, after }: IdentityChange,
     { readBlob }: IdentityContext,
   ): string | null {
-    const compile = (blob: string, ...flags: string[]) =>
+    const loader = this.loader(path);
+    const compile = (
+      source: string,
+      inputLoader: typeof loader,
+      ...flags: string[]
+    ) =>
       this.run(
         this.esbuild,
         [
-          `--loader=${this.loader(path)}`,
+          `--loader=${inputLoader}`,
           "--legal-comments=none",
           `--sourcefile=${path}`,
           ...flags,
         ],
-        blob,
+        source,
         "esbuild is not installed; run npm ci --prefix tools/harness",
       );
     const beforeSource = readBlob(before);
     const afterSource = readBlob(after);
-    const beforeOutput = compile(beforeSource);
-    const afterOutput = compile(afterSource);
+    const beforeOutput = compile(beforeSource, loader);
+    const afterOutput = compile(afterSource, loader);
     if (beforeOutput === afterOutput) {
       return null;
     }
+    const compact = (source: string) =>
+      compile(source, loader, "--minify-whitespace");
+    if (compact(beforeSource) !== compact(afterSource)) {
+      return "esbuild output differs";
+    }
     if (
-      emittedAnnotations(beforeOutput) === emittedAnnotations(afterOutput) &&
-      compile(beforeSource, "--minify-whitespace") ===
-        compile(afterSource, "--minify-whitespace")
+      annotationPositions(beforeOutput) === annotationPositions(afterOutput)
     ) {
       return null;
     }
-    return "esbuild output differs";
+    const reprint = (output: string) =>
+      compile(withoutOrdinaryComments(output), "js");
+    return annotationPositions(reprint(beforeOutput)) ===
+      annotationPositions(reprint(afterOutput))
+      ? null
+      : "esbuild output differs";
   }
 
   private loader(path: string): "ts" | "tsx" | "js" | null {

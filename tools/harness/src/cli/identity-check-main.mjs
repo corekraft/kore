@@ -1,5 +1,5 @@
-import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { scanLineStartComments } from "../../../../ast-grep/rules/line-start-comments.mjs";
 import { IdentityCheck } from "./identity-check.ts";
 import { runIdentityCommand } from "./identity-command.ts";
 import { IdentityConfigComparer } from "./identity-config.ts";
@@ -26,12 +26,14 @@ function main(args) {
   const report = new IdentityCheck(runIdentityCommand, [
     new IdentityOtherComparer(runIdentityCommand),
     new IdentityConfigComparer(runIdentityCommand),
-    new IdentityHelmComparer(runIdentityCommand, diskChartMaterializer),
+    new IdentityHelmComparer(
+      runIdentityCommand,
+      diskChartMaterializer,
+      scanLineStartComments,
+    ),
     new IdentityScriptComparer(
       runIdentityCommand,
-      fileURLToPath(
-        new URL("../../node_modules/.bin/esbuild", import.meta.url),
-      ),
+      `${import.meta.dirname}/../../node_modules/.bin/esbuild`,
     ),
   ]).check(base, head, paths);
   console.log(JSON.stringify(report));
