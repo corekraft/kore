@@ -1,6 +1,6 @@
 ---
 status: active
-summary: The capabilities Signals and alerts offers, each with its status written by harness capability status from its evidence, its flag, the products it serves and its items; the external-dns and certificate alerts wait on #2543's decision, and alerts from events that are not series on #2544's.
+summary: The capabilities Signals and alerts offers, each with its status written by harness capability status from its evidence, its flag, the products it serves and its items; the external-dns and certificate alerts wait on a live proof and #2543's route for the platform rule file, and alerts from events that are not series on #2544's.
 last-verified: 2026-11-29
 capabilities:
   [
@@ -159,8 +159,10 @@ Prometheus evaluates them.
 - **External-dns and certificate alerts.** `ExternalDNSSyncErrors` under
   `external-dns`, and `CertificateNotReady` and `CertificateNearExpiry` under
   `acme-dns01`, render as Grafana-managed rules in `kore-platform-alert-rules`
-  (PR #2026). They are built, but ADR 0182 is `proposed`, so they enter this
-  list once #2543 decides them.
+  (PR #2026). They are built. ADR 0182 is accepted (#3079, 2026-12-02), but no
+  live proof is recorded, and the route of the seven collector and disk rules
+  is still open under #2543. They enter this list once a live proof is
+  recorded; they are not proven or live today.
 - **An alert raised from an event that is not a series.** #2544 decides how,
   for #1530 and #1622.
 - **SLO burn-rate alerts** (#1158 to #1162) and the **probe-failure alert**
