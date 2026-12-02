@@ -139,7 +139,7 @@ items.
 - **Organizations nested below the first level.** Not offered today; deeper
   nesting would come as a filed capability request. ADR 0038 allows four levels
   below the tenant root, while the `Organization` XRD and `kore validate`
-  accept only a parent of `platform`. ADR 0165 (`proposed`) keeps v1 at
+  accept only a parent of `platform`. ADR 0165 (accepted) keeps v1 at
   that one level.
 - **A parent blocking grants in its subtree.** Not offered today; it would
   come as a filed capability request. ADR 0039 lets a parent forbid grants

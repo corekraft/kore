@@ -115,17 +115,6 @@ capabilities:
       decided-by: [165],
       environments: {},
     },
-    {
-      id: declared-egress,
-      title: "An app declares the destinations it may reach, and the platform enforces the list; an app that declares none keeps open egress",
-      status: decided,
-      flag: none,
-      flag-reason: Its own ADR comes first and declares the new flag which does not exist yet so no flag guards it today,
-      products: [suborgs, mesh-security],
-      items: [1583],
-      decided-by: [165],
-      environments: {},
-    },
   ]
 ---
 
@@ -138,7 +127,7 @@ Refinements of 2026-11-29). What each one offers and refuses is in the
 [charter](CHARTER.md).
 
 The first five are decided by accepted ADRs 0037, 0038, 0039 and 0115. The
-seven after them, from `suborg-records` on, are the suborg layout, decided by
+six after them, from `suborg-records` on, are the suborg layout, decided by
 [ADR 0165](decisions/0165-a-suborg-is-the-namespace-quota-and-trust-boundary-of-its-services.md#decision)
 (accepted 2026-11-30, #2595). Their built and open items are stated under each
 one. The built items (#1547, #1549, #1550, #1552, #1553) carry no `shape:impl`
@@ -201,7 +190,7 @@ on it.
   [ADR 0037](decisions/0037-tenant-isolation-by-namespace.md#decision)
   (accepted): each namespace gets quotas and limit ranges, Gatekeeper
   constraints and the restricted Pod Security level. That the namespace is
-  per suborg is ADR 0165's (`proposed`).
+  per suborg is ADR 0165's (accepted 2026-11-30).
 - **Flag:** `suborg-tenancy` (requires `platform-organization-service-apis`,
   `platform-argocd-delivery` and `platform-portal`). With it off the Service
   composition still creates its `<service>--<environment>` namespaces, with
@@ -336,20 +325,16 @@ anything left behind.
 - **Built:** none. **Open:** #1582.
 - **Items:** #1582.
 
-## declared-egress
-
-An app declares the destinations it may reach, and the platform enforces the
-list. An app that declares none keeps open egress. Its own ADR comes first.
-
-- **Decided by** [ADR 0165](decisions/0165-a-suborg-is-the-namespace-quota-and-trust-boundary-of-its-services.md#decision) (accepted 2026-11-30), which names the capability; its own ADR is still to be written.
-- **Flag:** none yet. The capability needs a new flag, declared with its ADR.
-- **Products:** Suborg tenancy itself, Mesh and network security.
-- **Built:** none. **Open:** #1583, which writes its own ADR first.
-- **Items:** #1583.
-
 ## Not yet a capability
 
-None of the suborg layout is left here: ADR 0165 (accepted 2026-11-30, #2595)
-decides the seven capabilities above. The per-suborg secret store is Secrets'
+Declared egress is not a capability yet. An app declares the destinations it
+may reach, and the platform enforces the list; an app that declares none keeps
+open egress. ADR 0165 (accepted 2026-11-30, #2595) defers a per-app egress
+allow-list to a later `horizon:then` addition, so the capability waits for its
+own ADR, which #1583 writes first. Its entry is added above, with its
+`decided-by`, once that ADR is accepted.
+
+Nothing else of the suborg layout is left here: ADR 0165 decides the six
+capabilities above. The per-suborg secret store is Secrets'
 (`suborg-secret-store`), and suborg image admission is Images'
 (`suborg-image-policy`).
