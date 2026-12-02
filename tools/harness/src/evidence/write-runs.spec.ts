@@ -8,6 +8,7 @@ import {
   runCommands,
 } from "./checkout.js";
 import { contractReady, contractRuns } from "./contract.js";
+import { installDependencies, touchedPackages } from "./dependencies.js";
 import { runsOf } from "./write-runs.js";
 import type { Run } from "./section.js";
 
@@ -21,6 +22,10 @@ vi.mock("./contract.js", () => ({
   contractReady: vi.fn(),
   contractRuns: vi.fn(),
 }));
+vi.mock("./dependencies.js", () => ({
+  installDependencies: vi.fn(),
+  touchedPackages: vi.fn(),
+}));
 
 const PR = 2198;
 const ROOT = "/repo";
@@ -29,6 +34,7 @@ const MERGE_BASE = "1111222233334444555566667777888899990000";
 const HEAD_DIR = `${ROOT}/.kore/evidence/pr-2198-0123456789ab`;
 const SITE = { pr: PR, root: ROOT };
 const ENV = { PATH: "/usr/bin" };
+const PATHS = ["tools/kore/src/a.ts"];
 const HEAD_RUN: Run = { command: "npm test", code: 0, output: "ok\n" };
 const RENDER: Run = { command: "render", code: 0, output: "same" };
 
@@ -37,6 +43,7 @@ function input(contract?: { mergeBase: string }): Parameters<typeof runsOf>[1] {
     pr: PR,
     root: ROOT,
     head: HEAD,
+    paths: PATHS,
     commands: ["npm test"],
     env: ENV,
     ...(contract === undefined ? {} : { contract }),
@@ -49,8 +56,46 @@ beforeEach(() => {
   vi.mocked(addCheckout).mockResolvedValue(undefined);
   vi.mocked(removeCheckout).mockResolvedValue(undefined);
   vi.mocked(runCommands).mockResolvedValue([HEAD_RUN]);
+  vi.mocked(touchedPackages).mockReturnValue([]);
+  vi.mocked(installDependencies).mockResolvedValue(undefined);
   vi.mocked(contractReady).mockResolvedValue(undefined);
   vi.mocked(contractRuns).mockResolvedValue([RENDER]);
+});
+
+describe("runsOf installs the dependencies a change touches in the head checkout", () => {
+  it("installs the packages the changed paths touch in the head checkout, before its commands run", async () => {
+    const runner = new FakeRunner();
+    vi.mocked(touchedPackages).mockReturnValue(["tools/kore"]);
+
+    await runsOf(runner, input());
+
+    expect(vi.mocked(touchedPackages)).toHaveBeenCalledWith(PATHS);
+    expect(vi.mocked(installDependencies)).toHaveBeenCalledWith(
+      runner,
+      HEAD_DIR,
+      PR,
+      HEAD,
+      ["tools/kore"],
+    );
+    const installed =
+      vi.mocked(installDependencies).mock.invocationCallOrder[0] ?? 0;
+    const ran = vi.mocked(runCommands).mock.invocationCallOrder[0] ?? 0;
+    expect(ran).toBeGreaterThan(installed);
+  });
+
+  it("refuses before any command runs when the dependencies cannot be installed, and removes the checkout", async () => {
+    const runner = new FakeRunner();
+    vi.mocked(installDependencies).mockRejectedValue(new JudgeError("no npm"));
+
+    await expect(runsOf(runner, input())).rejects.toThrow("no npm");
+
+    expect(vi.mocked(runCommands)).not.toHaveBeenCalled();
+    expect(vi.mocked(removeCheckout)).toHaveBeenCalledWith(
+      runner,
+      SITE,
+      HEAD_DIR,
+    );
+  });
 });
 
 describe("runsOf runs the commands at the head, in a checkout removed afterwards", () => {
