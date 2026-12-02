@@ -1,9 +1,5 @@
 import { expect, it, vi } from "vitest";
-import {
-  IdentityCheck,
-  IdentityVerdictError,
-  type IdentityComparer,
-} from "./identity-check.js";
+import { IdentityCheck, type IdentityComparer } from "./identity-check.js";
 
 const base = "a".repeat(40);
 const head = "b".repeat(40);
@@ -74,7 +70,7 @@ it("keeps checking after a comparer reports a difference or cannot parse a file"
   const compare = vi
     .fn()
     .mockImplementationOnce(() => {
-      throw new IdentityVerdictError("parse failed");
+      throw Object.assign(new Error("parse failed"), { verdict: true });
     })
     .mockReturnValueOnce("parsed values differ");
   const language = vi.fn().mockReturnValue("yaml");

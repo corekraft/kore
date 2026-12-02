@@ -22,8 +22,6 @@ export interface IdentityContext {
   readBlob: (id: string) => string;
 }
 
-export class IdentityVerdictError extends Error {}
-
 export interface IdentityComparer {
   language(path: string): string | null;
   compare(change: IdentityChange, context: IdentityContext): string | null;
@@ -50,6 +48,10 @@ interface IdentityFileResult {
   result: "identical" | "different" | "unsupported";
   language: string | null;
   reason?: string;
+}
+
+function expectedVerdict(error: unknown): error is Error {
+  return error instanceof Error && "verdict" in error && error.verdict === true;
 }
 
 export class IdentityCheck {
@@ -167,7 +169,7 @@ export class IdentityCheck {
           ? { path, result: "identical", language }
           : { path, result: "different", language, reason };
       } catch (error) {
-        if (!(error instanceof IdentityVerdictError)) {
+        if (!expectedVerdict(error)) {
           throw error;
         }
         return { path, result: "unsupported", language, reason: error.message };

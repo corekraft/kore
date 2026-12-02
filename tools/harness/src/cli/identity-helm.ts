@@ -1,13 +1,12 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import {
-  type IdentityChange,
-  type IdentityCommand,
-  type IdentityComparer,
-  type IdentityContext,
-  IdentityVerdictError,
-} from "./identity-check.ts";
+import type {
+  IdentityChange,
+  IdentityCommand,
+  IdentityComparer,
+  IdentityContext,
+} from "./identity-check.js";
 
 const canonicalYaml = "explode(.) | sort_keys(..)";
 const embeddedStrings = `select(.apiVersion == "v1" and .kind == "ConfigMap" and (.data | tag == "!!map"))
@@ -23,7 +22,9 @@ export function exitedWithFailure(error: unknown): boolean {
   );
 }
 
-export class ChartLinkError extends IdentityVerdictError {}
+export class ChartLinkError extends Error {
+  readonly verdict = true;
+}
 
 interface RenderedDocument {
   manifest: string;
@@ -127,8 +128,9 @@ export class IdentityHelmComparer implements IdentityComparer {
   ): string | null {
     const files = this.chartFiles(commit, root, readBlob);
     if (!files.some((file) => file.path === path.slice(root.length))) {
-      throw new IdentityVerdictError(
-        `${path} is not in the chart at ${commit}`,
+      throw Object.assign(
+        new Error(`${path} is not in the chart at ${commit}`),
+        { verdict: true },
       );
     }
     try {

@@ -1,10 +1,9 @@
-import {
-  type IdentityChange,
-  type IdentityCommand,
-  type IdentityComparer,
-  type IdentityContext,
-  IdentityVerdictError,
-} from "./identity-check.ts";
+import type {
+  IdentityChange,
+  IdentityCommand,
+  IdentityComparer,
+  IdentityContext,
+} from "./identity-check.js";
 
 const roots = {
   kotlin: "source_file",
@@ -108,8 +107,9 @@ export class IdentityOtherComparer implements IdentityComparer {
             left,
           )
         ) {
-          throw new IdentityVerdictError(
-            "extensionless file has no shell shebang",
+          throw Object.assign(
+            new Error("extensionless file has no shell shebang"),
+            { verdict: true },
           );
         }
         return this.tree(language, left) === this.tree(language, right)
@@ -239,8 +239,9 @@ export class IdentityOtherComparer implements IdentityComparer {
       ] = match;
       const kind = label.replace(/^\w+: /, "");
       if (/^(?:ERROR|MISSING)(?: |$)/.test(kind)) {
-        throw new IdentityVerdictError(
-          `ast-grep could not parse ${language} source`,
+        throw Object.assign(
+          new Error(`ast-grep could not parse ${language} source`),
+          { verdict: true },
         );
       }
       return {

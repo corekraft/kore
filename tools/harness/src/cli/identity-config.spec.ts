@@ -1,5 +1,4 @@
 import { expect, it, vi } from "vitest";
-import { IdentityVerdictError } from "./identity-check.js";
 import { IdentityConfigComparer } from "./identity-config.js";
 
 it.each([
@@ -54,6 +53,6 @@ it("refuses malformed JSON before invoking the YAML-capable parser", () => {
       { path: "config.json", before: "old", after: "new" },
       { base: "base", head: "head", readBlob },
     ),
-  ).toThrow(IdentityVerdictError);
+  ).toThrow("invalid JSON");
   expect(run).not.toHaveBeenCalled();
 });

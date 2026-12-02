@@ -1,11 +1,10 @@
 import { extname } from "node:path";
-import {
-  type IdentityChange,
-  type IdentityCommand,
-  type IdentityComparer,
-  type IdentityContext,
-  IdentityVerdictError,
-} from "./identity-check.ts";
+import type {
+  IdentityChange,
+  IdentityCommand,
+  IdentityComparer,
+  IdentityContext,
+} from "./identity-check.js";
 
 export class IdentityConfigComparer implements IdentityComparer {
   private readonly run: IdentityCommand;
@@ -40,7 +39,7 @@ export class IdentityConfigComparer implements IdentityComparer {
       try {
         JSON.parse(input);
       } catch {
-        throw new IdentityVerdictError("invalid JSON");
+        throw Object.assign(new Error("invalid JSON"), { verdict: true });
       }
     }
     return this.run(
