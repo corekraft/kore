@@ -1,4 +1,3 @@
-// oxlint-disable import/max-dependencies -- the ceiling reads its three share levels, the fold, and the event time, one module each (#2678)
 // The shares of the weekly token ceiling at each level (#1048, spec #1030): the public surface of
 // the three share files. A per-agent share is a rate over the 7 days ending where the report's
 // window ends (as-of when it has no end; the flow report always passes an as-of, and a direct caller

@@ -230,5 +230,5 @@ closed decision item decides it; #2551 asks for that decision.
   with limits** (ADR 0160). Built behind `external-gateway` and
   `external-gateway-limits`, off everywhere; #1675 adds a per-client rate key.
 - **The gateway proxy's replicas and disruption budget** (ADR 0154,
-  `proposed`, platform-wide). Built behind `gateway-proxy-defaults`, off
+  accepted 2026-12-02, platform-wide). Built behind `gateway-proxy-defaults`, off
   everywhere.

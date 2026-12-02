@@ -288,12 +288,12 @@ files are open questions, not requests.
   names none of them, so none is claimed here.
 - **Who owns the service-class instances?**
   [ADR 0154](../../decisions/0154-workloads-run-two-replicas-roll-out-one-surge-pod-at-a-time-and-keep-a-disruption-budget.md)
-  is `proposed` and platform-wide (classification list). It binds five domains,
+  is accepted (2026-12-02) and platform-wide (classification list). It binds five domains,
   this one among them, and says the PostgreSQL composition derives its instance
   count from the claim's `serviceClass`. The flag
   `postgresql-service-class-instances` has no owner in `infra/catalog/flags.yaml`,
   and the code cites ADR 0154 for the value it passes. The owner decides whether
-  that instance rule becomes a capability here once the ADR is accepted.
+  that instance rule becomes a capability here.
 - **Who owns the flag `database-routes`?** It gates
   [ADR 0137](decisions/0137-the-postgresql-composition-becomes-a-chart-that-takes-database-routes-behind-database-routes.md)
   and [ADR 0139](decisions/0139-each-database-gets-a-tls-route-in-its-own-namespace-for-postgres-17-and-18-behind-database-routes.md),

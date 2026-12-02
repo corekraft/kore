@@ -23,17 +23,17 @@ beforeEach(async () => {
 
 describe("checkHcVersion", () => {
   it("passes when hc --version prints the pin, and runs hc only once per process", async () => {
-    const runner = scripted(ok("hc 0.1.21\n"));
+    const runner = scripted(ok("hc 0.1.23\n"));
     expect(await checkHcVersion(runner)).toBeUndefined();
     expect(await checkHcVersion(runner)).toBeUndefined();
     expect(runner.run.mock.calls).toEqual([["hc", ["--version"]]]);
   });
 
   it("fails closed on a mismatched version, naming the pin and the install command", async () => {
-    expect(await checkHcVersion(scripted(ok("hc 0.1.20\n")))).toEqual({
+    expect(await checkHcVersion(scripted(ok("hc 0.1.21\n")))).toEqual({
       error: {
         kind: "unavailable",
-        message: "hc 0.1.20 is installed, but kore pins hc 0.1.21",
+        message: "hc 0.1.21 is installed, but kore pins hc 0.1.23",
         hint: PIN_INSTALL,
       },
     });
