@@ -214,7 +214,7 @@ unless it restates a rule cited beside it.
   owner's token step.
 - **Alerting on a certificate, external-dns or the registration expiry.**
   Names and certificates does not offer it today; the alert rules and the one
-  notify-only path are Signals and alerts' (ADR 0182, `proposed`; #2067).
+  notify-only path are Signals and alerts' (ADR 0182, `accepted`; #2067).
 
 ## Next to other domains
 
