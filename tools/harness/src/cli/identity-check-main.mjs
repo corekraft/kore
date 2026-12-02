@@ -3,6 +3,10 @@ import { parseArgs } from "node:util";
 import { IdentityCheck } from "./identity-check.ts";
 import { runIdentityCommand } from "./identity-command.ts";
 import { IdentityConfigComparer } from "./identity-config.ts";
+import {
+  diskChartMaterializer,
+  IdentityHelmComparer,
+} from "./identity-helm.ts";
 import { IdentityScriptComparer } from "./identity-script.ts";
 
 function main(args) {
@@ -20,6 +24,7 @@ function main(args) {
   }
   const report = new IdentityCheck(runIdentityCommand, [
     new IdentityConfigComparer(runIdentityCommand),
+    new IdentityHelmComparer(runIdentityCommand, diskChartMaterializer),
     new IdentityScriptComparer(
       runIdentityCommand,
       fileURLToPath(

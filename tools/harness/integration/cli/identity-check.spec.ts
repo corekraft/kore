@@ -185,7 +185,7 @@ test("ignores JSON formatting and mapping order", (t) => {
   });
 });
 
-test("refuses to prove identity for an added file or an unsupported changed file", (t) => {
+test("refuses to prove identity for an added file or a template outside any chart", (t) => {
   const result = compare(
     t,
     { "templates/values.yaml": "name: cat # note\n" },
@@ -194,7 +194,42 @@ test("refuses to prove identity for an added file or an unsupported changed file
   assert.deepEqual(result, {
     status: 1,
     stdout:
-      '{"files":[{"path":"added.json","result":"different","language":"json","reason":"not a content-only change to an existing regular file"},{"path":"templates/values.yaml","result":"unsupported","language":null,"reason":"no identity comparer for this path"}]}\n',
+      '{"files":[{"path":"added.json","result":"different","language":"json","reason":"not a content-only change to an existing regular file"},{"path":"templates/values.yaml","result":"unsupported","language":"helm","reason":"no Chart.yaml encloses templates/values.yaml"}]}\n',
+    stderr: "",
+  });
+});
+
+const chart = (body: string) => ({
+  "chart/Chart.yaml": "apiVersion: v2\nname: demo\nversion: 0.1.0\n",
+  "chart/templates/cm.yaml": body,
+});
+
+test("proves a chart template comment removal from the rendered output", (t) => {
+  const result = compare(
+    t,
+    chart(
+      "{{- /* why */ -}}\n# note\napiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: demo\n",
+    ),
+    chart("apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: demo\n"),
+  );
+  assert.deepEqual(result, {
+    status: 0,
+    stdout:
+      '{"files":[{"path":"chart/templates/cm.yaml","result":"identical","language":"helm"}]}\n',
+    stderr: "",
+  });
+});
+
+test("reports a chart whose rendered output changes", (t) => {
+  const result = compare(
+    t,
+    chart("apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: demo\n"),
+    chart("apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: other\n"),
+  );
+  assert.deepEqual(result, {
+    status: 1,
+    stdout:
+      '{"files":[{"path":"chart/templates/cm.yaml","result":"different","language":"helm","reason":"rendered chart values differ"}]}\n',
     stderr: "",
   });
 });
