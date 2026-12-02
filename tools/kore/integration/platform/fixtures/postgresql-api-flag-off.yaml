@@ -1,4 +1,5 @@
 ---
+# Source: kore-postgresql-api/templates/definition.yaml
 apiVersion: apiextensions.crossplane.io/v2
 kind: CompositeResourceDefinition
 metadata:
@@ -49,6 +50,12 @@ spec:
                 port: { type: integer }
 
 ---
+# Source: kore-postgresql-api/templates/composition.yaml
+# The one local composition. The chart sets the serviceClassInstances header below
+# from its value (templates/composition.yaml), as compose.gotmpl's header is set.
+# Off, the Cluster is the one-instance Cluster it always was. On, its instances,
+# disruption budget, switchover and memory sizing derive from the claim's
+# serviceClass (postgresql-service-class-instances, ADR 0154).
 apiVersion: apiextensions.crossplane.io/v1
 kind: Composition
 metadata:

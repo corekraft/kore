@@ -1,5 +1,33 @@
 ---
+# Source: platform-config-delivery/templates/applications.yaml
+# One Application per handed-over release (ADR 0043). Each renders the release's
+# chart as an OCI source from the platform registry at the digest the chart lock
+# records (Argo CD accepts a digest as an oci:// targetRevision, but not as a
+# Helm chart's semver constraint), with the Helm release's own name and
+# namespace, so Argo CD adopts the resources Helm created. The handover deletes
+# nothing: no prune, no cascade finalizer (deleting an Application leaves its
+# resources), no replace. The namespace has one owner: Argo CD, through
+# CreateNamespace, creates a release's namespace only when it is absent, so a
+# namespace Helm already made is left as it is, and kore never creates a
+# namespace for a handed-over release. Helm's release secret stays as an inert
+# record; kore never uninstalls it and, with the flag on, never runs Helm on
+# these releases again.
+#
+# Each release takes the environment values the Helm path gives it
+# (releaseValues.<release>: the text of its values files in order, which kore
+# reads from the repository). Helm parses and merges them here, a later file
+# overriding an earlier one key by key, and the Application carries the result
+# as helm.valuesObject, so Argo CD renders the chart as `helm upgrade --values`
+# would. The values are desired state in the repository: no secret is among
+# them, and kore passes none. The gateway class and the platform domain stay
+# parameters, which Argo CD applies over the values.
+
 ---
+# Source: platform-config-delivery/templates/project.yaml
+# The AppProject for the configuration-phase releases (ADR 0043). It admits only
+# the platform registry's charts, each by its oci:// URL exactly as its
+# Application names it, and the namespaces those releases live in. Only the
+# platform operators' group may change it or its Applications.
 apiVersion: argoproj.io/v1alpha1
 kind: AppProject
 metadata:
@@ -23,6 +51,10 @@ spec:
       namespace: "kore-system"
     - server: https://kubernetes.default.svc
       namespace: "opa-system"
+  # Exactly the cluster-scoped kinds the argocd-owned components render with
+  # every flag on (an integration spec renders them and fails when one is
+  # missing or a wildcard appears). A new
+  # cluster-scoped kind in a handed-over chart is added here deliberately.
   clusterResourceWhitelist:
     - group: ""
       kind: Namespace
@@ -59,6 +91,7 @@ spec:
         - p, proj:platform-configuration:operators, applications, *, platform-configuration/*, allow
 
 ---
+# Source: platform-config-delivery/templates/applications.yaml
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -91,6 +124,7 @@ spec:
       - CreateNamespace=true
 
 ---
+# Source: platform-config-delivery/templates/applications.yaml
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -127,6 +161,7 @@ spec:
       - CreateNamespace=true
 
 ---
+# Source: platform-config-delivery/templates/applications.yaml
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -156,6 +191,7 @@ spec:
       - CreateNamespace=true
 
 ---
+# Source: platform-config-delivery/templates/applications.yaml
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -185,6 +221,7 @@ spec:
       - CreateNamespace=true
 
 ---
+# Source: platform-config-delivery/templates/applications.yaml
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -214,6 +251,7 @@ spec:
       - CreateNamespace=true
 
 ---
+# Source: platform-config-delivery/templates/applications.yaml
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:

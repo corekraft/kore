@@ -74,14 +74,14 @@ test("with the flag on the XRD differs from the flag-off XRD only by the zone an
   const on = await organizationXrd(await localWith(true));
   const off = await organizationXrd(await localWith(false));
   const withoutZone = on
-    .replace(/^ {16}# The zone[\s\S]*?^ {18}pattern: .*\n/m, "")
-    .replace(/\n {12}# A suborg's default zone[\s\S]*?message: [^\n]*/, "")
+    .replace(/^ {16}zone:\n[\s\S]*?^ {18}pattern: .*\n/m, "")
     .replace(
-      /^ {16}# The internal zone \(spec #1612\): [\s\S]*?^ {18}pattern: .*\n/m,
+      /\n {12}- rule: "self\.metadata\.name == 'platform' \|\| \(has\(self\.spec\.zone\)[\s\S]*?message: [^\n]*/,
       "",
     )
+    .replace(/^ {16}internalZone:\n[\s\S]*?^ {18}pattern: .*\n/m, "")
     .replace(
-      /\n {12}# The internal zone \(spec #1612\) sits[\s\S]*?message: "spec\.internalZone must be the suborg[^\n]*/,
+      /\n {12}- rule: "!has\(self\.spec\.internalZone\)[\s\S]*?message: "spec\.internalZone must be the suborg[^\n]*/,
       "",
     );
   assert.notEqual(withoutZone, on, "the zone block was found and removed");

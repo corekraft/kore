@@ -1,4 +1,5 @@
 ---
+# Source: golden-path-workload/templates/migration.yaml
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -12,6 +13,7 @@ metadata:
 automountServiceAccountToken: false
 
 ---
+# Source: golden-path-workload/templates/workload.yaml
 apiVersion: v1
 kind: Service
 metadata:
@@ -27,6 +29,7 @@ spec:
       targetPort: http
 
 ---
+# Source: golden-path-workload/templates/workload.yaml
 apiVersion: v1
 kind: Service
 metadata:
@@ -42,6 +45,7 @@ spec:
       targetPort: http
 
 ---
+# Source: golden-path-workload/templates/workload.yaml
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -84,6 +88,7 @@ spec:
               drop: [ALL]
 
 ---
+# Source: golden-path-workload/templates/workload.yaml
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -126,6 +131,7 @@ spec:
               drop: [ALL]
 
 ---
+# Source: golden-path-workload/templates/migration.yaml
 apiVersion: batch/v1
 kind: Job
 metadata:
@@ -155,36 +161,14 @@ spec:
       containers:
         - name: migrate
           image: "ghcr.io/corekraft/kore/kotlin-bff-template@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
-          command: ["node", "--experimental-strip-types", "src/migrate-main.ts"]
+          command: ["node","--experimental-strip-types","src/migrate-main.ts"]
           env:
-            - {
-                name: PGHOST,
-                valueFrom: { secretKeyRef: { name: auth-db-ddl, key: host } },
-              }
-            - {
-                name: PGPORT,
-                valueFrom: { secretKeyRef: { name: auth-db-ddl, key: port } },
-              }
-            - {
-                name: PGDATABASE,
-                valueFrom:
-                  { secretKeyRef: { name: auth-db-ddl, key: database } },
-              }
-            - {
-                name: PGUSER,
-                valueFrom:
-                  { secretKeyRef: { name: auth-db-ddl, key: username } },
-              }
-            - {
-                name: PGSSLMODE,
-                valueFrom:
-                  { secretKeyRef: { name: auth-db-ddl, key: sslmode } },
-              }
-            - {
-                name: PGPASSWORD,
-                valueFrom:
-                  { secretKeyRef: { name: auth-db-ddl, key: password } },
-              }
+            - {name: PGHOST, valueFrom: {secretKeyRef: {name: auth-db-ddl, key: host}}}
+            - {name: PGPORT, valueFrom: {secretKeyRef: {name: auth-db-ddl, key: port}}}
+            - {name: PGDATABASE, valueFrom: {secretKeyRef: {name: auth-db-ddl, key: database}}}
+            - {name: PGUSER, valueFrom: {secretKeyRef: {name: auth-db-ddl, key: username}}}
+            - {name: PGSSLMODE, valueFrom: {secretKeyRef: {name: auth-db-ddl, key: sslmode}}}
+            - {name: PGPASSWORD, valueFrom: {secretKeyRef: {name: auth-db-ddl, key: password}}}
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true

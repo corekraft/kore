@@ -1,4 +1,5 @@
 ---
+# Source: golden-path-workload/templates/workload.yaml
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -6,9 +7,10 @@ metadata:
   labels:
     app.kubernetes.io/part-of: auth
 data:
-  flags.json: '{"beta-search":false,"new-checkout":true}'
+  flags.json: "{\"beta-search\":false,\"new-checkout\":true}"
 
 ---
+# Source: golden-path-workload/templates/workload.yaml
 apiVersion: v1
 kind: Service
 metadata:
@@ -24,6 +26,7 @@ spec:
       targetPort: http
 
 ---
+# Source: golden-path-workload/templates/workload.yaml
 apiVersion: v1
 kind: Service
 metadata:
@@ -39,6 +42,7 @@ spec:
       targetPort: http
 
 ---
+# Source: golden-path-workload/templates/workload.yaml
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -68,7 +72,7 @@ spec:
             - name: http
               containerPort: 8080
           volumeMounts:
-            - { name: flags, mountPath: /etc/kore/flags, readOnly: true }
+            - {name: flags, mountPath: /etc/kore/flags, readOnly: true}
           startupProbe:
             httpGet: { path: /actuator/health, port: http }
             periodSeconds: 5
@@ -87,6 +91,7 @@ spec:
             name: auth-flags
 
 ---
+# Source: golden-path-workload/templates/workload.yaml
 apiVersion: apps/v1
 kind: Deployment
 metadata:
