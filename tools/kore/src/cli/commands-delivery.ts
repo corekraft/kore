@@ -1,5 +1,11 @@
-import { readFile } from "node:fs/promises";
-import { evaluateApp, gitAppSource } from "../delivery/index.js";
+import { readFile, stat } from "node:fs/promises";
+import { join } from "node:path";
+import {
+  evaluateApp,
+  gitAppSource,
+  planAppImages,
+  type PathKind,
+} from "../delivery/index.js";
 import type { CommandContext } from "./context.js";
 import { boolFlag, stringFlag, type ParsedArgs } from "./flags.js";
 import { print } from "./output.js";
@@ -7,6 +13,51 @@ import { print } from "./output.js";
 // ADR: 0169
 const SHAPE = 'such as {"1.2.2+def5678": "sha256:<hex>"}';
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * Validates one application's VERSION and images.json (ADR 0170) and prints the plan as JSON, so the
+ * platform's reusable workflow builds, evaluates and signs exactly the images it declares. Read-only:
+ * it reads the app directory and never writes to it.
+ */
+export async function appImagesCommand(
+  context: CommandContext,
+): Promise<number> {
+  const dir = context.parsed.positional[0];
+  if (dir === undefined) {
+    throw new Error(
+      "app-images needs the app directory: kore app-images <dir>",
+    );
+  }
+  const plan = await planAppImages({
+    versionText: await readOptionalText(join(dir, "VERSION")),
+    imagesText: await readOptionalText(join(dir, "images.json")),
+    migrations: (await kindOfPath(join(dir, "migrations"))) === "directory",
+    kindOf: (path) => kindOfPath(join(dir, path)),
+  });
+  print(plan, true);
+  return 0;
+}
+
+/** The kind of the path, or undefined when nothing exists there; any other read error is rethrown. */
+async function kindOfPath(path: string): Promise<PathKind | undefined> {
+  try {
+    const info = await stat(path);
+    if (info.isDirectory()) {
+      return "directory";
+    }
+    return info.isFile() ? "file" : undefined;
+  } catch (error) {
+    if (
+      typeof error === "object" &&
+      error !== null &&
+      "code" in error &&
+      error.code === "ENOENT"
+    ) {
+      return undefined;
+    }
+    throw error;
+  }
+}
 
 /**
  * Runs the deterministic evals on one application repository directory, with no network, and

@@ -2,9 +2,12 @@
 // (keyless signing) or `packages: write` (registry push), and every job states
 // its token permissions. release, mirror and charts sign on a tag; charts-main
 // signs on main (ADR 0138). Each signing job must carry its own exact `if:`, so
-// a condition that ORs in another ref is refused. The one exception is the
-// nightly failure-issue job, which opens or closes the integration tier's issue
-// (#419). Plan: infra/plans/2-implementation.md (Step 7), ADR 0044, ADR 0138.
+// a condition that ORs in another ref is refused. Two exceptions: the nightly
+// failure-issue job, which opens or closes the integration tier's issue (#419),
+// and the sign job of the platform's reusable app-images workflow, which signs
+// and attests app images for a caller pinned by full SHA (ADR 0170, #1565). That
+// job may sign only when workflow_call is its sole trigger.
+// Plan: infra/plans/2-implementation.md (Step 7), ADR 0044, ADR 0138.
 
 import { join } from "node:path";
 import { CommandError, type FileSystem } from "../runtime/index.js";
@@ -23,6 +26,13 @@ const SIGNING_JOBS = new Map<string, { gate: string; runsOn: string }>([
   ["charts-main", { gate: MAIN_GATE, runsOn: "main" }],
 ]);
 const SIGNING_JOB_NAMES = [...SIGNING_JOBS.keys()];
+
+/** The platform's reusable app-images workflow (ADR 0170, #1565): only its `sign` job may hold a signing scope, and only when workflow_call is the file's sole trigger, so a caller pinned by SHA runs it. */
+const APP_IMAGES = {
+  file: "app-images.yml",
+  job: "sign",
+  trigger: "workflow_call",
+} as const;
 
 /** The one job outside release.yaml that may hold a write scope: exactly these scopes, after the integration job, on the scheduled main run (ADR 0044). */
 const ISSUE_JOB = {
@@ -172,7 +182,36 @@ function issueJobProblems(file: string, job: Node): string[] {
   return problems;
 }
 
-function jobProblems(file: string, name: string, job: unknown): string[] {
+/** The app-images file's signing scopes: only its sign job may hold them, and only when workflow_call is the file's sole trigger. */
+function appImagesSigningProblems(
+  file: string,
+  name: string,
+  signing: string[],
+  on: string[],
+): string[] {
+  if (signing.length === 0) {
+    return [];
+  }
+  if (name !== APP_IMAGES.job) {
+    return signing.map(
+      (scope) =>
+        `${file}: job ${name} requests ${scope}: write; only the ${APP_IMAGES.job} job of ${file} may sign or push, so drop it`,
+    );
+  }
+  if (on.length === 1 && on[0] === APP_IMAGES.trigger) {
+    return [];
+  }
+  return [
+    `${file}: job ${name} may sign or push only when ${APP_IMAGES.trigger} is the sole trigger, but ${file} runs on ${on.join(", ") || "no trigger"}; keep only \`on: ${APP_IMAGES.trigger}\``,
+  ];
+}
+
+function jobProblems(
+  file: string,
+  name: string,
+  job: unknown,
+  on: string[],
+): string[] {
   if (file === ISSUE_JOB.file && name === ISSUE_JOB.name && isMap(job)) {
     return issueJobProblems(file, job);
   }
@@ -186,7 +225,9 @@ function jobProblems(file: string, name: string, job: unknown): string[] {
   const signing = scopes.filter((s) => SIGNING_SCOPES.includes(s));
   const signer = isRelease ? SIGNING_JOBS.get(name) : undefined;
   const problems: string[] = [];
-  if (signer === undefined) {
+  if (file === APP_IMAGES.file) {
+    problems.push(...appImagesSigningProblems(file, name, signing, on));
+  } else if (signer === undefined) {
     for (const scope of signing) {
       problems.push(
         `${file}: job ${name} requests ${scope}: write; only the ${SIGNING_JOB_NAMES.slice(0, -1).join(", ")} and ${SIGNING_JOB_NAMES[SIGNING_JOB_NAMES.length - 1]} jobs of ${RELEASE} may sign or push, so drop it`,
@@ -220,12 +261,12 @@ function fileProblems(file: string, text: string): string[] {
       `${file}: top-level permissions must be present and read-only; add \`permissions: {}\` or \`contents: read\``,
     );
   }
+  const on = triggers(workflow["on"] ?? workflow["true"]);
   const jobs = isMap(workflow["jobs"]) ? workflow["jobs"] : {};
   for (const [name, job] of Object.entries(jobs)) {
-    problems.push(...jobProblems(file, name, job));
+    problems.push(...jobProblems(file, name, job, on));
   }
   if (file === RELEASE) {
-    const on = triggers(workflow["on"] ?? workflow["true"]);
     for (const trigger of on.filter((t) => PR_TRIGGERS.includes(t))) {
       problems.push(
         `${file}: must not run on ${trigger}; a pull request could mint a trusted signature, so remove the trigger`,

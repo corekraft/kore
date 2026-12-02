@@ -1,0 +1,214 @@
+// The platform's reusable app-images workflow, read from the repository: its trigger and inputs, its
+// pinned actions and builder, the order of its steps (every eval runs before any signature, so a failing
+// eval signs nothing), and the signer guard's verdict on it. The refusal cases run the workflow's own step
+// scripts under bash in a temporary directory, with stub commands on PATH, so a refusal is observed rather
+// than read. The guard's rules are unit-tested in src/hook/workflow-permissions-app-images.spec.ts.
+// Plan: infra/plans/2-implementation.md, ADR 0170, #1565.
+
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import { cleanGitEnv } from "../../src/testing/index.js";
+import {
+  removeStepRoots,
+  runStep,
+  text,
+} from "./app-images-workflow-support.js";
+
+afterEach(removeStepRoots);
+
+const DIGEST = `sha256:${"a".repeat(64)}`;
+const SHA = "0123456789abcdef0123456789abcdef01234567";
+const REF = "ghcr.io/corekraft/kore/api";
+const NO_COMMIT = "1".repeat(40);
+
+describe("the app-images workflow is a reusable workflow with no inputs", () => {
+  it("is triggered by workflow_call alone, so a caller pins it by SHA and nothing else runs it", async () => {
+    const body = await text();
+    expect(body).toMatch(/^on:\n {2}workflow_call:\n/m);
+    expect(body).not.toMatch(
+      /^ {2}(push|pull_request|pull_request_target|workflow_dispatch|schedule|workflow_run):/m,
+    );
+  });
+
+  it("declares no inputs or secrets that could disable an eval", async () => {
+    expect(await text()).not.toMatch(/^\s*(inputs|secrets):/m);
+  });
+});
+
+describe("the app-images workflow pins every action and never skips a failure", () => {
+  it("pins each action to a full commit SHA", async () => {
+    const uses = [...(await text()).matchAll(/uses:\s*\S+@(\S+)/g)].map(
+      (m) => m[1],
+    );
+    expect(uses.length).toBeGreaterThan(0);
+    for (const ref of uses) {
+      expect(ref).toMatch(/^[0-9a-f]{40}\b/);
+    }
+  });
+
+  it("pins the BuildKit builder image by version and digest, not by its floating default tag", async () => {
+    expect(await text()).toMatch(
+      /docker buildx create[\s\S]*?--driver-opt image=moby\/buildkit:v\d+\.\d+\.\d+@sha256:[0-9a-f]{64}\s/,
+    );
+  });
+
+  it("has no continue-on-error and no always(), which could run a signature past a failed step", async () => {
+    const body = await text();
+    expect(body).not.toContain("continue-on-error");
+    expect(body).not.toContain("always()");
+  });
+});
+
+describe("the app-images workflow evaluates before it signs, attests and tags", () => {
+  it("runs kore eval on the candidates before any cosign sign, attest or tag step", async () => {
+    const body = await text();
+    const evalAt = body.indexOf('node "$KORE" eval');
+    const signAt = body.indexOf("cosign sign");
+    const attestAt = body.indexOf("cosign attest");
+    const tagAt = body.indexOf("imagetools create --tag");
+    expect(evalAt).toBeGreaterThan(0);
+    expect(evalAt).toBeLessThan(signAt);
+    expect(signAt).toBeLessThan(attestAt);
+    expect(attestAt).toBeLessThan(tagAt);
+  });
+
+  it("builds each image by digest, with no tag at build time", async () => {
+    expect(await text()).toContain("push-by-digest=true");
+  });
+});
+
+describe("the app-images workflow names the fix when a build reports no digest, and signs nothing", () => {
+  it("names the fix when a build reports no image digest", async () => {
+    const result = runStep(
+      await text(),
+      "Build and push each image by digest, with no tag",
+      {
+        env: (root) => ({
+          OUT: join(root, "out"),
+          REGISTRY: "ghcr.io",
+          REPO: "corekraft/kore",
+          SHA,
+        }),
+        stubs: {
+          // buildx create succeeds; the version tag is not yet published; buildx build writes metadata with no digest.
+          docker: `if [[ "$2" == "imagetools" ]]; then echo "manifest unknown" >&2; exit 1; fi
+if [[ "$2" == "build" ]]; then
+  while [[ $# -gt 0 ]]; do
+    if [[ "$1" == "--metadata-file" ]]; then echo '{}' > "$2"; fi
+    shift
+  done
+fi`,
+        },
+        setup: (root) => {
+          mkdirSync(join(root, "out"));
+          writeFileSync(
+            join(root, "out", "plan.json"),
+            JSON.stringify({ version: "1.2.3" }),
+          );
+          writeFileSync(
+            join(root, "out", "images.ndjson"),
+            `${JSON.stringify({ name: "api", context: "api", dockerfile: "api/Dockerfile", carriesPlan: true })}\n`,
+          );
+        },
+      },
+    );
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain("api: the build reported no image digest");
+    expect(result.stderr).toContain("push-by-digest");
+    expect(result.stderr).toContain("rerun the workflow");
+  });
+});
+
+describe("the app-images workflow refuses a step it cannot complete, and signs nothing", () => {
+  it("refuses an eval whose push has no base commit, and names the push it needs", async () => {
+    const result = runStep(
+      await text(),
+      "Check that the push has a base commit for the eval",
+      {
+        env: (root) => ({ APP: join(root, "app"), BASE: NO_COMMIT }),
+        setup: (root) => {
+          mkdirSync(join(root, "app"));
+          spawnSync("git", ["init", "-q", join(root, "app")], {
+            env: cleanGitEnv(),
+          });
+        },
+      },
+    );
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain("github.event.before");
+  });
+
+  it("fails closed when an image has other than three attestations, and runs no cosign or mise", async () => {
+    const result = runStep(
+      await text(),
+      "Attest each image with its three predicates",
+      {
+        env: (root) => ({ OUT: join(root, "out") }),
+        stubs: {
+          cosign: `echo cosign >> "$(dirname "$0")/../calls"`,
+          mise: `echo mise >> "$(dirname "$0")/../calls"`,
+        },
+        setup: (root) => {
+          mkdirSync(join(root, "out"));
+          writeFileSync(
+            join(root, "out", "candidates.ndjson"),
+            `${JSON.stringify({ name: "api", ref: REF, digest: DIGEST })}\n`,
+          );
+          writeFileSync(
+            join(root, "out", "api.eval.json"),
+            JSON.stringify({
+              attestations: {
+                provenance: { predicateType: "x", predicate: {} },
+                sbom: { predicateType: "y", predicate: {} },
+              },
+            }),
+          );
+        },
+      },
+    );
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain(
+      "kore eval's report for api held 2 attestations, not three, so api is not attested (images before it may already be); report it against corekraft/kore, then rerun the workflow",
+    );
+    expect(result.stderr).not.toContain("nothing is attested");
+    expect(existsSync(join(result.root, "calls"))).toBe(false);
+  });
+});
+
+describe("the app-images workflow says what it could not read from the registry, and signs nothing", () => {
+  it("names the image and tag it could not inspect, and the fix, when the registry read fails", async () => {
+    const result = runStep(
+      await text(),
+      "Evaluate each image; a failing eval stops the run before any signature",
+      {
+        env: (root) => ({
+          OUT: join(root, "out"),
+          REGISTRY: "ghcr.io",
+          SHA,
+          BASE: NO_COMMIT,
+          APP: join(root, "app"),
+          KORE: join(root, "kore.js"),
+        }),
+        stubs: {
+          docker: `echo "Error: denied: permission_denied: write_package" >&2; exit 1`,
+        },
+        setup: (root) => {
+          mkdirSync(join(root, "out"));
+          writeFileSync(
+            join(root, "out", "plan.json"),
+            JSON.stringify({ version: "1.2.3", migrations: false, images: [] }),
+          );
+          writeFileSync(
+            join(root, "out", "candidates.ndjson"),
+            `${JSON.stringify({ name: "api", ref: REF, digest: DIGEST, carriesPlan: true })}\n`,
+          );
+        },
+      },
+    );
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain(`${REF}:1.2.3_0123456789ab`);
+    expect(result.stderr).toContain("packages: write");
+  });
+});

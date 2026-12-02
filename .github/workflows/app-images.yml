@@ -1,0 +1,251 @@
+# The platform's reusable app-images workflow (ADR 0170, #1565). An application
+# repository calls it from its own workflow, pinned by the full commit SHA of a
+# platform release, and grants that caller job id-token: write and packages:
+# write (a called job cannot hold more than its caller grants). It takes no
+# inputs, so no caller can skip an eval.
+#
+# It reads the application's VERSION and images.json at the app root (kore
+# app-images), builds each image by digest with no tag, runs kore eval once per
+# image, and signs and attests every image only when all of them passed. The
+# version tag is applied after signing. The build, eval, sign, attest and push
+# steps share one job, because the job that pushes must hold the signing scopes;
+# the signer guard (tools/harness/src/hook/workflow-permissions.ts) allows only
+# this job, and only with workflow_call as the file's sole trigger.
+#
+# Not here, in a follow-up ticket: container smoke, the distroless and non-root
+# check, the secret scan, the pinned-dependency check, the app's unit tests and
+# the N-1 scratch database. Until that ticket lands, a release that adds a
+# migration fails closed, because kore eval refuses it without the N-1 inputs.
+#
+# The version tag is <semver>_<12-char SHA>. The eval's version is
+# <semver>+<sha>, and an OCI tag cannot hold "+", so the tag swaps it for "_". A
+# tag is a label only: admission trusts the signed digest, never a tag (ADR 0170).
+
+on:
+  workflow_call:
+
+permissions: {}
+
+jobs:
+  sign:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      id-token: write
+      packages: write
+    env:
+      MISE_TASK_RUN_AUTO_INSTALL: "false"
+      # The caller's workspace: the application is checked out in app/, and the
+      # platform's kore executable is built in platform/.
+      APP: ${{ github.workspace }}/app
+      KORE: ${{ github.workspace }}/platform/tools/kore/dist/src/cli/cli.js
+      REGISTRY: ghcr.io
+      REPO: ${{ github.repository }}
+      SHA: ${{ github.sha }}
+      # The caller's commit before this push: the base that kore eval compares with.
+      BASE: ${{ github.event.before }}
+      ISSUER: https://token.actions.githubusercontent.com
+    steps:
+      - name: Resolve the platform commit from this workflow's own identity
+        id: platform
+        run: |
+          set -euo pipefail
+          # In a called workflow the github context is the caller's, so github.workflow_sha is the app's
+          # commit. The job's OIDC token names this workflow file and its commit in the job_workflow_ref
+          # and job_workflow_sha claims, which is the platform commit the caller pinned.
+          workflow="corekraft/kore/.github/workflows/app-images.yml"
+          if [[ -z "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" || -z "${ACTIONS_ID_TOKEN_REQUEST_TOKEN:-}" ]]; then
+            echo "app-images cannot read its own platform commit: this job has no OIDC token. Grant id-token: write to the job that calls $workflow, then rerun the workflow." >&2
+            exit 1
+          fi
+          token="$(curl -fsS -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL" | jq -r .value)"
+          claims="${token#*.}"
+          claims="$(tr '_-' '/+' <<< "${claims%%.*}")"
+          while (( ${#claims} % 4 )); do claims+="="; done
+          claims="$(base64 -d <<< "$claims")"
+          ref="$(jq -r '.job_workflow_ref // ""' <<< "$claims")"
+          sha="$(jq -r '.job_workflow_sha // ""' <<< "$claims")"
+          if [[ "$ref" != "$workflow@"* || ! "$sha" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "app-images cannot check out the platform: its OIDC token names workflow '$ref' at '$sha', not a 40-character commit of $workflow. Call it as $workflow@<full commit SHA>, then rerun the workflow." >&2
+            exit 1
+          fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+      - name: Check out the platform at the commit the caller pinned
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: corekraft/kore
+          ref: ${{ steps.platform.outputs.sha }}
+          path: platform
+          persist-credentials: false
+      - name: Check out the application at the caller's commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: app
+          # kore eval diffs the candidate against its base, so it needs the history.
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install the platform's pinned tools
+        uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b
+        with:
+          working_directory: platform
+          install: true
+          install_args: node cosign
+          # No cache: this workflow signs, and a restored cache is not trusted to sign.
+          cache: false
+      - name: Build the kore executable
+        working-directory: platform
+        run: |
+          set -euo pipefail
+          mise exec -- npm ci --prefix tools/kore
+          mise exec -- npm --prefix tools/kore run build
+      - name: Validate the application's version and images
+        working-directory: platform
+        run: |
+          set -euo pipefail
+          # Scratch files for this run. The runner context is not readable at job level,
+          # so the directory is set here and later steps read it from GITHUB_ENV.
+          OUT="$RUNNER_TEMP/app-images"
+          echo "OUT=$OUT" >> "$GITHUB_ENV"
+          mkdir -p "$OUT"
+          mise exec -- node "$KORE" app-images "$APP" > "$OUT/plan.json"
+          cat "$OUT/plan.json"
+          jq -c '.images[]' "$OUT/plan.json" > "$OUT/images.ndjson"
+      - name: Check that the push has a base commit for the eval
+        run: |
+          set -euo pipefail
+          if ! git -C "$APP" cat-file -e "${BASE}^{commit}" 2>/dev/null; then
+            echo "app-images needs the push's base commit (github.event.before), which is not a commit here; call this workflow from a push" >&2
+            exit 1
+          fi
+      - name: Log in to the registry
+        env:
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTOR: ${{ github.actor }}
+        run: printf '%s' "$REGISTRY_TOKEN" | docker login "$REGISTRY" --username "$ACTOR" --password-stdin
+      - name: Build and push each image by digest, with no tag
+        working-directory: app
+        run: |
+          set -euo pipefail
+          # The builder is BuildKit v0.35.1 by digest. The driver's default tag floats, and the builder
+          # is what makes the signed image, so it must not change between runs.
+          docker buildx create --name app-images --driver docker-container \
+            --driver-opt image=moby/buildkit:v0.35.1@sha256:baf6138eb8c37644800c7c913fba051e840ebb9ba13eaf92d92ef9a1712d0b4c \
+            --use
+          tag="$(jq -r .version "$OUT/plan.json")_${SHA:0:12}"
+          : > "$OUT/candidates.ndjson"
+          while read -r -u 3 image; do
+            name="$(jq -r .name <<< "$image")"
+            context="$(jq -r .context <<< "$image")"
+            dockerfile="$(jq -r .dockerfile <<< "$image")"
+            carries="$(jq -r .carriesPlan <<< "$image")"
+            ref="$REGISTRY/${REPO,,}/$name"
+            # An earlier run applies the version tag only after it has signed every image of this commit, so a
+            # tag that already resolves names a signed digest. Skip the image: a rebuild gets a new digest, which
+            # kore eval refuses as a version already published, so a rerun could never finish.
+            signed_err="$OUT/$name.signed.err"
+            if signed="$(docker buildx imagetools inspect "$ref:$tag" --format '{{.Manifest.Digest}}' 2> "$signed_err")"; then
+              echo "$name: $ref:$tag is already signed at $signed by an earlier run, so it is not rebuilt or signed again"
+              continue
+            elif ! grep -qi 'not found\|manifest unknown' "$signed_err"; then
+              cat "$signed_err" >&2
+              echo "$name: could not read $ref:$tag from the registry, so nothing is signed. Check the registry login for $REGISTRY and that this job holds packages: write, then rerun the workflow." >&2
+              exit 1
+            fi
+            meta="$OUT/$name.build.json"
+            docker buildx build \
+              --file "$dockerfile" \
+              --output "type=image,name=$ref,push=true,push-by-digest=true,name-canonical=true" \
+              --metadata-file "$meta" \
+              "$context"
+            digest="$(jq -r '.["containerimage.digest"]' "$meta")"
+            if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+              echo "$name: the build reported no image digest, so nothing is signed. Check the buildx output above and that the builder pushed $ref with push-by-digest, then rerun the workflow." >&2
+              exit 1
+            fi
+            jq -cn --arg name "$name" --arg ref "$ref" --arg digest "$digest" \
+              --argjson carries "$carries" \
+              '{name: $name, ref: $ref, digest: $digest, carriesPlan: $carries}' \
+              >> "$OUT/candidates.ndjson"
+          done 3< "$OUT/images.ndjson"
+          cat "$OUT/candidates.ndjson"
+      - name: Evaluate each image; a failing eval stops the run before any signature
+        working-directory: platform
+        run: |
+          set -euo pipefail
+          semver="$(jq -r .version "$OUT/plan.json")"
+          short="${SHA:0:12}"
+          version="$semver+$short"
+          tag="${semver}_${short}"
+          today="$(date -u +%F)"
+          while read -r -u 3 candidate; do
+            name="$(jq -r .name <<< "$candidate")"
+            ref="$(jq -r .ref <<< "$candidate")"
+            digest="$(jq -r .digest <<< "$candidate")"
+            carries="$(jq -r .carriesPlan <<< "$candidate")"
+            # The version this run would take, if an earlier run already tagged it: kore
+            # eval refuses it for another digest. Any other inspect failure stops the run.
+            published="$OUT/$name.published.json"
+            inspect_err="$OUT/$name.inspect.err"
+            if existing="$(docker buildx imagetools inspect "$ref:$tag" --format '{{.Manifest.Digest}}' 2> "$inspect_err")"; then
+              jq -n --arg version "$version" --arg digest "$existing" '{($version): $digest}' > "$published"
+            elif grep -qi 'not found\|manifest unknown' "$inspect_err"; then
+              echo '{}' > "$published"
+            else
+              cat "$inspect_err" >&2
+              echo "$name: could not read $ref:$tag from the registry, so nothing is signed. Check the registry login for $REGISTRY and that this job holds packages: write, then rerun the workflow." >&2
+              exit 1
+            fi
+            extra=()
+            if [[ "$carries" == "true" ]]; then
+              extra=(--carries-plan)
+            fi
+            report="$OUT/$name.eval.json"
+            if ! mise exec -- node "$KORE" eval "$APP" --base "$BASE" --version "$version" \
+              --digest "$digest" --published "$published" --today "$today" "${extra[@]}" > "$report"; then
+              cat "$report" >&2
+              echo "$name: kore eval failed, so nothing is signed" >&2
+              exit 1
+            fi
+            echo "$name: eval passed"
+          done 3< "$OUT/candidates.ndjson"
+      - name: Sign each image digest, keylessly
+        working-directory: platform
+        run: |
+          set -euo pipefail
+          while read -r -u 3 candidate; do
+            ref="$(jq -r .ref <<< "$candidate")"
+            digest="$(jq -r .digest <<< "$candidate")"
+            mise exec -- cosign sign --yes "$ref@$digest"
+          done 3< "$OUT/candidates.ndjson"
+      - name: Attest each image with its three predicates
+        working-directory: platform
+        run: |
+          set -euo pipefail
+          while read -r -u 3 candidate; do
+            name="$(jq -r .name <<< "$candidate")"
+            ref="$(jq -r .ref <<< "$candidate")"
+            digest="$(jq -r .digest <<< "$candidate")"
+            entries="$OUT/$name.attestations.ndjson"
+            jq -c '.attestations | to_entries[]' "$OUT/$name.eval.json" > "$entries"
+            if [[ "$(wc -l < "$entries")" -ne 3 ]]; then
+              echo "kore eval's report for $name held $(wc -l < "$entries") attestations, not three, so $name is not attested (images before it may already be); report it against corekraft/kore, then rerun the workflow" >&2
+              exit 1
+            fi
+            while read -r -u 4 entry; do
+              kind="$(jq -r .key <<< "$entry")"
+              type="$(jq -r .value.predicateType <<< "$entry")"
+              predicate="$OUT/$name.$kind.predicate.json"
+              jq -c .value.predicate <<< "$entry" > "$predicate"
+              mise exec -- cosign attest --yes --type "$type" --predicate "$predicate" "$ref@$digest"
+            done 4< "$entries"
+          done 3< "$OUT/candidates.ndjson"
+      - name: Apply the version tag after signing
+        run: |
+          set -euo pipefail
+          tag="$(jq -r .version "$OUT/plan.json")_${SHA:0:12}"
+          while read -r -u 3 candidate; do
+            ref="$(jq -r .ref <<< "$candidate")"
+            digest="$(jq -r .digest <<< "$candidate")"
+            docker buildx imagetools create --tag "$ref:$tag" "$ref@$digest"
+          done 3< "$OUT/candidates.ndjson"
