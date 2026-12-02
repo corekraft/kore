@@ -115,11 +115,12 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
 - **Each delivered service at its default host** (capability
   `service-default-hostname`). A service gets
   `<service>.<organization>.<platform domain>`. The golden-path workload chart
-  renders, for that host, a Gateway, a certificate request and a route in the
-  service namespace, or, with `platform-shared-gateway` on and the host inside
-  the platform domain, only a route on the shared Gateway. The certificate
-  request is Names and certificates' rule, rendered in the same file until
-  #2553 splits it out; this domain owns the Gateway and the route. Decided by
+  renders, for that host, a Gateway and a route in the service namespace, plus
+  a certificate request from `templates/certificate.yaml`, or, with
+  `platform-shared-gateway` on and the host inside the platform domain, only a
+  route on the shared Gateway. The certificate request is Names and
+  certificates' rule, which that domain owns (#2553 split it out of
+  `ingress.yaml`); this domain owns the Gateway and the route. Decided by
   [ADR 0042](../names-certificates/decisions/0042-organization-domains-by-delegation.md#decision),
   "Every organization gets one default zone", Names and certificates' ADR,
   whose zones this domain reads (#2554).
@@ -209,10 +210,10 @@ unless it restates a rule cited beside it.
   against Names and certificates, which owns the local CA, the issuers, every
   certificate request, the platform DNS and ExternalDNS
   ([AGENTS.md](../../../AGENTS.md#platform), One owner per resource). A
-  listener names the Secret it serves. The workload chart's `ingress.yaml`
-  still renders a service's certificate request beside its Gateway and route;
-  that object is Names and certificates', and #2553 moves it into a template
-  that domain owns.
+  listener names the Secret it serves. The workload chart's `certificate.yaml`
+  renders a service's certificate request beside its Gateway and route; that
+  object is Names and certificates', and #2553 moved it into a template that
+  domain owns.
 - **Publishing a Gateway on a host port, or the port table.** Name serving
   does not offer it today; it would come as a filed capability request against
   Host and node, which owns the host's network role (#1628, #1632)
@@ -235,8 +236,8 @@ unless it restates a rule cited beside it.
   that resolves a name to the Gateway, ExternalDNS and the domain
   ([ADRs 0013, 0042, 0132, 0157, 0158](../../decisions/classification.yaml)).
   This domain owns the listener that presents a certificate; that domain owns
-  the certificate and its request, including the one `ingress.yaml` renders
-  today (#2553). ADR 0042 is that domain's ADR. It decides this domain's
+  the certificate and its request, including the one `certificate.yaml` renders
+  (#2553). ADR 0042 is that domain's ADR. It decides this domain's
   default host and hostname-ownership rule from the organizations' zones, which
   that domain offers and this one reads (#2554), so both capabilities list
   `names-certificates` among their products.
@@ -251,8 +252,8 @@ unless it restates a rule cited beside it.
   composition renders each suborg's internal wildcard ListenerSet (#1634) from
   this domain's template and RBAC (`suborg-listener-set-rbac.yaml`).
 - **Golden-path app kit** owns the workload chart; this domain owns its
-  `ingress.yaml`, which renders a service's Gateway and route, and today also
-  its certificate request (#2553).
+  `ingress.yaml`, which renders a service's Gateway and route; its certificate
+  request is Names and certificates' (#2553).
 - **App release pipeline** owns the delivery ApplicationSet that hands the
   workload chart its `ingress.host` and `ingress.sharedGateway`.
 - **Data services** owns each database's TLS route (ADR 0139); this domain owns
@@ -330,8 +331,8 @@ The `owns:` globs above are the claim; the ownership check reads them.
   the secret store, backup facts, the mesh policy, the wildcard certificate)
   stays with its own domains.
 - `infra/charts/golden-path-workload/templates/ingress.yaml` and its golden
-  fixture: a service's Gateway and route. The certificate request it also
-  renders is Names and certificates' until #2553 splits it out.
+  fixture: a service's Gateway and route. The certificate request is in
+  `certificate.yaml`, which Names and certificates' owns (#2553).
 - `infra/charts/platform-apis/templates/suborg-listener-set-rbac.yaml`: what a
   suborg may do with ListenerSets.
 - `infra/charts/kore-hostname-ownership*/**`, `hostnameownership.yaml` and the

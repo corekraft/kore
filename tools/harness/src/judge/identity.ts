@@ -41,15 +41,31 @@ function identicalPaths(stdout: string, stderr: string): Set<string> {
   );
 }
 
+const TEMPLATES = /^(.+?\/)templates\//u;
+
+function confinedToOneChart(files: readonly ChangedFile[]): boolean {
+  const roots = new Set(
+    files
+      .flatMap((f) => [f.path, f.previousPath])
+      .map((path) => TEMPLATES.exec(path)?.[1]),
+  );
+  return roots.size === 1 && !roots.has(undefined);
+}
+
+const named = (f: ChangedFile) => `${f.previousPath} -> ${f.path}`;
+
 export async function readIdentity(
   run: { runner: Runner; root: string; pattern: Pattern },
   range: { baseSha: string; headSha: string },
   files: readonly ChangedFile[],
   unavailable: (note: string) => void,
 ): Promise<ProvenPaths> {
-  const candidates = files
-    .filter((f) => !f.deleted && f.path === f.previousPath)
-    .map((f) => f.path);
+  const split = confinedToOneChart(files);
+  const candidates = split
+    ? [...new Set(files.flatMap((f) => [f.path, f.previousPath]))]
+    : files
+        .filter((f) => !f.deleted && f.path === f.previousPath)
+        .map((f) => f.path);
   if (run.pattern !== "no-behaviour-change" || candidates.length === 0) {
     return NONE_PROVEN;
   }
@@ -68,7 +84,19 @@ export async function readIdentity(
   );
   try {
     const identical = identicalPaths(done.stdout, done.stderr);
-    return new Set(candidates.filter((path) => identical.has(path)));
+    const proven = candidates.filter((path) => identical.has(path));
+    if (!split) {
+      return new Set(proven);
+    }
+    const renames = files
+      .filter(
+        (f) =>
+          f.path !== f.previousPath &&
+          identical.has(f.path) &&
+          identical.has(f.previousPath),
+      )
+      .map(named);
+    return new Set([...proven, ...renames]);
   } catch (error) {
     if (error instanceof IdentityUnavailableError) {
       unavailable(`identity check unavailable: ${error.message}`);

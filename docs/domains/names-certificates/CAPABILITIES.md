@@ -279,9 +279,10 @@ for vps.
 A delivered service's default host, `<service>.<organization>.<platform domain>`,
 gets a cert-manager `Certificate` named `<service>-tls`, for that one host,
 from the ClusterIssuer the delivery hands the chart (`kore-local-ca` by
-default). The golden-path workload chart's `templates/ingress.yaml` renders it
-today, beside Name serving's Gateway and route; #2553 moves it into a template
-this domain owns, rendering the same object.
+default). The golden-path workload chart renders it from
+`templates/certificate.yaml`, beside Name serving's Gateway and route in
+`ingress.yaml`; #2553 moved it into a template this domain owns, rendering the
+same object.
 
 - **Decided by**
   [ADR 0042](decisions/0042-organization-domains-by-delegation.md#consequences)

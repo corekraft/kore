@@ -29,20 +29,6 @@ spec:
       allowedRoutes:
         namespaces: {from: Same}
 ---
-apiVersion: cert-manager.io/v1
-kind: Certificate
-metadata:
-  name: {{ $.Values.service }}-tls
-  labels:
-    app.kubernetes.io/part-of: {{ $.Values.service }}
-spec:
-  secretName: {{ $.Values.service }}-tls
-  dnsNames:
-    - {{ .host | quote }}
-  issuerRef:
-    kind: ClusterIssuer
-    name: {{ .issuer | default "kore-local-ca" }}
----
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
