@@ -4,13 +4,15 @@ export async function mapLimited<T, R>(
   step: (item: T) => Promise<R>,
 ): Promise<R[]> {
   const results: R[] = [];
-  let next = 0;
+  const queue = items.entries();
   let failed = false;
   const worker = async (): Promise<void> => {
-    while (!failed && next < items.length) {
-      const at = next++;
+    for (const [at, item] of queue) {
+      if (failed) {
+        return;
+      }
       try {
-        results[at] = await step(items[at] as T);
+        results[at] = await step(item);
       } catch (error) {
         failed = true;
         throw error;
