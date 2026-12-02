@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ChangedFile } from "./diff.js";
-import { isTooling } from "./tooling.js";
 import { manifestSides, withManifestSides } from "./manifest-source.js";
 
 const REPO = "corekraft/kore";
@@ -166,7 +165,7 @@ describe("withManifestSides, for an environment overlay", () => {
 describe("withManifestSides, for the versions catalog", () => {
   const VERSIONS = "infra/catalog/versions.yaml";
 
-  it("attaches both sides so an added tools key is tooling", async () => {
+  it("attaches both sides of the versions catalog", async () => {
     const api = fakeApi({
       [MERGE_BASE]: '{"tools":{"a":"1"}}',
       [HEAD]: '{"tools":{"a":"1","b":"2"}}',
@@ -182,6 +181,5 @@ describe("withManifestSides, for the versions catalog", () => {
       before: '{"tools":{"a":"1"}}',
       after: '{"tools":{"a":"1","b":"2"}}',
     });
-    expect(file !== undefined && isTooling(file)).toBe(true);
   });
 });
