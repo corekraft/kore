@@ -1,8 +1,8 @@
 ---
-status: proposed
+status: accepted
 summary: An application declares boolean flags in flags.yaml in its repository, default off and prefixed by its service; the platform holds each flag's on/off state in git and delivers it to the pods as a mounted ConfigMap the app re-reads every 30 seconds; the app never sets its own state, an overdue flag only warns, and the platform turns a flag on under a controlled rollout (see the activation ADR).
-date: 2026-11-20
-last-verified: 2026-11-20
+date: 2026-12-02
+last-verified: 2026-12-02
 ---
 
 # ADR 0169: An app declares its flags and the platform holds their state
@@ -10,6 +10,10 @@ last-verified: 2026-11-20
 Source: [#1485](https://github.com/corekraft/kore/issues/1485), decisions 6 and 15 of the owner interview record [#1478](https://github.com/corekraft/kore/issues/1478), and the owner's answers on #1485 (2026-11-20)
 
 Refines: [ADR 0077](../../../decisions/0077-live-proof-gates-activation-not-merge.md) (flags are an overlay `features:` map; no runtime flag service)
+
+## Status
+
+Accepted on 2026-12-02 by the owner on [issue #2493](https://github.com/corekraft/kore/issues/2493), as written: the app's flag state lives in a separate per-app state file in git, beside the app record. Proposed 2026-11-20.
 
 ## Context
 

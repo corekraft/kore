@@ -1,7 +1,7 @@
 ---
 status: active
-summary: The capabilities App flags offers, each with its status written by harness capability status from its evidence, its flag, the products it serves and its items.
-last-verified: 2026-11-29
+summary: The capabilities App flags offers, each with its status written by harness capability status from its evidence, its flag, the products it serves and its items; the state file is decided by ADR 0169 (accepted on #2493) beside ADR 0077, and an app's flags manifest is decided by ADR 0169.
+last-verified: 2026-12-02
 capabilities:
   [
     {
@@ -12,7 +12,18 @@ capabilities:
       products:
         [app-flags, ship-an-app, golden-path, app-release, evidence-activation],
       items: [1571, 2493, 2494, 2495],
-      decided-by: [77],
+      decided-by: [77, 169],
+      environments: {},
+    },
+    {
+      id: app-flag-declaration,
+      title: "An app declares its flags in flags.yaml, default off and prefixed by its service, and an overdue flag only warns",
+      status: decided,
+      flag: none,
+      flag-reason: "The manifest is read and attested, and an expiry warning only reports; a warning never fails a release, so no feature flag guards either",
+      products: [app-flags, ship-an-app],
+      items: [],
+      decided-by: [169],
       environments: {},
     },
   ]
@@ -33,9 +44,10 @@ pods as the directory `/etc/kore/flags`, holding `flags.json`; anything unknown,
 malformed or missing reads as off.
 
 - **Decided by** ADR 0077's refinement of 2026-11-23 (accepted): an app flag's
-  state is held in git and rendered into a file the app mounts. #2493 settles
-  where the state file lives and whether ADR 0169 is accepted; once it does,
-  `decided-by` is updated to name the ADRs it settles on.
+  state is held in git and rendered into a file the app mounts; and
+  [ADR 0169](decisions/0169-an-app-declares-its-flags-and-the-platform-holds-their-state.md#decision)
+  (accepted on #2493, 2026-12-02): the state is one file in this repository,
+  separate from the app record.
 - **Flag:** `app-delivery`, declared in `infra/catalog/flags.yaml` and off in
   every environment.
 - **Products:** App flags itself; Ship an app from push to flag-on, which
@@ -47,8 +59,21 @@ malformed or missing reads as off.
   pipeline) and #2493 (the decision).
 - **Environments:** none activated yet.
 
-## Not yet a capability
+## app-flag-declaration
 
-The flags manifest an app declares (`flags.yaml`) and its expiry warnings are
-built, but rest on ADR 0169, which is `proposed`. They enter this list once
-#2493 decides it.
+An app's `flags.yaml` lists each flag with its name prefixed by its service,
+default off, owner, safety pattern, expiry and rollout. The platform workflow
+attests the manifest, and an expiry warning reads the manifest and reports; a
+flag past its expiry warns in the eval result and the owner digest, and never
+fails a release.
+
+- **Decided by**
+  [ADR 0169](decisions/0169-an-app-declares-its-flags-and-the-platform-holds-their-state.md#decision)
+  (accepted on #2493, 2026-12-02): "Declared by the app" and "Expiry warns and
+  never blocks".
+- **Flag:** none. The manifest is read and attested, and an expiry warning only
+  reports; no feature flag guards either.
+- **Products:** App flags itself, and Ship an app, whose eval reads the manifest.
+- **Items:** none filed against it. The parser (`flags-manifest.ts`) and the
+  expiry warnings (`flag-expiry.ts`) are built.
+- **Environments:** none.
