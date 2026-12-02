@@ -18,6 +18,7 @@ import * as registryAuth from "./registry-auth.js";
 import * as registryTls from "./registry-tls.js";
 import * as k3dRegistryTrust from "./k3d-registry-trust.js";
 import * as registryClient from "./registry-client.js";
+import * as registryCopy from "./registry-copy.js";
 import * as localPublish from "./local-publish.js";
 import * as registryRotation from "./registry-rotation.js";
 import * as releaseImage from "./release-image.js";
@@ -39,6 +40,7 @@ vi.mock("./registry-auth.js");
 vi.mock("./registry-tls.js");
 vi.mock("./k3d-registry-trust.js");
 vi.mock("./registry-client.js");
+vi.mock("./registry-copy.js");
 vi.mock("./local-publish.js");
 vi.mock("./registry-rotation.js");
 vi.mock("./release-image.js");
@@ -83,6 +85,7 @@ test("the images barrel exposes exactly the public surface, each name from the m
     k3dTrustVolumeArgs: k3dRegistryTrust.k3dTrustVolumeArgs,
     writeK3dRegistriesConfig: k3dRegistryTrust.writeK3dRegistriesConfig,
     withRegistryClient: registryClient.withRegistryClient,
+    copyAndVerifyCandidate: registryCopy.copyAndVerifyCandidate,
     publishedDigest: localPublish.publishedDigest,
     publishImageCopy: localPublish.publishImageCopy,
     withPublishSession: localPublish.withPublishSession,
