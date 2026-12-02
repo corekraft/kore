@@ -227,7 +227,11 @@ only once an accepted ADR or a closed `shape:decision` item decides it.
 [ADR 0151](decisions/0151-host-and-k3s-changes-follow-the-same-safety-patterns-and-run-in-a-maintenance-window.md)
 and
 [ADR 0152](decisions/0152-one-node-capacity-is-a-declared-budget-that-quotas-enforce-and-memory-favours-the-cluster.md),
-and on the one window's day and hour. The last three wait on their own
+and on the one window's day and hour. ADR 0152's platform-pod memory line
+alone was accepted by the owner on 2026-11-30 in
+[#2526](https://github.com/corekraft/kore/issues/2526); its budget, quota,
+kubelet and app-sizing decisions remain proposed. Platform releases tracks
+that accepted line separately. The last three wait on their own
 domains' ADRs. Once each is decided, it is added with its `decided-by`, and
 the status command writes its rung.
 
