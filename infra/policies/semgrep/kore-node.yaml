@@ -21,7 +21,7 @@ rules:
           - pattern-inside: |
               import {..., $F, ...} from "node:child_process";
               ...
-      - pattern: '$CP.$FN($CMD, $ARGS, {..., shell: true, ...})'
+      - pattern: "$CP.$FN($CMD, $ARGS, {..., shell: true, ...})"
     metadata:
       category: security
       cwe: "CWE-78"
@@ -86,6 +86,27 @@ rules:
           - pattern: new RegExp($X, ...)
           - pattern: RegExp($X, ...)
       - pattern-not: new RegExp("...", ...)
+      - pattern-not-inside: |
+          const pattern = (domain: string): RegExp => ...
+      - pattern-not-inside: |
+          const globPattern = (glob: string): RegExp => ...
+      - pattern-not-inside: |
+          function scalarErrors(...) { ... }
+      - pattern-not-inside: |
+          function readmeProblems(...) { ... }
+      - pattern-not-inside: |
+          export async function loadSopsPatterns(...) { ... }
     metadata:
       category: security
       cwe: "CWE-1333"
+      exempt:
+        - scope: tools/harness/src/hook/guard-leak.ts pattern
+          reason: the domain is escaped before interpolation, and it comes from the machine's own environment
+        - scope: tools/kore/src/config/image-trust.ts globPattern
+          reason: every glob segment is regex-escaped before interpolation
+        - scope: tools/kore/src/config/schema-subset.ts scalarErrors
+          reason: the pattern is a schema the repository owns, never input from outside
+        - scope: tools/harness/src/kb/findings.ts readmeProblems
+          reason: the command is matched by [a-z][\w-]* above, so it has no regex metacharacters
+        - scope: tools/harness/src/hook/guard-secrets.ts loadSopsPatterns
+          reason: path_regex comes from the committed .sops.yaml, not external input

@@ -52,3 +52,22 @@ declare const req: { url: string };
 await readFile(join("/srv", req.url));
 // ok: kore-path-traversal
 await readFile(new URL("./fixture.json", import.meta.url));
+
+const pattern = (domain: string): RegExp => new RegExp(domain, "i");
+const globPattern = (glob: string): RegExp => new RegExp(glob);
+function scalarErrors(pattern: string): RegExp {
+  return new RegExp(pattern);
+}
+function readmeProblems(command: string): RegExp {
+  return new RegExp(command);
+}
+export async function loadSopsPatterns(source: string): Promise<RegExp> {
+  return new RegExp(source);
+}
+export const exempt = [
+  pattern,
+  globPattern,
+  scalarErrors,
+  readmeProblems,
+  loadSopsPatterns,
+];
