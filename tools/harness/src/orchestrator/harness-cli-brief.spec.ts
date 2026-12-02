@@ -5,8 +5,6 @@ import type { Terminals } from "../terminal/index.js";
 import { HarnessCli, type PaneEnds } from "./harness-cli.js";
 import type { RetroPane } from "./retro-launch.js";
 
-// ADR 0098: briefArgs writes the brief file and is another unit, so it is mocked here; what is asserted is what
-// HarnessCli hands it and what session spawn receives back. The runner and the file system are the stand-ins.
 vi.mock("../session/index.js", () => ({
   briefArgs: vi.fn(),
   endOnHc: vi.fn(),

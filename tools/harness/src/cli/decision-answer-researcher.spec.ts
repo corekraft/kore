@@ -3,10 +3,6 @@ import type { FileSystem, Runner } from "../runtime/index.js";
 import { briefArgs } from "../session/index.js";
 import { researcherPortOf } from "./decision-answer-researcher.js";
 
-// The researcher port is the one place decision answer starts a session (#2259, slice 3): it runs
-// `session spawn --role researcher --no-wait` through the injected runner, from the repository root, and names
-// the session it started. The brief goes through briefArgs (ADR 0098: a unit of its own, so mocked here).
-
 vi.mock("../session/index.js", () => ({ briefArgs: vi.fn() }));
 
 const ROOT = "/repo";
