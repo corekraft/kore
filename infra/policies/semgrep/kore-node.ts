@@ -53,7 +53,7 @@ await readFile(join("/srv", req.url));
 // ok: kore-path-traversal
 await readFile(new URL("./fixture.json", import.meta.url));
 
-const pattern = (domain: string): RegExp => {
+export const pattern = (domain: string): RegExp => {
   // ruleid: kore-dynamic-regexp
   return new RegExp(domain, "i");
 };
