@@ -1,0 +1,19 @@
+id: hcl-comment
+valid:
+  - |
+    a = "# not a comment"
+  - |
+    a = "// nor this"
+  - |
+    a = <<EOT
+    # a heredoc line
+    EOT
+invalid:
+  - |
+    a = 1 # trailing
+  - |
+    // slashes
+    a = 1
+  - |
+    /* block */
+    a = 1
