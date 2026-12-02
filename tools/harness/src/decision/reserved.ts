@@ -12,7 +12,23 @@ export interface ReservedCategory {
   /** What the category covers, in the words of ADR 0120. */
   readonly covers: string;
   readonly pattern: RegExp;
+  /**
+   * An exemption from `pattern` (ADR 0206): a question the pattern matches is released when
+   * `when` matches it and `unlessAlso` matches nowhere in it.
+   */
+  readonly release?: {
+    readonly when: RegExp;
+    readonly unlessAlso: RegExp;
+  };
 }
+
+/** An LLM-size context word, or a digit followed by K or "tokens" (a count). */
+const LLM_SIZE =
+  /\b(haiku|sonnet|opus|llm|model|context|prompt|window|budget|input|output)\b|\b\d[\d,]*\s*(k|tokens)\b/i;
+
+/** A credential word anywhere in a question blocks the release; inflections count (fail closed). */
+const CREDENTIAL_WORD =
+  /\b(credentials?|secrets?|passwords?|api|apis|access\w*|auth(?:entic\w*|oriz\w*)?|bearer|oauth\w*|gh|github|login\w*|identit\w*|rotat\w*|revok\w*|leak\w*|expir\w*|keys?|session (?:tokens?|cookies?))\b/i;
 
 export const RESERVED_CATEGORIES: readonly ReservedCategory[] = [
   {
@@ -32,6 +48,7 @@ export const RESERVED_CATEGORIES: readonly ReservedCategory[] = [
     covers: "credentials and identities",
     pattern:
       /\b(credentials?|secrets?|tokens?|passwords?|api keys?|private keys?|age keys?|identit(y|ies))\b/i,
+    release: { when: LLM_SIZE, unlessAlso: CREDENTIAL_WORD },
   },
   {
     category: "external-and-spend",
@@ -92,6 +109,15 @@ export const RESERVED_CATEGORIES: readonly ReservedCategory[] = [
 
 /** The name of the first reserved category the text matches, or undefined when none does. */
 export function reservedCategory(text: string): string | undefined {
-  return RESERVED_CATEGORIES.find((entry) => entry.pattern.test(text))
-    ?.category;
+  return RESERVED_CATEGORIES.find(
+    (entry) => entry.pattern.test(text) && !isReleased(entry, text),
+  )?.category;
+}
+
+function isReleased(entry: ReservedCategory, text: string): boolean {
+  return (
+    entry.release !== undefined &&
+    entry.release.when.test(text) &&
+    !entry.release.unlessAlso.test(text)
+  );
 }

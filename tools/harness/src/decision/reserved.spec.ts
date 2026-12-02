@@ -8,6 +8,12 @@ describe("reservedCategory", () => {
     ["guardrail-mode", "Should the guardrail move to enforce mode?"],
     ["credentials", "Which token should the Reviewer use?"],
     ["credentials", "Do we rotate the age key this week?"],
+    ["credentials", "Should we rotate the gh token on kore-agents?"],
+    [
+      "credentials",
+      "Should the advisor's token budget include the Reviewer's api token?",
+    ],
+    ["credentials", "Should the parser emit tokens or raw characters?"],
     ["external-and-spend", "Can we open an account with the new vendor?"],
     ["external-and-spend", "This adds a paid subscription; is that fine?"],
     ["flag-activation", "Should I turn the decision-advisor flag on?"],
@@ -62,4 +68,31 @@ describe("reservedCategory", () => {
     const names = RESERVED_CATEGORIES.map((entry) => entry.category);
     expect(new Set(names).size).toBe(names.length);
   });
+});
+
+describe("reservedCategory for an LLM size question (ADR 0120, refined)", () => {
+  it.each([
+    "Should a Haiku session be split once it passes about 100K tokens?",
+    "Does the context budget of 200K tokens fit the Sonnet pane?",
+    "Set the output token limit to 8K for the advisor?",
+    "Is the prompt past 100,000 tokens?",
+  ])(
+    "releases the LLM size question %j, which names a count and no credential word",
+    (question) => {
+      expect(reservedCategory(question)).toBeUndefined();
+    },
+  );
+
+  it.each([
+    "Should the Haiku session rotate its key once it passes 100K tokens?",
+    "Should the Sonnet pane's gh token be capped at 200K tokens?",
+    "Does the Opus session's api token count against its 100K budget?",
+    "Should the Haiku prompt carry the OAuth token past 8K tokens?",
+    "Should the context window hold the login secret for 100K tokens?",
+  ])(
+    "keeps the credential question %j reserved when a credential word sits beside an LLM count",
+    (question) => {
+      expect(reservedCategory(question)).toBe("credentials");
+    },
+  );
 });
