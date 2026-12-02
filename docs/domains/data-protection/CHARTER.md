@@ -131,9 +131,9 @@ refuses a mismatched body.
 
 The rule reads only the freshness record and the drill evidence. It never
 reads the target object, never decrypts, and needs no target read and no new
-credential. Whether any gate also reads the target object stays on #2610 for
-the owner. Drill evidence is an append-only record written by its owning
-command, from the controller's restore drills and the weekly canary restore.
+credential. The record-only rule is what every gate reads; no gate reads the
+target object, as decided on #2611 and recorded on #2610. Drill evidence is an
+append-only record written by its owning command, from the controller's restore drills and the weekly canary restore.
 A contract release is refused at the record bump without a restorable backup,
 by Database change safety's contract release gate (#1579), which asks this
 rule; a vps destroy (#1654) and a rollout that changes a database or OpenBao
