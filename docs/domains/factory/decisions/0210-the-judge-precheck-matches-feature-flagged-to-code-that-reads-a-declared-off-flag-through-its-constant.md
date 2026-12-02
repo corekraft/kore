@@ -40,9 +40,10 @@ test support.
 3. **The constant reads only the flag it holds.** A constant counts for the flag its
    literal names. That flag must be declared by a base overlay and meet ADR 0209's
    rule 4: false wherever it is declared.
-4. **Fail closed.** When features.ts cannot be read at the base because `gh` fails with
-   a judge error, such as a missing file, the precheck reads no constant, so the match
-   fails as a mismatch. Any other failure is rethrown. A file that declares no matching
+4. **Fail closed.** When features.ts is missing at the base, `gh` reports a 404 and the
+   precheck reads no constant, so the match fails as a mismatch. Any other failure, such
+   as an auth, rate-limit or network failure, is rethrown and never read as no constant,
+   so its cause reaches the reader rather than a mismatch. A file that declares no matching
    constant gives no match. Every fail-closed case in ADR 0209 still applies.
 
 The hint names the flags read, as `existingFlags`, whether they are read by a quoted

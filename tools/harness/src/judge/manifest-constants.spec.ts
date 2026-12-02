@@ -69,6 +69,15 @@ describe("baseFlagConstants fails closed when features.ts cannot be read", () =>
     expect(await baseFlagConstants(api, REPO, BASE, HEAD)).toEqual([]);
   });
 
+  it("rethrows a judge error that is not a 404, so an auth, rate-limit or network failure is not reported as a mismatch", async () => {
+    const api = fakeApi(
+      new JudgeError("gh api failed: HTTP 403: API rate limit exceeded"),
+    );
+    await expect(baseFlagConstants(api, REPO, BASE, HEAD)).rejects.toThrow(
+      "API rate limit exceeded",
+    );
+  });
+
   it("rethrows a failure that is not a judge error, rather than hiding it", async () => {
     const api = fakeApi(new Error("socket hang up"));
     await expect(baseFlagConstants(api, REPO, BASE, HEAD)).rejects.toThrow(

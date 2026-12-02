@@ -1,6 +1,6 @@
 import type { ChangedFile } from "./diff.js";
-import { JudgeError } from "./errors.js";
 import type { BaseOverlay, FlagConstant } from "./hints.js";
+import { fileAt } from "./hostname-claims-tree.js";
 import { MANIFEST, VERSIONS } from "./tooling.js";
 
 /** Runs one `gh api` call with these arguments and returns its stdout. */
@@ -94,19 +94,8 @@ export async function baseFlagConstants(
   headSha: string,
 ): Promise<FlagConstant[]> {
   const mergeBase = await mergeBaseOf(api, repo, baseSha, headSha);
-  try {
-    return flagConstants(
-      await api([
-        ...RAW,
-        `repos/${repo}/contents/${FEATURES}?ref=${mergeBase}`,
-      ]),
-    );
-  } catch (error) {
-    if (error instanceof JudgeError) {
-      return [];
-    }
-    throw error;
-  }
+  const text = await fileAt(api, repo, FEATURES, mergeBase);
+  return text === undefined ? [] : flagConstants(text);
 }
 
 export async function baseOverlays(
