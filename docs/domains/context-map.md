@@ -12,6 +12,8 @@ owns:
     ".gitattributes",
     ".gitignore",
     ".mise.toml",
+    "sgconfig.yml",
+    "ast-grep/**",
     ".prettierignore",
     ".prettierrc.json",
     ".release-please-manifest.json",
