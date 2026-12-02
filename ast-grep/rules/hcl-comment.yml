@@ -1,0 +1,6 @@
+id: hcl-comment
+language: Hcl
+severity: error
+message: Code carries no comments.
+rule:
+  kind: comment

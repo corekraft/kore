@@ -2,3 +2,13 @@ ruleDirs:
   - ast-grep/rules
 testConfigs:
   - testDir: ast-grep/tests
+<<<<<<< HEAD
+=======
+languageGlobs:
+  Bash:
+    - "**/lanes-sync"
+    - "**/commit-msg"
+    - "**/post-checkout"
+    - "**/post-merge"
+    - "**/pre-commit"
+>>>>>>> origin/main
