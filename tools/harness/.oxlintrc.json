@@ -373,6 +373,28 @@
       "rules": {
         "no-restricted-imports": "off"
       }
+    },
+    {
+      "files": ["integration/cli/capability-status.spec.ts"],
+      "rules": {
+        "no-restricted-imports": "off"
+      }
+    },
+    {
+      "files": [
+        "src/cli/flow-constraint-command.ts",
+        "src/cli/orchestrate-tick.ts",
+        "src/flow/cost-waiting-ceiling-shares.ts",
+        "src/flow/cost-waiting-ideas.ts",
+        "src/flow/cost-waiting-shares-ideas.ts",
+        "src/flow/idea-metrics.ts",
+        "src/flow/report.ts",
+        "src/plan/graph-rules/index.ts",
+        "src/session/index.ts"
+      ],
+      "rules": {
+        "import/max-dependencies": "off"
+      }
     }
   ]
 }
