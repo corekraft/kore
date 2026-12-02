@@ -10,12 +10,47 @@ const ROOT = "/repo";
 const NAME = "reading-2300-1764410405";
 const BRIEF = "Read back the owner's free-text reply on decision #2300.";
 const HARNESS = "/repo/skills/bin/harness.mjs";
+const FS = {
+  writeFile: vi.fn<(path: string, text: string) => Promise<void>>(),
+};
+
+describe("researcherPortOf hands a brief over the inline limit to session spawn as --brief-file (#3037)", () => {
+  it("writes the brief under the checkout's .kore/brief and spawns with --brief-file, no argv element over 128 KiB", async () => {
+    const run = vi.fn<Runner["run"]>();
+    run.mockResolvedValueOnce({ stdout: "", stderr: "", code: 0 });
+    const writes = vi.fn<(path: string, text: string) => Promise<void>>();
+    writes.mockResolvedValue(undefined);
+    const big = "r".repeat(200_000);
+    const port = researcherPortOf({ run }, ROOT, { writeFile: writes });
+
+    await port.spawn({ name: NAME, brief: big });
+
+    const path = `${ROOT}/.kore/brief/${NAME}.task.md`;
+    expect(writes).toHaveBeenCalledExactlyOnceWith(path, big);
+    expect(run).toHaveBeenCalledExactlyOnceWith(
+      "node",
+      [
+        HARNESS,
+        "session",
+        "spawn",
+        "--role",
+        "researcher",
+        "--name",
+        NAME,
+        "--brief-file",
+        path,
+        "--no-wait",
+      ],
+      { cwd: ROOT },
+    );
+  });
+});
 
 describe("researcherPortOf starts the researcher through session spawn, and waits for nothing", () => {
   it("runs session spawn for the researcher role with its name and brief, --no-wait, from the repository root", async () => {
     const run = vi.fn<Runner["run"]>();
     run.mockResolvedValueOnce({ stdout: "", stderr: "", code: 0 });
-    const port = researcherPortOf({ run }, ROOT);
+    const port = researcherPortOf({ run }, ROOT, FS);
 
     const result = await port.spawn({ name: NAME, brief: BRIEF });
 
@@ -46,7 +81,7 @@ describe("researcherPortOf starts the researcher through session spawn, and wait
       stderr: "no hc terminal\n",
       code: 1,
     });
-    const port = researcherPortOf({ run }, ROOT);
+    const port = researcherPortOf({ run }, ROOT, FS);
 
     const result = await port.spawn({ name: NAME, brief: BRIEF });
 
@@ -59,7 +94,7 @@ describe("researcherPortOf starts the researcher through session spawn, and wait
   it("a failed spawn with no stderr still says what failed, rather than an empty cause", async () => {
     const run = vi.fn<Runner["run"]>();
     run.mockResolvedValueOnce({ stdout: "", stderr: "", code: 1 });
-    const port = researcherPortOf({ run }, ROOT);
+    const port = researcherPortOf({ run }, ROOT, FS);
 
     const result = await port.spawn({ name: NAME, brief: BRIEF });
 

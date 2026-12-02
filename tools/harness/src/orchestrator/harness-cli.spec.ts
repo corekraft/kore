@@ -5,7 +5,14 @@ import type { Terminals } from "../terminal/index.js";
 import { HarnessCli, HarnessCliError, type PaneEnds } from "./harness-cli.js";
 
 // ADR 0098: endOnHc is another unit, so the HarnessCli specs stand it in; harness-cli-close.spec.ts asserts it.
-vi.mock("../session/index.js", () => ({ endOnHc: vi.fn() }));
+vi.mock("../session/index.js", async () => ({
+  briefFlags: (
+    await vi.importActual<typeof import("../session/index.js")>(
+      "../session/index.js",
+    )
+  ).briefFlags,
+  endOnHc: vi.fn(),
+}));
 
 const OUTCOME = {
   kind: "verification",
@@ -35,7 +42,10 @@ function setup(
       });
     },
   };
-  return { cli: new HarnessCli(runner, "/repo", ends), calls };
+  return {
+    cli: new HarnessCli(runner, "/repo", ends, { writeFile: vi.fn() }),
+    calls,
+  };
 }
 
 /** The pane ends a HarnessCli holds: a registry and terminals that are stand-ins, and a stderr that records its lines. */

@@ -26,7 +26,8 @@ vi.mock("../session/index.js", () => ({
 
 const TARGET = { repo: "corekraft/kore", cwd: "/repo" };
 const RUNNER: Runner = { run: vi.fn() };
-const DEPS = { runner: RUNNER } as unknown as CliDeps;
+const FS = { writeFile: vi.fn() };
+const DEPS = { runner: RUNNER, fs: FS } as unknown as CliDeps;
 const RESEARCHER = { spawn: vi.fn() };
 const SPAWN: AnswerSpawn = {
   outcome: "spawn",
@@ -82,7 +83,7 @@ describe("spawnedOf starts the reply's researcher once through applyAnswer, and 
 
     const result = await spawnedOf(DEPS, TARGET, false, SPAWN);
 
-    expect(researcherPortOf).toHaveBeenCalledWith(RUNNER, "/repo");
+    expect(researcherPortOf).toHaveBeenCalledWith(RUNNER, "/repo", FS);
     expect(applyAnswer).toHaveBeenCalledTimes(1);
     expect(applyAnswer).toHaveBeenCalledWith(RUNNER, TARGET, SPAWN, RESEARCHER);
     expect(result).toEqual({

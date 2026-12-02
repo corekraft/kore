@@ -54,7 +54,7 @@ export class TickCli extends HarnessCli {
     paths: TickCliPaths,
     ends: PaneEnds,
   ) {
-    super(runner, repo, ends);
+    super(runner, repo, ends, fs);
     this.sessions = paths.sessions;
     this.plans = paths.plans;
     this.checkout = paths.checkout;

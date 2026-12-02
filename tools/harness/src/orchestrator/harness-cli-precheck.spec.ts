@@ -26,7 +26,10 @@ function setup(answer: Partial<RunResult>) {
       return Promise.resolve({ stdout: "", stderr: "", code: 0, ...answer });
     },
   };
-  return { cli: new HarnessCli(runner, "/repo", ENDS), calls };
+  return {
+    cli: new HarnessCli(runner, "/repo", ENDS, { writeFile: vi.fn() }),
+    calls,
+  };
 }
 
 const REPORT = { pr: 9, ok: false, declaration: { ok: false } };

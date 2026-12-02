@@ -105,7 +105,12 @@ describe("orchestrate tick --idea --loop with the orchestrator-tick flag off", (
     const { context, out } = setup({ idea: "0042", ...OUTCOME });
 
     expect(await idea(context)).toBe(0);
-    expect(HarnessCli).toHaveBeenCalledWith(context.deps.runner, ROOT, ENDS);
+    expect(HarnessCli).toHaveBeenCalledWith(
+      context.deps.runner,
+      ROOT,
+      ENDS,
+      context.deps.fs,
+    );
     expect(run).toHaveBeenCalledWith("0042", OUTCOME);
     expect(onTicks).not.toHaveBeenCalled();
     expect(out.join("")).toBe("Idea 0042: outcome-recorded after 2 rounds.\n");

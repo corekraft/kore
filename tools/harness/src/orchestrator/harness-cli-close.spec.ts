@@ -41,11 +41,16 @@ beforeEach(() => {
   };
 });
 
+/** The filesystem a close never writes to: a spawn's brief is the only file HarnessCli writes. */
+const FILES = { writeFile: vi.fn() };
+
+const harnessCli = () => new HarnessCli(runner, "/repo", ends, FILES);
+
 describe("HarnessCli.close ends a pane through endOnHc", () => {
   it("calls endOnHc with its terminals, its registry and the pane's name", async () => {
     vi.mocked(endOnHc).mockResolvedValue("ended");
 
-    await new HarnessCli(runner, "/repo", ends).close(PANE);
+    await harnessCli().close(PANE);
 
     expect(endOnHc).toHaveBeenCalledExactlyOnceWith(
       ends.terminals,
@@ -59,7 +64,7 @@ describe("HarnessCli.close ends a pane through endOnHc", () => {
   it("writes no ledger event: close runs no harness, gh or session command", async () => {
     vi.mocked(endOnHc).mockResolvedValue("ended");
 
-    await new HarnessCli(runner, "/repo", ends).close(PANE);
+    await harnessCli().close(PANE);
 
     expect(calls).toEqual([]);
   });
@@ -70,7 +75,7 @@ describe("HarnessCli.close ends a pane through endOnHc", () => {
       return "left";
     });
 
-    await new HarnessCli(runner, "/repo", ends).close(PANE);
+    await harnessCli().close(PANE);
 
     expect(stderr).toHaveBeenCalledExactlyOnceWith("left alone\n");
   });
@@ -78,7 +83,7 @@ describe("HarnessCli.close ends a pane through endOnHc", () => {
   it("settles the pane closed once endOnHc has ended it, through the registry and the clock", async () => {
     vi.mocked(endOnHc).mockResolvedValue("ended");
 
-    await new HarnessCli(runner, "/repo", ends).close(PANE);
+    await harnessCli().close(PANE);
 
     expect(settleEnded).toHaveBeenCalledExactlyOnceWith(
       ends.registry,
@@ -90,7 +95,7 @@ describe("HarnessCli.close ends a pane through endOnHc", () => {
   it("does not settle a pane closed when endOnHc left it alone, since another session's pane is still live", async () => {
     vi.mocked(endOnHc).mockResolvedValue("left");
 
-    await new HarnessCli(runner, "/repo", ends).close(PANE);
+    await harnessCli().close(PANE);
 
     expect(settleEnded).not.toHaveBeenCalled();
   });
@@ -100,9 +105,7 @@ describe("HarnessCli.close ends a pane through endOnHc", () => {
       error: `The terminal for ${PANE} was not ended: hc is down`,
     });
 
-    await expect(
-      new HarnessCli(runner, "/repo", ends).close(PANE),
-    ).rejects.toThrow(HarnessCliError);
+    await expect(harnessCli().close(PANE)).rejects.toThrow(HarnessCliError);
 
     expect(settleEnded).not.toHaveBeenCalled();
   });
@@ -111,7 +114,9 @@ describe("HarnessCli.close ends a pane through endOnHc", () => {
     vi.mocked(endOnHc).mockResolvedValue({
       error: `The terminal for ${PANE} was not ended: hc is down`,
     });
-    const closing = new HarnessCli(runner, "/repo", ends).close(PANE);
+    const closing = new HarnessCli(runner, "/repo", ends, {
+      writeFile: vi.fn(),
+    }).close(PANE);
 
     await expect(closing).rejects.toThrow(HarnessCliError);
     await expect(closing).rejects.toThrow(

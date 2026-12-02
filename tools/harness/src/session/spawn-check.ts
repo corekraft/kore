@@ -1,11 +1,11 @@
-import type { CommandContext } from "../runtime/index.js";
+import type { CommandContext, FileSystem } from "../runtime/index.js";
 import { launchOf } from "./spawn-launch.js";
 import { sessionNameError } from "./names.js";
 import { USAGE_ERROR } from "./output.js";
 import { launchStage, tierInputError, type TierOrigin } from "./tier-source.js";
 import { parseTimeout } from "./wait.js";
 
-const REQUIRED = ["role", "name", "brief"] as const;
+const REQUIRED = ["role", "name"] as const;
 
 /** Flags a role's agent definition can supply when the caller omits them. */
 const TIER = ["model", "effort"] as const;
@@ -17,7 +17,7 @@ const IDEA_ROLES: readonly string[] = ["writer", "judge", "principles-review"];
 const REASON = /^[^\p{Cc}]{1,100}$/u;
 
 export type Values = Record<
-  (typeof REQUIRED)[number] | (typeof TIER)[number],
+  (typeof REQUIRED)[number] | "brief" | (typeof TIER)[number],
   string
 >;
 /** A request checked for everything but its caller: the values it runs with and the ledger marks. */
@@ -111,6 +111,39 @@ function unstampedOf(
   return IDEA_ROLES.includes(role) ? {} : undefined;
 }
 
+/**
+ * The brief a request carries: the --brief text, or the text of the --brief-file it names, which a caller writes when
+ * its brief is too long for one argv element (#3037). A refusal when both or neither is given, or the file is unreadable.
+ */
+async function briefOf(
+  fs: Pick<FileSystem, "readFile">,
+  options: CommandContext["options"],
+): Promise<{ text: string } | Refusal> {
+  const inline = options.brief;
+  const file = options["brief-file"];
+  if (inline !== undefined && file !== undefined) {
+    return {
+      error: "Use either --brief or --brief-file, not both.",
+      code: USAGE_ERROR,
+    };
+  }
+  if (typeof inline === "string") {
+    return { text: inline };
+  }
+  if (typeof file !== "string") {
+    return { error: "Missing --brief.", code: USAGE_ERROR };
+  }
+  try {
+    return { text: await fs.readFile(file) };
+  } catch (error) {
+    const cause = error instanceof Error ? error.message : String(error);
+    return {
+      error: `Cannot read --brief-file ${file}: ${cause}. Write the brief to that file, then rerun.`,
+      code: USAGE_ERROR,
+    };
+  }
+}
+
 /** Everything a request can be refused for, except its caller: usage, names, the brief, the timeout and the tier. */
 export async function checkRequest({
   deps,
@@ -121,7 +154,14 @@ export async function checkRequest({
   if (missing !== undefined) {
     return usage(`Missing --${missing}.`);
   }
-  const given = options as Omit<Values, "model" | "effort">;
+  const brief = await briefOf(deps.fs, options);
+  if ("code" in brief) {
+    return brief;
+  }
+  const given = { ...options, brief: brief.text } as Omit<
+    Values,
+    "model" | "effort"
+  >;
   const nameError = sessionNameError(given.name);
   if (nameError !== undefined) {
     return usage(nameError);

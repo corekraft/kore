@@ -17,7 +17,12 @@ function cliWith(code: number, stderr = "") {
     stderr,
     code,
   });
-  return { cli: new HarnessCli({ run } as Runner, "/repo", ENDS), run };
+  return {
+    cli: new HarnessCli({ run } as Runner, "/repo", ENDS, {
+      writeFile: vi.fn(),
+    }),
+    run,
+  };
 }
 
 describe("HarnessCli review", () => {

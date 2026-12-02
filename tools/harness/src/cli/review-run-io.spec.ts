@@ -26,7 +26,12 @@ vi.mock("./review-delta-flag.js", () => ({
 vi.mock("./judge-shared.js", () => ({
   openJudgeLedger: vi.fn<(context: CommandContext) => Promise<Ledger>>(),
 }));
-vi.mock("../session/index.js", () => ({
+vi.mock("../session/index.js", async () => ({
+  briefFlags: (
+    await vi.importActual<typeof import("../session/index.js")>(
+      "../session/index.js",
+    )
+  ).briefFlags,
   terminalsFor: vi.fn<(deps: unknown) => Terminals>(),
   endOnHc:
     vi.fn<

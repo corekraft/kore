@@ -100,6 +100,7 @@ describe("the session domain's operands and flags", () => {
     expect(session["spawn"]?.options).toEqual({
       role: "string",
       model: "string",
+      "brief-file": "string",
       effort: "string",
       name: "string",
       brief: "string",

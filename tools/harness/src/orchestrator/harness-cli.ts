@@ -1,7 +1,8 @@
 import type { SendBackCategory } from "../ledger/index.js";
 import type { QueueItem } from "../queue/index.js";
-import type { Clock, Runner } from "../runtime/index.js";
+import type { Clock, FileSystem, Runner } from "../runtime/index.js";
 import {
+  briefFlags,
   endOnHc,
   settleEnded,
   type SessionRegistry,
@@ -39,6 +40,7 @@ export class HarnessCli implements Harness {
     protected readonly runner: Runner,
     private readonly root: string,
     private readonly ends: PaneEnds,
+    private readonly files: Pick<FileSystem, "writeFile">,
   ) {}
 
   async queue(): Promise<QueueItem[]> {
@@ -54,8 +56,7 @@ export class HarnessCli implements Harness {
       launch.role,
       "--name",
       launch.name,
-      "--brief",
-      launch.brief,
+      ...(await briefFlags(this.files, this.root, launch.name, launch.brief)),
       "--idea",
       String(launch.issue),
       "--no-wait",
@@ -237,8 +238,7 @@ export class HarnessCli implements Harness {
       pane.role,
       "--name",
       pane.name,
-      "--brief",
-      pane.brief,
+      ...(await briefFlags(this.files, this.root, pane.name, pane.brief)),
       "--model",
       pane.model,
       "--effort",

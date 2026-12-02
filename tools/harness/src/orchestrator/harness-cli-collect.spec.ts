@@ -31,7 +31,10 @@ function setup(answer: (args: string[]) => Partial<RunResult>) {
       },
     ),
   };
-  return { cli: new HarnessCli(runner, "/repo", ENDS), calls };
+  return {
+    cli: new HarnessCli(runner, "/repo", ENDS, { writeFile: vi.fn() }),
+    calls,
+  };
 }
 
 const harness = (...args: string[]) => ({

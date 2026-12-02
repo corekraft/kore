@@ -191,3 +191,63 @@ describe("checkRequest resolves the tier and returns the checked request", () =>
     });
   });
 });
+
+describe("checkRequest reads the brief from --brief-file, and refuses it beside --brief (#3037)", () => {
+  it("takes the file's text as the brief the session receives", async () => {
+    deps.fs.readFile.mockResolvedValue(
+      "Read the diff.\nReport what it breaks.",
+    );
+    const context = contextOf(deps, {
+      options: {
+        role: "reader",
+        name: "image-trust-writer",
+        "brief-file": "/repo/.kore/brief/image-trust-writer.task.md",
+      },
+    });
+
+    await expect(checkRequest(context)).resolves.toMatchObject({
+      values: { brief: "Read the diff.\nReport what it breaks." },
+    });
+    expect(deps.fs.readFile).toHaveBeenCalledExactlyOnceWith(
+      "/repo/.kore/brief/image-trust-writer.task.md",
+    );
+  });
+
+  it("refuses --brief and --brief-file together before it reads any file", async () => {
+    const context = request({ "brief-file": "/repo/brief.md" });
+
+    await expect(checkRequest(context)).resolves.toEqual({
+      error: "Use either --brief or --brief-file, not both.",
+      code: USAGE_ERROR,
+    });
+    expect(deps.fs.readFile).not.toHaveBeenCalled();
+  });
+
+  it("names the file and the fix when the brief file cannot be read", async () => {
+    deps.fs.readFile.mockRejectedValue(new Error("ENOENT: no such file"));
+    const context = contextOf(deps, {
+      options: {
+        role: "reader",
+        name: "image-trust-writer",
+        "brief-file": "/repo/missing.md",
+      },
+    });
+
+    await expect(checkRequest(context)).resolves.toEqual({
+      error:
+        "Cannot read --brief-file /repo/missing.md: ENOENT: no such file. Write the brief to that file, then rerun.",
+      code: USAGE_ERROR,
+    });
+  });
+
+  it("refuses a spawn with neither --brief nor --brief-file as a missing --brief", async () => {
+    const context = contextOf(deps, {
+      options: { role: "reader", name: "image-trust-writer" },
+    });
+
+    await expect(checkRequest(context)).resolves.toEqual({
+      error: "Missing --brief.",
+      code: USAGE_ERROR,
+    });
+  });
+});
